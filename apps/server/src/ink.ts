@@ -149,11 +149,6 @@ export function eraseStrokes(sql: SqlStorage, memberId: string, erase: StrokeEra
   };
 }
 
-/** Deletes the ink on an item's pages, as when the item is deleted with them. */
-export function deleteInkOnPagesOf(sql: SqlStorage, itemId: string): void {
-  sql.exec("DELETE FROM strokes WHERE page_id IN (SELECT id FROM pages WHERE item_id = ?)", itemId);
-}
-
 /** The strokes on a page that haven't been erased, in the order they were drawn, or on the page
  *  someone drew on last when none is given. Null when there's no such page or it has no ink. */
 export function strokesToRecord(

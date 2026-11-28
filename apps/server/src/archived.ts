@@ -1,6 +1,6 @@
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
-import { joinPageSpace } from "./rows";
+import { inJson, joinPageSpace } from "./rows";
 
 /** Why the household refuses a change inside an archived space. */
 export const spaceIsArchived = "This space is archived. Restore it to change it.";
@@ -13,55 +13,44 @@ export function touchesArchivedSpace(
   memberId: string,
   change: Change["change"],
 ): boolean {
-  const spaceIds = spacesTouchedBy(sql, change).filter((id) => id !== "");
-  if (spaceIds.length === 0) return false;
+  const touched = spacesTouchedBy(change);
+  if (touched.length === 0) return false;
   return (
     sql
       .exec(
         `SELECT 1 FROM spaces
-         WHERE id IN (${spaceIds.map(() => "?").join(", ")}) AND archived = 1
-           AND (owner_id IS NULL OR owner_id = ?)`,
-        ...spaceIds,
+         WHERE id IN (${touched.map(({ query }) => query).join(" UNION ALL ")}) AND archived = 1
+           AND (owner_id IS NULL OR owner_id = ?)
+         LIMIT 1`,
+        ...touched.map(({ id }) => id),
         memberId,
       )
       .toArray().length > 0
   );
 }
 
-function spacesTouchedBy(sql: SqlStorage, change: Change["change"]): string[] {
-  const ofItem = (itemId: string) =>
-    spaceIdsOf(sql, "SELECT space_id AS id FROM items WHERE id = ?", itemId);
-  const ofSticker = (stickerId: string) =>
-    spaceIdsOf(
-      sql,
-      `SELECT items.space_id AS id FROM stickers JOIN items ON items.id = stickers.item_id
-       WHERE stickers.id = ?`,
-      stickerId,
-    );
-  const ofPage = (pageId: string) =>
-    spaceIdsOf(sql, `SELECT spaces.id FROM pages ${joinPageSpace} WHERE pages.id = ?`, pageId);
-  const ofGroup = (groupId: string) =>
-    spaceIdsOf(
-      sql,
-      `SELECT spaces.id FROM text_groups JOIN pages ON pages.id = text_groups.page_id
-       ${joinPageSpace} WHERE text_groups.id = ?`,
-      groupId,
-    );
-  const ofBlock = (blockId: string) =>
-    spaceIdsOf(
-      sql,
-      `SELECT spaces.id FROM text_blocks JOIN text_groups ON text_groups.id = text_blocks.group_id
-       JOIN pages ON pages.id = text_groups.page_id ${joinPageSpace} WHERE text_blocks.id = ?`,
-      blockId,
-    );
+type SpacesOf = { query: string; id: string };
 
-  const ofStroke = (strokeId: string) =>
-    spaceIdsOf(
-      sql,
-      `SELECT spaces.id FROM strokes JOIN pages ON pages.id = strokes.page_id ${joinPageSpace}
-       WHERE strokes.id = ?`,
-      strokeId,
-    );
+function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
+  const of = (query: string) => (id: string) => (id === "" ? [] : [{ query, id }]);
+  const space = of("SELECT ?");
+  const ofItem = of("SELECT space_id FROM items WHERE id = ?");
+  const ofSticker = of(
+    "SELECT items.space_id FROM stickers JOIN items ON items.id = stickers.item_id WHERE stickers.id = ?",
+  );
+  const ofPage = of(`SELECT spaces.id FROM pages ${joinPageSpace} WHERE pages.id = ?`);
+  const ofGroup = of(
+    `SELECT spaces.id FROM text_groups JOIN pages ON pages.id = text_groups.page_id
+     ${joinPageSpace} WHERE text_groups.id = ?`,
+  );
+  const ofBlock = of(
+    `SELECT spaces.id FROM text_blocks JOIN text_groups ON text_groups.id = text_blocks.group_id
+     JOIN pages ON pages.id = text_groups.page_id ${joinPageSpace} WHERE text_blocks.id = ?`,
+  );
+  const ofStrokes = of(
+    `SELECT spaces.id FROM strokes JOIN pages ON pages.id = strokes.page_id ${joinPageSpace}
+     WHERE strokes.id IN ${inJson}`,
+  );
 
   switch (change.case) {
     case undefined:
@@ -69,16 +58,16 @@ function spacesTouchedBy(sql: SqlStorage, change: Change["change"]): string[] {
     case "spaceSetArchived":
       return [];
     case "spaceRename":
-      return [change.value.spaceId];
+      return space(change.value.spaceId);
     case "pageCreate": {
       const { kind, spaceId, itemId } = change.value;
-      if (kind === PageKind.SPACE) return [spaceId];
+      if (kind === PageKind.SPACE) return space(spaceId);
       return kind === PageKind.ITEM ? ofItem(itemId) : [];
     }
     case "itemCreate":
-      return [change.value.spaceId];
+      return space(change.value.spaceId);
     case "itemMove":
-      return [...ofItem(change.value.itemId), change.value.spaceId];
+      return [...ofItem(change.value.itemId), ...space(change.value.spaceId)];
     case "itemSetParent":
       return [...ofItem(change.value.itemId), ...ofItem(change.value.parentId)];
     case "itemSetTitle":
@@ -111,15 +100,10 @@ function spacesTouchedBy(sql: SqlStorage, change: Change["change"]): string[] {
     case "strokeAdd":
       return ofPage(change.value.pageId);
     case "strokeErase":
-      return change.value.strokeIds.flatMap(ofStroke);
+      return change.value.strokeIds.length === 0
+        ? []
+        : ofStrokes(JSON.stringify(change.value.strokeIds));
     default:
       return change satisfies never;
   }
-}
-
-function spaceIdsOf(sql: SqlStorage, query: string, id: string): string[] {
-  return sql
-    .exec<{ id: string | null }>(query, id)
-    .toArray()
-    .flatMap((row) => (row.id === null ? [] : [row.id]));
 }

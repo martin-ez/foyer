@@ -192,14 +192,21 @@ export class Household extends DurableObject<Env> {
 
   #sendUpdates(rows: VisibleRow[]): void {
     if (rows.length === 0) return;
+    const encoded = new Map<string, Uint8Array | null>();
     for (const socket of this.ctx.getWebSockets()) {
       const connection = this.#stillSignedIn(socket);
       if (!connection) continue;
-      const visible = rows
-        .filter(({ visibleTo }) => visibleTo === null || visibleTo === connection.memberId)
-        .filter(({ inkPageId }) => inkPageId === undefined || inkPageId === connection.inkPageId)
-        .map(({ row }) => row);
-      if (visible.length > 0) sendIfOpen(socket, { case: "updates", value: { rows: visible } });
+      const sees = `${connection.memberId} ${connection.inkPageId ?? ""}`;
+      let message = encoded.get(sees);
+      if (message === undefined) {
+        const visible = rows
+          .filter(({ visibleTo }) => visibleTo === null || visibleTo === connection.memberId)
+          .filter(({ inkPageId }) => inkPageId === undefined || inkPageId === connection.inkPageId)
+          .map(({ row }) => row);
+        message = visible.length > 0 ? encode({ case: "updates", value: { rows: visible } }) : null;
+        encoded.set(sees, message);
+      }
+      if (message) sendBytesIfOpen(socket, message);
     }
   }
 
@@ -462,9 +469,17 @@ export function theHousehold(): DurableObjectStub<Household> {
   return env.HOUSEHOLD.getByName("household");
 }
 
+function encode(message: HouseholdMessageInit): Uint8Array {
+  return toBinary(HouseholdMessageSchema, create(HouseholdMessageSchema, { message }));
+}
+
 function sendIfOpen(socket: WebSocket, message: HouseholdMessageInit): void {
+  sendBytesIfOpen(socket, encode(message));
+}
+
+function sendBytesIfOpen(socket: WebSocket, message: Uint8Array): void {
   try {
-    socket.send(toBinary(HouseholdMessageSchema, create(HouseholdMessageSchema, { message })));
+    socket.send(message);
   } catch {}
 }
 

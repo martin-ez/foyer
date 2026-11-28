@@ -1,8 +1,8 @@
 import { isId, isIsoDate } from "@foyer/shared";
 import type { TaskTick, TaskUntick } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { type Applied, isLater, type Setter } from "./changes";
-import { itemFor } from "./items";
-import { nextSeq, type RowKey } from "./rows";
+import { itemFor, sees } from "./items";
+import { inJson, nextSeq, nextSeqs, type RowKey } from "./rows";
 
 /** Ticks a task the member sees, adding a completion for the occurrence unless it has one or a
  *  later untick won. A repeating task's tick names its occurrence and next date, which the task
@@ -55,6 +55,114 @@ export function tickTask(
   if (!isLater(setter, dateSetter)) return { seq, changed, unchanged: [item] };
   setDate(sql, tick.itemId, tick.nextDate, setter, seq);
   return { seq, changed: [...changed, item], unchanged: [] };
+}
+
+/** Ticks tasks in one go, each as its own change, as ticking each in turn would. Returns null,
+ *  changing nothing, unless each is a task the member sees, ticked once, that doesn't repeat, isn't
+ *  archived, and whose completion id is new. */
+export function tickTasksTogether(
+  sql: SqlStorage,
+  memberId: string,
+  ticks: readonly { setter: Setter; tick: TaskTick }[],
+): Applied[] | null {
+  const itemIds = ticks.map(({ tick }) => tick.itemId);
+  const completionIds = ticks.map(({ tick }) => tick.completionId);
+  if (new Set(itemIds).size !== ticks.length || new Set(completionIds).size !== ticks.length) {
+    return null;
+  }
+  const once = ({ tick }: { tick: TaskTick }) =>
+    isId(tick.completionId) && tick.occurrence === "" && tick.nextDate === "";
+  if (!ticks.every(once)) return null;
+  const items = JSON.stringify(itemIds);
+  const found = new Map(
+    sql
+      .exec<{
+        id: string;
+        kind: string;
+        repeat: string | null;
+        owner_id: string | null;
+        space_kind: string;
+        archived: number;
+      }>(
+        `SELECT items.id, items.kind, items.repeat, spaces.owner_id, spaces.kind AS space_kind,
+           spaces.archived
+         FROM items JOIN spaces ON spaces.id = items.space_id WHERE items.id IN ${inJson}`,
+        items,
+      )
+      .toArray()
+      .map((task) => [task.id, task]),
+  );
+  const tickable = itemIds.every((id) => {
+    const task = found.get(id);
+    return (
+      task && sees(memberId, task) && task.archived === 0 && task.kind === "task" && !task.repeat
+    );
+  });
+  if (!tickable) return null;
+  const completions = JSON.stringify(completionIds);
+  const existed = sql
+    .exec(
+      `SELECT 1 FROM completions WHERE id IN ${inJson}
+       UNION ALL SELECT 1 FROM tombstones WHERE kind = 'completion' AND id IN ${inJson}
+       LIMIT 1`,
+      completions,
+      completions,
+    )
+    .toArray();
+  if (existed.length > 0) return null;
+
+  const done = new Map(
+    sql
+      .exec<{ item_id: string; id: string }>(
+        `SELECT item_id, id FROM completions WHERE item_id IN ${inJson} AND occurrence = ''`,
+        items,
+      )
+      .toArray()
+      .map(({ item_id, id }) => [item_id, id]),
+  );
+  const lastTicks = new Map(
+    sql
+      .exec<{ item_id: string; at: number; change_id: string }>(
+        `SELECT item_id, at, change_id FROM last_ticks WHERE item_id IN ${inJson} AND occurrence = ''`,
+        items,
+      )
+      .toArray()
+      .map(({ item_id, at, change_id }) => [item_id, { at, changeId: change_id }]),
+  );
+  const seqs = nextSeqs(sql, ticks.length);
+  const won: [string, number, string][] = [];
+  const added: [string, string, number, number, string][] = [];
+  const applied = ticks.map(({ setter, tick }, turn): Applied => {
+    const seq = seqs[turn] ?? 0;
+    const last = lastTicks.get(tick.itemId);
+    const wins = !last || isLater(setter, last);
+    if (wins) won.push([tick.itemId, setter.at, setter.changeId]);
+    const completion = done.get(tick.itemId);
+    if (!wins || completion) {
+      const unchanged: RowKey[] = completion ? [{ kind: "completion", id: completion }] : [];
+      return { seq, changed: [], unchanged };
+    }
+    added.push([tick.completionId, tick.itemId, setter.at, seq, setter.changeId]);
+    return { seq, changed: [{ kind: "completion", id: tick.completionId }], unchanged: [] };
+  });
+  if (won.length > 0) {
+    sql.exec(
+      `INSERT INTO last_ticks (item_id, occurrence, at, change_id)
+       SELECT value ->> 0, '', value ->> 1, value ->> 2 FROM json_each(?) WHERE true
+       ON CONFLICT (item_id, occurrence) DO UPDATE SET at = excluded.at, change_id = excluded.change_id`,
+      JSON.stringify(won),
+    );
+  }
+  if (added.length > 0) {
+    sql.exec(
+      `INSERT INTO completions (id, item_id, occurrence, done_at, done_by, seq, tick_change_id)
+       SELECT value ->> 0, value ->> 1, '', value ->> 2, ?, value ->> 3, value ->> 4
+       FROM json_each(?)`,
+      memberId,
+      JSON.stringify(added),
+    );
+  }
+  return applied;
 }
 
 /** Unticks a task the member sees, whoever ticked it, removing the occurrence's completion unless

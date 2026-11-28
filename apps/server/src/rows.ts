@@ -48,6 +48,14 @@ export function nextSeq(sql: SqlStorage): number {
   return sql.exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq").one().seq;
 }
 
+/** Gives `count` changes the next numbers in the household's sequence, in order. */
+export function nextSeqs(sql: SqlStorage, count: number): number[] {
+  const last = sql
+    .exec<{ seq: number }>("UPDATE household SET seq = seq + ? RETURNING seq", count)
+    .one().seq;
+  return Array.from({ length: count }, (_, index) => last - count + 1 + index);
+}
+
 const pulledTables = [
   ["members", "spaces", "pages", "google_connections"],
   ["items", "stickers", "completions", "tombstones", "hidden_rows"],
@@ -100,6 +108,20 @@ function readAll<T>(sql: SqlStorage, query: string, ...bindings: unknown[]): T[]
     rows.push(row as T);
   }
   return rows;
+}
+
+/** A deleted row's tombstone: the change that deleted it, and the member who could see it, or
+ *  every member when null. */
+export type Buried = RowKey & { visibleTo: string | null; seq: number };
+
+/** Leaves tombstones for deleted rows. */
+export function bury(sql: SqlStorage, rows: readonly Buried[]): void {
+  if (rows.length === 0) return;
+  sql.exec(
+    `INSERT INTO tombstones (kind, id, visible_to, seq)
+     SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3 FROM json_each(?)`,
+    JSON.stringify(rows.map(({ kind, id, visibleTo, seq }) => [kind, id, visibleTo, seq])),
+  );
 }
 
 /** The ids of some rows, by kind, each kind in the order its rows first come. */
