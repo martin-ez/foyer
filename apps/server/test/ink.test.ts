@@ -276,6 +276,26 @@ describe("a page's ink", () => {
     expect(await robinDevice.updates()).toEqual([]);
   });
 
+  it("is sent to each of a member's devices whose last ink pull was the page, and not to their others", async () => {
+    const onDay = await connect(alex);
+    const alsoOnDay = await connect(alex);
+    const onNextDay = await connect(alex);
+    const samDevice = await connect(sam);
+    await samDevice.push(dayPage, nextDayPage);
+    await onDay.catchUpInk(day);
+    await alsoOnDay.catchUpInk(day);
+    await onNextDay.catchUpInk(nextDay);
+    await Promise.all([onDay.updates(), alsoOnDay.updates(), onNextDay.updates()]);
+    const stroke = strokeAdd({ pageId: day });
+
+    await samDevice.push(stroke);
+
+    for (const device of [onDay, alsoOnDay]) {
+      expect(strokesIn(await device.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
+    }
+    expect(await onNextDay.updates()).toEqual([]);
+  });
+
   it("stops coming once the device pulls another page's ink", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
