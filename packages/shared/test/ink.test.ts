@@ -2,12 +2,15 @@ import { create, toBinary } from "@bufbuild/protobuf";
 import {
   decodeSamples,
   encodeSamples,
+  readStrokeFixture,
   type StrokeSamples,
   samplesProblem,
+  strokeBounds,
   strokeProblem,
   strokeSampleLimit,
 } from "@foyer/shared";
 import { Input, SamplesSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
+import { strokeFixtures } from "@foyer/shared/stroke-fixtures";
 import { describe, expect, it } from "vitest";
 
 const degree = Math.PI / 180;
@@ -73,6 +76,42 @@ describe("encodeSamples and decodeSamples", () => {
     expect(() => decodeSamples(encoded({ x: [], y: [], time: [] }))).toThrow(
       "A stroke must have at least one sample.",
     );
+  });
+});
+
+describe("strokeBounds", () => {
+  it("covers every point a stroke passes through, widened by its brush's size", () => {
+    const samples = { x: [120, 80.5, 140.25], y: [300, 310, 295.75], time: [0, 8, 16] };
+
+    expect(strokeBounds({ size: 2, samples: encodeSamples(samples) })).toEqual({
+      x: 78.5,
+      y: 293.75,
+      width: 63.75,
+      height: 18.25,
+    });
+  });
+
+  it("covers a dot, the size of its brush around it", () => {
+    const dot = encodeSamples({ x: [50], y: [60], time: [0] });
+
+    expect(strokeBounds({ size: 3, samples: dot })).toEqual({ x: 47, y: 57, width: 6, height: 6 });
+  });
+
+  it("agrees with decodeSamples on every recorded stroke", () => {
+    for (const fixture of Object.values(strokeFixtures)) {
+      for (const { size, samples } of readStrokeFixture(fixture)) {
+        const { x, y } = decodeSamples(samples);
+        const left = Math.min(...x) - size;
+        const top = Math.min(...y) - size;
+
+        expect(strokeBounds({ size, samples })).toEqual({
+          x: expect.closeTo(left, 6),
+          y: expect.closeTo(top, 6),
+          width: expect.closeTo(Math.max(...x) + size - left, 6),
+          height: expect.closeTo(Math.max(...y) + size - top, 6),
+        });
+      }
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import {
+  type Box,
   calendarPageId,
   calendarPageKinds,
   minutesIntoDay,
@@ -7,6 +8,7 @@ import {
   type PageSize,
   type PlacedSticker,
   planCalendarStickers,
+  strokeBounds,
 } from "@foyer/shared";
 import type { Setter } from "./changes";
 import { inJson, nextSeq, type RowKey } from "./rows";
@@ -39,6 +41,14 @@ export function settleCalendarStickers(
   const targetsOf = (item: ItemRow) =>
     item.date ? calendarPageKinds.map((kind) => calendarPageId(kind, item.date ?? "")) : [];
   const calendarPages = pagesAmong(sql, [...items.values()].flatMap(targetsOf));
+  const inkOf = new Map<string, Box[]>();
+  const inkOn = (pageId: string) => {
+    const known = inkOf.get(pageId);
+    if (known) return known;
+    const ink = inkOnPage(sql, pageId);
+    inkOf.set(pageId, ink);
+    return ink;
+  };
   for (const itemId of ids) {
     const item = items.get(itemId);
     if (!item || item.kind === "note") continue;
@@ -57,6 +67,7 @@ export function settleCalendarStickers(
       plan = planCalendarStickers({
         ...options,
         stickers: stickersOnItsDay(sql, itemId, othersOn),
+        inkOn,
       });
     }
     const { pages, place, move, remove } = plan;
@@ -241,6 +252,16 @@ function stickersOnItsDay(
     )
     .toArray()
     .map(placedSticker);
+}
+
+function inkOnPage(sql: SqlStorage, pageId: string): Box[] {
+  return sql
+    .exec<{ size: number; samples: ArrayBuffer }>(
+      "SELECT size, samples FROM strokes WHERE page_id = ? AND samples IS NOT NULL",
+      pageId,
+    )
+    .toArray()
+    .map(({ size, samples }) => strokeBounds({ size, samples: new Uint8Array(samples) }));
 }
 
 function placedSticker(row: StickerRow): PlacedSticker {

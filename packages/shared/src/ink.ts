@@ -1,4 +1,6 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { BinaryReader, WireType } from "@bufbuild/protobuf/wire";
+import type { Box } from "./calendar-layout";
 import { Input, type Samples, SamplesSchema, Tool } from "./gen/foyer/ink/v1/ink_pb";
 
 /** A stroke's samples, one list per value, all of the same length: where the pen was, in points
@@ -91,6 +93,49 @@ export function strokeProblem(stroke: {
     return `A stroke's size must be more than 0 and at most ${strokeSizeLimit} points.`;
   }
   return samplesProblem(stroke.samples);
+}
+
+/** The box a stroke's ink covers on its page, in points: around all its samples, widened on each
+ *  side by its brush's size. Reads only where the pen was, so it's cheaper than `decodeSamples`,
+ *  and trusts the samples to be a stroke's, as `samplesProblem` checks. */
+export function strokeBounds(stroke: { size: number; samples: Uint8Array }): Box {
+  const reader = new BinaryReader(stroke.samples);
+  const along = { x: new Extent(), y: new Extent() };
+  while (reader.pos < reader.len) {
+    const [field, wireType] = reader.tag();
+    const extent = field === xField ? along.x : field === yField ? along.y : null;
+    if (!extent) {
+      reader.skip(wireType, field);
+    } else if (wireType === WireType.LengthDelimited) {
+      const end = reader.uint32() + reader.pos;
+      while (reader.pos < end) extent.step(reader.sint32());
+    } else {
+      extent.step(reader.sint32());
+    }
+  }
+  const scale = scales.x;
+  const reach = stroke.size;
+  return {
+    x: along.x.least / scale - reach,
+    y: along.y.least / scale - reach,
+    width: (along.x.most - along.x.least) / scale + 2 * reach,
+    height: (along.y.most - along.y.least) / scale + 2 * reach,
+  };
+}
+
+const xField = SamplesSchema.field.x.number;
+const yField = SamplesSchema.field.y.number;
+
+class Extent {
+  #at = 0;
+  least = Number.POSITIVE_INFINITY;
+  most = Number.NEGATIVE_INFINITY;
+
+  step(difference: number): void {
+    this.#at += difference;
+    if (this.#at < this.least) this.least = this.#at;
+    if (this.#at > this.most) this.most = this.#at;
+  }
 }
 
 function readSamples(encoded: Uint8Array): StrokeSamples | string {

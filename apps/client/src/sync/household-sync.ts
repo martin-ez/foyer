@@ -3,6 +3,7 @@ import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   addDays,
   afterPlan,
+  type Box,
   type CalendarPageKind,
   calendarPageOf,
   daysBetween,
@@ -27,6 +28,7 @@ import {
   signedOutCloseCode,
   spaceNameProblem,
   spacePageId,
+  strokeBounds,
   timeOfDay,
 } from "@foyer/shared";
 import type { GoogleConnection } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
@@ -1068,6 +1070,18 @@ export class HouseholdSync {
         y,
         occurrence,
       }));
+    let inkByPage: Map<string, Box[]> | null = null;
+    const inkOn = (pageId: string): Box[] => {
+      if (!inkByPage) {
+        inkByPage = new Map();
+        for (const stroke of this.#state.strokes.values()) {
+          const onPage = inkByPage.get(stroke.pageId) ?? [];
+          onPage.push(boundsOf(stroke));
+          inkByPage.set(stroke.pageId, onPage);
+        }
+      }
+      return inkByPage.get(pageId) ?? [];
+    };
     const createPage = (pageId: string, size: PageSize): ChangeInit[] => {
       const calendar = calendarPageOf(pageId);
       if (!calendar || pages.has(pageId)) return [];
@@ -1103,7 +1117,7 @@ export class HouseholdSync {
             stickers = [...stickers, { id: stickerId, pageId: spot.pageId, itemId, ...placed }];
           }
         }
-        const plan = planCalendarStickers({ itemId, date, time, kept, stickers, pages });
+        const plan = planCalendarStickers({ itemId, date, time, kept, stickers, pages, inkOn });
         for (const page of plan.pages) changes.push(...createPage(page.pageId, page.size));
         for (const { stickerId, pageId, x, y, occurrence } of plan.place) {
           const value = { stickerId, pageId, x, y, kind, itemId, occurrence };
@@ -1746,6 +1760,16 @@ const calendarPageKinds: Record<CalendarPageKind, PageKind> = {
 function sizeOfCalendarPage(pageId: string, pages: ReadonlyMap<string, PageSize>): PageSize {
   const calendar = calendarPageOf(pageId);
   return pages.get(pageId) ?? pageSizeFor(calendar?.kind ?? "day");
+}
+
+const boundsOfSamples = new WeakMap<Uint8Array, Box>();
+
+function boundsOf(stroke: Stroke): Box {
+  const known = boundsOfSamples.get(stroke.samples);
+  if (known) return known;
+  const bounds = strokeBounds(stroke);
+  boundsOfSamples.set(stroke.samples, bounds);
+  return bounds;
 }
 
 function strokeOf(added: StrokeAdd, memberId: string): Stroke {
