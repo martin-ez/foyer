@@ -130,17 +130,21 @@ describe("what the iPad keeps once a member's session has ended", () => {
     expect(await kept.unsent?.load()).toEqual([change]);
   });
 
-  it("deletes them once someone else signs in", async () => {
+  it("keeps them until the member signs in again, whoever signs in meanwhile", async () => {
     const me = newId();
     const housemate = newId();
-    const app = await sessionEnded(me);
-
+    let app = await sessionEnded(me);
     await app.forgetOtherMembers(housemate);
+    await app.forgetOtherMembers(newId());
+    app = await launchApp();
 
-    expect(await (await launchApp()).deviceStorageOf(me).unsent?.load()).toEqual([]);
+    await app.forgetOtherMembers(me);
+
+    expect(await app.deviceStorageOf(me).unsent?.load()).toEqual([change]);
+    expect(await app.deviceStorageOf(me).store?.load()).toEqual(nothingKept);
   });
 
-  it("deletes them when someone else signs in before the app is launched again", async () => {
+  it("keeps them when someone else signs in before the app is launched again", async () => {
     const me = newId();
     const app = await launchApp();
     app.deviceStorageOf(me).unsent?.keep([change]);
@@ -148,8 +152,8 @@ describe("what the iPad keeps once a member's session has ended", () => {
 
     await app.forgetOtherMembers(newId());
 
-    expect(await app.deviceStorageOf(me).unsent?.load()).toEqual([]);
-    expect(await (await launchApp()).deviceStorageOf(me).unsent?.load()).toEqual([]);
+    expect(await app.deviceStorageOf(me).unsent?.load()).toEqual([change]);
+    expect(await (await launchApp()).deviceStorageOf(me).unsent?.load()).toEqual([change]);
   });
 
   it("keeps them when the member signs in again before the session ends a second time", async () => {
@@ -166,19 +170,34 @@ describe("what the iPad keeps once a member's session has ended", () => {
     ]);
   });
 
-  it("deletes an earlier member's unsent changes when another member's session ends too", async () => {
+  it("keeps each member's unsent changes when both their sessions end", async () => {
     const me = newId();
     const housemate = newId();
+    const theirs = { ...change, changeId: "b" };
     let app = await sessionEnded(me);
     await app.forgetOtherMembers(housemate);
-    app.deviceStorageOf(housemate).unsent?.keep([change]);
+    app.deviceStorageOf(housemate).unsent?.keep([theirs]);
     await app.forgetEndedSession(housemate);
     app = await launchApp();
 
-    await app.forgetOtherMembers(housemate);
+    await app.forgetOtherMembers(newId());
 
-    expect(await app.deviceStorageOf(me).unsent?.load()).toEqual([]);
-    expect(await app.deviceStorageOf(housemate).unsent?.load()).toEqual([change]);
+    expect(await app.deviceStorageOf(me).unsent?.load()).toEqual([change]);
+    expect(await app.deviceStorageOf(housemate).unsent?.load()).toEqual([theirs]);
+  });
+
+  it("deletes the Keychain entry earlier versions kept for an ended session, and keeps its changes", async () => {
+    const me = newId();
+    let app = await launchApp();
+    app.deviceStorageOf(me).unsent?.keep([change]);
+    await app.forgetEndedSession(me);
+    keychain.set("unsent-changes-of-ended-session", me);
+    app = await launchApp();
+
+    await app.forgetOtherMembers(newId());
+
+    expect(keychain.has("unsent-changes-of-ended-session")).toBe(false);
+    expect(await (await launchApp()).deviceStorageOf(me).unsent?.load()).toEqual([change]);
   });
 });
 

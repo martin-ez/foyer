@@ -8,7 +8,7 @@ export type DeviceStorage = { unsent?: UnsentChanges; store?: HouseholdStore };
 
 const databases = new Map<string, HouseholdDatabase>();
 
-const unsentOfEndedSession = "unsent-changes-of-ended-session";
+const endedSessionOfEarlierVersions = "unsent-changes-of-ended-session";
 const householdCopyOf = "household-copy-of";
 
 function fileOf(memberId: string): string {
@@ -44,30 +44,20 @@ export async function forgetDeviceStorage(memberId: string): Promise<void> {
 }
 
 /** Forgets what the iPad keeps for a member whose session the household ended, except their unsent
- *  changes, which it sends once they sign in again. If someone else signs in first, they're
- *  deleted (`forgetOtherMembers`). */
+ *  changes, which it sends once they sign in again, whoever signs in meanwhile. */
 export async function forgetEndedSession(memberId: string): Promise<void> {
-  await forgetEndedSessionOfOthers(memberId);
-  await SecureStore.setItemAsync(unsentOfEndedSession, memberId);
+  await stopHoldingCopyOf(memberId);
   await databaseOf(memberId).keepOnlyUnsent();
 }
 
-/** Forgets what the iPad keeps for anyone but the member who just signed in. A member whose session
- *  ended loses their unsent changes, which only they may send. A member someone signed in over
- *  keeps only theirs, which the iPad sends once they sign in again. */
+/** Forgets what the iPad keeps for anyone but the member who just signed in, except each member's
+ *  unsent changes, which the iPad sends once that member signs in again. */
 export async function forgetOtherMembers(memberId: string): Promise<void> {
-  await forgetEndedSessionOfOthers(memberId);
+  await SecureStore.deleteItemAsync(endedSessionOfEarlierVersions);
   const held = await SecureStore.getItemAsync(householdCopyOf);
   if (held === memberId) return;
   if (held !== null) await databaseOf(held).keepOnlyUnsent();
   await SecureStore.setItemAsync(householdCopyOf, memberId);
-}
-
-async function forgetEndedSessionOfOthers(memberId: string): Promise<void> {
-  const kept = await SecureStore.getItemAsync(unsentOfEndedSession);
-  if (kept === null) return;
-  if (kept !== memberId) await forgetDeviceStorage(kept);
-  await SecureStore.deleteItemAsync(unsentOfEndedSession);
 }
 
 async function stopHoldingCopyOf(memberId: string): Promise<void> {
