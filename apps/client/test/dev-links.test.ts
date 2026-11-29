@@ -30,6 +30,17 @@ describe("followDevLink", () => {
     ]);
   });
 
+  it("hands how long to delay each stroke's hand-off to the Pencil's page", () => {
+    const handler = vi.fn();
+    const stop = handleDevLink("delay-handoff", handler);
+
+    const followed = followDevLink("foyer://dev/delay-handoff?ms=1500");
+    stop();
+
+    expect(followed).toBe(true);
+    expect(handler.mock.calls[0]?.[0].get("ms")).toBe("1500");
+  });
+
   it("follows the link given as a path too", () => {
     const handler = vi.fn();
     const stop = handleDevLink("sign-in", handler);

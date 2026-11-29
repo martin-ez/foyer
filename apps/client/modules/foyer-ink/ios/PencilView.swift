@@ -30,11 +30,14 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
   private var stillTicks = 0
   private var placedAt: Viewport?
   private var writing = false
+  private var awaitingStroke = false
+  private var liftedAt = 0
   private var knownStrokes = 0
   private var nextHandoff = 0
   private var handedOff: [(handoff: Int, drawnAt: Int?)] = []
 
   private static let ticksToKeepDrawnStrokes = 4
+  private static let ticksToAwaitStroke = 30
   private static let pencilMaximumForce = 4.166666666666667
 
   required init(appContext: AppContext? = nil) {
@@ -205,7 +208,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     let moving = scroll.isTracking || scroll.isDragging || scroll.isZooming || scroll.isDecelerating
       || scroll.isZoomBouncing || isAnimating(scroll.layer) || isAnimating(zoomed?.layer)
     stillTicks = moving ? 0 : stillTicks + 1
-    if stillTicks >= 2, !writing, handedOff.isEmpty, let viewport = currentViewport(),
+    if stillTicks >= 2, !strokeInFlight, handedOff.isEmpty, let viewport = currentViewport(),
       placedAt.map({ !$0.isSame(as: viewport) }) ?? true
     {
       place(at: viewport)
@@ -215,6 +218,10 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
 
   private func isAnimating(_ layer: CALayer?) -> Bool {
     !(layer?.animationKeys() ?? []).isEmpty
+  }
+
+  private var strokeInFlight: Bool {
+    writing || (awaitingStroke && ticks - liftedAt <= Self.ticksToAwaitStroke)
   }
 
   // MARK: Strokes
@@ -229,16 +236,19 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
 
   func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
     writing = true
+    awaitingStroke = true
   }
 
   func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
     writing = false
+    liftedAt = ticks
   }
 
   func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
     let strokes = canvasView.drawing.strokes
     defer { knownStrokes = strokes.count }
     guard strokes.count > knownStrokes else { return }
+    awaitingStroke = false
     for stroke in strokes[knownStrokes...] {
       nextHandoff += 1
       handedOff.append((nextHandoff, nil))
@@ -254,7 +264,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
   }
 
   private func letGoOfDrawnStrokes() {
-    guard !writing else { return }
+    guard !strokeInFlight else { return }
     let drawn = handedOff.prefix { entry in
       entry.drawnAt.map { ticks - $0 > Self.ticksToKeepDrawnStrokes } ?? false
     }
