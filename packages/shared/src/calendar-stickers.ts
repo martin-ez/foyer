@@ -87,14 +87,15 @@ export type PlacedSticker = {
   occurrence: string;
 };
 
-/** The next free spot in a day's box on a calendar page, or in a day page's strip: at its left
- *  edge, below the lowest of the day's stickers there. When the box is full, it goes on the lowest
- *  one, a little lower, like a pile. */
+/** The next free spot in a day's box on a calendar page, or in a day page's strip: below the lowest
+ *  of the day's stickers, at the left edge or just below or right of the `ink` in the way. Without
+ *  one, as if there were no ink; and when the box is full, on the lowest sticker, like a pile. */
 export function spotInDay(
   pageId: string,
   page: PageSize,
   date: string,
   stickers: Iterable<PlacedSticker>,
+  ink: readonly Box[] = [],
 ): PagePoint {
   const layout = calendarLayout(pageId, page);
   const area = layout?.days.find((day) => day.date === date)?.stickers;
@@ -102,6 +103,7 @@ export function spotInDay(
   const box = area ?? { x: 0, y: 0, ...page };
   const { width, height } = calendarStickerSize;
   const left = box.x + calendarStickerGap;
+  const right = Math.max(box.x + box.width - calendarStickerGap - width, left);
   const top = box.y + calendarStickerGap;
   const bottom = Math.max(box.y + box.height - calendarStickerGap - height, top);
   let lowest: PlacedSticker | null = null;
@@ -110,11 +112,13 @@ export function spotInDay(
     if (timeline && !inStrip(timeline, sticker.y)) continue;
     if (!lowest || sticker.y > lowest.y) lowest = sticker;
   }
-  if (!lowest) return { x: left, y: top };
-  const below = lowest.y + height + calendarStickerGap;
-  if (below <= bottom) return { x: left, y: below };
-  const x = Math.min(Math.max(lowest.x, box.x), Math.max(box.x + box.width - width, box.x));
-  return { x, y: Math.min(lowest.y + pileStep, bottom) };
+  const below = lowest ? lowest.y + height + calendarStickerGap : top;
+  if (below > bottom && lowest) {
+    const x = Math.min(Math.max(lowest.x, box.x), Math.max(box.x + box.width - width, box.x));
+    return { x, y: Math.min(lowest.y + pileStep, bottom) };
+  }
+  const corners = { x: left, y: below, width: right - left, height: bottom - below };
+  return clearSpot(corners, inkAround(ink, box)) ?? { x: left, y: below };
 }
 
 /** A day page's timeline, or null for any other page. */
@@ -123,13 +127,14 @@ export function timelineOf(pageId: string, page: PageSize): Timeline | null {
 }
 
 /** Where a sticker for a time goes on a day page's timeline, in minutes after midnight: its top
- *  edge at that time, in the first column right of the hours where it covers no other sticker, or
- *  in the first column, a little to the right of those it covers, when every column is taken. */
+ *  edge at that time, in the first column right of the hours free of stickers and `ink`, or else of
+ *  stickers; when every column is taken, in the first, a little right of those it covers. */
 export function spotAtTime(
   pageId: string,
   page: PageSize,
   minutes: number,
   stickers: Iterable<PlacedSticker>,
+  ink: readonly Box[] = [],
 ): PagePoint {
   const timeline = timelineOf(pageId, page);
   if (!timeline) return { x: 0, y: 0 };
@@ -140,9 +145,14 @@ export function spotAtTime(
     (sticker) => sticker.pageId === pageId && Math.abs(sticker.y - y) < height,
   );
   const covers = (x: number) => near.filter((sticker) => Math.abs(sticker.x - x) < width).length;
+  const inkNear = inkAround(ink, timeline.box);
+  const columns: number[] = [];
   for (let x = timeline.left; x <= right; x += width + calendarStickerGap) {
-    if (covers(x) === 0) return { x, y };
+    if (covers(x) === 0) columns.push(x);
   }
+  const clear = columns.find((x) => !inkNear.some((box) => overlaps(box, { x, y, width, height })));
+  const x = clear ?? columns[0];
+  if (x !== undefined) return { x, y };
   return { x: Math.min(timeline.left + covers(timeline.left) * pileStep, right), y };
 }
 
@@ -192,8 +202,13 @@ export function planCalendarStickers(options: {
   stickers: readonly PlacedSticker[];
   /** The calendar pages that have been created, with their sizes. */
   pages: ReadonlyMap<string, PageSize>;
+  /** The ink on a calendar page, as the boxes its strokes cover (`strokeBounds`), which new spots
+   *  go around: asked only of the pages a spot is needed on. None for a page whose ink isn't held,
+   *  which is placed on as if it had none. */
+  inkOn?: (pageId: string) => readonly Box[];
 }): CalendarStickerPlan {
   const { itemId, date, time = null, kept = new Set(), stickers, pages } = options;
+  const inkOn = (pageId: string) => options.inkOn?.(pageId) ?? [];
   const plan: CalendarStickerPlan = { pages: [], place: [], move: [], remove: [] };
   for (const kind of calendarPageKinds) {
     const mine = stickers.filter(
@@ -212,12 +227,12 @@ export function planCalendarStickers(options: {
     if (settled) {
       if (!sitsAtItsTime(settled, size, time)) {
         const others = stickers.filter((sticker) => sticker !== settled);
-        const spot = spotFor(pageId, size, date, time, others);
+        const spot = spotFor(pageId, size, date, time, others, inkOn(pageId));
         plan.move.push({ stickerId: settled.id, ...spot, occurrence: date });
       }
       continue;
     }
-    const spot = spotFor(pageId, size, date, time, stickers);
+    const spot = spotFor(pageId, size, date, time, stickers, inkOn(pageId));
     const onPage = loose.find((sticker) => sticker.pageId === pageId);
     if (onPage) {
       plan.move.push({ stickerId: onPage.id, ...spot, occurrence: date });
@@ -255,10 +270,45 @@ function spotFor(
   date: string,
   time: number | null,
   stickers: readonly PlacedSticker[],
+  ink: readonly Box[],
 ): PagePoint {
   return time !== null && timelineOf(pageId, page)
-    ? spotAtTime(pageId, page, time, stickers)
-    : spotInDay(pageId, page, date, stickers);
+    ? spotAtTime(pageId, page, time, stickers, ink)
+    : spotInDay(pageId, page, date, stickers, ink);
+}
+
+function inkAround(ink: readonly Box[], area: Box): Box[] {
+  const gap = calendarStickerGap;
+  return ink
+    .map((box) => ({
+      x: box.x - gap,
+      y: box.y - gap,
+      width: box.width + 2 * gap,
+      height: box.height + 2 * gap,
+    }))
+    .filter((box) => overlaps(box, area));
+}
+
+function clearSpot(corners: Box, taken: readonly Box[]): PagePoint | null {
+  const { width, height } = calendarStickerSize;
+  const within = (value: number, from: number, length: number) =>
+    value >= from && value <= from + length;
+  const ys = [corners.y, ...taken.map((box) => box.y + box.height)]
+    .filter((y) => within(y, corners.y, corners.height))
+    .sort((a, b) => a - b);
+  for (const y of new Set(ys)) {
+    const band = taken.filter((box) => box.y < y + height && box.y + box.height > y);
+    const xs = [corners.x, ...band.map((box) => box.x + box.width)]
+      .filter((x) => within(x, corners.x, corners.width))
+      .sort((a, b) => a - b);
+    const x = xs.find((x) => !band.some((box) => overlaps(box, { x, y, width, height })));
+    if (x !== undefined) return { x, y };
+  }
+  return null;
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
 function sitsAtItsTime(sticker: PlacedSticker, page: PageSize, time: number | null): boolean {

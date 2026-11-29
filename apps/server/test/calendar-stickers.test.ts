@@ -3,14 +3,19 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   a2Landscape,
   a4Portrait,
+  type Box,
   type CalendarPageKind,
+  calendarLayout,
   calendarPageId,
   calendarPageKinds,
+  calendarStickerSize,
+  encodeSamples,
   heightOfTime,
   inStrip,
   newId,
   spacePageId,
   spotInDay,
+  strokeBounds,
   timelineOf,
 } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -36,6 +41,8 @@ import {
   signIn,
   stickerMove,
   stickerPlace,
+  strokeAdd,
+  strokeErase,
   taskTick,
   taskUntick,
 } from "./sync-device";
@@ -364,6 +371,102 @@ describe("keeping an item's calendar stickers on its day", () => {
     await device.push(taskUntick({ itemId: task.itemId, occurrence: "2026-11-17" }));
 
     expect(daysOf(await calendarStickers(device, task.itemId))).toEqual(onDay("2026-11-17"));
+  });
+});
+
+describe("placing calendar stickers around ink", () => {
+  const date = "2026-11-17";
+
+  function stickerArea(kind: CalendarPageKind): Box {
+    const pageId = calendarPageId(kind, date);
+    const area = calendarLayout(pageId, sizeOf(kind))?.days.find((day) => day.date === date);
+    if (!area) throw new Error(`${date} isn't on ${pageId}`);
+    return area.stickers;
+  }
+
+  function strokeAcross(kind: CalendarPageKind, box: Box) {
+    const samples = encodeSamples({
+      x: [box.x, box.x + box.width],
+      y: [box.y, box.y + box.height],
+      time: [0, 40],
+    });
+    const change = strokeAdd({ pageId: calendarPageId(kind, date), samples, size: 2 });
+    return { change, bounds: strokeBounds({ size: 2, samples }) };
+  }
+
+  function covers(sticker: { x: number; y: number }, ink: Box) {
+    const { width, height } = calendarStickerSize;
+    return (
+      sticker.x < ink.x + ink.width &&
+      ink.x < sticker.x + width &&
+      sticker.y < ink.y + ink.height &&
+      ink.y < sticker.y + height
+    );
+  }
+
+  function scribbleAtTheTop(kind: CalendarPageKind) {
+    const area = stickerArea(kind);
+    return strokeAcross(kind, { x: area.x + 20, y: area.y + 10, width: 120, height: 40 });
+  }
+
+  it("places a new task below the scribbles at the top of its day, on each of its pages", async () => {
+    const { device } = await connect(alex);
+    const inbox = await spaceOf(device, SpaceKind.INBOX);
+    const scribbles = calendarPageKinds.map(scribbleAtTheTop);
+    await device.push(
+      ...calendarPageKinds.map((kind) => calendarPage(kind, date)),
+      ...scribbles.map(({ change }) => change),
+    );
+    const task = itemCreate({ spaceId: inbox, date });
+
+    await device.push(task);
+
+    const stickers = await calendarStickers(device, idOf(task));
+    calendarPageKinds.forEach((kind, index) => {
+      const pageId = calendarPageId(kind, date);
+      const ink = scribbles[index]?.bounds;
+      const placed = stickers.find((sticker) => sticker.pageId === pageId);
+      expect(placed, kind).toMatchObject(spotInDay(pageId, sizeOf(kind), date, [], ink && [ink]));
+      expect(placed && ink && covers(placed, ink), kind).toBe(false);
+    });
+  });
+
+  it("places a new task as without ink when ink fills its day", async () => {
+    const { device } = await connect(alex);
+    const inbox = await spaceOf(device, SpaceKind.INBOX);
+    const filled = calendarPageKinds.map((kind) => strokeAcross(kind, stickerArea(kind)).change);
+    await device.push(...calendarPageKinds.map((kind) => calendarPage(kind, date)), ...filled);
+    const task = itemCreate({ spaceId: inbox, date });
+
+    await device.push(task);
+
+    const stickers = await calendarStickers(device, idOf(task));
+    for (const kind of calendarPageKinds) {
+      const pageId = calendarPageId(kind, date);
+      const placed = stickers.find((sticker) => sticker.pageId === pageId);
+      expect(placed, kind).toMatchObject(spotInDay(pageId, sizeOf(kind), date, []));
+    }
+  });
+
+  it("places a new task over ink that was erased", async () => {
+    const { device } = await connect(alex);
+    const inbox = await spaceOf(device, SpaceKind.INBOX);
+    const scribbles = calendarPageKinds.map(scribbleAtTheTop);
+    await device.push(
+      ...calendarPageKinds.map((kind) => calendarPage(kind, date)),
+      ...scribbles.map(({ change }) => change),
+    );
+    await device.push(strokeErase(scribbles.map(({ change }) => idOf(change))));
+    const task = itemCreate({ spaceId: inbox, date });
+
+    await device.push(task);
+
+    const stickers = await calendarStickers(device, idOf(task));
+    for (const kind of calendarPageKinds) {
+      const pageId = calendarPageId(kind, date);
+      const placed = stickers.find((sticker) => sticker.pageId === pageId);
+      expect(placed, kind).toMatchObject(spotInDay(pageId, sizeOf(kind), date, []));
+    }
   });
 });
 

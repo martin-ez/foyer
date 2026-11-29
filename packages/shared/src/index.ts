@@ -51,6 +51,7 @@ export {
   encodeSamples,
   type StrokeSamples,
   samplesProblem,
+  strokeBounds,
   strokeProblem,
   strokeSampleLimit,
   strokeSizeLimit,

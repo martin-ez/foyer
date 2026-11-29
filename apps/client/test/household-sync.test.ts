@@ -3,6 +3,7 @@ import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   a2Landscape,
   a4Portrait,
+  calendarLayout,
   calendarPageId,
   calendarPageKinds,
   calendarStickerGap,
@@ -16,7 +17,9 @@ import {
   pageMargin,
   signedOutCloseCode,
   spacePageId,
+  spotInDay,
   stickerGap,
+  strokeBounds,
   taskStickerSize,
   timelineOf,
 } from "@foyer/shared";
@@ -2463,6 +2466,93 @@ describe("calendar stickers", () => {
     const onDayPage = (id: string) =>
       onCalendar(id).find(({ pageId }) => pageId === "day:2026-11-20");
     expect(onDayPage(task.id)?.y).toBeGreaterThan((onDayPage(itemId)?.y ?? 0) + calendarStickerGap);
+  });
+
+  describe("around ink", () => {
+    const date = "2026-11-20";
+    const week = calendarPageId("week", date);
+    const day = calendarPageId("day", date);
+    const sizes: Record<string, typeof a4Portrait> = { [day]: a4Portrait };
+
+    function scribbleOn(pageId: string) {
+      const size = sizes[pageId] ?? a2Landscape;
+      const area = calendarLayout(pageId, size)?.days.find((each) => each.date === date)?.stickers;
+      const x = (area?.x ?? 0) + 10;
+      const y = (area?.y ?? 0) + 10;
+      const samples = encodeSamples({ x: [x, x + 150], y: [y, y + 60], time: [0, 30] });
+      return { samples, ink: [strokeBounds({ size: 2, samples })] };
+    }
+
+    function strokeRow(seq: number, pageId: string, samples: Uint8Array): RowInit {
+      const value = {
+        id: newId(),
+        pageId,
+        drawnBy: housemate,
+        input: Input.PENCIL,
+        tool: Tool.PEN,
+        colour: 0x1a1a1a,
+        size: 2,
+        samples,
+      };
+      return { seq: BigInt(seq), row: { case: "stroke", value } };
+    }
+
+    function placedOn(pageId: string) {
+      const sticker = onCalendar(task.id).find((each) => each.pageId === pageId);
+      return sticker && { x: sticker.x, y: sticker.y };
+    }
+
+    it("places a dated task around the ink it holds on its pages, and as before on others", () => {
+      startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
+      const scribble = scribbleOn(week);
+      sync.followInk(week);
+      household().inkReply(week, [strokeRow(3, week, scribble.samples)], 3);
+
+      sync.setDate(task.id, date);
+
+      expect(placedOn(week)).toEqual(spotInDay(week, a2Landscape, date, [], scribble.ink));
+      expect(placedOn(week)).not.toEqual(spotInDay(week, a2Landscape, date, []));
+      for (const kind of ["month", "day"] as const) {
+        const pageId = calendarPageId(kind, date);
+        const size = sizes[pageId] ?? a2Landscape;
+        expect(placedOn(pageId), kind).toEqual(spotInDay(pageId, size, date, []));
+      }
+    });
+
+    it("places a dated task around its own strokes not sent yet", () => {
+      startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
+      const scribble = scribbleOn(day);
+      sync.addStroke(day, {
+        drawnAt: Date.now(),
+        input: Input.PENCIL,
+        tool: Tool.PEN,
+        colour: 0x1a1a1a,
+        size: 2,
+        samples: scribble.samples,
+      });
+
+      sync.setDate(task.id, date);
+
+      expect(placedOn(day)).toEqual(spotInDay(day, a4Portrait, date, [], scribble.ink));
+      expect(placedOn(day)).not.toEqual(spotInDay(day, a4Portrait, date, []));
+    });
+
+    it("places a dated task over ink the household erased", () => {
+      startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
+      const scribble = scribbleOn(week);
+      const row = strokeRow(3, week, scribble.samples);
+      sync.followInk(week);
+      household().inkReply(week, [row], 3);
+      const id = row.row?.case === "stroke" ? (row.row.value.id ?? "") : "";
+      household().update({
+        seq: 4n,
+        row: { case: "deleted", value: { kind: RowKind.STROKE, id } },
+      });
+
+      sync.setDate(task.id, date);
+
+      expect(placedOn(week)).toEqual(spotInDay(week, a2Landscape, date, []));
+    });
   });
 
   it("keeps a sticker's day when it moves within it", () => {
