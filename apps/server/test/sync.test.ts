@@ -482,6 +482,19 @@ describe("actions", () => {
     expect(await device.updates()).toEqual([]);
   });
 
+  it("answers a change sent twice in one action as it did the first time", async () => {
+    const device = await connect((await signIn(alex)).token);
+    const create = spaceCreate({ name: "Garden" });
+
+    const committed = await device.push(...together([create, create]));
+
+    const seq = seqOf(committed.results[0]);
+    expect(committed.results.map(seqOf)).toEqual([seq, seq]);
+    expect(describeRows(await device.updates())).toEqual([
+      { space: "Garden", kind: SpaceKind.SHARED, ownerId: "" },
+    ]);
+  });
+
   it("applies each action, and each change on its own, apart from the others in a push", async () => {
     const device = await connect((await signIn(alex)).token);
     const garden = spaceCreate({ name: "Garden" });

@@ -29,9 +29,17 @@ import {
   occurrenceMovesWithSeries,
   redateEvents,
 } from "./events";
-import { deleteInkOnPagesOf } from "./ink";
 import { type MovedUp, type Placer, stickMovedUp } from "./moved-up";
-import { idsByKind, inJson, joinPageSpace, nextSeq, type RowKey } from "./rows";
+import {
+  type Buried,
+  bury,
+  idsByKind,
+  inJson,
+  joinPageSpace,
+  nextSeq,
+  nextSeqs,
+  type RowKey,
+} from "./rows";
 import { canSee } from "./spaces";
 import { buryGroups, textOnPagesOf } from "./text";
 
@@ -531,62 +539,184 @@ function deleteFound(
       itemId,
     )
     .toArray();
-  for (const { id } of children) {
+  if (children.length > 0) {
     sql.exec(
-      "UPDATE items SET parent_id = ?, parent_at = ?, parent_change_id = ?, seq = ? WHERE id = ?",
+      `UPDATE items SET parent_id = ?, parent_at = ?, parent_change_id = ?, seq = ?
+       WHERE id IN ${inJson}`,
       item.parent_id,
       setter.at,
       setter.changeId,
       seq,
-      id,
+      JSON.stringify(children.map(({ id }) => id)),
     );
   }
-  const owner = item.owner_id;
-  const bury = (kind: RowKey["kind"], id: string, visibleTo: string | null) =>
-    sql.exec(
-      "INSERT INTO tombstones (kind, id, visible_to, seq) VALUES (?, ?, ?, ?)",
-      kind,
-      id,
-      visibleTo,
-      seq,
-    );
-  const stickers = sql
-    .exec<{ id: string; owner_id: string | null }>(
-      `SELECT stickers.id, spaces.owner_id FROM stickers
-       JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
-       WHERE stickers.id IN (
-         SELECT id FROM stickers WHERE item_id = ?
-         UNION SELECT id FROM stickers WHERE page_id IN (SELECT id FROM pages WHERE item_id = ?))`,
-      itemId,
-      itemId,
-    )
-    .toArray();
-  for (const sticker of stickers) {
-    sql.exec("DELETE FROM stickers WHERE id = ?", sticker.id);
-    bury("sticker", sticker.id, sticker.owner_id);
-  }
-  const groups = textOnPagesOf(sql, [itemId])
-    .filter(({ kind }) => kind === "text_group")
-    .map(({ id }) => id);
-  const text = buryGroups(sql, groups, owner, seq);
-  const carried = carriedBy(sql, [itemId]).filter(({ kind }) => kind !== "sticker");
-  for (const row of carried) bury(row.kind, row.id, owner);
-  sql.exec("DELETE FROM completions WHERE item_id = ?", itemId);
-  sql.exec("DELETE FROM last_ticks WHERE item_id = ?", itemId);
-  deleteInkOnPagesOf(sql, itemId);
-  sql.exec("DELETE FROM pages WHERE item_id = ?", itemId);
-  sql.exec("DELETE FROM items WHERE id = ?", itemId);
-  bury("item", itemId, owner);
+  const [deleted = []] = deleteLeaves(sql, [{ itemId, owner: item.owner_id, seq }]);
   const to = { spaceId: item.space_id, parentId: item.parent_id };
   const changed: RowKey[] = [
-    { kind: "item", id: itemId },
-    ...carried,
-    ...text,
-    ...stickers.map(({ id }): RowKey => ({ kind: "sticker", id })),
+    ...deleted,
     ...children.map(({ id }): RowKey => ({ kind: "item", id })),
     ...stickMovedUp(sql, children, to, placer, seq),
   ];
   return { seq, changed, unchanged: [] };
+}
+
+/** Deletes items in one go, each as its own change, as deleting each in turn would. Returns null,
+ *  changing nothing, unless each is an item the member sees, not archived, and everything under it
+ *  comes before it, as when a task is deleted with everything under it, deepest first. */
+export function deleteItemsTogether(
+  sql: SqlStorage,
+  memberId: string,
+  itemIds: readonly string[],
+): Applied[] | null {
+  if (new Set(itemIds).size !== itemIds.length) return null;
+  const ids = JSON.stringify(itemIds);
+  const found = new Map(
+    sql
+      .exec<{ id: string; owner_id: string | null; space_kind: string; archived: number }>(
+        `SELECT items.id, spaces.owner_id, spaces.kind AS space_kind, spaces.archived
+         FROM items JOIN spaces ON spaces.id = items.space_id WHERE items.id IN ${inJson}`,
+        ids,
+      )
+      .toArray()
+      .map((item) => [item.id, item]),
+  );
+  const deletable = itemIds.every((id) => {
+    const item = found.get(id);
+    return item && sees(memberId, item) && item.archived === 0;
+  });
+  if (!deletable) return null;
+  const turnOf = new Map(itemIds.map((id, turn) => [id, turn]));
+  const under = sql
+    .exec<{ id: string; parent_id: string }>(
+      `SELECT id, parent_id FROM items WHERE parent_id IN ${inJson}`,
+      ids,
+    )
+    .toArray();
+  const deletedFirst = ({ id, parent_id }: { id: string; parent_id: string }) =>
+    (turnOf.get(id) ?? itemIds.length) < (turnOf.get(parent_id) ?? 0);
+  if (!under.every(deletedFirst)) return null;
+
+  const seqs = nextSeqs(sql, itemIds.length);
+  const leaves = itemIds.map((itemId, turn) => ({
+    itemId,
+    owner: found.get(itemId)?.owner_id ?? null,
+    seq: seqs[turn] ?? 0,
+  }));
+  return deleteLeaves(sql, leaves).map((changed, turn) => ({
+    seq: seqs[turn] ?? 0,
+    changed,
+    unchanged: [],
+  }));
+}
+
+/** Whether a member sees an item in a space of this kind and owner. */
+export function sees(
+  memberId: string,
+  space: { space_kind: string; owner_id: string | null },
+): boolean {
+  return space.space_kind === "shared" || space.owner_id === memberId;
+}
+
+function deleteLeaves(
+  sql: SqlStorage,
+  leaves: readonly { itemId: string; owner: string | null; seq: number }[],
+): RowKey[][] {
+  const turnOf = new Map(leaves.map(({ itemId }, turn) => [itemId, turn]));
+  const ids = JSON.stringify(leaves.map(({ itemId }) => itemId));
+  const bodyPages = JSON.stringify(leaves.map(({ itemId }) => itemPageId(itemId)));
+  const stickers = sql
+    .exec<{ id: string; item_id: string; page_id: string; owner_id: string | null }>(
+      `SELECT stickers.id, stickers.item_id, stickers.page_id, spaces.owner_id FROM stickers
+       JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
+       WHERE stickers.id IN (
+         SELECT id FROM stickers WHERE item_id IN ${inJson}
+         UNION SELECT id FROM stickers WHERE page_id IN ${inJson})`,
+      ids,
+      bodyPages,
+    )
+    .toArray();
+  if (stickers.length > 0) {
+    sql.exec(
+      `DELETE FROM stickers WHERE id IN ${inJson}`,
+      JSON.stringify(stickers.map(({ id }) => id)),
+    );
+  }
+  const completions = sql
+    .exec<{ id: string; item_id: string }>(
+      `DELETE FROM completions WHERE item_id IN ${inJson} RETURNING id, item_id`,
+      ids,
+    )
+    .toArray();
+  const pages = deleteBodyPages(sql, leaves);
+  sql.exec(`DELETE FROM last_ticks WHERE item_id IN ${inJson}`, ids);
+  sql.exec(`DELETE FROM items WHERE id IN ${inJson}`, ids);
+
+  const of = leaves.map(() => ({
+    carried: [] as RowKey[],
+    text: [] as RowKey[],
+    stickers: [] as RowKey[],
+  }));
+  for (const { id, item_id } of completions) {
+    of[turnOf.get(item_id) ?? 0]?.carried.push({ kind: "completion", id });
+  }
+  for (const { turn, page, text } of pages) {
+    of[turn]?.carried.push(page);
+    of[turn]?.text.push(...text);
+  }
+  const buried: Buried[] = [];
+  const turnOfBodyPage = new Map(leaves.map(({ itemId }, turn) => [itemPageId(itemId), turn]));
+  for (const { id, item_id, page_id, owner_id } of stickers) {
+    const firstToDeleteIt = Math.min(
+      turnOf.get(item_id) ?? leaves.length,
+      turnOfBodyPage.get(page_id) ?? leaves.length,
+    );
+    of[firstToDeleteIt]?.stickers.push({ kind: "sticker", id });
+    const seq = leaves[firstToDeleteIt]?.seq ?? 0;
+    buried.push({ kind: "sticker", id, visibleTo: owner_id, seq });
+  }
+  const changed = leaves.map(({ itemId, owner, seq }, turn): RowKey[] => {
+    const { carried = [], text = [], stickers = [] } = of[turn] ?? {};
+    const item: RowKey = { kind: "item", id: itemId };
+    for (const row of [item, ...carried]) buried.push({ ...row, visibleTo: owner, seq });
+    return [item, ...carried, ...text, ...stickers];
+  });
+  bury(sql, buried);
+  return changed;
+}
+
+function deleteBodyPages(
+  sql: SqlStorage,
+  leaves: readonly { itemId: string; owner: string | null; seq: number }[],
+): { turn: number; page: RowKey; text: RowKey[] }[] {
+  const turnOf = new Map(leaves.map(({ itemId }, turn) => [itemPageId(itemId), turn]));
+  const pageIds = sql
+    .exec<{ id: string }>(
+      `SELECT id FROM pages WHERE id IN ${inJson}`,
+      JSON.stringify([...turnOf.keys()]),
+    )
+    .toArray()
+    .map(({ id }) => id);
+  if (pageIds.length === 0) return [];
+  const ids = JSON.stringify(pageIds);
+  const groups = sql
+    .exec<{ id: string; page_id: string }>(
+      `SELECT id, page_id FROM text_groups WHERE page_id IN ${inJson}`,
+      ids,
+    )
+    .toArray();
+  const deleted = pageIds.map((pageId) => {
+    const turn = turnOf.get(pageId) ?? 0;
+    const { owner = null, seq = 0 } = leaves[turn] ?? {};
+    const onPage = groups.filter(({ page_id }) => page_id === pageId).map(({ id }) => id);
+    return {
+      turn,
+      page: { kind: "page", id: pageId } as RowKey,
+      text: buryGroups(sql, onPage, owner, seq),
+    };
+  });
+  sql.exec(`DELETE FROM strokes WHERE page_id IN ${inJson}`, ids);
+  sql.exec(`DELETE FROM pages WHERE id IN ${inJson}`, ids);
+  return deleted;
 }
 
 function carriedBy(sql: SqlStorage, itemIds: readonly string[]): RowKey[] {
@@ -632,10 +762,10 @@ export function itemFor(
   itemId: string,
 ): { item: ItemRow } | { applied: Applied } {
   const [item] = sql
-    .exec<ItemRow>(
-      `SELECT items.kind, items.space_id, spaces.owner_id, items.parent_id, items.parent_at,
-         items.parent_change_id, items.date, items.time, items.repeat, items.repeat_at,
-         items.repeat_change_id,
+    .exec<ItemRow & { space_kind: string }>(
+      `SELECT items.kind, items.space_id, spaces.owner_id, spaces.kind AS space_kind,
+         items.parent_id, items.parent_at, items.parent_change_id, items.date, items.time,
+         items.repeat, items.repeat_at, items.repeat_change_id,
          items.space_at, items.space_change_id,
          items.title_at, items.title_change_id, items.description_at, items.description_change_id,
          items.date_at, items.date_change_id, items.time_at, items.time_change_id
@@ -643,7 +773,7 @@ export function itemFor(
       itemId,
     )
     .toArray();
-  if (item && canSee(sql, memberId, item.space_id)) return { item };
+  if (item && sees(memberId, item)) return { item };
   const deleted =
     !item &&
     sql.exec("SELECT 1 FROM tombstones WHERE kind = 'item' AND id = ?", itemId).toArray().length >

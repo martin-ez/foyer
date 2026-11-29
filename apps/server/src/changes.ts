@@ -10,14 +10,21 @@ import {
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { spaceIsArchived, touchesArchivedSpace } from "./archived";
 import { itemsOfRows, settleCalendarStickers } from "./calendar-stickers";
-import { tickTask, untickTask } from "./completions";
+import { tickTask, tickTasksTogether, untickTask } from "./completions";
 import { queueEventWrites, wakeWaitingWrites } from "./event-sync";
 import { setEventTime } from "./events";
 import { addStroke, eraseStrokes } from "./ink";
-import { createItem, deleteItem, moveItem, setItemField, setItemRepeat } from "./items";
+import {
+  createItem,
+  deleteItem,
+  deleteItemsTogether,
+  moveItem,
+  setItemField,
+  setItemRepeat,
+} from "./items";
 import { setItemParent } from "./nesting";
 import { createPage } from "./pages";
-import { nextSeq, type RowKey } from "./rows";
+import { inJson, nextSeq, type RowKey } from "./rows";
 import { namesSeenBy, spacesSeenBy } from "./spaces";
 import { moveSticker, placeSticker, removeSticker } from "./stickers";
 import {
@@ -72,6 +79,34 @@ export function applyPush(
 
 type Outcome = { seq: number } | { refused: string };
 
+function applyTogether(
+  sql: SqlStorage,
+  memberId: string,
+  changes: Change[],
+  now: number,
+): Applied[] | null {
+  const ids = changes.map(({ changeId }) => changeId);
+  if (changes.length < 2 || new Set(ids).size !== ids.length || !ids.every(isId)) return null;
+  const made = changes.flatMap((change) => {
+    const setter = setterOf(change, now);
+    return setter ? [{ setter, change: change.change }] : [];
+  });
+  if (made.length < changes.length) return null;
+  const deleted = made.flatMap(({ change }) =>
+    change.case === "itemDelete" ? [change.value.itemId] : [],
+  );
+  if (deleted.length === changes.length) return deleteItemsTogether(sql, memberId, deleted);
+  const ticks = made.flatMap(({ setter, change }) =>
+    change.case === "taskTick" ? [{ setter, tick: change.value }] : [],
+  );
+  if (ticks.length === changes.length) return tickTasksTogether(sql, memberId, ticks);
+  return null;
+}
+
+function setterOf({ changeId, at }: Change, now: number): Setter | null {
+  return at ? { at: Math.min(timestampMs(at), now), changeId } : null;
+}
+
 const unexpected = "Something went wrong while saving this change.";
 
 function actionsOf(changes: Change[]): Change[][] {
@@ -101,31 +136,50 @@ function applyAction(
     actionId === "" || isId(actionId) ? null : "An action's id must be a UUID version 7.";
   let refused: { refused: string };
   try {
-    return storage.transactionSync(() =>
-      changes.map((change) => {
-        const before = rememberedOutcome(storage.sql, change.changeId);
-        if (before && "refused" in before) throw new ActionRefused(before.refused);
-        if (before) return answerAgain(before);
-        const applied = problem ? { refused: problem } : apply(storage.sql, memberId, change, now);
+    return storage.transactionSync(() => {
+      const before = rememberedOutcomes(storage.sql, changes);
+      const together =
+        problem === null && before.size === 0
+          ? applyTogether(storage.sql, memberId, changes, now)
+          : null;
+      const committed: [string, Applied][] = [];
+      const outcomes = changes.map((change, index) => {
+        const remembered = before.get(change.changeId);
+        if (remembered && "refused" in remembered) throw new ActionRefused(remembered.refused);
+        if (remembered) return answerAgain(remembered);
+        const applied =
+          together?.[index] ??
+          (problem ? { refused: problem } : apply(storage.sql, memberId, change, now));
         if ("refused" in applied) throw new ActionRefused(applied.refused);
-        remember(storage.sql, change.changeId, memberId, applied, now);
-        queueEventWrites(storage.sql, applied.changed);
+        before.set(change.changeId, applied);
+        committed.push([change.changeId, applied]);
         return applied;
-      }),
-    );
+      });
+      remember(storage.sql, memberId, committed, now);
+      queueEventWrites(
+        storage.sql,
+        committed.flatMap(([, applied]) => ("changed" in applied ? applied.changed : [])),
+      );
+      return outcomes;
+    });
   } catch (error) {
     if (!(error instanceof ActionRefused)) return failed(changes, error);
     refused = { refused: error.reason };
   }
   try {
-    return storage.transactionSync(() =>
-      changes.map((change) => {
-        const before = rememberedOutcome(storage.sql, change.changeId);
-        if (before) return answerAgain(before);
-        remember(storage.sql, change.changeId, memberId, refused, now);
+    return storage.transactionSync(() => {
+      const before = rememberedOutcomes(storage.sql, changes);
+      const newlyRefused: [string, Applied][] = [];
+      const outcomes = changes.map((change) => {
+        const remembered = before.get(change.changeId);
+        if (remembered) return answerAgain(remembered);
+        before.set(change.changeId, refused);
+        newlyRefused.push([change.changeId, refused]);
         return refused;
-      }),
-    );
+      });
+      remember(storage.sql, memberId, newlyRefused, now);
+      return outcomes;
+    });
   } catch (error) {
     return failed(changes, error);
   }
@@ -166,8 +220,8 @@ const creatableSpaceKinds: Partial<Record<SpaceKind, "personal" | "shared">> = {
 
 function apply(sql: SqlStorage, memberId: string, change: Change, now: number): Applied {
   if (!isId(change.changeId)) return { refused: "A change's id must be a UUID version 7." };
-  if (!change.at) return { refused: "A change must say when it was made." };
-  const setter = { at: Math.min(timestampMs(change.at), now), changeId: change.changeId };
+  const setter = setterOf(change, now);
+  if (!setter) return { refused: "A change must say when it was made." };
   if (touchesArchivedSpace(sql, memberId, change.change)) return { refused: spaceIsArchived };
 
   switch (change.change.case) {
@@ -354,31 +408,40 @@ export function isLater(change: Setter, than: Setter): boolean {
   return change.at > than.at || (change.at === than.at && change.changeId > than.changeId);
 }
 
-function rememberedOutcome(sql: SqlStorage, changeId: string): Outcome | null {
-  const [remembered] = sql
-    .exec<{ seq: number | null; refused: string | null }>(
-      "SELECT seq, refused FROM changes WHERE id = ?",
-      changeId,
+function rememberedOutcomes(sql: SqlStorage, changes: Change[]): Map<string, Outcome> {
+  const remembered = sql
+    .exec<{ id: string; seq: number | null; refused: string | null }>(
+      `SELECT id, seq, refused FROM changes WHERE id IN ${inJson}`,
+      JSON.stringify(changes.map(({ changeId }) => changeId)),
     )
     .toArray();
-  if (!remembered) return null;
-  return remembered.seq === null ? { refused: remembered.refused ?? "" } : { seq: remembered.seq };
+  return new Map(
+    remembered.map(({ id, seq, refused }): [string, Outcome] => [
+      id,
+      seq === null ? { refused: refused ?? "" } : { seq },
+    ]),
+  );
 }
 
 function remember(
   sql: SqlStorage,
-  changeId: string,
   memberId: string,
-  applied: Applied,
+  outcomes: [changeId: string, applied: Applied][],
   now: number,
 ): void {
-  if (!isId(changeId)) return;
+  const rows = outcomes
+    .filter(([changeId]) => isId(changeId))
+    .map(([changeId, applied]) => [
+      changeId,
+      "seq" in applied ? applied.seq : null,
+      "refused" in applied ? applied.refused : null,
+    ]);
+  if (rows.length === 0) return;
   sql.exec(
-    "INSERT INTO changes (id, member_id, seq, refused, received_at) VALUES (?, ?, ?, ?, ?)",
-    changeId,
+    `INSERT INTO changes (id, member_id, seq, refused, received_at)
+     SELECT value ->> 0, ?, value ->> 1, value ->> 2, ? FROM json_each(?)`,
     memberId,
-    "seq" in applied ? applied.seq : null,
-    "refused" in applied ? applied.refused : null,
     now,
+    JSON.stringify(rows),
   );
 }

@@ -9,11 +9,13 @@ import {
   idOf,
   itemCreate,
   itemDelete,
+  itemSetRepeat,
   madeAt,
   signIn,
   spaceCreate,
   taskTick,
   taskUntick,
+  together,
 } from "./sync-device";
 
 const alex = "member@example.com";
@@ -86,6 +88,15 @@ function resultOf(result: ChangeResult | undefined) {
 
 function secondsAgo(seconds: number) {
   return { at: madeAt(Date.now() - seconds * 1000) };
+}
+
+function seqsOf(results: ChangeResult[]) {
+  return results.map(({ result }) => (result.case === "seq" ? Number(result.value) : null));
+}
+
+function oneAfterAnother(seqs: (number | null)[]) {
+  const first = seqs[0] ?? 0;
+  return seqs.map((_, index) => first + index);
 }
 
 describe("ticking tasks", () => {
@@ -198,6 +209,118 @@ describe("ticking tasks", () => {
 
     expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
     expect(deletedIn(await device.updates(), RowKind.ITEM)).toEqual([itemId]);
+  });
+});
+
+describe("ticking a task with everything under it", () => {
+  it("ticks them in one action, each as its own change, for every device that sees them", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const { memberId: alexId } = await signIn(alex);
+    const home = await newSharedSpace(alexDevice);
+    const itemIds = [await newTask(alexDevice, home), await newTask(alexDevice, home)];
+    itemIds.push(await newTask(alexDevice, home));
+    await samDevice.updates();
+    const tickedAt = Date.now() - 5_000;
+
+    const ticks = itemIds.map((itemId) => taskTick({ itemId }, { at: madeAt(tickedAt) }));
+    const committed = await alexDevice.push(...together(ticks));
+
+    const seqs = seqsOf(committed.results);
+    expect(seqs).toEqual(oneAfterAnother(seqs));
+    const completions = ticks.map((tick, index) => ({
+      id: idOf(tick),
+      itemId: itemIds[index],
+      occurrence: "",
+      doneAt: tickedAt,
+      doneBy: alexId,
+    }));
+    for (const device of [alexDevice, samDevice]) {
+      expect(completionsIn(await device.updates())).toEqual(completions);
+      expect(completionsIn(await rowsCaughtUpBy(device))).toEqual(completions);
+    }
+  });
+
+  it("leaves a task that's ticked, or unticked later, as it is, and ticks the rest", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const done = await newTask(alexDevice, home);
+    const unticked = await newTask(alexDevice, home);
+    const open = await newTask(alexDevice, home);
+    const first = taskTick({ itemId: done }, secondsAgo(30));
+    await samDevice.push(first, taskTick({ itemId: unticked }, secondsAgo(40)));
+    await samDevice.push(taskUntick({ itemId: unticked }, secondsAgo(10)));
+    await samDevice.updates();
+    await alexDevice.updates();
+
+    const late = taskTick({ itemId: open }, secondsAgo(20));
+    const committed = await alexDevice.push(
+      ...together([
+        taskTick({ itemId: done }, secondsAgo(20)),
+        taskTick({ itemId: unticked }, secondsAgo(20)),
+        late,
+      ]),
+    );
+
+    expect(committed.results.map(resultOf)).toEqual([
+      { committed: true },
+      { committed: true },
+      { committed: true },
+    ]);
+    const ids = (rows: Row[]) =>
+      completionsIn(rows)
+        .map(({ id }) => id)
+        .sort();
+    const kept = [idOf(first), idOf(late)].sort();
+    expect(ids(await alexDevice.updates())).toEqual(kept);
+    expect(ids(await samDevice.updates())).toEqual([idOf(late)]);
+    expect(ids(await rowsCaughtUpBy(samDevice))).toEqual(kept);
+  });
+
+  it("ticks a repeating task in the same action, moving it to its next date", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const plain = await newTask(device, inbox);
+    const bins = itemCreate({ spaceId: inbox, date: "2026-11-17" }, secondsAgo(60));
+    await device.push(bins, itemSetRepeat(idOf(bins), "FREQ=WEEKLY"));
+    await device.updates();
+
+    const committed = await device.push(
+      ...together([
+        taskTick({ itemId: plain }),
+        taskTick({ itemId: idOf(bins), occurrence: "2026-11-17", nextDate: "2026-11-24" }),
+      ]),
+    );
+
+    expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
+    const rows = await device.updates();
+    expect(completionsIn(rows).map(({ itemId, occurrence }) => ({ itemId, occurrence }))).toEqual([
+      { itemId: plain, occurrence: "" },
+      { itemId: idOf(bins), occurrence: "2026-11-17" },
+    ]);
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        row: expect.objectContaining({
+          case: "item",
+          value: expect.objectContaining({ id: idOf(bins), date: "2026-11-24" }),
+        }),
+      }),
+    );
+  });
+
+  it("refuses the whole action, ticking nothing, when one tick would be refused", async () => {
+    const device = await connect(alex);
+    const itemId = await newTask(device, await spaceOwnedBy(device, SpaceKind.INBOX));
+
+    const committed = await device.push(
+      ...together([taskTick({ itemId }), taskTick({ itemId: newId() })]),
+    );
+
+    const refused = { refused: "There's no such item." };
+    expect(committed.results.map(resultOf)).toEqual([refused, refused]);
+    expect(await device.updates()).toEqual([]);
+    expect(completionsIn(await rowsCaughtUpBy(device))).toEqual([]);
   });
 });
 

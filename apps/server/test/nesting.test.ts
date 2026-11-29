@@ -29,6 +29,7 @@ import {
   pageCreate,
   signIn,
   spaceCreate,
+  spaceSetArchived,
   stickerPlace,
   stickerRemove,
   taskTick,
@@ -642,6 +643,118 @@ describe("deleting an item with items under it", () => {
     ]);
   });
 });
+
+describe("deleting a task with everything under it", () => {
+  it("deletes them in one action, each as its own change, for every device that sees them", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const party = await newTask(alexDevice, home);
+    const carried = await putManyUnder(alexDevice, home, party);
+    await samDevice.updates();
+    const before = await cursorOf(samDevice);
+
+    const deletions = (await deepestFirst(alexDevice, party)).map((id) => itemDelete(id));
+    const committed = await alexDevice.push(...together(deletions));
+
+    const seqs = seqsOf(committed.results);
+    expect(seqs).toEqual(oneAfterAnother(seqs));
+    for (const rows of [
+      await alexDevice.updates(),
+      await samDevice.updates(),
+      await rowsCaughtUpBy(samDevice, before),
+    ]) {
+      expect(carriedIn(rows)).toEqual(new Map());
+      for (const [kind, ids] of carried) expect(deletedIn(rows, kind).sort()).toEqual(ids);
+    }
+    const afterFirst = await rowsCaughtUpBy(samDevice, seqs[0] ?? 0);
+    expect(deletedIn(afterFirst, RowKind.ITEM)).not.toContain(idOf(deletions[0] ?? itemDelete("")));
+    expect(deletedIn(afterFirst, RowKind.STICKER)).toHaveLength(
+      (carried.get(RowKind.STICKER)?.length ?? 0) - 1,
+    );
+  });
+
+  it("sends a personal task's deletions only to its owner's devices", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const personal = await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL);
+    const party = await newTask(alexDevice, personal);
+    const food = await newTask(alexDevice, personal, party);
+    await samDevice.updates();
+
+    await alexDevice.push(...together([itemDelete(food), itemDelete(party)]));
+
+    expect(deletedIn(await alexDevice.updates(), RowKind.ITEM)).toEqual([food, party]);
+    expect(await samDevice.updates()).toEqual([]);
+    expect(deletedIn(await rowsCaughtUpBy(samDevice), RowKind.ITEM)).toEqual([]);
+  });
+
+  it("moves up what's under an item the action deletes before it", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const party = await newTask(device, inbox);
+    const food = await newTask(device, inbox, party);
+    const cake = await newTask(device, inbox, food);
+
+    const committed = await device.push(...together([itemDelete(party), itemDelete(food)]));
+
+    expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
+    expect(itemsIn(await rowsCaughtUpBy(device))).toEqual([
+      { id: cake, spaceId: inbox, parentId: "" },
+    ]);
+  });
+
+  it("refuses the whole action, deleting nothing, when one deletion would be refused", async () => {
+    const device = await connect(alex);
+    const home = await newSharedSpace(device);
+    const party = await newTask(device, home);
+    const food = await newTask(device, home, party);
+    const archived = await newSharedSpace(device);
+    const bins = await newTask(device, archived);
+    const binBags = await newTask(device, archived, bins);
+    await device.push(spaceSetArchived(archived, true));
+    await device.updates();
+
+    const missing = await device.push(
+      ...together([itemDelete(food), itemDelete(party), itemDelete(newId())]),
+    );
+    const inArchive = await device.push(...together([itemDelete(binBags), itemDelete(bins)]));
+
+    const noSuchItem = { refused: "There's no such item." };
+    expect(missing.results.map(resultOf)).toEqual([noSuchItem, noSuchItem, noSuchItem]);
+    const isArchived = { refused: "This space is archived. Restore it to change it." };
+    expect(inArchive.results.map(resultOf)).toEqual([isArchived, isArchived]);
+    expect(await device.updates()).toEqual([]);
+    expect(
+      itemsIn(await rowsCaughtUpBy(device))
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([party, food, bins, binBags].sort());
+  });
+});
+
+async function deepestFirst(device: Device, root: string): Promise<string[]> {
+  const items = itemsIn(await rowsCaughtUpBy(device));
+  const depthOf = (id: string): number => {
+    const parentId = items.find((item) => item.id === id)?.parentId ?? "";
+    return parentId === "" ? 0 : 1 + depthOf(parentId);
+  };
+  const isUnder = (id: string): boolean => {
+    const parentId = items.find((item) => item.id === id)?.parentId ?? "";
+    return parentId === root || (parentId !== "" && isUnder(parentId));
+  };
+  const under = items.map(({ id }) => id).filter(isUnder);
+  return [...under.sort((a, b) => depthOf(b) - depthOf(a)), root];
+}
+
+function seqsOf(results: ChangeResult[]) {
+  return results.map(({ result }) => (result.case === "seq" ? Number(result.value) : null));
+}
+
+function oneAfterAnother(seqs: (number | null)[]) {
+  const first = seqs[0] ?? 0;
+  return seqs.map((_, index) => first + index);
+}
 
 describe("stickers of items under another", () => {
   it("go on their parent's body page, and not on another's or a space's page", async () => {
