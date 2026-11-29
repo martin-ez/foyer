@@ -9,6 +9,7 @@ import {
   type StrokeDrawn,
 } from "../../modules/foyer-ink";
 import type { Point } from "../page/sheet-camera";
+import { handleDevLink } from "../shell/dev-links";
 import type { HouseholdSync } from "../sync/household-sync";
 import { eraserReach, strokesCrossed } from "./eraser";
 import { defaultInkSize } from "./ink-width";
@@ -31,9 +32,20 @@ export function PagePencil({
   const pencil = useRef<PencilViewHandle>(null);
   const [choice] = usePencilChoice();
   const [drawnUpTo, setDrawnUpTo] = useState(0);
+  const [handoffDelay, setHandoffDelay] = useState(0);
   useEffect(() => {
-    if (drawnUpTo > 0) pencil.current?.strokeDrawn(drawnUpTo);
-  }, [drawnUpTo]);
+    if (!__DEV__) return;
+    return handleDevLink("delay-handoff", (params) => setHandoffDelay(Number(params.get("ms"))));
+  }, []);
+  useEffect(() => {
+    if (drawnUpTo === 0) return;
+    if (!handoffDelay) {
+      pencil.current?.strokeDrawn(drawnUpTo);
+      return;
+    }
+    const timer = setTimeout(() => pencil.current?.strokeDrawn(drawnUpTo), handoffDelay);
+    return () => clearTimeout(timer);
+  }, [drawnUpTo, handoffDelay]);
   const pass = useRef<{ erased: Set<string>; at: Point } | null>(null);
 
   const add = ({ nativeEvent: drawn }: { nativeEvent: StrokeDrawn }) => {
