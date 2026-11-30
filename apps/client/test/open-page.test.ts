@@ -1,5 +1,5 @@
 import { a2Landscape, a4Portrait, itemPageId } from "@foyer/shared";
-import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Page, PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describe, expect, it } from "vitest";
@@ -27,6 +27,12 @@ describe("pageIdOf", () => {
 
   it("names a task's body page by its task", () => {
     expect(pageIdOf({ kind: "item", itemId: task.id })).toBe(itemPageId(task.id));
+  });
+
+  it("names a page added to a note by its own id", () => {
+    const pageId = "019a8f4e-5c00-7000-8000-0000000000d1";
+
+    expect(pageIdOf({ kind: "item", itemId: task.id, pageId, number: 2 })).toBe(pageId);
   });
 });
 
@@ -76,5 +82,17 @@ describe("describePage", () => {
 
     expect(describePage(page, known([], [task]))).toBe("Buy milk");
     expect(describePage(page, known())).toBe("Task");
+  });
+
+  it("names a note's pages by its title and their place in it", () => {
+    const note = { ...task, kind: ItemKind.NOTE, title: "Gift ideas" } as Item;
+    const pageId = "019a8f4e-5c00-7000-8000-0000000000d1";
+
+    expect(describePage({ kind: "item", itemId: note.id, number: 1 }, known([], [note]))).toBe(
+      "Gift ideas, page 1",
+    );
+    expect(
+      describePage({ kind: "item", itemId: note.id, pageId, number: 2 }, known([], [note])),
+    ).toBe("Gift ideas, page 2");
   });
 });

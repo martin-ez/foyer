@@ -138,7 +138,16 @@ describe("creating tasks", () => {
       { date: "2026-02-30" },
       "A task's date must be a day, as in “2026-11-17”.",
     ],
-    ["a note, for now", { kind: ItemKind.NOTE }, "Only tasks and events can be created for now."],
+    [
+      "an item of no kind",
+      { kind: ItemKind.UNSPECIFIED },
+      "An item must be a task, an event or a note.",
+    ],
+    [
+      "a time on a note",
+      { kind: ItemKind.NOTE, startsOn: "2026-11-20", endsOn: "2026-11-20" },
+      "Only events have a time.",
+    ],
     [
       "an event in a space without a Google calendar",
       {

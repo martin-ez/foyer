@@ -98,6 +98,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case "textBlockMove":
       return [...ofBlock(change.value.blockId), ...ofGroup(change.value.groupId)];
     case "strokeAdd":
+    case "pageDelete":
       return ofPage(change.value.pageId);
     case "strokeErase":
       return change.value.strokeIds.length === 0

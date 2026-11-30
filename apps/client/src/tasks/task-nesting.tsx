@@ -53,6 +53,34 @@ export function TaskNesting({
   );
 }
 
+/** Where a note sits among other items: the item it's under, which can be opened, with a way to
+ *  take it out, and a search for a task or note to put it under, in a space the household lets it
+ *  move to with what's under it. */
+export function NoteNesting({
+  note,
+  state,
+  sync,
+  onOpenItem,
+}: {
+  note: Item;
+  state: SyncState;
+  sync: HouseholdSync;
+  onOpenItem: (itemId: string) => void;
+}) {
+  return (
+    <View style={styles.section}>
+      <ParentOf item={note} state={state} sync={sync} onOpenTask={onOpenItem} />
+      <PutUnderTask
+        item={note}
+        state={state}
+        sync={sync}
+        label="Put it under a task or note"
+        canGoIn={(spaceId) => canMoveTo(note, spaceId, state.items, state.spaces)}
+      />
+    </View>
+  );
+}
+
 /** Whether an event is an occurrence of a repeating series, which moves to another space only with
  *  its series, in Google Calendar. */
 export function repeats(event: Item): boolean {
@@ -139,7 +167,7 @@ function PutUnderTask({
       : [...state.items.values()]
           .filter(
             (task) =>
-              task.kind === ItemKind.TASK &&
+              (task.kind === ItemKind.TASK || task.kind === ItemKind.NOTE) &&
               !excluded.has(task.id) &&
               state.spaces.some(({ id }) => id === task.spaceId) &&
               canGoIn(task.spaceId) &&
@@ -174,8 +202,8 @@ function PutUnderTask({
   );
 }
 
-/** Deletes a task after asking. A task with items under it asks what becomes of them: deleted
- *  too, moved up to its own parent, or moved to the top of its space. */
+/** Deletes a task or a note after asking. One with items under it asks what becomes of them:
+ *  deleted too, moved up to its own parent, or moved to the top of its space. */
 export function DeleteTask({
   task,
   state,
@@ -194,19 +222,24 @@ export function DeleteTask({
     sync.deleteTask(task.id, what);
     onDeleted();
   };
-  if (!asking) return <Button title="Delete task" onPress={() => setAsking(true)} />;
+  const noun = task.kind === ItemKind.NOTE ? "note" : "task";
+  if (!asking) return <Button title={`Delete ${noun}`} onPress={() => setAsking(true)} />;
 
   return (
     <View style={styles.row}>
       {under === 0 ? (
         <>
-          <Text style={styles.line}>Delete this task and its stickers?</Text>
+          <Text style={styles.line}>
+            {noun === "note"
+              ? "Delete this note and its pages?"
+              : "Delete this task and its stickers?"}
+          </Text>
           <Button title="Delete" onPress={() => remove("delete")} />
         </>
       ) : (
         <>
           <Text style={styles.line}>
-            Delete this task? It has {under === 1 ? "an item" : `${under} items`} under it.
+            Delete this {noun}? It has {under === 1 ? "an item" : `${under} items`} under it.
           </Text>
           <Button title="Delete them too" onPress={() => remove("delete")} />
           {parent ? (

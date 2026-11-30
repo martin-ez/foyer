@@ -1,5 +1,9 @@
+import { router, useLocalSearchParams } from "expo-router";
 import { NotebookScreen } from "../../notebook/notebook-screen";
 
 export default function Notebook() {
-  return <NotebookScreen />;
+  const { note } = useLocalSearchParams<{ note?: string }>();
+  return (
+    <NotebookScreen openNoteId={note} onOpened={() => router.setParams({ note: undefined })} />
+  );
 }

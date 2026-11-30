@@ -782,7 +782,7 @@ describe("stickers of items under another", () => {
 
     expect(committed.results.map(resultOf)).toEqual([
       { committed: true },
-      { refused: "An item's body page only holds the items under it." },
+      { refused: "An item's first page only holds the items under it." },
       { refused: "An item under another goes on its parent's body page." },
     ]);
   });

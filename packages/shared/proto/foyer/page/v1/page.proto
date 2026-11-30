@@ -6,9 +6,9 @@ package foyer.page.v1;
 // (1/72 of an inch) from its top-left corner, with y growing downwards. Devices receive the pages
 // they can see: who sees a page follows the household, space or item it belongs to.
 message Page {
-  // A calendar page is named by its kind and date: "month:2026-11", "week:2026-11-09" or
-  // "day:2026-11-14". A space page is named by its space and number: "space:<space id>:1". A task's
-  // or an event's body page is named by its item: "item:<item id>".
+  // A calendar page is named by its kind and date, as "day:2026-11-14", and a space page by its space
+  // and number, as "space:<space id>:1". An item's first page, its body page, is named by its item,
+  // as "item:<item id>". A page added to a note has an id of its own, a UUID version 7.
   string id = 1;
   PageKind kind = 2;
   // The space whose page it is. Only for space pages.
@@ -36,25 +36,35 @@ enum PageKind {
   // space.
   PAGE_KIND_SPACE = 4;
   // One of a task's, an event's or a note's pages. Seen by the members who see the item's space,
-  // and deleted with the item.
+  // and deleted with the item. A note's pages are in order: its first page, then the pages added
+  // to it, by id.
   PAGE_KIND_ITEM = 5;
 }
 
-// Creates a page. A device sends it when it first puts something on a page, so looking at an empty
-// page creates nothing. Creating a page that already exists has no effect, so two devices creating
-// the same calendar, space or body page offline write on one page.
+// Creates a page, when a device first puts something on it, so looking at an empty page creates
+// nothing, or when someone adds a page to a note. Creating a page that already exists has no
+// effect, so two devices creating the same page offline write on one page.
 message PageCreate {
-  // The page's id, as Page.id describes, which must match its kind, space, number, date and item.
+  // The page's id, as Page.id describes, which must match its kind, space, number, date and item:
+  // a page added to a note is named by a new UUID version 7.
   string page_id = 1;
   PageKind kind = 2;
   // For space pages: the space, which the member must see.
   string space_id = 3;
   // For space pages: which of its space's pages it is, from 1.
   uint32 number = 4;
-  // For item pages: the task, event or note, which the member must see. Only a task's body page
-  // can be created for now.
+  // For item pages: the task, event or note, which the member must see. A task's body page, a
+  // note's first page and the pages added to a note can be created, and an event's body page can't
+  // for now. Only a note has added pages.
   string item_id = 5;
   // The page's width and height in points, each a positive number. A page never changes size.
   double width = 6;
   double height = 7;
+}
+
+// Deletes a page added to a note, with its ink, text and stickers, leaving tombstones as any
+// deletion does. Anyone who sees the note can, except in an archived space. Refused on a note's
+// first page and on every other kind of page. Deleting it again has no effect.
+message PageDelete {
+  string page_id = 1;
 }

@@ -219,7 +219,7 @@ describe("placing stickers", () => {
     );
 
     expect(resultOf(committed.results[0])).toEqual({
-      refused: "An item's body page only holds the items under it.",
+      refused: "An item's first page only holds the items under it.",
     });
   });
 

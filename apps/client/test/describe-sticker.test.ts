@@ -20,6 +20,13 @@ function sticker(kind: StickerKind) {
 }
 
 describe("describeSticker", () => {
+  it("names a note's sticker by its title, and hides it from someone who can't see the note", () => {
+    const note = { ...task, kind: ItemKind.NOTE, title: "Gift ideas" };
+
+    expect(describeSticker(sticker(StickerKind.NOTE), note)).toBe("Note: Gift ideas");
+    expect(describeSticker(sticker(StickerKind.NOTE), undefined)).toBe("Note, hidden");
+  });
+
   it("names a task's sticker by its title", () => {
     expect(describeSticker(sticker(StickerKind.TASK), task)).toBe("Task: Buy milk");
   });

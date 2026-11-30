@@ -1,20 +1,21 @@
 import * as SecureStore from "expo-secure-store";
 
-const key = "calendar-space";
+/** The views that remember the space last picked in them on each device. */
+export type PickedIn = "calendar" | "notebook";
 
-/** The space last picked for something added from the calendar, which the iPad keeps for itself,
- *  in the Keychain, the one place the app stores anything; or null when none was picked. */
-export async function readLastSpace(): Promise<string | null> {
+/** The space last picked for something added from a view, which the iPad keeps for itself, in the
+ *  Keychain, the one place the app stores anything; or null when none was picked. */
+export async function readLastSpace(view: PickedIn): Promise<string | null> {
   try {
-    return await SecureStore.getItemAsync(key);
+    return await SecureStore.getItemAsync(`${view}-space`);
   } catch {
     return null;
   }
 }
 
-/** Keeps the space last picked for something added from the calendar on this device. */
-export async function keepLastSpace(spaceId: string): Promise<void> {
+/** Keeps the space last picked for something added from a view on this device. */
+export async function keepLastSpace(view: PickedIn, spaceId: string): Promise<void> {
   try {
-    await SecureStore.setItemAsync(key, spaceId);
+    await SecureStore.setItemAsync(`${view}-space`, spaceId);
   } catch {}
 }

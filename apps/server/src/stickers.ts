@@ -1,4 +1,4 @@
-import { calendarPageOf, isId, showsDay } from "@foyer/shared";
+import { calendarPageOf, isId, itemPageId, showsDay } from "@foyer/shared";
 import {
   StickerKind,
   type StickerMove,
@@ -27,8 +27,8 @@ type PageRow = {
 };
 
 /** Places a sticker for an item on a page, where the member sees both. A space's page takes its
- *  top-level items, an item's body page the items under it, and a calendar page tasks and events,
- *  on a day the page shows. Its corner must be on the page. */
+ *  top-level tasks and events, an item's first page the items under it, and a calendar page tasks
+ *  and events, on a day the page shows. Its corner must be on the page. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,
@@ -58,14 +58,17 @@ export function placeSticker(
   if (onCalendar && kind === "note") {
     return { refused: "Only tasks and events go on calendar pages for now." };
   }
+  if (page.kind === "space" && kind === "note") {
+    return { refused: "A note never goes on a space's page." };
+  }
   if (page.kind === "space" && item.spaceId !== page.space_id) {
     return { refused: "A space's page only holds the space's own items." };
   }
   if (page.kind === "space" && item.parentId !== null) {
     return { refused: "An item under another goes on its parent's body page." };
   }
-  if (page.kind === "item" && item.parentId !== page.item_id) {
-    return { refused: "An item's body page only holds the items under it." };
+  if (page.kind === "item" && (item.parentId !== page.item_id || !isFirstPage(page))) {
+    return { refused: "An item's first page only holds the items under it." };
   }
   if (!isOnPage(sticker, page)) return { refused: offPage };
 
@@ -136,7 +139,9 @@ export function removeSticker(sql: SqlStorage, memberId: string, remove: Sticker
   const onItsPlace =
     sticker.page_kind === "space"
       ? sticker.page_space_id === sticker.item_space_id && sticker.item_parent_id === null
-      : sticker.page_item_id !== null && sticker.page_item_id === sticker.item_parent_id;
+      : sticker.page_item_id !== null &&
+        sticker.page_item_id === sticker.item_parent_id &&
+        sticker.page_id === itemPageId(sticker.page_item_id);
   if (sticker.kind === "task" && onItsPlace) {
     return {
       refused:
@@ -208,6 +213,10 @@ function stickerFor(
     return { refused: true, applied: { refused } };
   }
   return { sticker };
+}
+
+function isFirstPage(page: PageRow): boolean {
+  return page.item_id !== null && page.id === itemPageId(page.item_id);
 }
 
 function stickerExisted(sql: SqlStorage, stickerId: string): boolean {

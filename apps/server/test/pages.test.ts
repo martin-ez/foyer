@@ -338,13 +338,13 @@ describe("refused pages", () => {
     ["a page of a space that doesn't exist", () => spacePage(newId()), notFound],
     [
       "a body page not named by its item",
-      () => ({ ...bodyPage(newId()), pageId: newId() }),
-      "A body page must be named by its item, as in “item:<item id>”.",
+      () => ({ ...bodyPage(newId()), pageId: `page:${newId()}` }),
+      "An item's first page must be named by its item, as in “item:<item id>”, and a page added to a note by a UUID version 7.",
     ],
     [
       "a body page named after another item",
       () => ({ ...bodyPage(newId()), pageId: itemPageId(newId()) }),
-      "A body page must be named by its item, as in “item:<item id>”.",
+      "An item's first page must be named by its item, as in “item:<item id>”, and a page added to a note by a UUID version 7.",
     ],
     ["a body page of an item that doesn't exist", () => bodyPage(newId()), "There's no such item."],
     [

@@ -4,6 +4,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
+import { openNote } from "../notebook/open-note";
 import { describePage, type OpenPage } from "../page/open-page";
 import { PageView } from "../page/page-view";
 import { newestSpacePage } from "../page/sticker-layout";
@@ -35,8 +36,12 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
     shownSpace ??
     (inbox ? { spaceId: inbox.id, number: newestSpacePage(inbox.id, state.pages) } : null);
   const openItem = openTaskId === null ? undefined : state.items.get(openTaskId);
-  const openTask = openItem?.kind === ItemKind.EVENT ? undefined : openItem;
+  const openTask = openItem?.kind === ItemKind.TASK ? openItem : undefined;
   const openEvent = openItem?.kind === ItemKind.EVENT ? openItem : undefined;
+  const open = (itemId: string) => {
+    if (state.items.get(itemId)?.kind === ItemKind.NOTE) openNote(itemId);
+    else setOpenTaskId(itemId);
+  };
   const toggle = (which: typeof panel) => {
     setOpenTaskId(null);
     setPanel(panel === which ? null : which);
@@ -85,7 +90,7 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
             setChosen({ spaceId, number });
             setOpenTaskId(null);
           }}
-          onOpenTask={setOpenTaskId}
+          onOpenTask={open}
           onClose={() => setOpenTaskId(null)}
         />
       ) : openEvent ? (
@@ -93,7 +98,7 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
           key={openEvent.id}
           event={openEvent}
           spaces={spacesWithCalendar(state.spaces)}
-          onOpenTask={setOpenTaskId}
+          onOpenTask={open}
           onClose={() => setOpenTaskId(null)}
         />
       ) : (
@@ -107,7 +112,7 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
         />
       )}
       <View style={styles.fill}>
-        <PageView page={shown} onOpenItem={setOpenTaskId} />
+        <PageView page={shown} onOpenItem={open} />
         {openItem ? null : panel === "spaces" ? (
           <SpacesPanel
             state={state}
@@ -130,7 +135,7 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
             }
             showDone={showDone}
             onShowDone={setShowDone}
-            onOpenTask={setOpenTaskId}
+            onOpenTask={open}
             onTick={tick}
           />
         ) : null}

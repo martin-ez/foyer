@@ -41,6 +41,13 @@ export const overviewMembers: Readonly<Record<string, string>> = {
   phone: "overview.phone@example.com",
 };
 
+/** Members only the Notebook's checks sign in as, one for each viewport, so the notes they make
+ *  never show among another check's recent notes. */
+export const notebookMembers: Readonly<Record<string, string>> = {
+  ipad: "notebook.ipad@example.com",
+  phone: "notebook.phone@example.com",
+};
+
 /** Members only the check of a member leaving the household signs in as, one for each viewport:
  *  those who leave, and are refused from then on, and those who stay. */
 export const leavingMembers: Readonly<Record<string, string>> = {
@@ -61,6 +68,7 @@ export const checksHouseholdMembers = [
   ...Object.values(repeatingEventMembers),
   ...Object.values(archivedEventMembers),
   ...Object.values(overviewMembers),
+  ...Object.values(notebookMembers),
   ...Object.values(leavingMembers),
   ...Object.values(stayingMembers),
 ];

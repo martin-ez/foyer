@@ -23,7 +23,7 @@ import {
   setItemRepeat,
 } from "./items";
 import { setItemParent } from "./nesting";
-import { createPage } from "./pages";
+import { createPage, deletePage } from "./pages";
 import { inJson, nextSeq, type RowKey } from "./rows";
 import { namesSeenBy, spacesSeenBy } from "./spaces";
 import { moveSticker, placeSticker, removeSticker } from "./stickers";
@@ -233,6 +233,8 @@ function apply(sql: SqlStorage, memberId: string, change: Change, now: number): 
       return setSpaceArchived(sql, memberId, setter, change.change.value);
     case "pageCreate":
       return createPage(sql, memberId, setter, change.change.value);
+    case "pageDelete":
+      return deletePage(sql, memberId, change.change.value);
     case "itemCreate":
       return createItem(sql, memberId, setter, change.change.value);
     case "stickerPlace":

@@ -1,9 +1,10 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { todayEvents } from "../calendar/events";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { recentNotes } from "../notebook/notes";
+import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
 import { TitleBar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
@@ -15,8 +16,8 @@ import { useTick } from "../tasks/ticking";
 const notesShown = 5;
 
 /** Today on one screen: its events, the tasks for it, and the notes written most recently, in
- *  spaces that aren't archived. Tasks can be ticked, and tapping a task or an event opens it above
- *  the lists. */
+ *  spaces that aren't archived. Tasks can be ticked, tapping a task or an event opens it above the
+ *  lists, and tapping a note opens it in the Notebook. */
 export function OverviewScreen() {
   const { state, sync } = useHousehold();
   const tick = useTick();
@@ -30,7 +31,11 @@ export function OverviewScreen() {
   const notes = recentNotes(items, notesShown);
   const open = openId === null ? undefined : state.items.get(openId);
   const asList = (shown: Item[]) => shown.map((item) => ({ item, depth: 0 }));
-  const lists = { done, onOpenTask: setOpenId, onTick: tick };
+  const openItem = (itemId: string) => {
+    if (state.items.get(itemId)?.kind === ItemKind.NOTE) openNote(itemId);
+    else setOpenId(itemId);
+  };
+  const lists = { done, onOpenTask: openItem, onTick: tick };
 
   return (
     <View style={styles.fill}>
@@ -42,7 +47,7 @@ export function OverviewScreen() {
           done={done.has(open.id)}
           state={state}
           sync={sync}
-          onOpenTask={setOpenId}
+          onOpenTask={openItem}
           onClose={() => setOpenId(null)}
         />
       ) : open?.kind === ItemKind.EVENT ? (
@@ -50,7 +55,7 @@ export function OverviewScreen() {
           key={open.id}
           event={open}
           spaces={spacesWithCalendar(state.spaces)}
-          onOpenTask={setOpenId}
+          onOpenTask={openItem}
           onClose={() => setOpenId(null)}
         />
       ) : null}
@@ -63,9 +68,14 @@ export function OverviewScreen() {
           </Text>
           {notes.length === 0 ? <Text style={styles.line}>No notes yet</Text> : null}
           {notes.map((note) => (
-            <Text key={note.id} style={styles.note}>
-              {note.title}
-            </Text>
+            <Pressable
+              key={note.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Open “${note.title}”`}
+              onPress={() => openNote(note.id)}
+            >
+              <Text style={styles.note}>{note.title}</Text>
+            </Pressable>
           ))}
         </View>
       </ScrollView>

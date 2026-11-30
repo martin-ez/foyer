@@ -1,5 +1,5 @@
 # What is a page?
-Decided in #10, #16, #17, #23, #24, #30, #64 and #80
+Decided in #10, #16, #17, #23, #24, #30, #64, #80 and #29
 
 **Applies when:** building any view people write on, laying things out on a page, storing or syncing pages, positioning anything on a page, or deciding how people move around pages.
 
@@ -18,20 +18,21 @@ Pinch zooms within a page so people can write in detail. Moving between month, w
 - **What a page belongs to,** which decides who sees it and its ink:
   - **Calendar pages:** every member of the household sees them (`who-can-see-what.md`).
   - **Space pages:** each space's main view, the Inbox included, holds the space's tasks as stickers. Each new task's sticker is placed below the last one and keeps its spot. When a page fills up, the space gets another. Only members who see the space see its pages.
-  - **Item pages:** a task or event can have one body page, and a note has one or more, in the order they were added. They follow their item's space, and are deleted with it. A body page holds the stickers of the items under its item (`can-items-hold-other-items.md`).
+  - **Item pages:** a task or event can have one body page, and a note has one or more. They follow their item's space, and are deleted with it. A body page holds the stickers of the items under its item (`can-items-hold-other-items.md`).
+  - **A note's pages:** its first page is always first, holds the stickers of the items under the note, as a body page does, and can't be deleted. "Add page" adds a page after the last one, A4 portrait like every other page. A note's pages are in this order: its first page, then the added pages by id, so by when they were added. Two people adding a page offline get two pages, each with their own writing. The Notebook flips through them (`what-does-the-notebook-show.md`).
 - **Ids:**
   - Calendar pages are named by their kind and date: `month:2026-11`, `week:2026-11-16` (by the week's Monday) and `day:2026-11-14`. Dates are plain ISO 8601 dates, and each device works out "today" from its own clock and time zone (`how-are-dates-and-times-stored.md`).
   - Weeks start on Monday, as ISO 8601 weeks do, for every household. A week page named by any other day is refused.
   - Space pages are named by their space and number from 1: `space:<space id>:1`.
-  - A task's or an event's body page is named by its item: `item:<item id>`.
+  - A task's or an event's body page, and a note's first page, are named by their item: `item:<item id>`.
+  - Each page added to a note has its own id, a UUID version 7 made by the device, with `kind` `item` and the note as `item_id`.
 - **Storing and syncing:**
   - The household stores each page in its `pages` table: `id`, `kind` (`month`, `week`, `day`, `space` or `item`), `space_id` and `number` for space pages, `item_id` for item pages, `width`, `height`, `created_by` and `created_at`.
-  - A device creates a page with `PageCreate` when it first puts something on it, so looking at an empty page creates nothing. Creating a page that already exists has no effect, so two devices that create the same calendar, space or body page offline write on one page.
+  - A device creates a page with `PageCreate` when it first puts something on it, so looking at an empty page creates nothing, and a page added to a note when someone adds it. Creating a page that already exists has no effect, so two devices that create the same calendar, space or body page offline write on one page. `PageCreate` accepts a note's first page, named by the note, and its added pages, named by a new id. The household refuses an added page for a task or an event, and one named by the id of another note's page. Making a deleted page again has no effect.
+  - `PageDelete {page_id}` deletes one of a note's added pages, with its ink, text and stickers, leaving tombstones as any deletion does. Anyone who sees the note can, except in an archived space. The household refuses it on a note's first page and on every other kind of page. The app asks first when the page has something on it.
   - Devices receive the pages they can see as `Page` (`how-do-devices-stay-in-sync.md`), and each page's ink when they open it.
   - Zoom and scroll position belong to each device and aren't stored.
   - Calendar pages are never deleted.
-
-A note's pages are built by #29, which also decides how they're named and how one is deleted.
 
 **Why:**
 - Foyer should feel tangible, like a planner and a notebook. A fixed shape keeps scribbles in the same place on every device and at every zoom level, and the messy, layered look is part of the fun. Pinch belongs to writing, because writing on pages is central.
@@ -42,6 +43,7 @@ A note's pages are built by #29, which also decides how they're named and how on
 - A fixed first day of the week means every device names a week's page the same way, and no week page ever has to move.
 - Every device can name a calendar, space or body page without asking the household, so writing on the same day offline, adding tasks to the same space, or writing on the same task's body page lands on one page rather than two copies. People can also be on a page together before anything has been put on it.
 - When the page and its ink were separate views on the iPad, they drifted apart while iOS animated the zoom (#2).
+- A note's added pages are named by ids the devices make, so two people adding a page offline each keep what they wrote, rather than writing over each other on one page. Ordering them by id needs no order field: inserting a page between two others, or reordering pages, can add one later, filled from the ids. A note's first page is named by the note, like a body page, so the items under the note have one page to go on, which nobody can delete from under them.
 
 **Rejected:**
 - An infinite canvas, where people get lost. Pages that grow to fit their content, which would move ink out of place. Pinching to move between month, week and day, which clashes with zooming in to write.
@@ -54,3 +56,4 @@ A note's pages are built by #29, which also decides how they're named and how on
 - Weeks starting on Sunday. A household setting for the first day of the week, which would need existing week pages moved whenever it changed.
 - UUIDs for calendar and space pages, where two devices offline would each create their own copy of the same page.
 - A UUID for a task's body page, made when something is first put on it. Two devices writing on it offline would make two body pages, and nobody could be on it together until something was put on it.
+- A note's added pages numbered after its first page, as space pages are, where two devices adding a page offline would write on one page.
