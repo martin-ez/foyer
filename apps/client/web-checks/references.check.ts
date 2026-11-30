@@ -33,7 +33,6 @@ function stuckHere(page: Page) {
   return page.getByRole("list", { name: "Stuck on this page" });
 }
 
-/** Sticks the task or note `title` on the open page through its search, and closes the search. */
 async function stickHere(page: Page, kind: "task" | "note", title: string, elsewhere = "") {
   await page.getByRole("button", { name: "Stick something here" }).click();
   await page.getByLabel("Find something to stick here").fill(title);
@@ -141,4 +140,29 @@ test("shows a reference to a note only its owner sees hidden to someone else on 
   await expect(theirs.getByText(`Nothing else to stick matches “${note}”.`)).toBeVisible();
   await theirs.getByRole("button", { name: "Done sticking" }).click();
   await saveScreenshot(theirs, testInfo, "references-hidden");
+});
+
+test("keeps a reference to a task in an archived space on the page, and doesn't take it off", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const elsewhere = await createSpaceOfItsOwn(page);
+  await openSpace(page, elsewhere);
+  const task = await addTask(page, `Fix the fence ${Date.now()}`);
+  await openNotebookOf(page, space);
+  const note = `Garden ${Date.now()}`;
+  await newNote(page, note);
+  await stickHere(page, "task", task, ` in ${elsewhere}`);
+  await saved(page);
+
+  await page.getByRole("tab", { name: "Tasks" }).click();
+  await page.getByRole("button", { name: "Spaces", exact: true }).click();
+  await page.getByRole("button", { name: `Archive ${elsewhere}` }).click();
+  await saved(page);
+  await page.getByRole("tab", { name: "Notebook" }).click();
+
+  await expect(notePage(page, note, 1)).toBeVisible();
+  await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
+  await page.getByRole("button", { name: "Stick something here" }).click();
+  await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeDisabled();
 });
