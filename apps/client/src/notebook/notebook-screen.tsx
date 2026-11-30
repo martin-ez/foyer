@@ -178,7 +178,7 @@ function NotebookPicker({
 }) {
   return (
     <Bar>
-      <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Notebook">
+      <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Notebook">
         <Checkbox checked={chosen === null} label="All notes" onChange={() => onChoose(null)}>
           <Text style={styles.line}>All notes</Text>
         </Checkbox>
@@ -240,11 +240,11 @@ function NewNoteBar({
       <Button title="New note" disabled={spaceId === null} onPress={add} />
       {space ? null : (
         <View
-          style={styles.row}
+          style={styles.choices}
           accessibilityRole="radiogroup"
           accessibilityLabel="New notes go in"
         >
-          <Text style={styles.line}>in</Text>
+          <Text style={styles.line}>New notes go in</Text>
           {spaces.map((each) => (
             <Checkbox
               key={each.id}
@@ -383,6 +383,14 @@ const styles = StyleSheet.create({
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   line: { fontSize: 12, color: "#6b6459" },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  choices: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+    flexBasis: "100%",
+    minWidth: 0,
+  },
   grow: { flex: 1, minWidth: 120 },
   input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
   details: {

@@ -1,0 +1,22 @@
+appId: io.github.martin-ez.foyer
+name: Makes a note, draws on it with the mouse, adds a page and deletes it
+---
+- runFlow: steps/open-and-sign-in.yaml
+- tapOn: Notebook
+- tapOn: New note
+- assertVisible: Note, .*, page 1
+- tapOn: Draw with the mouse
+- swipe:
+    start: 30%, 55%
+    end: 70%, 60%
+    duration: 800
+- tapOn: Draw with the mouse
+- tapOn: Add page
+- assertVisible: Note, .*, page 2
+- takeScreenshot: notebook-added-page-ipad
+- tapOn: Delete page
+- assertVisible: Note, .*, page 1
+- extendedWaitUntil:
+    visible: Up to date
+    timeout: 10000
+- takeScreenshot: notebook-ipad
