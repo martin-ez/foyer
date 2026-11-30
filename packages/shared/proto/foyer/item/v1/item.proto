@@ -153,21 +153,17 @@ message ItemMove {
   string space_id = 2;
 }
 
-// Turns a task into a note or an event, keeping its id, title, description, body page, ticks and
-// the items under it, and changing the kind of its stickers. It clears what the new kind can't
-// keep: a note loses the task's date, time and repeat rule, and an event its time and repeat rule,
-// taking its date from when it starts. Refused on any item but a task, so when two devices turn
-// the same task, the first to arrive wins. A device sends, in the same push, any moves the change
-// needs before it, and takes the stickers the new kind doesn't have off their pages after it.
+// Turns a task into a note or an event, keeping its id, pages, ticks and the items under it, and
+// changing its stickers' kind. A note loses its date, time and repeat rule, and an event its time
+// and repeat rule. Refused on any item but a task, so the first of two turns of a task wins.
 message ItemSetKind {
   // A task the member sees.
   string item_id = 1;
   // ITEM_KIND_NOTE or ITEM_KIND_EVENT.
   ItemKind kind = 2;
   // When an event happens, as in Item, and required for one: either starts_on and ends_on, or
-  // starts_at and ends_at. Refused for a note. An event goes only in a space with a Google
-  // calendar, whose calendar_state isn't none, and holds no items, so a device moves the task to
-  // such a space and the items under it up first. The household writes it to that calendar.
+  // starts_at and ends_at. Refused for a note. An event needs a space whose calendar_state isn't
+  // none, and holds no items. The household dates it and writes it to that calendar.
   string starts_on = 3;
   string ends_on = 4;
   google.protobuf.Timestamp starts_at = 5;

@@ -10,6 +10,7 @@ import {
   changesIntoNote,
   eventDraftOfTask,
   type Household,
+  itemsDirectlyUnder,
 } from "../src/tasks/turning";
 
 const inbox = create(SpaceSchema, { id: "inbox", kind: SpaceKind.INBOX });
@@ -165,5 +166,18 @@ describe("changesIntoEvent", () => {
       "Its stickers on the calendar stay, on the event's first day.",
       "It's added to the Google calendar of Personal.",
     ]);
+  });
+});
+
+describe("itemsDirectlyUnder", () => {
+  it("lists the items right under an item, and not those deeper down", () => {
+    const party = task({ id: "party", title: "Party" });
+    const food = task({ id: "food", title: "Food", parentId: party.id });
+    const cake = task({ id: "cake", title: "Cake", parentId: food.id });
+    const drinks = task({ id: "drinks", title: "Drinks", parentId: party.id });
+
+    const under = itemsDirectlyUnder(party, household([party, food, cake, drinks]));
+
+    expect(under.map(({ id }) => id)).toEqual([food.id, drinks.id]);
   });
 });

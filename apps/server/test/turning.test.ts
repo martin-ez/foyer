@@ -22,6 +22,7 @@ import {
   Device,
   idOf,
   itemCreate,
+  itemDelete,
   itemMove,
   itemSetKind,
   itemSetParent,
@@ -48,7 +49,6 @@ afterEach(async () => {
   await reset();
 });
 
-/** Connects a member's device, with their Google account connected from Madrid when `google`. */
 async function connect(email: string, google = false): Promise<Device> {
   const { token } = await signIn(email);
   const device = await Device.connect(token);
@@ -108,7 +108,6 @@ function resultsOf(results: ChangeResult[]) {
   );
 }
 
-/** A task with its sticker on its space's first page, and on its date's calendar pages if dated. */
 async function newTask(device: Device, spaceId: string, options: { date?: string } = {}) {
   const { date = "" } = options;
   const task = itemCreate({ spaceId, title: "Dentist", description: "Bring the card", date });
@@ -316,6 +315,23 @@ describe("turning a task into an event", () => {
     const { items } = await knownBy(device);
     expect(items.get(itemId)).toMatchObject({ kind: ItemKind.EVENT, spaceId: personal });
     expect(items.get(idOf(child))).toMatchObject({ spaceId: inbox, parentId: "" });
+  });
+});
+
+describe("turning a deleted task", () => {
+  it("has no effect, and sends the device the task as it is", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const { itemId } = await newTask(alexDevice, home);
+    await samDevice.updates();
+    await alexDevice.push(itemDelete(itemId));
+
+    const turned = await samDevice.push(itemSetKind(itemId, ItemKind.NOTE));
+
+    expect(resultsOf(turned.results)).toEqual([{ committed: true }]);
+    const { items } = await knownBy(samDevice);
+    expect(items.has(itemId)).toBe(false);
   });
 });
 

@@ -657,9 +657,9 @@ export class HouseholdSync {
     this.#make(`turning “${item.title}” into a note`, { case: "itemSetKind", value }, ...removals);
   }
 
-  /** Turns a task into an event at `time` in `spaceId`, which has a Google calendar, moving it there
-   *  and the items under it up first, as `under` says. Its sticker comes off its space's page, and
-   *  its calendar stickers go to the day it starts on this device. */
+  /** Turns a task into an event at `time` in `spaceId`, which has a Google calendar, moving it
+   *  there and the items under it up first, as `under` says. Its sticker comes off its space's
+   *  page, and its calendar stickers go to the day it starts on this device. */
   turnIntoEvent(
     itemId: string,
     event: { time: EventTime; spaceId: string; under: Exclude<ItemsUnderDeleted, "delete"> },
@@ -1271,9 +1271,6 @@ export class HouseholdSync {
     );
   }
 
-  /** The changes that put an item under a task or note, or back at the top of its space when
-   *  `parentId` is null, its sticker going to its new page unless it's a note at the top. Spots are
-   *  found around what `layout` holds, which then holds what this places. */
   #puttingUnder(item: Item, parentId: string | null, layout?: Layout): ChangeInit[] {
     const itemId = item.id;
     const set: ChangeInit = { case: "itemSetParent", value: { itemId, parentId: parentId ?? "" } };
@@ -1295,8 +1292,6 @@ export class HouseholdSync {
     return [set, ...removals, ...placing];
   }
 
-  /** The items directly under an item, in the order of their stickers on its first page, top
-   *  first, as the household moves them up. */
   #childrenOf(item: Item): Item[] {
     const bodyPage = itemPageId(item.id);
     const heightOf = new Map<string, number>();
@@ -1309,7 +1304,6 @@ export class HouseholdSync {
       .sort((a, b) => height(a) - height(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
-  /** The pages and stickers the device holds, for placing several stickers in one action. */
   #layout(): Layout {
     return { pages: new Map(this.#state.pages), stickers: [...this.#state.stickers.values()] };
   }
@@ -1978,10 +1972,8 @@ function keyOf(row: Row["row"]): { kind: RowKindName; id: string } | null {
   }
 }
 
-/** The pages and stickers that placing several stickers in one action finds spots around. */
 type Layout = { pages: Map<string, Page>; stickers: Sticker[] };
 
-/** The start of the ids of an item's space's pages. */
 function spacePages(item: Item): string {
   return `space:${item.spaceId}:`;
 }

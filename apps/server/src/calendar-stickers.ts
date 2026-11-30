@@ -24,10 +24,9 @@ type ItemRow = {
   created_by: string | null;
 };
 
-/** Keeps some items' calendar stickers on their days, as `planCalendarStickers` plans them, in one
- *  change made by `setter`, and returns the rows it changed, removing those of undated items, such
- *  as notes. They're placed by `actor`, or if null, by the holder of an event's Google calendar or
- *  the item's creator. */
+/** Keeps items' calendar stickers on their days, and removes undated items', as planned by
+ *  `planCalendarStickers`, in one change by `setter`, returning the rows it changed. They're placed
+ *  by `actor`, or if null, by the holder of an event's Google calendar or the item's creator. */
 export function settleCalendarStickers(
   sql: SqlStorage,
   itemIds: Iterable<string>,

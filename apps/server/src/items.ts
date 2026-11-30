@@ -320,9 +320,9 @@ export function setItemRepeat(
   return { seq, changed: [key], unchanged: [] };
 }
 
-/** Turns a task the member sees into a note, which has no date, or an event, which has a time of its
- *  own and needs a space with a Google calendar, clearing what the new kind can't keep and changing
- *  its stickers' kind. Refused on any other item. Turning a deleted item has no effect. */
+/** Turns a task the member sees into a note, which has no date, or an event, which has a time and
+ *  needs a space with a Google calendar, clearing what the new kind can't keep and changing its
+ *  stickers' kind. Refused on any other item. Turning a deleted item has no effect. */
 export function setItemKind(
   sql: SqlStorage,
   memberId: string,

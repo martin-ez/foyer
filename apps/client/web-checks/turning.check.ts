@@ -45,6 +45,16 @@ test("turns an Inbox task into a note, which opens in the Notebook, and another 
   await page.getByRole("button", { name: "Save" }).click();
   await saved(page);
 
+  await page.getByRole("button", { name: "Turn into an event" }).click();
+  await expect(
+    page.getByText("Events go in spaces with a Google calendar, and none has one yet."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeDisabled();
+  await page.getByRole("button", { name: "Keep it as a task" }).click();
+  await page.getByRole("button", { name: "Turn into a note" }).click();
+  await page.getByRole("button", { name: "Keep it as a task" }).click();
+  await expect(page.getByRole("button", { name: "Turn it into a note" })).toBeHidden();
+
   await page.getByRole("button", { name: "Turn into a note" }).click();
   await expect(whatChanges(page)).toContainText("Its date is cleared, since notes have no date.");
   await expect(whatChanges(page)).toContainText("It comes off the calendar.");
@@ -106,6 +116,33 @@ test("turns tasks into events in a space with a Google calendar, which reach Goo
   await expect(whatChanges(page)).toContainText("It stops repeating, and becomes one event.");
   await page.getByRole("button", { name: "Turn it into an event" }).click();
   await expect(page.getByText("In Personal")).toBeVisible();
+  await saved(page);
+  await page.getByRole("button", { name: "Close" }).click();
+
+  const trip = await addTask(page, `Trip ${stamp}`);
+  const packing = `Packing ${stamp}`;
+  const socks = `Socks ${stamp}`;
+  await stickerOf(page, trip).click();
+  await page.getByLabel("New task under it").fill(packing);
+  await page.getByRole("button", { name: "Add under it" }).click();
+  await stickerOf(page, packing).click();
+  await page.getByLabel("New task under it").fill(socks);
+  await page.getByRole("button", { name: "Add under it" }).click();
+  await expect(stickerOf(page, socks)).toBeVisible();
+  await page.getByRole("button", { name: "Turn into an event" }).click();
+  await page.getByLabel("First day").fill("someday");
+  await expect(page.getByText("Days are dates, as in 2026-11-17.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeDisabled();
+  await page.getByLabel("First day").fill(tomorrow);
+  await page.getByLabel("Last day").fill(tomorrow);
+  await page.getByRole("checkbox", { name: "Move them to the top of Personal" }).click();
+  await expect(whatChanges(page)).toContainText("the item under it moves to the top of Personal.");
+  await page.getByRole("checkbox", { name: `Move them up to “${trip}”` }).click();
+  await expect(whatChanges(page)).toContainText(`the item under it moves up to “${trip}”.`);
+  await page.getByRole("button", { name: "Turn it into an event" }).click();
+  await expect(page.getByText(`Under “${trip}”`)).toBeVisible();
+  await expect(page.getByRole("button", { name: `Event: ${packing}` })).toBeVisible();
+  await expect(stickerOf(page, socks)).toBeVisible();
   await saved(page);
   await page.getByRole("button", { name: "Close" }).click();
 
