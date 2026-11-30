@@ -22,8 +22,6 @@ Someone who can't see an item still sees its sticker, in the same spot and with 
 - **Placing automatically:** when an item joins a space, its device places the sticker in the next free spot on a page: at the left margin, below the lowest sticker on the page. Each kind of page sets its own rules on top. The devices and the household share these rules.
   - When an item is deleted with items still under it that its device didn't move, such as one added offline on another device, the household moves them up and places their stickers itself, by the same rules and in the same change, so devices never have to notice a missing sticker.
 
-Stickers on notes' pages are built by #31.
-
 Until #316 is built, a note's sticker shows the note's title.
 
 **Why:** One object shown in many places, with its source of truth elsewhere, keeps every view consistent: ticking a task anywhere ticks it everywhere. Hidden stickers keep the page identical for everyone, so shared scribbles stay next to the right sticker, and hiding them playfully fits Foyer better than a formal label. A size set by kind lets the design change it without converting stickers, and the kind stored with each sticker lets a device that can't see the item still draw its shape.

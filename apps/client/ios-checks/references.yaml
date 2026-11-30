@@ -1,0 +1,50 @@
+appId: io.github.martin-ez.foyer
+name: Sticks a task on a note's page and the note on the task's body page, opens them, and takes one off
+---
+- runFlow: steps/open-and-sign-in.yaml
+- evalScript: ${output.task = 'Wrap presents ' + Date.now()}
+- evalScript: ${output.note = 'Party ideas ' + Date.now()}
+- tapOn: Tasks
+- tapOn: New task
+- inputText: ${output.task}
+- tapOn: Add task
+- assertVisible: "Task: ${output.task}"
+- tapOn: Notebook
+- tapOn: New note
+- assertVisible: Note, .*, page 1
+- tapOn: Note title
+- eraseText
+- inputText: ${output.note}
+- tapOn: Rename
+- assertVisible: ${output.note}, page 1
+- tapOn: Stick something here
+- tapOn: Find something to stick here
+- inputText: ${output.task}
+- tapOn: Stick task “${output.task}”
+- tapOn: Done sticking
+- assertVisible: "Task: ${output.task}"
+- takeScreenshot: references-on-note-page-ipad
+- tapOn: "Task: ${output.task}"
+- assertVisible: Close
+- tapOn: Close
+- tapOn: Tasks
+- tapOn: "Task: ${output.task}"
+- tapOn: Stick something here
+- tapOn: Find something to stick here
+- inputText: ${output.note}
+- tapOn: Stick note “${output.note}”
+- tapOn: Done sticking
+- assertVisible: "Note: ${output.note}"
+- extendedWaitUntil:
+    visible: Up to date
+    timeout: 10000
+- takeScreenshot: references-on-task-page-ipad
+- tapOn: Stick something here
+- tapOn: Take off “${output.note}”
+- assertNotVisible: "Note: ${output.note}"
+- tapOn: Close
+- tapOn: "Task: ${output.task}"
+- assertNotVisible: "Note: ${output.note}"
+- tapOn: Notebook
+- assertVisible: ${output.note}, page 1
+- assertVisible: "Task: ${output.task}"

@@ -2151,6 +2151,86 @@ describe("notes", () => {
     ]);
     expect(sync.getState().items.get(ideas.id)?.spaceId).toBe(home.id);
   });
+
+  it("sticks a task on a note's first page, making the page in the same push, and shows it at once", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.stickOnPage(itemPageId(ideas.id), party.id);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "pageCreate",
+        value: expect.objectContaining({
+          pageId: itemPageId(ideas.id),
+          kind: PageKind.ITEM,
+          itemId: ideas.id,
+        }),
+      },
+      {
+        case: "stickerPlace",
+        value: expect.objectContaining({
+          pageId: itemPageId(ideas.id),
+          x: pageMargin,
+          y: pageMargin,
+          kind: StickerKind.TASK,
+          itemId: party.id,
+        }),
+      },
+    ]);
+    expect(
+      stickersOn(itemPageId(ideas.id), sync.getState().stickers.values()).map((s) => s.itemId),
+    ).toEqual([party.id]);
+  });
+
+  it("sticks a note on a page added to a note, below what's already stuck there", () => {
+    const first = "019a8f4e-5c00-7000-8000-0000000000f3";
+    startUpToDate(
+      [...withNote(), stickerRow(9, { id: first, pageId: added, itemId: party.id, y: 100 })],
+      9,
+    );
+
+    sync.stickOnPage(added, ideas.id);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "stickerPlace",
+        value: expect.objectContaining({
+          pageId: added,
+          x: pageMargin,
+          y: 100 + taskStickerSize.height + stickerGap,
+          kind: StickerKind.NOTE,
+          itemId: ideas.id,
+        }),
+      },
+    ]);
+  });
+
+  it("takes a sticker off its page at once, leaving its item as it is", () => {
+    const reference = "019a8f4e-5c00-7000-8000-0000000000f3";
+    startUpToDate(
+      [...withNote(), stickerRow(9, { id: reference, pageId: added, itemId: party.id })],
+      9,
+    );
+
+    sync.takeOffPage(reference);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "stickerRemove", value: expect.objectContaining({ stickerId: reference }) },
+    ]);
+    expect(sync.getState().stickers.has(reference)).toBe(false);
+    expect(sync.getState().items.get(party.id)).toMatchObject({ title: party.title });
+  });
+
+  it("says which sticking couldn't be saved", () => {
+    startUpToDate(withNote(), 8);
+    sync.stickOnPage(added, party.id);
+    const push = household().lastPush();
+
+    household().commit(push, { [push.changes[0]?.changeId ?? ""]: "No." });
+
+    expect(sync.getState().problems).toEqual(["Couldn't save sticking “Party” on a page: No."]);
+    expect(stickersOn(added, sync.getState().stickers.values())).toEqual([]);
+  });
 });
 
 describe("events", () => {
