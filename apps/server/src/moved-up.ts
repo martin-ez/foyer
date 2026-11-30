@@ -28,8 +28,9 @@ type Spot = {
 };
 
 /** Places a sticker for each item moved up, in order, in the next free spot of its new page: its
- *  new parent's body page, made if nobody has put anything on it yet, or its space's newest page,
- *  or a new page after it when that's full. Returns the rows it changed, as part of change `seq`. */
+ *  new parent's first page, made if nobody has put anything on it yet, or its space's newest page,
+ *  or a new page after it when that's full. A note moved to the top of its space gets no sticker,
+ *  as notes never go on a space's page. Returns the rows it changed, as part of change `seq`. */
 export function stickMovedUp(
   sql: SqlStorage,
   moved: readonly MovedUp[],
@@ -39,6 +40,7 @@ export function stickMovedUp(
 ): RowKey[] {
   const changeId = newId();
   return moved.flatMap((item): RowKey[] => {
+    if (to.parentId === null && item.kind === "note") return [];
     const by = placer.by ?? memberFor(sql, { ...item, space_id: to.spaceId });
     const { at, page, size, isNewPage } =
       to.parentId === null

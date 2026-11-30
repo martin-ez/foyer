@@ -49,9 +49,10 @@ const badTime = "A task's time must be hours and minutes, as in “19:00”.";
 /** What an item is, as the household stores it. */
 export type ItemKindName = "task" | "event" | "note";
 
-/** Creates a task or an event in a space the member sees, with a trimmed title that isn't blank or
- *  too long, keeping the change that set each field. A task's date is a day or empty. An event
- *  needs a time it can happen at and a space with a Google calendar, whose time zone dates it. */
+/** Creates a task, an event or a note in a space the member sees, with a trimmed title that isn't
+ *  blank or too long, keeping the change that set each field. A task's date is a day or empty, and
+ *  a note has none. An event needs a time it can happen at and a space with a Google calendar,
+ *  whose time zone dates it. */
 export function createItem(
   sql: SqlStorage,
   memberId: string,
@@ -59,9 +60,8 @@ export function createItem(
   item: ItemCreate,
 ): Applied {
   if (!isId(item.itemId)) return { refused: "An item's id must be a UUID version 7." };
-  if (item.kind !== ItemKind.TASK && item.kind !== ItemKind.EVENT) {
-    return { refused: "Only tasks and events can be created for now." };
-  }
+  const kind = itemKinds[item.kind];
+  if (!kind) return { refused: "An item must be a task, an event or a note." };
   if (itemExisted(sql, item.itemId)) return { refused: "An item with this id already exists." };
   if (!canSee(sql, memberId, item.spaceId)) return { refused: "There's no such space." };
   const title = item.title.trim();
@@ -74,13 +74,14 @@ export function createItem(
     return { refused: "Only events have a time." };
   }
   if (event && item.date !== "") return { refused: eventDateIsSet };
+  if (kind === "note" && item.date !== "") return { refused: noteHasNoDate };
   if (event && calendarTimeZone(sql, item.spaceId) === null) return { refused: eventNeedsCalendar };
   if (item.date !== "" && !isIsoDate(item.date)) return { refused: badDate };
 
   const seq = nextSeq(sql);
   insertItem(sql, {
     itemId: item.itemId,
-    kind: event ? "event" : "task",
+    kind,
     spaceId: item.spaceId,
     title,
     description: item.description,
@@ -144,6 +145,14 @@ export function insertItem(
 }
 
 const eventDateIsSet = "An event's date is the day it starts, which the household sets.";
+
+const noteHasNoDate = "A note has no date.";
+
+const itemKinds: Partial<Record<ItemKind, ItemKindName>> = {
+  [ItemKind.TASK]: "task",
+  [ItemKind.EVENT]: "event",
+  [ItemKind.NOTE]: "note",
+};
 
 /** An item that exists, with the space it lives in and the item it's under, or null. */
 export function findItem(
@@ -228,6 +237,7 @@ export function setItemField(
   const found = itemFor(sql, memberId, itemId);
   if (!("item" in found)) return found.applied;
   if (field === "date" && found.item.kind === "event") return { refused: eventDateIsSet };
+  if (field === "date" && found.item.kind === "note") return { refused: noteHasNoDate };
   if (field === "time" && found.item.kind !== "task") {
     return { refused: "Only tasks have a time of day." };
   }
@@ -490,7 +500,7 @@ export function moveIntoSpace(
 
 const theirPages = `(SELECT id FROM pages WHERE item_id IN ${inJson})`;
 
-/** Deletes an item, its stickers, its completions, and its body page with what's on it, leaving
+/** Deletes an item, its stickers, its completions, and its pages with what's on them, leaving
  *  tombstones for the members who saw them. Items still under it move up, with stickers placed on
  *  their new page at the household's time `now`. Deleting it again has no effect. */
 export function deleteItem(
@@ -623,16 +633,20 @@ function deleteLeaves(
 ): RowKey[][] {
   const turnOf = new Map(leaves.map(({ itemId }, turn) => [itemId, turn]));
   const ids = JSON.stringify(leaves.map(({ itemId }) => itemId));
-  const bodyPages = JSON.stringify(leaves.map(({ itemId }) => itemPageId(itemId)));
   const stickers = sql
-    .exec<{ id: string; item_id: string; page_id: string; owner_id: string | null }>(
-      `SELECT stickers.id, stickers.item_id, stickers.page_id, spaces.owner_id FROM stickers
-       JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
+    .exec<{
+      id: string;
+      item_id: string;
+      page_item_id: string | null;
+      owner_id: string | null;
+    }>(
+      `SELECT stickers.id, stickers.item_id, pages.item_id AS page_item_id, spaces.owner_id
+       FROM stickers JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
        WHERE stickers.id IN (
          SELECT id FROM stickers WHERE item_id IN ${inJson}
-         UNION SELECT id FROM stickers WHERE page_id IN ${inJson})`,
+         UNION SELECT id FROM stickers WHERE page_id IN ${theirPages})`,
       ids,
-      bodyPages,
+      ids,
     )
     .toArray();
   if (stickers.length > 0) {
@@ -664,11 +678,10 @@ function deleteLeaves(
     of[turn]?.text.push(...text);
   }
   const buried: Buried[] = [];
-  const turnOfBodyPage = new Map(leaves.map(({ itemId }, turn) => [itemPageId(itemId), turn]));
-  for (const { id, item_id, page_id, owner_id } of stickers) {
+  for (const { id, item_id, page_item_id, owner_id } of stickers) {
     const firstToDeleteIt = Math.min(
       turnOf.get(item_id) ?? leaves.length,
-      turnOfBodyPage.get(page_id) ?? leaves.length,
+      turnOf.get(page_item_id ?? "") ?? leaves.length,
     );
     of[firstToDeleteIt]?.stickers.push({ kind: "sticker", id });
     const seq = leaves[firstToDeleteIt]?.seq ?? 0;
@@ -688,24 +701,23 @@ function deleteBodyPages(
   sql: SqlStorage,
   leaves: readonly { itemId: string; owner: string | null; seq: number }[],
 ): { turn: number; page: RowKey; text: RowKey[] }[] {
-  const turnOf = new Map(leaves.map(({ itemId }, turn) => [itemPageId(itemId), turn]));
-  const pageIds = sql
-    .exec<{ id: string }>(
-      `SELECT id FROM pages WHERE id IN ${inJson}`,
+  const turnOf = new Map(leaves.map(({ itemId }, turn) => [itemId, turn]));
+  const pages = sql
+    .exec<{ id: string; item_id: string }>(
+      `SELECT id, item_id FROM pages WHERE item_id IN ${inJson} ORDER BY id`,
       JSON.stringify([...turnOf.keys()]),
     )
-    .toArray()
-    .map(({ id }) => id);
-  if (pageIds.length === 0) return [];
-  const ids = JSON.stringify(pageIds);
+    .toArray();
+  if (pages.length === 0) return [];
+  const ids = JSON.stringify(pages.map(({ id }) => id));
   const groups = sql
     .exec<{ id: string; page_id: string }>(
       `SELECT id, page_id FROM text_groups WHERE page_id IN ${inJson}`,
       ids,
     )
     .toArray();
-  const deleted = pageIds.map((pageId) => {
-    const turn = turnOf.get(pageId) ?? 0;
+  const deleted = pages.map(({ id: pageId, item_id }) => {
+    const turn = turnOf.get(item_id) ?? 0;
     const { owner = null, seq = 0 } = leaves[turn] ?? {};
     const onPage = groups.filter(({ page_id }) => page_id === pageId).map(({ id }) => id);
     return {

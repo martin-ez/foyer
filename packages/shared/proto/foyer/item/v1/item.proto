@@ -72,9 +72,9 @@ enum ItemKind {
   ITEM_KIND_NOTE = 3;
 }
 
-// Creates an item. A device sends a task with its sticker on its space's page, in the same push.
-// Only tasks and events can be created for now. An event can only be created in a space with a
-// Google calendar, whose calendar_state isn't none, and the household writes it to that calendar.
+// Creates an item. A device sends a task with its sticker on its space's page, in the same push; a
+// note gets no sticker there. An event can only be created in a space with a Google calendar, whose
+// calendar_state isn't none, and the household writes it to that calendar.
 message ItemCreate {
   // A new UUID version 7, made by the device.
   string item_id = 1;
@@ -86,7 +86,7 @@ message ItemCreate {
   // Plain text, refused if over 10,000 Unicode code points, or empty.
   string description = 5;
   // A plain ISO 8601 date such as "2026-11-17", or empty for none. Always empty for an event, whose
-  // date the household sets.
+  // date the household sets, and for a note, which has no date.
   string date = 6;
   // When an event happens, as in Item, and required for one: either starts_on and ends_on, or
   // starts_at and ends_at. Refused for any other kind.
@@ -113,7 +113,8 @@ message ItemSetDescription {
 
 // Changes an item's date, or clears it, which also clears a task's time. The change made last wins,
 // by the device's clock. A repeating task's date can't be cleared, and an event's is set by the
-// household from when it starts, so this is refused on an event.
+// household from when it starts, so this is refused on an event. Notes have no date, so it's
+// refused on a note too.
 message ItemSetDate {
   string item_id = 1;
   // A plain ISO 8601 date such as "2026-11-17", or empty to clear it.

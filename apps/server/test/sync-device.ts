@@ -267,6 +267,11 @@ export function pageCreate(
   return { ...madeNow(made), change: { case: "pageCreate", value: page } };
 }
 
+/** Deletes a page added to a note, made by the device now unless `made` says otherwise. */
+export function pageDelete(pageId: string, made: Made = {}): ChangeInit {
+  return { ...madeNow(made), change: { case: "pageDelete", value: { pageId } } };
+}
+
 /** Creates a task, made by the device now unless `made` says otherwise. */
 export function itemCreate(
   item: Omit<MessageInitShape<typeof ItemCreateSchema>, "$typeName"> & { spaceId: string },
@@ -388,6 +393,7 @@ export function idOf({ change }: ChangeInit): string {
     case "spaceSetArchived":
       return change.value.spaceId ?? "";
     case "pageCreate":
+    case "pageDelete":
       return change.value.pageId ?? "";
     case "itemCreate":
     case "itemSetTitle":
