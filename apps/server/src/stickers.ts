@@ -27,8 +27,8 @@ type PageRow = {
 };
 
 /** Places a sticker for an item on a page, where the member sees both. A space's page takes its
- *  top-level tasks and events, an item's first page the items under it, and a calendar page tasks
- *  and events, on a day the page shows. Its corner must be on the page. */
+ *  top-level tasks and events, and a calendar page tasks and events, on a day the page shows. An
+ *  item's page, a free page, takes any item as a reference. Its corner must be on the page. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,
@@ -66,9 +66,6 @@ export function placeSticker(
   }
   if (page.kind === "space" && item.parentId !== null) {
     return { refused: "An item under another goes on its parent's body page." };
-  }
-  if (page.kind === "item" && (item.parentId !== page.item_id || !isFirstPage(page))) {
-    return { refused: "An item's first page only holds the items under it." };
   }
   if (!isOnPage(sticker, page)) return { refused: offPage };
 
@@ -213,10 +210,6 @@ function stickerFor(
     return { refused: true, applied: { refused } };
   }
   return { sticker };
-}
-
-function isFirstPage(page: PageRow): boolean {
-  return page.item_id !== null && page.id === itemPageId(page.item_id);
 }
 
 function stickerExisted(sql: SqlStorage, stickerId: string): boolean {

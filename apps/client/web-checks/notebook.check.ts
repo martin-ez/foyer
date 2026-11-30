@@ -1,8 +1,14 @@
-import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
-import { memberOfItsOwn } from "./google-calendar";
+import {
+  newNote,
+  notePage,
+  openNotebookOf,
+  openSpaceOfItsOwnAsNotebookMember,
+  saved,
+  upToDate,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { notebookMembers, signIn } from "./sign-in";
 import {
   addTask,
   boxOf,
@@ -16,42 +22,6 @@ import {
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
-
-async function upToDate(page: Page) {
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-}
-
-async function openSpaceOfItsOwnAsNotebookMember(page: Page, testInfo: TestInfo): Promise<string> {
-  await signIn(page, memberOfItsOwn(notebookMembers, testInfo));
-  await upToDate(page);
-  const space = await createSpaceOfItsOwn(page);
-  await openSpace(page, space);
-  return space;
-}
-
-async function openNotebookOf(page: Page, space: string) {
-  await page.getByRole("tab", { name: "Notebook" }).click();
-  await page.getByRole("button", { name: "Notebooks" }).click();
-  await page.getByRole("checkbox", { name: `${space} notebook` }).click();
-  await expect(pageTitle(page)).toHaveText(`${space} notebook`);
-}
-
-function notePage(page: Page, title: string, number: number): Locator {
-  return page.getByLabel(`${title}, page ${number}`, { exact: true }).last();
-}
-
-async function saved(page: Page) {
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
-}
-
-async function newNote(page: Page, title: string) {
-  await page.getByRole("button", { name: "New note" }).click();
-  await expect(page.getByLabel("Note title")).toHaveValue(/^Note, /);
-  await page.getByLabel("Note title").fill(title);
-  await page.getByRole("button", { name: "Rename" }).click();
-  await expect(notePage(page, title, 1)).toBeVisible();
-  await saved(page);
-}
 
 async function typeOn(page: Page, sheet: Locator, text: string) {
   await page.getByRole("button", { name: "Add text" }).click();

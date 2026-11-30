@@ -516,6 +516,29 @@ export class HouseholdSync {
     this.#make(`deleting a page of “${title}”`, { case: "pageDelete", value: { pageId } });
   }
 
+  /** Sticks a task, event or note on a free page, such as a note's page or a task's body page, as a
+   *  reference, in the next free spot below the stickers already on it, making the page if nothing
+   *  is on it yet. */
+  stickOnPage(pageId: string, itemId: string): void {
+    const item = this.#state.items.get(itemId);
+    if (!item) return;
+    const { pages, stickers } = this.#state;
+    const kind = stickerKindOf(item);
+    const spot = spotOnPage(pageId, kind, pages, stickers.values(), pageSizeFor("item"));
+    const value = { stickerId: newId(), pageId, ...spot.at, itemId, kind };
+    this.#make(`sticking “${item.title}” on a page`, ...this.#creatingPage(pageId), {
+      case: "stickerPlace",
+      value,
+    });
+  }
+
+  /** Takes a sticker off its page. Its item stays as it is. */
+  takeOffPage(stickerId: string): void {
+    const sticker = this.#state.stickers.get(stickerId);
+    const title = (sticker && this.#state.items.get(sticker.itemId)?.title) ?? "an item";
+    this.#make(`taking “${title}” off a page`, { case: "stickerRemove", value: { stickerId } });
+  }
+
   /** Moves a note, with everything under it, to another space, taking it out of its parent first,
    *  which takes its sticker off the parent's first page. A note gets no sticker in the new space. */
   moveNote(itemId: string, spaceId: string): void {

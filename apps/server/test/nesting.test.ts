@@ -757,7 +757,7 @@ function oneAfterAnother(seqs: (number | null)[]) {
 }
 
 describe("stickers of items under another", () => {
-  it("go on their parent's body page, and not on another's or a space's page", async () => {
+  it("go on their parent's body page, on another's as a reference, and not on a space's page", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const party = await newTask(device, inbox);
@@ -782,7 +782,7 @@ describe("stickers of items under another", () => {
 
     expect(committed.results.map(resultOf)).toEqual([
       { committed: true },
-      { refused: "An item's first page only holds the items under it." },
+      { committed: true },
       { refused: "An item under another goes on its parent's body page." },
     ]);
   });

@@ -30,6 +30,7 @@ import { PageStickers } from "./page-stickers";
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
 import type { Point } from "./sheet-camera";
+import { StickOnPage } from "./stick-on-page";
 import { stickerSize, stickersOn } from "./sticker-layout";
 
 const SceneHooks: typeof import("./scene-hooks").SceneHooks | null = __DEV__
@@ -145,11 +146,61 @@ function ShownPage({ page, ruling, onOpenItem, onTapPage, onDropOnDay, children 
     const item = state.items.get(sticker.itemId);
     return item?.kind === ItemKind.EVENT || item?.date === sticker.occurrence;
   };
+  const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
+  const takesReferences = pageItem !== undefined && archivedSpaceOf(state, pageItem) === undefined;
   const tickSticker = (sticker: Sticker, done: boolean) => {
     const item = state.items.get(sticker.itemId);
     const onDay = item?.repeat && sticker.occurrence !== "" ? sticker.occurrence : undefined;
     tick(sticker.itemId, done, done ? undefined : onDay);
   };
+
+  const sheet = (
+    <PageSheet
+      key={pageId}
+      size={size}
+      ruling={ruling}
+      drawn={
+        <TextDrawing
+          groups={text.filter(({ group }) => group.id !== editing.groupId)}
+          page={size}
+          moved={moving}
+        />
+      }
+      label={describePage(page, state)}
+      onPoint={({ x, y }) => sync.live.point(x, y)}
+      onTap={tapPage}
+      ink={inkDrawing}
+      pencil={
+        <PagePencil pageId={pageId} strokes={ink.onPage} sync={sync} onErasing={ink.setErasing} />
+      }
+    >
+      {children}
+      <PageText
+        groups={text}
+        blocks={editedBlocks}
+        page={size}
+        editing={editing}
+        onDragging={setMoving}
+      />
+      <PageStickers
+        pageId={pageId}
+        stickers={stickersOn(pageId, state.stickers.values())}
+        items={state.items}
+        isDone={(sticker) => isStickerDone(sticker, state.items.get(sticker.itemId), completions)}
+        isFixed={(sticker) => {
+          const item = state.items.get(sticker.itemId);
+          return item !== undefined && archivedSpaceOf(state, item) !== undefined;
+        }}
+        page={size}
+        placeOf={placeOf}
+        reachOf={reachOf}
+        onSelect={select}
+        onMove={move}
+        onTick={tickSticker}
+      />
+      <PresenceMarkers markers={markers} />
+    </PageSheet>
+  );
 
   return (
     <View style={styles.fill}>
@@ -159,51 +210,13 @@ function ShownPage({ page, ruling, onOpenItem, onTapPage, onDropOnDay, children 
         onSplit={split}
       />
       <InkBar />
-      <PageSheet
-        key={pageId}
-        size={size}
-        ruling={ruling}
-        drawn={
-          <TextDrawing
-            groups={text.filter(({ group }) => group.id !== editing.groupId)}
-            page={size}
-            moved={moving}
-          />
-        }
-        label={describePage(page, state)}
-        onPoint={({ x, y }) => sync.live.point(x, y)}
-        onTap={tapPage}
-        ink={inkDrawing}
-        pencil={
-          <PagePencil pageId={pageId} strokes={ink.onPage} sync={sync} onErasing={ink.setErasing} />
-        }
-      >
-        {children}
-        <PageText
-          groups={text}
-          blocks={editedBlocks}
-          page={size}
-          editing={editing}
-          onDragging={setMoving}
-        />
-        <PageStickers
-          pageId={pageId}
-          stickers={stickersOn(pageId, state.stickers.values())}
-          items={state.items}
-          isDone={(sticker) => isStickerDone(sticker, state.items.get(sticker.itemId), completions)}
-          isFixed={(sticker) => {
-            const item = state.items.get(sticker.itemId);
-            return item !== undefined && archivedSpaceOf(state, item) !== undefined;
-          }}
-          page={size}
-          placeOf={placeOf}
-          reachOf={reachOf}
-          onSelect={select}
-          onMove={move}
-          onTick={tickSticker}
-        />
-        <PresenceMarkers markers={markers} />
-      </PageSheet>
+      {takesReferences ? (
+        <StickOnPage key={`sticking on ${pageId}`} pageId={pageId} itemId={pageItem.id}>
+          {sheet}
+        </StickOnPage>
+      ) : (
+        sheet
+      )}
       {SceneHooks ? <SceneHooks page={page} /> : null}
     </View>
   );

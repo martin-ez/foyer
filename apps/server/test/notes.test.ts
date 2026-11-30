@@ -320,7 +320,7 @@ describe("a note's pages", () => {
     });
   });
 
-  it("refuses a sticker on a page added to a note", async () => {
+  it("takes a sticker on a page added to a note, as a reference", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const note = await newItem(device, inbox);
@@ -331,9 +331,7 @@ describe("a note's pages", () => {
 
     const committed = await device.push(stickerPlace({ pageId: page.pageId, itemId: task }));
 
-    expect(resultOf(committed.results[0])).toEqual({
-      refused: "An item's first page only holds the items under it.",
-    });
+    expect(resultOf(committed.results[0])).toEqual({ committed: true });
   });
 
   it("holds the stickers of the items under the note on its first page", async () => {
