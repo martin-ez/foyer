@@ -4,7 +4,13 @@ import { a4Portrait, itemPageId } from "@foyer/shared";
 import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { describe, expect, it } from "vitest";
-import { newNoteTitle, notebookPages, pagesOfNote, recentNotes } from "../src/notebook/notes";
+import {
+  newNoteTitle,
+  notebookPages,
+  notesInOrder,
+  pagesOfNote,
+  recentNotes,
+} from "../src/notebook/notes";
 
 function item(id: string, kind: ItemKind, writtenAt: string) {
   return create(ItemSchema, {
@@ -48,6 +54,23 @@ function note(id: string, spaceId: string, writtenAt: string) {
 function page(id: string, itemId: string) {
   return create(PageSchema, { id, kind: PageKind.ITEM, itemId, ...a4Portrait });
 }
+
+describe("notesInOrder", () => {
+  it("lists the notes in the order they were made, those made at once by id, leaving out the rest", () => {
+    const items = [
+      item("019a8f4e-0003-7000-8000-000000000003", ItemKind.NOTE, "2026-11-20T10:00:00Z"),
+      item("019a8f4e-0002-7000-8000-000000000002", ItemKind.NOTE, "2026-11-20T10:00:00Z"),
+      item("019a8f4e-0004-7000-8000-000000000004", ItemKind.TASK, "2026-11-01T10:00:00Z"),
+      item("019a8f4e-0001-7000-8000-000000000001", ItemKind.NOTE, "2026-11-25T10:00:00Z"),
+    ];
+
+    expect(notesInOrder(items).map(({ id }) => id)).toEqual([
+      "019a8f4e-0002-7000-8000-000000000002",
+      "019a8f4e-0003-7000-8000-000000000003",
+      "019a8f4e-0001-7000-8000-000000000001",
+    ]);
+  });
+});
 
 describe("pagesOfNote", () => {
   it("gives a note its first page, then the pages added to it in the order they were added", () => {

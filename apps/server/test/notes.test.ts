@@ -1,4 +1,5 @@
 import { reset } from "cloudflare:test";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { a4Portrait, dayPageId, itemPageId, newId, spacePageId } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -6,6 +7,8 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it } from "vitest";
+import { fakeGoogle } from "../src/fake-google";
+import { connectGoogle, work } from "./calendar-helpers";
 import {
   Device,
   idOf,
@@ -40,6 +43,7 @@ async function connect(email: string): Promise<Device> {
 
 afterEach(async () => {
   for (const device of devices.splice(0)) device.close();
+  fakeGoogle.reset();
   await reset();
 });
 
@@ -262,6 +266,30 @@ describe("a note's pages", () => {
       refused: "Only a note has pages added to it.",
     });
     expect(await device.updates()).toEqual([]);
+  });
+
+  it("refuses an event's body page, and a page added to an event", async () => {
+    const { token } = await signIn(alex);
+    const device = await connect(alex);
+    await connectGoogle(token);
+    await work();
+    const personal = await spaceOwnedBy(device, SpaceKind.PERSONAL);
+    const dinner = itemCreate({
+      spaceId: personal,
+      kind: ItemKind.EVENT,
+      startsAt: timestampFromMs(Date.parse("2026-11-20T19:00:00Z")),
+      endsAt: timestampFromMs(Date.parse("2026-11-20T21:00:00Z")),
+    });
+    await device.push(dinner);
+    await device.updates();
+
+    const committed = await device.push(
+      pageCreate(firstPage(idOf(dinner))),
+      pageCreate(addedPage(idOf(dinner))),
+    );
+
+    const refused = { refused: "An event's body page can't be made for now." };
+    expect(committed.results.map(resultOf)).toEqual([refused, refused]);
   });
 
   it("refuses a page added to a note with the id of another note's page", async () => {

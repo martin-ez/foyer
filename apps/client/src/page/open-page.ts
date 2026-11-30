@@ -7,7 +7,7 @@ import {
   spacePageId,
   weekPageId,
 } from "@foyer/shared";
-import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describeDay, describeMonth, describeWeek } from "./calendar-date";
@@ -57,8 +57,7 @@ export function describePage(
   if (page.kind === "week") return describeWeek(page.monday, locale);
   if (page.kind === "day") return describeDay(page.date, locale);
   if (page.kind === "item") {
-    const item = known.items.get(page.itemId);
-    const title = item?.title ?? (item?.kind === ItemKind.NOTE ? "Note" : "Task");
+    const title = known.items.get(page.itemId)?.title ?? "Task";
     return page.number === undefined ? title : `${title}, page ${page.number}`;
   }
   const space = known.spaces.find(({ id }) => id === page.spaceId);

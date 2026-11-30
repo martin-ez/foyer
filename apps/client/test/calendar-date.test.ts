@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  describeDate,
   describeDay,
   describeMonth,
   describeTime,
@@ -34,6 +35,13 @@ describe("localToday", () => {
 describe("describeDay", () => {
   it("names the day as people read it", () => {
     expect(describeDay("2026-11-17", "en-US")).toBe("Tuesday, November 17, 2026");
+  });
+});
+
+describe("describeDate", () => {
+  it("names a date by its day, month and year, in the language given", () => {
+    expect(describeDate("2026-11-17", "en-US")).toBe("November 17, 2026");
+    expect(describeDate("2026-11-17", "en-GB")).toBe("17 November 2026");
   });
 });
 

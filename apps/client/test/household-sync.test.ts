@@ -2103,6 +2103,44 @@ describe("notes", () => {
     ).toEqual([party.id]);
   });
 
+  it("says a refused rename was a note's", () => {
+    startUpToDate(withNote(), 8);
+    sync.setTitle(ideas.id, " Recipes ");
+    const push = household().lastPush();
+
+    household().commit(push, { [push.changes[0]?.changeId ?? ""]: "No." });
+
+    expect(sync.getState().problems).toEqual(["Couldn't save renaming a note to “Recipes”: No."]);
+    expect(sync.getState().items.get(ideas.id)?.title).toBe(ideas.title);
+  });
+
+  it("takes a note out of its task before moving it, peeling its sticker off the task's page", () => {
+    const onBody = "019a8f4e-5c00-7000-8000-0000000000f2";
+    startUpToDate(
+      [
+        ...withNote(),
+        pageRow(9, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
+        noteRow(10, { ...ideas, parentId: party.id }),
+        stickerRow(11, {
+          id: onBody,
+          pageId: itemPageId(party.id),
+          itemId: ideas.id,
+          kind: StickerKind.NOTE,
+        }),
+      ],
+      11,
+    );
+
+    sync.moveNote(ideas.id, home.id);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemSetParent", value: expect.objectContaining({ itemId: ideas.id, parentId: "" }) },
+      { case: "itemMove", value: expect.objectContaining({ itemId: ideas.id, spaceId: home.id }) },
+      { case: "stickerRemove", value: expect.objectContaining({ stickerId: onBody }) },
+    ]);
+    expect(sync.getState().stickers.has(onBody)).toBe(false);
+  });
+
   it("moves a note to another space with no sticker there", () => {
     startUpToDate(withNote(), 8);
 
