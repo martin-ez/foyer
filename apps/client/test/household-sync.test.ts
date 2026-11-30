@@ -1973,6 +1973,148 @@ describe("nesting tasks", () => {
   });
 });
 
+describe("notes", () => {
+  const inboxPage = spacePageId(inbox.id, 1);
+  const party = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: inbox.id, title: "Party" };
+  const ideas = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Ideas" };
+  const added = "019a8f4e-5c00-7000-8000-0000000000d1";
+  const group = { id: "019a8f4e-5c00-7000-8000-0000000000e1", pageId: added, x: 48, y: 60 };
+
+  function noteRow(seq: number, note: typeof ideas & { parentId?: string }): RowInit {
+    return { seq: BigInt(seq), row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } };
+  }
+
+  function changesIn(push: Push) {
+    return push.changes.map(({ change }) => ({ case: change.case, value: change.value }));
+  }
+
+  const withNote = () => [
+    spaceRow(1, inbox),
+    spaceRow(2, home),
+    pageRow(3, { id: inboxPage, kind: PageKind.SPACE, spaceId: inbox.id, number: 1 }),
+    itemRow(4, party),
+    noteRow(5, ideas),
+    pageRow(6, { id: added, kind: PageKind.ITEM, itemId: ideas.id }),
+    { seq: 7n, row: { case: "textGroup", value: { ...group, width: 300 } } } satisfies RowInit,
+    stickerRow(8, {
+      id: "019a8f4e-5c00-7000-8000-0000000000f1",
+      pageId: inboxPage,
+      itemId: party.id,
+    }),
+  ];
+
+  it("adds a note to a space, with no sticker on its pages, and shows it at once", () => {
+    startUpToDate();
+
+    const noteId = sync.addNote(home.id, " Gift ideas ");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({
+          itemId: noteId,
+          kind: ItemKind.NOTE,
+          spaceId: home.id,
+          title: "Gift ideas",
+          date: "",
+        }),
+      },
+    ]);
+    expect(sync.getState().items.get(noteId)).toMatchObject({
+      kind: ItemKind.NOTE,
+      spaceId: home.id,
+      title: "Gift ideas",
+      createdBy: me,
+    });
+  });
+
+  it("adds a page to a note, with an id of its own, and shows it at once", () => {
+    startUpToDate(withNote(), 8);
+
+    const pageId = sync.addNotePage(ideas.id);
+
+    expect(pageId).not.toBe(added);
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "pageCreate",
+        value: expect.objectContaining({
+          pageId,
+          kind: PageKind.ITEM,
+          itemId: ideas.id,
+          ...a4Portrait,
+        }),
+      },
+    ]);
+    expect(sync.getState().pages.get(pageId)).toMatchObject({ itemId: ideas.id });
+  });
+
+  it("deletes a page added to a note with its text at once", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.deleteNotePage(added);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "pageDelete", value: expect.objectContaining({ pageId: added }) },
+    ]);
+    expect(sync.getState().pages.has(added)).toBe(false);
+    expect(sync.getState().textGroups.has(group.id)).toBe(false);
+  });
+
+  it("puts a note under a task, with a note's sticker on the task's body page", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.putUnder(ideas.id, party.id);
+
+    const placed = changesIn(household().lastPush()).find(
+      (change) => change.case === "stickerPlace",
+    );
+    expect(placed?.value).toMatchObject({
+      pageId: itemPageId(party.id),
+      itemId: ideas.id,
+      kind: StickerKind.NOTE,
+    });
+  });
+
+  it("takes a note out of a task with no sticker on its space's page", () => {
+    const onBody = "019a8f4e-5c00-7000-8000-0000000000f2";
+    startUpToDate(
+      [
+        ...withNote(),
+        pageRow(9, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
+        noteRow(10, { ...ideas, parentId: party.id }),
+        stickerRow(11, {
+          id: onBody,
+          pageId: itemPageId(party.id),
+          itemId: ideas.id,
+          kind: StickerKind.NOTE,
+        }),
+      ],
+      11,
+    );
+
+    sync.putUnder(ideas.id, null);
+
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "itemSetParent",
+      "stickerRemove",
+    ]);
+    expect(
+      stickersOn(inboxPage, sync.getState().stickers.values()).map(({ itemId }) => itemId),
+    ).toEqual([party.id]);
+  });
+
+  it("moves a note to another space with no sticker there", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.moveNote(ideas.id, home.id);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemMove", value: expect.objectContaining({ itemId: ideas.id, spaceId: home.id }) },
+    ]);
+    expect(sync.getState().items.get(ideas.id)?.spaceId).toBe(home.id);
+  });
+});
+
 describe("events", () => {
   const personal = {
     id: "019a8f4e-5c00-7000-8000-0000000000a3",

@@ -483,10 +483,52 @@ export class HouseholdSync {
     return itemTitleProblem(title.trim());
   }
 
-  /** Changes a task's title. Spaces at its start and end are dropped. */
+  /** Changes a task's or a note's title. Spaces at its start and end are dropped. */
   setTitle(itemId: string, title: string): void {
     const value = { itemId, title: title.trim() };
-    this.#make(`renaming a task to “${value.title}”`, { case: "itemSetTitle", value });
+    const kind = this.#state.items.get(itemId)?.kind === ItemKind.NOTE ? "note" : "task";
+    this.#make(`renaming a ${kind} to “${value.title}”`, { case: "itemSetTitle", value });
+  }
+
+  /** Adds a note to a space, with no sticker, since notes never go on a space's page, and returns
+   *  its id. Spaces at the title's ends are dropped. Its first page is made when something is first
+   *  put on it. */
+  addNote(spaceId: string, title: string): string {
+    const itemId = newId();
+    const value = { itemId, kind: ItemKind.NOTE, spaceId, title: title.trim() };
+    this.#make(`adding “${value.title}”`, { case: "itemCreate", value });
+    return itemId;
+  }
+
+  /** Adds a page to a note, after its last page, and returns the page's id. */
+  addNotePage(noteId: string): string {
+    const pageId = newId();
+    const value = { pageId, kind: PageKind.ITEM, itemId: noteId, ...pageSizeFor("item") };
+    const title = this.#state.items.get(noteId)?.title ?? "a note";
+    this.#make(`adding a page to “${title}”`, { case: "pageCreate", value });
+    return pageId;
+  }
+
+  /** Deletes a page added to a note, with its ink, text and stickers. */
+  deleteNotePage(pageId: string): void {
+    const noteId = this.#state.pages.get(pageId)?.itemId ?? "";
+    const title = this.#state.items.get(noteId)?.title ?? "a note";
+    this.#make(`deleting a page of “${title}”`, { case: "pageDelete", value: { pageId } });
+  }
+
+  /** Moves a note, with everything under it, to another space, taking it out of its parent first,
+   *  which takes its sticker off the parent's first page. A note gets no sticker in the new space. */
+  moveNote(itemId: string, spaceId: string): void {
+    const item = this.#state.items.get(itemId);
+    if (!item || item.spaceId === spaceId) return;
+    const takeOut: ChangeInit[] = item.parentId
+      ? [{ case: "itemSetParent", value: { itemId, parentId: "" } }]
+      : [];
+    const removals = this.#placedStickers(item).map(
+      ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
+    );
+    const move: ChangeInit = { case: "itemMove", value: { itemId, spaceId } };
+    this.#make(`moving “${item.title}”`, ...takeOut, move, ...removals);
   }
 
   /** Changes a task's description. */
@@ -565,9 +607,10 @@ export class HouseholdSync {
     return { pageNumber };
   }
 
-  /** Puts a task or an event under a task, with its sticker going to that task's body page, or
-   *  back at the top of its space when `parentId` is null, with its sticker on the space's newest
-   *  page. Under a task in another space, it moves there with everything under it. */
+  /** Puts a task, an event or a note under a task or a note, with its sticker going to that
+   *  item's first page, or back at the top of its space when `parentId` is null, with its sticker on
+   *  the space's newest page unless it's a note. Under an item in another space, it moves there with
+   *  everything under it. */
   putUnder(itemId: string, parentId: string | null): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.parentId === (parentId ?? "")) return;
@@ -579,9 +622,11 @@ export class HouseholdSync {
     );
     const kind = stickerKindOf(item);
     const placing =
-      parentId === null
-        ? this.#stickOn(item.spaceId, itemId, kind).changes
-        : this.#stickOnBody(parentId, itemId, kind);
+      parentId !== null
+        ? this.#stickOnBody(parentId, itemId, kind)
+        : kind === StickerKind.NOTE
+          ? []
+          : this.#stickOn(item.spaceId, itemId, kind).changes;
     const describe = parent
       ? `putting “${item.title}” under “${parent.title}”`
       : `taking out “${item.title}”`;
@@ -605,9 +650,9 @@ export class HouseholdSync {
     return itemId;
   }
 
-  /** Deletes a task, and its stickers on every page. The items under it are deleted with it, all or
-   *  none, or moved up to its own parent or to the top of its space, each with its sticker on its
-   *  new page. */
+  /** Deletes a task or a note, its stickers on every page, and its pages. The items under it are
+   *  deleted with it, all or none, or moved up to its own parent or to the top of its space, each
+   *  with its sticker on its new page. */
   deleteTask(itemId: string, under: ItemsUnderDeleted = "delete"): void {
     const item = this.#state.items.get(itemId);
     const title = item?.title ?? "a task";
@@ -1565,6 +1610,14 @@ export class HouseholdSync {
         case "stickerRemove":
           stickers.delete(change.change.value.stickerId);
           break;
+        case "pageDelete": {
+          const { pageId } = change.change.value;
+          pages.delete(pageId);
+          for (const [id, sticker] of stickers) if (sticker.pageId === pageId) stickers.delete(id);
+          for (const [id, group] of textGroups) if (group.pageId === pageId) deleteGroup(id);
+          for (const [id, stroke] of strokes) if (stroke.pageId === pageId) strokes.delete(id);
+          break;
+        }
         case "itemSetTitle": {
           const { itemId, title } = change.change.value;
           const item = items.get(itemId);
@@ -1793,7 +1846,8 @@ function keyOf(row: Row["row"]): { kind: RowKindName; id: string } | null {
 }
 
 function stickerKindOf(item: Item): StickerKind {
-  return item.kind === ItemKind.EVENT ? StickerKind.EVENT : StickerKind.TASK;
+  if (item.kind === ItemKind.EVENT) return StickerKind.EVENT;
+  return item.kind === ItemKind.NOTE ? StickerKind.NOTE : StickerKind.TASK;
 }
 
 function eventTimeOf(item: Item): EventTime | null {

@@ -112,17 +112,27 @@ function StickerView({
   const at = dragged ? to(dragged) : { x: place.x, y: place.y };
   const task = sticker.kind === StickerKind.TASK;
   const event = sticker.kind === StickerKind.EVENT;
+  const note = sticker.kind === StickerKind.NOTE;
+  const titled = event || note;
   const lines = size.height < 40 ? 1 : 2;
   const look = !item
-    ? task || event
+    ? task || titled
       ? styles.hidden
       : styles.outline
     : task
       ? styles.task
       : event
         ? styles.event
-        : styles.outline;
-  const frame = !item ? styles.hiddenFrame : task ? styles.taskFrame : styles.eventFrame;
+        : note
+          ? styles.note
+          : styles.outline;
+  const frame = !item
+    ? styles.hiddenFrame
+    : task
+      ? styles.taskFrame
+      : note
+        ? styles.noteFrame
+        : styles.eventFrame;
 
   return (
     <>
@@ -140,7 +150,7 @@ function StickerView({
           dragged ? styles.lifted : null,
         ]}
       >
-        {task || event ? <View style={[styles.frame, frame]} /> : null}
+        {task || titled ? <View style={[styles.frame, frame]} /> : null}
         {task && item ? (
           <View style={styles.words}>
             <Text
@@ -154,7 +164,7 @@ function StickerView({
             ) : null}
           </View>
         ) : null}
-        {event && item ? (
+        {titled && item ? (
           <View style={styles.words}>
             <Text style={styles.title} numberOfLines={lines}>
               {item.title}
@@ -234,6 +244,7 @@ const styles = StyleSheet.create({
   roomForCheckbox: { paddingLeft: checkboxSize },
   event: { backgroundColor: "#dcebf7", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
   task: { backgroundColor: "#fff6c9", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
+  note: { backgroundColor: "#fffdf8", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
   hidden: { backgroundColor: "#d9d6cf" },
   frame: {
     position: "absolute",
@@ -248,6 +259,7 @@ const styles = StyleSheet.create({
   },
   eventFrame: { borderColor: "#8fb3d1" },
   taskFrame: { borderColor: "#d9c77a" },
+  noteFrame: { borderColor: "#b8b0a0" },
   hiddenFrame: { borderColor: "#bdb8ad" },
   outline: { borderColor: "#8f887a", borderWidth: 1, borderStyle: "dashed" },
   lifted: { zIndex: 1, boxShadow: "0 4px 10px rgba(0, 0, 0, 0.25)" },

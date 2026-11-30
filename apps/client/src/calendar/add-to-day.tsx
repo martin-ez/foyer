@@ -52,7 +52,7 @@ export function AddToDay({
   const [last, setLast] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    readLastSpace().then((spaceId) => {
+    readLastSpace("calendar").then((spaceId) => {
       if (current) setLast(spaceId);
     });
     return () => {
@@ -77,7 +77,7 @@ export function AddToDay({
 
   const add = () => {
     if (problem || spaceId === null || "problem" in time) return;
-    void keepLastSpace(spaceId);
+    void keepLastSpace("calendar", spaceId);
     if (adding === "task") sync.addTask(spaceId, title, { date, spot });
     else sync.addEvent(spaceId, { title, description: "", time }, spot);
     onClose();

@@ -2,6 +2,7 @@ import { calendarLayout, dayAt, dropOnDayPage, keepInDay } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
 import { Button, Pressable, StyleSheet, Text, View } from "react-native";
+import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
 import { describePage, pageIdOf, sizeOf } from "../page/open-page";
 import { PageView } from "../page/page-view";
@@ -41,7 +42,8 @@ export function CalendarScreen() {
   const openedItem = opened === null || opened === "new" ? undefined : state.items.get(opened);
   const open = (itemId: string | "new" | null) => {
     setAdding(null);
-    setOpened(itemId);
+    if (itemId !== null && state.items.get(itemId)?.kind === ItemKind.NOTE) openNote(itemId);
+    else setOpened(itemId);
   };
   const tapDay = (at: Point) => {
     const date = dayAt(pageId, size, at);

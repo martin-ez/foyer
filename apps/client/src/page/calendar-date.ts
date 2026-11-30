@@ -64,7 +64,9 @@ export function describeDay(date: string, locale?: string): string {
   }).format(new Date(year, month - 1, day));
 }
 
-function describeDate(date: string, locale?: string): string {
+/** A date as people read it, such as "November 17, 2026", in the device's language unless
+ *  `locale` says otherwise. */
+export function describeDate(date: string, locale?: string): string {
   const [year, month, day] = partsOf(date);
   return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(
     new Date(year, month - 1, day),
