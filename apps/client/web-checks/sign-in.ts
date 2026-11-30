@@ -48,6 +48,13 @@ export const notebookMembers: Readonly<Record<string, string>> = {
   phone: "notebook.phone@example.com",
 };
 
+/** Members only the check of turning tasks into notes and events signs in as, one for each
+ *  viewport, since it connects Google Calendar and turns tasks in their Inbox. */
+export const turningMembers: Readonly<Record<string, string>> = {
+  ipad: "turning.ipad@example.com",
+  phone: "turning.phone@example.com",
+};
+
 /** Members only the check of a member leaving the household signs in as, one for each viewport:
  *  those who leave, and are refused from then on, and those who stay. */
 export const leavingMembers: Readonly<Record<string, string>> = {
@@ -69,6 +76,7 @@ export const checksHouseholdMembers = [
   ...Object.values(archivedEventMembers),
   ...Object.values(overviewMembers),
   ...Object.values(notebookMembers),
+  ...Object.values(turningMembers),
   ...Object.values(leavingMembers),
   ...Object.values(stayingMembers),
 ];

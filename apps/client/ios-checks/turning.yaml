@@ -1,0 +1,23 @@
+appId: io.github.martin-ez.foyer
+name: Turns an Inbox task into a note, which opens in the Notebook
+---
+- runFlow: steps/open-and-sign-in.yaml
+- evalScript: ${output.task = 'Gift ideas ' + Date.now()}
+- tapOn: Tasks
+- tapOn: New task
+- inputText: ${output.task}
+- tapOn: Add task
+- tapOn: "Task: ${output.task}"
+- scrollUntilVisible:
+    element: Turn into a note
+- tapOn: Turn into a note
+- assertVisible: It comes off the Inbox's page.
+- takeScreenshot: turn-into-note-ipad
+- tapOn: Turn it into a note
+- assertVisible: ${output.task}, page 1
+- extendedWaitUntil:
+    visible: Up to date
+    timeout: 10000
+- takeScreenshot: turned-into-note-ipad
+- tapOn: Tasks
+- assertNotVisible: "Task: ${output.task}"

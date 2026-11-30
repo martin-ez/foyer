@@ -25,8 +25,9 @@ type ItemRow = {
 };
 
 /** Keeps some items' calendar stickers on their days, as `planCalendarStickers` plans them, in one
- *  change made by `setter`, and returns the rows it changed. They're placed by `actor`, or if null,
- *  by the holder of an event's Google calendar or the item's creator. */
+ *  change made by `setter`, and returns the rows it changed, removing those of undated items, such
+ *  as notes. They're placed by `actor`, or if null, by the holder of an event's Google calendar or
+ *  the item's creator. */
 export function settleCalendarStickers(
   sql: SqlStorage,
   itemIds: Iterable<string>,
@@ -51,7 +52,7 @@ export function settleCalendarStickers(
   };
   for (const itemId of ids) {
     const item = items.get(itemId);
-    if (!item || item.kind === "note") continue;
+    if (!item) continue;
     const targets = targetsOf(item);
     const options = {
       itemId,

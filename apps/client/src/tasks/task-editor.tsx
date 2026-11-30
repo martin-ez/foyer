@@ -21,12 +21,14 @@ import { changedFields, shownFields, shownRepeat, type TaskEdits } from "./task-
 import { canMoveTo } from "./task-lists";
 import { DeleteTask, TaskNesting } from "./task-nesting";
 import { useTick } from "./ticking";
+import { TurnTask } from "./turn-task";
 
 type TaskFieldsAsText = Pick<TaskEdits, "title" | "description" | "date" | "time">;
 
 /** A task's fields and how it repeats, to edit and save without undoing changes made elsewhere,
- *  with ways to tick it, untick occurrences already done, nest it, move it, delete it after asking
- *  and show it on its page. Choosing how it repeats moves its date to the rule's first day. */
+ *  with ways to tick it, untick occurrences already done, nest it, move it, turn it into a note or
+ *  an event, delete it after asking and show it on its page. Choosing how it repeats moves its date
+ *  to the rule's first day. */
 export function TaskEditor({
   task,
   done,
@@ -188,6 +190,7 @@ export function TaskEditor({
             </View>
           </>
         ) : null}
+        <TurnTask task={task} state={state} sync={sync} />
         <DeleteTask task={task} state={state} sync={sync} onDeleted={onClose} />
       </ScrollView>
     </View>

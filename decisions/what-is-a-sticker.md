@@ -1,5 +1,5 @@
 # What is a sticker?
-Decided in #10, #17, #130, #80, #27, #152, #72 and #29
+Decided in #10, #17, #130, #80, #27, #152, #72, #29 and #52
 
 **Applies when:** showing an item on a page, placing, moving or removing stickers, storing or syncing them, deciding what tapping or ticking something on a page does, or showing a page to someone who can't see everything on it.
 
@@ -8,7 +8,7 @@ Decided in #10, #17, #130, #80, #27, #152, #72 and #29
 Someone who can't see an item still sees its sticker, in the same spot and with the same shape, but with its contents hidden (for example greyed out or scribbled over). It is never labelled "private".
 
 - **Shape:** each kind of sticker has a fixed size, set in the apps' code, so a sticker stores its kind but not its size.
-  - A device that can't see the item still draws the right shape. Turning an item into another kind changes its stickers' kind.
+  - A device that can't see the item still draws the right shape. Turning an item into another kind changes its stickers' kind. A task turned into a note comes off its space's page and the calendar's pages; one turned into an event comes off its space's page, and its calendar stickers stay, on the event's day. Its stickers on other free pages stay (`what-is-an-item.md`).
   - Contents fit the sticker: a long title wraps or is cut short.
   - Sizes can differ by kind of page and can change in the design milestone. Existing stickers then take the new size and keep their top-left corner.
   - An app that doesn't know a kind yet draws a plain outline of a default size.

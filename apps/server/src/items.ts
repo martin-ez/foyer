@@ -16,6 +16,7 @@ import {
   type ItemDelete,
   ItemKind,
   type ItemMove,
+  type ItemSetKind,
   type ItemSetRepeat,
   RepeatFrom,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -317,6 +318,71 @@ export function setItemRepeat(
     change.itemId,
   );
   return { seq, changed: [key], unchanged: [] };
+}
+
+/** Turns a task the member sees into a note, which has no date, or an event, which has a time of its
+ *  own and needs a space with a Google calendar, clearing what the new kind can't keep and changing
+ *  its stickers' kind. Refused on any other item. Turning a deleted item has no effect. */
+export function setItemKind(
+  sql: SqlStorage,
+  memberId: string,
+  setter: Setter,
+  change: ItemSetKind,
+): Applied {
+  const kind = change.kind === ItemKind.TASK ? undefined : itemKinds[change.kind];
+  if (!kind) return { refused: "A task can only be turned into a note or an event." };
+  const hasTime = change.startsOn || change.endsOn || change.startsAt || change.endsAt;
+  const time = kind === "event" ? eventTimeIn(change) : null;
+  if (time && "problem" in time) return { refused: time.problem };
+  if (kind === "note" && hasTime) return { refused: "Only events have a time." };
+  const found = itemFor(sql, memberId, change.itemId);
+  if (!("item" in found)) return found.applied;
+  if (found.item.kind !== "task")
+    return { refused: "Only a task can be turned into another kind." };
+  if (kind === "event" && calendarTimeZone(sql, found.item.space_id) === null) {
+    return { refused: eventNeedsCalendar };
+  }
+  if (kind === "event" && itemsUnder(sql, change.itemId).length > 0) {
+    return { refused: "An event can't hold items. Move the items under the task first." };
+  }
+
+  const seq = nextSeq(sql);
+  const { at, changeId } = setter;
+  const happens = time ? eventTimeFields(time) : null;
+  sql.exec(
+    `UPDATE items SET kind = ?, starts_on = ?, ends_on = ?, starts_at = ?, ends_at = ?,
+       time = NULL, time_at = ?, time_change_id = ?, repeat = NULL, repeat_from = NULL,
+       repeat_at = ?, repeat_change_id = ?, seq = ?
+     WHERE id = ?`,
+    kind,
+    happens?.startsOn || null,
+    happens?.endsOn || null,
+    happens?.startsAt ?? null,
+    happens?.endsAt ?? null,
+    ...[at, changeId, at, changeId],
+    seq,
+    change.itemId,
+  );
+  if (happens) {
+    redateEvents(sql, [change.itemId], setter, seq);
+  } else {
+    sql.exec(
+      "UPDATE items SET date = NULL, date_at = ?, date_change_id = ? WHERE id = ?",
+      at,
+      changeId,
+      change.itemId,
+    );
+  }
+  const stickers = sql
+    .exec<{ id: string }>(
+      "UPDATE stickers SET kind = ?, seq = ? WHERE item_id = ? RETURNING id",
+      kind,
+      seq,
+      change.itemId,
+    )
+    .toArray()
+    .map(({ id }): RowKey => ({ kind: "sticker", id }));
+  return { seq, changed: [{ kind: "item", id: change.itemId }, ...stickers], unchanged: [] };
 }
 
 /** Moves an item at the top of its space to another space the member sees, unless a later move
