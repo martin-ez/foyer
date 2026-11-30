@@ -61,7 +61,8 @@ enum RepeatFrom {
   REPEAT_FROM_COMPLETION = 2;
 }
 
-// What an item is. Turning an item into another kind keeps its id, its stickers and its pages.
+// What an item is. Turning an item into another kind, as ItemSetKind turns a task, keeps its id,
+// its stickers and its pages.
 enum ItemKind {
   ITEM_KIND_UNSPECIFIED = 0;
   // Something to do, which can be ticked.
@@ -150,6 +151,23 @@ message ItemMove {
   string item_id = 1;
   // A space the member sees, as they must see the item's space now.
   string space_id = 2;
+}
+
+// Turns a task into a note or an event, keeping its id, pages, ticks and the items under it, and
+// changing its stickers' kind. A note loses its date, time and repeat rule, and an event its time
+// and repeat rule. Refused on any item but a task, so the first of two turns of a task wins.
+message ItemSetKind {
+  // A task the member sees.
+  string item_id = 1;
+  // ITEM_KIND_NOTE or ITEM_KIND_EVENT.
+  ItemKind kind = 2;
+  // When an event happens, as in Item, and required for one: either starts_on and ends_on, or
+  // starts_at and ends_at. Refused for a note. An event needs a space whose calendar_state isn't
+  // none, and holds no items. The household dates it and writes it to that calendar.
+  string starts_on = 3;
+  string ends_on = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  google.protobuf.Timestamp ends_at = 6;
 }
 
 // Deletes an item, its stickers on every page, and its pages with everything on them, its text

@@ -1,5 +1,5 @@
 # What is an item?
-Decided in #21, #129, #59, #80, #26, #28, #60 and #29
+Decided in #21, #129, #59, #80, #26, #28, #60, #29 and #52
 
 **Applies when:** storing, syncing or changing tasks, events or notes, adding a field or a kind of item, or turning an item into another kind.
 
@@ -30,6 +30,10 @@ Decided in #21, #129, #59, #80, #26, #28, #60 and #29
   - `ItemSetParent {item_id, parent_id}`, where an empty parent puts the item back at the top of its space (`can-items-hold-other-items.md`).
   - `ItemMove {item_id, space_id}`, to a space the member also sees, with everything under the item. Events, the item or any under it, can only move to a space with a Google calendar, and take the day they start in its time zone. The device takes the item's sticker off the old space's pages and puts one on the new space's newest page, in the same push, except for a note, which gets none. Its stickers on other pages stay. Members who can't see the new space receive the item as deleted. An occurrence of a repeating event, or an item with one under it, can't move to another space: its series moves in Google Calendar.
   - `ItemDelete {item_id}` leaves a tombstone, and the household removes the item's stickers on every page with it, so none is left pointing at nothing.
+  - `ItemSetKind {item_id, kind, starts_on, ends_on, starts_at, ends_at}` turns a task into a note or an event, keeping its id, title, description, body page, the items under it and its completions, which aren't shown for a note or an event and are deleted with it. Only a task can be turned for now: the household refuses it on any other item, so when two devices turn the same task offline, the first to arrive wins and the other is refused. It changes the kind of every sticker of the item, and clears what the new kind can't keep:
+    - **Into a note:** its date, time and repeat rule are cleared. The time fields are refused. The device takes its stickers off its space's page and the calendar's pages in the same push, after the change, since a task's sticker stays on its space's page; the household removes any calendar sticker left, as notes have no date.
+    - **Into an event:** exactly one pair of time fields, as `ItemCreate` requires. Its repeat rule and time are cleared, so a repeating task becomes one event, and its date becomes the day it starts in its calendar's time zone, set by the household. Refused in a space whose `calendar_state` is `none` and on a task with items under it, so the device first moves the items under it up to its parent or the top of its space, and the task to a space with a Google calendar, in the same push. After the change, it takes the task's sticker off its space's page; its calendar stickers stay, moved to the event's day. The household then writes the event to the space's Google calendar, as for a new event.
+    - Refused in an archived space, as every change there is.
 - Devices receive the items they can see as `Item {id, kind, space_id, title, description, date, created_by, created_at, repeat, repeat_from, parent_id, starts_on, ends_on, starts_at, ends_at, time, series_id}`.
 
 **Why:** Turning an item into another kind (#52) changes only its `kind`, so its id, stickers, children and body page stay. Per-field times let two people edit different fields of the same item offline without one undoing the other. Notes have no date for now; since every item has a `date` field, dating notes can come later with no migration.

@@ -3677,3 +3677,226 @@ describe("keeping the household on the device", () => {
     expect([...store.rows.keys()]).not.toContain(`stroke ${strokeId}`);
   });
 });
+
+describe("turning tasks", () => {
+  const personal = {
+    id: "019a8f4e-5c00-7000-8000-0000000000a3",
+    kind: SpaceKind.PERSONAL,
+    ownerId: me,
+    name: "Personal",
+    calendarMemberId: me,
+    calendarState: CalendarState.SYNCING,
+  };
+  const inboxPage = spacePageId(inbox.id, 1);
+  const personalPage = spacePageId(personal.id, 1);
+  const dentist = {
+    id: "019a8f4e-5c00-7000-8000-0000000000d1",
+    spaceId: personal.id,
+    title: "Dentist",
+    date: "2026-11-20",
+    time: "19:00",
+    repeat: "FREQ=WEEKLY",
+    repeatFrom: RepeatFrom.SCHEDULE,
+  };
+  const party = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: inbox.id, title: "Party" };
+  const food = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Food" };
+  const cake = { id: "019a8f4e-5c00-7000-8000-0000000000c3", spaceId: inbox.id, title: "Cake" };
+  const drinks = { id: "019a8f4e-5c00-7000-8000-0000000000c4", spaceId: inbox.id, title: "Drinks" };
+
+  function stickerId(seq: number) {
+    return `019a8f4e-5c00-7000-8000-0000000001${String(seq).padStart(2, "0")}`;
+  }
+
+  function stuck(seq: number, itemId: string, pageId: string, occurrence = "") {
+    const value = { id: stickerId(seq), pageId, itemId, occurrence, x: 36, y: 36 + seq };
+    return { seq: BigInt(seq), row: { case: "sticker" as const, value } };
+  }
+
+  function onDay(seq: number, itemId: string, date: string) {
+    return calendarPageKinds.flatMap((kind, index) => [
+      pageRow(seq + index, {
+        id: calendarPageId(kind, date),
+        kind: kind === "day" ? PageKind.DAY : kind === "week" ? PageKind.WEEK : PageKind.MONTH,
+        ...(kind === "day" ? a4Portrait : a2Landscape),
+      }),
+      stuck(seq + 10 + index, itemId, calendarPageId(kind, date), date),
+    ]);
+  }
+
+  function changesIn(push: Push) {
+    return push.changes.map(({ change }) => ({ case: change.case, value: change.value }));
+  }
+
+  function stickersOf(itemId: string) {
+    return [...sync.getState().stickers.values()].filter((sticker) => sticker.itemId === itemId);
+  }
+
+  const dentistRows = () => [
+    spaceRow(1, inbox),
+    spaceRow(2, personal),
+    pageRow(3, { id: personalPage, kind: PageKind.SPACE, spaceId: personal.id, number: 1 }),
+    itemRow(4, dentist),
+    stuck(5, dentist.id, personalPage),
+    ...onDay(20, dentist.id, dentist.date),
+  ];
+
+  it("turns a task into a note at once, taking its stickers off its space's page and the calendar", () => {
+    const reference = stuck(40, dentist.id, itemPageId(party.id));
+    startUpToDate(
+      [...dentistRows(), itemRow(41, { ...party, spaceId: personal.id }), reference],
+      41,
+    );
+
+    sync.turnIntoNote(dentist.id);
+
+    const push = household().lastPush();
+    const [turn, ...removals] = changesIn(push);
+    expect(turn).toEqual({
+      case: "itemSetKind",
+      value: expect.objectContaining({ itemId: dentist.id, kind: ItemKind.NOTE }),
+    });
+    expect(removals.map(({ case: kind }) => kind)).toEqual(Array(4).fill("stickerRemove"));
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    expect(sync.getState().items.get(dentist.id)).toMatchObject({
+      kind: ItemKind.NOTE,
+      title: "Dentist",
+      date: "",
+      time: "",
+      repeat: "",
+    });
+    expect(stickersOf(dentist.id).map(({ id, kind }) => ({ id, kind }))).toEqual([
+      { id: stickerId(40), kind: StickerKind.NOTE },
+    ]);
+  });
+
+  it("turns a task into one event at once, with its calendar stickers on the day it starts here", () => {
+    startUpToDate(dentistRows(), 30);
+
+    sync.turnIntoEvent(dentist.id, {
+      time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
+      spaceId: personal.id,
+      under: "to-top",
+    });
+
+    const changes = changesIn(household().lastPush());
+    expect(changes[0]).toEqual({
+      case: "itemSetKind",
+      value: expect.objectContaining({
+        itemId: dentist.id,
+        kind: ItemKind.EVENT,
+        startsOn: "2026-11-21",
+        endsOn: "2026-11-21",
+      }),
+    });
+    expect(changes[1]).toEqual({
+      case: "stickerRemove",
+      value: expect.objectContaining({ stickerId: stickerId(5) }),
+    });
+    expect(sync.getState().items.get(dentist.id)).toMatchObject({
+      kind: ItemKind.EVENT,
+      date: "2026-11-21",
+      time: "",
+      repeat: "",
+      startsOn: "2026-11-21",
+    });
+    const stickers = stickersOf(dentist.id);
+    expect(stickers.map(({ pageId, occurrence, kind }) => [pageId, occurrence, kind])).toEqual(
+      expect.arrayContaining(
+        calendarPageKinds.map((kind) => [
+          calendarPageId(kind, "2026-11-21"),
+          "2026-11-21",
+          StickerKind.EVENT,
+        ]),
+      ),
+    );
+    expect(stickers).toHaveLength(calendarPageKinds.length);
+  });
+
+  it("moves an Inbox task to a space with a calendar, and the items under it up, before turning it", () => {
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, personal),
+        pageRow(3, { id: inboxPage, kind: PageKind.SPACE, spaceId: inbox.id, number: 1 }),
+        itemRow(4, party),
+        itemRow(5, { ...food, parentId: party.id }),
+        itemRow(6, { ...cake, parentId: food.id }),
+        pageRow(7, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
+        pageRow(8, { id: itemPageId(food.id), kind: PageKind.ITEM, itemId: food.id }),
+        stuck(10, party.id, inboxPage),
+        stuck(11, food.id, itemPageId(party.id)),
+        stuck(12, cake.id, itemPageId(food.id)),
+      ],
+      12,
+    );
+
+    sync.turnIntoEvent(food.id, {
+      time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
+      spaceId: personal.id,
+      under: "move-up",
+    });
+
+    const changes = changesIn(household().lastPush()).filter(
+      ({ case: kind }) => kind !== "pageCreate",
+    );
+    const changed = (value: object) => expect.objectContaining(value);
+    expect(changes.slice(0, 7)).toEqual([
+      { case: "itemSetParent", value: changed({ itemId: cake.id, parentId: party.id }) },
+      { case: "stickerRemove", value: changed({ stickerId: stickerId(12) }) },
+      { case: "stickerPlace", value: changed({ itemId: cake.id, pageId: itemPageId(party.id) }) },
+      { case: "itemSetParent", value: changed({ itemId: food.id, parentId: "" }) },
+      { case: "itemMove", value: changed({ itemId: food.id, spaceId: personal.id }) },
+      { case: "itemSetKind", value: changed({ kind: ItemKind.EVENT }) },
+      { case: "stickerRemove", value: changed({ stickerId: stickerId(11) }) },
+    ]);
+    const { items } = sync.getState();
+    expect(items.get(cake.id)).toMatchObject({ parentId: party.id, spaceId: inbox.id });
+    expect(items.get(food.id)).toMatchObject({
+      kind: ItemKind.EVENT,
+      parentId: "",
+      spaceId: personal.id,
+    });
+  });
+
+  it("gives each item moved up a spot of its own", () => {
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, personal),
+        pageRow(3, { id: personalPage, kind: PageKind.SPACE, spaceId: personal.id, number: 1 }),
+        itemRow(4, { ...party, spaceId: personal.id }),
+        itemRow(5, { ...food, spaceId: personal.id, parentId: party.id }),
+        itemRow(6, { ...drinks, spaceId: personal.id, parentId: party.id }),
+        pageRow(7, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
+        stuck(10, party.id, personalPage),
+        stuck(11, food.id, itemPageId(party.id)),
+        stuck(12, drinks.id, itemPageId(party.id)),
+      ],
+      12,
+    );
+
+    sync.turnIntoEvent(party.id, {
+      time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
+      spaceId: personal.id,
+      under: "move-up",
+    });
+
+    const placed = stickersOn(personalPage, sync.getState().stickers.values());
+    expect(placed.map(({ itemId }) => itemId)).toEqual([food.id, drinks.id]);
+    expect(new Set(placed.map(({ y }) => y)).size).toBe(2);
+  });
+
+  it("puts a task back as it was when the household refuses turning it", () => {
+    startUpToDate(dentistRows(), 30);
+
+    sync.turnIntoNote(dentist.id);
+    const push = household().lastPush();
+    household().commit(push, { [push.changes[0]?.changeId ?? ""]: "Only a task can be turned." });
+
+    expect(sync.getState().items.get(dentist.id)).toMatchObject({
+      kind: ItemKind.TASK,
+      date: dentist.date,
+    });
+    expect(stickersOf(dentist.id)).toHaveLength(4);
+  });
+});

@@ -6,6 +6,7 @@ import { Input, type StrokeAddSchema, Tool } from "@foyer/shared/gen/foyer/ink/v
 import {
   type ItemCreateSchema,
   ItemKind,
+  type ItemSetKindSchema,
   RepeatFrom,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { PageCreateSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -339,6 +340,17 @@ export function itemSetParent(itemId: string, parentId: string, made: Made = {})
   return { ...madeNow(made), change: { case: "itemSetParent", value: { itemId, parentId } } };
 }
 
+/** Turns a task into a note or an event, with the event's time when given, made by the device now
+ *  unless `made` says otherwise. */
+export function itemSetKind(
+  itemId: string,
+  kind: ItemKind,
+  time: Omit<MessageInitShape<typeof ItemSetKindSchema>, "$typeName" | "itemId" | "kind"> = {},
+  made: Made = {},
+): ChangeInit {
+  return { ...madeNow(made), change: { case: "itemSetKind", value: { itemId, kind, ...time } } };
+}
+
 /** Moves a task to another space, made by the device now unless `made` says otherwise. */
 export function itemMove(itemId: string, spaceId: string, made: Made = {}): ChangeInit {
   return { ...madeNow(made), change: { case: "itemMove", value: { itemId, spaceId } } };
@@ -404,6 +416,7 @@ export function idOf({ change }: ChangeInit): string {
     case "itemDelete":
     case "itemSetRepeat":
     case "itemSetParent":
+    case "itemSetKind":
     case "taskUntick":
       return change.value.itemId ?? "";
     case "taskTick":

@@ -186,49 +186,7 @@ export function EventEditor({
           accessibilityLabel="Description"
           multiline
         />
-        <Checkbox
-          checked={draft.allDay}
-          label="All day"
-          onChange={(allDay) => editTime({ allDay })}
-        >
-          <Text style={styles.line}>All day</Text>
-        </Checkbox>
-        <View style={styles.row}>
-          <TextInput
-            style={styles.input}
-            value={draft.startsOn}
-            onChangeText={(startsOn) => editTime({ startsOn })}
-            placeholder="First day, as in 2026-11-17"
-            accessibilityLabel="First day"
-          />
-          {draft.allDay ? null : (
-            <TextInput
-              style={styles.input}
-              value={draft.startTime}
-              onChangeText={(startTime) => editTime({ startTime })}
-              placeholder="Starts at, as in 19:00"
-              accessibilityLabel="Starts at"
-            />
-          )}
-        </View>
-        <View style={styles.row}>
-          <TextInput
-            style={styles.input}
-            value={draft.endsOn}
-            onChangeText={(endsOn) => editTime({ endsOn })}
-            placeholder="Last day, as in 2026-11-17"
-            accessibilityLabel="Last day"
-          />
-          {draft.allDay ? null : (
-            <TextInput
-              style={styles.input}
-              value={draft.endTime}
-              onChangeText={(endTime) => editTime({ endTime })}
-              placeholder="Ends at, as in 20:00"
-              accessibilityLabel="Ends at"
-            />
-          )}
-        </View>
+        <EventTimeFields draft={draft} onChange={editTime} />
         {event ? (
           <Text style={styles.line}>In {spaceOf?.name ?? "a space"}</Text>
         ) : (
@@ -288,6 +246,60 @@ export function EventEditor({
         ) : null}
       </ScrollView>
     </View>
+  );
+}
+
+/** The fields of an event's time: whether it's all day, its first and last days, and unless it's
+ *  all day, when it starts and ends. */
+export function EventTimeFields({
+  draft,
+  onChange,
+}: {
+  draft: EventTimeDraft;
+  onChange: (changed: Partial<EventTimeDraft>) => void;
+}) {
+  return (
+    <>
+      <Checkbox checked={draft.allDay} label="All day" onChange={(allDay) => onChange({ allDay })}>
+        <Text style={styles.line}>All day</Text>
+      </Checkbox>
+      <View style={styles.row}>
+        <TextInput
+          style={styles.input}
+          value={draft.startsOn}
+          onChangeText={(startsOn) => onChange({ startsOn })}
+          placeholder="First day, as in 2026-11-17"
+          accessibilityLabel="First day"
+        />
+        {draft.allDay ? null : (
+          <TextInput
+            style={styles.input}
+            value={draft.startTime}
+            onChangeText={(startTime) => onChange({ startTime })}
+            placeholder="Starts at, as in 19:00"
+            accessibilityLabel="Starts at"
+          />
+        )}
+      </View>
+      <View style={styles.row}>
+        <TextInput
+          style={styles.input}
+          value={draft.endsOn}
+          onChangeText={(endsOn) => onChange({ endsOn })}
+          placeholder="Last day, as in 2026-11-17"
+          accessibilityLabel="Last day"
+        />
+        {draft.allDay ? null : (
+          <TextInput
+            style={styles.input}
+            value={draft.endTime}
+            onChangeText={(endTime) => onChange({ endTime })}
+            placeholder="Ends at, as in 20:00"
+            accessibilityLabel="Ends at"
+          />
+        )}
+      </View>
+    </>
   );
 }
 

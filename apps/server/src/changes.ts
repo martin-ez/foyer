@@ -20,6 +20,7 @@ import {
   deleteItemsTogether,
   moveItem,
   setItemField,
+  setItemKind,
   setItemRepeat,
 } from "./items";
 import { setItemParent } from "./nesting";
@@ -267,6 +268,8 @@ function apply(sql: SqlStorage, memberId: string, change: Change, now: number): 
       return setItemRepeat(sql, memberId, setter, change.change.value);
     case "itemSetParent":
       return setItemParent(sql, memberId, setter, change.change.value);
+    case "itemSetKind":
+      return setItemKind(sql, memberId, setter, change.change.value);
     case "eventSetTime":
       return setEventTime(sql, memberId, setter, change.change.value);
     case "itemSetTime": {

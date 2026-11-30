@@ -118,6 +118,13 @@ describe("doneTasks", () => {
   it("leaves out completions of tasks the device doesn't hold", () => {
     expect(doneTasks(tasks(), [completion("a")])).toEqual(new Set());
   });
+
+  it("leaves out the completions a task kept when it was turned into a note or an event", () => {
+    const note = create(ItemSchema, { ...task("a", inbox.id), kind: ItemKind.NOTE });
+    const event = create(ItemSchema, { ...task("b", inbox.id), kind: ItemKind.EVENT });
+
+    expect(doneTasks(tasks(note, event), [completion("a"), completion("b")])).toEqual(new Set());
+  });
 });
 
 describe("isStickerDone", () => {

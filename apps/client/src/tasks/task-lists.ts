@@ -6,7 +6,8 @@ import type { Completion } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { currentOccurrence } from "./repeats";
 
 /** The ids of the tasks that are done: those with a completion for their current occurrence,
- *  which is a repeating task's date, and none for a task that doesn't repeat. */
+ *  which is a repeating task's date, and none for a task that doesn't repeat. A task turned into
+ *  a note or an event keeps its completions, but isn't done. */
 export function doneTasks(
   items: ReadonlyMap<string, Item>,
   completions: Iterable<Completion>,
@@ -14,7 +15,7 @@ export function doneTasks(
   const done = new Set<string>();
   for (const { itemId, occurrence } of completions) {
     const item = items.get(itemId);
-    if (item && occurrence === currentOccurrence(item)) done.add(itemId);
+    if (item?.kind === ItemKind.TASK && occurrence === currentOccurrence(item)) done.add(itemId);
   }
   return done;
 }
