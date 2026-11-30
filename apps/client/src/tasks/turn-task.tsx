@@ -89,9 +89,10 @@ function TurnIntoEvent({
   const withCalendar = spacesWithCalendar(state.spaces);
   const staysInSpace = withCalendar.some(({ id }) => id === task.spaceId);
   const [draft, setDraft] = useState<EventTimeDraft>(() => eventDraftOfTask(task, localToday()));
-  const [chosenSpace, setChosenSpace] = useState(withCalendar[0]?.id ?? "");
+  const [chosenSpace, setChosenSpace] = useState<string | null>(null);
   const [under, setUnder] = useState<ItemsUnderTurned>("move-up");
-  const spaceId = staysInSpace ? task.spaceId : chosenSpace;
+  const chosen = withCalendar.find(({ id }) => id === chosenSpace) ?? withCalendar[0];
+  const spaceId = staysInSpace ? task.spaceId : (chosen?.id ?? "");
   const time = timeFromDraft(draft);
   const parent = task.parentId ? state.items.get(task.parentId) : undefined;
   const holds = itemsDirectlyUnder(task, state).length > 0;
@@ -124,7 +125,7 @@ function TurnIntoEvent({
             {withCalendar.map((space) => (
               <Checkbox
                 key={space.id}
-                checked={space.id === chosenSpace}
+                checked={space.id === chosen?.id}
                 label={`In ${space.name}`}
                 onChange={() => setChosenSpace(space.id)}
               >
