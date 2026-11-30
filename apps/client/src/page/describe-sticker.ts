@@ -4,10 +4,9 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { describeTime } from "./calendar-date";
 
-/** What a sticker says to people who can't see it, such as VoiceOver's users: a task's, an
- *  event's or a note's title, with a task's time and next date when it repeats, or when an event
- *  with times starts and ends on the device's clock, or that it's hidden when the member can't see
- *  its item. */
+/** What a sticker says to VoiceOver's users: its item's title, with a task's time and next date
+ *  when it repeats, or when an event with times starts and ends on the device's clock, or that it's
+ *  hidden when the member can't see its item. */
 export function describeSticker(sticker: Sticker, item: Item | undefined, locale?: string): string {
   if (sticker.kind === StickerKind.EVENT) {
     if (!item) return "Event, hidden";

@@ -12,10 +12,9 @@ import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describeDay, describeMonth, describeWeek } from "./calendar-date";
 
-/** A page someone can open: a month, week or day of the household's calendar, one of a space's
- *  pages, or one of an item's pages. A week is named by its Monday. An item's page is its first
- *  page, a task's body page or a note's first page, unless `pageId` names a page added to a note,
- *  and `number` is its place among a note's pages, from 1. */
+/** A page someone can open: a month, week (named by its Monday) or day of the calendar, one of a
+ *  space's pages, or an item's first page, or the page added to a note that `pageId` names. `number`
+ *  is its place among a note's pages, from 1. */
 export type OpenPage =
   | { kind: "month"; month: string }
   | { kind: "week"; monday: string }

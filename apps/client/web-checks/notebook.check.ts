@@ -21,9 +21,7 @@ async function upToDate(page: Page) {
   await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
 }
 
-/** Signs in as the Notebook checks' member for this viewport, creates a space of the check's own
- *  and opens its page in the Tasks, and returns its name. */
-async function openSpaceOfItsOwn(page: Page, testInfo: TestInfo): Promise<string> {
+async function openSpaceOfItsOwnAsNotebookMember(page: Page, testInfo: TestInfo): Promise<string> {
   await signIn(page, memberOfItsOwn(notebookMembers, testInfo));
   await upToDate(page);
   const space = await createSpaceOfItsOwn(page);
@@ -70,7 +68,7 @@ async function typeOn(page: Page, sheet: Locator, text: string) {
 test("makes a note in a space's notebook, writes on it, adds and deletes pages, and another device sees it", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwn(page, testInfo);
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   await openNotebookOf(page, space);
   await expect(page.getByText(`No notes in ${space} yet.`)).toBeVisible();
 
@@ -109,7 +107,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
 test("makes a note from the whole Notebook in the space last picked there, and puts it under a task", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwn(page, testInfo);
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   const task = await addTask(page, `Party ${Date.now()}`);
 
   await page.getByRole("tab", { name: "Notebook" }).click();
@@ -139,7 +137,7 @@ test("makes a note from the whole Notebook in the space last picked there, and p
 });
 
 test("opens the task under a note from the note's first page", async ({ page }, testInfo) => {
-  const space = await openSpaceOfItsOwn(page, testInfo);
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   const task = await addTask(page, `Wrap presents ${Date.now()}`);
   await openNotebookOf(page, space);
   const title = `Birthday ${Date.now()}`;
@@ -163,7 +161,7 @@ test("opens the task under a note from the note's first page", async ({ page }, 
 test("deletes an empty page without asking, takes a note out, moves it, opens it from the Overview and deletes it", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwn(page, testInfo);
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   const task = await addTask(page, `Garden ${Date.now()}`);
   const elsewhere = await createSpaceOfItsOwn(page);
   await openNotebookOf(page, space);

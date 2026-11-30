@@ -50,9 +50,8 @@ const badTime = "A task's time must be hours and minutes, as in “19:00”.";
 export type ItemKindName = "task" | "event" | "note";
 
 /** Creates a task, an event or a note in a space the member sees, with a trimmed title that isn't
- *  blank or too long, keeping the change that set each field. A task's date is a day or empty, and
- *  a note has none. An event needs a time it can happen at and a space with a Google calendar,
- *  whose time zone dates it. */
+ *  blank or too long. A task's date is a day or empty, and a note has none. An event needs a time
+ *  and a space with a Google calendar, whose time zone dates it. */
 export function createItem(
   sql: SqlStorage,
   memberId: string,

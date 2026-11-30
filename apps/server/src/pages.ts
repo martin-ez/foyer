@@ -28,10 +28,9 @@ const pageKinds: Partial<Record<PageKind, PageKindName>> = {
   [PageKind.ITEM]: "item",
 };
 
-/** Creates a page the member can see. Creating one that already exists has no effect, so devices
- *  that create the same calendar, space or first page offline end up writing on one page. A task's
- *  body page, a note's first page and pages added to a note can be made for an item, and making one
- *  for a deleted item, or making a deleted page again, has no effect. */
+/** Creates a page the member can see: a calendar or space page, a task's body page, or a note's
+ *  first page or a page added to it. Creating one that exists, or was deleted, or whose item was
+ *  deleted, has no effect, so devices that create the same page offline write on one page. */
 export function createPage(
   sql: SqlStorage,
   memberId: string,
@@ -185,10 +184,9 @@ export function stickersOnPage(sql: SqlStorage, pageId: string): StickerOnPage[]
     .toArray();
 }
 
-/** Whether a member can see a page, from its id, whether or not anything has been put on it yet:
- *  every member sees the household's calendar pages, only the members who see a space see its
- *  pages, and only those who see an item see its pages. A page added to a note is seen once it's
- *  made. */
+/** Whether a member can see a page, from its id, even before it's made: every member sees calendar
+ *  pages, and only the members who see a space or an item see its pages. A page added to a note is
+ *  seen once it's made. */
 export function canSeePage(sql: SqlStorage, memberId: string, pageId: string): boolean {
   if (isId(pageId)) {
     const [page] = sql

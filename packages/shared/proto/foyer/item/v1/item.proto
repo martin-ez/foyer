@@ -112,9 +112,8 @@ message ItemSetDescription {
 }
 
 // Changes an item's date, or clears it, which also clears a task's time. The change made last wins,
-// by the device's clock. A repeating task's date can't be cleared, and an event's is set by the
-// household from when it starts, so this is refused on an event. Notes have no date, so it's
-// refused on a note too.
+// by the device's clock. A repeating task's date can't be cleared. Refused on an event, whose date
+// the household sets from when it starts, and on a note, which has no date.
 message ItemSetDate {
   string item_id = 1;
   // A plain ISO 8601 date such as "2026-11-17", or empty to clear it.

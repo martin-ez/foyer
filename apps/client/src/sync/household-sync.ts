@@ -607,10 +607,9 @@ export class HouseholdSync {
     return { pageNumber };
   }
 
-  /** Puts a task, an event or a note under a task or a note, with its sticker going to that
-   *  item's first page, or back at the top of its space when `parentId` is null, with its sticker on
-   *  the space's newest page unless it's a note. Under an item in another space, it moves there with
-   *  everything under it. */
+  /** Puts an item under a task or a note, with its sticker going to that item's first page, or back
+   *  at the top of its space when `parentId` is null, with its sticker on the space's newest page
+   *  unless it's a note. Under an item in another space, it moves there with what's under it. */
   putUnder(itemId: string, parentId: string | null): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.parentId === (parentId ?? "")) return;

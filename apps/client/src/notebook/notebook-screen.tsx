@@ -17,9 +17,8 @@ import { doneTasks } from "../tasks/task-lists";
 import { DeleteTask, NoteNesting } from "../tasks/task-nesting";
 import { type NotePage, newNoteTitle, notebookPages } from "./notes";
 
-/** The Notebook: the pages of every note the member sees, in spaces that aren't archived, or of one
- *  space's notes in its own notebook, flipped through page by page, the notes in the order they
- *  were made. It opens on the newest note, or on `openNoteId` when given, which it reports with
+/** The Notebook: the pages of every note the member sees, or of one space's notes in its notebook,
+ *  flipped through page by page. It opens on the newest note, or on `openNoteId`, reporting it with
  *  `onOpened`. Notes are made, renamed, given pages, nested, moved and deleted here. */
 export function NotebookScreen({
   openNoteId,
@@ -166,7 +165,6 @@ function openPageOf({ noteId, pageId, number }: NotePage): OpenPage {
     : { kind: "item", itemId: noteId, pageId, number };
 }
 
-/** Choosing a notebook: every note, or one space's. */
 function NotebookPicker({
   spaces,
   chosen,
@@ -197,8 +195,6 @@ function NotebookPicker({
   );
 }
 
-/** Making a note: in the space whose notebook this is, or, in the whole Notebook, in the space last
- *  picked there on this device. */
 function NewNoteBar({
   space,
   spaces,
@@ -261,9 +257,6 @@ function NewNoteBar({
   );
 }
 
-/** The note on the page shown: its title, to rename it, which page this is, and ways to add a page
- *  after its last, to delete this page when it was added to the note, asking first when something
- *  is on it, and to show more about the note. */
 function NoteBar({
   note,
   page,
@@ -335,8 +328,6 @@ function hasSomethingOn(pageId: string, state: SyncState): boolean {
   return on(state.strokes.values()) || on(state.textGroups.values()) || on(state.stickers.values());
 }
 
-/** More about a note: where it sits among other items, the spaces it can move to, and deleting it
- *  after asking. */
 function NoteDetails({
   note,
   state,

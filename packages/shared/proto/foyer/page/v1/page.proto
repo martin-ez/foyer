@@ -6,10 +6,9 @@ package foyer.page.v1;
 // (1/72 of an inch) from its top-left corner, with y growing downwards. Devices receive the pages
 // they can see: who sees a page follows the household, space or item it belongs to.
 message Page {
-  // A calendar page is named by its kind and date: "month:2026-11", "week:2026-11-09" or
-  // "day:2026-11-14". A space page is named by its space and number: "space:<space id>:1". An item's
-  // first page, a task's or an event's body page or a note's first page, is named by its item:
-  // "item:<item id>". A page added to a note has an id of its own, a UUID version 7.
+  // A calendar page is named by its kind and date, as "day:2026-11-14", and a space page by its space
+  // and number, as "space:<space id>:1". An item's first page, its body page, is named by its item,
+  // as "item:<item id>". A page added to a note has an id of its own, a UUID version 7.
   string id = 1;
   PageKind kind = 2;
   // The space whose page it is. Only for space pages.
@@ -42,10 +41,9 @@ enum PageKind {
   PAGE_KIND_ITEM = 5;
 }
 
-// Creates a page. A device sends it when it first puts something on a page, so looking at an empty
-// page creates nothing, and when someone adds a page to a note. Creating a page that already
-// exists has no effect, so two devices creating the same calendar, space or first page offline
-// write on one page.
+// Creates a page, when a device first puts something on it, so looking at an empty page creates
+// nothing, or when someone adds a page to a note. Creating a page that already exists has no
+// effect, so two devices creating the same page offline write on one page.
 message PageCreate {
   // The page's id, as Page.id describes, which must match its kind, space, number, date and item:
   // a page added to a note is named by a new UUID version 7.

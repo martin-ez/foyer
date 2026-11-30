@@ -44,10 +44,9 @@ enum StickerKind {
   STICKER_KIND_NOTE = 3;
 }
 
-// Places a sticker on a page, where the member sees the page and the item, of its item's kind. A
-// space's page takes the space's tasks and events at its top, an item's first page the items under
-// it, and a calendar page tasks and events on a day it shows; the household keeps those on their
-// item's day. Notes never go on a space's page.
+// Places a sticker of its item's kind on a page, where the member sees both. A space's page takes
+// its top-level tasks and events, an item's first page the items under it, and a calendar page tasks
+// and events on a day it shows, which the household keeps on their item's day.
 message StickerPlace {
   // A new UUID version 7, made by the device.
   string sticker_id = 1;
