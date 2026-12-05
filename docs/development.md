@@ -137,6 +137,8 @@ git worktree remove /tmp/foyer-screenshots
 
 Then comment on the pull request with the images and what was checked. Link each image by the commit that `rev-parse` printed, such as `https://raw.githubusercontent.com/martin-ez/foyer/<commit>/pr-123/first-page-ipad.png`, so the comment keeps showing these images after later screenshots replace them.
 
+Pictures of the design boards go in the branch's `design/` folder, which the workflow leaves alone. The issues that build the design link them in the same way, by the commit that added them, so a picture replaced later doesn't change an issue that was written against the one before.
+
 ## Signing in locally
 
 Signing in with Google needs a Google OAuth client, set in `apps/server/.dev.vars` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, as [Google sign-in](deploying.md#google-sign-in) explains. Without one, open `http://localhost:8787/auth/dev?email=you@example.com` to sign in as an email on the allowlist, which works while `.dev.vars` sets `DEV_SIGN_IN=1`. Add `&app=ipad` to return to the iPad app instead, at `foyer://signed-in`, as the iPad app's development builds do, which [The iPad simulator](#the-ipad-simulator) explains.
