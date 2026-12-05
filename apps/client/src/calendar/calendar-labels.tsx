@@ -107,14 +107,19 @@ const styles = StyleSheet.create({
     pointerEvents: "auto",
   },
   weekdayName: text.label,
-  hour: { justifyContent: "center", alignItems: "flex-end", pointerEvents: "none" },
+  hour: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    pointerEvents: "none",
+  },
   strip: {
     alignItems: "flex-end",
     paddingTop: spacing.extraSmall,
     paddingRight: spacing.small,
     pointerEvents: "none",
   },
-  hourName: text.detail,
+  hourName: { ...text.detail, flexShrink: 0 },
   number: {
     ...text.heading,
     minWidth: sizes.mark.large,
