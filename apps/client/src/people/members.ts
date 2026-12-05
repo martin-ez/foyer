@@ -1,9 +1,8 @@
 import { memberColours } from "../design/tokens";
 
-/** A member's colour: the members' colours in the order they joined the household, the first
- *  member the first colour, a seventh starting again from the first. Member ids sort by when each
- *  member joined, and members who leave stay on the list, so a member's colour never shifts. A
- *  member missing from `members` takes the colour of the place their id would have. */
+/** A member's colour, by their place among `members` in the order they joined, which their ids
+ *  sort in: the first member the first colour, a seventh the first again. A member missing from
+ *  `members` takes the colour of the place their id would have. */
 export function memberColour(memberId: string, members: readonly { id: string }[]): string {
   const joinedBefore = members.filter(({ id }) => id < memberId).length;
   return memberColours[joinedBefore % memberColours.length] ?? memberColours[0];
