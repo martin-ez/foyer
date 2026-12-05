@@ -89,7 +89,7 @@ export const sizes = {
   mark: { small: 16, medium: 24, large: 32 },
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 52, wide: 60 },
-  /** How long the strokes of a button's picture are, on a round button and on the capture button. */
+  /** How long the strokes of a button's picture are, on a round button and the capture button. */
   icon: { round: 12, capture: 18 },
   /** A panel or a question laid over a view. */
   panel: 320,

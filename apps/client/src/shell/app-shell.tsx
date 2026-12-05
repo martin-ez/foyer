@@ -27,9 +27,8 @@ const statusLines: Record<SyncStatus, string> = {
 };
 
 /** The frame around Foyer's views: a bar to move between them, along the bottom of narrow windows
- *  and the side of wider ones, with the sync status and an account menu, beside the open view and
- *  anything sync couldn't do. The capture button is in the side bar, or a phone's bottom corner.
- *  The Overview is in the bar only while it's the first screen. */
+ *  and the side of wider ones, with Capture (in the view's corner on a phone), the sync status, an
+ *  account menu and sync's problems. The Overview is in the bar only while Foyer opens on it. */
 export function AppShell() {
   const { wide: side } = useLayout();
   const insets = useSafeAreaInsets();
