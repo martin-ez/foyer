@@ -11,27 +11,10 @@ import {
   radii,
   sizes,
   spacing,
-  type TextLook,
   textLooks,
+  textStyle,
   weights,
 } from "./tokens";
-
-/** A kind of text as a style. */
-export function textStyle(look: TextLook): TextStyle {
-  return {
-    fontFamily: families[look.family],
-    fontWeight: weights[look.weight],
-    fontSize: look.size,
-    color: colours[look.colour],
-    ...(look.lineHeight === undefined
-      ? null
-      : { lineHeight: Math.round(look.size * look.lineHeight) }),
-    ...(look.letterSpacing === undefined
-      ? null
-      : { letterSpacing: look.size * look.letterSpacing }),
-    ...(look.capitals ? { textTransform: "uppercase" } : null),
-  };
-}
 
 /** Each kind of text, by what it is, as a style. */
 export const text = Object.fromEntries(

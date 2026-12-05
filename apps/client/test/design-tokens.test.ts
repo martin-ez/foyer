@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxShadow, depth, layoutFor } from "../src/design/tokens";
+import { boxShadow, depth, layoutFor, textStyle } from "../src/design/tokens";
 
 describe("layoutFor", () => {
   it("lays a window narrower than 700 points out as a phone, in the iPad app and on the web", () => {
@@ -47,5 +47,42 @@ describe("boxShadow", () => {
 
   it("writes none for something printed, which has no shadow", () => {
     expect(boxShadow(depth.printed)).toBe("none");
+  });
+});
+
+describe("textStyle", () => {
+  it("sets text in the look's family, weight, size and colour", () => {
+    expect(
+      textStyle({ family: "printed", weight: "semiBold", size: 14, colour: "strong" }),
+    ).toEqual({
+      fontFamily: "IBM Plex Sans Condensed",
+      fontWeight: "600",
+      fontSize: 14,
+      color: "#3D3830",
+    });
+  });
+
+  it("rounds a line height given as a multiple of the size to whole points", () => {
+    const look = {
+      family: "printed",
+      weight: "medium",
+      colour: "strong",
+      lineHeight: 1.1,
+    } as const;
+    expect(textStyle({ ...look, size: 32 }).lineHeight).toBe(35);
+    expect(textStyle({ ...look, size: 36 }).lineHeight).toBe(40);
+  });
+
+  it("spaces letters by a share of the size, and sets text in capitals when asked", () => {
+    const style = textStyle({
+      family: "printed",
+      weight: "semiBold",
+      size: 15,
+      colour: "label",
+      letterSpacing: 0.12,
+      capitals: true,
+    });
+    expect(style.letterSpacing).toBeCloseTo(1.8);
+    expect(style.textTransform).toBe("uppercase");
   });
 });

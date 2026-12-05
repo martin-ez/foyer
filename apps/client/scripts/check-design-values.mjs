@@ -1,9 +1,10 @@
-// Fails when code outside src/design/ writes a colour, a font, a type size, a spacing, a corner or
-// a line width of its own, in place of the design's tokens and styles.
+// `pnpm --filter @foyer/client check-design-values [folder]`, which `pnpm check` runs, fails when
+// code in src/, or in the folder given, writes a colour, a font, a type size, a spacing, a corner or
+// a line width of its own outside its design/ folder, in place of the design's tokens and styles.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-const source = path.join(import.meta.dirname, "..", "src");
+const source = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, "..", "src"));
 const design = path.join(source, "design");
 
 const rules = [

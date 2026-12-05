@@ -1,4 +1,5 @@
 import type { TextBlockKind } from "@foyer/shared";
+import type { TextStyle } from "react-native";
 
 /** The colours Foyer is drawn in: its paper, what it prints, and what people write. */
 export const colours = {
@@ -80,6 +81,23 @@ export type TextLook = {
   letterSpacing?: number;
   capitals?: boolean;
 };
+
+/** A kind of text as a style, its line height rounded to whole points. */
+export function textStyle(look: TextLook): TextStyle {
+  return {
+    fontFamily: families[look.family],
+    fontWeight: weights[look.weight],
+    fontSize: look.size,
+    color: colours[look.colour],
+    ...(look.lineHeight === undefined
+      ? null
+      : { lineHeight: Math.round(look.size * look.lineHeight) }),
+    ...(look.letterSpacing === undefined
+      ? null
+      : { letterSpacing: look.size * look.letterSpacing }),
+    ...(look.capitals ? { textTransform: "uppercase" } : null),
+  };
+}
 
 /** Sizes in points: touch targets, where the phone's layout ends, each device's side margins and
  *  titles, and the sizes of the parts views are built from. */
