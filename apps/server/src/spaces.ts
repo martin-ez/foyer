@@ -2,8 +2,7 @@ import { defaultSpaceColour, freeSpaceName, newId } from "@foyer/shared";
 
 /** Gives a member who just joined their Inbox, and a personal space named "Personal" that they can
  *  rename, as part of the change numbered `seq`. The personal space is numbered, as in
- *  "Personal 2", when a shared space already has that name, and takes the colour a new space
- *  takes among the spaces the member sees. */
+ *  "Personal 2", when a shared space has that name, and takes the colour a new space would. */
 export function createFirstSpaces(sql: SqlStorage, memberId: string, seq: number): void {
   const now = Date.now();
   const personal = {

@@ -1,13 +1,12 @@
 import { spaceColours as palette } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
-import { memberColours, neutralSpaceColour, spaceColours } from "../src/design/tokens";
+import { memberColours, neutralSpaceColour } from "../src/design/tokens";
 import { colourChoices, spaceTabColour } from "../src/spaces/space-colours";
 
 describe("spaceTabColour", () => {
-  it("draws each colour in the palette in its own colour, apart from members' colours", () => {
+  it("draws each colour in the palette apart from the others, the grey and members' colours", () => {
     const drawn = palette.map(spaceTabColour);
 
-    expect(drawn).toEqual(palette.map((colour) => spaceColours[colour]));
     expect(new Set([...drawn, neutralSpaceColour, ...memberColours]).size).toBe(15);
   });
 

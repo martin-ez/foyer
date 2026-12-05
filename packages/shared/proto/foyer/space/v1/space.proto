@@ -67,10 +67,9 @@ message SpaceCreate {
   // with a shared space's or one of the creator's personal spaces', archived ones included, the
   // household numbers it, as in "Groceries 2", shortening the name before the number to fit.
   string name = 3;
-  // The name of a colour in the palette, which the device fills with the colour a new space takes:
-  // the first in the palette that none of the spaces the creator sees uses, archived ones left out,
-  // or once all are used, the one fewest of them use, the earliest on a tie. The household stores
-  // an empty or unknown one as that colour, worked out from the spaces the creator sees.
+  // A colour in the palette: the first that none of the spaces the creator sees uses, archived ones
+  // left out, or else the one fewest of them use, the earliest on a tie. The household stores an
+  // empty or unknown one as that colour, worked out from the spaces the creator sees.
   string colour = 4;
 }
 

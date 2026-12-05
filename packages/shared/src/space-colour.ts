@@ -20,9 +20,8 @@ export function isSpaceColour(name: string): name is SpaceColour {
 }
 
 /** The colour a new space takes, given the colours of the spaces its creator sees, archived ones
- *  left out: the first in the palette that none of them uses, or once all are used, the one fewest
- *  of them use, the earliest on a tie. Names not in the palette, such as the Inbox's empty one,
- *  don't count. */
+ *  left out: the first in the palette none of them uses, or else the one fewest of them use, the
+ *  earliest on a tie. Names not in the palette, such as the Inbox's empty one, don't count. */
 export function defaultSpaceColour(used: Iterable<string>): SpaceColour {
   const uses = new Map<string, number>();
   for (const colour of used) uses.set(colour, (uses.get(colour) ?? 0) + 1);

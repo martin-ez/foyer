@@ -79,6 +79,7 @@ test("lists each series added in Google once, shows each occurrence on its day, 
   await expect(nextWalk).toHaveCount(1);
   await expect(nextChoir).toContainText(await describeWeekday(page, 1, 2));
   await expect(nextChoir).toContainText("repeats");
+  await expect(nextChoir).toContainText("Personal");
   await expect(nextWalk).toContainText("repeats");
   await saveScreenshot(page, testInfo, "repeating-events-upcoming");
 

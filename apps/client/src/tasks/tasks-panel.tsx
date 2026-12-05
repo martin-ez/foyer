@@ -163,7 +163,6 @@ function EventRow({
   );
 }
 
-/** The space an item is in, beside its tab, under the item, when items from several spaces meet. */
 function InSpace({ space }: { space: Space | undefined }) {
   if (!space) return null;
   return (

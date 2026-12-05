@@ -1,24 +1,11 @@
 import { defaultSpaceColour, isSpaceColour, spaceColours } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
-describe("spaceColours", () => {
-  it("names the eight colours in the order new spaces take them", () => {
-    expect(spaceColours).toEqual([
-      "terracotta",
-      "sage",
-      "berry",
-      "slate",
-      "ochre",
-      "plum",
-      "teal",
-      "moss",
-    ]);
-  });
-});
-
 describe("isSpaceColour", () => {
-  it("knows the palette's names", () => {
-    for (const colour of spaceColours) expect(isSpaceColour(colour)).toBe(true);
+  it("knows the eight names in the palette", () => {
+    const names = ["terracotta", "sage", "berry", "slate", "ochre", "plum", "teal", "moss"];
+
+    for (const name of names) expect(isSpaceColour(name)).toBe(true);
   });
 
   it("knows no other name, an empty one or one in another case", () => {

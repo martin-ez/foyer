@@ -183,8 +183,6 @@ function SpaceRow({
   );
 }
 
-/** The colours a space can take, each a swatch named for screen readers, the space's own marked
- *  as chosen. */
 function ColourChoices({
   spaceName,
   chosen,
