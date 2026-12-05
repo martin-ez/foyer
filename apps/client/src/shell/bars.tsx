@@ -1,12 +1,25 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { titleStyle, useLayout } from "../design/styles";
 import { colours } from "../design/tokens";
 
 /** A row of controls across the top of a view, wrapping onto more lines when it's narrow, inside
- *  the view's side margins. */
-export function Bar({ children }: { children: ReactNode }) {
-  const { margin } = useLayout();
+ *  the view's side margins. With `oneLine`, it keeps them on one line on a phone, which scrolls
+ *  sideways, to leave the view the room it needs. */
+export function Bar({ children, oneLine = false }: { children: ReactNode; oneLine?: boolean }) {
+  const { margin, wide } = useLayout();
+  if (oneLine && !wide) {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.line}
+        contentContainerStyle={[styles.bar, styles.oneLine, { paddingHorizontal: margin }]}
+      >
+        {children}
+      </ScrollView>
+    );
+  }
   return <View style={[styles.bar, { paddingHorizontal: margin }]}>{children}</View>;
 }
 
@@ -44,5 +57,13 @@ const styles = StyleSheet.create({
     borderBottomColor: colours.rule,
     borderBottomWidth: 1,
   },
+  line: {
+    flexGrow: 0,
+    flexShrink: 0,
+    backgroundColor: colours.surface,
+    borderBottomColor: colours.rule,
+    borderBottomWidth: 1,
+  },
+  oneLine: { flexWrap: "nowrap", borderBottomWidth: 0 },
   title: { flexGrow: 1 },
 });

@@ -1,6 +1,6 @@
 import type { TextBlockKind } from "@foyer/shared";
 import { Button, Pressable, StyleSheet, Text, View } from "react-native";
-import { printed } from "../design/styles";
+import { printed, useLayout } from "../design/styles";
 import { colours, sizes } from "../design/tokens";
 import { Bar } from "../shell/bars";
 import { blockKindNames } from "./page-text";
@@ -29,6 +29,7 @@ export function TextBar({
   /** Called to split the group before the block the cursor is in. */
   onSplit: () => void;
 }) {
+  const { wide } = useLayout();
   if (!editing.editable) {
     return (
       <Bar>
@@ -54,8 +55,12 @@ export function TextBar({
   }
   const isList = focusedKind === "bulleted" || focusedKind === "numbered";
   return (
-    <Bar>
-      <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel="Block type">
+    <Bar oneLine>
+      <View
+        style={[styles.kinds, wide ? styles.wrapping : null]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Block type"
+      >
         {kinds.map((kind) => {
           const picked = kind === focusedKind;
           return (
@@ -96,14 +101,12 @@ const styles = StyleSheet.create({
   note: { ...printed.regular, fontSize: 14, color: colours.label },
   kinds: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    flexShrink: 1,
-    maxWidth: "100%",
     borderColor: colours.rule,
     borderWidth: 1,
     borderRadius: 3,
     overflow: "hidden",
   },
+  wrapping: { flexWrap: "wrap", flexShrink: 1, maxWidth: "100%" },
   kind: { minHeight: sizes.touchTarget, justifyContent: "center", paddingHorizontal: 10 },
   picked: { backgroundColor: colours.rule },
   name: { ...printed.regular, fontSize: 14, color: colours.strong },

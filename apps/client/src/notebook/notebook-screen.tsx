@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { keepLastSpace, readLastSpace } from "../calendar/last-space";
-import { field, printed } from "../design/styles";
+import { field, printed, useLayout } from "../design/styles";
 import { colours } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { describePage, type OpenPage } from "../page/open-page";
@@ -345,8 +345,12 @@ function NoteDetails({
 }) {
   const others = state.spaces.filter(({ id }) => id !== note.spaceId);
   const here = state.spaces.find(({ id }) => id === note.spaceId);
+  const { wide } = useLayout();
   return (
-    <ScrollView style={styles.details} contentContainerStyle={styles.form}>
+    <ScrollView
+      style={[styles.details, { maxHeight: wide ? 240 : 150 }]}
+      contentContainerStyle={styles.form}
+    >
       <Text style={styles.line}>In {here ? nameOf(here) : "a space"}</Text>
       <NoteNesting note={note} state={state} sync={sync} onOpenItem={onOpenItem} />
       {others.length > 0 ? (
@@ -393,7 +397,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   details: {
-    maxHeight: 240,
     backgroundColor: colours.sticker,
     borderBottomColor: colours.rule,
     borderBottomWidth: 1,

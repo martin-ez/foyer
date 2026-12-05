@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { field, printed } from "../design/styles";
+import { field, printed, useLayout } from "../design/styles";
 import { colours } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
@@ -52,6 +52,7 @@ export function TaskEditor({
 }) {
   const tick = useTick();
   const { height } = useWindowDimensions();
+  const { wide } = useLayout();
   const [edits, setEdits] = useState<TaskEdits>({});
   const archived = archivedSpaceOf(state, task);
   if (archived) return <ArchivedItem item={task} space={archived} done={done} onClose={onClose} />;
@@ -96,7 +97,7 @@ export function TaskEditor({
 
   return (
     <View
-      style={[styles.panel, { maxHeight: height * 0.45 }]}
+      style={[styles.panel, { maxHeight: height * (wide ? 0.45 : 0.3) }]}
       accessibilityLabel={`Task: ${task.title}`}
     >
       <ScrollView contentContainerStyle={styles.form}>

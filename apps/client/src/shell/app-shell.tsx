@@ -73,11 +73,11 @@ export function AppShell() {
       ]}
     >
       {side ? bar : null}
-      <View style={styles.fill}>
+      <View style={styles.open}>
         {captureShown ? <CapturePanel onClose={() => setCaptureShown(false)} /> : null}
         <Problems />
         <ViewBoundary>
-          <TabSlot />
+          <TabSlot style={styles.fill} />
           {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
         </ViewBoundary>
         {accountShown ? <AccountPanel alongSide={side} /> : null}
@@ -154,6 +154,7 @@ function Problems() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  open: { flex: 1, overflow: "hidden" },
   row: { flex: 1, flexDirection: "row", backgroundColor: colours.surface },
   column: { flex: 1, flexDirection: "column", backgroundColor: colours.surface },
   sideBar: {
@@ -170,9 +171,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "flex-start",
     alignItems: "center",
-    gap: 4,
+    columnGap: 4,
     paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingBottom: 4,
     borderTopColor: colours.rule,
     borderTopWidth: 1,
   },

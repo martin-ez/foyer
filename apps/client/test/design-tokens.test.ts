@@ -14,7 +14,12 @@ describe("layoutFor", () => {
   });
 
   it("lays a window 700 points wide or more out as the iPad in the iPad app", () => {
-    expect(layoutFor(700, "iPad")).toEqual({ device: "iPad", wide: true, margin: 26, titleSize: 36 });
+    expect(layoutFor(700, "iPad")).toEqual({
+      device: "iPad",
+      wide: true,
+      margin: 26,
+      titleSize: 36,
+    });
     expect(layoutFor(1194, "iPad")).toEqual({
       device: "iPad",
       wide: true,
