@@ -1,5 +1,5 @@
 # Who can see what?
-Decided in #10, #13, #30, #98 and #72
+Decided in #10, #13, #30, #98, #72 and #328
 
 **Applies when:** creating, archiving or restoring a space, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -27,8 +27,14 @@ Spaces are stored in the household's `spaces` table:
 - `name`: empty for the Inbox.
 - `created_by` and `created_at`.
 - `archived`, with `archived_at` and `archived_change_id`, the time and id of the change that last archived or restored it.
+- `colour`, the name of a colour in the palette, with `colour_at` and `colour_change_id`, the time and id of the change that last set it. Empty for the Inbox.
 
-Devices create, rename, archive and restore spaces through sync, with `SpaceCreate`, `SpaceRename` and `SpaceSetArchived {space_id, archived}`, and the rename, or the archiving or restoring, made last wins, by the device's clock. Devices receive the spaces they can see as `Space`, with `archived` (`how-do-devices-stay-in-sync.md`).
+Devices create, rename, recolour, archive and restore spaces through sync, with `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}` and `SpaceSetArchived {space_id, archived}`, and the rename, the colour, or the archiving or restoring, made last wins, by the device's clock. Devices receive the spaces they can see as `Space`, with `archived` and `colour` (`how-do-devices-stay-in-sync.md`).
+
+Each space has a colour, shown as a small tab beside its name wherever items from several spaces meet:
+- **The palette:** eight muted notebook-cover colours, stored by name, in this order: `terracotta`, `sage`, `berry`, `slate`, `ochre`, `plum`, `teal` and `moss`. The names are the contract; how each looks is design. A name the app doesn't know, or an empty one, is drawn neutral grey, so the palette can be redesigned without converting anything.
+- **A new space** takes the first colour in the palette that no space its creator sees uses yet, archived ones left out, and once all eight are used, the one fewest of them use, the earliest on a tie. The device fills `SpaceCreate`'s `colour` with it, so a space made offline has its colour at once; the household stores an empty or unknown one as that colour, worked out from the spaces the creator sees. The personal space a member gets when they join takes its colour the same way.
+- **Changing it:** whoever can rename a space can change its colour: any member for a shared space, only its owner for a personal one. The household refuses a name not in the palette, the Inbox, which is always grey, and an archived space, as for renaming. Restoring a space keeps its colour.
 
 A space's name follows these rules, which the household applies to `SpaceCreate` and `SpaceRename`, and the app applies too, so a person learns about a problem before they save:
 - **Trimmed:** spaces at its start and end are dropped before it's checked or stored.
@@ -46,6 +52,7 @@ Ink and typed text on calendar pages are the one exception: they're always share
 - Unique names keep spaces apart in every list a person sees, without revealing anyone's private spaces.
 - An Inbox of its own keeps unfiled captures out of every view of a personal space, and keeps every item in exactly one space.
 - The calendar is the household's shared board, like one on the fridge, and keeping its ink in one shared layer avoids the scope of separate boards or layers.
+- A colour for each space tells apart items from several spaces in one list, such as Today. Storing it, rather than working it out, lets people choose it and keeps it the same on every device; storing its name, rather than a value, lets the palette change without converting anything.
 - Archiving a finished space tidies every list without losing what was in it, and can be undone. Keeping it read-only means restoring brings back exactly what was archived, and an archived space's stickers on calendar pages keep the calendar's history as it was. Counting archived names means restoring never has to rename anything.
 
 **Rejected:**
@@ -62,3 +69,4 @@ Ink and typed text on calendar pages are the one exception: they're always share
 - Deleting a finished space for good, which can't be undone. It can come later, beside archiving.
 - An archived space that can still be changed, which would change things nobody sees in any list.
 - Taking an archived space's stickers off calendar pages, which would leave the ink written around them without its context.
+- Colours worked out from the space's id, which nobody could choose and which could give two spaces side by side the same colour.

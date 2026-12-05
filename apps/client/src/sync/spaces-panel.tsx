@@ -60,7 +60,7 @@ export function SpacesPanel({
             </Text>
             {state.archivedSpaces.map((space) => (
               <View key={space.id} style={styles.row}>
-                <View style={styles.grow}>
+                <View style={styles.nameCell}>
                   <SpaceName space={space} style={styles.name} />
                 </View>
                 <Text style={styles.line}>{kindLabels[space.kind]}</Text>
@@ -142,7 +142,7 @@ function SpaceRow({
   return (
     <View>
       <View style={styles.row}>
-        <View style={styles.grow}>
+        <View style={styles.nameCell}>
           <SpaceName space={space} style={styles.name} />
         </View>
         <Text style={styles.line}>{kindLabels[space.kind]}</Text>
@@ -205,7 +205,7 @@ function ColourChoices({
           key={colour}
           accessibilityRole="radio"
           accessibilityLabel={name}
-          accessibilityState={{ checked: colour === chosen }}
+          aria-checked={colour === chosen}
           hitSlop={(sizes.touchTarget - sizes.mark.medium) / 2}
           onPress={() => onChoose(colour)}
           style={[
@@ -280,14 +280,14 @@ const styles = StyleSheet.create({
   },
   member: { flexDirection: "row", alignItems: "center", gap: spacing.extraSmall },
   grow: { flex: 1 },
+  nameCell: { flexGrow: 1 },
   name: text.entry,
   newSpace: { gap: spacing.extraSmall },
   swatches: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.large,
+    gap: spacing.medium,
     paddingVertical: spacing.small,
-    paddingHorizontal: spacing.small,
   },
   swatch: { width: sizes.mark.medium, height: sizes.mark.medium, borderRadius: radii.sticker },
   chosenSwatch: { borderWidth: lines.stroke, borderColor: colours.black },
