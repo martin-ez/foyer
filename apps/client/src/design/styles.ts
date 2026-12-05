@@ -3,7 +3,6 @@ import {
   boxShadow,
   colours,
   depth,
-  families,
   type Layout,
   layoutFor,
   liftedHold,
@@ -21,28 +20,29 @@ export const text = Object.fromEntries(
   Object.entries(textLooks).map(([name, look]) => [name, textStyle(look)]),
 ) as Record<keyof typeof textLooks, TextStyle>;
 
-/** Text Foyer prints in each of its weights, to set text of one kind in another weight. */
-export const printed = {
-  light: { fontFamily: families.printed, fontWeight: weights.light },
-  regular: { fontFamily: families.printed, fontWeight: weights.regular },
-  medium: { fontFamily: families.printed, fontWeight: weights.medium },
-  semiBold: { fontFamily: families.printed, fontWeight: weights.semiBold },
+/** The states text can be in, each changing one thing about its kind: done is faint and struck
+ *  through, alert is red, chosen is heavier, and reversed is set in paper on a filled mark. */
+export const textState = {
+  done: { color: colours.faint, textDecorationLine: "line-through" },
+  alert: { color: colours.red },
+  chosen: { fontWeight: weights.semiBold },
+  reversed: { color: colours.sticker },
 } as const satisfies Record<string, TextStyle>;
 
 /** A field people type in: a box with a ruled border, and what they type in the Pencil's black. */
 export const field: TextStyle = {
-  ...text.field,
+  ...text.entry,
   borderColor: colours.rule,
-  borderWidth: lines.border,
+  borderWidth: lines.hairline,
   paddingHorizontal: spacing.small,
-  paddingVertical: spacing.smaller,
+  paddingVertical: spacing.extraSmall,
 };
 
 /** One of a set of choices, such as the views or the kinds of text, at least a touch target high. */
 export const choice: ViewStyle = {
   minHeight: sizes.touchTarget,
   justifyContent: "center",
-  paddingHorizontal: spacing.large,
+  paddingHorizontal: spacing.medium,
 };
 
 /** The chosen one of a set of choices. */
@@ -52,8 +52,8 @@ export const chosen: ViewStyle = { backgroundColor: colours.rule };
 export const joinedChoices: ViewStyle = {
   flexDirection: "row",
   borderColor: colours.rule,
-  borderWidth: lines.border,
-  borderRadius: radii.corner,
+  borderWidth: lines.hairline,
+  borderRadius: radii.sticker,
   overflow: "hidden",
 };
 
@@ -63,7 +63,7 @@ export const stuck: ViewStyle = { boxShadow: boxShadow(depth.stuck) };
 /** A sheet laid over a view, such as a panel or a question: sticker paper, stuck to the view. */
 export const sheet: ViewStyle = {
   backgroundColor: colours.sticker,
-  borderRadius: radii.corner,
+  borderRadius: radii.sticker,
   ...stuck,
 };
 
@@ -71,7 +71,7 @@ export const sheet: ViewStyle = {
 export const band: ViewStyle = {
   backgroundColor: colours.sticker,
   borderBottomColor: colours.rule,
-  borderBottomWidth: lines.border,
+  borderBottomWidth: lines.hairline,
 };
 
 /** Something held: raised, turned and a little larger, with a deeper shadow. */

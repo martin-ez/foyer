@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { band, field, text } from "../design/styles";
+import { band, field, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { describeDay, describeTime } from "../page/calendar-date";
 import type { HouseholdSync, SpotOnDay, SyncState } from "../sync/household-sync";
@@ -193,13 +193,13 @@ function nameOf(space: Space): string {
 }
 
 const styles = StyleSheet.create({
-  panel: { ...band, paddingHorizontal: spacing.large, paddingVertical: spacing.medium },
-  form: { gap: spacing.medium },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
-  heading: text.subheading,
-  line: text.line,
-  title: text.itemTitle,
-  task: { paddingVertical: spacing.smaller },
+  panel: { ...band, paddingHorizontal: spacing.medium, paddingVertical: spacing.small },
+  form: { gap: spacing.small },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  heading: text.heading,
+  line: text.detail,
+  title: text.entry,
+  task: { paddingVertical: spacing.extraSmall },
   input: field,
-  problem: text.problem,
+  problem: { ...text.detail, ...textState.alert },
 });

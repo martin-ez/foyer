@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { text } from "../design/styles";
+import { text, textState } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 
 /** A box to tick, with the label screen readers announce, and what people read beside it. */
@@ -40,17 +40,17 @@ export function CheckMark({ checked }: { checked: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.small },
   box: {
-    width: sizes.checkbox,
-    height: sizes.checkbox,
+    width: sizes.mark.small,
+    height: sizes.mark.small,
     alignItems: "center",
     justifyContent: "center",
     borderColor: colours.faint,
-    borderWidth: lines.rule,
-    borderRadius: radii.corner,
+    borderWidth: lines.stroke,
+    borderRadius: radii.sticker,
     overflow: "hidden",
   },
   ticked: { backgroundColor: colours.faint, borderColor: colours.faint },
-  tick: text.tick,
+  tick: { ...text.label, ...textState.reversed },
 });

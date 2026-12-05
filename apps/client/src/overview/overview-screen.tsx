@@ -87,9 +87,9 @@ export function OverviewScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  lists: { padding: spacing.large, maxWidth: sizes.column },
-  notes: { gap: spacing.smaller, marginBottom: spacing.large },
+  lists: { padding: spacing.medium, maxWidth: sizes.column },
+  notes: { gap: spacing.extraSmall, marginBottom: spacing.medium },
   heading: text.heading,
-  note: { ...text.itemTitle, paddingVertical: spacing.smaller },
-  line: text.line,
+  note: { ...text.entry, paddingVertical: spacing.extraSmall },
+  line: text.detail,
 });

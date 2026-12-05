@@ -80,11 +80,11 @@ const styles = StyleSheet.create({
   },
   dialog: {
     ...sheet,
-    maxWidth: sizes.dialog,
-    margin: spacing.larger,
-    padding: spacing.larger,
-    gap: spacing.large,
+    maxWidth: sizes.panel,
+    margin: spacing.large,
+    padding: spacing.large,
+    gap: spacing.medium,
   },
-  question: text.body,
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.medium },
+  question: text.message,
+  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
 });

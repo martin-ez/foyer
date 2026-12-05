@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { band, field, text } from "../design/styles";
+import { band, field, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { archivedSpaceOf } from "../sync/household-sync";
@@ -308,17 +308,17 @@ export function EventTimeFields({
 const styles = StyleSheet.create({
   panel: {
     ...band,
-    paddingHorizontal: spacing.large,
-    paddingVertical: spacing.medium,
-    gap: spacing.smaller,
+    paddingHorizontal: spacing.medium,
+    paddingVertical: spacing.small,
+    gap: spacing.extraSmall,
   },
-  form: { gap: spacing.medium },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
-  heading: { ...text.subheading, flexGrow: 1 },
-  event: { paddingVertical: spacing.smaller },
-  title: text.itemTitle,
-  line: text.line,
+  form: { gap: spacing.small },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  heading: { ...text.heading, flexGrow: 1 },
+  event: { paddingVertical: spacing.extraSmall },
+  title: text.entry,
+  line: text.detail,
   input: field,
   description: { minHeight: 60, textAlignVertical: "top" },
-  problem: text.problem,
+  problem: { ...text.detail, ...textState.alert },
 });

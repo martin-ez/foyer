@@ -22,5 +22,5 @@ export function BackendStatus() {
 }
 
 const styles = StyleSheet.create({
-  line: text.line,
+  line: text.detail,
 });

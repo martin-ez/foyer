@@ -378,18 +378,18 @@ function nameOf(space: Space): string {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-  line: text.line,
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
+  line: text.detail,
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   choices: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: spacing.medium,
+    gap: spacing.small,
     flexBasis: "100%",
     minWidth: 0,
   },
   grow: { flex: 1, minWidth: 120 },
   input: field,
   details: band,
-  form: { gap: spacing.medium, padding: spacing.large },
+  form: { gap: spacing.small, padding: spacing.medium },
 });

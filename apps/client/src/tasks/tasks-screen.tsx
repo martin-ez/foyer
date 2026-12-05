@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { field, text } from "../design/styles";
-import { colours } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
 import { describePage, type OpenPage } from "../page/open-page";
 import { PageView } from "../page/page-view";
@@ -200,7 +199,7 @@ function SpacePageBar({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-  line: { ...text.body, color: colours.label },
+  line: text.message,
   grow: { flex: 1, minWidth: 120 },
   input: field,
 });

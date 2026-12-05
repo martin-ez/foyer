@@ -1,6 +1,6 @@
 import { formatRepeat, type MonthlyOn, weekdays } from "@foyer/shared";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { choice, field, text } from "../design/styles";
+import { choice, field, text, textState } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { Checkbox } from "./checkbox";
 import {
@@ -156,16 +156,16 @@ function Choice({
 
 const styles = StyleSheet.create({
   picker: { gap: spacing.small },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
-  line: text.line,
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  line: text.detail,
   input: { ...field, width: 48 },
   choice: {
     ...choice,
     borderColor: colours.rule,
-    borderWidth: lines.border,
+    borderWidth: lines.hairline,
     borderRadius: sizes.touchTarget / 2,
   },
-  chosen: { backgroundColor: colours.dark, borderColor: colours.dark },
-  choiceText: text.body,
-  chosenText: { color: colours.sticker },
+  chosen: { backgroundColor: colours.black, borderColor: colours.black },
+  choiceText: text.message,
+  chosenText: textState.reversed,
 });

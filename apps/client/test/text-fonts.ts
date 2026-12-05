@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Skia as SkiaApi, SkTypefaceFontProvider } from "react-native-skia";
 import { getSkiaExports } from "react-native-skia/lib/commonjs/headless";
-import { families } from "../src/design/tokens";
+import { families, pageText } from "../src/design/tokens";
 
 const fontsDir = path.join(import.meta.dirname, "..", "assets", "fonts");
 
@@ -16,7 +16,7 @@ export function textFonts(): { Skia: typeof SkiaApi; fonts: SkTypefaceFontProvid
     ["IBMPlexSans-Italic.ttf", families.typed],
     ["IBMPlexSans-Bold.ttf", families.typed],
     ["IBMPlexSans-BoldItalic.ttf", families.typed],
-    ["NotoColorEmoji.ttf", families.emoji],
+    ["NotoColorEmoji.ttf", pageText.emojiFamily],
   ];
   for (const [file, family] of files) {
     const data = Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(fontsDir, file))));

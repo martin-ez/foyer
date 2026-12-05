@@ -12,7 +12,7 @@ export type Point = { x: number; y: number };
 export type Camera = { x: number; y: number; scale: number };
 
 /** The space left around a page fitted to the desk, in screen points. */
-export const deskMargin = spacing.largest;
+export const deskMargin = spacing.extraLarge;
 
 /** The most a page can be zoomed in: one point of the page then takes this many screen points. */
 export const largestScale = 4;

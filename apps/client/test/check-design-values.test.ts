@@ -21,8 +21,8 @@ describe("check-design-values", () => {
     const { passed } = check({
       "tasks/row.tsx": [
         "const styles = StyleSheet.create({",
-        "  row: { gap: spacing.medium, padding: 0, borderBottomWidth: lines.border },",
-        "  title: { ...text.itemTitle, color: colours.faint },",
+        "  row: { gap: spacing.small, padding: 0, borderBottomWidth: lines.hairline },",
+        "  title: { ...text.entry, color: colours.faint },",
         "});",
       ].join("\n"),
     });

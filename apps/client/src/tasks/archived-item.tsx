@@ -56,9 +56,9 @@ function whenOf(item: Item): string | null {
 
 const styles = StyleSheet.create({
   panel: band,
-  form: { gap: spacing.medium, padding: spacing.large },
-  title: text.openedTitle,
-  description: text.field,
-  line: text.line,
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
+  form: { gap: spacing.small, padding: spacing.medium },
+  title: text.entry,
+  description: text.entry,
+  line: text.detail,
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
 });

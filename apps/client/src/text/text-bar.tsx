@@ -1,7 +1,6 @@
 import type { TextBlockKind } from "@foyer/shared";
 import { Button, Pressable, StyleSheet, Text, View } from "react-native";
-import { choice, chosen, joinedChoices, printed, text, useLayout } from "../design/styles";
-import { colours } from "../design/tokens";
+import { choice, chosen, joinedChoices, text, textState, useLayout } from "../design/styles";
 import { Bar } from "../shell/bars";
 import { blockKindNames } from "./page-text";
 import type { TextEditing } from "./text-editing";
@@ -98,11 +97,11 @@ export function TextBar({
 }
 
 const styles = StyleSheet.create({
-  note: { ...text.body, color: colours.label },
+  note: text.message,
   kinds: joinedChoices,
   wrapping: { flexWrap: "wrap", flexShrink: 1, maxWidth: "100%" },
   kind: choice,
   picked: chosen,
-  name: text.body,
-  pickedName: { ...text.body, ...printed.semiBold },
+  name: text.message,
+  pickedName: { ...text.message, ...textState.chosen },
 });

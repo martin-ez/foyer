@@ -265,9 +265,9 @@ function spaceName(state: SyncState, spaceId: string): string {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.medium },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
-  line: text.line,
+  section: { gap: spacing.small },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  line: text.detail,
   grow: { flex: 1, minWidth: 120 },
   input: field,
 });

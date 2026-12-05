@@ -30,7 +30,7 @@ export function PageDrawing({
           p1={from}
           p2={to}
           color={colours.rule}
-          strokeWidth={lines.rule}
+          strokeWidth={lines.stroke}
           style="stroke"
         />
       ))}

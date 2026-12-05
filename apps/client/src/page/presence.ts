@@ -4,11 +4,11 @@ import type { OnPage } from "../sync/live-lane";
 import type { Point } from "./sheet-camera";
 
 /** The width and height of a marker, in points of the page. */
-export const markerSize = sizes.marker;
+export const markerSize = sizes.mark.medium;
 
 /** The space between the page's top-left corner and the first marker waiting at its edge, and
  *  between markers there, in points of the page. */
-export const edgeSpacing = spacing.medium;
+export const edgeSpacing = spacing.small;
 
 /** Someone else on the page, as a marker: their first-name initial, in their colour, with its
  *  pointed corner at `at`, in points from the page's top-left corner. */

@@ -60,16 +60,16 @@ Run `pnpm check` before declaring any task done.
 
 Views follow the design's boards, which the root `AGENTS.md` says where to find. `src/design/` holds what the boards are built from, for the iPad and the web alike, and it's the only place a colour, a font, a type size, a spacing, a corner or a line width is written, so a new look is a change to the tokens alone:
 
-- **Tokens** (`src/design/tokens.ts`):
-  - `colours`: the paper, what Foyer prints, the Pencil's inks and the stickers' tints.
-  - `families` and `weights`: the type.
-  - `textLooks`: each kind of text by what it is, such as a heading, an item's title or a second line.
-  - `spacing`, `radii` and `lines`: the spaces between things, how round corners are, and how wide lines are.
+- **Tokens** (`src/design/tokens.ts`), kept to the fewest that can draw the boards:
+  - `colours`: the paper, what Foyer prints, and the Pencil's inks, which also mark what's typed, today and what went wrong.
+  - `families` and `weights`: the type. Printed text is what Foyer says; typed text is what people wrote.
+  - `textLooks`: seven kinds of text, by what they are: a view's title, a heading, an entry (what people wrote, at full size), a message, a note (what people wrote, set small), a detail and a label.
+  - `spacing`, `radii` and `lines`: five spaces on a grid of 4, three corners (a page's, a sticker's and round), and two line widths (a hairline and a stroke).
   - `depth`: printed, stuck and lifted, and a page's shadow on the surface.
-  - `sizes`: touch targets of at least 44 points, the phone's layout below 700 points wide, each device's side margins and titles, and the parts views are built from.
-  - `pageText` and `blockLooks`: how typed text is laid out on pages.
+  - `sizes`: touch targets of at least 44 points, the phone's layout below 700 points wide, each device's side margins and titles, three sizes of small marks, and the widths of panels and columns.
+  - `pageText` and `blockLooks`: how typed text is drawn on pages. They belong to how pages store text, so they don't follow the views' kinds of text.
   - `layoutFor`: which device a window is laid out for.
-- **Styles** (`src/design/styles.ts`): the tokens as React Native styles, such as `text` (each of the `textLooks`), `field`, `choice`, `sheet`, `band`, `stuck` and `lifted`, `titleStyle`, and `useLayout()` for the window as it is now. Use these, never values of a view's own: a value the boards add goes into the tokens first, under a name that says what it's for. `pnpm check` fails on any such value written outside `src/design/` (`scripts/check-design-values.mjs`). Layout, such as a field's least width or a panel's share of the window, stays in its view.
+- **Styles** (`src/design/styles.ts`): the tokens as React Native styles, such as `text` (each of the `textLooks`), `field`, `choice`, `sheet`, `band`, `stuck` and `lifted`, `titleStyle`, and `useLayout()` for the window as it is now. A kind of text fixes its family, weight, size and colour; `textState` changes one of them for text that's done, an alert, chosen, or reversed on a filled mark. Use these, never values or mixes of a view's own: a value the boards add goes into the tokens first, under a name that says what it's for, and only when no token is close. `pnpm check` fails on any value written outside `src/design/` (`scripts/check-design-values.mjs`). Layout, such as a field's least width or a panel's share of the window, stays in its view.
 - **Fonts:** IBM Plex Sans Condensed for what Foyer prints, such as dates, labels and headings, and IBM Plex Sans for what people type, both in `assets/fonts/` with their licences. `src/design/fonts.ts` holds every font file the app bundles. `useViewFonts` loads them for views with `expo-font`, each family's weights under one name chosen with `fontWeight`, and the app shows nothing until they've loaded. Skia loads `pageTextFaces` and the emoji font for pages' typed text (`src/text/text-fonts.ts`). Handwriting is the Pencil's own ink: the boards draw it with a handwriting font only to stand in for it.
 
 ## Skia on the web

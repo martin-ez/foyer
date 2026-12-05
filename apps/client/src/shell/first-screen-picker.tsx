@@ -29,8 +29,8 @@ export function FirstScreenPicker() {
 }
 
 const styles = StyleSheet.create({
-  picker: { gap: spacing.smaller },
-  choice: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
-  name: text.body,
-  line: text.line,
+  picker: { gap: spacing.extraSmall },
+  choice: { flexDirection: "row", alignItems: "center", gap: spacing.small },
+  name: text.message,
+  line: text.detail,
 });

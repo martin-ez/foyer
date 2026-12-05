@@ -1,6 +1,6 @@
 import { Skia, type SkTypeface, type SkTypefaceFontProvider, useTypeface } from "react-native-skia";
 import { emojiFace as emoji, pageTextFaces } from "../design/fonts";
-import { families } from "../design/tokens";
+import { families, pageText } from "../design/tokens";
 
 const { regular, italic, bold, boldItalic } = pageTextFaces;
 
@@ -32,7 +32,7 @@ function fontsFor(withEmoji: boolean): SkTypefaceFontProvider | null {
   if (made) return made;
   const fonts = Skia.TypefaceFontProvider.Make();
   for (const face of text) fonts.registerFont(face, families.typed);
-  if (withEmoji && emojiFace) fonts.registerFont(emojiFace, families.emoji);
+  if (withEmoji && emojiFace) fonts.registerFont(emojiFace, pageText.emojiFamily);
   providers[which] = fonts;
   return fonts;
 }

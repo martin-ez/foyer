@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
 import { type EventTimeDraft, timeFromDraft } from "../calendar/events";
 import { EventTimeFields, spacesWithCalendar } from "../calendar/events-panel";
-import { text } from "../design/styles";
+import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
 import { localToday } from "../page/calendar-date";
@@ -183,9 +183,9 @@ function Changes({ changes }: { changes: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.medium },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
-  heading: text.subheading,
-  line: text.line,
-  problem: text.problem,
+  section: { gap: spacing.small },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  heading: text.heading,
+  line: text.detail,
+  problem: { ...text.detail, ...textState.alert },
 });

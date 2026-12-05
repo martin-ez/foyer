@@ -2,7 +2,7 @@ import { calendarLayout, dayAt, dropOnDayPage, keepInDay } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
 import { Button, Pressable, StyleSheet, Text, View } from "react-native";
-import { choice, chosen, joinedChoices, printed, sheet, text } from "../design/styles";
+import { choice, chosen, joinedChoices, sheet, text, textState } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
@@ -168,8 +168,8 @@ const styles = StyleSheet.create({
   picker: joinedChoices,
   choice,
   picked: chosen,
-  choiceName: text.body,
-  pickedName: printed.semiBold,
+  choiceName: text.message,
+  pickedName: textState.chosen,
   cover: {
     position: "absolute",
     top: 0,
@@ -182,11 +182,11 @@ const styles = StyleSheet.create({
   },
   dialog: {
     ...sheet,
-    maxWidth: sizes.dialog,
-    margin: spacing.larger,
-    padding: spacing.larger,
-    gap: spacing.large,
+    maxWidth: sizes.panel,
+    margin: spacing.large,
+    padding: spacing.large,
+    gap: spacing.medium,
   },
-  question: text.body,
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.medium },
+  question: text.message,
+  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
 });

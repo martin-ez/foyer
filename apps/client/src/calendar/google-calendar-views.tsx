@@ -6,7 +6,7 @@ import {
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
 import { calendarClient } from "../backend/backend";
-import { text } from "../design/styles";
+import { text, textState } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { connectGoogleCalendar, problemFromConnecting } from "./connect-google";
@@ -155,18 +155,18 @@ export function ConnectGooglePrompt() {
 }
 
 const styles = StyleSheet.create({
-  entry: { gap: spacing.smaller, maxWidth: sizes.panel },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.medium },
-  grow: { flex: 1, gap: spacing.smaller },
-  line: text.line,
-  problem: text.problem,
+  entry: { gap: spacing.extraSmall, maxWidth: sizes.panel },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
+  grow: { flex: 1, gap: spacing.extraSmall },
+  line: text.detail,
+  problem: { ...text.detail, ...textState.alert },
   prompt: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.medium,
-    paddingHorizontal: spacing.large,
-    paddingVertical: spacing.medium,
+    gap: spacing.small,
+    paddingHorizontal: spacing.medium,
+    paddingVertical: spacing.small,
     borderBottomColor: colours.rule,
-    borderBottomWidth: lines.border,
+    borderBottomWidth: lines.hairline,
   },
 });

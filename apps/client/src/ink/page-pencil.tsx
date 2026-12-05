@@ -124,7 +124,7 @@ export function InkBar() {
           key={name}
           accessibilityRole="button"
           accessibilityLabel={`${name} ink`}
-          hitSlop={(sizes.touchTarget - sizes.swatch) / 2}
+          hitSlop={(sizes.touchTarget - sizes.mark.medium) / 2}
           accessibilityState={{ selected: choice.colour === colour && choice.tool !== "eraser" }}
           onPress={() => choose({ colour, tool: choice.tool === "eraser" ? "pen" : choice.tool })}
           style={[
@@ -159,14 +159,14 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.medium,
-    paddingHorizontal: spacing.large,
+    gap: spacing.small,
+    paddingHorizontal: spacing.medium,
     paddingVertical: spacing.small,
   },
-  tool: { ...choice, borderRadius: radii.corner },
-  label: text.body,
+  tool: { ...choice, borderRadius: radii.sticker },
+  label: text.message,
   chosen,
-  swatch: { width: sizes.swatch, height: sizes.swatch, borderRadius: sizes.swatch / 2 },
-  chosenSwatch: { borderWidth: lines.chosen, borderColor: colours.page },
+  swatch: { width: sizes.mark.medium, height: sizes.mark.medium, borderRadius: radii.round },
+  chosenSwatch: { borderWidth: lines.stroke, borderColor: colours.page },
   mouse: { flexDirection: "row", alignItems: "center", gap: spacing.small, marginLeft: "auto" },
 });

@@ -1,6 +1,6 @@
 import type { PageSize } from "@foyer/shared";
 import { DashPathEffect, Group, Line, Paragraph } from "react-native-skia";
-import { colours, lines, pageText } from "../design/tokens";
+import { colours, pageText } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import type { LaidOutGroup } from "./text-layout";
 
@@ -44,13 +44,13 @@ export function TextDrawing({
             ))}
             {y + height > page.height ? (
               <Line
-                p1={{ x, y: page.height - lines.cut / 2 }}
-                p2={{ x: x + group.width, y: page.height - lines.cut / 2 }}
+                p1={{ x, y: page.height - pageText.cut.width / 2 }}
+                p2={{ x: x + group.width, y: page.height - pageText.cut.width / 2 }}
                 color={colours.red}
-                strokeWidth={lines.cut}
+                strokeWidth={pageText.cut.width}
                 style="stroke"
               >
-                <DashPathEffect intervals={[...lines.cutDashes]} />
+                <DashPathEffect intervals={[...pageText.cut.dashes]} />
               </Line>
             ) : null}
           </Group>

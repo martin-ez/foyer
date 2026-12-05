@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     backgroundColor: colours.page,
     outlineColor: colours.faint,
     outlineStyle: "dashed",
-    outlineWidth: lines.border,
+    outlineWidth: lines.hairline,
     pointerEvents: "auto",
     userSelect: "text",
   },
@@ -285,11 +285,11 @@ const styles = StyleSheet.create({
   handle: {
     position: "absolute",
     top: 0,
-    right: spacing.tiny - sizes.handle,
+    right: spacing.extraSmall - sizes.mark.small,
     bottom: 0,
-    width: sizes.handle,
+    width: sizes.mark.small,
     backgroundColor: colours.rule,
-    borderRadius: radii.corner,
+    borderRadius: radii.sticker,
     pointerEvents: "auto",
   },
 });

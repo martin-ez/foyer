@@ -3,7 +3,7 @@ import type { GetKeyResponse } from "@foyer/shared/gen/foyer/capture/v1/capture_
 import { useEffect, useState } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
 import { captureAddress, captureClient } from "../backend/backend";
-import { text } from "../design/styles";
+import { text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { describeCaptureKey } from "./capture-key";
 import { copyText } from "./copy-text";
@@ -94,9 +94,9 @@ function messageOf(error: unknown): string {
 
 const styles = StyleSheet.create({
   panel: { gap: spacing.small, maxWidth: sizes.panel },
-  heading: text.subheading,
-  row: { flexDirection: "row", gap: spacing.medium },
-  line: text.line,
-  value: text.code,
-  problem: text.problem,
+  heading: text.heading,
+  row: { flexDirection: "row", gap: spacing.small },
+  line: text.detail,
+  value: text.entry,
+  problem: { ...text.detail, ...textState.alert },
 });

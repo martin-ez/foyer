@@ -1,8 +1,8 @@
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
-import { field, text } from "../design/styles";
-import { colours, sizes, spacing } from "../design/tokens";
+import { field, text, textState } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 
 /** Shown while the app checks who is signed in. */
 export function CheckingSession() {
@@ -103,15 +103,15 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.larger,
-    padding: spacing.largest,
+    gap: spacing.large,
+    padding: spacing.extraLarge,
   },
   title: text.title,
-  message: { ...text.body, color: colours.label },
-  problem: { ...text.problem, textAlign: "center" },
-  withoutGoogle: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
+  message: text.message,
+  problem: { ...text.detail, ...textState.alert, textAlign: "center" },
+  withoutGoogle: { flexDirection: "row", alignItems: "center", gap: spacing.small },
   email: { ...field, minWidth: 220 },
-  signedInAs: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
-  asking: { gap: spacing.medium, maxWidth: sizes.panel },
-  line: text.line,
+  signedInAs: { flexDirection: "row", alignItems: "center", gap: spacing.small },
+  asking: { gap: spacing.small, maxWidth: sizes.panel },
+  line: text.detail,
 });

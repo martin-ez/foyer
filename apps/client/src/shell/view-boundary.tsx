@@ -132,8 +132,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.large,
-    padding: spacing.largest,
+    gap: spacing.medium,
+    padding: spacing.extraLarge,
   },
-  line: { ...text.body, textAlign: "center" },
+  line: { ...text.message, textAlign: "center" },
 });

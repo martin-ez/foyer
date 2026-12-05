@@ -3,7 +3,7 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { stuck, text } from "../design/styles";
+import { stuck, text, textState } from "../design/styles";
 import { boxShadow, colours, depth, lines, radii, sizes, spacing } from "../design/tokens";
 import { CheckMark } from "../tasks/checkbox";
 import { describeSticker } from "./describe-sticker";
@@ -117,24 +117,7 @@ function StickerView({
   const note = sticker.kind === StickerKind.NOTE;
   const titled = event || note;
   const lines = size.height < 40 ? 1 : 2;
-  const look = !item
-    ? task || titled
-      ? styles.hidden
-      : styles.outline
-    : task
-      ? styles.task
-      : event
-        ? styles.event
-        : note
-          ? styles.note
-          : styles.outline;
-  const frame = !item
-    ? styles.hiddenFrame
-    : task
-      ? styles.taskFrame
-      : note
-        ? styles.noteFrame
-        : styles.eventFrame;
+  const look = !(task || titled) ? styles.outline : item ? styles.item : styles.hidden;
 
   return (
     <>
@@ -152,7 +135,7 @@ function StickerView({
           dragged ? styles.lifted : null,
         ]}
       >
-        {task || titled ? <View style={[styles.frame, frame]} /> : null}
+        {task || titled ? <View style={styles.frame} /> : null}
         {task && item ? (
           <View style={styles.words}>
             <Text
@@ -188,7 +171,7 @@ function StickerView({
           title={item.title}
           done={done}
           fixed={fixed}
-          at={{ x: at.x, y: at.y + (size.height - sizes.stickerCheckbox) / 2 }}
+          at={{ x: at.x, y: at.y + (size.height - sizes.mark.large) / 2 }}
           lifted={dragged !== null}
           onTick={onTick}
         />
@@ -236,51 +219,46 @@ const styles = StyleSheet.create({
     position: "absolute",
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: spacing.medium,
-    paddingRight: spacing.medium,
-    borderRadius: radii.corner,
+    paddingLeft: spacing.small,
+    paddingRight: spacing.small,
+    borderRadius: radii.sticker,
     pointerEvents: "auto",
   },
-  roomForCheckbox: { paddingLeft: sizes.stickerCheckbox },
-  event: { backgroundColor: colours.eventSticker, ...stuck },
-  task: { backgroundColor: colours.taskSticker, ...stuck },
-  note: { backgroundColor: colours.sticker, ...stuck },
-  hidden: { backgroundColor: colours.hiddenSticker },
+  roomForCheckbox: { paddingLeft: sizes.mark.large },
+  item: { backgroundColor: colours.sticker, ...stuck },
+  hidden: { backgroundColor: colours.shade },
   frame: {
     position: "absolute",
     left: 0,
     top: 0,
     right: 0,
     bottom: 0,
-    borderRadius: radii.corner,
-    borderWidth: lines.border,
+    borderRadius: radii.sticker,
+    borderColor: colours.rule,
+    borderWidth: lines.hairline,
     overflow: "hidden",
     pointerEvents: "none",
   },
-  eventFrame: { borderColor: colours.eventEdge },
-  taskFrame: { borderColor: colours.taskEdge },
-  noteFrame: { borderColor: colours.noteEdge },
-  hiddenFrame: { borderColor: colours.hiddenEdge },
-  outline: { borderColor: colours.faint, borderWidth: lines.border, borderStyle: "dashed" },
+  outline: { borderColor: colours.faint, borderWidth: lines.hairline, borderStyle: "dashed" },
   lifted: { zIndex: 1, boxShadow: boxShadow(depth.lifted) },
   aboveLifted: { zIndex: 2 },
   reach: {
     position: "absolute",
-    width: sizes.reach,
-    borderRadius: sizes.reach / 2,
-    backgroundColor: colours.reach,
+    width: spacing.extraSmall,
+    borderRadius: radii.round,
+    backgroundColor: colours.blue,
     pointerEvents: "none",
   },
   checkbox: {
     position: "absolute",
-    width: sizes.stickerCheckbox,
-    height: sizes.stickerCheckbox,
+    width: sizes.mark.large,
+    height: sizes.mark.large,
     alignItems: "center",
     justifyContent: "center",
     pointerEvents: "auto",
   },
   words: { flex: 1 },
-  title: text.stickerTitle,
-  next: text.stickerLine,
-  done: { color: colours.faint, textDecorationLine: "line-through" },
+  title: text.note,
+  next: text.detail,
+  done: textState.done,
 });

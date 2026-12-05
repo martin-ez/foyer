@@ -9,56 +9,31 @@ export const colours = {
   page: "#FBF8F1",
   /** Stickers, and the sheets laid over a view. */
   sticker: "#FFFDF8",
-  /** The days of other months, shaded on a month's page. */
+  /** Paper in shade: the days of other months on a month's page, and hidden stickers. */
   shade: "#F4F0E8",
-  /** Rules and lines Foyer prints. */
+  /** Rules and lines Foyer prints, and the edges of stickers. */
   rule: "#DDD5C7",
-  /** Labels and the second lines of items. */
-  label: "#6E675C",
-  /** Headings, titles and anything Foyer prints to stand out. */
-  strong: "#3D3830",
-  /** Hours and faint marks, such as an unticked box or a task that's done. */
+  /** Faint marks, such as an unticked box or a task that's done. */
   faint: "#8C8477",
-  /** The Ink and capture buttons, and the titles of items in lists. */
-  dark: "#2B2823",
-  /** What Foyer says it refused or couldn't do. */
-  refused: "#A33A2E",
-  /** The Pencil's black, and what people type on pages and in fields. */
+  /** Labels, details and the second lines of items. */
+  label: "#6E675C",
+  /** Titles, headings, messages and anything else Foyer prints to stand out. */
+  strong: "#3D3830",
+  /** The Pencil's black: what people write and type, and the buttons that stand out. */
   black: "#1F1D1A",
-  /** The Pencil's blue. */
+  /** The Pencil's blue, which also shows how far an event reaches through its day. */
   blue: "#2255AA",
-  /** The Pencil's red, which also marks today and now. */
+  /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
   red: "#B0302A",
   /** The dimming behind a question that waits for an answer. */
   dimmed: "rgba(43, 40, 35, 0.3)",
-  /** An event's sticker. */
-  eventSticker: "#DCEBF7",
-  /** The edge of an event's sticker. */
-  eventEdge: "#8FB3D1",
-  /** A task's sticker. */
-  taskSticker: "#FFF6C9",
-  /** The edge of a task's sticker. */
-  taskEdge: "#D9C77A",
-  /** The edge of a note's sticker, which is sticker paper. */
-  noteEdge: "#B8B0A0",
-  /** The sticker of something hidden from the page. */
-  hiddenSticker: "#D9D6CF",
-  /** The edge of a hidden sticker. */
-  hiddenEdge: "#BDB8AD",
-  /** The bar beside an event's sticker that shows how far it reaches through the day. */
-  reach: "#4F86B8",
-  /** The ring and initial on a person's marker, over their colour. */
-  onMarker: "#FFFFFF",
 } as const;
 
 /** The families Foyer's text is set in: IBM Plex Sans Condensed for what Foyer prints, such as
- *  dates, labels and headings, IBM Plex Sans for what people type, Noto Color Emoji for emoji on
- *  pages, and the system's fixed-width family for codes to copy. */
+ *  dates, labels and headings, and IBM Plex Sans for what people type. */
 export const families = {
   printed: "IBM Plex Sans Condensed",
   typed: "IBM Plex Sans",
-  emoji: "Noto Color Emoji",
-  code: "monospace",
 } as const;
 
 /** The weights text is set in. */
@@ -100,37 +75,23 @@ export function textStyle(look: TextLook): TextStyle {
 }
 
 /** Sizes in points: touch targets, where the phone's layout ends, each device's side margins and
- *  titles, and the sizes of the parts views are built from. */
+ *  titles, small marks, and the widths of panels and columns. */
 export const sizes = {
   touchTarget: 44,
   wideFrom: 700,
   margin: { phone: 20, iPad: 26, desktop: 32 },
   title: { phone: 32, wide: 36 },
-  /** The bar of views down the side of a wide window. */
-  sideBar: 132,
+  /** Small things drawn in views: a box to tick or a handle, a swatch or a person's marker, and
+   *  the round mark on today's number or the room a sticker keeps for its box. */
+  mark: { small: 16, medium: 24, large: 32 },
+  /** A panel or a question laid over a view. */
+  panel: 320,
   /** A column of lists, such as the overview's. */
   column: 560,
-  /** A panel laid over a view, such as the spaces or Stick on this page. */
-  panel: 320,
-  /** A question asked over a view. */
-  dialog: 420,
-  /** A box to tick. */
-  checkbox: 16,
-  /** The room a sticker keeps at its left for its box. */
-  stickerCheckbox: 32,
-  /** The width of the bar that shows an event's reach. */
-  reach: 4,
-  /** An ink's swatch. */
-  swatch: 22,
-  /** A person's marker. */
-  marker: 24,
-  /** A day's number on a calendar page, and the round mark on today's. */
-  dayNumber: 30,
-  /** The handle that widens text being edited. */
-  handle: 16,
 } as const;
 
-/** How each kind of text looks, by what it is. */
+/** How each kind of text looks, by what it is. Printed text is what Foyer says; typed text is
+ *  what people wrote. */
 export const textLooks = {
   /** A view's title, at its size for the layout. */
   title: {
@@ -140,73 +101,49 @@ export const textLooks = {
     colour: "strong",
     lineHeight: 1.1,
   },
-  /** The heading of a panel or a list. */
-  heading: { family: "printed", weight: "semiBold", size: 15, colour: "strong" },
-  /** A heading within a panel or a form. */
-  subheading: { family: "printed", weight: "semiBold", size: 14, colour: "strong" },
+  /** The heading of a section or a panel, and a day's number on a calendar page. */
+  heading: { family: "printed", weight: "medium", size: 16, colour: "strong" },
+  /** What people wrote, at full size: an item's title, and what they type in a field. */
+  entry: { family: "typed", weight: "regular", size: 16, colour: "black" },
   /** Questions, messages, and the names of choices and tools. */
-  body: { family: "printed", weight: "regular", size: 15, colour: "strong" },
-  /** The second lines of items, hints and small print. */
-  line: { family: "printed", weight: "regular", size: 12, colour: "label" },
-  /** What Foyer refused or couldn't do. */
-  problem: { family: "printed", weight: "regular", size: 12, colour: "refused" },
-  /** The title of an item in a list. */
-  itemTitle: { family: "typed", weight: "regular", size: 15, colour: "dark" },
-  /** The title of an item opened on its own. */
-  openedTitle: { family: "typed", weight: "regular", size: 17, colour: "dark" },
-  /** What people type in a field. */
-  field: { family: "typed", weight: "regular", size: 14, colour: "black" },
-  /** A sticker's title. */
-  stickerTitle: { family: "typed", weight: "regular", size: 13, colour: "dark" },
-  /** The line under a sticker's title. */
-  stickerLine: { family: "printed", weight: "light", size: 11, colour: "label" },
-  /** The tick in a ticked box. */
-  tick: { family: "printed", weight: "semiBold", size: 11, colour: "sticker", lineHeight: 1.2 },
-  /** The names of the days over a week's columns. */
-  weekday: {
+  message: { family: "printed", weight: "regular", size: 14, colour: "strong" },
+  /** What people wrote, set small: a sticker's title, or a person's initial on their marker. */
+  note: { family: "typed", weight: "regular", size: 14, colour: "black" },
+  /** Details: an item's second line, dates, hours, hints and problems. */
+  detail: { family: "printed", weight: "light", size: 12.5, colour: "label" },
+  /** Labels over sections and the names of the days, in capitals. */
+  label: {
     family: "printed",
     weight: "semiBold",
-    size: 15,
+    size: 12,
     colour: "label",
     letterSpacing: 0.12,
     capitals: true,
   },
-  /** The hours beside a day's times. */
-  hour: { family: "printed", weight: "regular", size: 11, colour: "faint" },
-  /** A day's number on a calendar page. */
-  dayNumber: { family: "printed", weight: "medium", size: 22, colour: "strong" },
-  /** Codes and addresses to copy. */
-  code: { family: "code", weight: "regular", size: 12, colour: "black" },
-  /** A person's initial on their marker. */
-  initial: { family: "typed", weight: "bold", size: 13, colour: "onMarker" },
 } as const satisfies Record<string, TextLook>;
 
-/** The spaces between and around things, in points, smallest first. */
+/** The spaces between and around things, in points, on a grid of 4, smallest first. */
 export const spacing = {
-  tiny: 2,
-  smaller: 4,
-  small: 6,
-  medium: 8,
-  large: 12,
-  larger: 16,
-  largest: 24,
+  extraSmall: 4,
+  small: 8,
+  medium: 12,
+  large: 16,
+  extraLarge: 24,
 } as const;
 
-/** How round corners are, in points: a page's, and those of stickers, sheets and controls. */
+/** How round corners are, in points: a page's; those of stickers, sheets and controls; and round,
+ *  for pills, swatches and markers. */
 export const radii = {
   page: 2,
-  corner: 3,
+  sticker: 3,
+  round: 999,
 } as const;
 
-/** How wide lines are, in points: borders, the rules printed on pages and the edges of boxes and
- *  markers, the ring around the chosen ink, and the dashed line under text cut off by the page. */
+/** How wide lines are, in points: hairline borders, and the strokes of the rules printed on pages,
+ *  of fields and boxes, and of the rings around markers and the chosen ink. */
 export const lines = {
-  border: 1,
-  rule: 1.5,
-  chosen: 2,
-  cut: 3,
-  /** The cut line's dashes and the gaps between them. */
-  cutDashes: [6, 4],
+  hairline: 1,
+  stroke: 1.5,
 } as const;
 
 /** How typed text is laid out on pages, in the page's own points: its colour, how far apart its
@@ -217,6 +154,10 @@ export const pageText = {
   blockGap: 4,
   indentStep: 18,
   markerWidth: 16,
+  /** The family emoji are drawn in on pages. */
+  emojiFamily: "Noto Color Emoji",
+  /** The dashed line under text the page cuts off: its width, and its dashes and gaps. */
+  cut: { width: 3, dashes: [6, 4] },
 } as const;
 
 /** How each kind of block on a page looks: its size in points, whether it's bold, and the space

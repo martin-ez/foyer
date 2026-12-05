@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { band, field, text, useLayout } from "../design/styles";
+import { band, field, text, textState, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
@@ -202,11 +202,11 @@ export function TaskEditor({
 
 const styles = StyleSheet.create({
   panel: band,
-  form: { gap: spacing.medium, padding: spacing.large },
+  form: { gap: spacing.small, padding: spacing.medium },
   input: field,
   description: { minHeight: 80, textAlignVertical: "top" },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
-  line: text.line,
-  history: { gap: spacing.smaller },
-  problem: text.problem,
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  line: text.detail,
+  history: { gap: spacing.extraSmall },
+  problem: { ...text.detail, ...textState.alert },
 });

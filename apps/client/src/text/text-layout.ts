@@ -92,7 +92,7 @@ export function hasEmoji(text: string): boolean {
 function styleOf(colour: SkColor, size: number, bold: boolean, italic: boolean): SkTextStyle {
   return {
     color: colour,
-    fontFamilies: [families.typed, families.emoji],
+    fontFamilies: [families.typed, pageText.emojiFamily],
     fontSize: size,
     heightMultiplier: pageText.lineHeight,
     fontStyle: {

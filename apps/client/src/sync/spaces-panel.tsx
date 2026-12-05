@@ -3,7 +3,7 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
-import { field, sheet, text } from "../design/styles";
+import { field, sheet, text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import type { HouseholdSync, SyncState } from "./household-sync";
 
@@ -189,28 +189,28 @@ const styles = StyleSheet.create({
   panel: {
     ...sheet,
     position: "absolute",
-    top: spacing.medium,
-    left: spacing.large,
+    top: spacing.small,
+    left: spacing.medium,
     width: sizes.panel,
     maxHeight: "80%",
-    gap: spacing.medium,
-    padding: spacing.large,
+    gap: spacing.small,
+    padding: spacing.medium,
   },
   heading: text.heading,
-  subheading: text.subheading,
-  archived: { gap: spacing.smaller, paddingTop: spacing.medium },
-  line: text.line,
-  problem: text.problem,
+  subheading: text.heading,
+  archived: { gap: spacing.extraSmall, paddingTop: spacing.small },
+  line: text.detail,
+  problem: { ...text.detail, ...textState.alert },
   list: { flexGrow: 0 },
   row: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: spacing.medium,
-    paddingVertical: spacing.tiny,
+    gap: spacing.small,
+    paddingVertical: spacing.extraSmall,
   },
   grow: { flex: 1 },
-  name: text.itemTitle,
-  newSpace: { gap: spacing.smaller },
+  name: text.entry,
+  newSpace: { gap: spacing.extraSmall },
   input: field,
 });
