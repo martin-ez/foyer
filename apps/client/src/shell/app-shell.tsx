@@ -27,14 +27,22 @@ const statusLines: Record<SyncStatus, string> = {
 };
 
 /** The frame around Foyer's views: a bar to move between them, along the bottom of narrow windows
- *  and the side of wider ones, with Capture, the sync status and an account menu, beside the open
- *  view and anything sync couldn't do. The Overview is in the bar only while it's the first screen. */
+ *  and the side of wider ones, with the sync status and an account menu, beside the open view and
+ *  anything sync couldn't do. The capture button is in the side bar, or a phone's bottom corner.
+ *  The Overview is in the bar only while it's the first screen. */
 export function AppShell() {
   const { wide: side } = useLayout();
   const insets = useSafeAreaInsets();
   const [accountShown, setAccountShown] = useState(false);
   const [captureShown, setCaptureShown] = useState(false);
   const [firstScreen] = useFirstScreen();
+  const captureButton = (
+    <CaptureButton
+      label="Capture a task"
+      expanded={captureShown}
+      onPress={() => setCaptureShown(!captureShown)}
+    />
+  );
   const bar = (
     <TabList style={side ? styles.sideBar : styles.bottomBar} accessibilityRole="tablist">
       <TabTrigger name="overview" href="/overview" asChild>
@@ -49,11 +57,7 @@ export function AppShell() {
       <TabTrigger name="tasks" href="/tasks" asChild>
         <Destination label="Tasks" />
       </TabTrigger>
-      <CaptureButton
-        label="Capture a task"
-        expanded={captureShown}
-        onPress={() => setCaptureShown(!captureShown)}
-      />
+      {side ? captureButton : null}
       <View style={side ? styles.sideEnd : styles.bottomEnd}>
         <SyncLine />
         <Button
@@ -85,6 +89,7 @@ export function AppShell() {
           <TabSlot style={styles.fill} />
           {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
         </ViewBoundary>
+        {side ? null : <View style={styles.inCorner}>{captureButton}</View>}
         {accountShown ? <AccountPanel alongSide={side} /> : null}
       </View>
       {side ? null : bar}
@@ -201,6 +206,7 @@ const styles = StyleSheet.create({
     gap: spacing.small,
     padding: spacing.medium,
   },
+  inCorner: { position: "absolute", right: spacing.large, bottom: spacing.large },
   panelLeft: { left: spacing.medium },
   panelRight: { right: spacing.medium },
   problems: {
