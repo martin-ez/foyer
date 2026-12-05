@@ -29,6 +29,17 @@
         "useFilenamingConvention": {
           "level": "error",
           "options": { "filenameCases": ["kebab-case"] }
+        },
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "react-native": {
+                "importNames": ["Button"],
+                "message": "Use the buttons in apps/client/src/design/buttons.tsx, which follow the design."
+              }
+            }
+          }
         }
       }
     }

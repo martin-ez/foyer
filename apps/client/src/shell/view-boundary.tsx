@@ -1,6 +1,7 @@
 import { usePathname } from "expo-router";
 import { Component, type ReactNode, useEffect, useState } from "react";
-import { Button, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Button } from "../design/buttons";
 import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
 import {
@@ -122,7 +123,7 @@ function Message({ line, action }: { line: string; action?: Action }) {
   return (
     <View style={styles.message}>
       <Text style={styles.line}>{line}</Text>
-      {action ? <Button title={action.title} onPress={action.onPress} /> : null}
+      {action ? <Button title={action.title} look="ink" onPress={action.onPress} /> : null}
     </View>
   );
 }

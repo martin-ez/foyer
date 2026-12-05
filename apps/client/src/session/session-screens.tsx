@@ -1,6 +1,7 @@
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { useState } from "react";
-import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Button } from "../design/buttons";
 import { field, text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 
@@ -18,7 +19,7 @@ export function SessionUnreachable({ problem, onRetry }: { problem: string; onRe
   return (
     <View style={styles.screen}>
       <Text style={styles.problem}>{problem}</Text>
-      <Button title="Try again" onPress={onRetry} />
+      <Button title="Try again" look="ink" onPress={onRetry} />
     </View>
   );
 }
@@ -38,7 +39,7 @@ export function SignIn({
     <View style={styles.screen}>
       <Text style={styles.title}>Foyer</Text>
       {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-      <Button title="Sign in with Google" onPress={onSignIn} />
+      <Button title="Sign in with Google" look="ink" onPress={onSignIn} />
       {onSignInWithoutGoogle ? <SignInWithoutGoogle onSignIn={onSignInWithoutGoogle} /> : null}
     </View>
   );
@@ -84,7 +85,7 @@ export function SignedInAs({
             : `${unsaved} changes aren't saved yet. Signing out now loses them.`}
         </Text>
         <View style={styles.signedInAs}>
-          <Button title="Sign out anyway" onPress={onSignOut} />
+          <Button title="Sign out anyway" look="ink" onPress={onSignOut} />
           <Button title="Stay signed in" onPress={() => setAsking(false)} />
         </View>
       </View>

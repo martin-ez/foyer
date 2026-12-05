@@ -1,9 +1,10 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { Button, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { type EventTimeDraft, timeFromDraft } from "../calendar/events";
 import { EventTimeFields, spacesWithCalendar } from "../calendar/events-panel";
+import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
@@ -70,7 +71,7 @@ function TurnIntoNote({
       <Text style={styles.heading}>Turn this task into a note?</Text>
       <Changes changes={changesIntoNote(task, state)} />
       <View style={styles.row}>
-        <Button title="Turn it into a note" onPress={onTurn} />
+        <Button title="Turn it into a note" look="ink" onPress={onTurn} />
         <Button title="Keep it as a task" onPress={onKeep} />
       </View>
     </View>
@@ -163,7 +164,12 @@ function TurnIntoEvent({
         />
       )}
       <View style={styles.row}>
-        <Button title="Turn it into an event" disabled={problem !== null} onPress={turn} />
+        <Button
+          title="Turn it into an event"
+          look="ink"
+          disabled={problem !== null}
+          onPress={turn}
+        />
         <Button title="Keep it as a task" onPress={onKeep} />
       </View>
     </View>

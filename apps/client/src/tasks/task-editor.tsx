@@ -2,15 +2,8 @@ import { isIsoDate, isTimeOfDay, limitItemDescription, limitItemTitle } from "@f
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import {
-  Button,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, textState, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
@@ -139,10 +132,11 @@ export function TaskEditor({
         <View style={styles.row}>
           <Button
             title="Save"
+            look="ink"
             disabled={Object.keys(changes).length === 0 || problem !== null}
             onPress={save}
           />
-          <Button title="Close" onPress={onClose} />
+          <RoundButton label="Close" picture="close" onPress={onClose} />
         </View>
         {doneBefore.length > 0 ? (
           <View style={styles.history} accessibilityRole="list" accessibilityLabel="Done before">

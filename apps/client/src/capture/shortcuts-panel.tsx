@@ -1,8 +1,9 @@
 import { ConnectError } from "@connectrpc/connect";
 import type { GetKeyResponse } from "@foyer/shared/gen/foyer/capture/v1/capture_pb";
 import { useEffect, useState } from "react";
-import { Button, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { captureAddress, captureClient } from "../backend/backend";
+import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { describeCaptureKey } from "./capture-key";
@@ -78,6 +79,7 @@ export function ShortcutsPanel() {
       <View style={styles.row}>
         <Button
           title={key?.exists ? "Replace key" : "Make key"}
+          look={key?.exists ? "pencil" : "ink"}
           disabled={!key || busy}
           onPress={make}
         />

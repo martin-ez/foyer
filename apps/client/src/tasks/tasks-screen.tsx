@@ -2,8 +2,9 @@ import { limitItemTitle } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
+import { Button } from "../design/buttons";
 import { field, text } from "../design/styles";
 import { openNote } from "../notebook/open-note";
 import { describePage, type OpenPage } from "../page/open-page";
@@ -191,7 +192,7 @@ function SpacePageBar({
         placeholder="New task"
         accessibilityLabel="New task"
       />
-      <Button title="Add task" disabled={blocked} onPress={add} />
+      <Button title="Add task" look="ink" disabled={blocked} onPress={add} />
     </Bar>
   );
 }

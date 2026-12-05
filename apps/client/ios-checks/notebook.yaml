@@ -11,7 +11,7 @@ name: Makes a note, draws on it with the mouse, adds a page and deletes it
     end: 70%, 60%
     duration: 800
 - tapOn: Draw with the mouse
-- tapOn: Add page
+- tapOn: Add a page
 - assertVisible: Note, .*, page 2
 - takeScreenshot: notebook-added-page-ipad
 - tapOn: Delete page

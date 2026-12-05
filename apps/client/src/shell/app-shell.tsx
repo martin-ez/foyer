@@ -1,11 +1,12 @@
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from "expo-router/ui";
 import { useState } from "react";
-import { Button, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackendStatus } from "../backend/backend-status";
 import { GoogleCalendarEntry } from "../calendar/google-calendar-views";
 import { CapturePanel } from "../capture/capture-panel";
 import { ShortcutsPanel } from "../capture/shortcuts-panel";
+import { Button, CaptureButton } from "../design/buttons";
 import { choice, chosen, sheet, text, textState, useLayout } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { SignedInAs } from "../session/session-screens";
@@ -26,14 +27,21 @@ const statusLines: Record<SyncStatus, string> = {
 };
 
 /** The frame around Foyer's views: a bar to move between them, along the bottom of narrow windows
- *  and the side of wider ones, with Capture, the sync status and an account menu, beside the open
- *  view and anything sync couldn't do. The Overview is in the bar only while it's the first screen. */
+ *  and the side of wider ones, with Capture (in the view's corner on a phone), the sync status, an
+ *  account menu and sync's problems. The Overview is in the bar only while Foyer opens on it. */
 export function AppShell() {
   const { wide: side } = useLayout();
   const insets = useSafeAreaInsets();
   const [accountShown, setAccountShown] = useState(false);
   const [captureShown, setCaptureShown] = useState(false);
   const [firstScreen] = useFirstScreen();
+  const captureButton = (
+    <CaptureButton
+      label="Capture a task"
+      expanded={captureShown}
+      onPress={() => setCaptureShown(!captureShown)}
+    />
+  );
   const bar = (
     <TabList style={side ? styles.sideBar : styles.bottomBar} accessibilityRole="tablist">
       <TabTrigger name="overview" href="/overview" asChild>
@@ -48,7 +56,7 @@ export function AppShell() {
       <TabTrigger name="tasks" href="/tasks" asChild>
         <Destination label="Tasks" />
       </TabTrigger>
-      <Button title="Capture" onPress={() => setCaptureShown(!captureShown)} />
+      {side ? captureButton : null}
       <View style={side ? styles.sideEnd : styles.bottomEnd}>
         <SyncLine />
         <Button
@@ -80,6 +88,7 @@ export function AppShell() {
           <TabSlot style={styles.fill} />
           {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
         </ViewBoundary>
+        {side ? null : <View style={styles.inCorner}>{captureButton}</View>}
         {accountShown ? <AccountPanel alongSide={side} /> : null}
       </View>
       {side ? null : bar}
@@ -196,6 +205,7 @@ const styles = StyleSheet.create({
     gap: spacing.small,
     padding: spacing.medium,
   },
+  inCorner: { position: "absolute", right: spacing.large, bottom: spacing.large },
   panelLeft: { left: spacing.medium },
   panelRight: { right: spacing.medium },
   problems: {

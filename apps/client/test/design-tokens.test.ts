@@ -45,6 +45,10 @@ describe("boxShadow", () => {
     );
   });
 
+  it("writes an inset shadow, for a button pressed into the paper, as CSS does", () => {
+    expect(boxShadow(depth.pressed)).toBe("inset 0px 2px 4px rgba(0, 0, 0, 0.45)");
+  });
+
   it("writes none for something printed, which has no shadow", () => {
     expect(boxShadow(depth.printed)).toBe("none");
   });

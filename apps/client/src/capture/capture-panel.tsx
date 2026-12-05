@@ -1,7 +1,8 @@
 import { limitItemTitle } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Button, RoundButton } from "../design/buttons";
 import { field, text } from "../design/styles";
 import { colours, lines, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
@@ -37,8 +38,8 @@ export function CapturePanel({ onClose }: { onClose: () => void }) {
         placeholder="Capture a task"
         accessibilityLabel="Capture"
       />
-      <Button title="Add to Inbox" disabled={blocked} onPress={add} />
-      <Button title="Close" onPress={onClose} />
+      <Button title="Add to Inbox" look="ink" disabled={blocked} onPress={add} />
+      <RoundButton label="Close" picture="close" onPress={onClose} />
       <Text style={styles.line} role="status" accessibilityLiveRegion="polite">
         {!inbox
           ? "Waiting for the household's spaces…"

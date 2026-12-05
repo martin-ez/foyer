@@ -3,7 +3,6 @@ import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useEffect, useState } from "react";
 import {
-  Button,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { describeDay, describeTime } from "../page/calendar-date";
@@ -153,10 +153,11 @@ export function AddToDay({
         <View style={styles.row}>
           <Button
             title={adding === "task" ? "Add task" : "Add event"}
+            look="ink"
             disabled={problem !== null}
             onPress={add}
           />
-          <Button title="Close" onPress={onClose} />
+          <RoundButton label="Close" picture="close" onPress={onClose} />
         </View>
         {undated.length > 0 ? (
           <>
