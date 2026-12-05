@@ -22,6 +22,10 @@ message Space {
   // Whether the space is archived: read-only, and left out of every list and space picker, with
   // its items, pages and stickers kept. Devices keep receiving an archived space and its items.
   bool archived = 7;
+  // The name of the space's colour in the palette: terracotta, sage, berry, slate, ochre, plum,
+  // teal or moss. Empty for the Inbox. A name the app doesn't know, or an empty one, is drawn
+  // neutral grey, so the palette can change without converting what's stored.
+  string colour = 8;
 }
 
 // Where a space's Google calendar stands. Each space except the Inbox gets one: a personal space's
@@ -63,6 +67,10 @@ message SpaceCreate {
   // with a shared space's or one of the creator's personal spaces', archived ones included, the
   // household numbers it, as in "Groceries 2", shortening the name before the number to fit.
   string name = 3;
+  // A colour in the palette: the first that none of the spaces the creator sees uses, archived ones
+  // left out, or else the one fewest of them use, the earliest on a tie. The household stores an
+  // empty or unknown one as that colour, worked out from the spaces the creator sees.
+  string colour = 4;
 }
 
 // Renames a personal or shared space. Only its owner can rename a personal space, and neither the
@@ -73,6 +81,15 @@ message SpaceRename {
   // with another shared space's or one of the renamer's personal spaces', archived ones included.
   // A rename that loses to one made later has no effect and isn't checked.
   string name = 2;
+}
+
+// Changes a personal or shared space's colour. Whoever can rename a space can change its colour:
+// any member for a shared space, only its owner for a personal one. The Inbox's colour can't be
+// changed, nor an archived space's. The change made last wins, by the device's clock.
+message SpaceSetColour {
+  string space_id = 1;
+  // The name of a colour in the palette. Any other is refused.
+  string colour = 2;
 }
 
 // Archives a personal or shared space, or restores it; the change made last wins, by the device's

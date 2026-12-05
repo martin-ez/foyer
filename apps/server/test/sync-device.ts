@@ -242,7 +242,7 @@ type Made = { changeId?: string; at?: ChangeInit["at"] };
 
 /** Creates a space, made by the device now unless `made` says otherwise. */
 export function spaceCreate(
-  space: { spaceId?: string; kind?: SpaceKind; name: string },
+  space: { spaceId?: string; kind?: SpaceKind; name: string; colour?: string },
   made: Made = {},
 ): ChangeInit {
   const value = { spaceId: newId(), kind: SpaceKind.SHARED, ...space };
@@ -252,6 +252,11 @@ export function spaceCreate(
 /** Renames a space, made by the device now unless `made` says otherwise. */
 export function spaceRename(spaceId: string, name: string, made: Made = {}): ChangeInit {
   return { ...madeNow(made), change: { case: "spaceRename", value: { spaceId, name } } };
+}
+
+/** Changes a space's colour, made by the device now unless `made` says otherwise. */
+export function spaceSetColour(spaceId: string, colour: string, made: Made = {}): ChangeInit {
+  return { ...madeNow(made), change: { case: "spaceSetColour", value: { spaceId, colour } } };
 }
 
 /** Archives a space, or restores it when `archived` is false, made by the device now unless `made`

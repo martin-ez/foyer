@@ -128,6 +128,7 @@ test("lists today's events on the Overview, and opens one", async ({ page }, tes
   const events = page.getByRole("list", { name: "Events" });
   await expect(events.getByRole("button", { name: `Event: ${title}` })).toBeVisible();
   await expect(events.getByText("No events today")).toBeHidden();
+  await expect(events.getByText("Personal", { exact: true })).toBeVisible();
   await events.getByRole("button", { name: `Event: ${title}` }).click();
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title);
 });

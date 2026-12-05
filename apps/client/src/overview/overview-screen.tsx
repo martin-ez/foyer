@@ -37,7 +37,7 @@ export function OverviewScreen() {
     if (state.items.get(itemId)?.kind === ItemKind.NOTE) openNote(itemId);
     else setOpenId(itemId);
   };
-  const lists = { done, onOpenTask: openItem, onTick: tick };
+  const lists = { done, spaces: state.spaces, onOpenTask: openItem, onTick: tick };
 
   return (
     <View style={styles.fill}>

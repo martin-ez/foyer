@@ -81,6 +81,7 @@ message Change {
     foyer.ink.v1.StrokeErase stroke_erase = 32;
     foyer.page.v1.PageDelete page_delete = 33;
     foyer.item.v1.ItemSetKind item_set_kind = 34;
+    foyer.space.v1.SpaceSetColour space_set_colour = 35;
   }
   // A UUID version 7 the device makes, shared by the changes it makes for one action, such as
   // putting a task under another. The household applies an action all or none: if one change is

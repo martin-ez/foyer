@@ -168,6 +168,7 @@ function spaceRow(
     calendarMemberId?: string;
     calendarState?: CalendarState;
     archived?: boolean;
+    colour?: string;
   },
 ): RowInit {
   const value = { id: newId(), kind: SpaceKind.SHARED, ...space };
@@ -681,6 +682,67 @@ describe("naming spaces", () => {
     const spaceId = { garden, home: home.id }[renaming ?? ""];
 
     expect(sync.nameProblem(name, spaceId)).toBe(problem);
+  });
+});
+
+describe("space colours", () => {
+  const colourOf = (spaceId: string) =>
+    sync.getState().spaces.find(({ id }) => id === spaceId)?.colour;
+  const sentCreates = () =>
+    household()
+      .pushes()
+      .flatMap(({ changes }) => changes)
+      .flatMap(({ change }) => (change.case === "spaceCreate" ? [change.value.colour] : []));
+
+  it("gives a new space the first colour no space the member sees uses, and sends it", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, { ...home, colour: "terracotta" })]);
+
+    const garden = sync.createSpace(SpaceKind.SHARED, "Garden");
+    const work = sync.createSpace(SpaceKind.PERSONAL, "Work");
+
+    expect([colourOf(garden), colourOf(work)]).toEqual(["sage", "berry"]);
+    expect(sentCreates()).toEqual(["sage", "berry"]);
+  });
+
+  it("leaves archived spaces out of a new space's colour", () => {
+    startUpToDate([
+      spaceRow(1, inbox),
+      spaceRow(2, { ...home, colour: "terracotta", archived: true }),
+    ]);
+
+    const garden = sync.createSpace(SpaceKind.SHARED, "Garden");
+
+    expect(colourOf(garden)).toBe("terracotta");
+  });
+
+  it("changes a space's colour at once, and keeps it once the household commits it", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, { ...home, colour: "terracotta" })]);
+
+    sync.setSpaceColour(home.id, "teal");
+
+    expect(colourOf(home.id)).toBe("teal");
+    const push = household().lastPush();
+    expect(
+      push.changes.map(({ change }) => change.case === "spaceSetColour" && change.value),
+    ).toEqual([expect.objectContaining({ spaceId: home.id, colour: "teal" })]);
+    household().update(spaceRow(3, { ...home, colour: "teal" }));
+    household().commit(push);
+    expect(colourOf(home.id)).toBe("teal");
+  });
+
+  it("puts a space's colour back when the household refuses changing it", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, { ...home, colour: "terracotta" })]);
+    sync.setSpaceColour(home.id, "teal");
+    const push = household().lastPush();
+
+    household().commit(push, {
+      [push.changes[0]?.changeId ?? ""]: "This space is archived. Restore it to change it.",
+    });
+
+    expect(colourOf(home.id)).toBe("terracotta");
+    expect(sync.getState().problems).toEqual([
+      "Couldn't save changing a space's colour to teal: This space is archived. Restore it to change it.",
+    ]);
   });
 });
 

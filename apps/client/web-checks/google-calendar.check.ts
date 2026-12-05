@@ -154,7 +154,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await page.getByRole("button", { name: "Add event" }).click();
   const listed = page.getByRole("button", { name: `Event: ${title}` });
   await expect(listed).toContainText("8:00");
-  await expect(listed).toContainText("· Work");
+  await expect(listed).toContainText("Work ·");
   await saveScreenshot(page, testInfo, "events-upcoming");
 
   await listed.click();
@@ -221,7 +221,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await page.getByRole("button", { name: "Today" }).click();
   await show(page, "Day");
   const fromDayListed = page.getByRole("button", { name: `Event: ${fromDay}` });
-  await expect(fromDayListed).toContainText("· Work");
+  await expect(fromDayListed).toContainText("Work ·");
 
   for (const event of [changed, added, fromDayListed]) {
     await event.click();

@@ -5,6 +5,7 @@ import { describeEventTime, timeOf } from "../calendar/events";
 import { sheet, text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
+import { SpaceName } from "../spaces/space-tab";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
 import { doneTasks, spaceTree, todayList } from "./task-lists";
@@ -55,7 +56,12 @@ export function TasksPanel({
         )}
         {inbox ? <TaskList heading={nameOf(inbox)} tasks={listOf(inbox.id)} {...list} /> : null}
         {only === undefined || only === "today" ? (
-          <TaskList heading="Today" tasks={today.map((item) => ({ item, depth: 0 }))} {...list} />
+          <TaskList
+            heading="Today"
+            tasks={today.map((item) => ({ item, depth: 0 }))}
+            spaces={state.spaces}
+            {...list}
+          />
         ) : null}
         {others.map((space) => (
           <TaskList key={space.id} heading={nameOf(space)} tasks={listOf(space.id)} {...list} />
@@ -66,11 +72,13 @@ export function TasksPanel({
 }
 
 /** A list of tasks and events, named by its heading, each indented by its depth, with what it says
- *  when it's `empty`. Tasks can be ticked, and tapping a title opens it. */
+ *  when it's `empty`. Tasks can be ticked, and tapping a title opens it. Where items from several
+ *  spaces meet, given their `spaces`, each names its space beside the space's tab. */
 export function TaskList({
   heading,
   tasks,
   empty = "No tasks",
+  spaces,
   done,
   onOpenTask,
   onTick,
@@ -78,10 +86,12 @@ export function TaskList({
   heading: string;
   tasks: { item: Item; depth: number }[];
   empty?: string;
+  spaces?: readonly Space[];
   done: ReadonlySet<string>;
   onOpenTask: (itemId: string) => void;
   onTick: (itemId: string, done: boolean) => void;
 }) {
+  const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
   return (
     <View style={styles.list} accessibilityRole="list" accessibilityLabel={heading}>
       <Text style={styles.heading} accessibilityRole="header">
@@ -90,7 +100,13 @@ export function TaskList({
       {tasks.length === 0 ? <Text style={styles.line}>{empty}</Text> : null}
       {tasks.map(({ item: task, depth }) =>
         task.kind === ItemKind.EVENT ? (
-          <EventRow key={task.id} event={task} depth={depth} onOpen={onOpenTask} />
+          <EventRow
+            key={task.id}
+            event={task}
+            depth={depth}
+            space={spaceOf(task)}
+            onOpen={onOpenTask}
+          />
         ) : (
           <View key={task.id} style={[styles.row, { paddingLeft: depth * spacing.large }]}>
             <Checkbox
@@ -98,15 +114,18 @@ export function TaskList({
               label={`Done: ${task.title}`}
               onChange={(ticked) => onTick(task.id, ticked)}
             />
-            <Text
-              style={[styles.task, done.has(task.id) ? styles.done : null]}
-              accessibilityRole="button"
-              onPress={() => onOpenTask(task.id)}
-            >
-              {task.title}
-              {task.date ? <Text style={styles.line}> · {task.date}</Text> : null}
-              {task.repeat ? <Text style={styles.line}>, repeats</Text> : null}
-            </Text>
+            <View style={styles.lines}>
+              <Text
+                style={[styles.task, done.has(task.id) ? styles.done : null]}
+                accessibilityRole="button"
+                onPress={() => onOpenTask(task.id)}
+              >
+                {task.title}
+                {task.date ? <Text style={styles.line}> · {task.date}</Text> : null}
+                {task.repeat ? <Text style={styles.line}>, repeats</Text> : null}
+              </Text>
+              <InSpace space={spaceOf(task)} />
+            </View>
           </View>
         ),
       )}
@@ -117,24 +136,38 @@ export function TaskList({
 function EventRow({
   event,
   depth,
+  space,
   onOpen,
 }: {
   event: Item;
   depth: number;
+  space: Space | undefined;
   onOpen: (itemId: string) => void;
 }) {
   const time = timeOf(event);
   return (
     <View style={[styles.row, { paddingLeft: depth * spacing.large }]}>
-      <Text
-        style={styles.task}
-        accessibilityRole="button"
-        accessibilityLabel={`Event: ${event.title}`}
-        onPress={() => onOpen(event.id)}
-      >
-        {event.title}
-        {time ? <Text style={styles.line}> · {describeEventTime(time)}</Text> : null}
-      </Text>
+      <View style={styles.lines}>
+        <Text
+          style={styles.task}
+          accessibilityRole="button"
+          accessibilityLabel={`Event: ${event.title}`}
+          onPress={() => onOpen(event.id)}
+        >
+          {event.title}
+          {time ? <Text style={styles.line}> · {describeEventTime(time)}</Text> : null}
+        </Text>
+        <InSpace space={space} />
+      </View>
+    </View>
+  );
+}
+
+function InSpace({ space }: { space: Space | undefined }) {
+  if (!space) return null;
+  return (
+    <View style={styles.space}>
+      <SpaceName space={space} />
     </View>
   );
 }
@@ -156,7 +189,9 @@ const styles = StyleSheet.create({
   list: { gap: spacing.extraSmall, marginBottom: spacing.medium },
   heading: text.heading,
   row: { flexDirection: "row", alignItems: "center", gap: spacing.small },
-  task: { ...text.entry, flex: 1, paddingVertical: spacing.extraSmall },
+  task: { ...text.entry, paddingTop: spacing.extraSmall },
+  lines: { flex: 1, paddingBottom: spacing.extraSmall },
+  space: { paddingTop: spacing.extraSmall / 2 },
   done: textState.done,
   line: text.detail,
 });

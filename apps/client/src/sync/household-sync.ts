@@ -7,11 +7,13 @@ import {
   type CalendarPageKind,
   calendarPageOf,
   daysBetween,
+  defaultSpaceColour,
   type EventTime,
   encodeSamples,
   eventTimeFields,
   formatRepeat,
   freeSpaceName,
+  isSpaceColour,
   itemPageId,
   itemTitleProblem,
   minutesOf,
@@ -24,6 +26,7 @@ import {
   planCalendarStickers,
   type RepeatFrom,
   type RepeatRule,
+  type SpaceColour,
   type StrokeSamples,
   signedOutCloseCode,
   spaceNameProblem,
@@ -399,15 +402,25 @@ export class HouseholdSync {
   };
 
   /** Creates a personal or shared space, and returns its id. Spaces at the start and end of the
-   *  name are dropped. A name another space the member sees has is numbered, as in "Home 2". */
+   *  name are dropped. A name another space the member sees has is numbered, as in "Home 2". It
+   *  takes the first colour no space the member sees uses, archived ones left out. */
   createSpace(kind: SpaceKind.PERSONAL | SpaceKind.SHARED, name: string): string {
     const spaceId = newId();
     const trimmed = name.trim();
+    const colour = defaultSpaceColour(this.#state.spaces.map(({ colour }) => colour));
     this.#make(`creating “${trimmed}”`, {
       case: "spaceCreate",
-      value: { spaceId, kind, name: trimmed },
+      value: { spaceId, kind, name: trimmed, colour },
     });
     return spaceId;
+  }
+
+  /** Changes a personal or shared space's colour to one in the palette. */
+  setSpaceColour(spaceId: string, colour: SpaceColour): void {
+    this.#make(`changing a space's colour to ${colour}`, {
+      case: "spaceSetColour",
+      value: { spaceId, colour },
+    });
   }
 
   /** Renames a personal or shared space. Spaces at the start and end of the name are dropped. */
@@ -1659,15 +1672,25 @@ export class HouseholdSync {
       const { at } = change;
       switch (change.change.case) {
         case "spaceCreate": {
-          const { spaceId, kind, name } = change.change.value;
+          const { spaceId, kind, name, colour } = change.change.value;
           const ownerId = kind === SpaceKind.PERSONAL ? this.#memberId : "";
           if (!spaces.has(spaceId)) {
             const numbered = freeSpaceName(name, namesOf(spaces.values()));
+            const shown = [...spaces.values()].filter(({ archived }) => !archived);
+            const given = isSpaceColour(colour)
+              ? colour
+              : defaultSpaceColour(shown.map((space) => space.colour));
             spaces.set(
               spaceId,
-              create(SpaceSchema, { id: spaceId, kind, ownerId, name: numbered }),
+              create(SpaceSchema, { id: spaceId, kind, ownerId, name: numbered, colour: given }),
             );
           }
+          break;
+        }
+        case "spaceSetColour": {
+          const { spaceId, colour } = change.change.value;
+          const space = spaces.get(spaceId);
+          if (space) spaces.set(spaceId, { ...space, colour });
           break;
         }
         case "spaceRename": {
