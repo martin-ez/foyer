@@ -302,7 +302,7 @@ function NoteBar({
   };
 
   return (
-    <Bar>
+    <Bar oneLine>
       <TextInput
         style={[styles.input, styles.grow]}
         value={shownTitle}
