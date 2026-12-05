@@ -96,6 +96,12 @@ export {
   weekdays,
 } from "./repeat";
 export {
+  defaultSpaceColour,
+  isSpaceColour,
+  type SpaceColour,
+  spaceColours,
+} from "./space-colour";
+export {
   clashingName,
   freeSpaceName,
   limitSpaceName,

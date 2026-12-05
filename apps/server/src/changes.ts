@@ -1,6 +1,14 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { freeSpaceName, isId, nameClashProblem, newId, spaceNameProblem } from "@foyer/shared";
+import {
+  defaultSpaceColour,
+  freeSpaceName,
+  isId,
+  isSpaceColour,
+  nameClashProblem,
+  newId,
+  spaceNameProblem,
+} from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import {
   type Change,
@@ -26,7 +34,7 @@ import {
 import { setItemParent } from "./nesting";
 import { createPage, deletePage } from "./pages";
 import { inJson, nextSeq, type RowKey } from "./rows";
-import { namesSeenBy, spacesSeenBy } from "./spaces";
+import { coloursSeenBy, namesSeenBy, spacesSeenBy } from "./spaces";
 import { moveSticker, placeSticker, removeSticker } from "./stickers";
 import {
   createTextBlock,
@@ -232,6 +240,8 @@ function apply(sql: SqlStorage, memberId: string, change: Change, now: number): 
       return renameSpace(sql, memberId, setter, change.change.value);
     case "spaceSetArchived":
       return setSpaceArchived(sql, memberId, setter, change.change.value);
+    case "spaceSetColour":
+      return setSpaceColour(sql, memberId, setter, change.change.value);
     case "pageCreate":
       return createPage(sql, memberId, setter, change.change.value);
     case "pageDelete":
@@ -305,7 +315,7 @@ function createSpace(
   sql: SqlStorage,
   memberId: string,
   setter: Setter,
-  space: { spaceId: string; kind: SpaceKind; name: string },
+  space: { spaceId: string; kind: SpaceKind; name: string; colour: string },
 ): Applied {
   if (!isId(space.spaceId)) return { refused: "A space's id must be a UUID version 7." };
   const kind = creatableSpaceKinds[space.kind];
@@ -317,10 +327,15 @@ function createSpace(
   const problem = spaceNameProblem(name);
   if (problem) return { refused: problem };
 
+  const colour = isSpaceColour(space.colour)
+    ? space.colour
+    : defaultSpaceColour(coloursSeenBy(sql, memberId));
+
   const seq = nextSeq(sql);
   sql.exec(
-    `INSERT INTO spaces (id, kind, owner_id, name, created_by, created_at, seq, name_at, name_change_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO spaces (id, kind, owner_id, name, created_by, created_at, seq, name_at,
+       name_change_id, colour, colour_at, colour_change_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     space.spaceId,
     kind,
     kind === "personal" ? memberId : null,
@@ -328,6 +343,9 @@ function createSpace(
     memberId,
     setter.at,
     seq,
+    setter.at,
+    setter.changeId,
+    colour,
     setter.at,
     setter.changeId,
   );
@@ -368,6 +386,40 @@ function renameSpace(
     setter.changeId,
     seq,
     rename.spaceId,
+  );
+  return { seq, changed: [key], unchanged: [] };
+}
+
+function setSpaceColour(
+  sql: SqlStorage,
+  memberId: string,
+  setter: Setter,
+  change: { spaceId: string; colour: string },
+): Applied {
+  const [space] = sql
+    .exec<{ kind: string; colour_at: number; colour_change_id: string }>(
+      `SELECT kind, colour_at, colour_change_id FROM spaces
+       WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)`,
+      change.spaceId,
+      memberId,
+    )
+    .toArray();
+  if (!space) return { refused: "There's no such space." };
+  if (space.kind === "inbox") return { refused: "The Inbox's colour can't be changed." };
+  if (!isSpaceColour(change.colour)) return { refused: "There's no such colour." };
+
+  const key: RowKey = { kind: "space", id: change.spaceId };
+  if (!isLater(setter, { at: space.colour_at, changeId: space.colour_change_id })) {
+    return { seq: nextSeq(sql), changed: [], unchanged: [key] };
+  }
+  const seq = nextSeq(sql);
+  sql.exec(
+    "UPDATE spaces SET colour = ?, colour_at = ?, colour_change_id = ?, seq = ? WHERE id = ?",
+    change.colour,
+    setter.at,
+    setter.changeId,
+    seq,
+    change.spaceId,
   );
   return { seq, changed: [key], unchanged: [] };
 }

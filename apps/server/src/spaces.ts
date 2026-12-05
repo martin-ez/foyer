@@ -1,17 +1,23 @@
-import { freeSpaceName, newId } from "@foyer/shared";
+import { defaultSpaceColour, freeSpaceName, newId } from "@foyer/shared";
 
 /** Gives a member who just joined their Inbox, and a personal space named "Personal" that they can
  *  rename, as part of the change numbered `seq`. The personal space is numbered, as in
- *  "Personal 2", when a shared space already has that name. */
+ *  "Personal 2", when a shared space already has that name, and takes the colour a new space
+ *  takes among the spaces the member sees. */
 export function createFirstSpaces(sql: SqlStorage, memberId: string, seq: number): void {
   const now = Date.now();
-  for (const [kind, name] of [
-    ["inbox", null],
-    ["personal", freeSpaceName("Personal", namesSeenBy(sql, memberId))],
-  ]) {
+  const personal = {
+    name: freeSpaceName("Personal", namesSeenBy(sql, memberId)),
+    colour: defaultSpaceColour(coloursSeenBy(sql, memberId)),
+  };
+  for (const [kind, { name, colour }] of [
+    ["inbox", { name: null, colour: "" }],
+    ["personal", personal],
+  ] as const) {
     sql.exec(
-      `INSERT INTO spaces (id, kind, owner_id, name, created_by, created_at, seq, name_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO spaces (id, kind, owner_id, name, created_by, created_at, seq, name_at, colour,
+         colour_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       newId(),
       kind,
       memberId,
@@ -20,8 +26,23 @@ export function createFirstSpaces(sql: SqlStorage, memberId: string, seq: number
       now,
       seq,
       now,
+      colour,
+      now,
     );
   }
+}
+
+/** The colours of the spaces a member sees that aren't archived, which a new space's colour is
+ *  worked out from: every shared space's and their own personal spaces'. */
+export function coloursSeenBy(sql: SqlStorage, memberId: string): string[] {
+  return sql
+    .exec<{ colour: string }>(
+      `SELECT colour FROM spaces
+       WHERE (kind = 'shared' OR (kind = 'personal' AND owner_id = ?)) AND archived = 0`,
+      memberId,
+    )
+    .toArray()
+    .map(({ colour }) => colour);
 }
 
 /** Whether a member can see a space, and so its items: every member sees every shared space, and

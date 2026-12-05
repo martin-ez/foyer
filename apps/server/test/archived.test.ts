@@ -23,6 +23,7 @@ import {
   spaceCreate,
   spaceRename,
   spaceSetArchived,
+  spaceSetColour,
   stickerMove,
   stickerPlace,
   stickerRemove,
@@ -181,6 +182,7 @@ describe("changes inside an archived space", () => {
   it.each<[string, (things: Things) => ChangeInit[]]>([
     ["adding a task to it", ({ spaceId }) => [itemCreate({ spaceId })]],
     ["renaming it", ({ spaceId }) => [spaceRename(spaceId, "Our home")]],
+    ["changing its colour", ({ spaceId }) => [spaceSetColour(spaceId, "plum")]],
     [
       "changing a task's fields",
       ({ taskId }) => [

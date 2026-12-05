@@ -363,6 +363,53 @@ export const householdMigrations: readonly Migration[] = [
   CREATE INDEX strokes_by_page ON strokes (page_id, seq)`,
   `DROP INDEX stickers_by_page;
   CREATE INDEX stickers_by_page ON stickers (page_id, occurrence)`,
+  (sql) => {
+    sql.exec(`ALTER TABLE spaces ADD COLUMN colour TEXT NOT NULL DEFAULT '';
+    ALTER TABLE spaces ADD COLUMN colour_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE spaces ADD COLUMN colour_change_id TEXT NOT NULL DEFAULT ''`);
+
+    const palette = ["terracotta", "sage", "berry", "slate", "ochre", "plum", "teal", "moss"];
+    type Coloured = { id: string; archived: number; created_at: number };
+    const colourOf = new Map<string, string>();
+    const give = (space: Coloured, seen: Coloured[]) => {
+      const uses = new Map(palette.map((colour) => [colour, 0]));
+      for (const other of seen) {
+        const colour = colourOf.get(other.id);
+        if (colour !== undefined && other.archived === 0) {
+          uses.set(colour, (uses.get(colour) ?? 0) + 1);
+        }
+      }
+      let chosen = palette[0] ?? "";
+      for (const colour of palette) {
+        if ((uses.get(colour) ?? 0) < (uses.get(chosen) ?? 0)) chosen = colour;
+      }
+      colourOf.set(space.id, chosen);
+      const seq = sql
+        .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+        .one().seq;
+      sql.exec(
+        "UPDATE spaces SET colour = ?, colour_at = created_at, seq = ? WHERE id = ?",
+        chosen,
+        seq,
+        space.id,
+      );
+    };
+    const spacesWhere = (where: string, ...values: string[]) =>
+      sql
+        .exec<Coloured>(
+          `SELECT id, archived, created_at FROM spaces WHERE ${where} ORDER BY created_at, id`,
+          ...values,
+        )
+        .toArray();
+
+    const shared = spacesWhere("kind = 'shared'");
+    for (const space of shared) give(space, shared);
+    const members = sql.exec<{ id: string }>("SELECT id FROM members ORDER BY joined_at, id");
+    for (const { id } of members.toArray()) {
+      const personal = spacesWhere("kind = 'personal' AND owner_id = ?", id);
+      for (const space of personal) give(space, [...shared, ...personal]);
+    }
+  },
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

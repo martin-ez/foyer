@@ -5,8 +5,8 @@ import { inJson, joinPageSpace } from "./rows";
 /** Why the household refuses a change inside an archived space. */
 export const spaceIsArchived = "This space is archived. Restore it to change it.";
 
-/** Whether a change would change something inside an archived space the member sees: its name,
- *  its items, their stickers on any page, or what's on its pages and its items' pages, or would
+/** Whether a change would change something inside an archived space the member sees: its name or
+ *  colour, its items, their stickers on any page, or what's on its pages and its items' pages, or would
  *  move an item into it or out of it. Spaces the member doesn't see never count. */
 export function touchesArchivedSpace(
   sql: SqlStorage,
@@ -58,6 +58,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case "spaceSetArchived":
       return [];
     case "spaceRename":
+    case "spaceSetColour":
       return space(change.value.spaceId);
     case "pageCreate": {
       const { kind, spaceId, itemId } = change.value;

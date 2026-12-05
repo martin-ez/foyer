@@ -261,6 +261,7 @@ type SpaceRow = {
   calendar_member_id: string | null;
   calendar_holder_state: "connected" | "needs_reconnecting" | null;
   archived: number;
+  colour: string;
 };
 
 type GoogleConnectionRow = {
@@ -373,7 +374,7 @@ const memberColumns = "id, name, seq";
 const selectMembers = `SELECT ${memberColumns} FROM members`;
 
 const selectSpaces = `SELECT spaces.id, spaces.kind, spaces.owner_id, spaces.name, spaces.seq,
-  spaces.archived, space_calendars.member_id AS calendar_member_id,
+  spaces.archived, spaces.colour, space_calendars.member_id AS calendar_member_id,
   google_connections.state AS calendar_holder_state
   FROM spaces LEFT JOIN space_calendars ON space_calendars.space_id = spaces.id
   LEFT JOIN google_connections ON google_connections.member_id = space_calendars.member_id`;
@@ -627,6 +628,7 @@ function spaceRow(space: SpaceRow): VisibleRow {
     calendarMemberId: space.calendar_member_id ?? "",
     calendarState: calendarStateOf(space),
     archived: space.archived !== 0,
+    colour: space.colour,
   });
   return {
     row: create(RowSchema, { seq: BigInt(space.seq), row: { case: "space", value } }),
