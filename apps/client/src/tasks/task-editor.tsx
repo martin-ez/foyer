@@ -11,6 +11,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { band, field, text, textState, useLayout } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { ArchivedItem } from "./archived-item";
@@ -50,6 +52,7 @@ export function TaskEditor({
 }) {
   const tick = useTick();
   const { height } = useWindowDimensions();
+  const { wide } = useLayout();
   const [edits, setEdits] = useState<TaskEdits>({});
   const archived = archivedSpaceOf(state, task);
   if (archived) return <ArchivedItem item={task} space={archived} done={done} onClose={onClose} />;
@@ -94,7 +97,7 @@ export function TaskEditor({
 
   return (
     <View
-      style={[styles.panel, { maxHeight: height * 0.45 }]}
+      style={[styles.panel, { maxHeight: height * (wide ? 0.45 : 0.3) }]}
       accessibilityLabel={`Task: ${task.title}`}
     >
       <ScrollView contentContainerStyle={styles.form}>
@@ -198,16 +201,12 @@ export function TaskEditor({
 }
 
 const styles = StyleSheet.create({
-  panel: {
-    backgroundColor: "#fffdf8",
-    borderBottomColor: "#d8d2c4",
-    borderBottomWidth: 1,
-  },
-  form: { gap: 8, padding: 12 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  panel: band,
+  form: { gap: spacing.small, padding: spacing.medium },
+  input: field,
   description: { minHeight: 80, textAlignVertical: "top" },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
-  history: { gap: 4 },
-  problem: { fontSize: 12, color: "#9a3b2e" },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  line: text.detail,
+  history: { gap: spacing.extraSmall },
+  problem: { ...text.detail, ...textState.alert },
 });

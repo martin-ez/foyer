@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text } from "react-native";
+import { text } from "../design/styles";
 import { statusClient } from "./backend";
 import { describeBackendStatus } from "./describe-backend-status";
 
@@ -21,5 +22,5 @@ export function BackendStatus() {
 }
 
 const styles = StyleSheet.create({
-  line: { fontSize: 12, color: "#6b6459" },
+  line: text.detail,
 });

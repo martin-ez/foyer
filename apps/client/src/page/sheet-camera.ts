@@ -1,4 +1,5 @@
 import type { PageSize } from "@foyer/shared";
+import { spacing } from "../design/tokens";
 
 /** A width and a height, in screen points. */
 export type Size = { width: number; height: number };
@@ -11,7 +12,7 @@ export type Point = { x: number; y: number };
 export type Camera = { x: number; y: number; scale: number };
 
 /** The space left around a page fitted to the desk, in screen points. */
-export const deskMargin = 24;
+export const deskMargin = spacing.extraLarge;
 
 /** The most a page can be zoomed in: one point of the page then takes this many screen points. */
 export const largestScale = 4;

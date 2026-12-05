@@ -2,13 +2,23 @@ import type { PageSize, TextBlockKind } from "@foyer/shared";
 import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { paperColour } from "../page/page-drawing";
+import {
+  blockLooks,
+  colours,
+  families,
+  lines,
+  pageText,
+  radii,
+  sizes,
+  spacing,
+  weights,
+} from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
 import { useKeepPointer } from "./keep-pointer";
-import type { TextEditing } from "./text-editing";
+import { narrowestGroup, type TextEditing } from "./text-editing";
 import { listMarkers } from "./text-groups";
-import { blockLooks, indentStep, type LaidOutGroup, markerWidth, textColour } from "./text-layout";
+import type { LaidOutGroup } from "./text-layout";
 import type { TypedBlock } from "./typed-text";
 
 /** What each kind of block is called, as the editor's inputs are labelled. */
@@ -130,7 +140,7 @@ function TextEditor({
   const { group } = laidOut;
   const [widening, setWidening] = useState<number | null>(null);
   const keep = useKeepPointer();
-  const width = Math.max(group.width + (widening ?? 0), 48);
+  const width = Math.max(group.width + (widening ?? 0), narrowestGroup);
   const resize = useStickerDrag(
     {
       dragged: ({ x }) => setWidening(x),
@@ -188,7 +198,7 @@ function BlockInput({
   const selection = useRef({ start: 0, end: 0 });
   const [height, setHeight] = useState(0);
   const look = blockLooks[typed.kind];
-  const lineHeight = Math.round(look.size * 1.35);
+  const lineHeight = Math.round(look.size * pageText.lineHeight);
   const request = editing.focusRequest;
   useEffect(() => {
     if (!request || request.blockId !== block.id) return;
@@ -207,8 +217,8 @@ function BlockInput({
     <View
       style={[
         styles.block,
-        { marginTop: first ? 0 : 4 + look.above },
-        marker === null ? null : { paddingLeft: typed.indent * indentStep },
+        { marginTop: first ? 0 : pageText.blockGap + look.above },
+        marker === null ? null : { paddingLeft: typed.indent * pageText.indentStep },
       ]}
     >
       {marker === null ? null : (
@@ -242,7 +252,7 @@ function BlockInput({
           {
             fontSize: look.size,
             lineHeight,
-            fontWeight: look.bold ? "700" : "400",
+            fontWeight: look.bold ? weights.bold : weights.regular,
             height: Math.max(height, lineHeight),
           },
         ]}
@@ -255,30 +265,31 @@ const styles = StyleSheet.create({
   target: { position: "absolute", pointerEvents: "auto" },
   editor: {
     position: "absolute",
-    backgroundColor: paperColour,
-    outlineColor: "#8f887a",
+    backgroundColor: colours.page,
+    outlineColor: colours.faint,
     outlineStyle: "dashed",
-    outlineWidth: 1,
+    outlineWidth: lines.hairline,
     pointerEvents: "auto",
     userSelect: "text",
   },
   block: { flexDirection: "row" },
-  marker: { width: markerWidth, color: textColour },
+  marker: { width: pageText.markerWidth, fontFamily: families.typed, color: pageText.colour },
   input: {
     flex: 1,
     padding: 0,
     margin: 0,
-    color: textColour,
+    fontFamily: families.typed,
+    color: pageText.colour,
     borderWidth: 0,
   },
   handle: {
     position: "absolute",
     top: 0,
-    right: -14,
+    right: spacing.extraSmall - sizes.mark.small,
     bottom: 0,
-    width: 16,
-    backgroundColor: "#c9bfa9",
-    borderRadius: 4,
+    width: sizes.mark.small,
+    backgroundColor: colours.rule,
+    borderRadius: radii.sticker,
     pointerEvents: "auto",
   },
 });

@@ -2,6 +2,8 @@ import { limitItemTitle } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { field, text } from "../design/styles";
+import { colours, lines, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 
 /** One field that adds a task to the member's Inbox with each title entered, then says which it
@@ -53,19 +55,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomColor: "#d8d2c4",
-    borderBottomWidth: 1,
+    gap: spacing.small,
+    paddingHorizontal: spacing.medium,
+    paddingVertical: spacing.small,
+    borderBottomColor: colours.rule,
+    borderBottomWidth: lines.hairline,
   },
-  input: {
-    flex: 1,
-    minWidth: 160,
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  line: { fontSize: 12, color: "#6b6459" },
+  input: { ...field, flex: 1, minWidth: 160 },
+  line: text.detail,
 });

@@ -3,6 +3,8 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { stuck, text, textState } from "../design/styles";
+import { boxShadow, colours, depth, lines, radii, sizes, spacing } from "../design/tokens";
 import { CheckMark } from "../tasks/checkbox";
 import { describeSticker } from "./describe-sticker";
 import type { Point } from "./sheet-camera";
@@ -115,24 +117,7 @@ function StickerView({
   const note = sticker.kind === StickerKind.NOTE;
   const titled = event || note;
   const lines = size.height < 40 ? 1 : 2;
-  const look = !item
-    ? task || titled
-      ? styles.hidden
-      : styles.outline
-    : task
-      ? styles.task
-      : event
-        ? styles.event
-        : note
-          ? styles.note
-          : styles.outline;
-  const frame = !item
-    ? styles.hiddenFrame
-    : task
-      ? styles.taskFrame
-      : note
-        ? styles.noteFrame
-        : styles.eventFrame;
+  const look = !(task || titled) ? styles.outline : item ? styles.item : styles.hidden;
 
   return (
     <>
@@ -150,7 +135,7 @@ function StickerView({
           dragged ? styles.lifted : null,
         ]}
       >
-        {task || titled ? <View style={[styles.frame, frame]} /> : null}
+        {task || titled ? <View style={styles.frame} /> : null}
         {task && item ? (
           <View style={styles.words}>
             <Text
@@ -186,7 +171,7 @@ function StickerView({
           title={item.title}
           done={done}
           fixed={fixed}
-          at={{ x: at.x, y: at.y + (size.height - checkboxSize) / 2 }}
+          at={{ x: at.x, y: at.y + (size.height - sizes.mark.large) / 2 }}
           lifted={dragged !== null}
           onTick={onTick}
         />
@@ -194,8 +179,6 @@ function StickerView({
     </>
   );
 }
-
-const checkboxSize = 32;
 
 function StickerCheckbox({
   title,
@@ -236,51 +219,46 @@ const styles = StyleSheet.create({
     position: "absolute",
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 10,
-    paddingRight: 10,
-    borderRadius: 4,
+    paddingLeft: spacing.small,
+    paddingRight: spacing.small,
+    borderRadius: radii.sticker,
     pointerEvents: "auto",
   },
-  roomForCheckbox: { paddingLeft: checkboxSize },
-  event: { backgroundColor: "#dcebf7", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
-  task: { backgroundColor: "#fff6c9", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
-  note: { backgroundColor: "#fffdf8", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
-  hidden: { backgroundColor: "#d9d6cf" },
+  roomForCheckbox: { paddingLeft: sizes.mark.large },
+  item: { backgroundColor: colours.sticker, ...stuck },
+  hidden: { backgroundColor: colours.shade },
   frame: {
     position: "absolute",
     left: 0,
     top: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 4,
-    borderWidth: 1,
+    borderRadius: radii.sticker,
+    borderColor: colours.rule,
+    borderWidth: lines.hairline,
     overflow: "hidden",
     pointerEvents: "none",
   },
-  eventFrame: { borderColor: "#8fb3d1" },
-  taskFrame: { borderColor: "#d9c77a" },
-  noteFrame: { borderColor: "#b8b0a0" },
-  hiddenFrame: { borderColor: "#bdb8ad" },
-  outline: { borderColor: "#8f887a", borderWidth: 1, borderStyle: "dashed" },
-  lifted: { zIndex: 1, boxShadow: "0 4px 10px rgba(0, 0, 0, 0.25)" },
+  outline: { borderColor: colours.faint, borderWidth: lines.hairline, borderStyle: "dashed" },
+  lifted: { zIndex: 1, boxShadow: boxShadow(depth.lifted) },
   aboveLifted: { zIndex: 2 },
   reach: {
     position: "absolute",
-    width: 4,
-    borderRadius: 2,
-    backgroundColor: "#4f86b8",
+    width: spacing.extraSmall,
+    borderRadius: radii.round,
+    backgroundColor: colours.blue,
     pointerEvents: "none",
   },
   checkbox: {
     position: "absolute",
-    width: checkboxSize,
-    height: checkboxSize,
+    width: sizes.mark.large,
+    height: sizes.mark.large,
     alignItems: "center",
     justifyContent: "center",
     pointerEvents: "auto",
   },
   words: { flex: 1 },
-  title: { fontSize: 13, color: "#2b2620" },
-  next: { fontSize: 11, color: "#6b6459" },
-  done: { color: "#8f887a", textDecorationLine: "line-through" },
+  title: text.note,
+  next: text.detail,
+  done: textState.done,
 });

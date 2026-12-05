@@ -3,6 +3,8 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { field, text } from "../design/styles";
+import { spacing } from "../design/tokens";
 import type { HouseholdSync, ItemsUnderDeleted, SyncState } from "../sync/household-sync";
 import { canMoveTo, itemsUnder } from "./task-lists";
 
@@ -263,9 +265,9 @@ function spaceName(state: SyncState, spaceId: string): string {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
+  section: { gap: spacing.small },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  line: text.detail,
   grow: { flex: 1, minWidth: 120 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  input: field,
 });

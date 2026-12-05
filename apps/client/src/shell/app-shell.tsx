@@ -1,11 +1,13 @@
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from "expo-router/ui";
 import { useState } from "react";
-import { Button, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Button, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackendStatus } from "../backend/backend-status";
 import { GoogleCalendarEntry } from "../calendar/google-calendar-views";
 import { CapturePanel } from "../capture/capture-panel";
 import { ShortcutsPanel } from "../capture/shortcuts-panel";
+import { choice, chosen, sheet, text, textState, useLayout } from "../design/styles";
+import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { SignedInAs } from "../session/session-screens";
 import type { SyncStatus } from "../sync/household-sync";
 import { useFirstScreen } from "./first-screen";
@@ -13,8 +15,6 @@ import { FirstScreenPicker } from "./first-screen-picker";
 import { useHousehold } from "./household";
 import { ThrowWhenAsked } from "./throw-when-asked";
 import { ViewBoundary } from "./view-boundary";
-
-const sideBarFrom = 600;
 
 const statusLines: Record<SyncStatus, string> = {
   connecting: "Connecting…",
@@ -29,12 +29,11 @@ const statusLines: Record<SyncStatus, string> = {
  *  and the side of wider ones, with Capture, the sync status and an account menu, beside the open
  *  view and anything sync couldn't do. The Overview is in the bar only while it's the first screen. */
 export function AppShell() {
-  const { width } = useWindowDimensions();
+  const { wide: side } = useLayout();
   const insets = useSafeAreaInsets();
   const [accountShown, setAccountShown] = useState(false);
   const [captureShown, setCaptureShown] = useState(false);
   const [firstScreen] = useFirstScreen();
-  const side = width >= sideBarFrom;
   const bar = (
     <TabList style={side ? styles.sideBar : styles.bottomBar} accessibilityRole="tablist">
       <TabTrigger name="overview" href="/overview" asChild>
@@ -74,11 +73,11 @@ export function AppShell() {
       ]}
     >
       {side ? bar : null}
-      <View style={styles.fill}>
+      <View style={styles.open}>
         {captureShown ? <CapturePanel onClose={() => setCaptureShown(false)} /> : null}
         <Problems />
         <ViewBoundary>
-          <TabSlot />
+          <TabSlot style={styles.fill} />
           {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
         </ViewBoundary>
         {accountShown ? <AccountPanel alongSide={side} /> : null}
@@ -153,59 +152,60 @@ function Problems() {
   );
 }
 
-const paper = "#fffdf8";
-const rule = "#d8d2c4";
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  row: { flex: 1, flexDirection: "row", backgroundColor: paper },
-  column: { flex: 1, flexDirection: "column", backgroundColor: paper },
+  open: { flex: 1, overflow: "hidden" },
+  row: { flex: 1, flexDirection: "row", backgroundColor: colours.surface },
+  column: { flex: 1, flexDirection: "column", backgroundColor: colours.surface },
   sideBar: {
-    width: 132,
+    width: sizes.touchTarget * 3,
     flexDirection: "column",
     justifyContent: "flex-start",
-    gap: 4,
-    padding: 8,
-    borderRightColor: rule,
-    borderRightWidth: 1,
+    gap: spacing.extraSmall,
+    padding: spacing.small,
+    borderRightColor: colours.rule,
+    borderRightWidth: lines.hairline,
   },
   bottomBar: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "flex-start",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderTopColor: rule,
-    borderTopWidth: 1,
+    columnGap: spacing.extraSmall,
+    paddingHorizontal: spacing.small,
+    paddingBottom: spacing.extraSmall,
+    borderTopColor: colours.rule,
+    borderTopWidth: lines.hairline,
   },
-  sideEnd: { marginTop: "auto", gap: 8 },
-  bottomEnd: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 8 },
-  destination: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 4 },
-  focused: { backgroundColor: "#ece6d8" },
-  label: { fontSize: 15, color: "#3d3830" },
-  focusedLabel: { fontWeight: "600" },
-  line: { fontSize: 12, color: "#6b6459" },
+  sideEnd: { marginTop: "auto", gap: spacing.small },
+  bottomEnd: {
+    marginLeft: "auto",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.small,
+  },
+  destination: { ...choice, borderRadius: radii.sticker },
+  focused: chosen,
+  label: text.message,
+  focusedLabel: textState.chosen,
+  line: text.detail,
   panel: {
+    ...sheet,
     position: "absolute",
-    bottom: 8,
-    gap: 8,
-    padding: 12,
-    backgroundColor: paper,
-    borderColor: rule,
-    borderWidth: 1,
+    bottom: spacing.small,
+    gap: spacing.small,
+    padding: spacing.medium,
   },
-  panelLeft: { left: 12 },
-  panelRight: { right: 12 },
+  panelLeft: { left: spacing.medium },
+  panelRight: { right: spacing.medium },
   problems: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomColor: rule,
-    borderBottomWidth: 1,
+    gap: spacing.small,
+    paddingHorizontal: spacing.medium,
+    paddingVertical: spacing.small,
+    borderBottomColor: colours.rule,
+    borderBottomWidth: lines.hairline,
   },
-  problem: { fontSize: 12, color: "#9a3b2e" },
+  problem: { ...text.detail, ...textState.alert },
 });

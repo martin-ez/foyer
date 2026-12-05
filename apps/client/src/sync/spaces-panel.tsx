@@ -3,6 +3,8 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
+import { field, sheet, text, textState } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 import type { HouseholdSync, SyncState } from "./household-sync";
 
 const kindLabels: Record<SpaceKind, string> = {
@@ -53,7 +55,7 @@ export function SpacesPanel({
             </Text>
             {state.archivedSpaces.map((space) => (
               <View key={space.id} style={styles.row}>
-                <Text style={styles.grow}>{space.name}</Text>
+                <Text style={[styles.grow, styles.name]}>{space.name}</Text>
                 <Text style={styles.line}>{kindLabels[space.kind]}</Text>
                 <Button
                   title="Restore"
@@ -124,7 +126,7 @@ function SpaceRow({
   return (
     <View>
       <View style={styles.row}>
-        <Text style={styles.grow}>{name}</Text>
+        <Text style={[styles.grow, styles.name]}>{name}</Text>
         <Text style={styles.line}>{kindLabels[space.kind]}</Text>
         <Button title="Open" accessibilityLabel={`Open ${name}`} onPress={onOpen} />
         {space.kind === SpaceKind.INBOX ? null : (
@@ -185,31 +187,30 @@ function NewSpace({
 
 const styles = StyleSheet.create({
   panel: {
+    ...sheet,
     position: "absolute",
-    top: 8,
-    left: 12,
-    width: 320,
+    top: spacing.small,
+    left: spacing.medium,
+    width: sizes.panel,
     maxHeight: "80%",
-    gap: 8,
-    padding: 12,
-    backgroundColor: "#fffdf8",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
+    gap: spacing.small,
+    padding: spacing.medium,
   },
-  heading: { fontSize: 16, fontWeight: "600" },
-  subheading: { fontSize: 14, fontWeight: "600" },
-  archived: { gap: 4, paddingTop: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
-  problem: { fontSize: 12, color: "#9a3b2e" },
+  heading: text.heading,
+  subheading: text.heading,
+  archived: { gap: spacing.extraSmall, paddingTop: spacing.small },
+  line: text.detail,
+  problem: { ...text.detail, ...textState.alert },
   list: { flexGrow: 0 },
   row: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 2,
+    gap: spacing.small,
+    paddingVertical: spacing.extraSmall,
   },
   grow: { flex: 1 },
-  newSpace: { gap: 4 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  name: text.entry,
+  newSpace: { gap: spacing.extraSmall },
+  input: field,
 });

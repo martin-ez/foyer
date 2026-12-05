@@ -1,11 +1,14 @@
 import { a4Portrait } from "@foyer/shared";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { describe, expect, it } from "vitest";
+import { pageText } from "../src/design/tokens";
 import { PageDrawing } from "../src/page/page-drawing";
 import { TextDrawing } from "../src/text/text-drawing";
-import { hasEmoji, indentStep, layOutGroup, markerWidth } from "../src/text/text-layout";
+import { hasEmoji, layOutGroup } from "../src/text/text-layout";
 import { expectToMatchGoldenImage } from "./golden-image";
 import { textFonts } from "./text-fonts";
+
+const { indentStep, markerWidth } = pageText;
 
 const { Skia, fonts } = textFonts();
 

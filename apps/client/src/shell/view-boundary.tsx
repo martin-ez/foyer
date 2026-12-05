@@ -1,6 +1,8 @@
 import { usePathname } from "expo-router";
 import { Component, type ReactNode, useEffect, useState } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
+import { text } from "../design/styles";
+import { spacing } from "../design/tokens";
 import {
   canReloadApp,
   checkFailedFile,
@@ -126,6 +128,12 @@ function Message({ line, action }: { line: string; action?: Action }) {
 }
 
 const styles = StyleSheet.create({
-  message: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
-  line: { fontSize: 15, color: "#3d3830", textAlign: "center" },
+  message: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.medium,
+    padding: spacing.extraLarge,
+  },
+  line: { ...text.message, textAlign: "center" },
 });

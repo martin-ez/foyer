@@ -14,8 +14,9 @@ import {
 } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { type PageRest, SharpZoomView } from "../../modules/foyer-ink";
+import { onSurface, unseen } from "../design/styles";
+import { colours } from "../design/tokens";
 import { handleDevLink } from "../shell/dev-links";
-import { deskColour } from "./desk-drawing";
 import { PageDrawing, type Ruling } from "./page-drawing";
 import { PageScale } from "./page-scale";
 import {
@@ -264,18 +265,9 @@ function zoomTo(scroll: ScrollViewInstance | null, part: PagePart, animated: boo
 }
 
 const styles = StyleSheet.create({
-  desk: { flex: 1, backgroundColor: deskColour },
-  paper: { boxShadow: "0 2px 8px rgba(0, 0, 0, 0.18)" },
+  desk: { flex: 1, backgroundColor: colours.surface },
+  paper: onSurface,
   above: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
-  forChecks: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    height: 2,
-    fontSize: 1,
-    color: "transparent",
-    pointerEvents: "none",
-  },
+  forChecks: { ...unseen, position: "absolute", left: 0, right: 0, top: 0, height: 2 },
 });

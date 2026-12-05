@@ -2,6 +2,8 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { field, sheet, text } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
@@ -105,19 +107,17 @@ function spaceName(state: SyncState, spaceId: string): string {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   panel: {
+    ...sheet,
     position: "absolute",
-    top: 8,
-    left: 12,
-    width: 320,
+    top: spacing.small,
+    left: spacing.medium,
+    width: sizes.panel,
     maxWidth: "90%",
     maxHeight: "80%",
-    backgroundColor: "#fffdf8",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
   },
-  form: { gap: 8, padding: 12 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
-  list: { gap: 4 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
+  form: { gap: spacing.small, padding: spacing.medium },
+  input: field,
+  list: { gap: spacing.extraSmall },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  line: text.detail,
 });

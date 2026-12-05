@@ -2,6 +2,8 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { describeEventTime, timeOf } from "../calendar/events";
+import { sheet, text, textState } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
@@ -90,7 +92,7 @@ export function TaskList({
         task.kind === ItemKind.EVENT ? (
           <EventRow key={task.id} event={task} depth={depth} onOpen={onOpenTask} />
         ) : (
-          <View key={task.id} style={[styles.row, { paddingLeft: depth * 16 }]}>
+          <View key={task.id} style={[styles.row, { paddingLeft: depth * spacing.large }]}>
             <Checkbox
               checked={done.has(task.id)}
               label={`Done: ${task.title}`}
@@ -123,7 +125,7 @@ function EventRow({
 }) {
   const time = timeOf(event);
   return (
-    <View style={[styles.row, { paddingLeft: depth * 16 }]}>
+    <View style={[styles.row, { paddingLeft: depth * spacing.large }]}>
       <Text
         style={styles.task}
         accessibilityRole="button"
@@ -143,20 +145,18 @@ function nameOf(space: Space): string {
 
 const styles = StyleSheet.create({
   panel: {
+    ...sheet,
     position: "absolute",
-    top: 8,
-    right: 12,
-    width: 320,
+    top: spacing.small,
+    right: spacing.medium,
+    width: sizes.panel,
     maxHeight: "80%",
-    padding: 12,
-    backgroundColor: "#fffdf8",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
+    padding: spacing.medium,
   },
-  list: { gap: 4, marginBottom: 12 },
-  heading: { fontSize: 15, fontWeight: "600" },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  task: { flex: 1, fontSize: 14, paddingVertical: 4 },
-  done: { color: "#8f887a", textDecorationLine: "line-through" },
-  line: { fontSize: 12, color: "#6b6459" },
+  list: { gap: spacing.extraSmall, marginBottom: spacing.medium },
+  heading: text.heading,
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.small },
+  task: { ...text.entry, flex: 1, paddingVertical: spacing.extraSmall },
+  done: textState.done,
+  line: text.detail,
 });

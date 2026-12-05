@@ -3,6 +3,8 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { Button, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { describeEventTime, timeOf } from "../calendar/events";
+import { band, text } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { describeDay, describeTime } from "../page/calendar-date";
 
 /** A task or an event in an archived space, which can only be looked at until its space is
@@ -53,14 +55,10 @@ function whenOf(item: Item): string | null {
 }
 
 const styles = StyleSheet.create({
-  panel: {
-    backgroundColor: "#fffdf8",
-    borderBottomColor: "#d8d2c4",
-    borderBottomWidth: 1,
-  },
-  form: { gap: 8, padding: 12 },
-  title: { fontSize: 16, color: "#2b2620" },
-  description: { fontSize: 14, color: "#3d3830" },
-  line: { fontSize: 12, color: "#6b6459" },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  panel: band,
+  form: { gap: spacing.small, padding: spacing.medium },
+  title: text.entry,
+  description: text.entry,
+  line: text.detail,
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
 });

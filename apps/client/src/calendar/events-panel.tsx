@@ -12,6 +12,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { band, field, text, textState } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { archivedSpaceOf } from "../sync/household-sync";
 import { ArchivedItem } from "../tasks/archived-item";
@@ -305,20 +307,18 @@ export function EventTimeFields({
 
 const styles = StyleSheet.create({
   panel: {
-    backgroundColor: "#fffdf8",
-    borderBottomColor: "#d8d2c4",
-    borderBottomWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 4,
+    ...band,
+    paddingHorizontal: spacing.medium,
+    paddingVertical: spacing.small,
+    gap: spacing.extraSmall,
   },
-  form: { gap: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  heading: { fontSize: 14, fontWeight: "600", flexGrow: 1 },
-  event: { paddingVertical: 4 },
-  title: { fontSize: 14, color: "#3d3830" },
-  line: { fontSize: 12, color: "#6b6459" },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  form: { gap: spacing.small },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  heading: { ...text.heading, flexGrow: 1 },
+  event: { paddingVertical: spacing.extraSmall },
+  title: text.entry,
+  line: text.detail,
+  input: field,
   description: { minHeight: 60, textAlignVertical: "top" },
-  problem: { fontSize: 12, color: "#9a3b2e" },
+  problem: { ...text.detail, ...textState.alert },
 });

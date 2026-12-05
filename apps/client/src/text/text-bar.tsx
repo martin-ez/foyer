@@ -1,5 +1,6 @@
 import type { TextBlockKind } from "@foyer/shared";
 import { Button, Pressable, StyleSheet, Text, View } from "react-native";
+import { choice, chosen, joinedChoices, text, textState, useLayout } from "../design/styles";
 import { Bar } from "../shell/bars";
 import { blockKindNames } from "./page-text";
 import type { TextEditing } from "./text-editing";
@@ -27,6 +28,7 @@ export function TextBar({
   /** Called to split the group before the block the cursor is in. */
   onSplit: () => void;
 }) {
+  const { wide } = useLayout();
   if (!editing.editable) {
     return (
       <Bar>
@@ -52,8 +54,12 @@ export function TextBar({
   }
   const isList = focusedKind === "bulleted" || focusedKind === "numbered";
   return (
-    <Bar>
-      <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel="Block type">
+    <Bar oneLine>
+      <View
+        style={[styles.kinds, wide ? styles.wrapping : null]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Block type"
+      >
         {kinds.map((kind) => {
           const picked = kind === focusedKind;
           return (
@@ -91,19 +97,11 @@ export function TextBar({
 }
 
 const styles = StyleSheet.create({
-  note: { fontSize: 14, color: "#6b6459" },
-  kinds: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    flexShrink: 1,
-    maxWidth: "100%",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  kind: { paddingHorizontal: 10, paddingVertical: 6 },
-  picked: { backgroundColor: "#ece6d8" },
-  name: { fontSize: 13, color: "#3d3830" },
-  pickedName: { fontSize: 13, color: "#3d3830", fontWeight: "600" },
+  note: text.message,
+  kinds: joinedChoices,
+  wrapping: { flexWrap: "wrap", flexShrink: 1, maxWidth: "100%" },
+  kind: choice,
+  picked: chosen,
+  name: text.message,
+  pickedName: { ...text.message, ...textState.chosen },
 });

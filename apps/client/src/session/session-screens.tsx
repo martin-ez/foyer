@@ -1,12 +1,14 @@
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { field, text, textState } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 
 /** Shown while the app checks who is signed in. */
 export function CheckingSession() {
   return (
     <View style={styles.screen}>
-      <Text>Checking who's signed in…</Text>
+      <Text style={styles.message}>Checking who's signed in…</Text>
     </View>
   );
 }
@@ -97,12 +99,19 @@ export function SignedInAs({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
-  title: { fontSize: 32 },
-  problem: { color: "#9a3b2e", textAlign: "center" },
-  withoutGoogle: { flexDirection: "row", alignItems: "center", gap: 8 },
-  email: { minWidth: 220, borderWidth: 1, borderColor: "#c9c2b6", padding: 8 },
-  signedInAs: { flexDirection: "row", alignItems: "center", gap: 8 },
-  asking: { gap: 8, maxWidth: 320 },
-  line: { fontSize: 12, color: "#6b6459" },
+  screen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.large,
+    padding: spacing.extraLarge,
+  },
+  title: text.title,
+  message: text.message,
+  problem: { ...text.detail, ...textState.alert, textAlign: "center" },
+  withoutGoogle: { flexDirection: "row", alignItems: "center", gap: spacing.small },
+  email: { ...field, minWidth: 220 },
+  signedInAs: { flexDirection: "row", alignItems: "center", gap: spacing.small },
+  asking: { gap: spacing.small, maxWidth: sizes.panel },
+  line: text.detail,
 });

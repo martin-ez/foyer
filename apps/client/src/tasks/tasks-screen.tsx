@@ -4,6 +4,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
+import { field, text } from "../design/styles";
 import { openNote } from "../notebook/open-note";
 import { describePage, type OpenPage } from "../page/open-page";
 import { PageView } from "../page/page-view";
@@ -198,7 +199,7 @@ function SpacePageBar({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-  line: { fontSize: 14, color: "#6b6459" },
+  line: text.message,
   grow: { flex: 1, minWidth: 120 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  input: field,
 });

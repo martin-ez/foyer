@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { keepLastSpace, readLastSpace } from "../calendar/last-space";
+import { band, field, text, useLayout } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { describePage, type OpenPage } from "../page/open-page";
 import { PageView } from "../page/page-view";
@@ -174,9 +176,14 @@ function NotebookPicker({
   chosen: string | null;
   onChoose: (spaceId: string | null) => void;
 }) {
+  const { wide } = useLayout();
   return (
-    <Bar>
-      <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Notebook">
+    <Bar oneLine>
+      <View
+        style={[styles.choices, wide ? styles.ownRow : null]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Notebook"
+      >
         <Checkbox checked={chosen === null} label="All notes" onChange={() => onChoose(null)}>
           <Text style={styles.line}>All notes</Text>
         </Checkbox>
@@ -231,12 +238,13 @@ function NewNoteBar({
     onAdded(sync.addNote(spaceId, newNoteTitle(localToday())));
   };
 
+  const { wide } = useLayout();
   return (
-    <Bar>
+    <Bar oneLine>
       <Button title="New note" disabled={spaceId === null} onPress={add} />
       {space ? null : (
         <View
-          style={styles.choices}
+          style={[styles.choices, wide ? styles.ownRow : null]}
           accessibilityRole="radiogroup"
           accessibilityLabel="New notes go in"
         >
@@ -294,7 +302,7 @@ function NoteBar({
   };
 
   return (
-    <Bar>
+    <Bar oneLine>
       <TextInput
         style={[styles.input, styles.grow]}
         value={shownTitle}
@@ -343,8 +351,12 @@ function NoteDetails({
 }) {
   const others = state.spaces.filter(({ id }) => id !== note.spaceId);
   const here = state.spaces.find(({ id }) => id === note.spaceId);
+  const { wide } = useLayout();
   return (
-    <ScrollView style={styles.details} contentContainerStyle={styles.form}>
+    <ScrollView
+      style={[styles.details, { maxHeight: wide ? 240 : 150 }]}
+      contentContainerStyle={styles.form}
+    >
       <Text style={styles.line}>In {here ? nameOf(here) : "a space"}</Text>
       <NoteNesting note={note} state={state} sync={sync} onOpenItem={onOpenItem} />
       {others.length > 0 ? (
@@ -372,23 +384,18 @@ function nameOf(space: Space): string {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-  line: { fontSize: 12, color: "#6b6459" },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  line: text.detail,
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   choices: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
-    flexBasis: "100%",
+    gap: spacing.small,
     minWidth: 0,
   },
+  ownRow: { flexBasis: "100%" },
   grow: { flex: 1, minWidth: 120 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
-  details: {
-    maxHeight: 240,
-    backgroundColor: "#fffdf8",
-    borderBottomColor: "#d8d2c4",
-    borderBottomWidth: 1,
-  },
-  form: { gap: 8, padding: 12 },
+  input: field,
+  details: band,
+  form: { gap: spacing.small, padding: spacing.medium },
 });

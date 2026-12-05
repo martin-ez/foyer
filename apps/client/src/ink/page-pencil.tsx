@@ -8,6 +8,8 @@ import {
   type PencilViewHandle,
   type StrokeDrawn,
 } from "../../modules/foyer-ink";
+import { choice, chosen, text } from "../design/styles";
+import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import { handleDevLink } from "../shell/dev-links";
 import type { HouseholdSync } from "../sync/household-sync";
@@ -114,7 +116,7 @@ export function InkBar() {
           onPress={() => choose({ tool })}
           style={[styles.tool, choice.tool === tool && styles.chosen]}
         >
-          <Text>{label}</Text>
+          <Text style={styles.label}>{label}</Text>
         </Pressable>
       ))}
       {inkColours.map(({ name, colour }) => (
@@ -122,6 +124,7 @@ export function InkBar() {
           key={name}
           accessibilityRole="button"
           accessibilityLabel={`${name} ink`}
+          hitSlop={(sizes.touchTarget - sizes.mark.medium) / 2}
           accessibilityState={{ selected: choice.colour === colour && choice.tool !== "eraser" }}
           onPress={() => choose({ colour, tool: choice.tool === "eraser" ? "pen" : choice.tool })}
           style={[
@@ -133,7 +136,11 @@ export function InkBar() {
       ))}
       {isSimulator ? (
         <View style={styles.mouse}>
-          <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text
+            style={styles.label}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
             Draw with the mouse
           </Text>
           <Switch
@@ -152,13 +159,14 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: spacing.small,
+    paddingHorizontal: spacing.medium,
+    paddingVertical: spacing.small,
   },
-  tool: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 4 },
-  chosen: { backgroundColor: "#e9e4da" },
-  swatch: { width: 22, height: 22, borderRadius: 11 },
-  chosenSwatch: { borderWidth: 2, borderColor: "#e9e4da" },
-  mouse: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto" },
+  tool: { ...choice, borderRadius: radii.sticker },
+  label: text.message,
+  chosen,
+  swatch: { width: sizes.mark.medium, height: sizes.mark.medium, borderRadius: radii.round },
+  chosenSwatch: { borderWidth: lines.stroke, borderColor: colours.page },
+  mouse: { flexDirection: "row", alignItems: "center", gap: spacing.small, marginLeft: "auto" },
 });

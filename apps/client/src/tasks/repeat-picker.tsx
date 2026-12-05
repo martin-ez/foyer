@@ -1,5 +1,7 @@
 import { formatRepeat, type MonthlyOn, weekdays } from "@foyer/shared";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { choice, field, text, textState } from "../design/styles";
+import { colours, lines, sizes, spacing } from "../design/tokens";
 import { Checkbox } from "./checkbox";
 import {
   chooseFrequency,
@@ -153,24 +155,17 @@ function Choice({
 }
 
 const styles = StyleSheet.create({
-  picker: { gap: 6 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
-  input: {
-    width: 48,
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
+  picker: { gap: spacing.small },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  line: text.detail,
+  input: { ...field, width: 48 },
   choice: {
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    ...choice,
+    borderColor: colours.rule,
+    borderWidth: lines.hairline,
+    borderRadius: sizes.touchTarget / 2,
   },
-  chosen: { backgroundColor: "#6b6459", borderColor: "#6b6459" },
-  choiceText: { fontSize: 12, color: "#2b2620" },
-  chosenText: { color: "#fffdf8" },
+  chosen: { backgroundColor: colours.black, borderColor: colours.black },
+  choiceText: text.message,
+  chosenText: textState.reversed,
 });
