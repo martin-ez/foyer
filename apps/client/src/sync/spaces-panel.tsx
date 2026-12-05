@@ -1,12 +1,14 @@
-import { limitSpaceName } from "@foyer/shared";
+import { limitSpaceName, type SpaceColour } from "@foyer/shared";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
 import { Button } from "../design/buttons";
 import { field, sheet, text, textState } from "../design/styles";
-import { sizes, spacing } from "../design/tokens";
+import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { Chip } from "../people/chip";
+import { colourChoices, spaceTabColour } from "../spaces/space-colours";
+import { SpaceName } from "../spaces/space-tab";
 import type { HouseholdSync, SyncState } from "./household-sync";
 
 const kindLabels: Record<SpaceKind, string> = {
@@ -16,9 +18,9 @@ const kindLabels: Record<SpaceKind, string> = {
   [SpaceKind.SHARED]: "Shared",
 };
 
-/** The spaces the signed-in member `memberId` sees, with where each one's Google calendar stands,
- *  and ways to open their first page, to create, rename and archive them, and to restore the
- *  archived ones. */
+/** The spaces the signed-in member `memberId` sees, each beside its colour's tab, with where each
+ *  one's Google calendar stands, and ways to open their first page, to create, rename, change the
+ *  colour of and archive them, and to restore the archived ones. */
 export function SpacesPanel({
   state,
   sync,
@@ -42,6 +44,7 @@ export function SpacesPanel({
             reminder={shareReminder(space, memberId)}
             problemWith={(name) => sync.nameProblem(name, space.id)}
             onRename={(name) => sync.renameSpace(space.id, name)}
+            onColour={(colour) => sync.setSpaceColour(space.id, colour)}
             onArchive={() => sync.archiveSpace(space.id)}
             onOpen={() => onOpen(space.id)}
           />
@@ -57,7 +60,9 @@ export function SpacesPanel({
             </Text>
             {state.archivedSpaces.map((space) => (
               <View key={space.id} style={styles.row}>
-                <Text style={[styles.grow, styles.name]}>{space.name}</Text>
+                <View style={styles.grow}>
+                  <SpaceName space={space} style={styles.name} />
+                </View>
                 <Text style={styles.line}>{kindLabels[space.kind]}</Text>
                 <Button
                   title="Restore"
@@ -92,6 +97,7 @@ function SpaceRow({
   reminder,
   problemWith,
   onRename,
+  onColour,
   onArchive,
   onOpen,
 }: {
@@ -100,10 +106,12 @@ function SpaceRow({
   reminder: string | null;
   problemWith: (name: string) => string | null;
   onRename: (name: string) => void;
+  onColour: (colour: SpaceColour) => void;
   onArchive: () => void;
   onOpen: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [choosingColour, setChoosingColour] = useState(false);
   const problem = draft === null ? null : problemWith(draft);
   const save = () => {
     if (draft === null || problem) return;
@@ -134,7 +142,9 @@ function SpaceRow({
   return (
     <View>
       <View style={styles.row}>
-        <Text style={[styles.grow, styles.name]}>{name}</Text>
+        <View style={styles.grow}>
+          <SpaceName space={space} style={styles.name} />
+        </View>
         <Text style={styles.line}>{kindLabels[space.kind]}</Text>
         <Button title="Open" accessibilityLabel={`Open ${name}`} onPress={onOpen} />
         {space.kind === SpaceKind.INBOX ? null : (
@@ -145,6 +155,11 @@ function SpaceRow({
               onPress={() => setDraft(space.name)}
             />
             <Button
+              title="Colour"
+              accessibilityLabel={`Change ${space.name}'s colour`}
+              onPress={() => setChoosingColour(!choosingColour)}
+            />
+            <Button
               title="Archive"
               accessibilityLabel={`Archive ${space.name}`}
               onPress={onArchive}
@@ -152,8 +167,54 @@ function SpaceRow({
           </>
         )}
       </View>
+      {choosingColour ? (
+        <ColourChoices
+          spaceName={space.name}
+          chosen={space.colour}
+          onChoose={(colour) => {
+            if (colour !== space.colour) onColour(colour);
+            setChoosingColour(false);
+          }}
+        />
+      ) : null}
       {calendar ? <Text style={styles.line}>{calendar}</Text> : null}
       {reminder ? <Text style={styles.line}>{reminder}</Text> : null}
+    </View>
+  );
+}
+
+/** The colours a space can take, each a swatch named for screen readers, the space's own marked
+ *  as chosen. */
+function ColourChoices({
+  spaceName,
+  chosen,
+  onChoose,
+}: {
+  spaceName: string;
+  chosen: string;
+  onChoose: (colour: SpaceColour) => void;
+}) {
+  return (
+    <View
+      style={styles.swatches}
+      accessibilityRole="radiogroup"
+      aria-label={`${spaceName}'s colour`}
+    >
+      {colourChoices.map(({ colour, name }) => (
+        <Pressable
+          key={colour}
+          accessibilityRole="radio"
+          accessibilityLabel={name}
+          accessibilityState={{ checked: colour === chosen }}
+          hitSlop={(sizes.touchTarget - sizes.mark.medium) / 2}
+          onPress={() => onChoose(colour)}
+          style={[
+            styles.swatch,
+            { backgroundColor: spaceTabColour(colour) },
+            colour === chosen && styles.chosenSwatch,
+          ]}
+        />
+      ))}
     </View>
   );
 }
@@ -221,5 +282,14 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   name: text.entry,
   newSpace: { gap: spacing.extraSmall },
+  swatches: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.large,
+    paddingVertical: spacing.small,
+    paddingHorizontal: spacing.small,
+  },
+  swatch: { width: sizes.mark.medium, height: sizes.mark.medium, borderRadius: radii.sticker },
+  chosenSwatch: { borderWidth: lines.stroke, borderColor: colours.black },
   input: field,
 });

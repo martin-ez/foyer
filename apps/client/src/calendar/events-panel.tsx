@@ -15,6 +15,7 @@ import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
+import { SpaceName } from "../spaces/space-tab";
 import { archivedSpaceOf } from "../sync/household-sync";
 import { ArchivedItem } from "../tasks/archived-item";
 import { Checkbox } from "../tasks/checkbox";
@@ -59,8 +60,7 @@ export function EventsPanel({
   const upcoming = upcomingEvents(
     [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId)),
   );
-  const spaceName = (spaceId: string) =>
-    state.spaces.find(({ id }) => id === spaceId)?.name ?? "a space";
+  const spaceOf = (spaceId: string) => state.spaces.find(({ id }) => id === spaceId);
   return (
     <View style={[styles.panel, { maxHeight: height * 0.3 }]}>
       <View style={styles.row}>
@@ -80,6 +80,8 @@ export function EventsPanel({
           const time = timeOf(event);
           const from = event.createdBy === "" ? ", added in Google Calendar" : "";
           const repeating = repeats(event) ? ", repeats" : "";
+          const space = spaceOf(event.spaceId);
+          if (!space) return null;
           return (
             <Pressable
               key={event.id}
@@ -89,11 +91,11 @@ export function EventsPanel({
               style={styles.event}
             >
               <Text style={styles.title}>{event.title}</Text>
-              <Text style={styles.line}>
-                {time ? describeEventTime(time) : ""} · {spaceName(event.spaceId)}
+              <SpaceName space={space}>
+                {time ? ` · ${describeEventTime(time)}` : ""}
                 {from}
                 {repeating}
-              </Text>
+              </SpaceName>
             </Pressable>
           );
         })}

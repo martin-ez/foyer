@@ -1,4 +1,4 @@
-import type { TextBlockKind } from "@foyer/shared";
+import type { SpaceColour, TextBlockKind } from "@foyer/shared";
 import type { TextStyle } from "react-native";
 
 /** The colours Foyer is drawn in: its paper, what it prints, and what people write. */
@@ -42,6 +42,23 @@ export const memberColours = [
   "#AD8410",
   "#D6677A",
 ] as const;
+
+/** The colours spaces take, by the names they're stored under: muted, like notebook covers, apart
+ *  from each other and from the members' colours. A space's colour is a small tab beside its name,
+ *  where members are round. */
+export const spaceColours: Readonly<Record<SpaceColour, string>> = {
+  terracotta: "#C46A3F",
+  sage: "#6F9461",
+  berry: "#A8434A",
+  slate: "#5B6E88",
+  ochre: "#C9A25E",
+  plum: "#7A4769",
+  teal: "#2F7A78",
+  moss: "#696A2A",
+};
+
+/** The tab of the Inbox, which has no colour, and of a space whose colour the app doesn't know. */
+export const neutralSpaceColour = "#A39B8E";
 
 /** The families Foyer's text is set in: IBM Plex Sans Condensed for what Foyer prints, such as
  *  dates, labels and headings, and IBM Plex Sans for what people type. */
@@ -106,6 +123,8 @@ export const sizes = {
     waiting: { width: 28, initial: 13 },
     chip: { width: 22, initial: 10 },
   },
+  /** A space's tab beside its name: its width and height, and the space between it and the name. */
+  spaceTab: { width: 7, height: 10, gap: 6 },
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 52, wide: 60 },
   /** How long the strokes of a button's picture are, on a round button and the capture button. */
@@ -164,12 +183,14 @@ export const spacing = {
   extraLarge: 24,
 } as const;
 
-/** How round corners are, in points: a page's; those of stickers, sheets and controls; and round,
- *  for pills, swatches and markers. */
+/** How round corners are, in points: a page's; those of stickers, sheets and controls; round, for
+ *  pills, swatches and markers; and a space's tab's, rounder at its edge than at its spine. */
 export const radii = {
   page: 2,
   sticker: 3,
   round: 999,
+  tabSpine: 1.5,
+  tabEdge: 2.5,
 } as const;
 
 /** How wide lines are, in points: hairline borders, and the strokes of the rules printed on pages,
