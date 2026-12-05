@@ -12,8 +12,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { field, printed, typed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { band, field, text } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { archivedSpaceOf } from "../sync/household-sync";
 import { ArchivedItem } from "../tasks/archived-item";
@@ -307,26 +307,18 @@ export function EventTimeFields({
 
 const styles = StyleSheet.create({
   panel: {
-    backgroundColor: colours.sticker,
-    borderBottomColor: colours.rule,
-    borderBottomWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 4,
+    ...band,
+    paddingHorizontal: spacing.large,
+    paddingVertical: spacing.medium,
+    gap: spacing.smaller,
   },
-  form: { gap: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  heading: { ...printed.semiBold, fontSize: 14, color: colours.strong, flexGrow: 1 },
-  event: { paddingVertical: 4 },
-  title: { ...typed.regular, fontSize: 15, color: colours.dark },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
-  input: {
-    ...field,
-    borderColor: colours.rule,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
+  form: { gap: spacing.medium },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
+  heading: { ...text.subheading, flexGrow: 1 },
+  event: { paddingVertical: spacing.smaller },
+  title: text.itemTitle,
+  line: text.line,
+  input: field,
   description: { minHeight: 60, textAlignVertical: "top" },
-  problem: { ...printed.regular, fontSize: 12, color: colours.refused },
+  problem: text.problem,
 });

@@ -6,8 +6,8 @@ import { BackendStatus } from "../backend/backend-status";
 import { GoogleCalendarEntry } from "../calendar/google-calendar-views";
 import { CapturePanel } from "../capture/capture-panel";
 import { ShortcutsPanel } from "../capture/shortcuts-panel";
-import { printed, stuck, useLayout } from "../design/styles";
-import { colours, sizes } from "../design/tokens";
+import { choice, chosen, printed, sheet, text, useLayout } from "../design/styles";
+import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { SignedInAs } from "../session/session-screens";
 import type { SyncStatus } from "../sync/household-sync";
 import { useFirstScreen } from "./first-screen";
@@ -158,56 +158,54 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row", backgroundColor: colours.surface },
   column: { flex: 1, flexDirection: "column", backgroundColor: colours.surface },
   sideBar: {
-    width: 132,
+    width: sizes.sideBar,
     flexDirection: "column",
     justifyContent: "flex-start",
-    gap: 4,
-    padding: 8,
+    gap: spacing.smaller,
+    padding: spacing.medium,
     borderRightColor: colours.rule,
-    borderRightWidth: 1,
+    borderRightWidth: lines.border,
   },
   bottomBar: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "flex-start",
     alignItems: "center",
-    columnGap: 4,
-    paddingHorizontal: 8,
-    paddingBottom: 4,
+    columnGap: spacing.smaller,
+    paddingHorizontal: spacing.medium,
+    paddingBottom: spacing.smaller,
     borderTopColor: colours.rule,
-    borderTopWidth: 1,
+    borderTopWidth: lines.border,
   },
-  sideEnd: { marginTop: "auto", gap: 8 },
-  bottomEnd: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 8 },
-  destination: {
-    minHeight: sizes.touchTarget,
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    borderRadius: 3,
+  sideEnd: { marginTop: "auto", gap: spacing.medium },
+  bottomEnd: {
+    marginLeft: "auto",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.medium,
   },
-  focused: { backgroundColor: colours.rule },
-  label: { ...printed.regular, fontSize: 16, color: colours.strong },
+  destination: { ...choice, borderRadius: radii.corner },
+  focused: chosen,
+  label: text.body,
   focusedLabel: printed.semiBold,
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
+  line: text.line,
   panel: {
+    ...sheet,
     position: "absolute",
-    bottom: 8,
-    gap: 8,
-    padding: 12,
-    borderRadius: 3,
-    backgroundColor: colours.sticker,
-    ...stuck,
+    bottom: spacing.medium,
+    gap: spacing.medium,
+    padding: spacing.large,
   },
-  panelLeft: { left: 12 },
-  panelRight: { right: 12 },
+  panelLeft: { left: spacing.large },
+  panelRight: { right: spacing.large },
   problems: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    gap: spacing.medium,
+    paddingHorizontal: spacing.large,
+    paddingVertical: spacing.medium,
     borderBottomColor: colours.rule,
-    borderBottomWidth: 1,
+    borderBottomWidth: lines.border,
   },
-  problem: { ...printed.regular, fontSize: 13, color: colours.refused },
+  problem: text.problem,
 });

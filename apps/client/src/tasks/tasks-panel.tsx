@@ -2,8 +2,8 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { describeEventTime, timeOf } from "../calendar/events";
-import { printed, stuck, typed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { sheet, text } from "../design/styles";
+import { colours, sizes, spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
@@ -92,7 +92,7 @@ export function TaskList({
         task.kind === ItemKind.EVENT ? (
           <EventRow key={task.id} event={task} depth={depth} onOpen={onOpenTask} />
         ) : (
-          <View key={task.id} style={[styles.row, { paddingLeft: depth * 16 }]}>
+          <View key={task.id} style={[styles.row, { paddingLeft: depth * spacing.larger }]}>
             <Checkbox
               checked={done.has(task.id)}
               label={`Done: ${task.title}`}
@@ -125,7 +125,7 @@ function EventRow({
 }) {
   const time = timeOf(event);
   return (
-    <View style={[styles.row, { paddingLeft: depth * 16 }]}>
+    <View style={[styles.row, { paddingLeft: depth * spacing.larger }]}>
       <Text
         style={styles.task}
         accessibilityRole="button"
@@ -145,20 +145,18 @@ function nameOf(space: Space): string {
 
 const styles = StyleSheet.create({
   panel: {
+    ...sheet,
     position: "absolute",
-    top: 8,
-    right: 12,
-    width: 320,
+    top: spacing.medium,
+    right: spacing.large,
+    width: sizes.panel,
     maxHeight: "80%",
-    padding: 12,
-    backgroundColor: colours.sticker,
-    borderRadius: 3,
-    ...stuck,
+    padding: spacing.large,
   },
-  list: { gap: 4, marginBottom: 12 },
-  heading: { ...printed.semiBold, fontSize: 15, color: colours.strong },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  task: { ...typed.regular, flex: 1, fontSize: 15, color: colours.dark, paddingVertical: 4 },
+  list: { gap: spacing.smaller, marginBottom: spacing.large },
+  heading: text.heading,
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
+  task: { ...text.itemTitle, flex: 1, paddingVertical: spacing.smaller },
   done: { color: colours.faint, textDecorationLine: "line-through" },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
+  line: text.line,
 });

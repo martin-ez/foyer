@@ -1,13 +1,14 @@
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
+import { sizes, spacing } from "../design/tokens";
 import type { OnPage } from "../sync/live-lane";
 import type { Point } from "./sheet-camera";
 
 /** The width and height of a marker, in points of the page. */
-export const markerSize = 24;
+export const markerSize = sizes.marker;
 
 /** The space between the page's top-left corner and the first marker waiting at its edge, and
  *  between markers there, in points of the page. */
-export const edgeSpacing = 8;
+export const edgeSpacing = spacing.medium;
 
 /** Someone else on the page, as a marker: their first-name initial, in their colour, with its
  *  pointed corner at `at`, in points from the page's top-left corner. */

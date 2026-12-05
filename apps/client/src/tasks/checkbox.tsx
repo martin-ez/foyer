@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { printed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { text } from "../design/styles";
+import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 
 /** A box to tick, with the label screen readers announce, and what people read beside it. */
 export function Checkbox({
@@ -40,17 +40,17 @@ export function CheckMark({ checked }: { checked: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
   box: {
-    width: 16,
-    height: 16,
+    width: sizes.checkbox,
+    height: sizes.checkbox,
     alignItems: "center",
     justifyContent: "center",
     borderColor: colours.faint,
-    borderWidth: 1.5,
-    borderRadius: 3,
+    borderWidth: lines.rule,
+    borderRadius: radii.corner,
     overflow: "hidden",
   },
   ticked: { backgroundColor: colours.faint, borderColor: colours.faint },
-  tick: { ...printed.semiBold, color: colours.sticker, fontSize: 11, lineHeight: 13 },
+  tick: text.tick,
 });

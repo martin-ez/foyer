@@ -1,8 +1,8 @@
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { useState } from "react";
 import { Button, StyleSheet, Text, TextInput, View } from "react-native";
-import { field, printed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { field, text } from "../design/styles";
+import { colours, sizes, spacing } from "../design/tokens";
 
 /** Shown while the app checks who is signed in. */
 export function CheckingSession() {
@@ -99,13 +99,19 @@ export function SignedInAs({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
-  title: { ...printed.medium, fontSize: 36, color: colours.strong },
-  message: { ...printed.regular, fontSize: 15, color: colours.label },
-  problem: { ...printed.regular, fontSize: 14, color: colours.refused, textAlign: "center" },
-  withoutGoogle: { flexDirection: "row", alignItems: "center", gap: 8 },
-  email: { ...field, minWidth: 220, borderWidth: 1, borderColor: colours.rule, padding: 8 },
-  signedInAs: { flexDirection: "row", alignItems: "center", gap: 8 },
-  asking: { gap: 8, maxWidth: 320 },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
+  screen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.larger,
+    padding: spacing.largest,
+  },
+  title: text.title,
+  message: { ...text.body, color: colours.label },
+  problem: { ...text.problem, textAlign: "center" },
+  withoutGoogle: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
+  email: { ...field, minWidth: 220 },
+  signedInAs: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
+  asking: { gap: spacing.medium, maxWidth: sizes.panel },
+  line: text.line,
 });

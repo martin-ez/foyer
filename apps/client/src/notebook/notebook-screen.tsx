@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { keepLastSpace, readLastSpace } from "../calendar/last-space";
-import { field, printed, useLayout } from "../design/styles";
-import { colours } from "../design/tokens";
+import { band, field, text, useLayout } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { describePage, type OpenPage } from "../page/open-page";
 import { PageView } from "../page/page-view";
@@ -378,28 +378,18 @@ function nameOf(space: Space): string {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  line: text.line,
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
   choices: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
+    gap: spacing.medium,
     flexBasis: "100%",
     minWidth: 0,
   },
   grow: { flex: 1, minWidth: 120 },
-  input: {
-    ...field,
-    borderColor: colours.rule,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  details: {
-    backgroundColor: colours.sticker,
-    borderBottomColor: colours.rule,
-    borderBottomWidth: 1,
-  },
-  form: { gap: 8, padding: 12 },
+  input: field,
+  details: band,
+  form: { gap: spacing.medium, padding: spacing.large },
 });

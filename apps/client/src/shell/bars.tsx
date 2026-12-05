@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { titleStyle, useLayout } from "../design/styles";
-import { colours } from "../design/tokens";
+import { colours, lines, spacing } from "../design/tokens";
 
 /** A row of controls across the top of a view, wrapping onto more lines when it's narrow, inside
  *  the view's side margins. With `oneLine`, it keeps them on one line on a phone, which scrolls
@@ -51,18 +51,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 8,
+    gap: spacing.medium,
+    paddingVertical: spacing.medium,
     backgroundColor: colours.surface,
     borderBottomColor: colours.rule,
-    borderBottomWidth: 1,
+    borderBottomWidth: lines.border,
   },
   line: {
     flexGrow: 0,
     flexShrink: 0,
     backgroundColor: colours.surface,
     borderBottomColor: colours.rule,
-    borderBottomWidth: 1,
+    borderBottomWidth: lines.border,
   },
   oneLine: { flexWrap: "nowrap", borderBottomWidth: 0 },
   title: { flexGrow: 1 },

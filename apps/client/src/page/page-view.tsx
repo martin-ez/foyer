@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { timeOf } from "../calendar/events";
+import { spacing } from "../design/tokens";
 import { InkDrawing } from "../ink/ink-drawing";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { InkBar, PagePencil } from "../ink/page-pencil";
@@ -266,5 +267,10 @@ const drawnPicturesLinger = 1000;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  notOnDevice: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  notOnDevice: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.largest,
+  },
 });

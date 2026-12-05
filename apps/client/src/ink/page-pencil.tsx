@@ -8,8 +8,8 @@ import {
   type PencilViewHandle,
   type StrokeDrawn,
 } from "../../modules/foyer-ink";
-import { printed } from "../design/styles";
-import { colours, sizes } from "../design/tokens";
+import { choice, chosen, text } from "../design/styles";
+import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import { handleDevLink } from "../shell/dev-links";
 import type { HouseholdSync } from "../sync/household-sync";
@@ -124,7 +124,7 @@ export function InkBar() {
           key={name}
           accessibilityRole="button"
           accessibilityLabel={`${name} ink`}
-          hitSlop={(sizes.touchTarget - swatchSize) / 2}
+          hitSlop={(sizes.touchTarget - sizes.swatch) / 2}
           accessibilityState={{ selected: choice.colour === colour && choice.tool !== "eraser" }}
           onPress={() => choose({ colour, tool: choice.tool === "eraser" ? "pen" : choice.tool })}
           style={[
@@ -154,26 +154,19 @@ export function InkBar() {
   );
 }
 
-const swatchSize = 22;
-
 const styles = StyleSheet.create({
   fill: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, pointerEvents: "box-none" },
   bar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: spacing.medium,
+    paddingHorizontal: spacing.large,
+    paddingVertical: spacing.small,
   },
-  tool: {
-    minHeight: sizes.touchTarget,
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    borderRadius: 3,
-  },
-  label: { ...printed.regular, fontSize: 15, color: colours.strong },
-  chosen: { backgroundColor: colours.rule },
-  swatch: { width: swatchSize, height: swatchSize, borderRadius: swatchSize / 2 },
-  chosenSwatch: { borderWidth: 2, borderColor: colours.page },
-  mouse: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto" },
+  tool: { ...choice, borderRadius: radii.corner },
+  label: text.body,
+  chosen,
+  swatch: { width: sizes.swatch, height: sizes.swatch, borderRadius: sizes.swatch / 2 },
+  chosenSwatch: { borderWidth: lines.chosen, borderColor: colours.page },
+  mouse: { flexDirection: "row", alignItems: "center", gap: spacing.small, marginLeft: "auto" },
 });

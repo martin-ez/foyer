@@ -3,8 +3,8 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
-import { field, printed, stuck, typed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { field, sheet, text } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 import type { HouseholdSync, SyncState } from "./household-sync";
 
 const kindLabels: Record<SpaceKind, string> = {
@@ -187,38 +187,30 @@ function NewSpace({
 
 const styles = StyleSheet.create({
   panel: {
+    ...sheet,
     position: "absolute",
-    top: 8,
-    left: 12,
-    width: 320,
+    top: spacing.medium,
+    left: spacing.large,
+    width: sizes.panel,
     maxHeight: "80%",
-    gap: 8,
-    padding: 12,
-    borderRadius: 3,
-    backgroundColor: colours.sticker,
-    ...stuck,
+    gap: spacing.medium,
+    padding: spacing.large,
   },
-  heading: { ...printed.semiBold, fontSize: 16, color: colours.strong },
-  subheading: { ...printed.semiBold, fontSize: 14, color: colours.strong },
-  archived: { gap: 4, paddingTop: 8 },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
-  problem: { ...printed.regular, fontSize: 12, color: colours.refused },
+  heading: text.heading,
+  subheading: text.subheading,
+  archived: { gap: spacing.smaller, paddingTop: spacing.medium },
+  line: text.line,
+  problem: text.problem,
   list: { flexGrow: 0 },
   row: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 2,
+    gap: spacing.medium,
+    paddingVertical: spacing.tiny,
   },
   grow: { flex: 1 },
-  name: { ...typed.regular, fontSize: 15, color: colours.dark },
-  newSpace: { gap: 4 },
-  input: {
-    ...field,
-    borderColor: colours.rule,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
+  name: text.itemTitle,
+  newSpace: { gap: spacing.smaller },
+  input: field,
 });

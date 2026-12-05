@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { todayEvents } from "../calendar/events";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
-import { printed, typed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { text } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 import { recentNotes } from "../notebook/notes";
 import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
@@ -87,9 +87,9 @@ export function OverviewScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  lists: { padding: 12, maxWidth: 560 },
-  notes: { gap: 4, marginBottom: 12 },
-  heading: { ...printed.semiBold, fontSize: 15, color: colours.strong },
-  note: { ...typed.regular, fontSize: 15, color: colours.dark, paddingVertical: 4 },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
+  lists: { padding: spacing.large, maxWidth: sizes.column },
+  notes: { gap: spacing.smaller, marginBottom: spacing.large },
+  heading: text.heading,
+  note: { ...text.itemTitle, paddingVertical: spacing.smaller },
+  line: text.line,
 });

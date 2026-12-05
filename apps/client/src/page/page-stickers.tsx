@@ -3,8 +3,8 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { printed, stuck, typed } from "../design/styles";
-import { boxShadow, colours, depth } from "../design/tokens";
+import { stuck, text } from "../design/styles";
+import { boxShadow, colours, depth, lines, radii, sizes, spacing } from "../design/tokens";
 import { CheckMark } from "../tasks/checkbox";
 import { describeSticker } from "./describe-sticker";
 import type { Point } from "./sheet-camera";
@@ -188,7 +188,7 @@ function StickerView({
           title={item.title}
           done={done}
           fixed={fixed}
-          at={{ x: at.x, y: at.y + (size.height - checkboxSize) / 2 }}
+          at={{ x: at.x, y: at.y + (size.height - sizes.stickerCheckbox) / 2 }}
           lifted={dragged !== null}
           onTick={onTick}
         />
@@ -196,8 +196,6 @@ function StickerView({
     </>
   );
 }
-
-const checkboxSize = 32;
 
 function StickerCheckbox({
   title,
@@ -238,51 +236,51 @@ const styles = StyleSheet.create({
     position: "absolute",
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 10,
-    paddingRight: 10,
-    borderRadius: 3,
+    paddingLeft: spacing.medium,
+    paddingRight: spacing.medium,
+    borderRadius: radii.corner,
     pointerEvents: "auto",
   },
-  roomForCheckbox: { paddingLeft: checkboxSize },
-  event: { backgroundColor: "#dcebf7", ...stuck },
-  task: { backgroundColor: "#fff6c9", ...stuck },
+  roomForCheckbox: { paddingLeft: sizes.stickerCheckbox },
+  event: { backgroundColor: colours.eventSticker, ...stuck },
+  task: { backgroundColor: colours.taskSticker, ...stuck },
   note: { backgroundColor: colours.sticker, ...stuck },
-  hidden: { backgroundColor: "#d9d6cf" },
+  hidden: { backgroundColor: colours.hiddenSticker },
   frame: {
     position: "absolute",
     left: 0,
     top: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 3,
-    borderWidth: 1,
+    borderRadius: radii.corner,
+    borderWidth: lines.border,
     overflow: "hidden",
     pointerEvents: "none",
   },
-  eventFrame: { borderColor: "#8fb3d1" },
-  taskFrame: { borderColor: "#d9c77a" },
-  noteFrame: { borderColor: "#b8b0a0" },
-  hiddenFrame: { borderColor: "#bdb8ad" },
-  outline: { borderColor: colours.faint, borderWidth: 1, borderStyle: "dashed" },
+  eventFrame: { borderColor: colours.eventEdge },
+  taskFrame: { borderColor: colours.taskEdge },
+  noteFrame: { borderColor: colours.noteEdge },
+  hiddenFrame: { borderColor: colours.hiddenEdge },
+  outline: { borderColor: colours.faint, borderWidth: lines.border, borderStyle: "dashed" },
   lifted: { zIndex: 1, boxShadow: boxShadow(depth.lifted) },
   aboveLifted: { zIndex: 2 },
   reach: {
     position: "absolute",
-    width: 4,
-    borderRadius: 2,
-    backgroundColor: "#4f86b8",
+    width: sizes.reach,
+    borderRadius: sizes.reach / 2,
+    backgroundColor: colours.reach,
     pointerEvents: "none",
   },
   checkbox: {
     position: "absolute",
-    width: checkboxSize,
-    height: checkboxSize,
+    width: sizes.stickerCheckbox,
+    height: sizes.stickerCheckbox,
     alignItems: "center",
     justifyContent: "center",
     pointerEvents: "auto",
   },
   words: { flex: 1 },
-  title: { ...typed.regular, fontSize: 13, color: colours.dark },
-  next: { ...printed.light, fontSize: 11, color: colours.label },
+  title: text.stickerTitle,
+  next: text.stickerLine,
   done: { color: colours.faint, textDecorationLine: "line-through" },
 });

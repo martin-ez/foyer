@@ -12,8 +12,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { field, printed, typed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { band, field, text } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { describeDay, describeTime } from "../page/calendar-date";
 import type { HouseholdSync, SpotOnDay, SyncState } from "../sync/household-sync";
 import { Checkbox } from "../tasks/checkbox";
@@ -193,25 +193,13 @@ function nameOf(space: Space): string {
 }
 
 const styles = StyleSheet.create({
-  panel: {
-    backgroundColor: colours.sticker,
-    borderBottomColor: colours.rule,
-    borderBottomWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  form: { gap: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  heading: { ...printed.semiBold, fontSize: 14, color: colours.strong },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
-  title: { ...typed.regular, fontSize: 15, color: colours.dark },
-  task: { paddingVertical: 4 },
-  input: {
-    ...field,
-    borderColor: colours.rule,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  problem: { ...printed.regular, fontSize: 12, color: colours.refused },
+  panel: { ...band, paddingHorizontal: spacing.large, paddingVertical: spacing.medium },
+  form: { gap: spacing.medium },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
+  heading: text.subheading,
+  line: text.line,
+  title: text.itemTitle,
+  task: { paddingVertical: spacing.smaller },
+  input: field,
+  problem: text.problem,
 });

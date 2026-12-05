@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, Text } from "react-native";
+import { text } from "../design/styles";
+import { colours, lines } from "../design/tokens";
 import { pointInterval } from "../sync/live-lane";
 import { type Marker, markerSize } from "./presence";
 
@@ -48,11 +50,11 @@ const styles = StyleSheet.create({
     height: markerSize,
     borderRadius: markerSize / 2,
     borderTopLeftRadius: 0,
-    borderWidth: 1.5,
-    borderColor: "#ffffff",
+    borderWidth: lines.rule,
+    borderColor: colours.onMarker,
     alignItems: "center",
     justifyContent: "center",
     pointerEvents: "none",
   },
-  initial: { color: "#ffffff", fontSize: 13, fontWeight: "700" },
+  initial: text.initial,
 });

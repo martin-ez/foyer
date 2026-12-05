@@ -11,8 +11,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { field, printed, useLayout } from "../design/styles";
-import { colours } from "../design/tokens";
+import { band, field, text, useLayout } from "../design/styles";
+import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { ArchivedItem } from "./archived-item";
@@ -201,22 +201,12 @@ export function TaskEditor({
 }
 
 const styles = StyleSheet.create({
-  panel: {
-    backgroundColor: colours.sticker,
-    borderBottomColor: colours.rule,
-    borderBottomWidth: 1,
-  },
-  form: { gap: 8, padding: 12 },
-  input: {
-    ...field,
-    borderColor: colours.rule,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
+  panel: band,
+  form: { gap: spacing.medium, padding: spacing.large },
+  input: field,
   description: { minHeight: 80, textAlignVertical: "top" },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { ...printed.regular, fontSize: 12, color: colours.label },
-  history: { gap: 4 },
-  problem: { ...printed.regular, fontSize: 12, color: colours.refused },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.medium },
+  line: text.line,
+  history: { gap: spacing.smaller },
+  problem: text.problem,
 });

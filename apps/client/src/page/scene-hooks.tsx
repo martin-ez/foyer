@@ -2,6 +2,7 @@ import { readStrokeFixture, redrawnAt } from "@foyer/shared";
 import { strokeFixtures } from "@foyer/shared/stroke-fixtures";
 import { useEffect, useMemo, useRef } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
+import { unseen } from "../design/styles";
 import { handleDevLink } from "../shell/dev-links";
 import { useHousehold } from "../shell/household";
 import { setTestHooks } from "../shell/test-hooks";
@@ -55,14 +56,5 @@ export function SceneHooks({ page }: { page: OpenPage }) {
 }
 
 const styles = StyleSheet.create({
-  scene: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 2,
-    fontSize: 1,
-    color: "transparent",
-    pointerEvents: "none",
-  },
+  scene: { ...unseen, position: "absolute", left: 0, right: 0, bottom: 0, height: 2 },
 });

@@ -2,8 +2,8 @@ import { calendarLayout, dayAt, dropOnDayPage, keepInDay } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
 import { Button, Pressable, StyleSheet, Text, View } from "react-native";
-import { printed, stuck } from "../design/styles";
-import { colours, sizes } from "../design/tokens";
+import { choice, chosen, joinedChoices, printed, sheet, text } from "../design/styles";
+import { colours, sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
 import { describePage, pageIdOf, sizeOf } from "../page/open-page";
@@ -165,16 +165,10 @@ function SpanPicker({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  picker: {
-    flexDirection: "row",
-    borderColor: colours.rule,
-    borderWidth: 1,
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  choice: { minHeight: sizes.touchTarget, justifyContent: "center", paddingHorizontal: 14 },
-  picked: { backgroundColor: colours.rule },
-  choiceName: { ...printed.regular, fontSize: 16, color: colours.strong },
+  picker: joinedChoices,
+  choice,
+  picked: chosen,
+  choiceName: text.body,
   pickedName: printed.semiBold,
   cover: {
     position: "absolute",
@@ -187,14 +181,12 @@ const styles = StyleSheet.create({
     backgroundColor: colours.dimmed,
   },
   dialog: {
-    maxWidth: 420,
-    margin: 16,
-    padding: 16,
-    gap: 12,
-    borderRadius: 3,
-    backgroundColor: colours.sticker,
-    ...stuck,
+    ...sheet,
+    maxWidth: sizes.dialog,
+    margin: spacing.larger,
+    padding: spacing.larger,
+    gap: spacing.large,
   },
-  question: { ...printed.regular, fontSize: 15, color: colours.strong },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  question: text.body,
+  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.medium },
 });

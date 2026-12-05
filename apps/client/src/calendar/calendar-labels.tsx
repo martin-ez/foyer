@@ -1,8 +1,8 @@
 import type { Box, CalendarLayout } from "@foyer/shared";
 import { minutesOf } from "@foyer/shared";
 import { StyleSheet, Text, View } from "react-native";
-import { printed } from "../design/styles";
-import { colours } from "../design/tokens";
+import { printed, text } from "../design/styles";
+import { colours, sizes, spacing } from "../design/tokens";
 import { describeDay, describeTime, weekdayOf } from "../page/calendar-date";
 import { useStickerDrag } from "../page/sticker-drag";
 
@@ -99,25 +99,27 @@ function at(box: Box) {
 
 const styles = StyleSheet.create({
   label: { position: "absolute" },
-  weekday: { justifyContent: "center", paddingHorizontal: 10, pointerEvents: "none" },
-  day: { paddingHorizontal: 10, paddingTop: 6, alignItems: "flex-start", pointerEvents: "auto" },
-  weekdayName: {
-    ...printed.semiBold,
-    fontSize: 15,
-    letterSpacing: 1.8,
-    textTransform: "uppercase",
-    color: colours.label,
+  weekday: { justifyContent: "center", paddingHorizontal: spacing.medium, pointerEvents: "none" },
+  day: {
+    paddingHorizontal: spacing.medium,
+    paddingTop: spacing.small,
+    alignItems: "flex-start",
+    pointerEvents: "auto",
   },
+  weekdayName: text.weekday,
   hour: { justifyContent: "center", alignItems: "flex-end", pointerEvents: "none" },
-  strip: { alignItems: "flex-end", paddingTop: 4, paddingRight: 6, pointerEvents: "none" },
-  hourName: { ...printed.regular, fontSize: 11, color: colours.faint },
+  strip: {
+    alignItems: "flex-end",
+    paddingTop: spacing.smaller,
+    paddingRight: spacing.small,
+    pointerEvents: "none",
+  },
+  hourName: text.hour,
   number: {
-    ...printed.medium,
-    fontSize: 22,
-    color: colours.strong,
-    minWidth: 30,
+    ...text.dayNumber,
+    minWidth: sizes.dayNumber,
     textAlign: "center",
-    borderRadius: 15,
+    borderRadius: sizes.dayNumber / 2,
   },
   today: {
     ...printed.semiBold,

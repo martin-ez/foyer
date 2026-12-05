@@ -1,26 +1,95 @@
 import { Platform, type TextStyle, useWindowDimensions, type ViewStyle } from "react-native";
-import { boxShadow, colours, depth, families, type Layout, layoutFor, liftedHold } from "./tokens";
+import {
+  boxShadow,
+  colours,
+  depth,
+  families,
+  type Layout,
+  layoutFor,
+  liftedHold,
+  lines,
+  radii,
+  sizes,
+  spacing,
+  type TextLook,
+  textLooks,
+  weights,
+} from "./tokens";
 
-/** Text Foyer prints, such as dates, labels and headings, in each of its weights. */
+/** A kind of text as a style. */
+export function textStyle(look: TextLook): TextStyle {
+  return {
+    fontFamily: families[look.family],
+    fontWeight: weights[look.weight],
+    fontSize: look.size,
+    color: colours[look.colour],
+    ...(look.lineHeight === undefined
+      ? null
+      : { lineHeight: Math.round(look.size * look.lineHeight) }),
+    ...(look.letterSpacing === undefined
+      ? null
+      : { letterSpacing: look.size * look.letterSpacing }),
+    ...(look.capitals ? { textTransform: "uppercase" } : null),
+  };
+}
+
+/** Each kind of text, by what it is, as a style. */
+export const text = Object.fromEntries(
+  Object.entries(textLooks).map(([name, look]) => [name, textStyle(look)]),
+) as Record<keyof typeof textLooks, TextStyle>;
+
+/** Text Foyer prints in each of its weights, to set text of one kind in another weight. */
 export const printed = {
-  light: { fontFamily: families.printed, fontWeight: "300" },
-  regular: { fontFamily: families.printed, fontWeight: "400" },
-  medium: { fontFamily: families.printed, fontWeight: "500" },
-  semiBold: { fontFamily: families.printed, fontWeight: "600" },
+  light: { fontFamily: families.printed, fontWeight: weights.light },
+  regular: { fontFamily: families.printed, fontWeight: weights.regular },
+  medium: { fontFamily: families.printed, fontWeight: weights.medium },
+  semiBold: { fontFamily: families.printed, fontWeight: weights.semiBold },
 } as const satisfies Record<string, TextStyle>;
 
-/** Text people typed, such as an item's title, in each of its weights. */
-export const typed = {
-  regular: { fontFamily: families.typed, fontWeight: "400" },
-  medium: { fontFamily: families.typed, fontWeight: "500" },
-  semiBold: { fontFamily: families.typed, fontWeight: "600" },
-} as const satisfies Record<string, TextStyle>;
+/** A field people type in: a box with a ruled border, and what they type in the Pencil's black. */
+export const field: TextStyle = {
+  ...text.field,
+  borderColor: colours.rule,
+  borderWidth: lines.border,
+  paddingHorizontal: spacing.small,
+  paddingVertical: spacing.smaller,
+};
 
-/** A field people type in: what they type, in the Pencil's black. */
-export const field: TextStyle = { ...typed.regular, color: colours.black };
+/** One of a set of choices, such as the views or the kinds of text, at least a touch target high. */
+export const choice: ViewStyle = {
+  minHeight: sizes.touchTarget,
+  justifyContent: "center",
+  paddingHorizontal: spacing.large,
+};
+
+/** The chosen one of a set of choices. */
+export const chosen: ViewStyle = { backgroundColor: colours.rule };
+
+/** Choices joined in one ruled box. */
+export const joinedChoices: ViewStyle = {
+  flexDirection: "row",
+  borderColor: colours.rule,
+  borderWidth: lines.border,
+  borderRadius: radii.corner,
+  overflow: "hidden",
+};
 
 /** Something stuck to the paper, such as a sticker or a sheet. */
 export const stuck: ViewStyle = { boxShadow: boxShadow(depth.stuck) };
+
+/** A sheet laid over a view, such as a panel or a question: sticker paper, stuck to the view. */
+export const sheet: ViewStyle = {
+  backgroundColor: colours.sticker,
+  borderRadius: radii.corner,
+  ...stuck,
+};
+
+/** A panel across a view, under its bar, on sticker paper with a rule under it. */
+export const band: ViewStyle = {
+  backgroundColor: colours.sticker,
+  borderBottomColor: colours.rule,
+  borderBottomWidth: lines.border,
+};
 
 /** Something held: raised, turned and a little larger, with a deeper shadow. */
 export const lifted: ViewStyle = {
@@ -32,17 +101,15 @@ export const lifted: ViewStyle = {
   ],
 };
 
+/** Text there for the checks to read, too small and clear for anyone to see. */
+export const unseen: TextStyle = { fontSize: 1, color: "transparent", pointerEvents: "none" };
+
 /** A page lying on the surface. */
 export const onSurface: ViewStyle = { boxShadow: boxShadow(depth.page) };
 
 /** A view's title, at its size for the layout. */
 export function titleStyle(layout: Layout): TextStyle {
-  return {
-    ...printed.medium,
-    fontSize: layout.titleSize,
-    lineHeight: Math.round(layout.titleSize * 1.1),
-    color: colours.strong,
-  };
+  return textStyle({ ...textLooks.title, size: layout.titleSize });
 }
 
 /** The layout for the window as it is now, in the iPad app or on the web. */

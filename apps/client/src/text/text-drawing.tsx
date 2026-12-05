@@ -1,9 +1,8 @@
 import type { PageSize } from "@foyer/shared";
 import { DashPathEffect, Group, Line, Paragraph } from "react-native-skia";
-import { colours } from "../design/tokens";
+import { colours, lines, pageText } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import type { LaidOutGroup } from "./text-layout";
-import { markerWidth } from "./text-layout";
 
 /** The Skia elements of a page's text groups, bottom first, in the page's own points, cut off at
  *  the page's edges. A group that runs past the bottom of the page is marked there. `moved` draws
@@ -32,7 +31,7 @@ export function TextDrawing({
                     paragraph={block.marker}
                     x={x + block.markerLeft}
                     y={y + block.top}
-                    width={markerWidth}
+                    width={pageText.markerWidth}
                   />
                 ) : null}
                 <Paragraph
@@ -45,13 +44,13 @@ export function TextDrawing({
             ))}
             {y + height > page.height ? (
               <Line
-                p1={{ x, y: page.height - 1.5 }}
-                p2={{ x: x + group.width, y: page.height - 1.5 }}
+                p1={{ x, y: page.height - lines.cut / 2 }}
+                p2={{ x: x + group.width, y: page.height - lines.cut / 2 }}
                 color={colours.red}
-                strokeWidth={3}
+                strokeWidth={lines.cut}
                 style="stroke"
               >
-                <DashPathEffect intervals={[6, 4]} />
+                <DashPathEffect intervals={[...lines.cutDashes]} />
               </Line>
             ) : null}
           </Group>

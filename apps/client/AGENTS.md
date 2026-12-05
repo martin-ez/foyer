@@ -58,11 +58,19 @@ Run `pnpm check` before declaring any task done.
 
 ## The design
 
-Views follow the design's boards, which the root `AGENTS.md` says where to find. `src/design/` holds what the boards are built from, for the iPad and the web alike:
+Views follow the design's boards, which the root `AGENTS.md` says where to find. `src/design/` holds what the boards are built from, for the iPad and the web alike, and it's the only place a colour, a font, a type size, a spacing, a corner or a line width is written, so a new look is a change to the tokens alone:
 
-- **Tokens** (`src/design/tokens.ts`): the colours, from the paper and what Foyer prints to the Pencil's inks; the type families; the three depths, printed, stuck and lifted, and a page's shadow on the surface; and the sizes: touch targets of at least 44 points, the phone's layout below 700 points wide, and each device's side margins and titles. `layoutFor` says which device a window is laid out for. Use these, never colours or sizes of a view's own; a value the boards add goes into the tokens first.
-- **Styles** (`src/design/styles.ts`): the tokens as React Native styles, such as `printed` and `typed` text in each weight, `stuck` and `lifted`, `titleStyle`, and `useLayout()` for the window as it is now.
-- **Fonts:** IBM Plex Sans Condensed for what Foyer prints, such as dates, labels and headings, and IBM Plex Sans for what people type, both in `assets/fonts/` with their licences. `useViewFonts` in `src/design/fonts.ts` loads them for views with `expo-font`, each family's weights under one name chosen with `fontWeight`, and the app shows nothing until they've loaded. Skia loads its own copies for pages' typed text (`src/text/text-fonts.ts`). Handwriting is the Pencil's own ink: the boards draw it with a handwriting font only to stand in for it.
+- **Tokens** (`src/design/tokens.ts`):
+  - `colours`: the paper, what Foyer prints, the Pencil's inks and the stickers' tints.
+  - `families` and `weights`: the type.
+  - `textLooks`: each kind of text by what it is, such as a heading, an item's title or a second line.
+  - `spacing`, `radii` and `lines`: the spaces between things, how round corners are, and how wide lines are.
+  - `depth`: printed, stuck and lifted, and a page's shadow on the surface.
+  - `sizes`: touch targets of at least 44 points, the phone's layout below 700 points wide, each device's side margins and titles, and the parts views are built from.
+  - `pageText` and `blockLooks`: how typed text is laid out on pages.
+  - `layoutFor`: which device a window is laid out for.
+- **Styles** (`src/design/styles.ts`): the tokens as React Native styles, such as `text` (each of the `textLooks`), `field`, `choice`, `sheet`, `band`, `stuck` and `lifted`, `titleStyle`, and `useLayout()` for the window as it is now. Use these, never values of a view's own: a value the boards add goes into the tokens first, under a name that says what it's for. `pnpm check` fails on any such value written outside `src/design/` (`scripts/check-design-values.mjs`). Layout, such as a field's least width or a panel's share of the window, stays in its view.
+- **Fonts:** IBM Plex Sans Condensed for what Foyer prints, such as dates, labels and headings, and IBM Plex Sans for what people type, both in `assets/fonts/` with their licences. `src/design/fonts.ts` holds every font file the app bundles. `useViewFonts` loads them for views with `expo-font`, each family's weights under one name chosen with `fontWeight`, and the app shows nothing until they've loaded. Skia loads `pageTextFaces` and the emoji font for pages' typed text (`src/text/text-fonts.ts`). Handwriting is the Pencil's own ink: the boards draw it with a handwriting font only to stand in for it.
 
 ## Skia on the web
 

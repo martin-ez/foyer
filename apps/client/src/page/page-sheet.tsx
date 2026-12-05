@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { type PageRest, SharpZoomView } from "../../modules/foyer-ink";
-import { onSurface } from "../design/styles";
+import { onSurface, unseen } from "../design/styles";
 import { colours } from "../design/tokens";
 import { handleDevLink } from "../shell/dev-links";
 import { PageDrawing, type Ruling } from "./page-drawing";
@@ -269,14 +269,5 @@ const styles = StyleSheet.create({
   paper: onSurface,
   above: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
-  forChecks: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    height: 2,
-    fontSize: 1,
-    color: "transparent",
-    pointerEvents: "none",
-  },
+  forChecks: { ...unseen, position: "absolute", left: 0, right: 0, top: 0, height: 2 },
 });
