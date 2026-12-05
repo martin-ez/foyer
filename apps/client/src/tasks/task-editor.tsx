@@ -7,6 +7,7 @@ import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, textState, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
+import { Chip } from "../people/chip";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { ArchivedItem } from "./archived-item";
 import { Checkbox } from "./checkbox";
@@ -143,6 +144,7 @@ export function TaskEditor({
             <Text style={styles.line}>Done before</Text>
             {doneBefore.map(({ id, occurrence, doneBy }) => (
               <View key={id} style={styles.row}>
+                <Chip memberId={doneBy} members={state.members} />
                 <Text style={styles.line}>
                   {occurrence}, ticked by {nameOf(doneBy)}
                 </Text>

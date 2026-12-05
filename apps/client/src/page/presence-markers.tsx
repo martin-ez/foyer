@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, Text } from "react-native";
-import { text, textState } from "../design/styles";
-import { colours, lines, radii } from "../design/tokens";
+import { initialStyle, stuck } from "../design/styles";
+import { boxShadow, depth, radii, sizes } from "../design/tokens";
 import { pointInterval } from "../sync/live-lane";
-import { type Marker, markerSize } from "./presence";
+import type { Marker } from "./presence";
 
 const useNativeDriver = Platform.OS !== "web";
 
-/** The others on a page, each as a marker with its pointed corner on their spot, gliding to each
- *  new one. Drawn in the page's own coordinates, so a `PageSheet` holds them. */
+/** The others on a page, each as a marker in their colour: pointing, with its tip on their spot,
+ *  gliding to each new one; or waiting, round, until they first point. Drawn in the page's own
+ *  coordinates, so a `PageSheet` holds them. */
 export function PresenceMarkers({ markers }: { markers: readonly Marker[] }) {
   return markers.map((marker) => <PresenceMarker key={marker.memberId} marker={marker} />);
 }
@@ -26,6 +27,7 @@ function PresenceMarker({ marker }: { marker: Marker }) {
     glide.start();
     return () => glide.stop();
   }, [position, x, y]);
+  const look = marker.pointing ? "pointing" : "waiting";
 
   return (
     <Animated.View
@@ -33,10 +35,11 @@ function PresenceMarker({ marker }: { marker: Marker }) {
       accessibilityLabel={`${marker.name || "Someone"} is on this page`}
       style={[
         styles.marker,
+        styles[look],
         { backgroundColor: marker.colour, transform: position.getTranslateTransform() },
       ]}
     >
-      <Text style={styles.initial}>{marker.initial}</Text>
+      <Text style={initialStyle(look)}>{marker.initial}</Text>
     </Animated.View>
   );
 }
@@ -46,15 +49,20 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     top: 0,
-    width: markerSize,
-    height: markerSize,
     borderRadius: radii.round,
-    borderTopLeftRadius: 0,
-    borderWidth: lines.stroke,
-    borderColor: colours.sticker,
     alignItems: "center",
     justifyContent: "center",
     pointerEvents: "none",
   },
-  initial: { ...text.note, ...textState.reversed },
+  pointing: {
+    width: sizes.person.pointing.width,
+    height: sizes.person.pointing.width,
+    borderTopLeftRadius: radii.sticker,
+    boxShadow: boxShadow(depth.pointing),
+  },
+  waiting: {
+    width: sizes.person.waiting.width,
+    height: sizes.person.waiting.width,
+    ...stuck,
+  },
 });

@@ -1,7 +1,8 @@
 import { create } from "@bufbuild/protobuf";
 import { MemberSchema } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { describe, expect, it } from "vitest";
-import { edgeSpacing, initialOf, markerColour, markerSize, markersOn } from "../src/page/presence";
+import { memberColours, sizes } from "../src/design/tokens";
+import { edgeSpacing, markersOn } from "../src/page/presence";
 
 const sam = "019a8f4e-5c00-7000-8000-000000000002";
 const kim = "019a8f4e-5c00-7000-8000-000000000003";
@@ -19,7 +20,7 @@ describe("markersOn", () => {
         memberId: sam,
         name: "Sam",
         initial: "S",
-        colour: markerColour(sam),
+        colour: memberColours[0],
         at: { x: 120, y: 340.5 },
         pointing: true,
       },
@@ -39,7 +40,17 @@ describe("markersOn", () => {
     expect(markers.map(({ name, at, pointing }) => ({ name, at, pointing }))).toEqual([
       { name: "Sam", at: { x: edgeSpacing, y: edgeSpacing }, pointing: false },
       { name: "kim", at: { x: 300, y: 400 }, pointing: true },
-      { name: "Ali", at: { x: edgeSpacing * 2 + markerSize, y: edgeSpacing }, pointing: false },
+      {
+        name: "Ali",
+        at: { x: edgeSpacing * 2 + sizes.person.waiting.width, y: edgeSpacing },
+        pointing: false,
+      },
+    ]);
+  });
+
+  it("draws each marker in its member's colour, by when they joined, whoever else is here", () => {
+    expect(markersOn([{ memberId: ali, position: null }], members)).toMatchObject([
+      { name: "Ali", colour: memberColours[2] },
     ]);
   });
 
@@ -64,51 +75,3 @@ describe("markersOn", () => {
     expect(markersOn([], members)).toEqual([]);
   });
 });
-
-describe("initialOf", () => {
-  it("is the name's first letter in capitals", () => {
-    expect(initialOf("sam")).toBe("S");
-    expect(initialOf("  Ali ")).toBe("A");
-  });
-
-  it("keeps an accent typed as a separate mark", () => {
-    expect(initialOf("élodie")).toBe("É");
-  });
-
-  it("keeps a letter written with two code units whole", () => {
-    expect(initialOf("𝒜lex")).toBe("𝒜");
-  });
-
-  it("is a question mark for a blank name", () => {
-    expect(initialOf("")).toBe("?");
-    expect(initialOf("   ")).toBe("?");
-  });
-});
-
-describe("markerColour", () => {
-  const ids = Array.from(
-    { length: 200 },
-    (_, index) => `019a8f4e-5c00-7000-8000-${String(index).padStart(12, "0")}`,
-  );
-
-  it("is the same colour for the same member every time", () => {
-    expect(markerColour(sam)).toBe(markerColour(sam));
-    expect(markerColour(sam)).toMatch(/^#[0-9a-f]{6}$/);
-  });
-
-  it("gives members ids that differ by one character different colours", () => {
-    expect(new Set(ids.map(markerColour)).size).toBeGreaterThan(150);
-  });
-
-  it("is dark enough for a white initial to read on it", () => {
-    for (const id of ids) expect(contrastWithWhite(markerColour(id))).toBeGreaterThanOrEqual(4.5);
-  });
-});
-
-function contrastWithWhite(hex: string): number {
-  const [red, green, blue] = [1, 3, 5].map((start) => {
-    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05);
-}

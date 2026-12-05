@@ -97,6 +97,11 @@ export function titleStyle(layout: Layout): TextStyle {
   return textStyle({ ...textLooks.title, size: layout.titleSize });
 }
 
+/** A person's initial, at its size on one of their marks. */
+export function initialStyle(mark: keyof typeof sizes.person): TextStyle {
+  return textStyle({ ...textLooks.initial, size: sizes.person[mark].initial });
+}
+
 /** The layout for the window as it is now, in the iPad app or on the web. */
 export function useLayout(): Layout {
   const { width } = useWindowDimensions();

@@ -31,6 +31,18 @@ export const colours = {
   dimmed: "rgba(43, 40, 35, 0.3)",
 } as const;
 
+/** The colours members take, one each, in the order they joined the household, a seventh member
+ *  starting again from the first. A member's colour fills their marker and chip, with their
+ *  initial in the Pencil's black, which reads on each of them. */
+export const memberColours = [
+  "#D6702C",
+  "#4A90C8",
+  "#5A9A44",
+  "#A97BC0",
+  "#AD8410",
+  "#D6677A",
+] as const;
+
 /** The families Foyer's text is set in: IBM Plex Sans Condensed for what Foyer prints, such as
  *  dates, labels and headings, and IBM Plex Sans for what people type. */
 export const families = {
@@ -84,9 +96,16 @@ export const sizes = {
   wideFrom: 700,
   margin: { phone: 20, iPad: 26, desktop: 32 },
   title: { phone: 32, wide: 36 },
-  /** Small things drawn in views: a box to tick or a handle, a swatch or a person's marker, and
-   *  the round mark on today's number or the room a sticker keeps for its box. */
+  /** Small things drawn in views: a box to tick or a handle, a swatch, and the round mark on
+   *  today's number or the room a sticker keeps for its box. */
   mark: { small: 16, medium: 24, large: 32 },
+  /** A person, as a mark in their colour with their initial: their marker on a page, pointing or
+   *  waiting to, and their chip wherever they're named. Each has its width and its initial's size. */
+  person: {
+    pointing: { width: 30, initial: 13 },
+    waiting: { width: 28, initial: 13 },
+    chip: { width: 22, initial: 10 },
+  },
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 52, wide: 60 },
   /** How long the strokes of a button's picture are, on a round button and the capture button. */
@@ -114,8 +133,15 @@ export const textLooks = {
   entry: { family: "typed", weight: "regular", size: 16, colour: "black" },
   /** Questions, messages, and the names of choices and tools. */
   message: { family: "printed", weight: "regular", size: 14, colour: "strong" },
-  /** What people wrote, set small: a sticker's title, or a person's initial on their marker. */
+  /** What people wrote, set small: a sticker's title. */
   note: { family: "typed", weight: "regular", size: 14, colour: "black" },
+  /** A person's initial, on their marker, and smaller on their chip. */
+  initial: {
+    family: "typed",
+    weight: "semiBold",
+    size: sizes.person.pointing.initial,
+    colour: "black",
+  },
   /** Details: an item's second line, dates, hours, hints and problems. */
   detail: { family: "printed", weight: "light", size: 12.5, colour: "label" },
   /** Labels over sections and the names of the days, in capitals. */
@@ -182,8 +208,8 @@ export const blockLooks: Record<TextBlockKind, { size: number; bold: boolean; ab
 export type Shadow = { x: number; y: number; blur: number; colour: string; inset?: boolean };
 
 /** The three heights something sits at: printed on the paper, stuck to it, and lifted while it's
- *  held, which also turns it and raises it. A page lies on the surface with shadows of its own, and
- *  a filled button pressed in sinks into the paper. */
+ *  held, which also turns it and raises it. A page lies on the surface with shadows of its own, a
+ *  person's marker hovers where they point, and a filled button pressed in sinks into the paper. */
 export const depth = {
   printed: [] as readonly Shadow[],
   stuck: [
@@ -198,6 +224,7 @@ export const depth = {
     { x: 0, y: 1, blur: 2, colour: "rgba(60, 48, 30, 0.14)" },
     { x: 0, y: 8, blur: 22, colour: "rgba(60, 48, 30, 0.1)" },
   ] as readonly Shadow[],
+  pointing: [{ x: 0, y: 3, blur: 8, colour: "rgba(60, 48, 30, 0.22)" }] as readonly Shadow[],
   pressed: [
     { x: 0, y: 2, blur: 4, colour: "rgba(0, 0, 0, 0.45)", inset: true },
   ] as readonly Shadow[],
