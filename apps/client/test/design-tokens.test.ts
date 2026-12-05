@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { boxShadow, depth, layoutFor, textStyle } from "../src/design/tokens";
+import {
+  boxShadow,
+  colours,
+  depth,
+  layoutFor,
+  memberColours,
+  textLooks,
+  textStyle,
+} from "../src/design/tokens";
 
 describe("layoutFor", () => {
   it("lays a window narrower than 700 points out as a phone, in the iPad app and on the web", () => {
@@ -90,3 +98,30 @@ describe("textStyle", () => {
     expect(style.textTransform).toBe("uppercase");
   });
 });
+
+describe("memberColours", () => {
+  it("are six colours, each different", () => {
+    expect(new Set(memberColours).size).toBe(6);
+  });
+
+  it("each read with a member's initial on them, at a contrast of at least 4.5 to 1", () => {
+    const ink = colours[textLooks.initial.colour];
+    for (const colour of memberColours) expect(contrast(colour, ink)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+function contrast(one: string, other: string): number {
+  const [lighter, darker] = [luminance(one), luminance(other)].sort((a, b) => b - a) as [
+    number,
+    number,
+  ];
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function luminance(hex: string): number {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}

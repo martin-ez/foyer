@@ -6,6 +6,7 @@ import { describeSpaceCalendar, shareReminder } from "../calendar/google-calenda
 import { Button } from "../design/buttons";
 import { field, sheet, text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
+import { Chip } from "../people/chip";
 import type { HouseholdSync, SyncState } from "./household-sync";
 
 const kindLabels: Record<SpaceKind, string> = {
@@ -72,9 +73,15 @@ export function SpacesPanel({
         problemWith={(name) => sync.nameProblem(name)}
         onCreate={(kind, name) => sync.createSpace(kind, name)}
       />
-      <Text style={styles.line}>
-        Household: {state.members.map((member) => member.name).join(", ")}
-      </Text>
+      <View style={styles.row} accessibilityRole="list" accessibilityLabel="Household">
+        <Text style={styles.line}>Household:</Text>
+        {state.members.map((member) => (
+          <View key={member.id} style={styles.member}>
+            <Chip memberId={member.id} members={state.members} />
+            <Text style={styles.line}>{member.name}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -210,6 +217,7 @@ const styles = StyleSheet.create({
     gap: spacing.small,
     paddingVertical: spacing.extraSmall,
   },
+  member: { flexDirection: "row", alignItems: "center", gap: spacing.extraSmall },
   grow: { flex: 1 },
   name: text.entry,
   newSpace: { gap: spacing.extraSmall },
