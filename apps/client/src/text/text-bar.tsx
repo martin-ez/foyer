@@ -1,5 +1,7 @@
 import type { TextBlockKind } from "@foyer/shared";
 import { Button, Pressable, StyleSheet, Text, View } from "react-native";
+import { printed } from "../design/styles";
+import { colours, sizes } from "../design/tokens";
 import { Bar } from "../shell/bars";
 import { blockKindNames } from "./page-text";
 import type { TextEditing } from "./text-editing";
@@ -91,19 +93,19 @@ export function TextBar({
 }
 
 const styles = StyleSheet.create({
-  note: { fontSize: 14, color: "#6b6459" },
+  note: { ...printed.regular, fontSize: 14, color: colours.label },
   kinds: {
     flexDirection: "row",
     flexWrap: "wrap",
     flexShrink: 1,
     maxWidth: "100%",
-    borderColor: "#d8d2c4",
+    borderColor: colours.rule,
     borderWidth: 1,
-    borderRadius: 4,
+    borderRadius: 3,
     overflow: "hidden",
   },
-  kind: { paddingHorizontal: 10, paddingVertical: 6 },
-  picked: { backgroundColor: "#ece6d8" },
-  name: { fontSize: 13, color: "#3d3830" },
-  pickedName: { fontSize: 13, color: "#3d3830", fontWeight: "600" },
+  kind: { minHeight: sizes.touchTarget, justifyContent: "center", paddingHorizontal: 10 },
+  picked: { backgroundColor: colours.rule },
+  name: { ...printed.regular, fontSize: 14, color: colours.strong },
+  pickedName: { ...printed.semiBold, fontSize: 14, color: colours.strong },
 });

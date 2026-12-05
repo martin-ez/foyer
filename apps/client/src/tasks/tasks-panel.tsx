@@ -2,6 +2,8 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { describeEventTime, timeOf } from "../calendar/events";
+import { printed, stuck, typed } from "../design/styles";
+import { colours } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
@@ -149,14 +151,14 @@ const styles = StyleSheet.create({
     width: 320,
     maxHeight: "80%",
     padding: 12,
-    backgroundColor: "#fffdf8",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
+    backgroundColor: colours.sticker,
+    borderRadius: 3,
+    ...stuck,
   },
   list: { gap: 4, marginBottom: 12 },
-  heading: { fontSize: 15, fontWeight: "600" },
+  heading: { ...printed.semiBold, fontSize: 15, color: colours.strong },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  task: { flex: 1, fontSize: 14, paddingVertical: 4 },
-  done: { color: "#8f887a", textDecorationLine: "line-through" },
-  line: { fontSize: 12, color: "#6b6459" },
+  task: { ...typed.regular, flex: 1, fontSize: 15, color: colours.dark, paddingVertical: 4 },
+  done: { color: colours.faint, textDecorationLine: "line-through" },
+  line: { ...printed.regular, fontSize: 12, color: colours.label },
 });

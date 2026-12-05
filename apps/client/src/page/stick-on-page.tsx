@@ -2,6 +2,8 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { field, printed, stuck } from "../design/styles";
+import { colours } from "../design/tokens";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
@@ -111,13 +113,19 @@ const styles = StyleSheet.create({
     width: 320,
     maxWidth: "90%",
     maxHeight: "80%",
-    backgroundColor: "#fffdf8",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
+    backgroundColor: colours.sticker,
+    borderRadius: 3,
+    ...stuck,
   },
   form: { gap: 8, padding: 12 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  input: {
+    ...field,
+    borderColor: colours.rule,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
   list: { gap: 4 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
+  line: { ...printed.regular, fontSize: 12, color: colours.label },
 });

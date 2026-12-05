@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { printed } from "../design/styles";
+import { colours } from "../design/tokens";
 
 /** A box to tick, with the label screen readers announce, and what people read beside it. */
 export function Checkbox({
@@ -44,11 +46,11 @@ const styles = StyleSheet.create({
     height: 16,
     alignItems: "center",
     justifyContent: "center",
-    borderColor: "#6b6459",
+    borderColor: colours.faint,
     borderWidth: 1.5,
     borderRadius: 3,
     overflow: "hidden",
   },
-  ticked: { backgroundColor: "#6b6459" },
-  tick: { color: "#fffdf8", fontSize: 11, lineHeight: 13, fontWeight: "700" },
+  ticked: { backgroundColor: colours.faint, borderColor: colours.faint },
+  tick: { ...printed.semiBold, color: colours.sticker, fontSize: 11, lineHeight: 13 },
 });

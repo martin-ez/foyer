@@ -1,5 +1,7 @@
 import { createContext, type ReactNode, use, useState } from "react";
 import { Button, StyleSheet, Text, View } from "react-native";
+import { printed, stuck } from "../design/styles";
+import { colours } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { doneTasks, openTasksUnder } from "./task-lists";
 
@@ -74,17 +76,17 @@ const styles = StyleSheet.create({
     left: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(43, 38, 32, 0.3)",
+    backgroundColor: colours.dimmed,
   },
   dialog: {
     maxWidth: 420,
     margin: 16,
     padding: 16,
     gap: 12,
-    backgroundColor: "#fffdf8",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
+    backgroundColor: colours.sticker,
+    borderRadius: 3,
+    ...stuck,
   },
-  question: { fontSize: 14, color: "#2b2620" },
+  question: { ...printed.regular, fontSize: 15, color: colours.strong },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

@@ -11,6 +11,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { field, printed } from "../design/styles";
+import { colours } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { ArchivedItem } from "./archived-item";
@@ -199,15 +201,21 @@ export function TaskEditor({
 
 const styles = StyleSheet.create({
   panel: {
-    backgroundColor: "#fffdf8",
-    borderBottomColor: "#d8d2c4",
+    backgroundColor: colours.sticker,
+    borderBottomColor: colours.rule,
     borderBottomWidth: 1,
   },
   form: { gap: 8, padding: 12 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  input: {
+    ...field,
+    borderColor: colours.rule,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
   description: { minHeight: 80, textAlignVertical: "top" },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
+  line: { ...printed.regular, fontSize: 12, color: colours.label },
   history: { gap: 4 },
-  problem: { fontSize: 12, color: "#9a3b2e" },
+  problem: { ...printed.regular, fontSize: 12, color: colours.refused },
 });

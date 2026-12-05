@@ -3,6 +3,8 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
+import { field, printed, stuck, typed } from "../design/styles";
+import { colours } from "../design/tokens";
 import type { HouseholdSync, SyncState } from "./household-sync";
 
 const kindLabels: Record<SpaceKind, string> = {
@@ -53,7 +55,7 @@ export function SpacesPanel({
             </Text>
             {state.archivedSpaces.map((space) => (
               <View key={space.id} style={styles.row}>
-                <Text style={styles.grow}>{space.name}</Text>
+                <Text style={[styles.grow, styles.name]}>{space.name}</Text>
                 <Text style={styles.line}>{kindLabels[space.kind]}</Text>
                 <Button
                   title="Restore"
@@ -124,7 +126,7 @@ function SpaceRow({
   return (
     <View>
       <View style={styles.row}>
-        <Text style={styles.grow}>{name}</Text>
+        <Text style={[styles.grow, styles.name]}>{name}</Text>
         <Text style={styles.line}>{kindLabels[space.kind]}</Text>
         <Button title="Open" accessibilityLabel={`Open ${name}`} onPress={onOpen} />
         {space.kind === SpaceKind.INBOX ? null : (
@@ -192,15 +194,15 @@ const styles = StyleSheet.create({
     maxHeight: "80%",
     gap: 8,
     padding: 12,
-    backgroundColor: "#fffdf8",
-    borderColor: "#d8d2c4",
-    borderWidth: 1,
+    borderRadius: 3,
+    backgroundColor: colours.sticker,
+    ...stuck,
   },
-  heading: { fontSize: 16, fontWeight: "600" },
-  subheading: { fontSize: 14, fontWeight: "600" },
+  heading: { ...printed.semiBold, fontSize: 16, color: colours.strong },
+  subheading: { ...printed.semiBold, fontSize: 14, color: colours.strong },
   archived: { gap: 4, paddingTop: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
-  problem: { fontSize: 12, color: "#9a3b2e" },
+  line: { ...printed.regular, fontSize: 12, color: colours.label },
+  problem: { ...printed.regular, fontSize: 12, color: colours.refused },
   list: { flexGrow: 0 },
   row: {
     flexDirection: "row",
@@ -210,6 +212,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   grow: { flex: 1 },
+  name: { ...typed.regular, fontSize: 15, color: colours.dark },
   newSpace: { gap: 4 },
-  input: { borderColor: "#d8d2c4", borderWidth: 1, paddingHorizontal: 6, paddingVertical: 4 },
+  input: {
+    ...field,
+    borderColor: colours.rule,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
 });

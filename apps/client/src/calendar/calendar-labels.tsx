@@ -1,6 +1,8 @@
 import type { Box, CalendarLayout } from "@foyer/shared";
 import { minutesOf } from "@foyer/shared";
 import { StyleSheet, Text, View } from "react-native";
+import { printed } from "../design/styles";
+import { colours } from "../design/tokens";
 import { describeDay, describeTime, weekdayOf } from "../page/calendar-date";
 import { useStickerDrag } from "../page/sticker-drag";
 
@@ -95,16 +97,32 @@ function at(box: Box) {
   return { left: box.x, top: box.y, width: box.width, height: box.height };
 }
 
-const ink = "#3d3830";
-
 const styles = StyleSheet.create({
   label: { position: "absolute" },
   weekday: { justifyContent: "center", paddingHorizontal: 10, pointerEvents: "none" },
   day: { paddingHorizontal: 10, paddingTop: 6, alignItems: "flex-start", pointerEvents: "auto" },
-  weekdayName: { fontSize: 18, color: "#6b6459" },
+  weekdayName: {
+    ...printed.semiBold,
+    fontSize: 15,
+    letterSpacing: 1.8,
+    textTransform: "uppercase",
+    color: colours.label,
+  },
   hour: { justifyContent: "center", alignItems: "flex-end", pointerEvents: "none" },
   strip: { alignItems: "flex-end", paddingTop: 4, paddingRight: 6, pointerEvents: "none" },
-  hourName: { fontSize: 10, color: "#6b6459" },
-  number: { fontSize: 22, color: ink, minWidth: 30, textAlign: "center", borderRadius: 15 },
-  today: { backgroundColor: ink, color: "#fffdf8", fontWeight: "700", overflow: "hidden" },
+  hourName: { ...printed.regular, fontSize: 11, color: colours.faint },
+  number: {
+    ...printed.medium,
+    fontSize: 22,
+    color: colours.strong,
+    minWidth: 30,
+    textAlign: "center",
+    borderRadius: 15,
+  },
+  today: {
+    ...printed.semiBold,
+    backgroundColor: colours.red,
+    color: colours.page,
+    overflow: "hidden",
+  },
 });

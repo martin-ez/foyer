@@ -9,6 +9,7 @@ import {
   type SkTextStyle,
   type SkTypefaceFontProvider,
 } from "react-native-skia";
+import { colours } from "../design/tokens";
 import { describeText, listMarkers } from "./text-groups";
 
 /** The family typed text is drawn in, bundled with the app. */
@@ -18,7 +19,7 @@ export const textFamily = "IBM Plex Sans";
 export const emojiFamily = "Noto Color Emoji";
 
 /** The colour of typed text. */
-export const textColour = "#2b2620";
+export const textColour = colours.black;
 
 /** How each kind of block looks: its size in points, whether it's bold, and the space above it
  *  when another block comes before it. */

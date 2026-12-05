@@ -1,5 +1,7 @@
 import { formatRepeat, type MonthlyOn, weekdays } from "@foyer/shared";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { field, printed } from "../design/styles";
+import { colours, sizes } from "../design/tokens";
 import { Checkbox } from "./checkbox";
 import {
   chooseFrequency,
@@ -155,22 +157,24 @@ function Choice({
 const styles = StyleSheet.create({
   picker: { gap: 6 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  line: { fontSize: 12, color: "#6b6459" },
+  line: { ...printed.regular, fontSize: 12, color: colours.label },
   input: {
+    ...field,
     width: 48,
-    borderColor: "#d8d2c4",
+    borderColor: colours.rule,
     borderWidth: 1,
     paddingHorizontal: 6,
     paddingVertical: 4,
   },
   choice: {
-    borderColor: "#d8d2c4",
+    borderColor: colours.rule,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    borderRadius: sizes.touchTarget / 2,
+    minHeight: sizes.touchTarget,
+    justifyContent: "center",
+    paddingHorizontal: 12,
   },
-  chosen: { backgroundColor: "#6b6459", borderColor: "#6b6459" },
-  choiceText: { fontSize: 12, color: "#2b2620" },
-  chosenText: { color: "#fffdf8" },
+  chosen: { backgroundColor: colours.dark, borderColor: colours.dark },
+  choiceText: { ...printed.regular, fontSize: 14, color: colours.strong },
+  chosenText: { color: colours.sticker },
 });

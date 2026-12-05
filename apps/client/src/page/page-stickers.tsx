@@ -3,6 +3,8 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { printed, stuck, typed } from "../design/styles";
+import { boxShadow, colours, depth } from "../design/tokens";
 import { CheckMark } from "../tasks/checkbox";
 import { describeSticker } from "./describe-sticker";
 import type { Point } from "./sheet-camera";
@@ -238,13 +240,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingLeft: 10,
     paddingRight: 10,
-    borderRadius: 4,
+    borderRadius: 3,
     pointerEvents: "auto",
   },
   roomForCheckbox: { paddingLeft: checkboxSize },
-  event: { backgroundColor: "#dcebf7", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
-  task: { backgroundColor: "#fff6c9", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
-  note: { backgroundColor: "#fffdf8", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.18)" },
+  event: { backgroundColor: "#dcebf7", ...stuck },
+  task: { backgroundColor: "#fff6c9", ...stuck },
+  note: { backgroundColor: colours.sticker, ...stuck },
   hidden: { backgroundColor: "#d9d6cf" },
   frame: {
     position: "absolute",
@@ -252,7 +254,7 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 4,
+    borderRadius: 3,
     borderWidth: 1,
     overflow: "hidden",
     pointerEvents: "none",
@@ -261,8 +263,8 @@ const styles = StyleSheet.create({
   taskFrame: { borderColor: "#d9c77a" },
   noteFrame: { borderColor: "#b8b0a0" },
   hiddenFrame: { borderColor: "#bdb8ad" },
-  outline: { borderColor: "#8f887a", borderWidth: 1, borderStyle: "dashed" },
-  lifted: { zIndex: 1, boxShadow: "0 4px 10px rgba(0, 0, 0, 0.25)" },
+  outline: { borderColor: colours.faint, borderWidth: 1, borderStyle: "dashed" },
+  lifted: { zIndex: 1, boxShadow: boxShadow(depth.lifted) },
   aboveLifted: { zIndex: 2 },
   reach: {
     position: "absolute",
@@ -280,7 +282,7 @@ const styles = StyleSheet.create({
     pointerEvents: "auto",
   },
   words: { flex: 1 },
-  title: { fontSize: 13, color: "#2b2620" },
-  next: { fontSize: 11, color: "#6b6459" },
-  done: { color: "#8f887a", textDecorationLine: "line-through" },
+  title: { ...typed.regular, fontSize: 13, color: colours.dark },
+  next: { ...printed.light, fontSize: 11, color: colours.label },
+  done: { color: colours.faint, textDecorationLine: "line-through" },
 });

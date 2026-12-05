@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { printed } from "../design/styles";
+import { colours } from "../design/tokens";
 import { CheckMark } from "../tasks/checkbox";
 import { firstScreens, useFirstScreen } from "./first-screen";
 
@@ -29,6 +31,6 @@ export function FirstScreenPicker() {
 const styles = StyleSheet.create({
   picker: { gap: 4 },
   choice: { flexDirection: "row", alignItems: "center", gap: 8 },
-  name: { fontSize: 14 },
-  line: { fontSize: 12, color: "#6b6459" },
+  name: { ...printed.regular, fontSize: 15, color: colours.strong },
+  line: { ...printed.regular, fontSize: 12, color: colours.label },
 });

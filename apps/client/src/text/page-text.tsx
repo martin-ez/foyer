@@ -2,6 +2,7 @@ import type { PageSize, TextBlockKind } from "@foyer/shared";
 import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import { colours, families } from "../design/tokens";
 import { paperColour } from "../page/page-drawing";
 import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
@@ -256,18 +257,19 @@ const styles = StyleSheet.create({
   editor: {
     position: "absolute",
     backgroundColor: paperColour,
-    outlineColor: "#8f887a",
+    outlineColor: colours.faint,
     outlineStyle: "dashed",
     outlineWidth: 1,
     pointerEvents: "auto",
     userSelect: "text",
   },
   block: { flexDirection: "row" },
-  marker: { width: markerWidth, color: textColour },
+  marker: { width: markerWidth, fontFamily: families.typed, color: textColour },
   input: {
     flex: 1,
     padding: 0,
     margin: 0,
+    fontFamily: families.typed,
     color: textColour,
     borderWidth: 0,
   },
@@ -277,7 +279,7 @@ const styles = StyleSheet.create({
     right: -14,
     bottom: 0,
     width: 16,
-    backgroundColor: "#c9bfa9",
+    backgroundColor: colours.rule,
     borderRadius: 4,
     pointerEvents: "auto",
   },
