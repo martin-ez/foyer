@@ -3,7 +3,6 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import {
-  Button,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
@@ -209,10 +209,11 @@ export function EventEditor({
         <View style={styles.row}>
           <Button
             title={event ? "Save" : "Add event"}
+            look="ink"
             disabled={problem !== null || (event !== undefined && Object.keys(edits).length === 0)}
             onPress={save}
           />
-          <Button title="Close" onPress={onClose} />
+          <RoundButton label="Close" picture="close" onPress={onClose} />
         </View>
         {event ? (
           <EventNesting event={event} state={state} sync={sync} onOpenTask={onOpenTask} />

@@ -1,7 +1,8 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useState } from "react";
-import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Button } from "../design/buttons";
 import { field, sheet, text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { Bar } from "../shell/bars";

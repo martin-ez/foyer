@@ -1,5 +1,6 @@
 import type { TextBlockKind } from "@foyer/shared";
-import { Button, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Button } from "../design/buttons";
 import { choice, chosen, joinedChoices, text, textState, useLayout } from "../design/styles";
 import { Bar } from "../shell/bars";
 import { blockKindNames } from "./page-text";
@@ -91,7 +92,7 @@ export function TextBar({
       <Button title="Split here" disabled={!editing.canSplit} onPress={onSplit} />
       <Button title="Join the text below" disabled={!editing.canJoin} onPress={editing.joinBelow} />
       <Button title="Delete text" onPress={editing.remove} />
-      <Button title="Done" onPress={editing.finish} />
+      <Button title="Done" look="ink" onPress={editing.finish} />
     </Bar>
   );
 }

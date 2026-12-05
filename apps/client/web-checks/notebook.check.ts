@@ -46,7 +46,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
   await newNote(page, title);
   await typeOn(page, notePage(page, title, 1), "Scarf for Sam");
 
-  await page.getByRole("button", { name: "Add page" }).click();
+  await page.getByRole("button", { name: "Add a page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
@@ -58,7 +58,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
   await page.getByRole("button", { name: "Delete it" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
   await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
-  await page.getByRole("button", { name: "Add page" }).click();
+  await page.getByRole("button", { name: "Add a page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await saved(page);
 
@@ -138,7 +138,7 @@ test("deletes an empty page without asking, takes a note out, moves it, opens it
   const title = `Seeds ${Date.now()}`;
   await newNote(page, title);
 
-  await page.getByRole("button", { name: "Add page" }).click();
+  await page.getByRole("button", { name: "Add a page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await page.getByRole("button", { name: "Delete page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();

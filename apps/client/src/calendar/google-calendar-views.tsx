@@ -4,8 +4,9 @@ import {
   GoogleConnectionState,
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
-import { Button, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { calendarClient } from "../backend/backend";
+import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
@@ -90,6 +91,7 @@ export function GoogleCalendarEntry() {
           <View style={styles.row}>
             <Button
               title="Disconnect"
+              look="ink"
               onPress={() => {
                 setConfirming(false);
                 disconnect();
@@ -103,6 +105,7 @@ export function GoogleCalendarEntry() {
           {connection && !needsReconnecting ? null : (
             <Button
               title={needsReconnecting ? "Reconnect Google Calendar" : "Connect Google Calendar"}
+              look="ink"
               disabled={busy}
               onPress={connect}
             />
@@ -146,6 +149,7 @@ export function ConnectGooglePrompt() {
       ) : (
         <Button
           title={needsReconnecting ? "Reconnect Google Calendar" : "Connect Google Calendar"}
+          look="ink"
           disabled={busy}
           onPress={connect}
         />

@@ -2,9 +2,10 @@ import { itemPageId, limitItemTitle } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useEffect, useRef, useState } from "react";
-import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { keepLastSpace, readLastSpace } from "../calendar/last-space";
+import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
@@ -312,11 +313,15 @@ function NoteBar({
       />
       <Button title="Rename" disabled={!changed || problem !== null} onPress={rename} />
       <Text style={styles.line}>{describePage(openPageOf(page), state)}</Text>
-      <Button title="Add page" onPress={() => onShowPage(sync.addNotePage(note.id))} />
+      <RoundButton
+        label="Add a page"
+        picture="add"
+        onPress={() => onShowPage(sync.addNotePage(note.id))}
+      />
       {!added ? null : asking ? (
         <>
           <Text style={styles.line}>Delete this page and what's on it?</Text>
-          <Button title="Delete it" onPress={deletePage} />
+          <Button title="Delete it" look="ink" onPress={deletePage} />
           <Button title="Keep it" onPress={() => setAsking(false)} />
         </>
       ) : (

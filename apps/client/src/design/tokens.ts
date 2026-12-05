@@ -13,6 +13,8 @@ export const colours = {
   shade: "#F4F0E8",
   /** Rules and lines Foyer prints, and the edges of stickers. */
   rule: "#DDD5C7",
+  /** The outline of a button that isn't filled. */
+  outline: "#B9B1A3",
   /** Faint marks, such as an unticked box or a task that's done. */
   faint: "#8C8477",
   /** Labels, details and the second lines of items. */
@@ -75,7 +77,8 @@ export function textStyle(look: TextLook): TextStyle {
 }
 
 /** Sizes in points: touch targets, where the phone's layout ends, each device's side margins and
- *  titles, small marks, and the widths of panels and columns. */
+ *  titles, small marks, the capture button and buttons' pictures, and the widths of panels and
+ *  columns. */
 export const sizes = {
   touchTarget: 44,
   wideFrom: 700,
@@ -84,6 +87,10 @@ export const sizes = {
   /** Small things drawn in views: a box to tick or a handle, a swatch or a person's marker, and
    *  the round mark on today's number or the room a sticker keeps for its box. */
   mark: { small: 16, medium: 24, large: 32 },
+  /** The capture button's width, on a phone and on a wide screen. */
+  capture: { phone: 52, wide: 60 },
+  /** How long the strokes of a button's picture are, on a round button and on the capture button. */
+  icon: { round: 12, capture: 18 },
   /** A panel or a question laid over a view. */
   panel: 320,
   /** A column of lists, such as the overview's. */
@@ -171,11 +178,12 @@ export const blockLooks: Record<TextBlockKind, { size: number; bold: boolean; ab
   numbered: { size: 12, bold: false, above: 0 },
 };
 
-/** One drop shadow, in points, with its blur as CSS measures it. */
-export type Shadow = { x: number; y: number; blur: number; colour: string };
+/** One shadow, in points, with its blur as CSS measures it: dropped behind, or inset within. */
+export type Shadow = { x: number; y: number; blur: number; colour: string; inset?: boolean };
 
 /** The three heights something sits at: printed on the paper, stuck to it, and lifted while it's
- *  held, which also turns it and raises it. A page lies on the surface with shadows of its own. */
+ *  held, which also turns it and raises it. A page lies on the surface with shadows of its own, and
+ *  a filled button pressed in sinks into the paper. */
 export const depth = {
   printed: [] as readonly Shadow[],
   stuck: [
@@ -190,15 +198,26 @@ export const depth = {
     { x: 0, y: 1, blur: 2, colour: "rgba(60, 48, 30, 0.14)" },
     { x: 0, y: 8, blur: 22, colour: "rgba(60, 48, 30, 0.1)" },
   ] as readonly Shadow[],
+  pressed: [
+    { x: 0, y: 2, blur: 4, colour: "rgba(0, 0, 0, 0.45)", inset: true },
+  ] as readonly Shadow[],
 } as const;
 
 /** How something lifted is held: raised, turned and a little larger. */
 export const liftedHold = { raise: 8, turn: -3, scale: 1.04 } as const;
 
+/** How far a button sinks while it's pressed. */
+export const pressedSink = 1;
+
 /** Shadows as a CSS `box-shadow`, which React Native takes on the iPad and the web. */
 export function boxShadow(shadows: readonly Shadow[]): string {
   if (shadows.length === 0) return "none";
-  return shadows.map(({ x, y, blur, colour }) => `${x}px ${y}px ${blur}px ${colour}`).join(", ");
+  return shadows
+    .map(
+      ({ x, y, blur, colour, inset }) =>
+        `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${colour}`,
+    )
+    .join(", ");
 }
 
 /** The device a view is laid out for: a phone below `sizes.wideFrom` points wide; otherwise the

@@ -53,12 +53,18 @@ test("captures a task into the Inbox from every destination", async ({ page }, t
 
   for (const destination of ["Calendar", "Notebook", "Tasks"]) {
     await page.getByRole("tab", { name: destination }).click();
-    await page.getByRole("button", { name: "Capture", exact: true }).click();
+    await page.getByRole("button", { name: "Capture a task", expanded: false }).click();
+    await expect(
+      page.getByRole("button", { name: "Capture a task", expanded: true }),
+    ).toBeVisible();
     const title = `Captured from the ${destination} ${Date.now()}`;
     await capture(page, title);
     titles.push(title);
     if (destination === "Notebook") await saveScreenshot(page, testInfo, "capture");
     await page.getByRole("button", { name: "Close" }).click();
+    await expect(
+      page.getByRole("button", { name: "Capture a task", expanded: false }),
+    ).toBeVisible();
   }
   await expect(page.getByText(/not saved yet/)).toBeHidden();
 
@@ -72,7 +78,7 @@ test("captures a task into the Inbox from every destination", async ({ page }, t
 
 test("captures several tasks in a row without leaving the field", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await page.getByRole("button", { name: "Capture a task" }).click();
   const first = `Buy stamps ${Date.now()}`;
   const second = `Post the letter ${Date.now()}`;
 
@@ -91,7 +97,7 @@ test("says which task it added until the next is typed, even when it's the same"
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await page.getByRole("button", { name: "Capture a task" }).click();
   const title = `Buy stamps ${Date.now()}`;
   await capture(page, title);
   const status = page.getByRole("status");
@@ -106,7 +112,7 @@ test("says which task it added until the next is typed, even when it's the same"
 
 test("won't capture a blank title", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await page.getByRole("button", { name: "Capture a task" }).click();
 
   await page.getByRole("textbox", { name: "Capture" }).fill("   ");
 
@@ -165,7 +171,7 @@ test("makes a capture key that a Shortcut captures with, then replaces and remov
 
 test("adds a task with the Add to Inbox button", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await page.getByRole("button", { name: "Capture a task" }).click();
   const title = `Call the plumber ${Date.now()}`;
 
   await page.getByRole("textbox", { name: "Capture" }).fill(title);
@@ -188,7 +194,7 @@ test("sends a capture made offline once the device connects again", async ({ pag
   online = false;
   await connection?.close();
   await expect(page.getByText(/^Offline/)).toBeVisible();
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await page.getByRole("button", { name: "Capture a task" }).click();
   const title = `Captured offline ${Date.now()}`;
   await capture(page, title);
   await expect(page.getByText(/not saved yet/)).toBeVisible();
@@ -207,7 +213,7 @@ test("can't capture until the household's spaces arrive", async ({ browser }) =>
   await page.routeWebSocket(/\/sync$/, () => {});
   await signIn(page);
 
-  await page.getByRole("button", { name: "Capture", exact: true }).click({
+  await page.getByRole("button", { name: "Capture a task" }).click({
     timeout: bundleBuildTimeout,
   });
   await page.getByRole("textbox", { name: "Capture" }).fill("Call the plumber");

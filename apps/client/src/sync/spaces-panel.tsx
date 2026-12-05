@@ -1,8 +1,9 @@
 import { limitSpaceName } from "@foyer/shared";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
+import { Button } from "../design/buttons";
 import { field, sheet, text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import type { HouseholdSync, SyncState } from "./household-sync";
@@ -115,7 +116,7 @@ function SpaceRow({
             accessibilityLabel={`New name for ${space.name}`}
             autoFocus
           />
-          <Button title="Save" disabled={problem !== null} onPress={save} />
+          <Button title="Save" look="ink" disabled={problem !== null} onPress={save} />
           <Button title="Cancel" onPress={() => setDraft(null)} />
         </View>
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}

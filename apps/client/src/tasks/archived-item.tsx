@@ -1,8 +1,9 @@
 import { minutesOf } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { Button, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { describeEventTime, timeOf } from "../calendar/events";
+import { RoundButton } from "../design/buttons";
 import { band, text } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { describeDay, describeTime } from "../page/calendar-date";
@@ -38,7 +39,7 @@ export function ArchivedItem({
           In {space.name}, which is archived. Restore it to change this {event ? "event" : "task"}.
         </Text>
         <View style={styles.row}>
-          <Button title="Close" onPress={onClose} />
+          <RoundButton label="Close" picture="close" onPress={onClose} />
         </View>
       </ScrollView>
     </View>

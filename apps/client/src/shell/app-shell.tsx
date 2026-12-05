@@ -1,11 +1,12 @@
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from "expo-router/ui";
 import { useState } from "react";
-import { Button, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackendStatus } from "../backend/backend-status";
 import { GoogleCalendarEntry } from "../calendar/google-calendar-views";
 import { CapturePanel } from "../capture/capture-panel";
 import { ShortcutsPanel } from "../capture/shortcuts-panel";
+import { Button, CaptureButton } from "../design/buttons";
 import { choice, chosen, sheet, text, textState, useLayout } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { SignedInAs } from "../session/session-screens";
@@ -48,7 +49,11 @@ export function AppShell() {
       <TabTrigger name="tasks" href="/tasks" asChild>
         <Destination label="Tasks" />
       </TabTrigger>
-      <Button title="Capture" onPress={() => setCaptureShown(!captureShown)} />
+      <CaptureButton
+        label="Capture a task"
+        expanded={captureShown}
+        onPress={() => setCaptureShown(!captureShown)}
+      />
       <View style={side ? styles.sideEnd : styles.bottomEnd}>
         <SyncLine />
         <Button

@@ -1,7 +1,8 @@
 import { calendarLayout, dayAt, dropOnDayPage, keepInDay } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
-import { Button, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Button } from "../design/buttons";
 import { choice, chosen, joinedChoices, sheet, text, textState } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
@@ -126,7 +127,7 @@ function AskToChangeDate({ date, onAnswer }: { date: string; onAnswer: (yes: boo
       <View style={styles.dialog} role="dialog" aria-label="Change the date?">
         <Text style={styles.question}>Did you mean to change the date to {describeDay(date)}?</Text>
         <View style={styles.row}>
-          <Button title="Change the date" onPress={() => onAnswer(true)} />
+          <Button title="Change the date" look="ink" onPress={() => onAnswer(true)} />
           <Button title="Put it back" onPress={() => onAnswer(false)} />
         </View>
       </View>

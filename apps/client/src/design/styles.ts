@@ -21,9 +21,11 @@ export const text = Object.fromEntries(
 ) as Record<keyof typeof textLooks, TextStyle>;
 
 /** The states text can be in, each changing one thing about its kind: done is faint and struck
- *  through, alert is red, chosen is heavier, and reversed is set in paper on a filled mark. */
+ *  through, off is faint, alert is red, chosen is heavier, and reversed is set in paper on a filled
+ *  mark. */
 export const textState = {
   done: { color: colours.faint, textDecorationLine: "line-through" },
+  off: { color: colours.faint },
   alert: { color: colours.red },
   chosen: { fontWeight: weights.semiBold },
   reversed: { color: colours.sticker },

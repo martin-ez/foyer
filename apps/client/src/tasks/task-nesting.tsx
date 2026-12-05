@@ -2,7 +2,8 @@ import { limitItemTitle } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Button } from "../design/buttons";
 import { field, text } from "../design/styles";
 import { spacing } from "../design/tokens";
 import type { HouseholdSync, ItemsUnderDeleted, SyncState } from "../sync/household-sync";
@@ -236,14 +237,14 @@ export function DeleteTask({
               ? "Delete this note and its pages?"
               : "Delete this task and its stickers?"}
           </Text>
-          <Button title="Delete" onPress={() => remove("delete")} />
+          <Button title="Delete" look="ink" onPress={() => remove("delete")} />
         </>
       ) : (
         <>
           <Text style={styles.line}>
             Delete this {noun}? It has {under === 1 ? "an item" : `${under} items`} under it.
           </Text>
-          <Button title="Delete them too" onPress={() => remove("delete")} />
+          <Button title="Delete them too" look="ink" onPress={() => remove("delete")} />
           {parent ? (
             <Button title={`Move them up to “${parent.title}”`} onPress={() => remove("move-up")} />
           ) : null}

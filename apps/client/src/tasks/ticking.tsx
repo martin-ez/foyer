@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, use, useState } from "react";
-import { Button, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Button } from "../design/buttons";
 import { sheet, text } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
@@ -45,6 +46,7 @@ export function TickingProvider({ children }: { children: ReactNode }) {
               <View style={styles.row}>
                 <Button
                   title={count === 1 ? "Tick it too" : "Tick them too"}
+                  look="ink"
                   onPress={() => answer([asking.itemId, ...asking.under])}
                 />
                 <Button title="Only this task" onPress={() => answer([asking.itemId])} />
