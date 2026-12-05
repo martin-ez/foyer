@@ -176,9 +176,14 @@ function NotebookPicker({
   chosen: string | null;
   onChoose: (spaceId: string | null) => void;
 }) {
+  const { wide } = useLayout();
   return (
-    <Bar>
-      <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Notebook">
+    <Bar oneLine>
+      <View
+        style={[styles.choices, wide ? styles.ownRow : null]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Notebook"
+      >
         <Checkbox checked={chosen === null} label="All notes" onChange={() => onChoose(null)}>
           <Text style={styles.line}>All notes</Text>
         </Checkbox>
@@ -233,12 +238,13 @@ function NewNoteBar({
     onAdded(sync.addNote(spaceId, newNoteTitle(localToday())));
   };
 
+  const { wide } = useLayout();
   return (
-    <Bar>
+    <Bar oneLine>
       <Button title="New note" disabled={spaceId === null} onPress={add} />
       {space ? null : (
         <View
-          style={styles.choices}
+          style={[styles.choices, wide ? styles.ownRow : null]}
           accessibilityRole="radiogroup"
           accessibilityLabel="New notes go in"
         >
@@ -385,9 +391,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "center",
     gap: spacing.small,
-    flexBasis: "100%",
     minWidth: 0,
   },
+  ownRow: { flexBasis: "100%" },
   grow: { flex: 1, minWidth: 120 },
   input: field,
   details: band,
