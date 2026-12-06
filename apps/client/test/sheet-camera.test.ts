@@ -5,6 +5,8 @@ import {
   deskMargin,
   fittedCamera,
   largestScale,
+  openingCamera,
+  openingScale,
   type Point,
   panCamera,
   partShown,
@@ -49,6 +51,30 @@ describe("fitting a page to the desk", () => {
     expect(shown.y + shown.height).toBeCloseTo(page.height + deskMargin / fitted);
     expect(shown.x).toBeLessThan(0);
     expect(shown.x + shown.width).toBeGreaterThan(page.width);
+  });
+});
+
+describe("opening a page by its width", () => {
+  const wide = { width: 1000, height: 500 };
+
+  it("makes the page as wide as the desk inside its margin, with its top showing", () => {
+    const camera = openingCamera(wide, page, "width");
+
+    expect(page.width * camera.scale).toBeCloseTo(1000 - deskMargin * 2);
+    expect(camera).toMatchObject({ x: deskMargin, y: deskMargin });
+  });
+
+  it("opens the whole page when asked to fit the page", () => {
+    expect(openingCamera(wide, page, "page")).toEqual(fittedCamera(wide, page));
+  });
+
+  it("never opens a page smaller than it fits whole, or larger than it can zoom", () => {
+    const tall = { width: 400, height: 2000 };
+    const narrow = { width: 10, height: 2000 };
+
+    expect(openingScale(tall, a2Landscape, "width")).toBe(zoomLimits(tall, a2Landscape).smallest);
+    expect(openingScale({ width: 100000, height: 500 }, page, "width")).toBe(largestScale);
+    expect(openingScale(narrow, page, "width")).toBe(0);
   });
 });
 
@@ -142,6 +168,15 @@ describe("resizing the desk", () => {
     const camera = zoomCamera(fittedCamera(view, page), view, page, 2, { x: 500, y: 424 });
 
     expect(resizeCamera(camera, view, { width: 900, height: 848 }, page).scale).toBe(camera.scale);
+  });
+
+  it("keeps a page opened by its width as wide as the new desk", () => {
+    const larger = { width: 1400, height: 848 };
+    const opened = openingCamera(view, page, "width");
+
+    expect(resizeCamera(opened, view, larger, page, "width")).toEqual(
+      openingCamera(larger, page, "width"),
+    );
   });
 
   it("fits a page shown on a desk that had no room yet", () => {

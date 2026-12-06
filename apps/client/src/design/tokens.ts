@@ -159,6 +159,12 @@ export const sizes = {
   panel: 320,
   /** A column of lists, such as Today's. */
   column: 560,
+  /** A page beside a list on a wide screen: the list's widest on the iPad and on a desktop, and
+   *  the space between the list and the page. */
+  besideList: { list: { iPad: 500, desktop: 580 }, gap: { iPad: 40, desktop: 56 } },
+  /** The edge of the next page that peeks in at the right of a page with the whole width, on the
+   *  iPad and on a desktop, the shade along it, and the round button in it that turns to it. */
+  nextPage: { edge: { iPad: 80, desktop: 96 }, shade: 48, button: 40 },
 } as const;
 
 /** How each kind of text looks, by what it is. Printed text is what Foyer says; typed text is
@@ -259,8 +265,16 @@ export const blockLooks: Record<TextBlockKind, { size: number; bold: boolean; ab
   numbered: { size: 12, bold: false, above: 0 },
 };
 
-/** One shadow, in points, with its blur as CSS measures it: dropped behind, or inset within. */
-export type Shadow = { x: number; y: number; blur: number; colour: string; inset?: boolean };
+/** One shadow, in points, with its blur as CSS measures it: dropped behind, or inset within, and
+ *  grown or shrunk by its spread. */
+export type Shadow = {
+  x: number;
+  y: number;
+  blur: number;
+  spread?: number;
+  colour: string;
+  inset?: boolean;
+};
 
 /** The three heights something sits at: printed on the paper, stuck to it, and lifted while it's
  *  held, which also turns it and raises it. A page lies on the surface with shadows of its own, a
@@ -280,6 +294,22 @@ export const depth = {
     { x: 0, y: 8, blur: 22, colour: "rgba(60, 48, 30, 0.1)" },
   ] as readonly Shadow[],
   pointing: [{ x: 0, y: 3, blur: 8, colour: "rgba(60, 48, 30, 0.22)" }] as readonly Shadow[],
+  /** A round button lying over a page, such as the one in the next page's edge that turns to it. */
+  overPage: [
+    { x: 0, y: 1, blur: 2, colour: "rgba(60, 48, 30, 0.18)" },
+    { x: 0, y: 4, blur: 12, colour: "rgba(60, 48, 30, 0.14)" },
+  ] as readonly Shadow[],
+  /** The shade along the edge of a page where it's bound, `sizes.nextPage.shade` deep. */
+  binding: [
+    {
+      x: sizes.nextPage.shade,
+      y: 0,
+      blur: sizes.nextPage.shade,
+      spread: -sizes.nextPage.shade,
+      colour: "rgba(60, 48, 30, 0.16)",
+      inset: true,
+    },
+  ] as readonly Shadow[],
   pressed: [
     { x: 0, y: 2, blur: 4, colour: "rgba(0, 0, 0, 0.45)", inset: true },
   ] as readonly Shadow[],
@@ -457,8 +487,8 @@ export function boxShadow(shadows: readonly Shadow[]): string {
   if (shadows.length === 0) return "none";
   return shadows
     .map(
-      ({ x, y, blur, colour, inset }) =>
-        `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${colour}`,
+      ({ x, y, blur, spread, colour, inset }) =>
+        `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${spread === undefined ? "" : `${spread}px `}${colour}`,
     )
     .join(", ");
 }

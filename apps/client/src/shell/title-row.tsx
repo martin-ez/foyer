@@ -7,16 +7,18 @@ import { type CardsHandle, useCardsHandle } from "./cards-handle";
 
 const pullAfterPoints = 8;
 
-/** A view's title row: its title, the line under it when there's something to say, and the view's
- *  controls at the end, wrapping under the title when they don't fit. Inside the frame, the title is
- *  the handle back to all the cards: tapping it, or pulling it down, shrinks the view into its card. */
+/** A view's title row: a control before the title, if any, the title, the line under it, and the
+ *  view's controls, which wrap when they don't fit. Inside the frame, tapping the title or pulling
+ *  it down shrinks the view into its card. */
 export function TitleRow({
   title,
   subtitle,
+  before,
   children,
 }: {
   title: string;
   subtitle?: string;
+  before?: ReactNode;
   children?: ReactNode;
 }) {
   const layout = useLayout();
@@ -24,6 +26,7 @@ export function TitleRow({
   const words = <Text style={[titleStyle(layout), styles.words]}>{title}</Text>;
   return (
     <View style={[styles.row, { paddingHorizontal: layout.margin }]}>
+      {before ? <View style={styles.before}>{before}</View> : null}
       <View style={styles.title}>
         {cards ? (
           <View accessibilityRole="header">
@@ -147,6 +150,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.small,
     backgroundColor: colours.surface,
   },
+  before: { marginLeft: -(sizes.touchTarget - sizes.icon.large) / 2 },
   title: { flexShrink: 1 },
   handle: { flexDirection: "row", alignItems: "flex-start", gap: spacing.extraSmall },
   words: { flexShrink: 1 },
