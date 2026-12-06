@@ -1,12 +1,13 @@
 import { StyleSheet, View } from "react-native";
 import { lines, radii } from "./tokens";
 
-/** What a picture shows: a plus to add, a cross to close, the chevron beside a view's title, the
- *  arrows back and on, the dots of a menu, and a day, a week and a month for the Calendar's
- *  switch. */
+/** What a picture shows: a plus to add, a cross to close on a round button and a larger one to
+ *  close on its own, the chevron beside a view's title, the arrows back and on, the dots of a
+ *  menu, and a day, a week and a month for the Calendar's switch. */
 export type PictureName =
   | "add"
   | "close"
+  | "cross"
   | "down"
   | "previous"
   | "next"
@@ -24,6 +25,10 @@ const grid = 24;
 const marks = { stroke: 2, outline: 1.6 };
 
 const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; marks: Mark[] }> = {
+  cross: {
+    stroke: marks.stroke,
+    marks: [{ line: [6, 6, 18, 18] }, { line: [18, 6, 6, 18] }],
+  },
   down: {
     stroke: marks.stroke,
     marks: [{ line: [6, 9, 12, 15] }, { line: [12, 15, 18, 9] }],

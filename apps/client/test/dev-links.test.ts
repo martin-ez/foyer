@@ -41,6 +41,17 @@ describe("followDevLink", () => {
     expect(handler.mock.calls[0]?.[0].get("ms")).toBe("1500");
   });
 
+  it("hands the card that the view of all the cards opens from to what shows it", () => {
+    const handler = vi.fn();
+    const stop = handleDevLink("all-cards", handler);
+
+    const followed = followDevLink("foyer://dev/all-cards?from=Garden%20plans");
+    stop();
+
+    expect(followed).toBe(true);
+    expect(handler.mock.calls[0]?.[0].get("from")).toBe("Garden plans");
+  });
+
   it("follows the link given as a path too", () => {
     const handler = vi.fn();
     const stop = handleDevLink("sign-in", handler);

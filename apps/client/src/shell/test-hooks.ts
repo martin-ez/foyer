@@ -11,6 +11,8 @@ export type TestHooks = {
   addStrokes?: (fixture: unknown) => string[];
   /** Lays every card, in each of its states, over the open view. */
   showCards?: () => void;
+  /** Shows the view of all the cards, opened from the card named `from`, or Today's. */
+  showAllCards?: (from?: string) => void;
 };
 
 declare global {
