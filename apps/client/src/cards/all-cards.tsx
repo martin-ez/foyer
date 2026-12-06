@@ -17,19 +17,14 @@ import { Card } from "./card";
 import type { Place } from "./card-contents";
 import { cardPlaces, placeName, samePlace } from "./card-order";
 
-/** How far a finger moves sideways before it swipes the cards rather than taps one, in points. */
-const swipeSlop = 8;
-/** How fast a finger leaves the cards, in points a millisecond, for them to move on a card. */
-const flickSpeed = 0.2;
-/** How much of a swipe past the first or the last card moves them. */
-const pastTheEnd = 0.3;
+const swipeAfterPoints = 8;
+const flickPointsPerMillisecond = 0.2;
+const shareOfASwipePastTheEnds = 0.3;
 const spring = { speed: 16, bounciness: 4 };
 
-/** The view of all the cards, one for each place in the row's order, opened from the card of
- *  `from`. On a phone, the card in front is in the middle with its neighbours at each edge,
- *  swiped along, over every card's name; on a wide screen, every card lies in one row, each over
- *  the one before, with `from`'s lifted. Tapping the card in front on a phone, or any card on a
- *  wide screen, calls `onOpen` with its place; Close calls `onClose`. */
+/** Every card in the row's order, opened from `from`'s: swiped along with their names under
+ *  them on a phone, and overlapping in one row with `from`'s lifted on a wide screen. Opening a
+ *  card calls `onOpen` with its place, and Close calls `onClose`. */
 export function AllCards({
   from,
   onOpen,
@@ -109,16 +104,18 @@ function Carousel({
   const [position] = useState(() => new Animated.Value(front));
   const heading = useRef(front);
   const held = useRef(front);
-  const swiping = useRef(false);
+  const ignoreTheClickAfterASwipe = useRef(false);
   const [across, setAcross] = useState(0);
 
-  // A card added or archived before the one in front moves the row under it, not the card.
-  useEffect(() => {
-    if (heading.current === front) return;
-    heading.current = front;
-    position.stopAnimation();
-    position.setValue(front);
-  }, [position, front]);
+  useEffect(
+    function keepTheCardInFrontWhenCardsComeAndGo() {
+      if (heading.current === front) return;
+      heading.current = front;
+      position.stopAnimation();
+      position.setValue(front);
+    },
+    [position, front],
+  );
 
   const bring = useCallback(
     (index: number) => {
@@ -134,25 +131,28 @@ function Carousel({
   const responder = useMemo(() => {
     const swiped = (dx: number) => held.current - dx / step;
     const settle = (dx: number, vx: number) => {
-      // The web still clicks the card a swipe ends on, which mustn't count as tapping it.
       setTimeout(() => {
-        swiping.current = false;
+        ignoreTheClickAfterASwipe.current = false;
       });
       const at = swiped(dx);
       const to =
-        vx < -flickSpeed ? Math.ceil(at) : vx > flickSpeed ? Math.floor(at) : Math.round(at);
+        vx < -flickPointsPerMillisecond
+          ? Math.ceil(at)
+          : vx > flickPointsPerMillisecond
+            ? Math.floor(at)
+            : Math.round(at);
       bring(Math.min(Math.max(to, 0), last));
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-        Math.abs(dx) > swipeSlop && Math.abs(dx) > Math.abs(dy),
+        Math.abs(dx) > swipeAfterPoints && Math.abs(dx) > Math.abs(dy),
       onPanResponderGrant: () => {
-        swiping.current = true;
+        ignoreTheClickAfterASwipe.current = true;
         position.stopAnimation((value) => {
           held.current = value;
         });
       },
-      onPanResponderMove: (_, { dx }) => position.setValue(resisted(swiped(dx), last)),
+      onPanResponderMove: (_, { dx }) => position.setValue(slowedPastTheEnds(swiped(dx), last)),
       onPanResponderRelease: (_, { dx, vx }) => settle(dx, vx),
       onPanResponderTerminate: (_, { dx, vx }) => settle(dx, vx),
     });
@@ -193,7 +193,7 @@ function Carousel({
                 place={place}
                 width={width}
                 onOpen={() => {
-                  if (swiping.current) return;
+                  if (ignoreTheClickAfterASwipe.current) return;
                   if (index === front) onOpen(place);
                   else bring(index);
                 }}
@@ -213,10 +213,9 @@ function Carousel({
   );
 }
 
-/** Where the row is while it's swiped past its first or last card: only part of the way. */
-function resisted(at: number, last: number): number {
-  if (at < 0) return at * pastTheEnd;
-  if (at > last) return last + (at - last) * pastTheEnd;
+function slowedPastTheEnds(at: number, last: number): number {
+  if (at < 0) return at * shareOfASwipePastTheEnds;
+  if (at > last) return last + (at - last) * shareOfASwipePastTheEnds;
   return at;
 }
 

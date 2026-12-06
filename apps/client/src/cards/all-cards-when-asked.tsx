@@ -5,10 +5,9 @@ import { setTestHooks } from "../shell/test-hooks";
 import { AllCards } from "./all-cards";
 import { cardPlaces, placeName } from "./card-order";
 
-/** Draws nothing until a check calls `foyerTest.showAllCards(from)`, or the iPad follows
- *  `foyer://dev/all-cards?from=<name>`, then shows the view of all the cards over the app, opened
- *  from the card named `from`, or Today's. Tapping a card to open it, or Close, hides it. Put it
- *  last in the frame. Null in production builds, which leave it out. */
+/** Shows the view of all the cards over the app when a check calls `foyerTest.showAllCards`, or
+ *  the iPad follows `foyer://dev/all-cards?from=<name>`, until a card or Close is tapped. Null in
+ *  production builds. */
 export const AllCardsWhenAsked = __DEV__ ? WhenAsked : null;
 
 function WhenAsked() {
