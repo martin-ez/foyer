@@ -107,9 +107,11 @@ function Figure({
 }) {
   const { wide } = useLayout();
   const front = wide ? cards.front.wide : cards.front.phone;
-  const room = grows ? (front * (cards.opening.scale - 1)) / 2 : 0;
+  const growth = grows ? (cards.opening.scale - 1) / 2 : 0;
+  const across = front * growth;
+  const down = front * cards.tallness * growth;
   return (
-    <View style={[styles.figure, { marginHorizontal: room, marginBottom: room }]}>
+    <View style={[styles.figure, { marginHorizontal: across, marginVertical: down }]}>
       {children}
       <Text style={text.detail}>{caption}</Text>
     </View>
