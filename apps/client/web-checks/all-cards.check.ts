@@ -51,7 +51,7 @@ test("lays every card in the row's order, from the card it was opened from", asy
 }, testInfo) => {
   const [first, second] = await twoSpaces(page, testInfo);
 
-  await showAllCards(page, first);
+  await showAllCards(page, second);
 
   const row = ["Today", "Calendar", "Inbox", first, second];
   const middles = [];
@@ -65,11 +65,13 @@ test("lays every card in the row's order, from the card it was opened from", asy
     const tabs = await names(page).getByRole("tab").allTextContents();
     expect(tabs.slice(0, 3)).toEqual(["Today", "Calendar", "Inbox"]);
     expect(tabs.indexOf(first)).toBeLessThan(tabs.indexOf(second));
-    await inFront(page, first);
+    await inFront(page, second);
   } else {
     await expect(names(page)).toHaveCount(0);
-    const lifted = await boxOf(card(page, first));
-    for (const name of ["Inbox", second]) {
+    const lifted = await boxOf(card(page, second));
+    expect(lifted.x).toBeGreaterThanOrEqual(0);
+    expect(lifted.x + lifted.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+    for (const name of ["Inbox", first]) {
       expect(lifted.y).toBeLessThan((await boxOf(card(page, name))).y);
     }
   }
