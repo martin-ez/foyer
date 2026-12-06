@@ -11,11 +11,9 @@ import type { RowDetail } from "./row-details";
  *  folds or unfolds them. */
 export type RowUnder = { count: number; folded: boolean; onFold: () => void };
 
-/** An item as a row in a list, indented by its depth: a task's round tick, an event's ticket or a
- *  note's page, its title, wrapped, and its second line, `details`, after its `space` where items
- *  from several spaces meet. A ticked task is crossed out and ticked in `ticked`, the colour of
- *  whoever ticked it. Tapping the row opens the item, and items with others under it have a
- *  control to fold them away. */
+/** An item as a row in a list, indented by its depth: its tick, ticket or page, its title and its
+ *  second line, after its `space` where spaces meet. A ticked task is crossed out in `ticked`, the
+ *  colour of whoever ticked it. Tapping the row opens the item. */
 export function ListRow({
   item,
   depth,

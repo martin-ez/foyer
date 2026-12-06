@@ -49,8 +49,7 @@ export function isStickerDone(
 
 /** A space's tasks, and the events and notes under them, in list order: top-level tasks by their
  *  stickers on its pages, page by page, top to bottom, then left to right, each followed by the
- *  items under it, by their stickers on its body page. Items without such a sticker come last
- *  among them. */
+ *  items under it, by their stickers on its body page, and those without a sticker last. */
 export function spaceList(
   spaceId: string,
   items: Iterable<Item>,
@@ -59,10 +58,9 @@ export function spaceList(
   return spaceTree(spaceId, items, stickers).map(({ item }) => item);
 }
 
-/** A space's tasks, and the events and notes under them, in list order, as `spaceList` gives
- *  them, each with how deep it is: 0 at the top of the space, 1 under a top-level task, and so on.
- *  A task under an item the list leaves out, such as a note at the top of the space, is listed at
- *  the top. */
+/** `spaceList`'s items, each with how deep it is: 0 at the top of the space, 1 under a top-level
+ *  task, and so on. A task under an item the list leaves out, such as a note at the top of the
+ *  space, is listed at the top. */
 export function spaceTree(
   spaceId: string,
   items: Iterable<Item>,

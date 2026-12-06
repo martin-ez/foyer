@@ -80,6 +80,10 @@ describe("rowDetails", () => {
       { text: "Wed 9 Dec" },
       { text: "16:30 – 17:30" },
     ]);
+    expect(said(event({ at: ["2026-12-02T16:30:00Z", "2026-12-02T17:30:00Z"] }))).toEqual([
+      { text: "Today" },
+      { text: "16:30 – 17:30" },
+    ]);
     expect(said(event({ at: ["2026-12-02T16:30:00Z", "2026-12-02T17:30:00Z"] }), true)).toEqual([
       { text: "16:30 – 17:30" },
     ]);

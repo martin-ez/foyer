@@ -76,11 +76,9 @@ export function TasksPanel({
   );
 }
 
-/** A list of tasks, and the events and notes under them, named by its heading, each a row
- *  indented by its depth, with what it says when it's `empty`. Tasks can be ticked, tapping a row
- *  opens it, and the items under an item can be folded away. Where items from several spaces
- *  meet, given their `spaces`, each names its space beside the space's tab. In Today, rows leave
- *  today's date out. */
+/** A list named by its heading, of tasks and the items under them as rows, with what it says when
+ *  it's `empty`. Items under an item fold away. Given their `spaces`, rows name their space, and
+ *  `inToday` they leave today's date out. */
 export function TaskList({
   heading,
   tasks,

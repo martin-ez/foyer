@@ -7,9 +7,8 @@ import { describeRepeatBriefly, repeatOf } from "./repeats";
 export type RowDetail = { text: string; overdue?: boolean };
 
 /** What an item's second line in a list says, part by part: a task's date, or since when it's
- *  overdue, its time and how often it repeats; an event's days and times; nothing for a note.
- *  `today` is the device's own date. In Today, where every item is today's, today's date is left
- *  out rather than said. */
+ *  overdue, its time and repeat; an event's days and times. `today` is the device's date, which
+ *  Today, where every item is today's, leaves out. */
 export function rowDetails(
   item: Item,
   { today, inToday = false, locale }: { today: string; inToday?: boolean; locale?: string },

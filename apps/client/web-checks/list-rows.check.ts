@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openCard } from "./moving";
+import { newNote, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { addTask, bundleBuildTimeout, openSpaceOfItsOwn, stickerOf } from "./tasks";
+import { addTask, bundleBuildTimeout, openSpace, openSpaceOfItsOwn, stickerOf } from "./tasks";
 
 let space = "";
 
@@ -11,7 +12,6 @@ test.beforeEach(async ({ page }) => {
   space = await openSpaceOfItsOwn(page);
 });
 
-/** A day `days` from today in the browser, as a plain date, and as a row's second line says it. */
 function dayInBrowser(page: Page, days: number): Promise<{ date: string; said: string }> {
   return page.evaluate((offset) => {
     const now = new Date();
@@ -66,4 +66,33 @@ test("says each task's date, or since when it's overdue, under its title", async
   await expect(inToday).toContainText(space);
   await expect(inToday).toContainText(`since ${yesterday.said}`);
   await expect(page.getByRole("list", { name: "Tasks" }).getByText(dated)).toBeHidden();
+});
+
+test("lists a note under its task, and opens it", async ({ page }, testInfo) => {
+  const party = await addTask(page, `Party ${Date.now()}`);
+  await openNotebookOf(page, space);
+  const ideas = `Guest ideas ${Date.now()}`;
+  await newNote(page, ideas);
+  await page.getByRole("button", { name: "About this note" }).click();
+  await page.getByLabel("Put it under a task or note").fill(party);
+  await page.getByRole("button", { name: `Put under “${party}”` }).click();
+  await saved(page);
+
+  await openSpace(page, space);
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const names = await page
+    .getByRole("list", { name: space })
+    .getByRole("listitem")
+    .allTextContents();
+  expect(names.findIndex((name) => name.startsWith(ideas))).toBe(
+    names.findIndex((name) => name.startsWith(party)) + 1,
+  );
+  await saveScreenshot(page, testInfo, "list-note-under-task");
+
+  await page
+    .getByRole("list", { name: space })
+    .getByRole("button", { name: `Note: ${ideas}` })
+    .click();
+
+  await expect(notePage(page, ideas, 1)).toBeVisible();
 });
