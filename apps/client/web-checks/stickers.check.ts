@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -22,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 
 test("adds a task to a space's page, as a sticker", async ({ page }, testInfo) => {
   await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
-  await page.getByLabel("New task").fill("   ");
+  await page.getByRole("textbox", { name: "New task", exact: true }).fill("   ");
   await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
 
   const title = await addTask(page);
@@ -42,7 +44,7 @@ test("moves a sticker by dragging it, on this device and another", async ({ page
   await expectOnAnotherDevice
     .poll(async () => (await boxOf(stickerOf(other, title))).x)
     .toBeGreaterThan(before.x);
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   await saveScreenshot(page, testInfo, "moved-sticker");
 });
 
@@ -82,10 +84,10 @@ test("keeps a task open while the Calendar is shown", async ({ page }) => {
   await stickerOf(page, title).click();
   await expect(pageTitle(page)).toHaveText(title);
 
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await expect(page.getByLabel("Title")).toBeHidden();
   await expect(pageTitle(page)).not.toHaveText(title);
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, space);
 
   await expect(pageTitle(page)).toHaveText(title);
   await expect(page.getByLabel("Title")).toHaveValue(title);

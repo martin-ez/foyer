@@ -1,7 +1,9 @@
 import { type Browser, expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { closeAllCards, showAllCards, titleHandle } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
+import { notSavedYet, offline, saved, upToDate } from "./sync-status";
 import { bundleBuildTimeout, openApp, openSpace, openSpaceOfItsOwn, stickerOf } from "./tasks";
 
 test.beforeEach(() => {
@@ -22,7 +24,7 @@ async function connectionToTheHousehold(page: Page) {
     async goOffline() {
       online = false;
       await connection?.close();
-      await expect(page.getByText(/^Offline/)).toBeVisible();
+      await offline(page);
     },
     comeBack() {
       online = true;
@@ -32,9 +34,9 @@ async function connectionToTheHousehold(page: Page) {
 
 async function addTaskOffline(page: Page): Promise<string> {
   const title = `Added offline ${Date.now()}`;
-  await page.getByLabel("New task").fill(title);
+  await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
   await page.getByRole("button", { name: "Add task" }).click();
-  await expect(page.getByText(/not saved yet/)).toBeVisible();
+  await notSavedYet(page);
   return title;
 }
 
@@ -57,13 +59,14 @@ test("sends a change made offline once the page is reloaded and connects again",
 
   await page.reload();
 
-  await expect(page.getByText(/^Offline.* · \d+ not saved yet$/)).toBeVisible({
-    timeout: bundleBuildTimeout,
-  });
+  await expect(titleHandle(page)).toBeVisible({ timeout: bundleBuildTimeout });
+  await showAllCards(page);
+  await expect(page.getByText(/^Offline.* · \d+ not saved yet$/)).toBeVisible();
   await saveScreenshot(page, testInfo, "unsent-after-reload");
+  await closeAllCards(page);
   connection.comeBack();
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: timeToConnectAgain });
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await upToDate(page, timeToConnectAgain);
+  await saved(page);
   const other = await sameMemberInAnotherBrowser(browser, space);
   await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
   await other.context().close();
@@ -82,13 +85,13 @@ test("never sends a member's unsent changes for another member signed in on the 
 
   const shared = await context.newPage();
   await signIn(shared, housemate);
-  await expect(shared.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-  await expect(shared.getByText(/not saved yet/)).toBeHidden();
+  await upToDate(shared);
+  await saved(shared);
   await expect(shared.getByText(/^Couldn't save/)).toBeHidden();
 
   await signIn(shared, member);
-  await expect(shared.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-  await expect(shared.getByText(/not saved yet/)).toBeHidden();
+  await upToDate(shared);
+  await saved(shared);
   const other = await sameMemberInAnotherBrowser(browser, space);
   await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
   await other.context().close();
@@ -106,23 +109,24 @@ test("reloads a tab left open as one member once another signs in on the same br
 
   const shared = await context.newPage();
   await signIn(shared, housemate);
-  await expect(shared.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(shared);
   const reloaded = page.waitForEvent("load", { timeout: timeToConnectAgain });
   connection.comeBack();
 
   await reloaded;
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
+  await showAllCards(page);
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByText("Signed in as housemate")).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   await expect(page.getByText(/^Couldn't save/)).toBeHidden();
   await saveScreenshot(page, testInfo, "reloaded-as-another-member");
   const other = await sameMemberInAnotherBrowser(browser, space);
   await expect(stickerOf(other, title)).toBeHidden();
 
   await signIn(shared, member);
-  await expect(shared.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-  await expect(shared.getByText(/not saved yet/)).toBeHidden();
+  await upToDate(shared);
+  await saved(shared);
   await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
   await other.context().close();
 });
@@ -134,8 +138,8 @@ test("keeps nothing once the household has saved the changes", async ({ page }) 
 
   await page.reload();
 
-  await expect(page.getByText(/^Offline/)).toBeVisible({ timeout: bundleBuildTimeout });
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await offline(page, bundleBuildTimeout);
+  await saved(page);
 });
 
 test("asks before signing out with unsent changes, and forgets them once signed out", async ({
@@ -146,6 +150,7 @@ test("asks before signing out with unsent changes, and forgets them once signed 
   await connection.goOffline();
   const title = await addTaskOffline(page);
 
+  await showAllCards(page);
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
@@ -154,7 +159,7 @@ test("asks before signing out with unsent changes, and forgets them once signed 
   await saveScreenshot(page, testInfo, "sign-out-with-unsent-changes");
   await page.getByRole("button", { name: "Stay signed in" }).click();
   await expect(page.getByText(/^Signed in as /)).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeVisible();
+  await notSavedYet(page);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("button", { name: "Sign out anyway" }).click();
@@ -162,7 +167,7 @@ test("asks before signing out with unsent changes, and forgets them once signed 
   connection.comeBack();
   await openApp(page);
 
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   await openSpace(page, space);
   await expect(stickerOf(page, title)).toBeHidden();
 });

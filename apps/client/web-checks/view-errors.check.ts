@@ -1,6 +1,8 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { allCardsHeading, openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
+import { notSavedYet, offline, upToDate } from "./sync-status";
 import {
   bundleBuildTimeout,
   openApp,
@@ -44,7 +46,7 @@ async function connectionToTheHousehold(page: Page) {
     async goOffline() {
       online = false;
       await connection?.close();
-      await expect(page.getByText(/^Offline/)).toBeVisible();
+      await offline(page);
     },
     comeBack() {
       online = true;
@@ -52,7 +54,7 @@ async function connectionToTheHousehold(page: Page) {
   };
 }
 
-test("keeps the bar and sends unsaved changes when the open view fails", async ({
+test("keeps the way to the cards and sends unsaved changes when the open view fails", async ({
   page,
 }, testInfo) => {
   const errors: string[] = [];
@@ -63,14 +65,14 @@ test("keeps the bar and sends unsaved changes when the open view fails", async (
   const space = await openSpaceOfItsOwn(page);
   await connection.goOffline();
   const title = `Added just before the view failed ${Date.now()}`;
-  await page.getByLabel("New task").fill(title);
+  await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
   await page.getByRole("button", { name: "Add task" }).click();
-  await expect(page.getByText(/not saved yet/)).toBeVisible();
+  await notSavedYet(page);
 
   await throwInOpenView(page);
 
-  await expect(page.getByRole("tab", { name: "Tasks", selected: true })).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "All the cards" })).toBeVisible();
+  await notSavedYet(page);
   expect(errors.join("\n")).toContain(thrownOnPurpose);
   await saveScreenshot(page, testInfo, "view-failed");
 
@@ -80,36 +82,38 @@ test("keeps the bar and sends unsaved changes when the open view fails", async (
   const reloaded = page.waitForEvent("load", { timeout: 40_000 });
   connection.comeBack();
   await reloaded;
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-  await expect(page.getByRole("tab", { name: "Tasks", selected: true })).toBeVisible();
-  await expect(pageTitle(page)).toBeVisible();
+  await upToDate(page);
+  await expect(pageTitle(page)).toHaveText(new RegExp(`^${space}, page \\d+$`));
   const other = await sameMemberOnAnotherDevice(page, space);
   await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
 });
 
-test("opens a view again after it failed, when another view is opened", async ({ page }) => {
+test("opens a view again after it failed, when another card is opened", async ({ page }) => {
   await openApp(page);
-  await page.getByRole("tab", { name: "Notebook" }).click();
-  await expect(pageTitle(page)).toHaveText("Notebook");
+  await openCard(page, "Calendar");
 
   await throwInOpenView(page);
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await page.getByRole("button", { name: "All the cards" }).click();
+  await expect(allCardsHeading(page)).toBeAttached();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByText("This view couldn't be shown.")).toBeVisible();
+  await openCard(page, "Inbox");
 
   await expect(page.getByText("This view couldn't be shown.")).toBeHidden();
   await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
-  await page.getByRole("tab", { name: "Notebook" }).click();
-  await expect(pageTitle(page)).toHaveText("Notebook");
+  await openCard(page, "Calendar");
+  await expect(page.getByRole("button", { name: "Next day" })).toBeVisible();
 });
 
 test("reloads at once when the open view fails with nothing unsaved", async ({ page }) => {
   await openApp(page);
-  await page.getByRole("tab", { name: "Notebook" }).click();
+  await openCard(page, "Inbox");
   await throwInOpenView(page);
 
   const reloaded = page.waitForEvent("load");
   await page.getByRole("button", { name: "Reload" }).click();
   await reloaded;
 
-  await expect(pageTitle(page)).toHaveText("Notebook", { timeout: bundleBuildTimeout });
+  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/, { timeout: bundleBuildTimeout });
   await expect(page.getByText("This view couldn't be shown.")).toBeHidden();
 });

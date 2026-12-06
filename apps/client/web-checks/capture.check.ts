@@ -1,6 +1,8 @@
 import { expect, type Page, type TestInfo, test, type WebSocketRoute } from "@playwright/test";
+import { closeAllCards, openCard, showAllCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
+import { notSavedYet, offline, saved, upToDate } from "./sync-status";
 import { bundleBuildTimeout } from "./tasks";
 
 test.beforeEach(() => {
@@ -9,7 +11,7 @@ test.beforeEach(() => {
 
 async function open(page: Page, email?: string) {
   await signIn(page, email);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
 }
 
 async function capture(page: Page, title: string) {
@@ -27,7 +29,7 @@ async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
 }
 
 async function openInboxList(page: Page) {
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "List", exact: true }).click();
   return page.getByRole("list", { name: "Inbox" });
 }
@@ -37,6 +39,7 @@ function keyHolderOfItsOwnFor(testInfo: TestInfo): string {
 }
 
 async function openShortcuts(page: Page) {
+  await showAllCards(page);
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Shortcuts" }).click();
 }
@@ -47,12 +50,12 @@ async function makeKey(page: Page) {
   return (await page.getByLabel("Capture key").textContent()) ?? "";
 }
 
-test("captures a task into the Inbox from every destination", async ({ page }, testInfo) => {
+test("captures a task into the Inbox from each card's view", async ({ page }, testInfo) => {
   await open(page);
   const titles: string[] = [];
 
-  for (const destination of ["Calendar", "Notebook", "Tasks"]) {
-    await page.getByRole("tab", { name: destination }).click();
+  for (const destination of ["Today", "Calendar", "Inbox"]) {
+    await openCard(page, destination);
     await page.getByRole("button", { name: "Capture a task", expanded: false }).click();
     await expect(
       page.getByRole("button", { name: "Capture a task", expanded: true }),
@@ -60,13 +63,13 @@ test("captures a task into the Inbox from every destination", async ({ page }, t
     const title = `Captured from the ${destination} ${Date.now()}`;
     await capture(page, title);
     titles.push(title);
-    if (destination === "Notebook") await saveScreenshot(page, testInfo, "capture");
+    if (destination === "Calendar") await saveScreenshot(page, testInfo, "capture");
     await page.getByRole("button", { name: "Close" }).click();
     await expect(
       page.getByRole("button", { name: "Capture a task", expanded: false }),
     ).toBeVisible();
   }
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
 
   const other = await sameMemberOnAnotherDevice(page);
   for (const device of [page, other]) {
@@ -129,7 +132,7 @@ test("makes a capture key that a Shortcut captures with, then replaces and remov
   const address = (await page.getByLabel("Capture address").textContent()) ?? "";
   await expect(page.getByText(/^Your capture key was made on .+, and never used\.$/)).toBeVisible();
   await saveScreenshot(page, testInfo, "capture-key");
-  await page.getByRole("button", { name: "Hide account" }).click();
+  await closeAllCards(page);
 
   const title = `Captured from a Shortcut ${Date.now()}`;
   const sent = await page.request.post(address, {
@@ -193,16 +196,16 @@ test("sends a capture made offline once the device connects again", async ({ pag
   await open(page);
   online = false;
   await connection?.close();
-  await expect(page.getByText(/^Offline/)).toBeVisible();
+  await offline(page);
   await page.getByRole("button", { name: "Capture a task" }).click();
   const title = `Captured offline ${Date.now()}`;
   await capture(page, title);
-  await expect(page.getByText(/not saved yet/)).toBeVisible();
+  await notSavedYet(page);
 
   online = true;
 
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await upToDate(page, 40_000);
+  await saved(page);
   const list = await openInboxList(await sameMemberOnAnotherDevice(page));
   await expect(list.getByRole("button", { name: title })).toBeVisible();
 });

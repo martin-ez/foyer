@@ -13,7 +13,9 @@ import {
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { openWeek } from "./calendar-pages";
 import { type CheckStroke, framesSentBy, inkDevice } from "./ink";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
 import { addTask, bundleBuildTimeout, openSpace, openSpaceOfItsOwn, stickerOf } from "./tasks";
 
 test.beforeEach(() => {
@@ -35,7 +37,7 @@ test("places a task dated on a day with scribbles around them, and on a day full
   const weekPage = weekPageId(monday);
   await dateTask(page, await addTask(page, `Book the plumber ${Date.now()}`), monday);
 
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await openWeek(page, weeks);
   await expect.poll(() => lastInkPulled(sent())).toBe(weekPage);
   const notes = scribblesAtTheTop(areaOf(weekPage, scribbled));
@@ -50,7 +52,7 @@ test("places a task dated on a day with scribbles around them, and on a day full
   await dateTask(page, besideNotes, scribbled);
   const onInk = await addTask(page, `Water the plants ${Date.now()}`);
   await dateTask(page, onInk, inked);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await expect(stickerOf(page, onInk)).toBeVisible();
 
   const stickers = (await sceneOn(page))?.stickers ?? [];
@@ -91,7 +93,7 @@ async function dateTask(page: Page, title: string, date: string) {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
 }
 
 function lastInkPulled(sent: ReturnType<ReturnType<typeof framesSentBy>>): string {

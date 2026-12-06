@@ -2,6 +2,10 @@ appId: io.github.martin-ez.foyer
 name: Draws a day page sharp at four times its size once it rests, then cleans it up
 ---
 - runFlow: steps/open-and-sign-in.yaml
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Calendar
 - tapOn:
     point: 75%, 39%
 - tapOn: Title
@@ -20,7 +24,9 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
     duration: 800
 - tapOn: Draw with the mouse
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 10000
 - copyTextFrom:
     id: scene
@@ -46,7 +52,9 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
 - tapOn: Delete task
 - tapOn: Delete
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 10000
 - copyTextFrom:
     id: scene

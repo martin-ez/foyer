@@ -4,11 +4,6 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { describeDate } from "../page/calendar-date";
 
-/** The `count` notes written most recently, newest first. */
-export function recentNotes(items: Iterable<Item>, count: number): Item[] {
-  return notesInOrder(items).reverse().slice(0, count);
-}
-
 /** The notes among some items, in the order they were made, with notes made at the same moment
  *  in the order of their ids. */
 export function notesInOrder(items: Iterable<Item>): Item[] {

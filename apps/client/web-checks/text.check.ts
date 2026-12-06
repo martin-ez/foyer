@@ -8,8 +8,10 @@ import {
 } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { openDayInWeek } from "./calendar-pages";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -30,8 +32,8 @@ function weeksNoOtherCheckUses(testInfo: TestInfo, which: number): number {
 
 async function openDay(page: Page, weeks: number, email?: string) {
   await signIn(page, email);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await upToDate(page);
+  await openCard(page, "Calendar");
   return openDayInWeek(page, weeks, 3);
 }
 
@@ -72,7 +74,7 @@ function textGroupNamed(page: Page, text: string | RegExp): Locator {
 async function done(page: Page) {
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 }
 
 test("types headings, lists, bold and italic on a day page, and the household sees it", async ({
@@ -194,7 +196,7 @@ test("styles and nests lines with the bar and the keyboard, and deletes text", a
   await page.getByRole("button", { name: "Delete text" }).click();
   await expect(written).toBeHidden();
   await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });
 
 test("writes on a task's body page, which the member's other devices show", async ({
@@ -240,6 +242,6 @@ test("can't change text while offline", async ({ page }, testInfo) => {
 
   online = true;
 
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: 40_000 });
+  await upToDate(page, 40_000);
   await expect(written).toBeEnabled();
 });

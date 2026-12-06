@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { line } from "./ink";
 import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
 import { addTask, bundleBuildTimeout, openSpaceOfItsOwn, sameMemberOnAnotherDevice } from "./tasks";
 
 test.beforeEach(() => {
@@ -41,7 +42,7 @@ test("adds a stroke fixture to the open page, reads it back from the scene, and 
       samples: 120,
     }),
   ]);
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   await saveScreenshot(page, testInfo, "stroke-fixture-added");
 
   const other = await sameMemberOnAnotherDevice(page, space);

@@ -6,7 +6,9 @@ name: Signs in without Google as the email typed
 - inputText: housemate@example.com
 - tapOn: Sign in without Google
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 30000
-- tapOn: Account
+- runFlow: steps/open-account.yaml
 - assertVisible: Signed in as housemate

@@ -5,6 +5,7 @@ import { fittedCamera, type Point, pointOnPage } from "../src/page/sheet-camera"
 import { expectOnAnotherDevice } from "./another-device";
 import { framesSentBy, handwriting, inkDevice, inkFollowed, inkPixels, line } from "./ink";
 import { saveScreenshot } from "./screenshot";
+import { upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -48,7 +49,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   ]);
   await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
   await page.reload();
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
   await openSpace(page, space);
   await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
 });

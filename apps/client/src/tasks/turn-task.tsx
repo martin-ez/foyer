@@ -38,7 +38,7 @@ export function TurnTask({
         state={state}
         onTurn={() => {
           sync.turnIntoNote(task.id);
-          openNote(task.id);
+          openNote(task, state.spaces);
         }}
         onKeep={() => setTurning(null)}
       />

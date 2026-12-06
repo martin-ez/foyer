@@ -10,7 +10,7 @@ Decided in #358 and #336
 - **Gestures follow the fingers** in every frame. Zooming, and spreading a page to the whole width, stay wherever the fingers leave them, with no snapping. A gesture that takes someone somewhere else, such as pulling a view into its card or pulling a layer down, goes once it's pulled far enough, and springs back if let go early.
 - **Every change of place is animated** from where it starts to where it ends: a layer grows out of the sticker or row that opened it and shrinks back into it, a view shrinks into its card and grows out of it, and a page turns under the finger.
 
-Not built yet: the design milestone's views and moves build this, starting with #358 (layers), #359 (the cards) and #361 (the whole width).
+Not built yet: the design milestone's views and moves build this, starting with #358 (layers) and #361 (the whole width).
 
 **Why:** Foyer is a household's shared paper, which people glance at, put down and come back to. If what they see changes without them asking, they lose their place, and in a shared household someone else's change would move things under their finger. Seeing where something came from and where it went keeps people oriented without labels or back buttons.
 

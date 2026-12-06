@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { allCardsHeading, card, openCard, showAllCards } from "./moving";
 import { signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 
 /** How long the first visit may wait while Expo builds the app's bundle. */
 export const bundleBuildTimeout = 120_000;
@@ -8,28 +10,35 @@ export const bundleBuildTimeout = 120_000;
 /** Signs in, and waits until the household is up to date. */
 export async function openApp(page: Page) {
   await signIn(page);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
 }
 
-/** Creates a personal space of the check's own, through the spaces panel, so that no other check
- *  adds to its pages, and returns its name once it's saved. Leaves the Tasks open. */
+/** Makes a space named `name`, shared or personal, with New space among all the cards, and waits
+ *  until it's saved. Leaves the view it was on in front. */
+export async function createSpace(page: Page, name: string, kind: "shared" | "personal") {
+  await showAllCards(page);
+  await page.getByRole("button", { name: "New space" }).click();
+  await page.getByLabel("New space's name").fill(name);
+  await page.getByRole("button", { name: `Create ${kind}` }).click();
+  await expect(card(page, name)).toBeAttached();
+  await saved(page);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(allCardsHeading(page)).toBeHidden();
+}
+
+/** Creates a personal space of the check's own, so that no other check adds to its pages, and
+ *  returns its name once it's saved. Leaves the view it was on in front. */
 export async function createSpaceOfItsOwn(page: Page): Promise<string> {
   const name = `Space ${randomUUID().slice(0, 8)}`;
-  await page.getByRole("tab", { name: "Tasks" }).click();
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
-  await page.getByLabel("New space's name").fill(name);
-  await page.getByRole("button", { name: "Create personal" }).click();
-  await expect(page.getByRole("button", { name: `Open ${name}` })).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
-  await page.getByRole("button", { name: "Hide spaces" }).click();
+  await createSpace(page, name, "personal");
   return name;
 }
 
-/** Opens the newest page of the space `name` in the Tasks. */
+/** Opens the space `name`'s view, on its page, hiding its notebook if it was left showing. */
 export async function openSpace(page: Page, name: string) {
-  await page.getByRole("tab", { name: "Tasks" }).click();
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
-  await page.getByRole("button", { name: `Open ${name}` }).click();
+  await openCard(page, name);
+  const hide = page.getByRole("button", { name: "Hide notebook" });
+  if (await hide.isVisible()) await hide.click();
   await expect(pageTitle(page)).toHaveText(new RegExp(`^${name}, page \\d+$`));
 }
 
@@ -56,10 +65,10 @@ export async function addTask(
   page: Page,
   title = `Water the plants ${Date.now()}`,
 ): Promise<string> {
-  await page.getByLabel("New task").fill(title);
+  await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(stickerOf(page, title)).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   return title;
 }
 

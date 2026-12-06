@@ -22,17 +22,22 @@ import { DeleteTask, NoteNesting } from "../tasks/task-nesting";
 import { type NotePage, newNoteTitle, notebookPages } from "./notes";
 
 /** The Notebook: the pages of every note the member sees, or of one space's notes in its notebook,
- *  flipped through page by page. It opens on the newest note, or on `openNoteId`, reporting it with
- *  `onOpened`. Notes are made, renamed, given pages, nested, moved and deleted here. */
+ *  flipped through page by page, starting with the notebook of `spaceId`. It opens on the newest
+ *  note, or on `openNoteId`, reporting it with `onOpened`. Notes are made, renamed, given pages,
+ *  nested, moved and deleted here. With `onHide`, a button in its title row calls it. */
 export function NotebookScreen({
+  spaceId,
   openNoteId,
   onOpened,
+  onHide,
 }: {
+  spaceId?: string;
   openNoteId?: string;
   onOpened?: () => void;
+  onHide?: () => void;
 }) {
   const { state, sync } = useHousehold();
-  const [notebook, setNotebook] = useState<string | null>(null);
+  const [notebook, setNotebook] = useState<string | null>(spaceId ?? null);
   const [shownPageId, setShownPageId] = useState<string | null>(null);
   const [panel, setPanel] = useState<"notebooks" | "note" | null>(null);
   const [openItemId, setOpenItemId] = useState<string | null>(null);
@@ -77,6 +82,7 @@ export function NotebookScreen({
           title={panel === "notebooks" ? "Hide notebooks" : "Notebooks"}
           onPress={() => setPanel(panel === "notebooks" ? null : "notebooks")}
         />
+        {onHide ? <Button title="Hide notebook" onPress={onHide} /> : null}
       </TitleRow>
       {panel === "notebooks" ? (
         <NotebookPicker

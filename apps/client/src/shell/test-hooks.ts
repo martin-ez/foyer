@@ -1,4 +1,5 @@
 import type { Scene } from "../page/scene";
+import type { SyncStatus } from "../sync/household-sync";
 
 /** What checks can call in development builds. Production builds have none of it. */
 export type TestHooks = {
@@ -9,10 +10,11 @@ export type TestHooks = {
   /** Adds a stroke fixture's strokes to the open page, as if a pen had drawn them just now, and
    *  returns their new ids. */
   addStrokes?: (fixture: unknown) => string[];
+  /** How this device stands with the household, which only all the cards show: its status, and
+   *  how many of its changes aren't saved yet. */
+  sync?: () => { status: SyncStatus; unsaved: number };
   /** Lays every card, in each of its states, over the open view. */
   showCards?: () => void;
-  /** Shows the view of all the cards, opened from the card named `from`, or Today's. */
-  showAllCards?: (from?: string) => void;
 };
 
 declare global {

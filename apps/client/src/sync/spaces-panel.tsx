@@ -1,10 +1,10 @@
-import { limitSpaceName, type SpaceColour } from "@foyer/shared";
+import type { SpaceColour } from "@foyer/shared";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
 import { Button } from "../design/buttons";
-import { field, sheet, text } from "../design/styles";
+import { sheet, text } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { Chip } from "../people/chip";
 import { RenameSpace } from "../spaces/rename-space";
@@ -20,8 +20,8 @@ const kindLabels: Record<SpaceKind, string> = {
 };
 
 /** The spaces the signed-in member `memberId` sees, each beside its colour's tab, with where each
- *  one's Google calendar stands, and ways to open their first page, to create, rename, change the
- *  colour of and archive them, and to restore the archived ones. */
+ *  one's Google calendar stands, and ways to open their first page, to rename, change the colour
+ *  of and archive them. */
 export function SpacesPanel({
   state,
   sync,
@@ -51,35 +51,7 @@ export function SpacesPanel({
               onOpen={() => onOpen(space.id)}
             />
           ))}
-          {state.archivedSpaces.length > 0 ? (
-            <View
-              style={styles.archived}
-              accessibilityRole="list"
-              accessibilityLabel="Archived spaces"
-            >
-              <Text style={styles.subheading} accessibilityRole="header">
-                Archived spaces
-              </Text>
-              {state.archivedSpaces.map((space) => (
-                <View key={space.id} style={styles.row}>
-                  <View style={styles.nameCell}>
-                    <SpaceName space={space} style={styles.name} />
-                  </View>
-                  <Text style={styles.line}>{kindLabels[space.kind]}</Text>
-                  <Button
-                    title="Restore"
-                    accessibilityLabel={`Restore ${space.name}`}
-                    onPress={() => sync.restoreSpace(space.id)}
-                  />
-                </View>
-              ))}
-            </View>
-          ) : null}
         </View>
-        <NewSpace
-          problemWith={(name) => sync.nameProblem(name)}
-          onCreate={(kind, name) => sync.createSpace(kind, name)}
-        />
         <View style={styles.row} accessibilityRole="list" accessibilityLabel="Household">
           <Text style={styles.line}>Household:</Text>
           {state.members.map((member) => (
@@ -205,41 +177,6 @@ function ColourChoices({
   );
 }
 
-function NewSpace({
-  problemWith,
-  onCreate,
-}: {
-  problemWith: (name: string) => string | null;
-  onCreate: (kind: SpaceKind.PERSONAL | SpaceKind.SHARED, name: string) => void;
-}) {
-  const [name, setName] = useState("");
-  const blocked = problemWith(name) !== null;
-  const create = (kind: SpaceKind.PERSONAL | SpaceKind.SHARED) => {
-    onCreate(kind, name);
-    setName("");
-  };
-
-  return (
-    <View style={styles.newSpace}>
-      <TextInput
-        style={styles.input}
-        value={name}
-        onChangeText={(text) => setName(limitSpaceName(text))}
-        placeholder="New space's name"
-        accessibilityLabel="New space's name"
-      />
-      <View style={styles.row}>
-        <Button title="Create shared" disabled={blocked} onPress={() => create(SpaceKind.SHARED)} />
-        <Button
-          title="Create personal"
-          disabled={blocked}
-          onPress={() => create(SpaceKind.PERSONAL)}
-        />
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   panel: {
     ...sheet,
@@ -252,8 +189,6 @@ const styles = StyleSheet.create({
     padding: spacing.medium,
   },
   heading: text.heading,
-  subheading: text.heading,
-  archived: { gap: spacing.extraSmall, paddingTop: spacing.small },
   line: text.detail,
   scroll: { flexGrow: 0, flexShrink: 1 },
   sections: { gap: spacing.small },
@@ -267,7 +202,6 @@ const styles = StyleSheet.create({
   member: { flexDirection: "row", alignItems: "center", gap: spacing.extraSmall },
   nameCell: { flexGrow: 1 },
   name: text.entry,
-  newSpace: { gap: spacing.extraSmall },
   swatches: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -276,5 +210,4 @@ const styles = StyleSheet.create({
   },
   swatch: { width: sizes.mark.medium, height: sizes.mark.medium, borderRadius: radii.sticker },
   chosenSwatch: { borderWidth: lines.stroke, borderColor: colours.black },
-  input: field,
 });

@@ -1,43 +1,41 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useMemo, useRef } from "react";
+import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "../design/pictures";
 import { text, titleStyle, useLayout } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
+import { type CardsHandle, useCardsHandle } from "./cards-handle";
+
+const pullAfterPoints = 8;
 
 /** A view's title row: its title, the line under it when there's something to say, and the view's
- *  controls at the end, which wrap under the title when they don't fit. With `onShowCards`, the
- *  title is the handle back to all the cards, with a chevron beside it. */
+ *  controls at the end, which wrap under the title when they don't fit. Inside the frame around
+ *  the views, the title is the handle back to all the cards, with a chevron beside it: tapping it,
+ *  or pulling it down, shrinks the view into its card. */
 export function TitleRow({
   title,
   subtitle,
-  onShowCards,
   children,
 }: {
   title: string;
   subtitle?: string;
-  onShowCards?: () => void;
   children?: ReactNode;
 }) {
   const layout = useLayout();
+  const cards = useCardsHandle();
   const words = <Text style={[titleStyle(layout), styles.words]}>{title}</Text>;
   return (
     <View style={[styles.row, { paddingHorizontal: layout.margin }]}>
       <View style={styles.title}>
-        {onShowCards ? (
+        {cards ? (
           <View accessibilityRole="header">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${title}: show all the cards`}
-              onPress={onShowCards}
-              style={styles.handle}
-            >
+            <Handle cards={cards} label={`${title}: show all the cards`}>
               {words}
               <View
                 style={{ marginTop: layout.wide ? sizes.handleDrop.wide : sizes.handleDrop.phone }}
               >
                 <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
               </View>
-            </Pressable>
+            </Handle>
           </View>
         ) : (
           <Text style={[titleStyle(layout), styles.words]} accessibilityRole="header">
@@ -47,6 +45,52 @@ export function TitleRow({
         {subtitle ? <Text style={text.subtitle}>{subtitle}</Text> : null}
       </View>
       {children ? <View style={styles.end}>{children}</View> : null}
+    </View>
+  );
+}
+
+function Handle({
+  cards,
+  label,
+  children,
+}: {
+  cards: CardsHandle;
+  label: string;
+  children: ReactNode;
+}) {
+  const ignoreTheClickAfterAPull = useRef(false);
+  const latest = useRef(cards);
+  latest.current = cards;
+  const responder = useMemo(() => {
+    const letGo = (dy: number, vy: number) => {
+      setTimeout(() => {
+        ignoreTheClickAfterAPull.current = false;
+      });
+      latest.current.letGo(dy, vy);
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+        dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
+      onPanResponderGrant: () => {
+        ignoreTheClickAfterAPull.current = true;
+      },
+      onPanResponderMove: (_, { dy }) => latest.current.pull(dy),
+      onPanResponderRelease: (_, { dy, vy }) => letGo(dy, vy),
+      onPanResponderTerminate: (_, { dy, vy }) => letGo(dy, vy),
+    });
+  }, []);
+  return (
+    <View {...responder.panHandlers}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={() => {
+          if (!ignoreTheClickAfterAPull.current) cards.show();
+        }}
+        style={styles.handle}
+      >
+        {children}
+      </Pressable>
     </View>
   );
 }

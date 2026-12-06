@@ -1,78 +1,83 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { allCardsHeading, card, openCard, showAllCards } from "./moving";
 import { dayTitleInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
+import { upToDate } from "./sync-status";
 import { bundleBuildTimeout, pageTitle } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
   await signIn(page);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
 });
 
-async function expectToShow(page: Page, destination: string, title: string | RegExp) {
-  await expect(page.getByRole("tab", { name: destination, selected: true })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/${destination.toLowerCase()}$`));
-  await expect(pageTitle(page)).toHaveText(title);
-}
+test("opens on Today, and each card's view at its own address", async ({ page }, testInfo) => {
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(pageTitle(page)).toHaveText("Today");
+  await saveScreenshot(page, testInfo, "today");
 
-test("opens each destination from the bar", async ({ page }, testInfo) => {
-  const today = await dayTitleInBrowser(page, 0);
-  await expectToShow(page, "Calendar", today);
-
-  await page.getByRole("tab", { name: "Notebook" }).click();
-  await expectToShow(page, "Notebook", "Notebook");
-  await saveScreenshot(page, testInfo, "notebook");
-
-  await page.getByRole("tab", { name: "Tasks" }).click();
-  await expectToShow(page, "Tasks", /^Inbox, page \d+$/);
-  await saveScreenshot(page, testInfo, "tasks");
-
-  await page.getByRole("tab", { name: "Calendar" }).click();
-  await expectToShow(page, "Calendar", today);
+  await openCard(page, "Calendar");
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(pageTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
+  await openCard(page, "Inbox");
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
 });
 
-test("opens each destination from its address, and goes back through them", async ({ page }) => {
+test("opens each card's view from its address, and goes back through them", async ({ page }) => {
   const today = await dayTitleInBrowser(page, 0);
 
-  await page.goto("/tasks");
-  await expectToShow(page, "Tasks", /^Inbox, page \d+$/);
-  await page.goto("/notebook");
-  await expectToShow(page, "Notebook", "Notebook");
+  await page.goto("/inbox");
+  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await page.reload();
+  await upToDate(page);
+  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
   await page.goto("/calendar");
-  await expectToShow(page, "Calendar", today);
+  await expect(pageTitle(page)).toHaveText(today);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(pageTitle(page)).toHaveText("Today");
+  await page.goto("/somewhere-foyer-never-was");
+  await expect(page).toHaveURL(/\/today$/);
 
-  await page.getByRole("tab", { name: "Tasks" }).click();
-  await expectToShow(page, "Tasks", /^Inbox, page \d+$/);
+  await openCard(page, "Calendar");
+  await openCard(page, "Inbox");
   await page.goBack();
-  await expectToShow(page, "Calendar", today);
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(pageTitle(page)).toHaveText(today);
 });
 
-test("keeps the day a destination showed while another is open", async ({ page }) => {
+test("keeps the day the Calendar showed while another view is in front", async ({ page }) => {
+  await openCard(page, "Calendar");
   await page.getByRole("button", { name: "Next day" }).click();
   const tomorrow = await dayTitleInBrowser(page, 1);
   await expect(pageTitle(page)).toHaveText(tomorrow);
 
-  await page.getByRole("tab", { name: "Tasks" }).click();
-  await expectToShow(page, "Tasks", /^Inbox, page \d+$/);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Inbox");
+  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await openCard(page, "Calendar");
 
-  await expectToShow(page, "Calendar", tomorrow);
+  await expect(pageTitle(page)).toHaveText(tomorrow);
 });
 
-test("shows and hides the account menu, and signs out from it", async ({ page }, testInfo) => {
-  await page.getByRole("tab", { name: "Tasks" }).click();
+test("shows and hides the account menu among the cards, and signs out from it", async ({
+  page,
+}, testInfo) => {
+  await showAllCards(page);
 
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByText(/^Signed in as /)).toBeVisible();
   await expect(page.getByText(/backend: storage/)).toBeVisible();
   await saveScreenshot(page, testInfo, "account-menu");
-  await page.getByRole("button", { name: "Hide account" }).click();
+  await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByText(/^Signed in as /)).toBeHidden();
   await page.getByRole("button", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
 
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(card(page, "Today")).toHaveCount(0);
 });
 
 test("says it's waiting for the spaces until the household sends them", async ({ browser }) => {
@@ -81,8 +86,10 @@ test("says it's waiting for the spaces until the household sends them", async ({
   await page.routeWebSocket(/\/sync$/, () => {});
   await signIn(page);
 
-  await page.getByRole("tab", { name: "Tasks" }).click({ timeout: bundleBuildTimeout });
+  await page.goto("/inbox");
 
-  await expect(page.getByText("Waiting for the household's spaces…")).toBeVisible();
+  await expect(page.getByText("Waiting for the household's spaces…")).toBeVisible({
+    timeout: bundleBuildTimeout,
+  });
   await context.close();
 });

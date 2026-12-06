@@ -1,14 +1,17 @@
 import { expect, type Page, test } from "@playwright/test";
 import { dayPage } from "./calendar-pages";
+import { openCard } from "./moving";
 import { describeDayInBrowser, describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
+import { upToDate } from "./sync-status";
 import { bundleBuildTimeout } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
   await signIn(page);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
+  await openCard(page, "Calendar");
 });
 
 function show(page: Page, span: "Day" | "Week" | "Month") {
@@ -54,8 +57,8 @@ test("moves between months and weeks, and back to today", async ({ page }) => {
   await show(page, "Week");
   await page.getByRole("button", { name: "Previous week" }).click();
   await expect(shownPage(page, await describeWeekInBrowser(page, -1))).toBeVisible();
-  await page.getByRole("button", { name: "Next week" }).click();
-  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(shownPage(page, await describeWeekInBrowser(page, 1))).toBeVisible();
   await page.getByRole("button", { name: "Today" }).click();
   await expect(shownPage(page, await describeWeekInBrowser(page, 0))).toBeVisible();
@@ -71,7 +74,7 @@ test("opens a day's page from the month and the week pages", async ({ page }) =>
   await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
 
   await show(page, "Week");
-  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await page.getByRole("button", { name: `Open ${inAWeek}` }).click();
   await expect(dayPage(page, inAWeek)).toBeVisible();
 });

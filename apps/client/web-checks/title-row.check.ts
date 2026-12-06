@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { show } from "./calendar-pages";
+import { openCard } from "./moving";
 import { dayTitleInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
 import { bundleBuildTimeout, openApp, openSpaceOfItsOwn, pageTitle } from "./tasks";
 
 test.beforeEach(() => {
@@ -12,6 +14,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
   page,
 }, testInfo) => {
   await openApp(page);
+  await openCard(page, "Calendar");
   const title = page.getByRole("heading");
   const today = page.getByRole("button", { name: "Today", exact: true });
   const wide = testInfo.project.name !== "phone";
@@ -57,7 +60,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
   await expect(page.getByText(days, { exact: true })).toBeVisible();
   await expect(views.getByRole("radio", { name: "Week", checked: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "title-row-week");
-  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(title).toHaveText("Next week");
   await page.getByRole("button", { name: "Previous week" }).click();
   await page.getByRole("button", { name: "Previous week" }).click();
@@ -73,7 +76,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
   await saveScreenshot(page, testInfo, "title-row-month");
 });
 
-test("says who sees a space, and renames and archives it from its menu", async ({
+test("says who sees a space, renames and archives it from its menu, and restores it", async ({
   page,
 }, testInfo) => {
   const name = await openSpaceOfItsOwn(page);
@@ -115,11 +118,21 @@ test("says who sees a space, and renames and archives it from its menu", async (
   await field.fill(`${name} again`);
   await field.press("Enter");
   await expect(pageTitle(page)).toHaveText(`${name} again, page 1`);
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
 
   await menu.click();
   await archive.click();
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await expect(pageTitle(page)).toHaveText(`${name} again, page 1`);
+  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "New task", exact: true })).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "title-row-archived");
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "New task", exact: true })).toBeVisible();
+  await saved(page);
+
+  await openCard(page, "Inbox");
   await expect(page.getByText("Only you · what has no space yet")).toBeVisible();
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole("img", { name: /^Seen by / })).toHaveCount(0);

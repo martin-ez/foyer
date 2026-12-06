@@ -9,8 +9,10 @@ import {
   show,
   tapInDay,
 } from "./calendar-pages";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -32,14 +34,14 @@ function weeksAhead(testInfo: TestInfo): number {
 
 async function openCalendar(page: Page, email?: string) {
   await signIn(page, email);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await upToDate(page);
+  await openCard(page, "Calendar");
 }
 
 async function openCalendarWithSpaceOfItsOwn(page: Page): Promise<string> {
   await openApp(page);
   const space = await createSpaceOfItsOwn(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   return space;
 }
 
@@ -51,7 +53,7 @@ async function addTaskToDay(page: Page, day: string, down: number, space: string
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(stickerOf(page, title)).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   return title;
 }
 
@@ -119,7 +121,7 @@ test("asks before moving a sticker to another day, puts it back on no, and moves
 
   await drag(page, sticker, { x: column, y: 0 });
   await page.getByRole("button", { name: "Change the date" }).click();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   expect(await isInColumn(page, sticker, thursday)).toBe(true);
   await expectOnAnotherDevice
     .poll(() => isInColumn(other, stickerOf(other, title), thursday))
@@ -197,7 +199,7 @@ test("gives an open task without a date the day tapped", async ({ page }, testIn
   const weeks = weeksAhead(testInfo);
   await openSpaceOfItsOwn(page);
   const title = await addTask(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await openWeek(page, weeks);
   const wednesday = await describeWeekday(page, weeks, 2);
 

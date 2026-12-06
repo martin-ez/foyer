@@ -19,7 +19,7 @@ export async function openWeek(page: Page, weeks: number) {
   await show(page, "Week");
   await backToToday(page);
   for (let step = 0; step < weeks; step += 1) {
-    await page.getByRole("button", { name: "Next week" }).click();
+    await page.getByRole("button", { name: "Next week", exact: true }).click();
   }
 }
 

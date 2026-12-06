@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
@@ -46,7 +47,7 @@ test("repeats a task weekly, moves it to its next date when ticked, and unticks 
   await expect(page.getByRole("checkbox", { name: weekdayOf(today) })).toBeChecked();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
 
   const done = page.getByRole("checkbox", { name: "Done", exact: true });
   await done.click();
@@ -55,7 +56,7 @@ test("repeats a task weekly, moves it to its next date when ticked, and unticks 
   await expect(done).not.toBeChecked();
   const doneBefore = page.getByRole("list", { name: "Done before" });
   await expect(doneBefore.getByText(`${today}, ticked by`)).toBeVisible();
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
   await saveScreenshot(page, testInfo, "repeating-task-ticked");
 
   const other = await sameMemberOnAnotherDevice(page, space);
@@ -90,12 +91,12 @@ test("repeats a task from when it's done, skipping the days it was overdue", asy
   await expect(page.getByText("Every 3 days after it's done")).toBeVisible();
   await saveScreenshot(page, testInfo, "repeat-picker");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
 
   await page.getByRole("checkbox", { name: "Done", exact: true }).click();
 
   await expect(page.getByLabel("Date")).toHaveValue(addDays(today, 3));
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });
 
 test("chooses the days a task repeats on, moving its date to the first of them", async ({
@@ -158,5 +159,5 @@ test("stops a task repeating, keeping its date", async ({ page }) => {
   await page.getByRole("button", { name: "Close" }).click();
   await expect(stickerOf(page, title)).toBeVisible();
   await expect(stickerOf(page, `${title}, repeats`)).toBeHidden();
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });

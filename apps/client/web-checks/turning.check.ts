@@ -1,9 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
-import { notePage, saved, upToDate } from "./notes";
+import { openCard } from "./moving";
+import { notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { signIn, turningMembers } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import { addTask, bundleBuildTimeout, openSpace, stickerOf, todayInBrowser } from "./tasks";
 
 function whatChanges(page: Page) {
@@ -69,7 +71,7 @@ test("turns an Inbox task into a note, which opens in the Notebook, and another 
   const other = await anotherDevice(page);
   await openSpace(other, "Inbox");
   await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
-  await other.getByRole("tab", { name: "Notebook" }).click();
+  await openNotebookOf(other, "Inbox");
   await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
 });
 
@@ -169,7 +171,7 @@ test("turns tasks into events in a space with a Google calendar, which reach Goo
   await expect(stickerOf(page, cake)).toBeVisible();
   await expect(stickerOf(page, party)).toBeHidden();
 
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   for (const title of [dentist, bins, party]) await expect(upcoming(page, title)).toBeVisible();
   await saveScreenshot(page, testInfo, "turned-into-events");
 
@@ -185,7 +187,7 @@ test("turns tasks into events in a space with a Google calendar, which reach Goo
   await google.close();
 
   const other = await anotherDevice(page);
-  await other.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(other, "Calendar");
   for (const title of [dentist, bins, party]) {
     await expectOnAnotherDevice(upcoming(other, title)).toBeVisible();
   }

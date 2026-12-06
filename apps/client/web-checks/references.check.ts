@@ -2,19 +2,15 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { memberOfItsOwn } from "./google-calendar";
-import {
-  newNote,
-  notePage,
-  openNotebookOf,
-  openSpaceOfItsOwnAsNotebookMember,
-  saved,
-  upToDate,
-} from "./notes";
+import { openCard } from "./moving";
+import { newNote, notePage, openNotebookOf, openSpaceOfItsOwnAsNotebookMember } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { housemate, notebookMembers, signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  createSpace,
   createSpaceOfItsOwn,
   openSpace,
   pageTitle,
@@ -108,12 +104,7 @@ test("shows a reference to a note only its owner sees hidden to someone else on 
   await signIn(page, memberOfItsOwn(notebookMembers, testInfo));
   await upToDate(page);
   const shared = `Shared ${randomUUID().slice(0, 8)}`;
-  await page.getByRole("tab", { name: "Tasks" }).click();
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
-  await page.getByLabel("New space's name").fill(shared);
-  await page.getByRole("button", { name: "Create shared" }).click();
-  await expect(page.getByRole("button", { name: `Open ${shared}` })).toBeVisible();
-  await page.getByRole("button", { name: "Hide spaces" }).click();
+  await createSpace(page, shared, "shared");
   const own = await createSpaceOfItsOwn(page);
   await openNotebookOf(page, own);
   const note = `Surprise party plans ${Date.now()}`;
@@ -155,11 +146,11 @@ test("keeps a reference to a task in an archived space on the page, and doesn't 
   await stickHere(page, "task", task, ` in ${elsewhere}`);
   await saved(page);
 
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "Spaces", exact: true }).click();
   await page.getByRole("button", { name: `Archive ${elsewhere}` }).click();
   await saved(page);
-  await page.getByRole("tab", { name: "Notebook" }).click();
+  await openNotebookOf(page, space);
 
   await expect(notePage(page, note, 1)).toBeVisible();
   await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();

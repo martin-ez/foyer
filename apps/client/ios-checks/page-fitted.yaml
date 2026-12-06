@@ -2,9 +2,10 @@ appId: io.github.martin-ez.foyer
 name: Opens today's day page whole, fitted to the desk
 ---
 - runFlow: steps/open-and-sign-in.yaml
-- assertVisible:
-    text: Calendar
-    selected: true
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Calendar
 - waitForAnimationToEnd
 - copyTextFrom:
     id: page-rest

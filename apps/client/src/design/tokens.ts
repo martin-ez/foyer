@@ -157,7 +157,7 @@ export const sizes = {
   icon: { round: 12, capture: 18, small: 20, large: 22 },
   /** A panel or a question laid over a view. */
   panel: 320,
-  /** A column of lists, such as the overview's. */
+  /** A column of lists, such as Today's. */
   column: 560,
 } as const;
 

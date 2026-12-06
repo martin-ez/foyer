@@ -1,10 +1,8 @@
 appId: io.github.martin-ez.foyer
-name: The app opens, signs in and shows its first page
+name: The app opens, signs in and shows Today
 ---
 - runFlow: steps/open-and-sign-in.yaml
-- assertVisible:
-    text: Calendar
-    selected: true
+- assertVisible: "Today: show all the cards"
 - takeScreenshot: first-page-ipad
-- tapOn: Account
+- runFlow: steps/open-account.yaml
 - assertVisible: Signed in as .*
