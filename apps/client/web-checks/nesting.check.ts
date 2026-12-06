@@ -20,7 +20,7 @@ async function addTaskUnder(page: Page, parent: string, title: string) {
 }
 
 function spaceListNames(page: Page) {
-  return page.getByRole("list", { name: space }).getByRole("button").allTextContents();
+  return page.getByRole("list", { name: space }).getByRole("listitem").allTextContents();
 }
 
 test("puts a task under another and takes it out again, moving its sticker", async ({
@@ -73,6 +73,32 @@ test(
     await saveScreenshot(page, testInfo, "nested-list");
   },
 );
+
+test("folds the items under a task in a list away, and unfolds them", async ({
+  page,
+}, testInfo) => {
+  const party = await addTask(page, `Party ${Date.now()}`);
+  const cake = `Cake ${Date.now()}`;
+  const balloons = `Balloons ${Date.now()}`;
+  await addTaskUnder(page, party, cake);
+  await addTaskUnder(page, party, balloons);
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const list = page.getByRole("list", { name: space });
+  await expect(list.getByRole("button", { name: cake })).toBeVisible();
+
+  await list.getByRole("button", { name: `Hide the 2 items in ${party}` }).click();
+
+  await expect(list.getByRole("button", { name: cake })).toBeHidden();
+  await expect(list.getByRole("button", { name: balloons })).toBeHidden();
+  const unfold = list.getByRole("button", { name: `Show the 2 items in ${party}` });
+  await expect(unfold).toHaveText("2");
+  await saveScreenshot(page, testInfo, "folded-list");
+
+  await unfold.click();
+
+  await expect(list.getByRole("button", { name: cake })).toBeVisible();
+  await expect(list.getByRole("button", { name: balloons })).toBeVisible();
+});
 
 test(
   "asks before ticking a task with an open task under it",

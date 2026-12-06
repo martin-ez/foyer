@@ -187,6 +187,14 @@ export function describeRepeat({ rule, from }: RepeatChoice): string {
   }
 }
 
+/** How often a task repeats, briefly, as its row in a list says it, such as "every week" or
+ *  "every 3 days", or null when it doesn't repeat. */
+export function describeRepeatBriefly({ rule }: RepeatChoice): string | null {
+  if (!rule) return null;
+  const unit = units[rule.frequency];
+  return rule.interval === 1 ? `every ${unit.slice(0, -1)}` : `every ${rule.interval} ${unit}`;
+}
+
 const monthNames = [
   "January",
   "February",

@@ -149,6 +149,9 @@ export const sizes = {
   },
   /** A space's tab beside its name: its width and height, and the space between it and the name. */
   spaceTab: { width: 7, height: 10, gap: 6 },
+  /** A row in a list: its round tick's width, and how far each level of items under an item is
+   *  indented. */
+  row: { tick: 22, indent: 28 },
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 52, wide: 60 },
   /** How long the strokes of a button's picture are, on a round button and the capture button,
@@ -203,6 +206,8 @@ export const textLooks = {
   },
   /** Details: an item's second line, dates, hours, hints and problems. */
   detail: { family: "printed", weight: "light", size: 12.5, colour: "label" },
+  /** A word marking an item, such as Now or Next on the event Today shows. */
+  tag: { family: "printed", weight: "semiBold", size: 12, colour: "strong" },
   /** Labels over sections and the names of the days, in capitals. */
   label: {
     family: "printed",
