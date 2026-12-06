@@ -23,6 +23,7 @@ import { applyPush } from "./changes";
 import { pullInk, strokesToRecord } from "./ink";
 import { type LiveConnection, LiveLane, newLiveConnection } from "./live";
 import { migrateHousehold, runJobs } from "./migrations";
+import { isOfflineLocally, takeOfflineLocally } from "./offline";
 import { canSeePage } from "./pages";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
 import { hashSecret, newSecret } from "./secrets";
@@ -46,6 +47,8 @@ type SignInCode = { memberId: string; expiresAt: number };
 
 /** A session that hasn't ended, and whether this use moved its last use forward. */
 export type LiveSession = { sessionId: string; member: Member; renewed: boolean };
+
+const goingAwayCloseCode = 1001;
 
 /** The headers in which the Worker tells the household whose session opens a sync connection. */
 export const syncConnectionHeaders = { member: "Foyer-Member", session: "Foyer-Session" };
@@ -97,6 +100,7 @@ export class Household extends DurableObject<Env> {
     if (!memberId || !sessionId || request.headers.get("Upgrade") !== "websocket") {
       return new Response(null, { status: 400 });
     }
+    if (isOfflineLocally(memberId, Date.now())) return new Response(null, { status: 503 });
     const { 0: device, 1: household } = new WebSocketPair();
     this.ctx.acceptWebSocket(household);
     const live = newLiveConnection(Date.now());
@@ -299,6 +303,27 @@ export class Household extends DurableObject<Env> {
   removeFromAllowlistLocally(email: string): void {
     removeFromAllowlistLocally(email);
     this.#calendars.soon();
+  }
+
+  /** Takes the members who signed in with an email offline on a local backend for some seconds, as
+   *  if their devices lost their connection: closes their sync connections and refuses new ones.
+   *  Zero seconds ends it. Does nothing on a deployed backend. */
+  takeOfflineLocally(email: string, seconds: number): void {
+    const now = Date.now();
+    const members = this.ctx.storage.sql
+      .exec<{ id: string }>(
+        "SELECT id FROM members WHERE lower(email) = ?",
+        email.trim().toLowerCase(),
+      )
+      .toArray()
+      .map(({ id }) => id);
+    for (const memberId of members) takeOfflineLocally(memberId, seconds, now);
+    for (const socket of this.ctx.getWebSockets()) {
+      const connection = socket.deserializeAttachment() as SyncConnection | null;
+      if (!connection || !isOfflineLocally(connection.memberId, now)) continue;
+      this.#live.closed(socket);
+      closeIfOpen(socket, goingAwayCloseCode, "Taken offline for a check.");
+    }
   }
 
   /** A page's strokes as a stroke fixture, or those of the page someone drew on last when none is

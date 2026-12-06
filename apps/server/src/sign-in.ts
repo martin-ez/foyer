@@ -30,6 +30,7 @@ export async function handleSignIn(request: Request): Promise<Response> {
     return isDevelopment(url) ? fakeCalendarPage(request) : new Response(null, { status: 404 });
   }
   if (url.pathname === "/auth/dev/remove-from-allowlist") return removeFromAllowlist(request, url);
+  if (url.pathname === "/auth/dev/take-offline") return takeOffline(request, url);
   if (request.method !== "GET") return new Response(null, { status: 405 });
   switch (url.pathname) {
     case "/auth/google":
@@ -107,6 +108,18 @@ async function removeFromAllowlist(request: Request, url: URL): Promise<Response
   if (!isDevelopment(url)) return new Response(null, { status: 404 });
   if (request.method !== "POST") return new Response(null, { status: 405 });
   await theHousehold().removeFromAllowlistLocally(url.searchParams.get("email") ?? "");
+  return new Response(null, { status: 204 });
+}
+
+async function takeOffline(request: Request, url: URL): Promise<Response> {
+  if (!isDevelopment(url)) return new Response(null, { status: 404 });
+  if (request.method !== "POST") return new Response(null, { status: 405 });
+  const seconds = Number(url.searchParams.get("seconds") || Number.NaN);
+  const email = url.searchParams.get("email") ?? "";
+  if (!email || !Number.isFinite(seconds) || seconds < 0) {
+    return new Response("Give an email and a number of seconds.", { status: 400 });
+  }
+  await theHousehold().takeOfflineLocally(email, seconds);
   return new Response(null, { status: 204 });
 }
 
