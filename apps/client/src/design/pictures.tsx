@@ -70,9 +70,9 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
   },
 };
 
-/** A picture in `colour`, `size` points square, drawn as the boards draw it on a grid of 24 points;
- *  for a plus or a cross, `size` is how long its strokes are. Screen readers skip it, so what it
- *  does must be named on what holds it. */
+/** A picture in `colour`, `size` points square, drawn on a grid of 24 points; for a plus or a
+ *  cross, `size` is how long its strokes are. Screen readers skip it, so what it does must be
+ *  named on what holds it. */
 export function Picture({
   picture,
   size,

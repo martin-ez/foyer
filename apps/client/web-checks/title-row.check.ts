@@ -82,24 +82,43 @@ test("says who sees a space, and renames and archives it from its menu", async (
     await expect(page.getByText("Personal", { exact: true })).toBeVisible();
   }
 
-  const menu = page.getByRole("button", { name: "This space: rename or archive" });
+  const menuName = "This space: rename or archive";
+  const menu = page.getByRole("button", { name: menuName });
+  const archive = page.getByRole("menuitem", { name: "Archive" });
   await menu.click();
-  await expect(page.getByRole("menuitem", { name: "Archive" })).toBeVisible();
+  await expect(archive).toBeVisible();
+  await expect(page.getByRole("button", { name: menuName, expanded: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "space-menu");
+  await menu.click();
+  await expect(archive).toBeHidden();
+  await expect(page.getByRole("button", { name: menuName, expanded: false })).toBeVisible();
 
-  await page.getByRole("menuitem", { name: "Rename" }).click();
-  const field = page.getByLabel(`New name for ${name}`);
+  const rename = async (from: string) => {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    return page.getByLabel(`New name for ${from}`);
+  };
+  let field = await rename(name);
   await field.fill("Personal");
   await expect(page.getByText("Another space you see is called “Personal”.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toBeHidden();
+  await expect(pageTitle(page)).toHaveText(`${name}, page 1`);
+
+  field = await rename(name);
   const renamed = `${name} renamed`;
   await field.fill(renamed);
   await page.getByRole("button", { name: "Save" }).click();
   await expect(pageTitle(page)).toHaveText(`${renamed}, page 1`);
+  field = await rename(renamed);
+  await field.fill(`${name} again`);
+  await field.press("Enter");
+  await expect(pageTitle(page)).toHaveText(`${name} again, page 1`);
   await expect(page.getByText(/not saved yet/)).toBeHidden();
 
   await menu.click();
-  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await archive.click();
   await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
   await expect(page.getByText("Only you · what has no space yet")).toBeVisible();
   await expect(menu).toHaveCount(0);
