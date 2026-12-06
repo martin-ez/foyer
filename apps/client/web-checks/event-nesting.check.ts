@@ -102,7 +102,7 @@ test(
 
     await page.getByRole("button", { name: "List", exact: true }).click();
     const list = page.getByRole("list", { name: "Personal" });
-    const names = await list.getByRole("button").allTextContents();
+    const names = await list.getByRole("listitem").allTextContents();
     const at = names.findIndex((name) => name.startsWith(party));
     expect(names[at + 1]?.startsWith(dinner)).toBe(true);
     await saveScreenshot(page, testInfo, "event-under-task-in-list");

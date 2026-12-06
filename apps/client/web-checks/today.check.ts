@@ -48,12 +48,11 @@ test("lists today's tasks, to open and to tick", async ({ page }, testInfo) => {
   await expect(tasks.getByRole("button", { name: title })).toBeHidden();
 });
 
-test("says when today has nothing, then lists today's events, and opens one", async ({
+test("says when today has nothing to do, then shows today's event, and opens it", async ({
   page,
 }, testInfo) => {
   await signIn(page, memberOfItsOwn(todayMembers, testInfo));
   await upToDate(page);
-  await expect(page.getByText("No events today", { exact: true })).toBeVisible();
   await expect(page.getByText("Nothing to do today", { exact: true })).toBeVisible();
   await connectAtFakeGoogle(page, /^Continue as /);
   const title = `Dentist ${Date.now()}`;
@@ -69,10 +68,9 @@ test("says when today has nothing, then lists today's events, and opens one", as
 
   await openCard(page, "Today");
 
-  const events = page.getByRole("list", { name: "Events" });
-  await expect(events.getByRole("button", { name: `Event: ${title}` })).toBeVisible();
-  await expect(events.getByText("No events today")).toBeHidden();
-  await expect(events.getByText("Personal", { exact: true })).toBeVisible();
-  await events.getByRole("button", { name: `Event: ${title}` }).click();
+  const event = page.getByRole("button", { name: `Event: ${title}, Personal, All day` });
+  await expect(event).toBeVisible();
+  await saveScreenshot(page, testInfo, "today-event");
+  await event.click();
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title);
 });

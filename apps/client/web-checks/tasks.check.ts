@@ -29,7 +29,7 @@ test(
     await page.getByRole("button", { name: "List", exact: true }).click();
 
     const list = page.getByRole("list", { name: space });
-    const titles = await list.getByRole("button").allTextContents();
+    const titles = await list.getByRole("listitem").allTextContents();
     expect(titles.indexOf(first)).toBeGreaterThanOrEqual(0);
     expect(titles.indexOf(second)).toBeGreaterThan(titles.indexOf(first));
     await saveScreenshot(page, testInfo, "space-list");

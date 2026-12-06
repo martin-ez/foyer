@@ -1,14 +1,17 @@
-import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { describeEventTime, timeOf } from "../calendar/events";
-import { sheet, text, textState } from "../design/styles";
-import { sizes, spacing } from "../design/tokens";
+import { sheet, text } from "../design/styles";
+import { colours, sizes, spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
-import { SpaceName } from "../spaces/space-tab";
+import { memberColour } from "../people/members";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
-import { doneTasks, spaceTree, todayList } from "./task-lists";
+import { ListRow } from "./list-row";
+import { rowDetails } from "./row-details";
+import { shownTree, spaceTree, todayList, whoTicked } from "./task-lists";
 
 /** The member's tasks, and the events under them, as lists: the Inbox, Today, then each other space,
  *  or only one space's, or Today, when `only` says so. Tasks can be ticked, and tapping a title
@@ -31,7 +34,8 @@ export function TasksPanel({
 }) {
   const items = [...state.items.values()];
   const stickers = [...state.stickers.values()];
-  const done = doneTasks(state.items, state.completions.values());
+  const ticked = whoTicked(state.items, state.completions.values());
+  const done = new Set(ticked.keys());
   const spaces =
     only === undefined
       ? state.spaces
@@ -42,7 +46,7 @@ export function TasksPanel({
   const listOf = (spaceId: string) =>
     spaceTree(spaceId, items, stickers).filter(({ item }) => showDone || !done.has(item.id));
   const [inbox, ...others] = spaces;
-  const list = { done, onOpenTask, onTick };
+  const list = { ticked, members: state.members, onOpenTask, onTick };
 
   return (
     <View style={styles.panel}>
@@ -60,6 +64,7 @@ export function TasksPanel({
             heading="Today"
             tasks={today.map((item) => ({ item, depth: 0 }))}
             spaces={state.spaces}
+            inToday
             {...list}
           />
         ) : null}
@@ -71,15 +76,19 @@ export function TasksPanel({
   );
 }
 
-/** A list of tasks and events, named by its heading, each indented by its depth, with what it says
- *  when it's `empty`. Tasks can be ticked, and tapping a title opens it. Where items from several
- *  spaces meet, given their `spaces`, each names its space beside the space's tab. */
+/** A list of tasks, and the events and notes under them, named by its heading, each a row
+ *  indented by its depth, with what it says when it's `empty`. Tasks can be ticked, tapping a row
+ *  opens it, and the items under an item can be folded away. Where items from several spaces
+ *  meet, given their `spaces`, each names its space beside the space's tab. In Today, rows leave
+ *  today's date out. */
 export function TaskList({
   heading,
   tasks,
   empty = "No tasks",
   spaces,
-  done,
+  inToday = false,
+  ticked,
+  members,
   onOpenTask,
   onTick,
 }: {
@@ -87,87 +96,50 @@ export function TaskList({
   tasks: { item: Item; depth: number }[];
   empty?: string;
   spaces?: readonly Space[];
-  done: ReadonlySet<string>;
+  inToday?: boolean;
+  /** The tasks that are done, each with the id of the member who ticked it. */
+  ticked: ReadonlyMap<string, string>;
+  members: readonly Member[];
   onOpenTask: (itemId: string) => void;
   onTick: (itemId: string, done: boolean) => void;
 }) {
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const today = localToday();
   const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
+  const tickedIn = (itemId: string) => {
+    const by = ticked.get(itemId);
+    if (by === undefined) return null;
+    return by === "" ? colours.black : memberColour(by, members);
+  };
+  const fold = (itemId: string) =>
+    setFolded((was) => {
+      const now = new Set(was);
+      if (!now.delete(itemId)) now.add(itemId);
+      return now;
+    });
   return (
     <View style={styles.list} accessibilityRole="list" accessibilityLabel={heading}>
       <Text style={styles.heading} accessibilityRole="header">
         {heading}
       </Text>
       {tasks.length === 0 ? <Text style={styles.line}>{empty}</Text> : null}
-      {tasks.map(({ item: task, depth }) =>
-        task.kind === ItemKind.EVENT ? (
-          <EventRow
-            key={task.id}
-            event={task}
-            depth={depth}
-            space={spaceOf(task)}
-            onOpen={onOpenTask}
-          />
-        ) : (
-          <View key={task.id} style={[styles.row, { paddingLeft: depth * spacing.large }]}>
-            <Checkbox
-              checked={done.has(task.id)}
-              label={`Done: ${task.title}`}
-              onChange={(ticked) => onTick(task.id, ticked)}
-            />
-            <View style={styles.lines}>
-              <Text
-                style={[styles.task, done.has(task.id) ? styles.done : null]}
-                accessibilityRole="button"
-                onPress={() => onOpenTask(task.id)}
-              >
-                {task.title}
-                {task.date ? <Text style={styles.line}> · {task.date}</Text> : null}
-                {task.repeat ? <Text style={styles.line}>, repeats</Text> : null}
-              </Text>
-              <InSpace space={spaceOf(task)} />
-            </View>
-          </View>
-        ),
-      )}
-    </View>
-  );
-}
-
-function EventRow({
-  event,
-  depth,
-  space,
-  onOpen,
-}: {
-  event: Item;
-  depth: number;
-  space: Space | undefined;
-  onOpen: (itemId: string) => void;
-}) {
-  const time = timeOf(event);
-  return (
-    <View style={[styles.row, { paddingLeft: depth * spacing.large }]}>
-      <View style={styles.lines}>
-        <Text
-          style={styles.task}
-          accessibilityRole="button"
-          accessibilityLabel={`Event: ${event.title}`}
-          onPress={() => onOpen(event.id)}
-        >
-          {event.title}
-          {time ? <Text style={styles.line}> · {describeEventTime(time)}</Text> : null}
-        </Text>
-        <InSpace space={space} />
-      </View>
-    </View>
-  );
-}
-
-function InSpace({ space }: { space: Space | undefined }) {
-  if (!space) return null;
-  return (
-    <View style={styles.space}>
-      <SpaceName space={space} />
+      {shownTree(tasks, folded).map(({ item, depth, under }) => (
+        <ListRow
+          key={item.id}
+          item={item}
+          depth={depth}
+          details={rowDetails(item, { today, inToday })}
+          space={spaceOf(item)}
+          ticked={tickedIn(item.id)}
+          under={
+            under === 0
+              ? undefined
+              : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
+          }
+          onTick={(done) => onTick(item.id, done)}
+          onOpen={() => onOpenTask(item.id)}
+        />
+      ))}
     </View>
   );
 }
@@ -188,10 +160,5 @@ const styles = StyleSheet.create({
   },
   list: { gap: spacing.extraSmall, marginBottom: spacing.medium },
   heading: text.heading,
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.small },
-  task: { ...text.entry, paddingTop: spacing.extraSmall },
-  lines: { flex: 1, paddingBottom: spacing.extraSmall },
-  space: { paddingTop: spacing.extraSmall / 2 },
-  done: textState.done,
   line: text.detail,
 });

@@ -11,9 +11,11 @@ import {
   isStickerDone,
   itemsUnder,
   openTasksUnder,
+  shownTree,
   spaceList,
   spaceTree,
   todayList,
+  whoTicked,
 } from "../src/tasks/task-lists";
 
 const inbox = create(SpaceSchema, {
@@ -78,6 +80,48 @@ describe("todayList", () => {
     const listed = todayList("2026-11-17", [inbox], items, [], new Set(["b"]));
 
     expect(listed.map(({ id }) => id)).toEqual(["a"]);
+  });
+
+  it("leaves out the events under a task, which have dates of their own", () => {
+    const event = create(ItemSchema, {
+      id: "b",
+      kind: ItemKind.EVENT,
+      spaceId: inbox.id,
+      parentId: "a",
+      date: "2026-11-10",
+    });
+    const items = [task("a", inbox.id, "2026-11-17"), event];
+
+    const listed = todayList("2026-11-17", [inbox], items, [], new Set());
+
+    expect(listed.map(({ id }) => id)).toEqual(["a"]);
+  });
+});
+
+describe("whoTicked", () => {
+  it("gives each done task the member who ticked its current occurrence", () => {
+    const repeating = create(ItemSchema, {
+      ...task("b", inbox.id, "2026-11-24"),
+      repeat: "FREQ=WEEKLY;BYDAY=TU",
+    });
+    const items = new Map(
+      [task("a", inbox.id), repeating, task("c", inbox.id)].map((item) => [item.id, item]),
+    );
+    const ticked = (itemId: string, occurrence: string, doneBy: string) =>
+      create(CompletionSchema, { id: `c${itemId}${occurrence}`, itemId, occurrence, doneBy });
+
+    const by = whoTicked(items, [
+      ticked("a", "", "sam"),
+      ticked("b", "2026-11-17", "alex"),
+      ticked("b", "2026-11-24", "sam"),
+    ]);
+
+    expect(by).toEqual(
+      new Map([
+        ["a", "sam"],
+        ["b", "sam"],
+      ]),
+    );
   });
 });
 
@@ -259,10 +303,67 @@ describe("spaceTree", () => {
     );
   });
 
+  it("lists the notes under a task, and what's under them, and leaves out notes at the top", () => {
+    const note = (id: string, parentId = "") =>
+      create(ItemSchema, { id, kind: ItemKind.NOTE, spaceId: inbox.id, parentId });
+    const items = [
+      task("a", inbox.id),
+      note("b", "a"),
+      under("c", "b"),
+      note("d"),
+      under("e", "d"),
+    ];
+    const stickers = [
+      sticker("a", inbox.id, 1, 36),
+      { ...onBody("b", "a", 36), kind: StickerKind.NOTE },
+      onBody("c", "b", 36),
+      sticker("e", inbox.id, 1, 100),
+    ];
+
+    expect(spaceTree(inbox.id, items, stickers).map(({ item, depth }) => [item.id, depth])).toEqual(
+      [
+        ["a", 0],
+        ["b", 1],
+        ["c", 2],
+        ["e", 0],
+      ],
+    );
+  });
+
   it("lists a task whose parent isn't in the space at the top", () => {
     const items = [under("a", "z")];
 
     expect(spaceTree(inbox.id, items, [])).toEqual([{ item: items[0], depth: 0 }]);
+  });
+});
+
+describe("shownTree", () => {
+  const at = (id: string, depth: number) => ({ item: task(id, inbox.id), depth });
+  const tree = [at("a", 0), at("b", 1), at("c", 2), at("d", 1), at("e", 0)];
+  const rows = (folded: string[]) =>
+    shownTree(tree, new Set(folded)).map(({ item, depth, under }) => [item.id, depth, under]);
+
+  it("counts the items right under each item", () => {
+    expect(rows([])).toEqual([
+      ["a", 0, 2],
+      ["b", 1, 1],
+      ["c", 2, 0],
+      ["d", 1, 0],
+      ["e", 0, 0],
+    ]);
+  });
+
+  it("leaves out everything under a folded item, however deep, and keeps what follows", () => {
+    expect(rows(["a"])).toEqual([
+      ["a", 0, 2],
+      ["e", 0, 0],
+    ]);
+    expect(rows(["b"])).toEqual([
+      ["a", 0, 2],
+      ["b", 1, 1],
+      ["d", 1, 0],
+      ["e", 0, 0],
+    ]);
   });
 });
 

@@ -1,7 +1,6 @@
-import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { todayEvents } from "../calendar/events";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
@@ -9,12 +8,14 @@ import { describeDay, localToday } from "../page/calendar-date";
 import { useHousehold } from "../shell/household";
 import { TitleRow } from "../shell/title-row";
 import { TaskEditor } from "../tasks/task-editor";
-import { doneTasks, todayList } from "../tasks/task-lists";
+import { todayList, whoTicked } from "../tasks/task-lists";
 import { TaskList } from "../tasks/tasks-panel";
 import { useTick } from "../tasks/ticking";
+import { eventTodayShows } from "./today-event";
+import { TodayEventTicket } from "./today-event-ticket";
 
-/** Today: its events and the tasks for it, in spaces that aren't archived. Tasks can be ticked, and
- *  tapping a task or an event opens it above the lists. */
+/** Today: the one event it shows, on now or next, and the tasks for it, in spaces that aren't
+ *  archived. Tasks can be ticked, and tapping a task or the event opens it above the list. */
 export function TodayScreen() {
   const { state, sync } = useHousehold();
   const tick = useTick();
@@ -22,17 +23,16 @@ export function TodayScreen() {
   const today = localToday();
   const listed = new Set(state.spaces.map(({ id }) => id));
   const items = [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId));
-  const done = doneTasks(state.items, state.completions.values());
-  const events = todayEvents(items);
+  const ticked = whoTicked(state.items, state.completions.values());
+  const done = new Set(ticked.keys());
+  const event = eventTodayShows(items);
   const tasks = todayList(today, state.spaces, items, state.stickers.values(), done);
   const open = openId === null ? undefined : state.items.get(openId);
-  const asList = (shown: Item[]) => shown.map((item) => ({ item, depth: 0 }));
   const openItem = (itemId: string) => {
     const item = state.items.get(itemId);
     if (item?.kind === ItemKind.NOTE) openNote(item, state.spaces);
     else setOpenId(itemId);
   };
-  const lists = { done, spaces: state.spaces, onOpenTask: openItem, onTick: tick };
 
   return (
     <View style={styles.fill}>
@@ -57,8 +57,24 @@ export function TodayScreen() {
         />
       ) : null}
       <ScrollView contentContainerStyle={styles.lists}>
-        <TaskList heading="Events" tasks={asList(events)} empty="No events today" {...lists} />
-        <TaskList heading="Tasks" tasks={asList(tasks)} empty="Nothing to do today" {...lists} />
+        {event ? (
+          <TodayEventTicket
+            shown={event}
+            space={state.spaces.find(({ id }) => id === event.event.spaceId)}
+            onOpen={() => openItem(event.event.id)}
+          />
+        ) : null}
+        <TaskList
+          heading="Tasks"
+          tasks={tasks.map((item) => ({ item, depth: 0 }))}
+          empty="Nothing to do today"
+          spaces={state.spaces}
+          inToday
+          ticked={ticked}
+          members={state.members}
+          onOpenTask={openItem}
+          onTick={tick}
+        />
       </ScrollView>
     </View>
   );
@@ -66,5 +82,5 @@ export function TodayScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  lists: { padding: spacing.medium, maxWidth: sizes.column },
+  lists: { padding: spacing.medium, gap: spacing.large, maxWidth: sizes.column },
 });

@@ -12,12 +12,23 @@ export function doneTasks(
   items: ReadonlyMap<string, Item>,
   completions: Iterable<Completion>,
 ): Set<string> {
-  const done = new Set<string>();
-  for (const { itemId, occurrence } of completions) {
+  return new Set(whoTicked(items, completions).keys());
+}
+
+/** The tasks that are done, as `doneTasks` finds them, each with the id of the member who ticked
+ *  its current occurrence. */
+export function whoTicked(
+  items: ReadonlyMap<string, Item>,
+  completions: Iterable<Completion>,
+): Map<string, string> {
+  const ticked = new Map<string, string>();
+  for (const { itemId, occurrence, doneBy } of completions) {
     const item = items.get(itemId);
-    if (item?.kind === ItemKind.TASK && occurrence === currentOccurrence(item)) done.add(itemId);
+    if (item?.kind === ItemKind.TASK && occurrence === currentOccurrence(item)) {
+      ticked.set(itemId, doneBy);
+    }
   }
-  return done;
+  return ticked;
 }
 
 /** Whether the task a sticker shows is done on the sticker's day: for a repeating task on a
@@ -36,9 +47,10 @@ export function isStickerDone(
   return false;
 }
 
-/** A space's tasks, and the events under them, in list order: top-level tasks by their stickers on
- *  its pages, page by page, top to bottom, then left to right, each followed by the items under it,
- *  by their stickers on its body page. Items without such a sticker come last among them. */
+/** A space's tasks, and the events and notes under them, in list order: top-level tasks by their
+ *  stickers on its pages, page by page, top to bottom, then left to right, each followed by the
+ *  items under it, by their stickers on its body page. Items without such a sticker come last
+ *  among them. */
 export function spaceList(
   spaceId: string,
   items: Iterable<Item>,
@@ -47,19 +59,28 @@ export function spaceList(
   return spaceTree(spaceId, items, stickers).map(({ item }) => item);
 }
 
-/** A space's tasks, and the events under them, in list order, as `spaceList` gives them, each with
- *  how deep it is: 0 at the top of the space, 1 under a top-level task, and so on. */
+/** A space's tasks, and the events and notes under them, in list order, as `spaceList` gives
+ *  them, each with how deep it is: 0 at the top of the space, 1 under a top-level task, and so on.
+ *  A task under an item the list leaves out, such as a note at the top of the space, is listed at
+ *  the top. */
 export function spaceTree(
   spaceId: string,
   items: Iterable<Item>,
   stickers: Iterable<Sticker>,
 ): { item: Item; depth: number }[] {
   const inSpace = [...items].filter((item) => item.spaceId === spaceId);
-  const taskIds = new Set(inSpace.filter(({ kind }) => kind === ItemKind.TASK).map(({ id }) => id));
-  const listable = inSpace.filter(
-    (item) => taskIds.has(item.id) || (item.kind === ItemKind.EVENT && taskIds.has(item.parentId)),
-  );
-  const parentOf = (item: Item) => (taskIds.has(item.parentId) ? item.parentId : "");
+  const inList = new Set(inSpace.filter(({ kind }) => kind === ItemKind.TASK).map(({ id }) => id));
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const item of inSpace) {
+      if (!inList.has(item.id) && inList.has(item.parentId)) {
+        inList.add(item.id);
+        grown = true;
+      }
+    }
+  }
+  const listable = inSpace.filter(({ id }) => inList.has(id));
+  const parentOf = (item: Item) => (inList.has(item.parentId) ? item.parentId : "");
   const placedOn = new Map(
     listable.map((item) => [item.id, placementPage(spaceId, parentOf(item))]),
   );
@@ -93,6 +114,27 @@ export function spaceTree(
   };
   walk("", 0);
   return listed;
+}
+
+/** The rows a list shows of `tree`, as `spaceTree` gives it, leaving out the items under those
+ *  `folded`, each with how many items are right under it in the tree. */
+export function shownTree(
+  tree: readonly { item: Item; depth: number }[],
+  folded: ReadonlySet<string>,
+): { item: Item; depth: number; under: number }[] {
+  const shown: { item: Item; depth: number; under: number }[] = [];
+  let hiddenBelow: number | null = null;
+  tree.forEach(({ item, depth }, index) => {
+    let under = 0;
+    for (const next of tree.slice(index + 1)) {
+      if (next.depth <= depth) break;
+      if (next.depth === depth + 1) under += 1;
+    }
+    if (hiddenBelow !== null && depth > hiddenBelow) return;
+    hiddenBelow = folded.has(item.id) ? depth : null;
+    shown.push({ item, depth, under });
+  });
+  return shown;
 }
 
 /** The ids of the items under an item, at any depth. */
@@ -155,7 +197,7 @@ function placementPage(spaceId: string, parentId: string): (pageId: string) => n
 
 /** The open tasks dated `today` or earlier, overdue first, each group in the order of the spaces,
  *  then of their space's list. `today` is a plain ISO 8601 date, from the device's own clock and
- *  zone, and `done` holds the ids of the tasks that are done. */
+ *  zone, and `done` holds the ids of the tasks that are done. Events under tasks aren't listed. */
 export function todayList(
   today: string,
   spaces: readonly Space[],
@@ -167,7 +209,10 @@ export function todayList(
   const stuck = [...stickers];
   return spaces
     .flatMap((space) => spaceList(space.id, all, stuck))
-    .filter(({ id, date }) => date !== "" && date <= today && !done.has(id))
+    .filter(
+      ({ id, kind, date }) =>
+        kind === ItemKind.TASK && date !== "" && date <= today && !done.has(id),
+    )
     .sort((a, b) => Number(a.date === today) - Number(b.date === today));
 }
 

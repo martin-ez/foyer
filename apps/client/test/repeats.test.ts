@@ -7,6 +7,7 @@ import {
   currentOccurrence,
   describeMonthly,
   describeRepeat,
+  describeRepeatBriefly,
   firstDateOf,
   monthlyOptions,
   type RepeatChoice,
@@ -252,5 +253,29 @@ describe("describeRepeat", () => {
     ];
 
     for (const [choice, words] of rules) expect(describeRepeat(choice)).toBe(words);
+  });
+});
+
+describe("describeRepeatBriefly", () => {
+  it("says how often a task repeats, as its row in a list says it", () => {
+    const rules: [RepeatChoice, string | null][] = [
+      [never, null],
+      [{ rule: { frequency: "daily", interval: 1 }, from: "schedule" }, "every day"],
+      [{ rule: { frequency: "daily", interval: 3 }, from: "completion" }, "every 3 days"],
+      [
+        { rule: { frequency: "weekly", interval: 1, days: ["TU"] }, from: "schedule" },
+        "every week",
+      ],
+      [
+        { rule: { frequency: "monthly", interval: 2, on: { day: 17 } }, from: "schedule" },
+        "every 2 months",
+      ],
+      [
+        { rule: { frequency: "yearly", interval: 1, on: { month: 10, day: 1 } }, from: "schedule" },
+        "every year",
+      ],
+    ];
+
+    for (const [choice, words] of rules) expect(describeRepeatBriefly(choice)).toBe(words);
   });
 });

@@ -1,9 +1,11 @@
 import { StyleSheet, View } from "react-native";
-import { lines, radii } from "./tokens";
+import { stuck } from "./styles";
+import { colours, lines, radii } from "./tokens";
 
 /** What a picture shows: a plus to add, a cross to close on a round button and a larger one to
  *  close on its own, the chevron beside a view's title, the arrows back and on, the dots of a
- *  menu, a day, a week and a month for the Calendar's switch, and corners pointing out and in. */
+ *  menu, a day, a week and a month for the Calendar's switch, corners pointing out and in, a tick
+ *  written over a round box, which reaches out of it as a pen's does, and an event's ticket. */
 export type PictureName =
   | "add"
   | "close"
@@ -16,15 +18,18 @@ export type PictureName =
   | "week"
   | "month"
   | "outward"
-  | "inward";
+  | "inward"
+  | "tick"
+  | "ticket";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number] }
   | { box: readonly [x: number, y: number, width: number, height: number, corner: number] }
-  | { dot: readonly [x: number, y: number, radius: number] };
+  | { dot: readonly [x: number, y: number, radius: number] }
+  | { notch: readonly [x: number, y: number, radius: number, into: "left" | "right"] };
 
 const grid = 24;
-const marks = { stroke: 2, outline: 1.6 };
+const marks = { stroke: 2, outline: 1.6, tick: 2.9 };
 
 const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; marks: Mark[] }> = {
   cross: {
@@ -85,6 +90,23 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { line: [20, 10, 14, 10] },
       { line: [14, 10, 14, 4] },
       { line: [14, 10, 21, 3] },
+    ],
+  },
+  tick: {
+    stroke: marks.tick,
+    marks: [{ line: [4, 7.7, 11.3, 16.1] }, { line: [11.3, 16.1, 26.9, -4.3] }],
+  },
+  ticket: {
+    stroke: marks.outline,
+    marks: [
+      { line: [3.6, 6, 20.4, 6] },
+      { line: [3.6, 18, 20.4, 18] },
+      { line: [3.6, 6, 3.6, 9.6] },
+      { line: [3.6, 14.4, 3.6, 18] },
+      { line: [20.4, 6, 20.4, 9.6] },
+      { line: [20.4, 14.4, 20.4, 18] },
+      { notch: [3.6, 12, 2.4, "right"] },
+      { notch: [20.4, 12, 2.4, "left"] },
     ],
   },
   month: {
@@ -168,6 +190,23 @@ function markStyle(mark: Mark, scale: number, width: number, colour: string) {
       borderRadius: corner * scale + width / 2,
     } as const;
   }
+  if ("notch" in mark) {
+    const [x, y, radius, into] = mark.notch;
+    const curve = radius * scale + width / 2;
+    return {
+      position: "absolute",
+      left: (into === "right" ? x : x - radius) * scale - width / 2,
+      top: (y - radius) * scale - width / 2,
+      width: radius * scale + width,
+      height: radius * 2 * scale + width,
+      borderColor: colour,
+      borderTopWidth: width,
+      borderBottomWidth: width,
+      ...(into === "right"
+        ? { borderRightWidth: width, borderTopRightRadius: curve, borderBottomRightRadius: curve }
+        : { borderLeftWidth: width, borderTopLeftRadius: curve, borderBottomLeftRadius: curve }),
+    } as const;
+  }
   const [x, y, radius] = mark.dot;
   return {
     position: "absolute",
@@ -180,7 +219,44 @@ function markStyle(mark: Mark, scale: number, width: number, colour: string) {
   } as const;
 }
 
+/** A note's first page in small, `size` points tall: a sheet of paper with the start of its
+ *  writing, a line in the Pencil's blue over two in its black. Screen readers skip it. */
+export function NotePicture({ size }: { size: number }) {
+  const scale = size / grid;
+  const line = (width: number, colour: string) => ({
+    width: width * scale,
+    height: lines.stroke * scale,
+    borderRadius: radii.round,
+    backgroundColor: colour,
+  });
+  return (
+    <View
+      aria-hidden
+      style={[
+        styles.note,
+        {
+          width: 18 * scale,
+          height: size,
+          paddingHorizontal: 2.5 * scale,
+          paddingVertical: 4 * scale,
+          gap: 3 * scale,
+        },
+      ]}
+    >
+      <View style={line(10, colours.blue)} />
+      <View style={line(8, colours.black)} />
+      <View style={line(11, colours.black)} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  note: {
+    ...stuck,
+    backgroundColor: colours.sticker,
+    borderColor: colours.rule,
+    borderWidth: lines.hairline,
+  },
   centred: { alignItems: "center", justifyContent: "center" },
   turned: { transform: [{ rotate: "45deg" }] },
   stroke: { position: "absolute", height: lines.stroke, borderRadius: radii.round },
