@@ -214,7 +214,10 @@ describe("storage from before space colours", () => {
     const [alexId, samId] = [newId(), newId()];
     const before = await runInDurableObject(theHousehold(), async (_, { storage }) => {
       await storage.deleteAll();
-      migrate(storage, householdMigrations.slice(0, -1));
+      const colours = householdMigrations.findIndex((migration) =>
+        String(migration).includes("ADD COLUMN colour TEXT"),
+      );
+      migrate(storage, householdMigrations.slice(0, colours));
       const { sql } = storage;
       let seq = 0;
       const member = (id: string, email: string, joinedAt: number) =>

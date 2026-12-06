@@ -410,6 +410,38 @@ export const householdMigrations: readonly Migration[] = [
       for (const space of personal) give(space, [...shared, ...personal]);
     }
   },
+  (sql) => {
+    sql.exec("ALTER TABLE stickers ADD COLUMN height REAL NOT NULL DEFAULT 0");
+    sql.exec("INSERT OR IGNORE INTO household_jobs (name) VALUES ('place calendar stickers')");
+    const pages = "SELECT id FROM pages WHERE kind IN ('week', 'month')";
+    const groups = `SELECT id FROM text_groups WHERE page_id IN (${pages})`;
+    const stickers = `SELECT id FROM stickers WHERE page_id IN (${pages})
+      OR (occurrence IS NOT NULL AND kind = 'task'
+        AND item_id IN (SELECT id FROM items WHERE time IS NULL))`;
+    const gone = sql
+      .exec<{ gone: number }>(`SELECT EXISTS (${pages} UNION ALL ${stickers}) AS gone`)
+      .one().gone;
+    if (!gone) return;
+    const seq = sql
+      .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+      .one().seq;
+    const bury = (kind: string, ids: string) =>
+      sql.exec(
+        `INSERT OR REPLACE INTO tombstones (kind, id, visible_to, seq)
+         SELECT ?, id, NULL, ? FROM (${ids})`,
+        kind,
+        seq,
+      );
+    bury("sticker", stickers);
+    sql.exec(`DELETE FROM stickers WHERE id IN (${stickers})`);
+    bury("text_block", `SELECT id FROM text_blocks WHERE group_id IN (${groups})`);
+    sql.exec(`DELETE FROM text_blocks WHERE group_id IN (${groups})`);
+    bury("text_group", groups);
+    sql.exec(`DELETE FROM text_groups WHERE id IN (${groups})`);
+    sql.exec(`DELETE FROM strokes WHERE page_id IN (${pages})`);
+    bury("page", pages);
+    sql.exec(`DELETE FROM pages WHERE id IN (${pages})`);
+  },
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

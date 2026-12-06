@@ -1,19 +1,48 @@
+import { daysBetween, daysIn } from "./dates";
+
 /** A page's width and height, in points (1/72 of an inch). */
 export type PageSize = { width: number; height: number };
 
 /** An A4 sheet held upright: 210 × 297 mm. */
 export const a4Portrait: PageSize = { width: 595.28, height: 841.89 };
 
-/** An A2 sheet turned on its side, like a wall planner: 594 × 420 mm. */
-export const a2Landscape: PageSize = { width: 1683.78, height: 1190.55 };
-
 /** What a page belongs to: a month, week or day of the household's calendar, a space, or an item. */
 export type PageKindName = "month" | "week" | "day" | "space" | "item";
 
-/** The size a new page of a kind gets: A2 landscape for month and week pages, and A4 portrait for
- *  every other page. A page keeps the size it was made with. */
-export function pageSizeFor(kind: PageKindName): PageSize {
-  return kind === "month" || kind === "week" ? a2Landscape : a4Portrait;
+/** The size a new day, space or item page gets: A4 portrait. A page keeps the size it was made
+ *  with. */
+export function pageSizeFor(_kind: "day" | "space" | "item"): PageSize {
+  return a4Portrait;
+}
+
+/** How a week's page lies over its days, in points: the left column of each of its seven day
+ *  pages, side by side at the day pages' scale, with a gap between them, and a band below them. */
+export const weekColumns = { width: 270, gap: 10, band: 200 } as const;
+
+/** The size of a new week's page: its seven days' columns, as tall as a day page, and the band
+ *  below them. */
+export const weekPageSize: PageSize = {
+  width: 7 * weekColumns.width + 6 * weekColumns.gap,
+  height: Math.round((a4Portrait.height + weekColumns.band) * 100) / 100,
+};
+
+/** How a month's page lies over its days, in points: a square for each day, in a column for each
+ *  weekday and a row for each week the month touches, with a gap between them. */
+export const monthSquares = { width: 240, height: 150, gap: 8 } as const;
+
+/** How many weeks a month touches, from four to six: the rows of its page. */
+export function weeksIn(month: string): number {
+  const first = `${month}-01`;
+  const offset = daysBetween(firstDayOfWeek(first), first);
+  return Math.ceil((offset + daysIn(month)) / 7);
+}
+
+/** The size of a new month's page, from the month as "2026-11": seven squares across, and a row
+ *  of them for each week it touches. */
+export function monthPageSize(month: string): PageSize {
+  const { width, height, gap } = monthSquares;
+  const rows = weeksIn(month);
+  return { width: 7 * width + 6 * gap, height: rows * height + (rows - 1) * gap };
 }
 
 /** The id of a month's page, such as "month:2026-11", from the month as "2026-11". */

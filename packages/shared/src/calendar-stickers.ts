@@ -2,14 +2,16 @@ import {
   type Box,
   calendarLayout,
   calendarPageOf,
-  calendarStickerGap,
   calendarStickerSize,
+  dayColumn,
+  dayTimeline,
   heightOfTime,
-  inStrip,
+  inHead,
   type Timeline,
   timeAtHeight,
 } from "./calendar-layout";
-import { monthOf } from "./dates";
+import { addDays, daysBetween, monthOf } from "./dates";
+import { dayIn, type EventTime } from "./event";
 import { newId } from "./id";
 import {
   dayPageId,
@@ -21,15 +23,10 @@ import {
   weekPageId,
 } from "./page";
 import { type PagePoint, type StickerKindName, stickerSizeOf } from "./sticker-spot";
+import { minutesIntoDay } from "./time";
 
-/** The kinds of calendar page, each of which shows a dated item once. */
+/** The kinds of calendar page. Only day pages hold stickers; weeks and months show their days. */
 export type CalendarPageKind = "month" | "week" | "day";
-
-/** Every kind of calendar page, from the one that shows the most days. */
-export const calendarPageKinds: readonly CalendarPageKind[] = ["month", "week", "day"];
-
-/** How much lower than the last sticker in a full day the next one goes, as in a pile. */
-export const pileStep = 6;
 
 /** The size of a sticker of `kind` on a page: the same for every kind on a calendar page, and the
  *  kind's own size anywhere else. */
@@ -49,198 +46,314 @@ export function calendarPageId(kind: CalendarPageKind, date: string): string {
   }
 }
 
-/** Whether a day is one a calendar page shows: in its month, in its week, or the day itself. */
+/** Whether a page is a calendar page that shows a day: in its month, in its week, or the day
+ *  itself. */
 export function showsDay(pageId: string, date: string): boolean {
   const calendar = calendarPageOf(pageId);
   return calendar !== null && isIsoDate(date) && calendarPageId(calendar.kind, date) === pageId;
 }
 
+/** Whether stickers can go on a page as calendar stickers: whether it's a day's page. */
+export function takesCalendarStickers(pageId: string): boolean {
+  return calendarPageOf(pageId)?.kind === "day";
+}
+
 /** The day whose space on a calendar page holds a point, or null when the point is in no day's,
- *  such as on a month page's days of other months, or on a page that isn't a calendar page. */
+ *  such as on a month page's days of other months or between a week's columns, or on a page that
+ *  isn't a calendar page. A day page belongs to its day, all of it. */
 export function dayAt(pageId: string, page: PageSize, at: PagePoint): string | null {
   const day = calendarLayout(pageId, page)?.days.find(({ box }) => contains(box, at));
   return day?.date ?? null;
 }
 
-/** Where a calendar sticker put at `at` on a day goes so that it stays inside the day's space on
- *  the page: as close to `at` as that allows. Anywhere on the page for a day it doesn't show. */
-export function keepInDay(pageId: string, page: PageSize, date: string, at: PagePoint): PagePoint {
-  const box = calendarLayout(pageId, page)?.days.find((day) => day.date === date)?.box;
-  const area = box ?? { x: 0, y: 0, ...page };
-  const { width, height } = calendarStickerSize;
-  const clamp = (value: number, from: number, size: number, length: number) =>
-    Math.min(Math.max(value, from), Math.max(from + length - size, from));
-  return {
-    x: clamp(at.x, area.x, width, area.width),
-    y: clamp(at.y, area.y, height, area.height),
-  };
+/** What a tap at height `y` on a day page means: a time on its timeline, snapped, or null in its
+ *  head, for something all day. Null for a page that isn't a day page. */
+export function tapOnDayPage(
+  pageId: string,
+  page: PageSize,
+  y: number,
+): { time: number | null } | null {
+  if (!takesCalendarStickers(pageId)) return null;
+  const timeline = dayTimeline(page);
+  return { time: y < timeline.box.y ? null : timeAtHeight(timeline, y) };
 }
 
-/** A sticker on a page, as placing calendar stickers needs it. `occurrence` is the day it's on, on
- *  a calendar page, and empty on any other page. */
+/** What dropping a calendar sticker with its top edge at `y` on a day page means: the time on its
+ *  timeline it snaps to, or null in its head, where an event happens all day and a task has no
+ *  time, and so no sticker. Null for a page that isn't a day page. */
+export function dropOnDayPage(
+  pageId: string,
+  page: PageSize,
+  y: number,
+): { time: number | null } | null {
+  if (!takesCalendarStickers(pageId)) return null;
+  const timeline = dayTimeline(page);
+  return { time: inHead(timeline, y) ? null : timeAtHeight(timeline, y) };
+}
+
+/** A sticker on a calendar page, as placing calendar stickers needs it. `occurrence` is the day
+ *  it's on, and `height` how far down an event's runs on a day page's timeline, or 0 for the
+ *  kind's own height. */
 export type PlacedSticker = {
   id: string;
   pageId: string;
   itemId: string;
+  kind: StickerKindName | null;
   x: number;
   y: number;
+  height: number;
   occurrence: string;
 };
 
-/** The next free spot in a day's box on a calendar page, or in a day page's strip: below the lowest
- *  of the day's stickers, at the left edge or just below or right of the `ink` in the way. Without
- *  one, as if there were no ink; and when the box is full, on the lowest sticker, like a pile. */
-export function spotInDay(
-  pageId: string,
-  page: PageSize,
-  date: string,
-  stickers: Iterable<PlacedSticker>,
-  ink: readonly Box[] = [],
-): PagePoint {
-  const layout = calendarLayout(pageId, page);
-  const area = layout?.days.find((day) => day.date === date)?.stickers;
-  const timeline = layout?.timeline ?? null;
-  const box = area ?? { x: 0, y: 0, ...page };
-  const { width, height } = calendarStickerSize;
-  const left = box.x + calendarStickerGap;
-  const right = Math.max(box.x + box.width - calendarStickerGap - width, left);
-  const top = box.y + calendarStickerGap;
-  const bottom = Math.max(box.y + box.height - calendarStickerGap - height, top);
-  let lowest: PlacedSticker | null = null;
-  for (const sticker of stickers) {
-    if (sticker.pageId !== pageId || sticker.occurrence !== date) continue;
-    if (timeline && !inStrip(timeline, sticker.y)) continue;
-    if (!lowest || sticker.y > lowest.y) lowest = sticker;
-  }
-  const below = lowest ? lowest.y + height + calendarStickerGap : top;
-  if (below > bottom && lowest) {
-    const x = Math.min(Math.max(lowest.x, box.x), Math.max(box.x + box.width - width, box.x));
-    return { x, y: Math.min(lowest.y + pileStep, bottom) };
-  }
-  const corners = { x: left, y: below, width: right - left, height: bottom - below };
-  return clearSpot(corners, inkAround(ink, box)) ?? { x: left, y: below };
+/** A task or an event, as working out the days it shows on needs it: a task's date and time, in
+ *  minutes after midnight, or when an event happens. */
+export type OnCalendar =
+  | { kind: "task"; date: string | null; time: number | null }
+  | { kind: "event"; time: EventTime };
+
+/** One day an item shows on: in its day page's head, or on its timeline from a time to another,
+ *  in minutes after the day's midnight. A task's sticker is at a time, so its `to` is its `from`. */
+export type DayShowing = { date: string } & (
+  | { place: "head" }
+  | { place: "timeline"; from: number; to: number }
+);
+
+/** Which day a moment falls on, and how far into a day it is in minutes, in some time zone. */
+export type DayClock = {
+  dayOf: (at: number) => string;
+  minutesInto: (at: number, date: string) => number;
+};
+
+/** A clock in a time zone, an IANA name such as "Europe/Madrid". */
+export function zoneClock(timeZone: string): DayClock {
+  return {
+    dayOf: (at) => dayIn(at, timeZone),
+    minutesInto: (at, date) => minutesIntoDay(at, date, timeZone),
+  };
 }
 
-/** A day page's timeline, or null for any other page. */
-export function timelineOf(pageId: string, page: PageSize): Timeline | null {
-  return calendarLayout(pageId, page)?.timeline ?? null;
-}
+/** How many days an event over several days shows on at most, from its first. */
+export const longestShown = 366;
 
-/** Where a sticker for a time goes on a day page's timeline, in minutes after midnight: its top
- *  edge at that time, in the first column right of the hours free of stickers and `ink`, or else of
- *  stickers; when every column is taken, in the first, a little right of those it covers. */
-export function spotAtTime(
-  pageId: string,
-  page: PageSize,
-  minutes: number,
-  stickers: Iterable<PlacedSticker>,
-  ink: readonly Box[] = [],
-): PagePoint {
-  const timeline = timelineOf(pageId, page);
-  if (!timeline) return { x: 0, y: 0 };
-  const { width, height } = calendarStickerSize;
-  const y = heightOfTime(timeline, minutes);
-  const right = timeline.box.x + timeline.box.width - width;
-  const near = [...stickers].filter(
-    (sticker) => sticker.pageId === pageId && Math.abs(sticker.y - y) < height,
-  );
-  const covers = (x: number) => near.filter((sticker) => Math.abs(sticker.x - x) < width).length;
-  const inkNear = inkAround(ink, timeline.box);
-  const columns: number[] = [];
-  for (let x = timeline.left; x <= right; x += width + calendarStickerGap) {
-    if (covers(x) === 0) columns.push(x);
+/** The days an item shows on the calendar, by `clock`: a task with a date and a time at its time
+ *  on its day; an all-day event in the head of each of its days; and an event with times on its
+ *  first day's timeline, from when it starts, and in the head of each day after that it lasts
+ *  into. A task without a time shows on none. */
+export function daysShowing(item: OnCalendar, clock: DayClock): DayShowing[] {
+  if (item.kind === "task") {
+    const { date, time } = item;
+    return date === null || time === null
+      ? []
+      : [{ date, place: "timeline", from: time, to: time }];
   }
-  const clear = columns.find((x) => !inkNear.some((box) => overlaps(box, { x, y, width, height })));
-  const x = clear ?? columns[0];
-  if (x !== undefined) return { x, y };
-  return { x: Math.min(timeline.left + covers(timeline.left) * pileStep, right), y };
-}
-
-/** Where a sticker dropped on a day page with its top-left corner at `at` goes, and the time it
- *  then means, in minutes after midnight: on the timeline, at the nearest time it snaps to, right
- *  of the hours; or in the strip, with no time. Null for a page that isn't a day page. */
-export function dropOnDayPage(
-  pageId: string,
-  page: PageSize,
-  at: PagePoint,
-): { at: PagePoint; time: number | null } | null {
-  const layout = calendarLayout(pageId, page);
-  const timeline = layout?.timeline;
-  const strip = layout?.days[0]?.stickers;
-  if (!timeline || !strip) return null;
-  const { width, height } = calendarStickerSize;
-  const { box } = timeline;
-  const x = (from: number) => Math.min(Math.max(at.x, from), box.x + box.width - width);
-  if (inStrip(timeline, at.y)) {
-    const y = Math.min(Math.max(at.y, strip.y), strip.y + strip.height - height);
-    return { at: { x: x(strip.x), y }, time: null };
+  const { time } = item;
+  if (time.allDay) {
+    const days = Math.min(daysBetween(time.startsOn, time.endsOn) + 1, longestShown);
+    return Array.from({ length: Math.max(days, 1) }, (_, day) => ({
+      date: addDays(time.startsOn, day),
+      place: "head",
+    }));
   }
-  const time = timeAtHeight(timeline, at.y);
-  return { at: { x: x(timeline.left), y: heightOfTime(timeline, time) }, time };
+  const first = clock.dayOf(time.startsAt);
+  const last = clock.dayOf(Math.max(time.endsAt - 1, time.startsAt));
+  const after = Math.min(Math.max(daysBetween(first, last), 0), longestShown - 1);
+  const from = clock.minutesInto(time.startsAt, first);
+  return [
+    { date: first, place: "timeline", from, to: clock.minutesInto(time.endsAt, first) },
+    ...Array.from({ length: after }, (_, day) => ({
+      date: addDays(first, day + 1),
+      place: "head" as const,
+    })),
+  ];
 }
 
-/** What to change so that an item has one sticker on its day on each kind of calendar page: the
- *  calendar pages to create first, the stickers to place, those to move, and those to remove. */
+/** Something in a day page's left column, as laying it out needs it, by `key`, its item's id: an
+ *  all-day event in the head, first when it lasts several days, then by its first day; or a task
+ *  or an event on the timeline, from the height of its start to that of its end, a task's being
+ *  its start. */
+export type OnDayPage =
+  | { key: string; place: "head"; severalDays: boolean; firstDay: string }
+  | { key: string; place: "timeline"; kind: "task" | "event"; top: number; bottom: number };
+
+/** Where a calendar sticker sits on a day page: its top-left corner, and how far down an event's
+ *  runs on the timeline, or 0 for the kind's own height. */
+export type DaySpot = { x: number; y: number; height: number };
+
+/** Lays out what's in a day page's left column, by key:
+ *  - **In the head,** the first all-day event in the first slot, and the rest in the second, on a
+ *    pile.
+ *  - **On the timeline,** each at the height of its time. A task is at the left. An event runs
+ *    down to its end, never shorter than a sticker, and goes a step further right than the
+ *    furthest of the events it overlaps that started before it, or at the same time with a
+ *    smaller key, up to as far as the column allows.
+ *  Spots are rounded to a hundredth of a point, as positions are stored. */
+export function layOutDay(page: PageSize, entries: readonly OnDayPage[]): Map<string, DaySpot> {
+  const spots = new Map<string, DaySpot>();
+  for (const [key, spot] of layOut(page, entries)) {
+    spots.set(key, {
+      x: hundredths(spot.x),
+      y: hundredths(spot.y),
+      height: hundredths(spot.height),
+    });
+  }
+  return spots;
+}
+
+function layOut(page: PageSize, entries: readonly OnDayPage[]): Map<string, DaySpot> {
+  const { left, step, slots, width } = dayColumn;
+  const { height: tall, width: wide } = calendarStickerSize;
+  const spots = new Map<string, DaySpot>();
+  const head = entries
+    .filter((entry) => entry.place === "head")
+    .sort(
+      (a, b) =>
+        Number(b.severalDays) - Number(a.severalDays) ||
+        compare(a.firstDay, b.firstDay) ||
+        compare(a.key, b.key),
+    );
+  head.forEach(({ key }, index) => {
+    spots.set(key, { x: left, y: slots[Math.min(index, slots.length - 1)] ?? 0, height: 0 });
+  });
+  const fit = (top: number, height: number) => Math.max(Math.min(top, page.height - height), 0);
+  const timed = entries.filter((entry) => entry.place === "timeline");
+  for (const task of timed.filter(({ kind }) => kind === "task")) {
+    spots.set(task.key, { x: left, y: fit(task.top, tall), height: 0 });
+  }
+  const events = timed
+    .filter(({ kind }) => kind === "event")
+    .map((event) => ({ ...event, height: Math.max(event.bottom - event.top, tall) }))
+    .sort((a, b) => a.top - b.top || compare(a.key, b.key));
+  const furthest = Math.max(Math.floor((width - left - wide) / step), 0);
+  const steps: number[] = [];
+  events.forEach((event, index) => {
+    const under = events
+      .slice(0, index)
+      .map((earlier, at) => ({ earlier, steps: steps[at] ?? 0 }))
+      .filter(({ earlier }) => earlier.top + earlier.height > event.top);
+    const taken =
+      under.length === 0 ? 0 : Math.min(Math.max(...under.map((each) => each.steps)) + 1, furthest);
+    steps.push(taken);
+    const height = event.height;
+    spots.set(event.key, { x: left + taken * step, y: fit(event.top, height), height });
+  });
+  return spots;
+}
+
+/** What a day page holds of an item that shows on it, from the day it shows there and how many
+ *  days it shows on, at heights on `timeline`. */
+export function onDayPageOf(
+  key: string,
+  kind: "task" | "event",
+  showing: DayShowing,
+  days: readonly DayShowing[],
+  timeline: Timeline,
+): OnDayPage {
+  if (showing.place === "head") {
+    const firstDay = days[0]?.date ?? showing.date;
+    return { key, place: "head", severalDays: days.length > 1, firstDay };
+  }
+  const top = heightOfTime(timeline, showing.from);
+  const bottom = kind === "task" ? top : heightOfTime(timeline, showing.to);
+  return { key, place: "timeline", kind, top, bottom };
+}
+
+/** What a day page holds of an item from where its sticker already sits, for an item this device
+ *  can't see or whose days have moved on, such as a repeating task's ticked day: in the head, as
+ *  lasting several days when the item has stickers on more than one day, or on the timeline from
+ *  the sticker's top down its height. */
+export function onDayPageFrom(
+  sticker: PlacedSticker,
+  stickers: readonly PlacedSticker[],
+  timeline: Timeline,
+): OnDayPage {
+  const key = sticker.itemId;
+  if (inHead(timeline, sticker.y)) {
+    const days = [
+      ...new Set(
+        stickers
+          .filter((each) => each.itemId === sticker.itemId && takesCalendarStickers(each.pageId))
+          .map(({ occurrence }) => occurrence),
+      ),
+    ].sort(compare);
+    return {
+      key,
+      place: "head",
+      severalDays: days.length > 1,
+      firstDay: days[0] ?? sticker.occurrence,
+    };
+  }
+  const kind = sticker.kind === "event" ? "event" : "task";
+  return { key, place: "timeline", kind, top: sticker.y, bottom: sticker.y + sticker.height };
+}
+
+/** What to change so that an item has a sticker on each day page it shows on: the day pages to
+ *  create first, the stickers to place, those to move, and those to remove. */
 export type CalendarStickerPlan = {
-  pages: { pageId: string; kind: CalendarPageKind; size: PageSize }[];
-  place: { stickerId: string; pageId: string; x: number; y: number; occurrence: string }[];
-  move: { stickerId: string; x: number; y: number; occurrence: string }[];
+  pages: { pageId: string; kind: "day"; size: PageSize }[];
+  place: {
+    stickerId: string;
+    pageId: string;
+    x: number;
+    y: number;
+    height: number;
+    occurrence: string;
+  }[];
+  move: { stickerId: string; x: number; y: number; height: number; occurrence: string }[];
   remove: string[];
 };
 
-/** Plans one sticker on an item's date on each kind of calendar page, at its time on a day page:
- *  one already there stays, or else one on the page moves there, or a new one is placed. Any others
- *  are removed, except on a `kept` day, such as a repeating task's ticked days. */
+/** Plans a sticker on the page of each day an item shows on, where `layOutDay` puts it among the
+ *  stickers already there: one already on that day stays, or moves there if it's somewhere else on
+ *  the page, or a new one is placed. Its others are removed, except on a day page on a `kept` day,
+ *  such as a repeating task's ticked days; none stay on a week's or a month's page. */
 export function planCalendarStickers(options: {
   itemId: string;
-  date: string | null;
-  /** The item's time on its date, in minutes after its midnight, such as a task's time or when an
-   *  event starts, or null for none. */
-  time?: number | null;
+  kind: "task" | "event";
+  /** The days it shows on, as `daysShowing` gives them. */
+  days: readonly DayShowing[];
   kept?: ReadonlySet<string>;
   /** Every sticker on the calendar pages the device or household knows, of every item. */
   stickers: readonly PlacedSticker[];
   /** The calendar pages that have been created, with their sizes. */
   pages: ReadonlyMap<string, PageSize>;
-  /** The ink on a calendar page, as the boxes its strokes cover (`strokeBounds`), which new spots
-   *  go around: asked only of the pages a spot is needed on. None for a page whose ink isn't held,
-   *  which is placed on as if it had none. */
-  inkOn?: (pageId: string) => readonly Box[];
 }): CalendarStickerPlan {
-  const { itemId, date, time = null, kept = new Set(), stickers, pages } = options;
-  const inkOn = (pageId: string) => options.inkOn?.(pageId) ?? [];
+  const { itemId, kind, days, kept = new Set(), stickers, pages } = options;
   const plan: CalendarStickerPlan = { pages: [], place: [], move: [], remove: [] };
-  for (const kind of calendarPageKinds) {
-    const mine = stickers.filter(
-      (sticker) => sticker.itemId === itemId && calendarPageOf(sticker.pageId)?.kind === kind,
+  const mine = stickers.filter(
+    (sticker) => sticker.itemId === itemId && calendarPageOf(sticker.pageId) !== null,
+  );
+  const staying = new Set<string>();
+  const onDays = new Set(days.map(({ date }) => date));
+  for (const showing of days) {
+    const pageId = dayPageId(showing.date);
+    const size = pages.get(pageId) ?? pageSizeFor("day");
+    const timeline = dayTimeline(size);
+    const others = stickers.filter(
+      (sticker) => sticker.pageId === pageId && sticker.itemId !== itemId,
     );
-    const pageId = date === null ? null : calendarPageId(kind, date);
-    const settled = mine.find(
-      (sticker) => sticker.pageId === pageId && sticker.occurrence === date,
-    );
-    const loose = mine.filter((sticker) => sticker !== settled && !kept.has(sticker.occurrence));
-    if (date === null || pageId === null || settled) {
-      plan.remove.push(...loose.map(({ id }) => id));
-    }
-    if (date === null || pageId === null) continue;
-    const size = pages.get(pageId) ?? pageSizeFor(kind);
+    const entries = [
+      onDayPageOf(itemId, kind, showing, days, timeline),
+      ...others.map((sticker) => onDayPageFrom(sticker, stickers, timeline)),
+    ];
+    const spot = layOutDay(size, entries).get(itemId) ?? { x: 0, y: 0, height: 0 };
+    const onPage = mine.filter((sticker) => sticker.pageId === pageId && !staying.has(sticker.id));
+    const settled =
+      onPage.find((sticker) => sticker.occurrence === showing.date) ??
+      onPage.find((sticker) => !kept.has(sticker.occurrence) && !onDays.has(sticker.occurrence));
     if (settled) {
-      if (!sitsAtItsTime(settled, size, time)) {
-        const others = stickers.filter((sticker) => sticker !== settled);
-        const spot = spotFor(pageId, size, date, time, others, inkOn(pageId));
-        plan.move.push({ stickerId: settled.id, ...spot, occurrence: date });
+      staying.add(settled.id);
+      if (settled.occurrence !== showing.date || !sitsAt(settled, spot)) {
+        plan.move.push({ stickerId: settled.id, ...spot, occurrence: showing.date });
       }
       continue;
     }
-    const spot = spotFor(pageId, size, date, time, stickers, inkOn(pageId));
-    const onPage = loose.find((sticker) => sticker.pageId === pageId);
-    if (onPage) {
-      plan.move.push({ stickerId: onPage.id, ...spot, occurrence: date });
-    } else {
-      if (!pages.has(pageId)) plan.pages.push({ pageId, kind, size });
-      plan.place.push({ stickerId: newId(), pageId, ...spot, occurrence: date });
-    }
-    plan.remove.push(...loose.filter((sticker) => sticker !== onPage).map(({ id }) => id));
+    if (!pages.has(pageId)) plan.pages.push({ pageId, kind: "day", size });
+    plan.place.push({ stickerId: newId(), pageId, ...spot, occurrence: showing.date });
+  }
+  for (const sticker of mine) {
+    if (staying.has(sticker.id)) continue;
+    const keep = takesCalendarStickers(sticker.pageId) && kept.has(sticker.occurrence);
+    if (!keep) plan.remove.push(sticker.id);
   }
   return plan;
 }
@@ -248,7 +361,7 @@ export function planCalendarStickers(options: {
 /** The stickers after a plan for an item, so that the next plan places around them. */
 export function afterPlan(
   stickers: readonly PlacedSticker[],
-  itemId: string,
+  item: { id: string; kind: StickerKindName },
   plan: CalendarStickerPlan,
 ): PlacedSticker[] {
   const removed = new Set(plan.remove);
@@ -258,65 +371,31 @@ export function afterPlan(
       .filter(({ id }) => !removed.has(id))
       .map((sticker) => {
         const move = moved.get(sticker.id);
-        return move ? { ...sticker, x: move.x, y: move.y, occurrence: move.occurrence } : sticker;
+        if (!move) return sticker;
+        const { x, y, height, occurrence } = move;
+        return { ...sticker, x, y, height, occurrence };
       }),
-    ...plan.place.map(({ stickerId, ...placed }) => ({ id: stickerId, itemId, ...placed })),
+    ...plan.place.map(({ stickerId, ...placed }) => ({
+      id: stickerId,
+      itemId: item.id,
+      kind: item.kind,
+      ...placed,
+    })),
   ];
 }
 
-function spotFor(
-  pageId: string,
-  page: PageSize,
-  date: string,
-  time: number | null,
-  stickers: readonly PlacedSticker[],
-  ink: readonly Box[],
-): PagePoint {
-  return time !== null && timelineOf(pageId, page)
-    ? spotAtTime(pageId, page, time, stickers, ink)
-    : spotInDay(pageId, page, date, stickers, ink);
+/** Whether a sticker sits at a spot, to within a hundredth of a point, as positions are stored. */
+export function sitsAt(sticker: { x: number; y: number; height: number }, spot: DaySpot): boolean {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  return near(sticker.x, spot.x) && near(sticker.y, spot.y) && near(sticker.height, spot.height);
 }
 
-function inkAround(ink: readonly Box[], area: Box): Box[] {
-  const gap = calendarStickerGap;
-  return ink
-    .map((box) => ({
-      x: box.x - gap,
-      y: box.y - gap,
-      width: box.width + 2 * gap,
-      height: box.height + 2 * gap,
-    }))
-    .filter((box) => overlaps(box, area));
+function hundredths(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
-function clearSpot(corners: Box, taken: readonly Box[]): PagePoint | null {
-  const { width, height } = calendarStickerSize;
-  const within = (value: number, from: number, length: number) =>
-    value >= from && value <= from + length;
-  const ys = [corners.y, ...taken.map((box) => box.y + box.height)]
-    .filter((y) => within(y, corners.y, corners.height))
-    .sort((a, b) => a - b);
-  for (const y of new Set(ys)) {
-    const band = taken.filter((box) => box.y < y + height && box.y + box.height > y);
-    const xs = [corners.x, ...band.map((box) => box.x + box.width)]
-      .filter((x) => within(x, corners.x, corners.width))
-      .sort((a, b) => a - b);
-    const x = xs.find((x) => !band.some((box) => overlaps(box, { x, y, width, height })));
-    if (x !== undefined) return { x, y };
-  }
-  return null;
-}
-
-function overlaps(a: Box, b: Box): boolean {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
-function sitsAtItsTime(sticker: PlacedSticker, page: PageSize, time: number | null): boolean {
-  const timeline = timelineOf(sticker.pageId, page);
-  if (!timeline) return true;
-  if (time === null) return inStrip(timeline, sticker.y);
-  const y = heightOfTime(timeline, time);
-  return Math.abs(sticker.y - y) < 0.5 && sticker.x >= timeline.left - 0.5;
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function contains(box: Box, at: PagePoint): boolean {

@@ -1,39 +1,32 @@
 import { reset, runInDurableObject } from "cloudflare:test";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
-  a2Landscape,
   a4Portrait,
-  type Box,
-  type CalendarPageKind,
-  calendarLayout,
-  calendarPageId,
-  calendarPageKinds,
-  calendarStickerSize,
+  dayColumn,
+  dayTimeline,
   encodeSamples,
   heightOfTime,
-  inStrip,
   newId,
   spacePageId,
-  spotInDay,
-  strokeBounds,
-  timelineOf,
+  weekPageSize,
 } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { placeAllCalendarStickers } from "../src/calendar-stickers";
 import { fakeGoogle } from "../src/fake-google";
 import { theHousehold } from "../src/household";
-import { runJobs } from "../src/migrations";
+import { householdMigrations, runJobs } from "../src/migrations";
 import { connectGoogle, work } from "./calendar-helpers";
 import {
   type ChangeInit,
   Device,
   idOf,
   itemCreate,
+  itemDelete,
   itemSetDate,
   itemSetRepeat,
   itemSetTime,
@@ -42,14 +35,13 @@ import {
   stickerMove,
   stickerPlace,
   strokeAdd,
-  strokeErase,
   taskTick,
   taskUntick,
 } from "./sync-device";
 
 const alex = "member@example.com";
 const sam = "housemate@example.com";
-const pageKinds = { month: PageKind.MONTH, week: PageKind.WEEK, day: PageKind.DAY };
+const date = "2026-11-17";
 
 const devices: Device[] = [];
 
@@ -68,17 +60,31 @@ async function connect(email: string): Promise<{ device: Device; memberId: strin
   return { device, memberId };
 }
 
-type Known = { stickers: Map<string, Sticker>; items: Set<string>; spaces: Map<string, SpaceKind> };
+type Known = {
+  stickers: Map<string, Sticker>;
+  items: Set<string>;
+  pages: Set<string>;
+  spaces: Map<string, SpaceKind>;
+};
 
 async function knownBy(device: Device): Promise<Known> {
   const rows: Row[] = (await device.catchUp()).flatMap(({ rows }) => rows);
-  const known: Known = { stickers: new Map(), items: new Set(), spaces: new Map() };
+  const known: Known = {
+    stickers: new Map(),
+    items: new Set(),
+    pages: new Set(),
+    spaces: new Map(),
+  };
   for (const { row } of rows) {
     if (row.case === "sticker") known.stickers.set(row.value.id, row.value);
     if (row.case === "item") known.items.add(row.value.id);
+    if (row.case === "page") known.pages.add(row.value.id);
     if (row.case === "space") known.spaces.set(row.value.id, row.value.kind);
     if (row.case === "deleted" && row.value.kind === RowKind.STICKER) {
       known.stickers.delete(row.value.id);
+    }
+    if (row.case === "deleted" && row.value.kind === RowKind.PAGE) {
+      known.pages.delete(row.value.id);
     }
   }
   return known;
@@ -100,21 +106,16 @@ function daysOf(stickers: Sticker[]) {
   return stickers.map(({ pageId, occurrence }) => `${pageId} ${occurrence}`).sort();
 }
 
-function onDay(date: string) {
-  return calendarPageKinds.map((kind) => `${calendarPageId(kind, date)} ${date}`).sort();
+function onDays(...dates: string[]) {
+  return dates.map((each) => `day:${each} ${each}`).sort();
 }
 
-function sizeOf(kind: CalendarPageKind) {
-  return kind === "day" ? a4Portrait : a2Landscape;
+function dayPage(on = date): ChangeInit {
+  return pageCreate({ pageId: `day:${on}`, kind: PageKind.DAY, ...a4Portrait });
 }
 
-function calendarPage(kind: CalendarPageKind, date: string): ChangeInit {
-  const pageId = calendarPageId(kind, date);
-  return pageCreate({ pageId, kind: pageKinds[kind], ...sizeOf(kind) });
-}
-
-function newTask(spaceId: string, date = "") {
-  const task = itemCreate({ spaceId, date });
+function newTask(spaceId: string, on = date) {
+  const task = itemCreate({ spaceId, date: on });
   const pageId = spacePageId(spaceId, 1);
   const changes = [
     pageCreate({ pageId, kind: PageKind.SPACE, spaceId, number: 1, ...a4Portrait }),
@@ -124,28 +125,11 @@ function newTask(spaceId: string, date = "") {
   return { itemId: idOf(task), changes };
 }
 
-function stickersOnDay(itemId: string, date: string, kind = 1): ChangeInit[] {
-  return calendarPageKinds.flatMap((pageKind) => [
-    calendarPage(pageKind, date),
-    stickerPlace({
-      pageId: calendarPageId(pageKind, date),
-      itemId,
-      kind,
-      occurrence: date,
-      ...spotInDay(calendarPageId(pageKind, date), sizeOf(pageKind), date, []),
-    }),
-  ]);
-}
+const timeline = dayTimeline(a4Portrait);
 
-const dayTimeline = timelineOf("day:2026-11-17", a4Portrait);
-
+/** The height of a time on a day page, to a hundredth of a point, as positions are stored. */
 function heightAt(minutes: number): number {
-  if (!dayTimeline) throw new Error("A day page has a timeline.");
-  return heightOfTime(dayTimeline, minutes);
-}
-
-function onDayPage(stickers: Sticker[]): Sticker | undefined {
-  return stickers.find(({ pageId }) => pageId.startsWith("day:"));
+  return Math.round(heightOfTime(timeline, minutes) * 100) / 100;
 }
 
 function resultOf(result: ChangeResult | undefined) {
@@ -154,21 +138,36 @@ function resultOf(result: ChangeResult | undefined) {
 }
 
 describe("stickers on calendar pages", () => {
-  it("places a sticker on a day, which every member receives, even one who can't see its item", async () => {
+  it("places a sticker on a day's page, which every member receives, even one who can't see its item", async () => {
     const alexs = await connect(alex);
     const sams = await connect(sam);
     const personal = await spaceOf(alexs.device, SpaceKind.PERSONAL);
-    const task = newTask(personal, "2026-11-17");
+    const task = newTask(personal);
+    const placed = stickerPlace({
+      pageId: `day:${date}`,
+      itemId: task.itemId,
+      occurrence: date,
+      x: dayColumn.left,
+      y: heightAt(9 * 60),
+    });
 
-    const placed = stickersOnDay(task.itemId, "2026-11-17");
-    const committed = await alexs.device.push(...task.changes, ...placed);
+    const committed = await alexs.device.push(
+      ...task.changes,
+      itemSetTime(task.itemId, "09:00"),
+      dayPage(),
+      placed,
+    );
 
     expect(committed.results.map(resultOf).every(({ committed }) => committed)).toBe(true);
     const seen = await knownBy(sams.device);
     expect(seen.items.has(task.itemId)).toBe(false);
-    const stickers = [...seen.stickers.values()].filter(({ itemId }) => itemId === task.itemId);
-    expect(daysOf(stickers)).toEqual(onDay("2026-11-17"));
-    expect(stickers.every(({ placedBy }) => placedBy === alexs.memberId)).toBe(true);
+    expect(seen.stickers.get(idOf(placed))).toMatchObject({
+      pageId: `day:${date}`,
+      x: dayColumn.left,
+      y: heightAt(9 * 60),
+      height: 0,
+      placedBy: alexs.memberId,
+    });
   });
 
   it.each([
@@ -187,52 +186,34 @@ describe("stickers on calendar pages", () => {
       { occurrence: "2026-11-31" },
       "A sticker must be on a day its page shows.",
     ],
-  ])("refuses a sticker on a calendar page %s", async (_, change, reason) => {
+  ])("refuses a sticker on a day's page %s", async (_, change, reason) => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
     const task = newTask(inbox);
-    await device.push(...task.changes, calendarPage("month", "2026-11-17"));
+    await device.push(...task.changes, dayPage());
 
-    const pageId = calendarPageId("month", "2026-11-17");
+    const pageId = `day:${date}`;
     const committed = await device.push(stickerPlace({ pageId, itemId: task.itemId, ...change }));
 
     expect(resultOf(committed.results[0])).toEqual({ refused: reason });
   });
 
-  it("moves a sticker to another day of its page, or within its day keeping its day", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
-    const placed = stickersOnDay(task.itemId, "2026-11-17");
-    await device.push(...task.changes, ...placed);
-    const monthSticker = idOf(placed[1] as ChangeInit);
-
-    await device.push(
-      stickerMove(monthSticker, 800, 600, {}, "2026-11-19"),
-      itemSetDate(task.itemId, "2026-11-19"),
-    );
-    await device.push(stickerMove(monthSticker, 820, 610));
-
-    const month = (await calendarStickers(device, task.itemId)).find(
-      ({ id }) => id === monthSticker,
-    );
-    expect(month).toMatchObject({ x: 820, y: 610, occurrence: "2026-11-19" });
-  });
-
   it.each([
-    ["to a day its page doesn't show", "2026-12-01", "A sticker must be on a day its page shows."],
-  ])("refuses moving a sticker %s", async (_, occurrence, reason) => {
+    ["week", "week:2026-11-16", PageKind.WEEK],
+    ["month", "month:2026-11", PageKind.MONTH],
+  ])("refuses a sticker on a %s's page", async (_, pageId, kind) => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
-    const placed = stickersOnDay(task.itemId, "2026-11-17");
-    await device.push(...task.changes, ...placed);
+    const task = newTask(inbox);
+    await device.push(...task.changes, pageCreate({ pageId, kind, ...weekPageSize }));
 
     const committed = await device.push(
-      stickerMove(idOf(placed[1] as ChangeInit), 10, 10, {}, occurrence),
+      stickerPlace({ pageId, itemId: task.itemId, occurrence: date }),
     );
 
-    expect(resultOf(committed.results[0])).toEqual({ refused: reason });
+    expect(resultOf(committed.results[0])).toEqual({
+      refused: "A week's or a month's page takes no stickers: they go on their day's page.",
+    });
   });
 
   it("refuses a day for a sticker that isn't on a calendar page", async () => {
@@ -242,7 +223,7 @@ describe("stickers on calendar pages", () => {
     await device.push(...task.changes);
 
     const onSpacePage = idOf(task.changes[2] as ChangeInit);
-    const committed = await device.push(stickerMove(onSpacePage, 36, 90, {}, "2026-11-17"));
+    const committed = await device.push(stickerMove(onSpacePage, 36, 90, {}, date));
 
     expect(resultOf(committed.results[0])).toEqual({
       refused: "Only a sticker on a calendar page is on a day.",
@@ -250,281 +231,109 @@ describe("stickers on calendar pages", () => {
   });
 });
 
-describe("keeping an item's calendar stickers on its day", () => {
-  it("places a dated task on its month, week and day pages when the device didn't", async () => {
+describe("keeping a task's sticker on its day's page", () => {
+  it("places a task with a date and a time at its time on its day's page, when the device didn't", async () => {
     const alexs = await connect(alex);
     const sams = await connect(sam);
     const inbox = await spaceOf(alexs.device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
+    const task = newTask(inbox);
 
-    await alexs.device.push(...task.changes);
+    await alexs.device.push(...task.changes, itemSetTime(task.itemId, "09:00"));
 
     const stickers = await calendarStickers(sams.device, task.itemId);
-    expect(daysOf(stickers)).toEqual(onDay("2026-11-17"));
-    expect(stickers.every(({ placedBy }) => placedBy === alexs.memberId)).toBe(true);
-    const month = stickers.find(({ pageId }) => pageId === "month:2026-11");
-    expect(month).toMatchObject(spotInDay("month:2026-11", a2Landscape, "2026-11-17", []));
+    expect(daysOf(stickers)).toEqual(onDays(date));
+    expect(stickers[0]).toMatchObject({
+      x: dayColumn.left,
+      y: heightAt(9 * 60),
+      height: 0,
+      kind: StickerKind.TASK,
+      placedBy: alexs.memberId,
+    });
+    const { pages } = await knownBy(sams.device);
+    expect([...pages].filter((pageId) => !pageId.startsWith("space:"))).toEqual([`day:${date}`]);
   });
 
-  it("adds nothing when the device placed them itself, in the same push", async () => {
+  it("places no sticker for a task without a time, and takes it off when its time is cleared", async () => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
-    const placed = stickersOnDay(task.itemId, "2026-11-17");
+    const task = newTask(inbox);
 
-    await device.push(...task.changes, ...placed);
-
-    const ids = (await calendarStickers(device, task.itemId)).map(({ id }) => id).sort();
-    const placedIds = placed.filter((_, index) => index % 2 === 1).map(idOf);
-    expect(ids).toEqual(placedIds.sort());
-  });
-
-  it("moves them to a new date, and removes them when the date is cleared", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
     await device.push(...task.changes);
-    const before = await calendarStickers(device, task.itemId);
+    const undated = await calendarStickers(device, task.itemId);
+    await device.push(itemSetTime(task.itemId, "19:30"));
+    const timed = await calendarStickers(device, task.itemId);
+    await device.push(itemSetTime(task.itemId, ""));
 
-    await device.push(itemSetDate(task.itemId, "2026-11-19"));
-    const after = await calendarStickers(device, task.itemId);
-
-    expect(daysOf(after)).toEqual(onDay("2026-11-19"));
-    const kept = (pageId: string) => after.find((each) => each.pageId === pageId)?.id;
-    expect(kept("month:2026-11")).toBe(before.find(({ pageId }) => pageId === "month:2026-11")?.id);
-    expect(kept("week:2026-11-16")).toBe(
-      before.find(({ pageId }) => pageId === "week:2026-11-16")?.id,
-    );
-
-    await device.push(itemSetDate(task.itemId, ""));
-
+    expect(undated).toEqual([]);
+    expect(timed[0]).toMatchObject({ y: heightAt(19 * 60 + 30) });
     expect(await calendarStickers(device, task.itemId)).toEqual([]);
   });
 
-  it("puts a sticker moved to another day back on its item's day", async () => {
+  it("adds nothing when the device placed it itself, in the same push", async () => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
-    const placed = stickersOnDay(task.itemId, "2026-11-17");
-    await device.push(...task.changes, ...placed);
-    const monthSticker = idOf(placed[1] as ChangeInit);
+    const task = newTask(inbox);
+    const placed = stickerPlace({
+      pageId: `day:${date}`,
+      itemId: task.itemId,
+      occurrence: date,
+      x: dayColumn.left,
+      y: heightAt(9 * 60),
+    });
 
-    await device.push(stickerMove(monthSticker, 900, 700, {}, "2026-11-20"));
+    await device.push(...task.changes, itemSetTime(task.itemId, "09:00"), dayPage(), placed);
 
-    const month = (await calendarStickers(device, task.itemId)).find(
-      ({ id }) => id === monthSticker,
-    );
-    expect(month?.occurrence).toBe("2026-11-17");
+    expect((await calendarStickers(device, task.itemId)).map(({ id }) => id)).toEqual([
+      idOf(placed),
+    ]);
   });
 
-  it("places new tasks below the ones already on their day, on each of its pages", async () => {
+  it("moves it to the task's new date, and removes it when the date is cleared", async () => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const first = newTask(inbox, "2026-11-17");
-    const second = itemCreate({ spaceId: inbox, date: "2026-11-17" });
-    await device.push(...first.changes);
+    const task = newTask(inbox);
+    await device.push(...task.changes, itemSetTime(task.itemId, "09:00"));
 
-    await device.push(second);
+    await device.push(itemSetDate(task.itemId, "2026-11-19"));
+    const moved = await calendarStickers(device, task.itemId);
+    await device.push(itemSetDate(task.itemId, ""));
 
-    const firsts = await calendarStickers(device, first.itemId);
-    const seconds = await calendarStickers(device, idOf(second));
-    for (const kind of calendarPageKinds) {
-      const pageId = calendarPageId(kind, "2026-11-17");
-      const firstOnPage = firsts.find((sticker) => sticker.pageId === pageId);
-      const secondOnPage = seconds.find((sticker) => sticker.pageId === pageId);
-      expect(secondOnPage?.y, kind).toBeGreaterThan(firstOnPage?.y ?? Number.POSITIVE_INFINITY);
-    }
+    expect(daysOf(moved)).toEqual(onDays("2026-11-19"));
+    expect(moved[0]).toMatchObject({ y: heightAt(9 * 60) });
+    expect(await calendarStickers(device, task.itemId)).toEqual([]);
   });
 
-  it("places new tasks pushed together on a day with no pages yet, one below another", async () => {
+  it("puts a sticker dragged elsewhere back where its time puts it", async () => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const tasks = [1, 2, 3].map(() => itemCreate({ spaceId: inbox, date: "2026-11-17" }));
+    const task = newTask(inbox);
+    await device.push(...task.changes, itemSetTime(task.itemId, "09:00"));
+    const [sticker] = await calendarStickers(device, task.itemId);
 
-    await device.push(...tasks);
+    await device.push(stickerMove(sticker?.id ?? "", 300, 600));
 
-    const placed: Sticker[][] = [];
-    for (const task of tasks) placed.push(await calendarStickers(device, idOf(task)));
-    for (const stickers of placed) expect(daysOf(stickers)).toEqual(onDay("2026-11-17"));
-    for (const kind of calendarPageKinds) {
-      const pageId = calendarPageId(kind, "2026-11-17");
-      const ys = placed.map((stickers) => stickers.find((each) => each.pageId === pageId)?.y);
-      expect(ys, kind).toEqual([...ys].sort((a, b) => (a ?? 0) - (b ?? 0)));
-      expect(new Set(ys).size, kind).toBe(3);
-    }
+    expect(await calendarStickers(device, task.itemId)).toEqual([
+      expect.objectContaining({ id: sticker?.id, x: dayColumn.left, y: heightAt(9 * 60) }),
+    ]);
   });
 
   it("keeps a repeating task's ticked day, places it on its next date, and unticking removes it", async () => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
-    await device.push(...task.changes, itemSetRepeat(task.itemId, "FREQ=WEEKLY;BYDAY=TU"));
-
+    const task = newTask(inbox);
     await device.push(
-      taskTick({ itemId: task.itemId, occurrence: "2026-11-17", nextDate: "2026-11-24" }),
+      ...task.changes,
+      itemSetTime(task.itemId, "09:00"),
+      itemSetRepeat(task.itemId, "FREQ=WEEKLY;BYDAY=TU"),
     );
 
-    expect(daysOf(await calendarStickers(device, task.itemId))).toEqual(
-      [...onDay("2026-11-17"), ...onDay("2026-11-24")].sort(),
-    );
+    await device.push(taskTick({ itemId: task.itemId, occurrence: date, nextDate: "2026-11-24" }));
 
-    await device.push(taskUntick({ itemId: task.itemId, occurrence: "2026-11-17" }));
+    expect(daysOf(await calendarStickers(device, task.itemId))).toEqual(onDays(date, "2026-11-24"));
 
-    expect(daysOf(await calendarStickers(device, task.itemId))).toEqual(onDay("2026-11-17"));
-  });
-});
+    await device.push(taskUntick({ itemId: task.itemId, occurrence: date }));
 
-describe("placing calendar stickers around ink", () => {
-  const date = "2026-11-17";
-
-  function stickerArea(kind: CalendarPageKind): Box {
-    const pageId = calendarPageId(kind, date);
-    const area = calendarLayout(pageId, sizeOf(kind))?.days.find((day) => day.date === date);
-    if (!area) throw new Error(`${date} isn't on ${pageId}`);
-    return area.stickers;
-  }
-
-  function strokeAcross(kind: CalendarPageKind, box: Box) {
-    const samples = encodeSamples({
-      x: [box.x, box.x + box.width],
-      y: [box.y, box.y + box.height],
-      time: [0, 40],
-    });
-    const change = strokeAdd({ pageId: calendarPageId(kind, date), samples, size: 2 });
-    return { change, bounds: strokeBounds({ size: 2, samples }) };
-  }
-
-  function covers(sticker: { x: number; y: number }, ink: Box) {
-    const { width, height } = calendarStickerSize;
-    return (
-      sticker.x < ink.x + ink.width &&
-      ink.x < sticker.x + width &&
-      sticker.y < ink.y + ink.height &&
-      ink.y < sticker.y + height
-    );
-  }
-
-  function scribbleAtTheTop(kind: CalendarPageKind) {
-    const area = stickerArea(kind);
-    return strokeAcross(kind, { x: area.x + 20, y: area.y + 10, width: 120, height: 40 });
-  }
-
-  it("places a new task below the scribbles at the top of its day, on each of its pages", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const scribbles = calendarPageKinds.map(scribbleAtTheTop);
-    await device.push(
-      ...calendarPageKinds.map((kind) => calendarPage(kind, date)),
-      ...scribbles.map(({ change }) => change),
-    );
-    const task = itemCreate({ spaceId: inbox, date });
-
-    await device.push(task);
-
-    const stickers = await calendarStickers(device, idOf(task));
-    calendarPageKinds.forEach((kind, index) => {
-      const pageId = calendarPageId(kind, date);
-      const ink = scribbles[index]?.bounds;
-      const placed = stickers.find((sticker) => sticker.pageId === pageId);
-      expect(placed, kind).toMatchObject(spotInDay(pageId, sizeOf(kind), date, [], ink && [ink]));
-      expect(placed && ink && covers(placed, ink), kind).toBe(false);
-    });
-  });
-
-  it("places a new task as without ink when ink fills its day", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const filled = calendarPageKinds.map((kind) => strokeAcross(kind, stickerArea(kind)).change);
-    await device.push(...calendarPageKinds.map((kind) => calendarPage(kind, date)), ...filled);
-    const task = itemCreate({ spaceId: inbox, date });
-
-    await device.push(task);
-
-    const stickers = await calendarStickers(device, idOf(task));
-    for (const kind of calendarPageKinds) {
-      const pageId = calendarPageId(kind, date);
-      const placed = stickers.find((sticker) => sticker.pageId === pageId);
-      expect(placed, kind).toMatchObject(spotInDay(pageId, sizeOf(kind), date, []));
-    }
-  });
-
-  it("places a new task over ink that was erased", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const scribbles = calendarPageKinds.map(scribbleAtTheTop);
-    await device.push(
-      ...calendarPageKinds.map((kind) => calendarPage(kind, date)),
-      ...scribbles.map(({ change }) => change),
-    );
-    await device.push(strokeErase(scribbles.map(({ change }) => idOf(change))));
-    const task = itemCreate({ spaceId: inbox, date });
-
-    await device.push(task);
-
-    const stickers = await calendarStickers(device, idOf(task));
-    for (const kind of calendarPageKinds) {
-      const pageId = calendarPageId(kind, date);
-      const placed = stickers.find((sticker) => sticker.pageId === pageId);
-      expect(placed, kind).toMatchObject(spotInDay(pageId, sizeOf(kind), date, []));
-    }
-  });
-});
-
-describe("stickers on a day page's timeline", () => {
-  it("moves a task's day page sticker to its time, and to the strip when it's cleared", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
-    await device.push(...task.changes);
-    const before = await calendarStickers(device, task.itemId);
-
-    await device.push(itemSetTime(task.itemId, "19:30"));
-    const timed = await calendarStickers(device, task.itemId);
-    await device.push(itemSetTime(task.itemId, ""));
-    const cleared = await calendarStickers(device, task.itemId);
-
-    expect(dayTimeline && inStrip(dayTimeline, onDayPage(before)?.y ?? 0)).toBe(true);
-    expect(onDayPage(timed)).toMatchObject({ x: dayTimeline?.left, y: heightAt(19 * 60 + 30) });
-    expect(dayTimeline && inStrip(dayTimeline, onDayPage(cleared)?.y ?? 0)).toBe(true);
-    const elsewhere = (stickers: Sticker[]) =>
-      stickers.filter(({ pageId }) => !pageId.startsWith("day:")).map(({ id, x, y }) => [id, x, y]);
-    expect(elsewhere(timed)).toEqual(elsewhere(before));
-  });
-
-  it("moves a task's day page sticker beside one already at its time", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const first = newTask(inbox, "2026-11-17");
-    const second = newTask(inbox, "2026-11-17");
-    await device.push(...first.changes, ...second.changes, itemSetTime(first.itemId, "09:00"));
-
-    await device.push(itemSetTime(second.itemId, "09:00"));
-
-    const firstOnDay = onDayPage(await calendarStickers(device, first.itemId));
-    const secondOnDay = onDayPage(await calendarStickers(device, second.itemId));
-    expect(firstOnDay).toMatchObject({ x: dayTimeline?.left, y: heightAt(9 * 60) });
-    expect(secondOnDay?.y).toBe(heightAt(9 * 60));
-    expect(secondOnDay?.x).toBeGreaterThan(firstOnDay?.x ?? Number.POSITIVE_INFINITY);
-  });
-
-  it("leaves a task's sticker where its device dropped it at its time", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const task = newTask(inbox, "2026-11-17");
-    const placed = stickersOnDay(task.itemId, "2026-11-17");
-    await device.push(...task.changes, ...placed);
-    const daySticker = idOf(placed[5] as ChangeInit);
-
-    await device.push(
-      stickerMove(daySticker, 320, heightAt(9 * 60 + 15)),
-      itemSetTime(task.itemId, "09:15"),
-    );
-
-    expect(onDayPage(await calendarStickers(device, task.itemId))).toMatchObject({
-      id: daySticker,
-      x: 320,
-      y: heightAt(9 * 60 + 15),
-    });
+    expect(daysOf(await calendarStickers(device, task.itemId))).toEqual(onDays(date));
   });
 });
 
@@ -539,24 +348,101 @@ describe("calendar stickers of events", () => {
     return { device, memberId, personal: await spaceOf(device, SpaceKind.PERSONAL) };
   }
 
-  function eventAt(spaceId: string, startsAt: string, endsAt: string) {
+  function eventAt(spaceId: string, startsAt: string, endsAt: string, title = "Dinner") {
     return itemCreate({
       spaceId,
       kind: ItemKind.EVENT,
-      title: "Dinner",
+      title,
       startsAt: timestampFromMs(Date.parse(startsAt)),
       endsAt: timestampFromMs(Date.parse(endsAt)),
     });
   }
 
-  it("puts an event's day page sticker at the time it starts in its calendar's time zone", async () => {
+  function allDay(spaceId: string, startsOn: string, endsOn: string) {
+    return itemCreate({ spaceId, kind: ItemKind.EVENT, title: "Away", startsOn, endsOn });
+  }
+
+  it("runs an event's sticker down its day's timeline, from when it starts to when it ends in its calendar's time zone", async () => {
     const { device, personal } = await withCalendar("Europe/Madrid");
     const event = eventAt(personal, "2026-11-20T08:00:00Z", "2026-11-20T09:30:00Z");
 
     await device.push(event);
 
-    const daySticker = onDayPage(await calendarStickers(device, idOf(event)));
-    expect(daySticker).toMatchObject({ pageId: "day:2026-11-20", y: heightAt(9 * 60) });
+    expect(await calendarStickers(device, idOf(event))).toEqual([
+      expect.objectContaining({
+        pageId: "day:2026-11-20",
+        x: dayColumn.left,
+        y: heightAt(9 * 60),
+        height: expect.closeTo(heightAt(10 * 60 + 30) - heightAt(9 * 60)),
+        kind: StickerKind.EVENT,
+      }),
+    ]);
+  });
+
+  it("steps an event right of one it overlaps, and back once that one is deleted", async () => {
+    const { device, personal } = await withCalendar("Europe/Madrid");
+    const first = eventAt(personal, "2026-11-20T08:00:00Z", "2026-11-20T09:30:00Z", "Dentist");
+    const second = eventAt(personal, "2026-11-20T09:00:00Z", "2026-11-20T10:00:00Z", "Call");
+    await device.push(first, second);
+    const [stepped] = await calendarStickers(device, idOf(second));
+
+    await device.push(itemDelete(idOf(first)));
+
+    expect(stepped).toMatchObject({ x: dayColumn.left + dayColumn.step });
+    expect(await calendarStickers(device, idOf(second))).toEqual([
+      expect.objectContaining({ id: stepped?.id, x: dayColumn.left }),
+    ]);
+  });
+
+  it("lays out the day again when Google deletes an event", async () => {
+    const { device, personal } = await withCalendar("Europe/Madrid");
+    const first = eventAt(personal, "2026-11-20T08:00:00Z", "2026-11-20T09:30:00Z", "Dentist");
+    const second = eventAt(personal, "2026-11-20T09:00:00Z", "2026-11-20T10:00:00Z", "Call");
+    await device.push(first, second);
+    await work();
+    const [calendarId = ""] = [...fakeGoogle.calendars]
+      .filter(([, calendar]) => calendar.name === "Foyer · Personal")
+      .map(([id]) => id);
+    const dentist = fakeGoogle.eventsOf(calendarId).find(({ summary }) => summary === "Dentist");
+
+    fakeGoogle.removeEvent(calendarId, dentist?.id ?? "");
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
+    await work();
+
+    expect(await calendarStickers(device, idOf(first))).toEqual([]);
+    expect(await calendarStickers(device, idOf(second))).toEqual([
+      expect.objectContaining({ x: dayColumn.left }),
+    ]);
+  });
+
+  it("puts an event that lasts into the next days in their heads", async () => {
+    const { device, personal } = await withCalendar("Europe/Madrid");
+    const event = eventAt(personal, "2026-11-20T19:00:00Z", "2026-11-22T09:00:00Z");
+
+    await device.push(event);
+
+    const stickers = await calendarStickers(device, idOf(event));
+    const on = (day: string) => stickers.find(({ occurrence }) => occurrence === day);
+    expect(daysOf(stickers)).toEqual(onDays("2026-11-20", "2026-11-21", "2026-11-22"));
+    expect(on("2026-11-20")).toMatchObject({ y: heightAt(20 * 60) });
+    expect(on("2026-11-21")).toMatchObject({ x: dayColumn.left, y: dayColumn.slots[0], height: 0 });
+    expect(on("2026-11-22")).toMatchObject({ x: dayColumn.left, y: dayColumn.slots[0], height: 0 });
+  });
+
+  it("puts all-day events in their days' heads, those over several days first", async () => {
+    const { device, personal } = await withCalendar("Europe/Madrid");
+    const oneDay = allDay(personal, "2026-11-21", "2026-11-21");
+    const severalDays = allDay(personal, "2026-11-20", "2026-11-22");
+
+    await device.push(oneDay, severalDays);
+
+    const [single] = await calendarStickers(device, idOf(oneDay));
+    const several = await calendarStickers(device, idOf(severalDays));
+    expect(daysOf(several)).toEqual(onDays("2026-11-20", "2026-11-21", "2026-11-22"));
+    expect(several.find(({ occurrence }) => occurrence === "2026-11-21")).toMatchObject({
+      y: dayColumn.slots[0],
+    });
+    expect(single).toMatchObject({ pageId: "day:2026-11-21", y: dayColumn.slots[1] });
   });
 
   it("refuses a time of day on an event, which has its own time", async () => {
@@ -575,21 +461,30 @@ describe("calendar stickers of events", () => {
 
     await device.push(event);
 
-    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDay("2026-11-21"));
+    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDays("2026-11-21"));
   });
 
-  it("moves an event's stickers that a device placed on another day to its own", async () => {
+  it("moves an event's sticker that a device placed on another day to its own", async () => {
     const { device, personal } = await withCalendar("Asia/Tokyo");
     const event = eventAt(personal, "2026-11-20T19:00:00Z", "2026-11-20T21:00:00Z");
 
-    await device.push(event, ...stickersOnDay(idOf(event), "2026-11-20", 2));
+    await device.push(
+      event,
+      dayPage("2026-11-20"),
+      stickerPlace({
+        pageId: "day:2026-11-20",
+        itemId: idOf(event),
+        kind: StickerKind.EVENT,
+        occurrence: "2026-11-20",
+      }),
+    );
 
-    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDay("2026-11-21"));
+    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDays("2026-11-21"));
   });
 
-  it("moves an event's stickers when its calendar's time zone puts it on another day", async () => {
+  it("moves an event's sticker when its calendar's time zone puts it on another day", async () => {
     const { device, personal } = await withCalendar("America/Santo_Domingo");
-    const event = eventAt(personal, "2026-11-21T03:30:00Z", "2026-11-21T05:30:00Z");
+    const event = eventAt(personal, "2026-11-21T03:30:00Z", "2026-11-21T03:55:00Z");
     await device.push(event);
     const before = daysOf(await calendarStickers(device, idOf(event)));
 
@@ -597,11 +492,11 @@ describe("calendar stickers of events", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
     await work();
 
-    expect(before).toEqual(onDay("2026-11-20"));
-    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDay("2026-11-21"));
+    expect(before).toEqual(onDays("2026-11-20"));
+    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDays("2026-11-21"));
   });
 
-  it("puts an event's stickers back on its day when Google refuses a change to its time", async () => {
+  it("puts an event's sticker back on its day when Google refuses a change to its time", async () => {
     const { device, personal } = await withCalendar("Europe/Madrid");
     const event = eventAt(personal, "2026-11-20T19:00:00Z", "2026-11-20T21:00:00Z");
     await device.push(event);
@@ -624,8 +519,8 @@ describe("calendar stickers of events", () => {
     const moved = daysOf(await calendarStickers(device, idOf(event)));
     await work();
 
-    expect(moved).toEqual(onDay("2026-11-23"));
-    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDay("2026-11-20"));
+    expect(moved).toEqual(onDays("2026-11-23"));
+    expect(daysOf(await calendarStickers(device, idOf(event)))).toEqual(onDays("2026-11-20"));
   });
 
   it("places an event added in Google, and moves it when Google changes its day", async () => {
@@ -643,7 +538,7 @@ describe("calendar stickers of events", () => {
     const { items } = await knownBy(device);
     const itemId = [...items].at(-1) ?? "";
 
-    expect(daysOf(await calendarStickers(device, itemId))).toEqual(onDay("2026-11-24"));
+    expect(daysOf(await calendarStickers(device, itemId))).toEqual(onDays("2026-11-24"));
 
     fakeGoogle.changeEvent(calendarId, added.id, {
       start: { date: "2026-11-26" },
@@ -652,12 +547,61 @@ describe("calendar stickers of events", () => {
     vi.setSystemTime(Date.now() + 60_000);
     await work();
 
-    expect(daysOf(await calendarStickers(device, itemId))).toEqual(onDay("2026-11-26"));
+    expect(daysOf(await calendarStickers(device, itemId))).toEqual(onDays("2026-11-26"));
   });
 });
 
-describe("items dated before calendar stickers", () => {
-  it("get their stickers once the household starts on the new storage", async () => {
+describe("calendar stickers from before day pages alone held them", () => {
+  it("takes week and month pages away, with what's on them, and lays out the days again", async () => {
+    const { device, memberId } = await connect(alex);
+    const inbox = await spaceOf(device, SpaceKind.INBOX);
+    const timed = newTask(inbox);
+    const untimed = newTask(inbox);
+    const week = pageCreate({ pageId: "week:2026-11-16", kind: PageKind.WEEK, ...weekPageSize });
+    const samples = encodeSamples({ x: [10, 200], y: [10, 60], time: [0, 40] });
+    await device.push(
+      ...timed.changes,
+      ...untimed.changes,
+      itemSetTime(timed.itemId, "09:00"),
+      week,
+      strokeAdd({ pageId: "week:2026-11-16", samples, size: 2 }),
+    );
+    const [timedSticker] = await calendarStickers(device, timed.itemId);
+    const onWeek = newId();
+    const untimedOnDay = newId();
+
+    await runInDurableObject(theHousehold(), async (_, { storage }) => {
+      const { sql } = storage;
+      const sticker = (id: string, pageId: string, itemId: string) =>
+        sql.exec(
+          `INSERT INTO stickers (id, page_id, x, y, kind, item_id, occurrence, placed_at,
+             placed_change_id, placed_by, seq)
+           VALUES (?, ?, 20, 600, 'task', ?, ?, 0, '', ?, 1)`,
+          id,
+          pageId,
+          itemId,
+          date,
+          memberId,
+        );
+      sticker(onWeek, "week:2026-11-16", timed.itemId);
+      sticker(untimedOnDay, `day:${date}`, untimed.itemId);
+      sql.exec("UPDATE stickers SET y = 600 WHERE id = ?", timedSticker?.id ?? "");
+      sql.exec("ALTER TABLE stickers DROP COLUMN height");
+      const last = householdMigrations.at(-1);
+      if (typeof last === "function") last(sql);
+      runJobs(storage, { "place calendar stickers": placeAllCalendarStickers });
+    });
+
+    const known = await knownBy(device);
+    expect(known.pages.has("week:2026-11-16")).toBe(false);
+    expect(known.stickers.has(onWeek)).toBe(false);
+    expect(known.stickers.has(untimedOnDay)).toBe(false);
+    expect(known.stickers.get(timedSticker?.id ?? "")).toMatchObject({ y: heightAt(9 * 60) });
+    const ink = (await device.catchUpInk("week:2026-11-16")).flatMap(({ rows }) => rows);
+    expect(ink.filter(({ row }) => row.case === "stroke")).toEqual([]);
+  });
+
+  it("places the stickers of items dated before calendar stickers, once the household starts", async () => {
     const { memberId } = await signIn(alex);
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
@@ -666,13 +610,14 @@ describe("items dated before calendar stickers", () => {
     await runInDurableObject(theHousehold(), async (_, { storage }) => {
       const { sql } = storage;
       sql.exec(
-        `INSERT INTO items (id, kind, space_id, title, description, date, created_by, created_at,
-           seq, space_at, space_change_id, title_at, title_change_id, description_at,
+        `INSERT INTO items (id, kind, space_id, title, description, date, time, created_by,
+           created_at, seq, space_at, space_change_id, title_at, title_change_id, description_at,
            description_change_id, date_at, date_change_id)
-         VALUES (?, 'task', ?, 'Water the plants', '', '2026-11-17', ?, 0, 1, 0, '', 0, '', 0, '',
+         VALUES (?, 'task', ?, 'Water the plants', '', ?, '09:00', ?, 0, 1, 0, '', 0, '', 0, '',
            0, '')`,
         itemId,
         inbox,
+        date,
         memberId,
       );
       sql.exec("INSERT INTO household_jobs (name) VALUES ('place calendar stickers')");
@@ -680,28 +625,8 @@ describe("items dated before calendar stickers", () => {
     });
 
     const stickers = await calendarStickers(device, itemId);
-    expect(daysOf(stickers)).toEqual(onDay("2026-11-17"));
+    expect(daysOf(stickers)).toEqual(onDays(date));
     expect(stickers.every(({ placedBy }) => placedBy === memberId)).toBe(true);
-  });
-
-  it("move their day page stickers to their times once the household starts on the new storage", async () => {
-    const { device } = await connect(alex);
-    const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const timed = newTask(inbox, "2026-11-17");
-    const untimed = newTask(inbox, "2026-11-17");
-    await device.push(...timed.changes, ...untimed.changes, itemSetTime(timed.itemId, "09:00"));
-    const before = await calendarStickers(device, timed.itemId);
-
-    await runInDurableObject(theHousehold(), async (_, { storage }) => {
-      storage.sql.exec("UPDATE stickers SET y = 600 WHERE page_id = 'day:2026-11-17'");
-      storage.sql.exec("INSERT INTO household_jobs (name) VALUES ('place calendar stickers')");
-      runJobs(storage, { "place calendar stickers": placeAllCalendarStickers });
-    });
-
-    const timedSticker = onDayPage(await calendarStickers(device, timed.itemId));
-    const untimedSticker = onDayPage(await calendarStickers(device, untimed.itemId));
-    expect(timedSticker).toMatchObject({ id: onDayPage(before)?.id, y: heightAt(9 * 60) });
-    expect(dayTimeline && inStrip(dayTimeline, untimedSticker?.y ?? 600)).toBe(true);
   });
 
   it("runs each queued job once, and leaves a job it doesn't know for code that does", async () => {

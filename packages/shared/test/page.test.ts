@@ -1,5 +1,4 @@
 import {
-  a2Landscape,
   a4Portrait,
   dayPageId,
   firstDayOfWeek,
@@ -8,24 +7,31 @@ import {
   isWeekStart,
   itemPageId,
   monthPageId,
+  monthPageSize,
   pageSizeFor,
   spacePageId,
   weekPageId,
+  weekPageSize,
 } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
 describe("page sizes", () => {
-  it("measures A4 portrait and A2 landscape in points", () => {
+  it("measures A4 portrait in points", () => {
     expect(a4Portrait).toEqual({ width: 595.28, height: 841.89 });
-    expect(a2Landscape).toEqual({ width: 1683.78, height: 1190.55 });
   });
 
-  it("makes month and week pages A2 landscape, and every other page A4 portrait", () => {
-    expect(pageSizeFor("month")).toEqual(a2Landscape);
-    expect(pageSizeFor("week")).toEqual(a2Landscape);
+  it("makes day, space and item pages A4 portrait", () => {
     expect(pageSizeFor("day")).toEqual(a4Portrait);
     expect(pageSizeFor("space")).toEqual(a4Portrait);
     expect(pageSizeFor("item")).toEqual(a4Portrait);
+  });
+
+  it("sizes a week's page to its days' columns and the band below, at the day pages' scale", () => {
+    expect(weekPageSize).toEqual({ width: 1950, height: 1041.89 });
+  });
+
+  it("sizes a month's page to its squares, with a row for each week it touches", () => {
+    expect(monthPageSize("2026-12")).toEqual({ width: 1728, height: 782 });
   });
 });
 

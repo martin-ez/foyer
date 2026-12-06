@@ -1,59 +1,53 @@
 import {
-  a2Landscape,
   a4Portrait,
   afterPlan,
-  type Box,
-  type CalendarStickerPlan,
-  calendarLayout,
   calendarPageId,
-  calendarStickerGap,
   calendarStickerSize,
+  type DayShowing,
   dayAt,
+  daysShowing,
+  dayTimeline,
   dropOnDayPage,
   heightOfTime,
-  inStrip,
   itemStickerSize,
-  keepInDay,
+  layOutDay,
+  longestShown,
+  monthPageSize,
+  type OnDayPage,
   type PlacedSticker,
-  pileStep,
   planCalendarStickers,
   showsDay,
-  spotAtTime,
-  spotInDay,
   stickerSizeOn,
-  timelineOf,
+  takesCalendarStickers,
+  tapOnDayPage,
+  weekPageSize,
+  zoneClock,
 } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
-const month = "month:2026-11";
-const week = "week:2026-11-16";
-const day = "day:2026-11-17";
-
-function areaOf(pageId: string, date: string) {
-  const size = pageId.startsWith("day:") ? a4Portrait : a2Landscape;
-  const area = calendarLayout(pageId, size)?.days.find((each) => each.date === date)?.stickers;
-  if (!area) throw new Error(`${date} isn't on ${pageId}`);
-  return area;
-}
-
-function topOf(pageId: string, date: string) {
-  const area = areaOf(pageId, date);
-  return { x: area.x + calendarStickerGap, y: area.y + calendarStickerGap };
-}
+const month = "month:2026-12";
+const week = "week:2026-11-30";
+const day = "day:2026-12-02";
+const timeline = dayTimeline(a4Portrait);
+const at = (minutes: number) => Math.round(heightOfTime(timeline, minutes) * 100) / 100;
+const utc = zoneClock("UTC");
+const moment = (iso: string) => Date.parse(iso);
 
 let made = 0;
-function sticker(pageId: string, occurrence: string, more: Partial<PlacedSticker> = {}) {
+function sticker(more: Partial<PlacedSticker> = {}): PlacedSticker {
   made += 1;
-  const at = topOf(pageId, occurrence);
-  return { id: `sticker-${made}`, pageId, itemId: "task", ...at, occurrence, ...more };
+  return {
+    id: `sticker-${made}`,
+    pageId: day,
+    itemId: `item-${made}`,
+    kind: "event",
+    x: 20,
+    y: at(9 * 60),
+    height: 0,
+    occurrence: "2026-12-02",
+    ...more,
+  };
 }
-
-const noPages = new Map();
-const allPages = new Map([
-  [month, a2Landscape],
-  [week, a2Landscape],
-  [day, a4Portrait],
-]);
 
 describe("stickerSizeOn", () => {
   it("gives every sticker on a calendar page the calendar's size", () => {
@@ -68,618 +62,451 @@ describe("stickerSizeOn", () => {
       itemStickerSize,
     );
   });
-
-  it("fits a calendar sticker in a day of a month's page, with room around it", () => {
-    for (const { stickers } of calendarLayout(month, a2Landscape)?.days ?? []) {
-      expect(calendarStickerSize.width + 2 * calendarStickerGap).toBeLessThanOrEqual(
-        stickers.width,
-      );
-      expect(3 * (calendarStickerSize.height + calendarStickerGap)).toBeLessThanOrEqual(
-        stickers.height,
-      );
-    }
-  });
 });
 
-describe("calendarPageId and showsDay", () => {
+describe("calendarPageId, showsDay and takesCalendarStickers", () => {
   it("names the month, week and day pages that show a day", () => {
-    expect(calendarPageId("month", "2026-11-17")).toBe(month);
-    expect(calendarPageId("week", "2026-11-17")).toBe(week);
-    expect(calendarPageId("week", "2026-11-22")).toBe(week);
-    expect(calendarPageId("day", "2026-11-17")).toBe(day);
+    expect(calendarPageId("month", "2026-12-02")).toBe(month);
+    expect(calendarPageId("week", "2026-12-02")).toBe(week);
+    expect(calendarPageId("day", "2026-12-02")).toBe(day);
   });
 
   it("says which days a calendar page shows", () => {
-    expect(showsDay(month, "2026-11-30")).toBe(true);
-    expect(showsDay(month, "2026-12-01")).toBe(false);
-    expect(showsDay(week, "2026-11-22")).toBe(true);
-    expect(showsDay(week, "2026-11-23")).toBe(false);
-    expect(showsDay(day, "2026-11-17")).toBe(true);
-    expect(showsDay(day, "2026-11-18")).toBe(false);
-    expect(showsDay(month, "2026-11-31")).toBe(false);
-    expect(showsDay("space:0190c6c4-6c2b-7d4e-8a1b-1234567890ab:1", "2026-11-17")).toBe(false);
+    expect(showsDay(month, "2026-12-31")).toBe(true);
+    expect(showsDay(month, "2026-11-30")).toBe(false);
+    expect(showsDay(week, "2026-12-06")).toBe(true);
+    expect(showsDay(week, "2026-12-07")).toBe(false);
+    expect(showsDay(day, "2026-12-02")).toBe(true);
+    expect(showsDay(day, "2026-12-03")).toBe(false);
+    expect(showsDay("item:0190c6c4-6c2b-7d4e-8a1b-1234567890ab", "2026-12-02")).toBe(false);
+  });
+
+  it("takes calendar stickers only on day pages", () => {
+    expect(takesCalendarStickers(day)).toBe(true);
+    expect(takesCalendarStickers(week)).toBe(false);
+    expect(takesCalendarStickers(month)).toBe(false);
+    expect(takesCalendarStickers("space:0190c6c4-6c2b-7d4e-8a1b-1234567890ab:1")).toBe(false);
   });
 });
 
 describe("dayAt", () => {
-  it("finds the day whose space holds a point, number and all", () => {
-    const layout = calendarLayout(month, a2Landscape);
-    const seventeenth = layout?.days.find(({ date }) => date === "2026-11-17");
-    const box = seventeenth?.box ?? { x: 0, y: 0, width: 0, height: 0 };
+  it("finds the day of a month's square, and none on other months' days or between squares", () => {
+    const size = monthPageSize("2026-12");
 
-    expect(dayAt(month, a2Landscape, { x: box.x + 5, y: box.y + 5 })).toBe("2026-11-17");
-    expect(dayAt(month, a2Landscape, { x: box.x + 5, y: box.y + box.height - 5 })).toBe(
-      "2026-11-17",
-    );
+    expect(dayAt(month, size, { x: 2 * 248 + 100, y: 70 })).toBe("2026-12-02");
+    expect(dayAt(month, size, { x: 10, y: 10 })).toBeNull();
+    expect(dayAt(month, size, { x: 244, y: 200 })).toBeNull();
   });
 
-  it("finds no day on a month's days of other months, in its margins, or off calendar pages", () => {
-    const shaded = calendarLayout(month, a2Landscape)?.ruling.shaded[0];
+  it("finds the day of a week's column, and none between columns or in the band", () => {
+    expect(dayAt(week, weekPageSize, { x: 2 * 280 + 100, y: 400 })).toBe("2026-12-02");
+    expect(dayAt(week, weekPageSize, { x: 275, y: 400 })).toBeNull();
+    expect(dayAt(week, weekPageSize, { x: 100, y: 950 })).toBeNull();
+  });
 
-    expect(dayAt(month, a2Landscape, { x: (shaded?.x ?? 0) + 5, y: (shaded?.y ?? 0) + 5 })).toBe(
+  it("gives the whole of a day page to its day, and finds none off calendar pages", () => {
+    expect(dayAt(day, a4Portrait, { x: 500, y: 800 })).toBe("2026-12-02");
+    expect(dayAt("space:0190c6c4-6c2b-7d4e-8a1b-1234567890ab:1", a4Portrait, { x: 1, y: 1 })).toBe(
       null,
     );
-    expect(dayAt(month, a2Landscape, { x: 2, y: 2 })).toBeNull();
-    expect(
-      dayAt("space:0190c6c4-6c2b-7d4e-8a1b-1234567890ab:1", a4Portrait, { x: 99, y: 99 }),
-    ).toBe(null);
-  });
-
-  it("finds the day anywhere inside a day page's margins, and each day of a week", () => {
-    expect(dayAt(day, a4Portrait, { x: 300, y: 700 })).toBe("2026-11-17");
-    const area = areaOf(week, "2026-11-20");
-    expect(dayAt(week, a2Landscape, { x: area.x + 1, y: area.y + 1 })).toBe("2026-11-20");
   });
 });
 
-describe("keepInDay", () => {
-  it("keeps a sticker inside its day's space, as close as it can to where it was put", () => {
-    const box = calendarLayout(week, a2Landscape)?.days.find(({ date }) => date === "2026-11-18")
-      ?.box ?? { x: 0, y: 0, width: 0, height: 0 };
+describe("tapOnDayPage and dropOnDayPage", () => {
+  it("turns a tap on the timeline into its time, and in the head into all day", () => {
+    expect(tapOnDayPage(day, a4Portrait, at(10 * 60) + 3)).toEqual({ time: 10 * 60 });
+    expect(tapOnDayPage(day, a4Portrait, 100)).toEqual({ time: null });
+    expect(tapOnDayPage(week, weekPageSize, 400)).toBeNull();
+  });
 
-    expect(keepInDay(week, a2Landscape, "2026-11-18", { x: box.x + 10, y: box.y + 300 })).toEqual({
-      x: box.x + 10,
-      y: box.y + 300,
-    });
-    expect(keepInDay(week, a2Landscape, "2026-11-18", { x: box.x + box.width - 5, y: 0 })).toEqual({
-      x: box.x + box.width - calendarStickerSize.width,
-      y: box.y,
-    });
+  it("snaps a sticker dropped on the timeline to the nearest quarter of an hour", () => {
+    expect(dropOnDayPage(day, a4Portrait, at(16 * 60 + 20))).toEqual({ time: 16 * 60 + 15 });
+    expect(dropOnDayPage(day, a4Portrait, at(16 * 60 + 25))).toEqual({ time: 16 * 60 + 30 });
+  });
+
+  it("means no time for a sticker dropped with its middle in the head", () => {
+    expect(dropOnDayPage(day, a4Portrait, 92)).toEqual({ time: null });
+    expect(dropOnDayPage(day, a4Portrait, 130)).toEqual({ time: 7 * 60 });
+    expect(dropOnDayPage(month, monthPageSize("2026-12"), 92)).toBeNull();
   });
 });
 
-describe("spotInDay", () => {
-  it("starts at the top-left of an empty day's box", () => {
-    expect(spotInDay(month, a2Landscape, "2026-11-17", [])).toEqual(topOf(month, "2026-11-17"));
-    expect(spotInDay(day, a4Portrait, "2026-11-17", [])).toEqual(topOf(day, "2026-11-17"));
+describe("daysShowing", () => {
+  it("shows a task with a time on its day, at its time, and one without a time nowhere", () => {
+    expect(daysShowing({ kind: "task", date: "2026-12-02", time: 19 * 60 }, utc)).toEqual([
+      { date: "2026-12-02", place: "timeline", from: 19 * 60, to: 19 * 60 },
+    ]);
+    expect(daysShowing({ kind: "task", date: "2026-12-02", time: null }, utc)).toEqual([]);
+    expect(daysShowing({ kind: "task", date: null, time: null }, utc)).toEqual([]);
   });
 
-  it("goes below the lowest of the day's stickers, ignoring other days and pages", () => {
-    const top = topOf(month, "2026-11-17");
-    const stickers = [
-      sticker(month, "2026-11-17", { y: top.y + 50, x: top.x + 30 }),
-      sticker(month, "2026-11-17"),
-      sticker(month, "2026-11-18", { y: top.y + 300 }),
-      sticker(week, "2026-11-17", { y: top.y + 400 }),
-    ];
+  it("shows an all-day event in the head of each of its days", () => {
+    const time = { allDay: true, startsOn: "2026-12-04", endsOn: "2026-12-06" } as const;
 
-    expect(spotInDay(month, a2Landscape, "2026-11-17", stickers)).toEqual({
-      x: top.x,
-      y: top.y + 50 + calendarStickerSize.height + calendarStickerGap,
-    });
+    expect(daysShowing({ kind: "event", time }, utc)).toEqual([
+      { date: "2026-12-04", place: "head" },
+      { date: "2026-12-05", place: "head" },
+      { date: "2026-12-06", place: "head" },
+    ]);
   });
 
-  it("piles a sticker on the lowest one, a little lower, when the day is full, inside its box", () => {
-    const area = areaOf(month, "2026-11-17");
-    const stickers: PlacedSticker[] = [];
-    for (let count = 0; count < 12; count += 1) {
-      const spot = spotInDay(month, a2Landscape, "2026-11-17", stickers);
-      expect(spot.y + calendarStickerSize.height).toBeLessThanOrEqual(area.y + area.height);
-      stickers.push(sticker(month, "2026-11-17", spot));
+  it("shows an event with times on its first day's timeline, then in the head of later days", () => {
+    const time = {
+      allDay: false,
+      startsAt: moment("2026-12-04T18:00:00Z"),
+      endsAt: moment("2026-12-06T10:00:00Z"),
+    } as const;
+
+    expect(daysShowing({ kind: "event", time }, utc)).toEqual([
+      { date: "2026-12-04", place: "timeline", from: 18 * 60, to: 2 * 1440 + 10 * 60 },
+      { date: "2026-12-05", place: "head" },
+      { date: "2026-12-06", place: "head" },
+    ]);
+  });
+
+  it("leaves out the next day for an event that ends at midnight", () => {
+    const time = {
+      allDay: false,
+      startsAt: moment("2026-12-04T22:00:00Z"),
+      endsAt: moment("2026-12-05T00:00:00Z"),
+    } as const;
+
+    expect(daysShowing({ kind: "event", time }, utc).map(({ date }) => date)).toEqual([
+      "2026-12-04",
+    ]);
+  });
+
+  it("works out an event's days in the clock's time zone", () => {
+    const time = {
+      allDay: false,
+      startsAt: moment("2026-12-04T23:30:00Z"),
+      endsAt: moment("2026-12-05T00:30:00Z"),
+    } as const;
+
+    expect(daysShowing({ kind: "event", time }, zoneClock("Europe/Madrid"))).toEqual([
+      { date: "2026-12-05", place: "timeline", from: 30, to: 90 },
+    ]);
+  });
+
+  it("shows an event over more than a year on its first year's days only", () => {
+    const time = { allDay: true, startsOn: "2026-01-01", endsOn: "2030-01-01" } as const;
+    const days = daysShowing({ kind: "event", time }, utc);
+
+    expect(days).toHaveLength(longestShown);
+    expect(days.at(-1)?.date).toBe("2027-01-01");
+  });
+});
+
+describe("layOutDay", () => {
+  const event = (key: string, from: number, to: number): OnDayPage => ({
+    key,
+    place: "timeline",
+    kind: "event",
+    top: at(from),
+    bottom: at(to),
+  });
+
+  it("runs an event down to its end, and keeps a short one a sticker tall", () => {
+    const spots = layOutDay(a4Portrait, [
+      event("grandma", 10 * 60, 16 * 60),
+      event("call", 12 * 60, 12 * 60 + 10),
+    ]);
+
+    expect(spots.get("grandma")).toEqual({ x: 20, y: at(10 * 60), height: 271.2 });
+    expect(spots.get("call")?.height).toBe(calendarStickerSize.height);
+  });
+
+  it("moves an event a step right of an earlier one it overlaps, as the design's afternoon", () => {
+    const spots = layOutDay(a4Portrait, [
+      event("swimming", 17 * 60 + 45, 18 * 60 + 45),
+      event("piano", 17 * 60, 17 * 60 + 45),
+      event("dentist", 16 * 60 + 30, 17 * 60 + 30),
+    ]);
+
+    expect(spots.get("dentist")?.x).toBe(20);
+    expect(spots.get("piano")?.x).toBe(36);
+    expect(spots.get("swimming")?.x).toBe(20);
+  });
+
+  it("steps past the furthest event it overlaps, up to what the column allows", () => {
+    const spots = layOutDay(a4Portrait, [
+      event("a", 9 * 60, 13 * 60),
+      event("b", 10 * 60, 13 * 60),
+      event("c", 11 * 60, 13 * 60),
+      event("d", 11 * 60 + 30, 13 * 60),
+      event("e", 12 * 60, 13 * 60),
+    ]);
+
+    expect(["a", "b", "c", "d", "e"].map((key) => spots.get(key)?.x)).toEqual([20, 36, 52, 68, 68]);
+    for (const spot of spots.values()) {
+      expect(spot.x + calendarStickerSize.width).toBeLessThanOrEqual(270);
     }
-    const ys = stickers.map(({ y }) => y);
-    const full = ys.findIndex((y, index) => index > 0 && y - (ys[index - 1] ?? 0) === pileStep);
-
-    expect(full).toBeGreaterThan(1);
-    expect(ys.at(-1)).toBe(ys.at(-2));
-  });
-});
-
-describe("spotInDay around ink", () => {
-  const date = "2026-11-17";
-  const { width, height } = calendarStickerSize;
-  const gap = calendarStickerGap;
-  const covers = (spot: { x: number; y: number }, ink: Box) =>
-    spot.x < ink.x + ink.width &&
-    ink.x < spot.x + width &&
-    spot.y < ink.y + ink.height &&
-    ink.y < spot.y + height;
-
-  it("goes below a scribble at the top of the day, keeping a gap from it", () => {
-    const top = topOf(week, date);
-    const scribble = { x: top.x + 20, y: top.y + 10, width: 120, height: 50 };
-
-    expect(spotInDay(week, a2Landscape, date, [], [scribble])).toEqual({
-      x: top.x,
-      y: scribble.y + scribble.height + gap,
-    });
   });
 
-  it("goes below the lowest sticker when the ink is above it, as without ink", () => {
-    const top = topOf(week, date);
-    const scribble = { x: top.x, y: top.y, width: 100, height: 20 };
-    const lowest = sticker(week, date, { y: top.y + 100 });
+  it("settles events that start together by their keys", () => {
+    const spots = layOutDay(a4Portrait, [event("b", 9 * 60, 10 * 60), event("a", 9 * 60, 10 * 60)]);
 
-    expect(spotInDay(week, a2Landscape, date, [lowest], [scribble])).toEqual({
-      x: top.x,
-      y: lowest.y + height + gap,
-    });
+    expect(spots.get("a")?.x).toBe(20);
+    expect(spots.get("b")?.x).toBe(36);
   });
 
-  it("goes below the ink below the lowest sticker", () => {
-    const top = topOf(week, date);
-    const lowest = sticker(week, date, { y: top.y });
-    const note = { x: top.x + 40, y: top.y + height + 10, width: 60, height: 30 };
+  it("keeps tasks at the left, at their time, whatever events are there", () => {
+    const spots = layOutDay(a4Portrait, [
+      event("dentist", 16 * 60 + 30, 17 * 60 + 30),
+      { key: "bins", place: "timeline", kind: "task", top: at(17 * 60), bottom: at(17 * 60) },
+    ]);
 
-    expect(spotInDay(week, a2Landscape, date, [lowest], [note])).toEqual({
-      x: top.x,
-      y: note.y + note.height + gap,
-    });
+    expect(spots.get("bins")).toEqual({ x: 20, y: at(17 * 60), height: 0 });
   });
 
-  it("goes between lines of handwriting when a sticker fits there", () => {
-    const top = topOf(week, date);
-    const line = (y: number) => ({ x: top.x, y, width: 180, height: 20 });
-    const first = line(top.y);
-    const second = line(top.y + 20 + 2 * gap + height + 10);
+  it("keeps a sticker at the end of the timeline on the page", () => {
+    const spots = layOutDay(a4Portrait, [
+      { key: "late", place: "timeline", kind: "task", top: at(22 * 60), bottom: at(22 * 60) },
+    ]);
 
-    const spot = spotInDay(week, a2Landscape, date, [], [first, second]);
-
-    expect(spot).toEqual({ x: top.x, y: first.y + first.height + gap });
-    expect(covers(spot, second)).toBe(false);
-  });
-
-  it("goes right of ink in a day page's strip, where there's room beside it", () => {
-    const strip = areaOf(day, date);
-    const top = topOf(day, date);
-    const word = { x: top.x, y: strip.y, width: 150, height: strip.height };
-
-    expect(spotInDay(day, a4Portrait, date, [], [word])).toEqual({
-      x: word.x + word.width + gap,
-      y: top.y,
-    });
-  });
-
-  it("ignores ink on other days and outside the day's box", () => {
-    const top = topOf(month, date);
-    const area = areaOf(month, date);
-    const nextDay = { ...areaOf(month, "2026-11-18") };
-    const dayNumber = { x: area.x, y: area.y - 30, width: 40, height: 20 };
-
-    expect(spotInDay(month, a2Landscape, date, [], [nextDay, dayNumber])).toEqual(top);
-  });
-
-  it("falls back to the spot it takes without ink when ink fills the day", () => {
-    const area = areaOf(month, date);
-    const scribble = { ...area };
-    const lowest = sticker(month, date);
-
-    expect(spotInDay(month, a2Landscape, date, [], [scribble])).toEqual(topOf(month, date));
-    expect(spotInDay(month, a2Landscape, date, [lowest], [scribble])).toEqual(
-      spotInDay(month, a2Landscape, date, [lowest]),
+    expect((spots.get("late")?.y ?? 0) + calendarStickerSize.height).toBeLessThanOrEqual(
+      a4Portrait.height,
     );
   });
 
-  it("piles on the lowest sticker, as without ink, when stickers fill the day", () => {
-    const stickers: PlacedSticker[] = [];
-    for (let count = 0; count < 6; count += 1) {
-      stickers.push(sticker(month, date, spotInDay(month, a2Landscape, date, stickers)));
-    }
-    const scribble = { ...areaOf(month, date), width: 30 };
+  it("puts events over several days first in the head, then the rest on the second slot", () => {
+    const spots = layOutDay(a4Portrait, [
+      { key: "party", place: "head", severalDays: false, firstDay: "2026-12-05" },
+      { key: "gran", place: "head", severalDays: true, firstDay: "2026-12-04" },
+      { key: "fair", place: "head", severalDays: false, firstDay: "2026-12-05" },
+    ]);
 
-    expect(spotInDay(month, a2Landscape, date, stickers, [scribble])).toEqual(
-      spotInDay(month, a2Landscape, date, stickers),
-    );
-  });
-
-  it("falls back when every gap between strokes is too small for a sticker", () => {
-    const area = areaOf(week, date);
-    const lines = Array.from({ length: 40 }, (_, index) => ({
-      x: area.x,
-      y: area.y + index * (height + gap),
-      width: area.width,
-      height: 4,
-    }));
-
-    expect(spotInDay(week, a2Landscape, date, [], lines)).toEqual(topOf(week, date));
-  });
-});
-
-describe("a day page's strip and timeline", () => {
-  const timeline = timelineOf(day, a4Portrait);
-  if (!timeline) throw new Error("A day page has a timeline.");
-  const at = (minutes: number) => heightOfTime(timeline, minutes);
-
-  it("is only on day pages", () => {
-    expect(timelineOf(week, a2Landscape)).toBeNull();
-    expect(dropOnDayPage(month, a2Landscape, { x: 100, y: 100 })).toBeNull();
-  });
-
-  it("places things without a time in the strip, ignoring stickers on the timeline", () => {
-    const strip = areaOf(day, "2026-11-17");
-    const timed = sticker(day, "2026-11-17", { x: timeline.left, y: at(9 * 60) });
-
-    expect(spotInDay(day, a4Portrait, "2026-11-17", [timed])).toEqual(topOf(day, "2026-11-17"));
-    const stickers: PlacedSticker[] = [timed];
-    for (let count = 0; count < 5; count += 1) {
-      const spot = spotInDay(day, a4Portrait, "2026-11-17", stickers);
-      expect(spot.y + calendarStickerSize.height).toBeLessThanOrEqual(strip.y + strip.height);
-      expect(inStrip(timeline, spot.y)).toBe(true);
-      stickers.push(sticker(day, "2026-11-17", spot));
-    }
-  });
-
-  it("places a sticker at its time, beside those it would cover", () => {
-    const first = spotAtTime(day, a4Portrait, 9 * 60, []);
-    const nine = sticker(day, "2026-11-17", first);
-    const second = spotAtTime(day, a4Portrait, 9 * 60 + 15, [nine]);
-    const later = spotAtTime(day, a4Portrait, 11 * 60, [nine]);
-
-    expect(first).toEqual({ x: timeline.left, y: at(9 * 60) });
-    expect(second).toEqual({
-      x: timeline.left + calendarStickerSize.width + calendarStickerGap,
-      y: at(9 * 60 + 15),
-    });
-    expect(later).toEqual({ x: timeline.left, y: at(11 * 60) });
-  });
-
-  it("piles a sticker a little to the right when every column at its time is taken", () => {
-    const stickers: PlacedSticker[] = [];
-    for (let count = 0; count < 4; count += 1) {
-      stickers.push(sticker(day, "2026-11-17", spotAtTime(day, a4Portrait, 9 * 60, stickers)));
-    }
-    const right = timeline.box.x + timeline.box.width;
-
-    expect(new Set(stickers.map(({ y }) => y)).size).toBe(1);
-    expect(new Set(stickers.map(({ x }) => x)).size).toBe(4);
-    for (const { x } of stickers) {
-      expect(x).toBeGreaterThanOrEqual(timeline.left);
-      expect(x + calendarStickerSize.width).toBeLessThanOrEqual(right + 0.001);
-    }
-  });
-
-  it("places a sticker at its time in the first column its ink leaves free", () => {
-    const writing = { x: timeline.left, y: at(9 * 60) - 10, width: 150, height: 30 };
-    const later = { x: timeline.left, y: at(14 * 60), width: 150, height: 30 };
-
-    expect(spotAtTime(day, a4Portrait, 9 * 60, [], [writing, later])).toEqual({
-      x: timeline.left + calendarStickerSize.width + calendarStickerGap,
-      y: at(9 * 60),
-    });
-  });
-
-  it("places a sticker at its time as without ink when ink covers every free column", () => {
-    const line = { ...timeline.box, y: at(9 * 60) - 10, height: 30 };
-    const nine = sticker(day, "2026-11-17", { x: timeline.left, y: at(9 * 60) });
-
-    expect(spotAtTime(day, a4Portrait, 9 * 60, [], [line])).toEqual({
-      x: timeline.left,
-      y: at(9 * 60),
-    });
-    expect(spotAtTime(day, a4Portrait, 9 * 60, [nine], [line])).toEqual(
-      spotAtTime(day, a4Portrait, 9 * 60, [nine]),
-    );
-  });
-
-  it("snaps a sticker dropped on the timeline to its nearest quarter of an hour", () => {
-    const quarter = at(9 * 60 + 15) - at(9 * 60);
-    const dropped = dropOnDayPage(day, a4Portrait, { x: 300, y: at(9 * 60) + quarter * 0.7 });
-
-    expect(dropped).toEqual({ at: { x: 300, y: at(9 * 60 + 15) }, time: 9 * 60 + 15 });
-  });
-
-  it("keeps a dropped sticker right of the hours and inside the day", () => {
-    const left = dropOnDayPage(day, a4Portrait, { x: 0, y: at(12 * 60) });
-    const right = dropOnDayPage(day, a4Portrait, { x: a4Portrait.width, y: at(12 * 60) });
-
-    expect(left?.at.x).toBe(timeline.left);
-    expect(right?.at.x).toBe(timeline.box.x + timeline.box.width - calendarStickerSize.width);
-  });
-
-  it("takes the time off a sticker dropped in the strip, keeping it there", () => {
-    const strip = areaOf(day, "2026-11-17");
-    const dropped = dropOnDayPage(day, a4Portrait, { x: 200, y: strip.y + 40 });
-    const top = dropOnDayPage(day, a4Portrait, { x: 200, y: 0 });
-
-    expect(dropped).toEqual({ at: { x: 200, y: strip.y + 40 }, time: null });
-    expect(top).toEqual({ at: { x: 200, y: strip.y }, time: null });
+    expect(spots.get("gran")).toEqual({ x: 20, y: 58, height: 0 });
+    expect(spots.get("fair")).toEqual({ x: 20, y: 92, height: 0 });
+    expect(spots.get("party")).toEqual({ x: 20, y: 92, height: 0 });
   });
 });
 
 describe("planCalendarStickers", () => {
-  const plan = (date: string | null, stickers: PlacedSticker[], more = {}) =>
-    planCalendarStickers({ itemId: "task", date, stickers, pages: allPages, ...more });
-  const placedOn = (result: CalendarStickerPlan) => result.place.map(({ pageId }) => pageId);
+  const dinner: DayShowing[] = [
+    { date: "2026-12-02", place: "timeline", from: 19 * 60, to: 20 * 60 },
+  ];
 
-  it("places a dated item on its month, week and day pages, creating the pages it needs", () => {
-    const result = planCalendarStickers({
-      itemId: "task",
-      date: "2026-11-17",
+  it("places an event on its day page at its time, creating the page", () => {
+    const plan = planCalendarStickers({
+      itemId: "dinner",
+      kind: "event",
+      days: dinner,
       stickers: [],
-      pages: new Map([[month, a2Landscape]]),
+      pages: new Map(),
     });
 
-    expect(result.pages.map(({ pageId, kind }) => [pageId, kind])).toEqual([
-      [week, "week"],
-      [day, "day"],
-    ]);
-    expect(result.pages.map(({ size }) => size)).toEqual([a2Landscape, a4Portrait]);
-    expect(placedOn(result)).toEqual([month, week, day]);
-    expect(result.place.every(({ occurrence }) => occurrence === "2026-11-17")).toBe(true);
-    expect(result.place[0]).toMatchObject(topOf(month, "2026-11-17"));
-    expect(result.move).toEqual([]);
-    expect(result.remove).toEqual([]);
-  });
-
-  it("places around other items' stickers on the same day", () => {
-    const other = sticker(month, "2026-11-17", { itemId: "other" });
-    const result = planCalendarStickers({
-      itemId: "task",
-      date: "2026-11-17",
-      stickers: [other],
-      pages: noPages,
-    });
-
-    expect(result.place[0]?.y).toBe(other.y + calendarStickerSize.height + calendarStickerGap);
-    expect(result.pages).toHaveLength(3);
-  });
-
-  it("changes nothing when the item's stickers are already on its day", () => {
-    const stickers = [
-      sticker(month, "2026-11-17", { y: 500 }),
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ];
-
-    expect(plan("2026-11-17", stickers)).toEqual({ pages: [], place: [], move: [], remove: [] });
-  });
-
-  it("moves stickers to the new day on pages that show it, and replaces the rest", () => {
-    const old = [
-      sticker(month, "2026-11-17"),
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ];
-    const result = plan("2026-11-19", old);
-
-    expect(result.move).toEqual([
-      { stickerId: old[0]?.id, ...topOf(month, "2026-11-19"), occurrence: "2026-11-19" },
-      { stickerId: old[1]?.id, ...topOf(week, "2026-11-19"), occurrence: "2026-11-19" },
-    ]);
-    expect(placedOn(result)).toEqual(["day:2026-11-19"]);
-    expect(result.pages.map(({ pageId }) => pageId)).toEqual(["day:2026-11-19"]);
-    expect(result.remove).toEqual([old[2]?.id]);
-  });
-
-  it("replaces every sticker when the item moves to another month", () => {
-    const old = [
-      sticker(month, "2026-11-17"),
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ];
-    const result = plan("2026-12-02", old);
-
-    expect(result.move).toEqual([]);
-    expect(placedOn(result)).toEqual(["month:2026-12", "week:2026-11-30", "day:2026-12-02"]);
-    expect(result.remove).toEqual(old.map(({ id }) => id));
-  });
-
-  it("keeps a sticker already moved to the new day where it is, and moves the others", () => {
-    const dropped = sticker(month, "2026-11-19", { x: 900, y: 600 });
-    const result = plan("2026-11-19", [
-      dropped,
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ]);
-
-    expect(result.move.map(({ stickerId }) => stickerId)).not.toContain(dropped.id);
-    expect(result.remove).not.toContain(dropped.id);
-    expect(placedOn(result)).toEqual(["day:2026-11-19"]);
-  });
-
-  it("removes every calendar sticker when the date is cleared", () => {
-    const old = [
-      sticker(month, "2026-11-17"),
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ];
-    const result = plan(null, old);
-
-    expect(result).toEqual({ pages: [], place: [], move: [], remove: old.map(({ id }) => id) });
-  });
-
-  it("removes extra stickers of the item on the same kind of page", () => {
-    const kept = sticker(month, "2026-11-17");
-    const extra = sticker(month, "2026-11-17", { y: 700 });
-    const elsewhere = sticker("month:2026-10", "2026-10-02");
-    const result = plan("2026-11-17", [
-      kept,
-      extra,
-      elsewhere,
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ]);
-
-    expect(result.remove).toEqual([extra.id, elsewhere.id]);
-  });
-
-  it("leaves stickers on kept days, as a repeating task's ticked days, and places new ones", () => {
-    const ticked = [
-      sticker(month, "2026-11-17"),
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ];
-    const result = plan("2026-11-24", ticked, { kept: new Set(["2026-11-17"]) });
-
-    expect(result.remove).toEqual([]);
-    expect(result.move).toEqual([]);
-    expect(placedOn(result)).toEqual([month, "week:2026-11-23", "day:2026-11-24"]);
-  });
-
-  it("puts a ticked day's stickers back in use when it's unticked, removing the next date's", () => {
-    const ticked = [
-      sticker(month, "2026-11-17"),
-      sticker(week, "2026-11-17"),
-      sticker(day, "2026-11-17"),
-    ];
-    const next = [
-      sticker(month, "2026-11-24"),
-      sticker("week:2026-11-23", "2026-11-24"),
-      sticker("day:2026-11-24", "2026-11-24"),
-    ];
-    const result = plan("2026-11-17", [...ticked, ...next]);
-
-    expect(result.place).toEqual([]);
-    expect(result.move).toEqual([]);
-    expect(result.remove).toEqual(next.map(({ id }) => id));
-  });
-
-  it("puts the item's day page sticker at its time, and other pages' as before", () => {
-    const timeline = timelineOf(day, a4Portrait);
-    const result = plan("2026-11-17", [], { time: 19 * 60 });
-
-    expect(placedOn(result)).toEqual([month, week, day]);
-    expect(result.place[0]).toMatchObject(topOf(month, "2026-11-17"));
-    expect(result.place[2]).toMatchObject({
-      x: timeline?.left,
-      y: timeline && heightOfTime(timeline, 19 * 60),
-    });
-  });
-
-  it("moves a sticker on the day page to the item's new time, and leaves other pages", () => {
-    const timeline = timelineOf(day, a4Portrait);
-    if (!timeline) throw new Error("A day page has a timeline.");
-    const onDay = sticker(day, "2026-11-17", spotAtTime(day, a4Portrait, 9 * 60, []));
-    const stickers = [sticker(month, "2026-11-17"), sticker(week, "2026-11-17"), onDay];
-    const result = plan("2026-11-17", stickers, { time: 14 * 60 + 30 });
-
-    expect(plan("2026-11-17", stickers, { time: 9 * 60 }).move).toEqual([]);
-    expect(result.move).toEqual([
+    expect(plan.pages).toEqual([{ pageId: day, kind: "day", size: a4Portrait }]);
+    expect(plan.place).toEqual([
       {
-        stickerId: onDay.id,
-        x: timeline.left,
-        y: heightOfTime(timeline, 14 * 60 + 30),
-        occurrence: "2026-11-17",
+        stickerId: expect.any(String),
+        pageId: day,
+        x: 20,
+        y: at(19 * 60),
+        height: 45.2,
+        occurrence: "2026-12-02",
       },
     ]);
-    expect(result.place).toEqual([]);
-    expect(result.remove).toEqual([]);
+    expect(plan.move).toEqual([]);
+    expect(plan.remove).toEqual([]);
   });
 
-  it("moves a sticker to the strip when its item has no time, and back to the timeline", () => {
-    const timeline = timelineOf(day, a4Portrait);
-    if (!timeline) throw new Error("A day page has a timeline.");
-    const timed = sticker(day, "2026-11-17", spotAtTime(day, a4Portrait, 9 * 60, []));
-    const untimed = sticker(day, "2026-11-17");
-
-    expect(plan("2026-11-17", [timed]).move).toEqual([
-      { stickerId: timed.id, ...topOf(day, "2026-11-17"), occurrence: "2026-11-17" },
-    ]);
-    expect(plan("2026-11-17", [untimed]).move).toEqual([]);
-    expect(plan("2026-11-17", [untimed], { time: 9 * 60 }).move).toEqual([
-      {
-        stickerId: untimed.id,
-        x: timeline.left,
-        y: heightOfTime(timeline, 9 * 60),
-        occurrence: "2026-11-17",
-      },
-    ]);
-  });
-
-  it("keeps a sticker where it was dropped at its time, across the timeline", () => {
-    const timeline = timelineOf(day, a4Portrait);
-    if (!timeline) throw new Error("A day page has a timeline.");
-    const dropped = sticker(day, "2026-11-17", { x: 320, y: heightOfTime(timeline, 9 * 60) });
-
-    expect(plan("2026-11-17", [dropped], { time: 9 * 60 }).move).toEqual([]);
-  });
-
-  it("places around the ink on each page, asking only for the pages it places on", () => {
-    const top = topOf(week, "2026-11-17");
-    const scribble = { x: top.x, y: top.y, width: 100, height: 40 };
-    const asked: string[] = [];
-    const inkOn = (pageId: string) => {
-      asked.push(pageId);
-      return pageId === week ? [scribble] : [];
-    };
-    const onMonth = sticker(month, "2026-11-17");
-
-    const result = plan("2026-11-17", [onMonth], { inkOn });
-
-    expect(asked).toEqual([week, day]);
-    expect(result.place.find(({ pageId }) => pageId === week)).toMatchObject({
-      x: top.x,
-      y: scribble.y + scribble.height + calendarStickerGap,
+  it("places a step right of an earlier event it overlaps, hidden ones included", () => {
+    const hidden = sticker({ y: at(18 * 60 + 30), height: 2 * 45.2 });
+    const plan = planCalendarStickers({
+      itemId: "dinner",
+      kind: "event",
+      days: dinner,
+      stickers: [hidden],
+      pages: new Map([[day, a4Portrait]]),
     });
-    expect(result.place.find(({ pageId }) => pageId === day)).toMatchObject(
-      topOf(day, "2026-11-17"),
-    );
+
+    expect(plan.pages).toEqual([]);
+    expect(plan.place[0]?.x).toBe(36);
   });
 
-  it("moves a sticker to its new day around the ink there", () => {
-    const old = sticker(week, "2026-11-16");
-    const top = topOf(week, "2026-11-17");
-    const scribble = { x: top.x, y: top.y, width: 100, height: 40 };
-
-    const result = plan("2026-11-17", [old], { inkOn: () => [scribble] });
-
-    expect(result.move).toContainEqual({
-      stickerId: old.id,
-      x: top.x,
-      y: scribble.y + scribble.height + calendarStickerGap,
-      occurrence: "2026-11-17",
+  it("changes nothing when the item's sticker already sits where it goes", () => {
+    const placed = sticker({ itemId: "dinner", y: at(19 * 60), height: 45.2 });
+    const plan = planCalendarStickers({
+      itemId: "dinner",
+      kind: "event",
+      days: dinner,
+      stickers: [placed],
+      pages: new Map([[day, a4Portrait]]),
     });
+
+    expect(plan).toEqual({ pages: [], place: [], move: [], remove: [] });
+  });
+
+  it("moves its sticker to its new time, and to the head once it's all day", () => {
+    const placed = sticker({ itemId: "dinner", y: at(19 * 60), height: 45.2 });
+    const later = planCalendarStickers({
+      itemId: "dinner",
+      kind: "event",
+      days: [{ date: "2026-12-02", place: "timeline", from: 20 * 60, to: 22 * 60 }],
+      stickers: [placed],
+      pages: new Map([[day, a4Portrait]]),
+    });
+    const allDay = planCalendarStickers({
+      itemId: "dinner",
+      kind: "event",
+      days: [{ date: "2026-12-02", place: "head" }],
+      stickers: [placed],
+      pages: new Map([[day, a4Portrait]]),
+    });
+
+    expect(later.move).toEqual([
+      { stickerId: placed.id, x: 20, y: at(20 * 60), height: 2 * 45.2, occurrence: "2026-12-02" },
+    ]);
+    expect(allDay.move).toEqual([
+      { stickerId: placed.id, x: 20, y: 58, height: 0, occurrence: "2026-12-02" },
+    ]);
+  });
+
+  it("places an event over several days on each of its days", () => {
+    const plan = planCalendarStickers({
+      itemId: "gran",
+      kind: "event",
+      days: [
+        { date: "2026-12-04", place: "head" },
+        { date: "2026-12-05", place: "head" },
+      ],
+      stickers: [],
+      pages: new Map(),
+    });
+
+    expect(plan.pages.map(({ pageId }) => pageId)).toEqual(["day:2026-12-04", "day:2026-12-05"]);
+    expect(plan.place.map(({ pageId, occurrence, y }) => [pageId, occurrence, y])).toEqual([
+      ["day:2026-12-04", "2026-12-04", 58],
+      ["day:2026-12-05", "2026-12-05", 58],
+    ]);
+  });
+
+  it("takes the first slot from an all-day event of one day, as one over several days", () => {
+    const party = sticker({
+      itemId: "party",
+      y: 58,
+      occurrence: "2026-12-05",
+      pageId: "day:2026-12-05",
+    });
+    const plan = planCalendarStickers({
+      itemId: "gran",
+      kind: "event",
+      days: [
+        { date: "2026-12-04", place: "head" },
+        { date: "2026-12-05", place: "head" },
+      ],
+      stickers: [party],
+      pages: new Map(),
+    });
+
+    expect(plan.place.find(({ occurrence }) => occurrence === "2026-12-05")?.y).toBe(58);
+  });
+
+  it("removes its stickers on other days, and on week and month pages", () => {
+    const yesterday = sticker({
+      itemId: "bins",
+      pageId: "day:2026-12-01",
+      occurrence: "2026-12-01",
+    });
+    const onWeek = sticker({ itemId: "bins", pageId: week });
+    const onMonth = sticker({ itemId: "bins", pageId: month });
+    const plan = planCalendarStickers({
+      itemId: "bins",
+      kind: "task",
+      days: [{ date: "2026-12-02", place: "timeline", from: 19 * 60, to: 19 * 60 }],
+      stickers: [yesterday, onWeek, onMonth],
+      pages: new Map([[day, a4Portrait]]),
+    });
+
+    expect(plan.place).toHaveLength(1);
+    expect(plan.remove.sort()).toEqual([yesterday.id, onWeek.id, onMonth.id].sort());
+  });
+
+  it("removes a task's sticker once it has no time", () => {
+    const placed = sticker({ itemId: "bins", kind: "task" });
+    const plan = planCalendarStickers({
+      itemId: "bins",
+      kind: "task",
+      days: [],
+      stickers: [placed],
+      pages: new Map([[day, a4Portrait]]),
+    });
+
+    expect(plan.remove).toEqual([placed.id]);
+  });
+
+  it("leaves the stickers on kept days, as a repeating task's ticked days, but not on weeks", () => {
+    const ticked = sticker({ itemId: "bins", pageId: "day:2026-12-01", occurrence: "2026-12-01" });
+    const onWeek = sticker({ itemId: "bins", pageId: week, occurrence: "2026-12-01" });
+    const plan = planCalendarStickers({
+      itemId: "bins",
+      kind: "task",
+      days: [{ date: "2026-12-08", place: "timeline", from: 19 * 60, to: 19 * 60 }],
+      kept: new Set(["2026-12-01"]),
+      stickers: [ticked, onWeek],
+      pages: new Map(),
+    });
+
+    expect(plan.place.map(({ occurrence }) => occurrence)).toEqual(["2026-12-08"]);
+    expect(plan.remove).toEqual([onWeek.id]);
+  });
+
+  it("removes extra stickers of the item on the same day", () => {
+    const first = sticker({ itemId: "dinner", y: at(19 * 60), height: 45.2 });
+    const second = sticker({ itemId: "dinner", y: at(19 * 60), height: 45.2 });
+    const plan = planCalendarStickers({
+      itemId: "dinner",
+      kind: "event",
+      days: dinner,
+      stickers: [first, second],
+      pages: new Map([[day, a4Portrait]]),
+    });
+
+    expect(plan.move).toEqual([]);
+    expect(plan.remove).toEqual([second.id]);
   });
 });
 
 describe("afterPlan", () => {
   it("lets the next item's plan place around the stickers just planned", () => {
+    const pages = new Map([[day, a4Portrait]]);
     const first = planCalendarStickers({
-      itemId: "a",
-      date: "2026-11-17",
+      itemId: "dentist",
+      kind: "event",
+      days: [{ date: "2026-12-02", place: "timeline", from: 16 * 60 + 30, to: 17 * 60 + 30 }],
       stickers: [],
-      pages: noPages,
+      pages,
     });
-    const stickers = afterPlan([], "a", first);
+    const stickers = afterPlan([], { id: "dentist", kind: "event" }, first);
     const second = planCalendarStickers({
-      itemId: "b",
-      date: "2026-11-17",
+      itemId: "piano",
+      kind: "event",
+      days: [{ date: "2026-12-02", place: "timeline", from: 17 * 60, to: 17 * 60 + 45 }],
       stickers,
-      pages: noPages,
+      pages,
     });
 
-    expect(stickers.map(({ itemId, pageId }) => [itemId, pageId])).toEqual([
-      ["a", month],
-      ["a", week],
-      ["a", day],
+    expect(stickers).toEqual([
+      expect.objectContaining({ itemId: "dentist", kind: "event", height: 45.2, x: 20 }),
     ]);
-    expect(second.place[0]?.y).toBe(
-      (first.place[0]?.y ?? 0) + calendarStickerSize.height + calendarStickerGap,
-    );
+    expect(second.place[0]?.x).toBe(36);
   });
 
   it("moves and removes stickers as the plan says", () => {
-    const old = [sticker(month, "2026-11-17"), sticker(day, "2026-11-17")];
-    const plan = planCalendarStickers({
-      itemId: "task",
-      date: "2026-11-18",
-      stickers: old,
-      pages: allPages,
-    });
-    const after = afterPlan(old, "task", plan);
+    const moved = sticker({ itemId: "dinner" });
+    const removed = sticker({ itemId: "dinner", pageId: week });
+    const after = afterPlan(
+      [moved, removed],
+      { id: "dinner", kind: "event" },
+      {
+        pages: [],
+        place: [],
+        move: [{ stickerId: moved.id, x: 36, y: 400, height: 50, occurrence: "2026-12-02" }],
+        remove: [removed.id],
+      },
+    );
 
-    expect(after.find(({ id }) => id === old[0]?.id)?.occurrence).toBe("2026-11-18");
-    expect(after.some(({ id }) => id === old[1]?.id)).toBe(false);
-    expect(after.filter(({ pageId }) => pageId === "day:2026-11-18")).toHaveLength(1);
+    expect(after).toEqual([{ ...moved, x: 36, y: 400, height: 50 }]);
   });
 });

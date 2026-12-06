@@ -1,5 +1,13 @@
 import { reset } from "cloudflare:test";
-import { a2Landscape, a4Portrait, dayPageId, itemPageId, newId, spacePageId } from "@foyer/shared";
+import {
+  a4Portrait,
+  dayPageId,
+  itemPageId,
+  monthPageSize,
+  newId,
+  spacePageId,
+  weekPageSize,
+} from "@foyer/shared";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { ChangeResult, Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
@@ -115,14 +123,14 @@ describe("creating pages", () => {
     const device = await connect(alex);
 
     const committed = await device.push(
-      pageCreate({ pageId: "month:2026-11", kind: PageKind.MONTH, ...a2Landscape }),
-      pageCreate({ pageId: "week:2026-11-16", kind: PageKind.WEEK, ...a2Landscape }),
+      pageCreate({ pageId: "month:2026-11", kind: PageKind.MONTH, ...monthPageSize("2026-11") }),
+      pageCreate({ pageId: "week:2026-11-16", kind: PageKind.WEEK, ...weekPageSize }),
     );
 
     expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
     expect(await pagesCaughtUpBy(device)).toEqual([
-      { id: "month:2026-11", ...a2Landscape },
-      { id: "week:2026-11-16", ...a2Landscape },
+      { id: "month:2026-11", ...monthPageSize("2026-11") },
+      { id: "week:2026-11-16", ...weekPageSize },
     ]);
   });
 
@@ -134,7 +142,7 @@ describe("creating pages", () => {
     await Promise.all([alexDevice.updates(), samDevice.updates()]);
 
     const earlier = madeAt(Date.now() - 60_000);
-    const sameDay = { ...dayPage("2026-11-17"), ...a2Landscape };
+    const sameDay = { ...dayPage("2026-11-17"), ...weekPageSize };
     const committed = await samDevice.push(pageCreate(sameDay, { at: earlier }));
 
     expect(resultOf(committed.results[0])).toEqual({ committed: true });
@@ -307,17 +315,17 @@ describe("refused pages", () => {
     ],
     [
       "a week page not named by a day",
-      () => ({ pageId: "week:2026-11", kind: PageKind.WEEK, ...a2Landscape }),
+      () => ({ pageId: "week:2026-11", kind: PageKind.WEEK, ...weekPageSize }),
       "A week's page must be named by its Monday, as in “week:2026-11-16”.",
     ],
     [
       "a week page named by a day that isn't a Monday",
-      () => ({ pageId: "week:2026-11-17", kind: PageKind.WEEK, ...a2Landscape }),
+      () => ({ pageId: "week:2026-11-17", kind: PageKind.WEEK, ...weekPageSize }),
       "A week's page must be named by its Monday, as in “week:2026-11-16”.",
     ],
     [
       "a month page named by a month that doesn't exist",
-      () => ({ pageId: "month:2026-13", kind: PageKind.MONTH, ...a2Landscape }),
+      () => ({ pageId: "month:2026-13", kind: PageKind.MONTH, ...weekPageSize }),
       "A month's page must be named by its month, as in “month:2026-11”.",
     ],
     [
