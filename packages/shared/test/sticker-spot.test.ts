@@ -1,23 +1,24 @@
 import {
   a4Portrait,
+  itemStickerSize,
   nextStickerSpot,
   pageMargin,
   stickerGap,
   stickerSizeOf,
   stickerSpotInSpace,
   stickerSpotOnPage,
-  taskStickerSize,
   unknownStickerSize,
 } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
 const top = { x: pageMargin, y: pageMargin };
-const lastThatFits = a4Portrait.height - pageMargin - taskStickerSize.height;
+const lastThatFits = a4Portrait.height - pageMargin - itemStickerSize.height;
 
 describe("stickerSizeOf", () => {
-  it("gives a task's sticker its size, and kinds without one a default size", () => {
-    expect(stickerSizeOf("task")).toEqual(taskStickerSize);
-    expect(stickerSizeOf("note")).toEqual(unknownStickerSize);
+  it("gives tasks, events and notes their stickers' size, and a kind unknown a default size", () => {
+    expect(stickerSizeOf("task")).toEqual(itemStickerSize);
+    expect(stickerSizeOf("event")).toEqual(itemStickerSize);
+    expect(stickerSizeOf("note")).toEqual(itemStickerSize);
     expect(stickerSizeOf(null)).toEqual(unknownStickerSize);
   });
 });
@@ -41,7 +42,7 @@ describe("nextStickerSpot", () => {
   });
 
   it("takes the last spot that fits above the bottom margin, and none below it", () => {
-    const above = lastThatFits - stickerGap - taskStickerSize.height;
+    const above = lastThatFits - stickerGap - itemStickerSize.height;
 
     expect(nextStickerSpot(a4Portrait, [{ y: above, kind: "task" }], "task")).toEqual({
       x: pageMargin,
@@ -55,7 +56,7 @@ describe("stickerSpotOnPage", () => {
   it("goes in the next free spot below the last sticker", () => {
     expect(stickerSpotOnPage(a4Portrait, [{ y: 100, kind: "task" }], "task")).toEqual({
       x: pageMargin,
-      y: 100 + taskStickerSize.height + stickerGap,
+      y: 100 + itemStickerSize.height + stickerGap,
     });
   });
 
@@ -87,7 +88,7 @@ describe("stickerSpotInSpace", () => {
 
     expect(stickerSpotInSpace(newest, "task", a4Portrait)).toEqual({
       number: 3,
-      at: { x: pageMargin, y: 100 + taskStickerSize.height + stickerGap },
+      at: { x: pageMargin, y: 100 + itemStickerSize.height + stickerGap },
       isNewPage: false,
     });
   });

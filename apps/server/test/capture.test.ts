@@ -4,11 +4,11 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   a4Portrait,
+  itemStickerSize,
   itemTitleLimit,
   pageMargin,
   spacePageId,
   stickerGap,
-  taskStickerSize,
 } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -87,7 +87,7 @@ async function fillInboxPage(device: Device, inbox: string, number: number, lowe
   await device.updates();
 }
 
-const lastThatFits = a4Portrait.height - pageMargin - taskStickerSize.height;
+const lastThatFits = a4Portrait.height - pageMargin - itemStickerSize.height;
 
 const limited = {
   code: Code.ResourceExhausted,
@@ -171,7 +171,7 @@ describe("capturing with a key", () => {
     expect(sticker).toMatchObject({
       pageId: spacePageId(inbox, 2),
       x: pageMargin,
-      y: 100 + taskStickerSize.height + stickerGap,
+      y: 100 + itemStickerSize.height + stickerGap,
     });
   });
 

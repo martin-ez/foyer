@@ -4,10 +4,10 @@ import {
   a4Portrait,
   calendarStickerSize,
   itemPageId,
+  itemStickerSize,
   pageMargin,
   spacePageId,
   stickerGap,
-  taskStickerSize,
   unknownStickerSize,
 } from "@foyer/shared";
 import { PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -46,7 +46,9 @@ const onlyFirstPage = new Map([[firstPage, spacePage(1)]]);
 
 describe("stickerSize", () => {
   it("gives each kind its size, and a kind the app doesn't know a default one", () => {
-    expect(stickerSize(StickerKind.TASK, firstPage)).toEqual(taskStickerSize);
+    expect(stickerSize(StickerKind.TASK, firstPage)).toEqual(itemStickerSize);
+    expect(stickerSize(StickerKind.EVENT, firstPage)).toEqual(itemStickerSize);
+    expect(stickerSize(StickerKind.NOTE, firstPage)).toEqual(itemStickerSize);
     expect(stickerSize(99 as StickerKind, firstPage)).toEqual(unknownStickerSize);
   });
 
@@ -96,14 +98,14 @@ describe("spotInSpace", () => {
     expect(spotInSpace(spaceId, StickerKind.TASK, onlyFirstPage, stickers, a4Portrait)).toEqual({
       number: 1,
       pageId: firstPage,
-      at: { x: pageMargin, y: 300 + taskStickerSize.height + stickerGap },
+      at: { x: pageMargin, y: 300 + itemStickerSize.height + stickerGap },
       isNewPage: false,
     });
   });
 
   it("uses the last spot that fits above the bottom margin", () => {
-    const lastThatFits = a4Portrait.height - pageMargin - taskStickerSize.height;
-    const above = [sticker("a", { y: lastThatFits - stickerGap - taskStickerSize.height })];
+    const lastThatFits = a4Portrait.height - pageMargin - itemStickerSize.height;
+    const above = [sticker("a", { y: lastThatFits - stickerGap - itemStickerSize.height })];
 
     const spot = spotInSpace(spaceId, StickerKind.TASK, onlyFirstPage, above, a4Portrait);
 
@@ -111,7 +113,7 @@ describe("spotInSpace", () => {
   });
 
   it("moves on to the top of the next page when the newest is full", () => {
-    const full = [sticker("a", { y: a4Portrait.height - pageMargin - taskStickerSize.height })];
+    const full = [sticker("a", { y: a4Portrait.height - pageMargin - itemStickerSize.height })];
 
     expect(spotInSpace(spaceId, StickerKind.TASK, onlyFirstPage, full, a4Portrait)).toEqual({
       number: 2,
@@ -124,11 +126,11 @@ describe("spotInSpace", () => {
 
 describe("keepOnPage", () => {
   it("keeps the whole sticker on the page", () => {
-    expect(keepOnPage({ x: -20, y: 900 }, taskStickerSize, a4Portrait)).toEqual({
+    expect(keepOnPage({ x: -20, y: 900 }, itemStickerSize, a4Portrait)).toEqual({
       x: 0,
-      y: a4Portrait.height - taskStickerSize.height,
+      y: a4Portrait.height - itemStickerSize.height,
     });
-    expect(keepOnPage({ x: 100, y: 200 }, taskStickerSize, a4Portrait)).toEqual({ x: 100, y: 200 });
+    expect(keepOnPage({ x: 100, y: 200 }, itemStickerSize, a4Portrait)).toEqual({ x: 100, y: 200 });
   });
 });
 
@@ -149,13 +151,13 @@ describe("spotOnPage", () => {
     const stickers = [sticker("a", { pageId: body, y: 100 }), sticker("b", { y: 500 })];
 
     expect(spotOnPage(body, StickerKind.TASK, made, stickers, a4Portrait)).toEqual({
-      at: { x: pageMargin, y: 100 + taskStickerSize.height + stickerGap },
+      at: { x: pageMargin, y: 100 + itemStickerSize.height + stickerGap },
       isNewPage: false,
     });
   });
 
   it("takes the lowest spot on a full page", () => {
-    const low = a4Portrait.height - pageMargin - taskStickerSize.height;
+    const low = a4Portrait.height - pageMargin - itemStickerSize.height;
     const stickers = [sticker("a", { pageId: body, y: low })];
 
     expect(spotOnPage(body, StickerKind.TASK, made, stickers, a4Portrait).at).toEqual({

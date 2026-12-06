@@ -3,8 +3,9 @@ import type { PageSize } from "./page";
 /** What a sticker links to, which sets its size: a task, an event or a note. */
 export type StickerKindName = "task" | "event" | "note";
 
-/** The size of a task's sticker, in points: room for a checkbox and two lines of its title. */
-export const taskStickerSize: PageSize = { width: 240, height: 48 };
+/** The size of a task's, an event's or a note's sticker, in points, on any page but a calendar
+ *  page: room for a line of its title, a second line under it, and a task's round tick. */
+export const itemStickerSize: PageSize = { width: 224, height: 46 };
 
 /** The size of a sticker whose kind has no size of its own, drawn as a plain outline. */
 export const unknownStickerSize: PageSize = { width: 160, height: 48 };
@@ -15,10 +16,10 @@ export const pageMargin = 36;
 /** The space automatic placement leaves between one sticker and the next, in points. */
 export const stickerGap = 12;
 
-/** The size of a sticker of a kind, in points, the same on every page. A kind without a size of
- *  its own yet, or one an app doesn't know (null), gets `unknownStickerSize`. */
+/** The size of a sticker of a kind, in points, on any page but a calendar page. A kind an app
+ *  doesn't know (null) gets `unknownStickerSize`. */
 export function stickerSizeOf(kind: StickerKindName | null): PageSize {
-  return kind === "task" ? taskStickerSize : unknownStickerSize;
+  return kind === null ? unknownStickerSize : itemStickerSize;
 }
 
 /** A point on a page, in points from its top-left corner. */

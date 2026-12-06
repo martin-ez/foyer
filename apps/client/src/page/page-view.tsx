@@ -10,11 +10,12 @@ import { spacing } from "../design/tokens";
 import { InkDrawing } from "../ink/ink-drawing";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { InkBar, PagePencil } from "../ink/page-pencil";
+import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
 import { archivedSpaceOf, canOpenPage } from "../sync/household-sync";
 import { useLivePage } from "../sync/use-live-page";
-import { isStickerDone } from "../tasks/task-lists";
+import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { PageText } from "../text/page-text";
 import { TextBar } from "../text/text-bar";
@@ -187,7 +188,10 @@ function ShownPage({ page, ruling, onOpenItem, onTapPage, onDropOnDay, children 
         pageId={pageId}
         stickers={stickersOn(pageId, state.stickers.values())}
         items={state.items}
-        isDone={(sticker) => isStickerDone(sticker, state.items.get(sticker.itemId), completions)}
+        tickedBy={(sticker) => {
+          const by = stickerTickedBy(sticker, state.items.get(sticker.itemId), completions);
+          return by === null ? null : memberColour(by, state.members);
+        }}
         isFixed={(sticker) => {
           const item = state.items.get(sticker.itemId);
           return item !== undefined && archivedSpaceOf(state, item) !== undefined;

@@ -31,20 +31,23 @@ export function whoTicked(
   return ticked;
 }
 
-/** Whether the task a sticker shows is done on the sticker's day: for a repeating task on a
- *  calendar page, whether that occurrence was ticked, and otherwise whether the task is done. */
-export function isStickerDone(
+/** Who ticked the task a sticker shows, on the sticker's day: for a repeating task on a calendar
+ *  page, whoever ticked that occurrence, and otherwise whoever ticked the task. Null while it's
+ *  open, and for a sticker of anything but a task. */
+export function stickerTickedBy(
   sticker: Pick<Sticker, "itemId" | "occurrence">,
   item: Item | undefined,
   completions: Iterable<Completion>,
-): boolean {
-  if (!item || item.kind !== ItemKind.TASK) return false;
+): string | null {
+  if (!item || item.kind !== ItemKind.TASK) return null;
   const onDay = item.repeat !== "" && sticker.occurrence !== "";
   const occurrence = onDay ? sticker.occurrence : currentOccurrence(item);
   for (const completion of completions) {
-    if (completion.itemId === item.id && completion.occurrence === occurrence) return true;
+    if (completion.itemId === item.id && completion.occurrence === occurrence) {
+      return completion.doneBy;
+    }
   }
-  return false;
+  return null;
 }
 
 /** A space's tasks, and the events and notes under them, in list order: top-level tasks by their

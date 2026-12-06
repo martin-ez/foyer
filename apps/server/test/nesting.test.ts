@@ -3,11 +3,11 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   a4Portrait,
   itemPageId,
+  itemStickerSize,
   newId,
   pageMargin,
   spacePageId,
   stickerGap,
-  taskStickerSize,
 } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -81,7 +81,7 @@ function stickersIn(rows: Row[]) {
 }
 
 function spot(index: number) {
-  return pageMargin + index * (taskStickerSize.height + stickerGap);
+  return pageMargin + index * (itemStickerSize.height + stickerGap);
 }
 
 function deletedIn(rows: Row[], kind: RowKind) {

@@ -110,6 +110,7 @@ export {
   spaceNameProblem,
 } from "./space-name";
 export {
+  itemStickerSize,
   type NewestSpacePage,
   nextStickerSpot,
   type PagePoint,
@@ -120,7 +121,6 @@ export {
   stickerSizeOf,
   stickerSpotInSpace,
   stickerSpotOnPage,
-  taskStickerSize,
   unknownStickerSize,
 } from "./sticker-spot";
 export {

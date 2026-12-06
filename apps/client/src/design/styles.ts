@@ -63,6 +63,12 @@ export const joinedChoices: ViewStyle = {
 /** Something stuck to the paper, such as a sticker or a sheet. */
 export const stuck: ViewStyle = { boxShadow: boxShadow(depth.stuck) };
 
+/** A notch cut into something stuck, such as an event's ticket: the shadow its edge casts into the
+ *  notch, onto the paper under it. */
+export const notchShade: ViewStyle = {
+  boxShadow: boxShadow(depth.stuck.map((shadow) => ({ ...shadow, inset: true }))),
+};
+
 /** A sheet laid over a view, such as a panel or a question: sticker paper, stuck to the view. */
 export const sheet: ViewStyle = {
   backgroundColor: colours.sticker,

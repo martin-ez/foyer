@@ -69,13 +69,16 @@ export function ListRow({
 }
 
 /** An item's second line: its space beside the space's tab, when given, then its details, an
- *  overdue date in red. Nothing when there's nothing to say. */
+ *  overdue date in red, cut short after `numberOfLines` when given. Nothing when there's nothing to
+ *  say. */
 export function SecondLine({
   space,
   details,
+  numberOfLines,
 }: {
   space?: Pick<Space, "kind" | "name" | "colour">;
   details: readonly RowDetail[];
+  numberOfLines?: number;
 }) {
   const parts = details.map(({ text: said, overdue }, index) => (
     <Text key={said} style={overdue ? textState.alert : null}>
@@ -84,7 +87,11 @@ export function SecondLine({
     </Text>
   ));
   if (space) return <SpaceName space={space}>{parts}</SpaceName>;
-  return parts.length > 0 ? <Text style={text.detail}>{parts}</Text> : null;
+  return parts.length > 0 ? (
+    <Text style={text.detail} numberOfLines={numberOfLines}>
+      {parts}
+    </Text>
+  ) : null;
 }
 
 function RoundTick({
