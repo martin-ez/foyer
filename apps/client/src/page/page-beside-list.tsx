@@ -7,13 +7,9 @@ import { PageBar, type PageKind, type Turning, TurningEdge } from "./page-bar";
 import { type FittedPage, PageFitContext, type PageFitting } from "./page-fit";
 import { deskMargin, type Size } from "./sheet-camera";
 
-/** A view's page beside its list on a wide screen, as a notebook's or a day's (`kind`): `title`
- *  and `list` on the left, and the page, `children`, on the right under its bar, which says
- *  `where` it is, with `turning`'s arrows and the button that gives it the whole width. With the
- *  whole width (`spread`), the list goes, the title spans the view, the page is fitted by its
- *  width, and, with `onTurn`, the next page's edge peeks in at the right. On a phone, or unless
- *  it's `beside` its list, the title, the list and the page lie one under the other.
- *  `page` is the page's size, which sizes its column; without it, there's no bar. */
+/** A view's page, `children`, beside its list on a wide screen, under its bar. With the whole
+ *  width, the list goes and the page is fitted by its width. On a phone, or unless it's `beside`
+ *  its list, the title, the list and the page lie in a column. */
 export function PageBesideList({
   kind,
   beside = true,
@@ -27,15 +23,21 @@ export function PageBesideList({
   onTurn,
   children,
 }: {
+  /** What the page is: a notebook's or a day's. */
   kind: PageKind;
   beside?: boolean;
+  /** The view's title row, above the list, or across the view with the page's whole width. */
   title: ReactNode;
   list: ReactNode;
+  /** The page's size, which sizes its column; without it, there's no bar. */
   page?: PageSize;
+  /** Where the page is, such as Page 11 of 12, said in its bar. */
   where?: string;
   turning?: Turning;
+  /** Whether the page has the whole width. */
   spread: boolean;
   onSpread: (spread: boolean) => void;
+  /** Turns to the next page, from its edge peeking in at the right while it has the whole width. */
   onTurn?: () => void;
   children: ReactNode;
 }) {

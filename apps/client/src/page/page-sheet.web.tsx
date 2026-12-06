@@ -20,10 +20,9 @@ import {
 } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
-/** A page lying on the desk, drawn by Skia in a canvas the size of the view. Pinching, or scrolling
- *  with ctrl held, zooms it; dragging or scrolling moves it. It opens fitted to the desk, whole or
- *  by its width as its layout asks, and opens so again when that changes. A click that doesn't
- *  move is a tap. */
+/** A page lying on the desk, drawn by Skia in a canvas the size of the view, fitted whole or by its
+ *  width as its layout asks. Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling
+ *  moves it. A click that doesn't move is a tap. */
 export function PageSheet({
   size,
   ruling,

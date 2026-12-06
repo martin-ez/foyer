@@ -25,8 +25,7 @@ import { type NotePage, newNoteTitle, notebookPages } from "./notes";
 
 /** The Notebook: every note the member sees, or one space's, flipped through page by page from the
  *  notebook of `spaceId`, on the newest note or `openNoteId`, reported with `onOpened`. Notes are
- *  made, renamed, given pages, nested, moved and deleted here, beside the page on a wide screen,
- *  where it can take the whole width; `onHide` adds a button to hide it. */
+ *  made, renamed, given pages, nested, moved and deleted here; `onHide` adds a button to hide it. */
 export function NotebookScreen({
   spaceId,
   openNoteId,

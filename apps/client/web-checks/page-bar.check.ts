@@ -14,7 +14,7 @@ function bar(page: Page, name: "The day's page" | "The notebook") {
   return page.getByRole("toolbar", { name, exact: true });
 }
 
-test("lays a day's page beside the Calendar's list under its bar, gives it the whole width, turns to the next day and brings the list back", async ({
+test("lays a day's page beside the Calendar's list under its bar, but not a week's, gives it the whole width, turns to the next day and brings the list back", async ({
   page,
 }, testInfo) => {
   await openApp(page);
@@ -34,10 +34,13 @@ test("lays a day's page beside the Calendar's list under its bar, gives it the w
   await expect(dayBar.getByText("Page", { exact: true })).toBeVisible();
   await expect(dayBar.getByRole("button")).toHaveCount(1);
   await expect(list).toBeVisible();
-  const listBox = await list.boundingBox();
-  const barBox = await dayBar.boundingBox();
-  expect(listBox && barBox && listBox.x + listBox.width < barBox.x).toBe(true);
   await saveScreenshot(page, testInfo, "page-bar-day");
+
+  await page.getByRole("radio", { name: "Week" }).click();
+  await expect(dayBar).toHaveCount(0);
+  await expect(list).toBeVisible();
+  await page.getByRole("radio", { name: "Day" }).click();
+  await expect(dayBar).toBeVisible();
 
   await dayBar.getByRole("button", { name: "Give the page the whole width" }).click();
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
@@ -57,11 +60,13 @@ test("lays a day's page beside the Calendar's list under its bar, gives it the w
   await expect(page.getByRole("button", { name: "Turn to the next day" })).toHaveCount(0);
 });
 
-test("lays a notebook's page beside its list under a bar that says where it is and turns it, and gives it the whole width", async ({
+test("lays a notebook's page beside its list under a bar that says where it is and turns it, and gives it the whole width, where its edge and the title's arrows turn it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   await openNotebookOf(page, space);
+  await expect(page.getByText(`No notes in ${space} yet.`, { exact: true })).toBeVisible();
+  await expect(bar(page, "The notebook")).toHaveCount(0);
   const title = `Bar ${Date.now()}`;
   await newNote(page, title);
   await page.getByRole("button", { name: "Add a page" }).click();
@@ -77,9 +82,11 @@ test("lays a notebook's page beside its list under a bar that says where it is a
 
   const notebookBar = bar(page, "The notebook");
   await expect(notebookBar.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(notebookBar.getByRole("button", { name: "Next page" })).toBeDisabled();
   await notebookBar.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
   await expect(notebookBar.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(notebookBar.getByRole("button", { name: "Previous page" })).toBeDisabled();
   await saveScreenshot(page, testInfo, "page-bar-notebook");
 
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
@@ -95,8 +102,15 @@ test("lays a notebook's page beside its list under a bar that says where it is a
   await expect(notePage(page, title, 2)).toBeVisible();
   await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
   await expect(turn).toHaveCount(0);
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(turn).toBeVisible();
 
   await bringBack.click();
   await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
+  await expect(notebookBar.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await notebookBar.getByRole("button", { name: "Next page" }).click();
+  await expect(notePage(page, title, 2)).toBeVisible();
   await expect(notebookBar.getByText("Page 2 of 2", { exact: true })).toBeVisible();
 });

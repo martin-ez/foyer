@@ -42,10 +42,9 @@ import {
 } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
-/** A page lying on the desk, fitted to it at first, whole or by its width as its layout asks, and
- *  again when that changes, in a view that iOS zooms and moves as one sheet, so everything on the
- *  page moves with it in every frame of a pinch, drawn again sharp once it rests. A touch that
- *  moves or zooms the page isn't a tap. */
+/** A page lying on the desk, fitted whole or by its width as its layout asks, in a view that iOS
+ *  zooms and moves as one sheet, so everything on the page moves with it in every frame of a pinch,
+ *  drawn again sharp once it rests. A touch that moves or zooms the page isn't a tap. */
 export function PageSheet({
   size,
   ruling,

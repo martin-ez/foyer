@@ -28,9 +28,8 @@ import { SpanSwitch } from "./span-switch";
 type Moving = { stickerId: string; at: Point; date: string };
 
 /** The household's calendar, open on today's day page, with dated tasks and events as stickers on
- *  their days, at their times on a day page. Tapping an empty day adds something there, dropping a
- *  sticker on another day asks first, and the upcoming events or a tapped sticker's item show above,
- *  or on a wide screen beside a day's page, which can take the whole width. */
+ *  their days. Tapping an empty day adds something there, dropping a sticker on another day asks
+ *  first, and the upcoming events or a tapped sticker's item show above, or beside a day's page. */
 export function CalendarScreen() {
   const { state, sync } = useHousehold();
   const [view, setView] = useState<CalendarView>(() => ({ span: "day", date: localToday() }));

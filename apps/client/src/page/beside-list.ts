@@ -18,10 +18,9 @@ export type BesideList = {
 /** The height of the bar above a page, with the space above it. */
 export const pageBarHeight = spacing.small + sizes.touchTarget;
 
-/** Where a list and a page of `page`'s size beside it lie in a view `view` points large, laid out
- *  as `layout`: the list on the left, as wide as the device's list but never more than half the
- *  room, and the page on the right, as tall as the view allows under its bar, as wide as is left
- *  if that's less, and the two together in the middle. */
+/** Where a list and a page of `page`'s size lie side by side, in the middle of a view `view` points
+ *  large laid out as `layout`: the list as wide as the device's, but never more than half the room,
+ *  and the page as large as the room left under its bar allows. */
 export function besideList(view: Size, page: PageSize, layout: Layout): BesideList {
   const device = layout.device === "desktop" ? "desktop" : "iPad";
   const { margin } = layout;

@@ -3,8 +3,7 @@ import { lines, radii } from "./tokens";
 
 /** What a picture shows: a plus to add, a cross to close on a round button and a larger one to
  *  close on its own, the chevron beside a view's title, the arrows back and on, the dots of a
- *  menu, a day, a week and a month for the Calendar's switch, and corners pointing out, to give a
- *  page the whole width, and in, to bring the list back beside it. */
+ *  menu, a day, a week and a month for the Calendar's switch, and corners pointing out and in. */
 export type PictureName =
   | "add"
   | "close"

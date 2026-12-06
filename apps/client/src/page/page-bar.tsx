@@ -32,7 +32,6 @@ const words = {
   },
 } as const satisfies Record<PageKind, Record<string, string>>;
 
-/** How far a picture alone in a touch target reaches past its picture on each side. */
 const pictureReach = (sizes.touchTarget - sizes.icon.large) / 2;
 
 /** The bar above a page beside a list, `width` points wide, as the page is: what the page is, and
