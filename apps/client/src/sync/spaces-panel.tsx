@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   subheading: text.heading,
   archived: { gap: spacing.extraSmall, paddingTop: spacing.small },
   line: text.detail,
-  list: { flexGrow: 0 },
+  list: { flexGrow: 0, flexShrink: 1 },
   row: {
     flexDirection: "row",
     flexWrap: "wrap",
