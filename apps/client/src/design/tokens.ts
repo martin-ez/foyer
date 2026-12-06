@@ -23,6 +23,8 @@ export const colours = {
   strong: "#3D3830",
   /** The Pencil's black: what people write and type, and the buttons that stand out. */
   black: "#1F1D1A",
+  /** The binding across the top of a pad and of a wall calendar. */
+  binding: "#4A443B",
   /** The Pencil's blue, which also shows how far an event reaches through its day. */
   blue: "#2255AA",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
@@ -59,6 +61,15 @@ export const spaceColours: Readonly<Record<SpaceColour, string>> = {
 
 /** The tab of the Inbox, which has no colour, and of a space whose colour the app doesn't know. */
 export const neutralSpaceColour = "#A39B8E";
+
+/** A colour written `#RRGGBB`, darkened by laying `share` of black over it. */
+export function shaded(colour: string, share: number): string {
+  const channel = (at: number) =>
+    Math.round(Number.parseInt(colour.slice(at, at + 2), 16) * (1 - share))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${channel(1)}${channel(3)}${channel(5)}`.toUpperCase();
+}
 
 /** The families Foyer's text is set in: IBM Plex Sans Condensed for what Foyer prints, such as
  *  dates, labels and headings, and IBM Plex Sans for what people type. */
@@ -280,6 +291,161 @@ export const liftedHold = { raise: 8, turn: -3, scale: 1.04 } as const;
 /** How far a button sinks while it's pressed. */
 export const pressedSink = 1;
 
+/** How a kind of text on a card looks on a card `cards.width` points wide, and the least size it
+ *  shrinks to on a smaller card. */
+export type CardTextLook = TextLook & { least?: number };
+
+/** The cards, one for each place in Foyer. A card is as tall as A-series paper of its width, and
+ *  what's on it is measured here on a card `width` points wide, growing and shrinking with it;
+ *  its corners, edges and shadow stay the same. */
+export const cards = {
+  width: 262,
+  /** How tall a card is for each point of its width. */
+  tallness: Math.SQRT2,
+  /** How wide the card in front is, on a phone and on a wide screen, and a card in the tray. */
+  front: { phone: 262, wide: 300 },
+  tray: 100,
+  /** A card beside the one in front is smaller and faded; one opening grows; and in the tray,
+   *  the card under a task rises and grows to meet it. */
+  beside: { scale: 0.86, opacity: 0.75 },
+  opening: { scale: 1.16 },
+  risen: { raise: 14, scale: 1.08 },
+  /** How far a card's name is under it in the tray. */
+  nameGap: 8,
+  /** How many sheets lie under each kind of card, their edges showing one point apart: a ringed
+   *  planner's pages, a wall calendar's, a pad's and a notebook's. */
+  sheets: { today: 3, calendar: 2, inbox: 4, space: 6 },
+  /** A card's shadow on the surface. */
+  shadow: [{ x: 0, y: 14, blur: 30, colour: "rgba(60, 48, 30, 0.25)" }] as readonly Shadow[],
+  /** Corners: of paper, of a pad's foot, and of a notebook's outer edge. */
+  corners: { paper: 4, foot: 2, edge: 10 },
+  /** Today's card, a ringed planner: rings along its top, the date in a circle beside its title,
+   *  then the event that matters now and, at most `tasks` of them, the day's first tasks. */
+  today: {
+    rings: { count: 12, size: 6.55, top: 9.26, first: 20.96, step: 20.005, opacity: 0.5 },
+    inset: 26.2,
+    top: 33.34,
+    gap: 13.1,
+    date: 39.3,
+    dateGap: 10.48,
+    taskGap: 9.17,
+    tasks: 8,
+  },
+  /** The Calendar's card, a wall calendar on this month: the band it hangs from, with its hole,
+   *  then its title and a row for each week, today in a circle and a dot under each day with
+   *  events. */
+  calendar: {
+    band: 22.23,
+    hole: { size: 15.72, top: 6.67 },
+    holeShadow: [
+      { x: 0, y: 1, blur: 2, colour: "rgba(0, 0, 0, 0.35)", inset: true },
+    ] as readonly Shadow[],
+    inset: 20.96,
+    top: 37.05,
+    gap: 10.48,
+    titleGap: 7.86,
+    day: 28.92,
+    today: 23.27,
+    dot: 4.45,
+    dotGap: 1,
+  },
+  /** The Inbox's card, a pad: its binding, with how many items wait and whose it is, over ruled
+   *  lines, at most `lines` of them holding its first items. */
+  inbox: {
+    head: 33.34,
+    headInset: 18.34,
+    headGap: 7.86,
+    chip: 20.96,
+    line: 26.2,
+    lineTop: 10.48,
+    inset: 18.34,
+    lines: 12,
+  },
+  /** A space's card, a notebook in its colour, `shade` darker than its tab: its spine, a label
+   *  stuck on it with its name, and at its foot the chips of whoever sees it and its counts. */
+  space: {
+    shade: 0.06,
+    spine: 11.79,
+    spineShadow: "rgba(0, 0, 0, 0.12)",
+    label: {
+      left: 36.68,
+      top: 33.34,
+      width: 162.44,
+      across: 13.1,
+      down: 10.48,
+      gap: 3.14,
+      corner: 2,
+      shadow: [{ x: 0, y: 1, blur: 2, colour: "rgba(60, 48, 30, 0.3)" }] as readonly Shadow[],
+    },
+    foot: { left: 36.68, right: 20.96, bottom: 18.52 },
+    chip: 23.58,
+    overlap: 5.89,
+    /** The most chips a cover holds, of the first members who see the space. */
+    chips: 6,
+    countsOpacity: 0.92,
+  },
+  /** An item on a card: its box, the line of the box, and the space before its title. */
+  item: { box: 11.79, stroke: 1.2, gap: 7.86 },
+  /** A chip's initial, for each point of the chip's width. */
+  initial: 0.46,
+  text: {
+    /** A card's title: Today, Calendar, or a space's name. */
+    title: {
+      family: "typed",
+      weight: "semiBold",
+      size: 19.65,
+      colour: "black",
+      lineHeight: 1.15,
+    },
+    /** Today's number, in its circle. */
+    date: { family: "printed", weight: "medium", size: 20.96, colour: "page" },
+    /** Beside or under a title: the day's date, or the month. */
+    detail: { family: "printed", weight: "regular", size: 11.79, colour: "label" },
+    /** The event that matters now. */
+    event: { family: "printed", weight: "regular", size: 12.31, colour: "strong" },
+    /** An item's title. */
+    item: { family: "typed", weight: "regular", size: 12.31, colour: "black", lineHeight: 1.2 },
+    /** The weekdays' initials over a month. */
+    weekday: { family: "printed", weight: "regular", size: 10.48, colour: "faint" },
+    /** A day's number in a month. */
+    day: { family: "printed", weight: "regular", size: 11.27, colour: "strong", lineHeight: 1.1 },
+    /** The name on a pad's binding. */
+    pad: {
+      family: "printed",
+      weight: "semiBold",
+      size: 10.48,
+      colour: "page",
+      letterSpacing: 0.14,
+      capitals: true,
+      least: 10,
+    },
+    /** How many items wait on a pad. */
+    waiting: { family: "printed", weight: "regular", size: 11.79, colour: "rule", least: 11 },
+    /** Whether a space is shared or personal, under its name. */
+    kind: {
+      family: "printed",
+      weight: "semiBold",
+      size: 9,
+      colour: "label",
+      letterSpacing: 0.12,
+      capitals: true,
+      least: 9,
+    },
+    /** How many tasks are open and how many notes a space holds. */
+    counts: {
+      family: "printed",
+      weight: "regular",
+      size: 12.05,
+      colour: "page",
+      lineHeight: 1.3,
+      least: 11,
+    },
+    /** A card's name under it in the tray, which stays this size, and under the card risen there. */
+    name: { family: "printed", weight: "regular", size: 12.5, colour: "label" },
+    risenName: { family: "printed", weight: "medium", size: 12.5, colour: "strong" },
+  } satisfies Record<string, CardTextLook>,
+} as const;
+
 /** Shadows as a CSS `box-shadow`, which React Native takes on the iPad and the web. */
 export function boxShadow(shadows: readonly Shadow[]): string {
   if (shadows.length === 0) return "none";
@@ -289,6 +455,27 @@ export function boxShadow(shadows: readonly Shadow[]): string {
         `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${colour}`,
     )
     .join(", ");
+}
+
+/** A kind of text on a card `scale` times as wide as `cards.width`, never smaller than its least
+ *  size. */
+export function cardTextStyle(look: CardTextLook, scale: number): TextStyle {
+  return textStyle({ ...look, size: Math.max(look.size * scale, look.least ?? 0) });
+}
+
+/** A card's shadows: the edges of the `sheets` under it, one point apart below and to its right,
+ *  in the colours of a page's rules and of paper in shade by turns, and its shadow on the surface. */
+export function cardShadow(sheets: number): string {
+  const edges = Array.from(
+    { length: sheets },
+    (_, sheet): Shadow => ({
+      x: sheet + 1,
+      y: sheet + 1,
+      blur: 0,
+      colour: sheet % 2 === 0 ? colours.rule : colours.shade,
+    }),
+  );
+  return boxShadow([...edges, ...cards.shadow]);
 }
 
 /** The device a view is laid out for: a phone below `sizes.wideFrom` points wide; otherwise the

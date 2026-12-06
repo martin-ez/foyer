@@ -6,6 +6,7 @@ import { BackendStatus } from "../backend/backend-status";
 import { GoogleCalendarEntry } from "../calendar/google-calendar-views";
 import { CapturePanel } from "../capture/capture-panel";
 import { ShortcutsPanel } from "../capture/shortcuts-panel";
+import { CardsGallery } from "../cards/cards-gallery";
 import { Button, CaptureButton } from "../design/buttons";
 import { choice, chosen, sheet, text, textState, useLayout } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
@@ -90,6 +91,7 @@ export function AppShell() {
         </ViewBoundary>
         {side ? null : <View style={styles.inCorner}>{captureButton}</View>}
         {accountShown ? <AccountPanel alongSide={side} /> : null}
+        {CardsGallery ? <CardsGallery /> : null}
       </View>
       {side ? null : bar}
     </Tabs>

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   boxShadow,
+  cardShadow,
+  cards,
+  cardTextStyle,
   colours,
   depth,
   layoutFor,
   memberColours,
+  shaded,
   textLooks,
   textStyle,
 } from "../src/design/tokens";
@@ -99,6 +103,43 @@ describe("textStyle", () => {
   });
 });
 
+describe("cardTextStyle", () => {
+  it("sets a card's text at its size times how much wider or narrower the card is", () => {
+    const look = { family: "printed", weight: "regular", size: 12, colour: "label" } as const;
+    expect(cardTextStyle(look, 1.5).fontSize).toBe(18);
+    expect(cardTextStyle(look, 0.5).fontSize).toBe(6);
+  });
+
+  it("never sets text smaller than its least size, however narrow the card", () => {
+    const look = {
+      family: "printed",
+      weight: "regular",
+      size: 12,
+      colour: "label",
+      least: 10,
+    } as const;
+    expect(cardTextStyle(look, 0.5).fontSize).toBe(10);
+    expect(cardTextStyle(look, 0.9).fontSize).toBeCloseTo(10.8);
+  });
+});
+
+describe("cardShadow", () => {
+  it("draws the edge of each sheet under a card a point further out, the rule's colour and the shade's by turns, over its shadow", () => {
+    expect(cardShadow(3)).toBe(
+      [
+        `1px 1px 0px ${colours.rule}`,
+        `2px 2px 0px ${colours.shade}`,
+        `3px 3px 0px ${colours.rule}`,
+        boxShadow(cards.shadow),
+      ].join(", "),
+    );
+  });
+
+  it("draws only its shadow under a card with no sheets", () => {
+    expect(cardShadow(0)).toBe(boxShadow(cards.shadow));
+  });
+});
+
 describe("memberColours", () => {
   it("are six colours, each different", () => {
     expect(new Set(memberColours).size).toBe(6);
@@ -125,3 +166,14 @@ function luminance(hex: string): number {
   }) as [number, number, number];
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
+
+describe("shaded", () => {
+  it("darkens each channel of a colour by the share of black laid over it", () => {
+    expect(shaded("#C46A3F", 0.06)).toBe("#B8643B");
+    expect(shaded("#FFFFFF", 0.5)).toBe("#808080");
+  });
+
+  it("leaves a colour as it is with no black over it", () => {
+    expect(shaded("#4a90c8", 0)).toBe("#4A90C8");
+  });
+});

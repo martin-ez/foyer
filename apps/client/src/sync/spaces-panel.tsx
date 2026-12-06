@@ -36,58 +36,60 @@ export function SpacesPanel({
   return (
     <View style={styles.panel}>
       <Text style={styles.heading}>Spaces</Text>
-      <ScrollView style={styles.list}>
-        {state.spaces.map((space) => (
-          <SpaceRow
-            key={space.id}
-            space={space}
-            calendar={describeSpaceCalendar(space, memberId, state.members)}
-            reminder={shareReminder(space, memberId)}
-            problemWith={(name) => sync.nameProblem(name, space.id)}
-            onRename={(name) => sync.renameSpace(space.id, name)}
-            onColour={(colour) => sync.setSpaceColour(space.id, colour)}
-            onArchive={() => sync.archiveSpace(space.id)}
-            onOpen={() => onOpen(space.id)}
-          />
-        ))}
-        {state.archivedSpaces.length > 0 ? (
-          <View
-            style={styles.archived}
-            accessibilityRole="list"
-            accessibilityLabel="Archived spaces"
-          >
-            <Text style={styles.subheading} accessibilityRole="header">
-              Archived spaces
-            </Text>
-            {state.archivedSpaces.map((space) => (
-              <View key={space.id} style={styles.row}>
-                <View style={styles.nameCell}>
-                  <SpaceName space={space} style={styles.name} />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.sections}>
+        <View>
+          {state.spaces.map((space) => (
+            <SpaceRow
+              key={space.id}
+              space={space}
+              calendar={describeSpaceCalendar(space, memberId, state.members)}
+              reminder={shareReminder(space, memberId)}
+              problemWith={(name) => sync.nameProblem(name, space.id)}
+              onRename={(name) => sync.renameSpace(space.id, name)}
+              onColour={(colour) => sync.setSpaceColour(space.id, colour)}
+              onArchive={() => sync.archiveSpace(space.id)}
+              onOpen={() => onOpen(space.id)}
+            />
+          ))}
+          {state.archivedSpaces.length > 0 ? (
+            <View
+              style={styles.archived}
+              accessibilityRole="list"
+              accessibilityLabel="Archived spaces"
+            >
+              <Text style={styles.subheading} accessibilityRole="header">
+                Archived spaces
+              </Text>
+              {state.archivedSpaces.map((space) => (
+                <View key={space.id} style={styles.row}>
+                  <View style={styles.nameCell}>
+                    <SpaceName space={space} style={styles.name} />
+                  </View>
+                  <Text style={styles.line}>{kindLabels[space.kind]}</Text>
+                  <Button
+                    title="Restore"
+                    accessibilityLabel={`Restore ${space.name}`}
+                    onPress={() => sync.restoreSpace(space.id)}
+                  />
                 </View>
-                <Text style={styles.line}>{kindLabels[space.kind]}</Text>
-                <Button
-                  title="Restore"
-                  accessibilityLabel={`Restore ${space.name}`}
-                  onPress={() => sync.restoreSpace(space.id)}
-                />
-              </View>
-            ))}
-          </View>
-        ) : null}
+              ))}
+            </View>
+          ) : null}
+        </View>
+        <NewSpace
+          problemWith={(name) => sync.nameProblem(name)}
+          onCreate={(kind, name) => sync.createSpace(kind, name)}
+        />
+        <View style={styles.row} accessibilityRole="list" accessibilityLabel="Household">
+          <Text style={styles.line}>Household:</Text>
+          {state.members.map((member) => (
+            <View key={member.id} style={styles.member}>
+              <Chip memberId={member.id} members={state.members} />
+              <Text style={styles.line}>{member.name}</Text>
+            </View>
+          ))}
+        </View>
       </ScrollView>
-      <NewSpace
-        problemWith={(name) => sync.nameProblem(name)}
-        onCreate={(kind, name) => sync.createSpace(kind, name)}
-      />
-      <View style={styles.row} accessibilityRole="list" accessibilityLabel="Household">
-        <Text style={styles.line}>Household:</Text>
-        {state.members.map((member) => (
-          <View key={member.id} style={styles.member}>
-            <Chip memberId={member.id} members={state.members} />
-            <Text style={styles.line}>{member.name}</Text>
-          </View>
-        ))}
-      </View>
     </View>
   );
 }
@@ -253,7 +255,8 @@ const styles = StyleSheet.create({
   subheading: text.heading,
   archived: { gap: spacing.extraSmall, paddingTop: spacing.small },
   line: text.detail,
-  list: { flexGrow: 0 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  sections: { gap: spacing.small },
   row: {
     flexDirection: "row",
     flexWrap: "wrap",

@@ -66,6 +66,13 @@ export const stayingMembers: Readonly<Record<string, string>> = {
   phone: "staying.phone@example.com",
 };
 
+/** Members only the check of the cards signs in as, one for each viewport, since it connects
+ *  Google Calendar and counts what's in their Inbox and on their Today. */
+export const cardsMembers: Readonly<Record<string, string>> = {
+  ipad: "cards.ipad@example.com",
+  phone: "cards.phone@example.com",
+};
+
 /** Everyone the checks' backend lets in, in place of `HOUSEHOLD_MEMBERS` in `.dev.vars`. */
 export const checksHouseholdMembers = [
   member,
@@ -79,6 +86,7 @@ export const checksHouseholdMembers = [
   ...Object.values(turningMembers),
   ...Object.values(leavingMembers),
   ...Object.values(stayingMembers),
+  ...Object.values(cardsMembers),
 ];
 
 /** Signs in to the checks' backend without Google, as `email`, which returns to the web app. */

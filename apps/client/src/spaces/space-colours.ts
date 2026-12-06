@@ -1,5 +1,5 @@
 import { isSpaceColour, spaceColours as palette, type SpaceColour } from "@foyer/shared";
-import { neutralSpaceColour, spaceColours } from "../design/tokens";
+import { cards, neutralSpaceColour, shaded, spaceColours } from "../design/tokens";
 
 /** The colour a space's tab is drawn in, from the name of its colour: neutral grey for the Inbox,
  *  which has none, and for a name the app doesn't know. */
@@ -12,3 +12,8 @@ export function spaceTabColour(colour: string): string {
 export const colourChoices: readonly { colour: SpaceColour; name: string }[] = palette.map(
   (colour) => ({ colour, name: `${colour.charAt(0).toUpperCase()}${colour.slice(1)}` }),
 );
+
+/** The colour a space's cover is drawn in on its card: its tab's colour, a shade darker. */
+export function spaceCoverColour(colour: string): string {
+  return shaded(spaceTabColour(colour), cards.space.shade);
+}

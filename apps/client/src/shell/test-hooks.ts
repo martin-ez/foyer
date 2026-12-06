@@ -9,6 +9,8 @@ export type TestHooks = {
   /** Adds a stroke fixture's strokes to the open page, as if a pen had drawn them just now, and
    *  returns their new ids. */
   addStrokes?: (fixture: unknown) => string[];
+  /** Lays every card, in each of its states, over the open view. */
+  showCards?: () => void;
 };
 
 declare global {

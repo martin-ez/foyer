@@ -1,5 +1,5 @@
 /** What a development link asks for: what follows `foyer://dev/`, such as `add-strokes`. */
-export type DevLink = "add-strokes" | "delay-handoff" | "sign-in" | "zoom";
+export type DevLink = "add-strokes" | "cards" | "delay-handoff" | "sign-in" | "zoom";
 
 type Handler = (params: URLSearchParams) => void;
 
@@ -7,6 +7,7 @@ const handlers = new Map<DevLink, Handler>();
 const waiting = new Map<DevLink, URLSearchParams>();
 const links: readonly string[] = [
   "add-strokes",
+  "cards",
   "delay-handoff",
   "sign-in",
   "zoom",
