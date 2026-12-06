@@ -34,7 +34,7 @@ test("opens a space on its newest page", async ({ page }, testInfo) => {
 
   const heading = page.getByRole("heading");
   await expect(heading).toHaveText(/^Inbox, page \d+$/);
-  await expect(page.getByLabel((await heading.textContent()) ?? "")).toBeVisible();
+  await expect(page.getByLabel((await heading.textContent()) ?? "", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
   await saveScreenshot(page, testInfo, "space-page");
 });
