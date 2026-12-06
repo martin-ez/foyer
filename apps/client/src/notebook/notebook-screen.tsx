@@ -9,7 +9,9 @@ import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
-import { describePage, type OpenPage } from "../page/open-page";
+import { describePage, type OpenPage, sizeOf } from "../page/open-page";
+import { BringListBack } from "../page/page-bar";
+import { PageBesideList } from "../page/page-beside-list";
 import { PageView } from "../page/page-view";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
@@ -23,7 +25,8 @@ import { type NotePage, newNoteTitle, notebookPages } from "./notes";
 
 /** The Notebook: every note the member sees, or one space's, flipped through page by page from the
  *  notebook of `spaceId`, on the newest note or `openNoteId`, reported with `onOpened`. Notes are
- *  made, renamed, given pages, nested, moved and deleted here; `onHide` adds a button to hide it. */
+ *  made, renamed, given pages, nested, moved and deleted here, beside the page on a wide screen,
+ *  where it can take the whole width; `onHide` adds a button to hide it. */
 export function NotebookScreen({
   spaceId,
   openNoteId,
@@ -40,6 +43,8 @@ export function NotebookScreen({
   const [shownPageId, setShownPageId] = useState<string | null>(null);
   const [panel, setPanel] = useState<"notebooks" | "note" | null>(null);
   const [openItemId, setOpenItemId] = useState<string | null>(null);
+  const [spread, setSpread] = useState(false);
+  const { wide } = useLayout();
   const space = state.spaces.find(({ id }) => id === notebook);
   const spaceIds = new Set(space ? [space.id] : state.spaces.map(({ id }) => id));
   const pages = notebookPages(state, spaceIds);
@@ -68,87 +73,109 @@ export function NotebookScreen({
     onOpened?.();
   });
 
+  const step = (steps: -1 | 1) => setShownPageId(pages[at + steps]?.pageId ?? null);
+  const turning = { canGoBack: at > 0, canGoOn: at >= 0 && at < pages.length - 1, onStep: step };
+  const where = shown ? `Page ${at + 1} of ${pages.length}` : undefined;
+  const spreadNow = wide && spread && shown !== undefined && note !== undefined;
+
   return (
-    <View style={styles.fill}>
-      <TitleRow title={space ? `${nameOf(space)} notebook` : "Notebook"}>
-        <Arrows
-          unit="page"
-          canGoBack={at > 0}
-          canGoOn={at >= 0 && at < pages.length - 1}
-          onStep={(steps) => setShownPageId(pages[at + steps]?.pageId ?? null)}
-        />
-        <Button
-          title={panel === "notebooks" ? "Hide notebooks" : "Notebooks"}
-          onPress={() => setPanel(panel === "notebooks" ? null : "notebooks")}
-        />
-        {onHide ? <Button title="Hide notebook" onPress={onHide} /> : null}
-      </TitleRow>
-      {panel === "notebooks" ? (
-        <NotebookPicker
-          spaces={state.spaces}
-          chosen={space?.id ?? null}
-          onChoose={(spaceId) => {
-            setNotebook(spaceId);
-            setShownPageId(null);
-            setPanel(null);
-          }}
-        />
-      ) : null}
-      <NewNoteBar
-        key={space?.id ?? "all"}
-        space={space}
-        spaces={state.spaces}
-        sync={sync}
-        onAdded={showNote}
-      />
-      {openItem?.kind === ItemKind.TASK ? (
-        <TaskEditor
-          key={openItem.id}
-          task={openItem}
-          done={doneTasks(state.items, state.completions.values()).has(openItem.id)}
-          state={state}
-          sync={sync}
-          onOpenTask={open}
-          onClose={() => setOpenItemId(null)}
-        />
-      ) : openItem?.kind === ItemKind.EVENT ? (
-        <EventEditor
-          key={openItem.id}
-          event={openItem}
-          spaces={spacesWithCalendar(state.spaces)}
-          onOpenTask={open}
-          onClose={() => setOpenItemId(null)}
-        />
-      ) : null}
-      {shown && note ? (
-        <>
-          <NoteBar
-            key={note.id}
-            note={note}
-            page={shown}
-            state={state}
-            sync={sync}
-            detailsShown={panel === "note"}
-            onToggleDetails={() => setPanel(panel === "note" ? null : "note")}
-            onShowPage={setShownPageId}
-            onPageDeleted={() => setShownPageId(pages[at - 1]?.pageId ?? null)}
+    <PageBesideList
+      kind="notebook"
+      title={
+        <TitleRow
+          title={space ? `${nameOf(space)} notebook` : "Notebook"}
+          before={
+            spreadNow ? (
+              <BringListBack kind="notebook" onPress={() => setSpread(false)} />
+            ) : undefined
+          }
+        >
+          {spreadNow ? <Text style={text.subtitle}>{where}</Text> : null}
+          {!wide || spreadNow ? <Arrows unit="page" {...turning} /> : null}
+          <Button
+            title={panel === "notebooks" ? "Hide notebooks" : "Notebooks"}
+            onPress={() => setPanel(panel === "notebooks" ? null : "notebooks")}
           />
-          {panel === "note" ? (
-            <NoteDetails
-              note={note}
-              state={state}
-              sync={sync}
-              onOpenItem={open}
-              onDeleted={() => {
+          {onHide ? <Button title="Hide notebook" onPress={onHide} /> : null}
+        </TitleRow>
+      }
+      list={
+        <>
+          {panel === "notebooks" ? (
+            <NotebookPicker
+              spaces={state.spaces}
+              chosen={space?.id ?? null}
+              onChoose={(spaceId) => {
+                setNotebook(spaceId);
                 setShownPageId(null);
                 setPanel(null);
               }}
             />
           ) : null}
-          <View style={styles.fill}>
-            <PageView page={openPageOf(shown)} onOpenItem={open} />
-          </View>
+          <NewNoteBar
+            key={space?.id ?? "all"}
+            space={space}
+            spaces={state.spaces}
+            sync={sync}
+            onAdded={showNote}
+          />
+          {openItem?.kind === ItemKind.TASK ? (
+            <TaskEditor
+              key={openItem.id}
+              task={openItem}
+              done={doneTasks(state.items, state.completions.values()).has(openItem.id)}
+              state={state}
+              sync={sync}
+              onOpenTask={open}
+              onClose={() => setOpenItemId(null)}
+            />
+          ) : openItem?.kind === ItemKind.EVENT ? (
+            <EventEditor
+              key={openItem.id}
+              event={openItem}
+              spaces={spacesWithCalendar(state.spaces)}
+              onOpenTask={open}
+              onClose={() => setOpenItemId(null)}
+            />
+          ) : null}
+          {shown && note ? (
+            <>
+              <NoteBar
+                key={note.id}
+                note={note}
+                page={shown}
+                state={state}
+                sync={sync}
+                detailsShown={panel === "note"}
+                onToggleDetails={() => setPanel(panel === "note" ? null : "note")}
+                onShowPage={setShownPageId}
+                onPageDeleted={() => setShownPageId(pages[at - 1]?.pageId ?? null)}
+              />
+              {panel === "note" ? (
+                <NoteDetails
+                  note={note}
+                  state={state}
+                  sync={sync}
+                  onOpenItem={open}
+                  onDeleted={() => {
+                    setShownPageId(null);
+                    setPanel(null);
+                  }}
+                />
+              ) : null}
+            </>
+          ) : null}
         </>
+      }
+      page={shown ? sizeOf(openPageOf(shown), state.pages) : undefined}
+      where={where}
+      turning={turning}
+      spread={spread}
+      onSpread={setSpread}
+      onTurn={turning.canGoOn ? () => step(1) : undefined}
+    >
+      {shown && note ? (
+        <PageView page={openPageOf(shown)} onOpenItem={open} />
       ) : (
         <View style={styles.empty}>
           <Text style={styles.line}>
@@ -156,7 +183,7 @@ export function NotebookScreen({
           </Text>
         </View>
       )}
-    </View>
+    </PageBesideList>
   );
 }
 

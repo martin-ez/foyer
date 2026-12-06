@@ -18,6 +18,7 @@ import { onSurface, unseen } from "../design/styles";
 import { colours } from "../design/tokens";
 import { handleDevLink } from "../shell/dev-links";
 import { PageDrawing, type Ruling } from "./page-drawing";
+import { usePageFitting } from "./page-fit";
 import { PageScale } from "./page-scale";
 import {
   cleared,
@@ -29,12 +30,22 @@ import {
   SharpDrawing,
   type SharpLayer,
 } from "./sharp-layers";
-import { type PagePart, type Point, partShown, type Size, zoomLimits } from "./sheet-camera";
+import {
+  deskMargin,
+  openingCamera,
+  openingScale,
+  type PagePart,
+  type Point,
+  partShown,
+  type Size,
+  zoomLimits,
+} from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
-/** A page lying on the desk, fitted to it at first, in a view that iOS zooms and moves as one sheet,
- *  so everything on the page moves with it in every frame of a pinch, drawn again sharp once it
- *  rests. A touch that moves or zooms the page isn't a tap. */
+/** A page lying on the desk, fitted to it at first, whole or by its width as its layout asks, and
+ *  again when that changes, in a view that iOS zooms and moves as one sheet, so everything on the
+ *  page moves with it in every frame of a pinch, drawn again sharp once it rests. A touch that
+ *  moves or zooms the page isn't a tap. */
 export function PageSheet({
   size,
   ruling,
@@ -81,13 +92,22 @@ export function PageSheet({
       zoomWhenAsked(scroll.current, shownView.current, params),
     );
   }, []);
-  const fit = limits?.smallest ?? 0;
+  const { fit: fitBy, onFitted } = usePageFitting();
+  const fit = view ? openingScale(view, size, fitBy) : 0;
   useEffect(() => {
     const shown = shownView.current;
     if (!(fit > 0) || !shown) return;
-    const middle = { x: size.width / 2, y: size.height / 2 };
+    const middle =
+      fitBy === "width"
+        ? { x: size.width / 2, y: shown.height / fit / 2 - deskMargin / fit }
+        : { x: size.width / 2, y: size.height / 2 };
     zoomTo(scroll.current, partShown(shown, fit, middle), false);
-  }, [fit, size.width, size.height]);
+  }, [fit, fitBy, size.width, size.height]);
+  const top = view ? openingCamera(view, size, fitBy).y : 0;
+  const deskHeight = view?.height ?? 0;
+  useEffect(() => {
+    if (fit > 0) onFitted?.({ width: size.width * fit, top, deskHeight });
+  }, [fit, size.width, top, deskHeight, onFitted]);
   const fitted = useRef(1);
   fitted.current = fit || 1;
   const zoomed = useRef<number | null>(null);

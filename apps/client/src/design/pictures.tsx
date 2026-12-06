@@ -3,7 +3,8 @@ import { lines, radii } from "./tokens";
 
 /** What a picture shows: a plus to add, a cross to close on a round button and a larger one to
  *  close on its own, the chevron beside a view's title, the arrows back and on, the dots of a
- *  menu, and a day, a week and a month for the Calendar's switch. */
+ *  menu, a day, a week and a month for the Calendar's switch, and corners pointing out, to give a
+ *  page the whole width, and in, to bring the list back beside it. */
 export type PictureName =
   | "add"
   | "close"
@@ -14,7 +15,9 @@ export type PictureName =
   | "more"
   | "day"
   | "week"
-  | "month";
+  | "month"
+  | "outward"
+  | "inward";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number] }
@@ -61,6 +64,28 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { line: [7.25, 5, 7.25, 19] },
       { line: [12, 5, 12, 19] },
       { line: [16.75, 5, 16.75, 19] },
+    ],
+  },
+  outward: {
+    stroke: marks.stroke,
+    marks: [
+      { line: [14, 4, 20, 4] },
+      { line: [20, 4, 20, 10] },
+      { line: [20, 4, 13, 11] },
+      { line: [10, 20, 4, 20] },
+      { line: [4, 20, 4, 14] },
+      { line: [4, 20, 11, 13] },
+    ],
+  },
+  inward: {
+    stroke: marks.stroke,
+    marks: [
+      { line: [4, 14, 10, 14] },
+      { line: [10, 14, 10, 20] },
+      { line: [10, 14, 3, 21] },
+      { line: [20, 10, 14, 10] },
+      { line: [14, 10, 14, 4] },
+      { line: [14, 10, 21, 3] },
     ],
   },
   month: {

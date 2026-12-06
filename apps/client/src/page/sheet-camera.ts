@@ -40,6 +40,24 @@ export function fittedCamera(view: Size, page: PageSize): Camera {
   return keepOnDesk({ x: 0, y: 0, scale: zoomLimits(view, page).smallest }, view, page);
 }
 
+/** How a page is fitted to the desk when it opens: whole, or as wide as the desk with its top
+ *  showing, as when it has the whole width beside no list. */
+export type Fit = "page" | "width";
+
+/** The zoom a page opens at on the desk, fitted whole or by its width, within its limits. */
+export function openingScale(view: Size, page: PageSize, fit: Fit): number {
+  const { smallest, largest } = zoomLimits(view, page);
+  if (fit === "page" || !(page.width > 0)) return smallest;
+  return Math.min(largest, Math.max(smallest, (view.width - deskMargin * 2) / page.width));
+}
+
+/** Where a page lies when it opens on the desk: fitted whole in its middle, or by its width with
+ *  its top showing. */
+export function openingCamera(view: Size, page: PageSize, fit: Fit): Camera {
+  if (fit === "page") return fittedCamera(view, page);
+  return keepOnDesk({ x: 0, y: deskMargin, scale: openingScale(view, page, fit) }, view, page);
+}
+
 /** How to move and scale a picture of the desk taken through the camera `from` so that it lies
  *  where the page does through the camera `to`. */
 export function snapshotMove(from: Camera, to: Camera): Camera {
@@ -76,11 +94,17 @@ export function pointOnPage(camera: Camera, at: Point): Point {
   return { x: (at.x - camera.x) / camera.scale, y: (at.y - camera.y) / camera.scale };
 }
 
-/** Keeps the page in place when the desk changes size. A page fitted to the desk stays fitted, and
- *  a zoomed page keeps its zoom, within the new limits. */
-export function resizeCamera(camera: Camera, from: Size, to: Size, page: PageSize): Camera {
-  const wasFitted = Math.abs(camera.scale - zoomLimits(from, page).smallest) < 1e-9;
-  if (wasFitted) return fittedCamera(to, page);
+/** Keeps the page in place when the desk changes size. A page that lies as it opened, by `fit`,
+ *  opens again on the new desk, and a zoomed page keeps its zoom, within the new limits. */
+export function resizeCamera(
+  camera: Camera,
+  from: Size,
+  to: Size,
+  page: PageSize,
+  fit: Fit = "page",
+): Camera {
+  const asOpened = Math.abs(camera.scale - openingScale(from, page, fit)) < 1e-9;
+  if (asOpened || !(camera.scale > 0)) return openingCamera(to, page, fit);
   const { smallest, largest } = zoomLimits(to, page);
   const scale = Math.min(largest, Math.max(smallest, camera.scale));
   return keepOnDesk({ ...camera, scale }, to, page);

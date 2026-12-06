@@ -8,6 +8,8 @@ import { colours, sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
 import { pageIdOf, sizeOf } from "../page/open-page";
+import { BringListBack } from "../page/page-bar";
+import { PageBesideList } from "../page/page-beside-list";
 import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
@@ -27,13 +29,15 @@ type Moving = { stickerId: string; at: Point; date: string };
 
 /** The household's calendar, open on today's day page, with dated tasks and events as stickers on
  *  their days, at their times on a day page. Tapping an empty day adds something there, dropping a
- *  sticker on another day asks first, and the upcoming events or a tapped sticker's item show above. */
+ *  sticker on another day asks first, and the upcoming events or a tapped sticker's item show above,
+ *  or on a wide screen beside a day's page, which can take the whole width. */
 export function CalendarScreen() {
   const { state, sync } = useHousehold();
   const [view, setView] = useState<CalendarView>(() => ({ span: "day", date: localToday() }));
   const [opened, setOpened] = useState<string | "new" | null>(null);
   const [adding, setAdding] = useState<{ date: string; spot: SpotOnDay } | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
+  const [spread, setSpread] = useState(false);
   const page = calendarPage(view);
   const pageId = pageIdOf(page);
   const size = sizeOf(page, state.pages);
@@ -58,69 +62,88 @@ export function CalendarScreen() {
   };
 
   return (
-    <View style={styles.fill}>
-      <TitleRow title={named.title} subtitle={named.subtitle}>
-        {showsToday(view, today) ? null : (
-          <Button title="Today" small onPress={() => setView({ ...view, date: today })} />
-        )}
-        <Arrows
-          unit={view.span}
-          tight={!wide}
-          onStep={(steps) => setView(stepCalendar(view, steps))}
-        />
-        <SpanSwitch span={view.span} onPick={(span) => setView({ ...view, span })} />
-      </TitleRow>
-      <ConnectGooglePrompt />
-      {openedItem?.kind === ItemKind.TASK ? (
-        <TaskEditor
-          key={openedItem.id}
-          task={openedItem}
-          done={doneTasks(state.items, state.completions.values()).has(openedItem.id)}
-          state={state}
-          sync={sync}
-          onShowOnPage={() => open(null)}
-          onOpenTask={open}
-          onClose={() => open(null)}
-        />
-      ) : adding ? (
-        <AddToDay
-          key={`${adding.date} ${adding.spot.at.x} ${adding.spot.at.y}`}
-          date={adding.date}
-          spot={adding.spot}
-          state={state}
-          sync={sync}
-          onClose={() => setAdding(null)}
-        />
-      ) : (
-        <EventsPanel open={openedItem || opened === "new" ? opened : null} onOpen={open} />
-      )}
-      <View style={styles.fill}>
-        <PageView
-          page={page}
-          ruling={layout?.ruling}
-          onOpenItem={open}
-          onTapPage={tapDay}
-          onDropOnDay={(sticker, at, date) => setMoving({ stickerId: sticker.id, at, date })}
+    <PageBesideList
+      kind="day"
+      beside={view.span === "day"}
+      title={
+        <TitleRow
+          title={named.title}
+          subtitle={named.subtitle}
+          before={
+            wide && spread && view.span === "day" ? (
+              <BringListBack kind="day" onPress={() => setSpread(false)} />
+            ) : undefined
+          }
         >
-          {layout ? (
-            <CalendarLabels
-              layout={layout}
-              today={localToday()}
-              onOpenDay={(date) => setView({ span: "day", date })}
+          {showsToday(view, today) ? null : (
+            <Button title="Today" small onPress={() => setView({ ...view, date: today })} />
+          )}
+          <Arrows
+            unit={view.span}
+            tight={!wide}
+            onStep={(steps) => setView(stepCalendar(view, steps))}
+          />
+          <SpanSwitch span={view.span} onPick={(span) => setView({ ...view, span })} />
+        </TitleRow>
+      }
+      list={
+        <>
+          <ConnectGooglePrompt />
+          {openedItem?.kind === ItemKind.TASK ? (
+            <TaskEditor
+              key={openedItem.id}
+              task={openedItem}
+              done={doneTasks(state.items, state.completions.values()).has(openedItem.id)}
+              state={state}
+              sync={sync}
+              onShowOnPage={() => open(null)}
+              onOpenTask={open}
+              onClose={() => open(null)}
             />
-          ) : null}
-        </PageView>
-        {moving ? (
-          <AskToChangeDate
-            date={moving.date}
-            onAnswer={(yes) => {
-              if (yes) sync.moveToDay(moving.stickerId, moving.at, moving.date);
-              setMoving(null);
-            }}
+          ) : adding ? (
+            <AddToDay
+              key={`${adding.date} ${adding.spot.at.x} ${adding.spot.at.y}`}
+              date={adding.date}
+              spot={adding.spot}
+              state={state}
+              sync={sync}
+              onClose={() => setAdding(null)}
+            />
+          ) : (
+            <EventsPanel open={openedItem || opened === "new" ? opened : null} onOpen={open} />
+          )}
+        </>
+      }
+      page={size}
+      spread={spread}
+      onSpread={setSpread}
+      onTurn={() => setView(stepCalendar(view, 1))}
+    >
+      <PageView
+        page={page}
+        ruling={layout?.ruling}
+        onOpenItem={open}
+        onTapPage={tapDay}
+        onDropOnDay={(sticker, at, date) => setMoving({ stickerId: sticker.id, at, date })}
+      >
+        {layout ? (
+          <CalendarLabels
+            layout={layout}
+            today={localToday()}
+            onOpenDay={(date) => setView({ span: "day", date })}
           />
         ) : null}
-      </View>
-    </View>
+      </PageView>
+      {moving ? (
+        <AskToChangeDate
+          date={moving.date}
+          onAnswer={(yes) => {
+            if (yes) sync.moveToDay(moving.stickerId, moving.at, moving.date);
+            setMoving(null);
+          }}
+        />
+      ) : null}
+    </PageBesideList>
   );
 }
 
@@ -139,7 +162,6 @@ function AskToChangeDate({ date, onAnswer }: { date: string; onAnswer: (yes: boo
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   cover: {
     position: "absolute",
     top: 0,

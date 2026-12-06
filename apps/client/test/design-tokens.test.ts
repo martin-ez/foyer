@@ -61,6 +61,10 @@ describe("boxShadow", () => {
     expect(boxShadow(depth.pressed)).toBe("inset 0px 2px 4px rgba(0, 0, 0, 0.45)");
   });
 
+  it("writes a shadow's spread, as the shade along a page's bound edge has", () => {
+    expect(boxShadow(depth.binding)).toBe("inset 48px 0px 48px -48px rgba(60, 48, 30, 0.16)");
+  });
+
   it("writes none for something printed, which has no shadow", () => {
     expect(boxShadow(depth.printed)).toBe("none");
   });

@@ -158,6 +158,7 @@ const styles = StyleSheet.create({
   fill: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, pointerEvents: "box-none" },
   bar: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: spacing.small,
     paddingHorizontal: spacing.medium,
