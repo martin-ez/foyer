@@ -1,8 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { bundleBuildTimeout } from "./tasks";
 
-/** How the open tab stands with the household, which only all the cards show, as the app tells
- *  checks. */
 function syncOf(page: Page) {
   return page.evaluate(() => window.foyerTest?.sync?.() ?? null);
 }

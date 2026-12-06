@@ -1,6 +1,14 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { memberOfItsOwn } from "./google-calendar";
-import { allCardsHeading, card, cardNames, openCard, showAllCards, titleHandle } from "./moving";
+import {
+  allCardsHeading,
+  card,
+  cardNames,
+  cardsCameIn,
+  openCard,
+  showAllCards,
+  titleHandle,
+} from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { allCardsMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -122,6 +130,42 @@ test("opens a card when it's tapped, bringing it to the front first on a phone",
   await expect(page).toHaveURL(/\/calendar$/);
 });
 
+test("opens a card when two fingers spread on it", async ({ page }, testInfo) => {
+  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  await upToDate(page);
+  await titleHandle(page).tap();
+  await cardsCameIn(page);
+  if (testInfo.project.name === "phone") {
+    await cardNames(page).getByRole("tab", { name: "Calendar" }).tap();
+    await expectCentredAndChosen(page, "Calendar");
+  }
+
+  await spreadTwoFingers(page, await boxOf(card(page, "Calendar")));
+
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/calendar$/);
+});
+
+async function spreadTwoFingers(
+  page: Page,
+  box: { x: number; y: number; width: number; height: number },
+) {
+  const touch = await page.context().newCDPSession(page);
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const fingers = (apart: number) => [
+    { x: middle.x - apart, y: middle.y, id: 1 },
+    { x: middle.x + apart, y: middle.y, id: 2 },
+  ];
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(10) });
+  for (let apart = 20; apart <= 60; apart += 10) {
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: fingers(apart),
+    });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
 test("keeps each view as it was left while another is in front", async ({ page }, testInfo) => {
   const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
   await openCard(page, first);
@@ -180,6 +224,21 @@ test("makes a space from the cards, and its card comes forward", async ({ page }
   await expect(pageTitle(page)).toHaveText(new RegExp(`^${name}, page \\d+$`));
 });
 
+test("cancels a new space without making it", async ({ page }, testInfo) => {
+  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  await upToDate(page);
+  await showAllCards(page);
+  const name = `Space ${Date.now()}`;
+
+  await page.getByRole("button", { name: "New space" }).click();
+  await page.getByLabel("New space's name").fill(name);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(page.getByRole("dialog", { name: "New space" })).toBeHidden();
+  await expect(allCardsHeading(page)).toBeAttached();
+  await expect(card(page, name)).toHaveCount(0);
+});
+
 test("lists archived spaces, to open them read-only and to restore them", async ({
   page,
 }, testInfo) => {
@@ -189,6 +248,7 @@ test("lists archived spaces, to open them read-only and to restore them", async 
   await page.getByRole("menuitem", { name: "Archive" }).click();
   await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "New task", exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Spaces", exact: true })).toBeHidden();
   await saved(page);
 
   await showAllCards(page);
@@ -201,6 +261,13 @@ test("lists archived spaces, to open them read-only and to restore them", async 
   const list = page.getByRole("list", { name: "Archived spaces" });
   await expect(list.getByText(space)).toBeVisible();
   await saveScreenshot(page, testInfo, "all-cards-archived");
+  const hide =
+    testInfo.project.name === "phone"
+      ? archived
+      : page.getByRole("button", { name: "Hide archived", exact: true });
+  await hide.click();
+  await expect(list).toBeHidden();
+  await archived.click();
 
   await page.getByRole("button", { name: `Open ${space}` }).click();
   await expect(allCardsHeading(page)).toBeHidden();

@@ -11,9 +11,8 @@ export type ButtonLook = "ink" | "pencil";
 export type ButtonPicture = "add" | "close";
 
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
- *  and pencil, the default, for every other choice, such as Put it back. A `small` one, such as
- *  Today among a view's arrows, is drawn lower but tapped as any other. A `picture`, such as the
- *  plus of New space, goes before the title. */
+ *  and pencil, the default, for every other choice. A `small` one, such as Today among a view's
+ *  arrows, is drawn lower but tapped as any other. A `picture` goes before the title. */
 export function Button({
   title,
   look = "pencil",

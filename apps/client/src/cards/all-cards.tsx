@@ -32,13 +32,9 @@ const spring = { speed: 16, bounciness: 4 };
 
 type Sheet = "account" | "new-space" | "archived";
 
-/** Every card in the row's order, opened from `from`'s: swiped along with their names under
- *  them on a phone, and overlapping in one row with `from`'s lifted on a wide screen. It says
- *  where `from`'s card lies with `onFromCard`, once laid out, or null when it has none. Opening a
- *  card, by tapping it or spreading two fingers on it, calls `onOpen` with its place and where it
- *  lies, and Close calls `onClose`. Above the row, the member's chip opens their account's menu,
- *  beside how this device stands with the household; New space makes a space, and the archived
- *  spaces are listed to open, read-only, with `onOpenArchived`, or to restore. */
+/** Every card in the row's order, opened from `from`'s: swiped along on a phone, and overlapping
+ *  in one row on a wide screen. Above them are the member's chip, which opens their account's menu,
+ *  the sync status, New space, the archived spaces and Close, which calls `onClose`. */
 export function AllCards({
   from,
   onFromCard,
@@ -47,8 +43,11 @@ export function AllCards({
   onClose,
 }: {
   from: Place;
+  /** Says where `from`'s card lies once laid out, or null when it has none. */
   onFromCard?: (card: Frame | null) => void;
+  /** Opens a card, tapped or spread with two fingers, given where it lies. */
   onOpen: (place: Place, card: Frame | null) => void;
+  /** Opens an archived space, read-only, from the list of them. */
   onOpenArchived: (spaceId: string) => void;
   onClose: () => void;
 }) {
@@ -143,9 +142,10 @@ export function AllCards({
           onFromCard={onFromCard}
           onOpen={open}
           onArchived={() => toggle("archived")}
-        >
-          <View style={[styles.under, { paddingHorizontal: layout.margin }]}>{newSpace}</View>
-        </Carousel>
+          underNames={
+            <View style={[styles.under, { paddingHorizontal: layout.margin }]}>{newSpace}</View>
+          }
+        />
       )}
       {sheet ? (
         <View
@@ -204,7 +204,7 @@ function Carousel({
   onFromCard,
   onOpen,
   onArchived,
-  children,
+  underNames,
 }: {
   places: Place[];
   names: string[];
@@ -216,8 +216,7 @@ function Carousel({
   onFromCard?: (card: Frame | null) => void;
   onOpen: (place: Place, view: HostInstance | null) => void;
   onArchived: () => void;
-  /** What goes under the cards' names. */
-  children?: ReactNode;
+  underNames?: ReactNode;
 }) {
   const width = cards.front.phone;
   const step = (width * (1 + cards.beside.scale)) / 2 + cards.beside.gap;
@@ -366,7 +365,7 @@ function Carousel({
         onChoose={bring}
         onArchived={onArchived}
       />
-      {children}
+      {underNames}
     </View>
   );
 }
@@ -390,7 +389,6 @@ function Names({
   keys: string[];
   chosen: number;
   margin: number;
-  /** Whether the archived spaces are listed, or null when there are none. */
   archived: boolean | null;
   onChoose: (index: number) => void;
   onArchived: () => void;
@@ -541,7 +539,6 @@ function Row({
   );
 }
 
-/** Calls `onSpread` once two fingers on `children` spread apart. */
 function SpreadToOpen({ onSpread, children }: { onSpread: () => void; children: ReactNode }) {
   const started = useRef(0);
   const done = useRef(false);

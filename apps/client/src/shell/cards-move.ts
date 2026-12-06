@@ -20,9 +20,8 @@ export type CardsStage =
   | { at: "entering"; from: Place };
 
 /** Moves between the view in front, at `inFront`, and all the cards: out, as the view shrinks into
- *  its card while the other cards come in around it, and in, as a card grows into its view while
- *  the others fade away. Gives the view's handle, how the view and the cards look at each moment,
- *  and what all the cards report and ask for. */
+ *  its card while the others come in around it, and in, as a card grows into its view. Gives the
+ *  view's handle, how the view and the cards look at each moment, and what the cards ask for. */
 export function useCardsMove(inFront: Place) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [stage, setStage] = useState<CardsStage>({ at: "view" });
@@ -86,7 +85,6 @@ export function useCardsMove(inFront: Place) {
     };
   }, [arrive, backInTheView, move, progress]);
 
-  /** Grows `place`'s card, lying at `from`, into its view, opening it. */
   const open = useCallback(
     (place: Place, from: Frame | null) => {
       const { stage, inFront } = latest.current;
@@ -98,12 +96,10 @@ export function useCardsMove(inFront: Place) {
     },
     [backInTheView, move],
   );
-  /** Opens the archived space `spaceId`, which has no card, from the middle of the screen. */
   const openArchived = useCallback(
     (spaceId: string) => open({ kind: "space", spaceId }, null),
     [open],
   );
-  /** Goes back into the view the cards were opened from. */
   const close = useCallback(() => {
     const { stage } = latest.current;
     if (stage.at === "shown") open(stage.from, card);
@@ -141,7 +137,6 @@ export function useCardsMove(inFront: Place) {
     handle,
     looks,
     setSize,
-    /** Where the card the cards were opened from lies, as all the cards report it. */
     setFromCard: setCard,
     open,
     openArchived,

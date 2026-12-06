@@ -40,8 +40,6 @@ export function InboxKeptOpen({ inboxId }: { inboxId: string | undefined }) {
   return <SpaceScreen spaceId={inboxId} {...asked} />;
 }
 
-/** A space's view, the Inbox's too: its page with its tasks, or its notebook, opening the note
- *  `note` or the page `page` when the address asks for them. */
 function SpaceScreen({ spaceId, note, page }: { spaceId: string; note?: string; page?: number }) {
   const [showing, setShowing] = useState<"page" | "notebook">(note ? "notebook" : "page");
   const [notebookOpened, setNotebookOpened] = useState(showing === "notebook");
@@ -71,8 +69,6 @@ function SpaceScreen({ spaceId, note, page }: { spaceId: string; note?: string; 
   );
 }
 
-/** What the address asks a space's view to open: a note, or a page by its number, each forgotten
- *  from the address once it's opened. */
 function useAskedFor(): { note?: string; page?: number } {
   const { note, page } = useLocalSearchParams<{ note?: string; page?: string }>();
   const number = page === undefined ? undefined : Number(page);

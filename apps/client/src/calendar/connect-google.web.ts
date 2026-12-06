@@ -14,9 +14,7 @@ export async function connectGoogleCalendar(calendars: Calendars): Promise<strin
   });
   try {
     window.sessionStorage.setItem(addressKey, window.location.pathname);
-  } catch {
-    // Without the tab's storage, coming back opens Today.
-  }
+  } catch {}
   window.location.assign(address);
   return new Promise(() => {});
 }
@@ -35,9 +33,7 @@ export function addressBeforeConnecting(): string | null {
 export function forgetAddressBeforeConnecting() {
   try {
     window.sessionStorage.removeItem(addressKey);
-  } catch {
-    // Nothing was kept.
-  }
+  } catch {}
 }
 
 /** Why connecting just returned to the web app without connecting, if it did. Reading it removes

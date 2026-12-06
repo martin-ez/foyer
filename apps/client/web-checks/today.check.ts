@@ -48,9 +48,13 @@ test("lists today's tasks, to open and to tick", async ({ page }, testInfo) => {
   await expect(tasks.getByRole("button", { name: title })).toBeHidden();
 });
 
-test("lists today's events, and opens one", async ({ page }, testInfo) => {
+test("says when today has nothing, then lists today's events, and opens one", async ({
+  page,
+}, testInfo) => {
   await signIn(page, memberOfItsOwn(todayMembers, testInfo));
   await upToDate(page);
+  await expect(page.getByText("No events today", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nothing to do today", { exact: true })).toBeVisible();
   await connectAtFakeGoogle(page, /^Continue as /);
   const title = `Dentist ${Date.now()}`;
   const today = await todayInBrowser(page);

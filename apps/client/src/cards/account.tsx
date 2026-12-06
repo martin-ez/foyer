@@ -20,7 +20,6 @@ const statusLines: Record<SyncStatus, string> = {
   "another-member": "Someone else signed in. Opening Foyer as them…",
 };
 
-/** How this device stands with the household, and how many of its changes aren't saved yet. */
 function describeSync({ status, unsaved }: { status: SyncStatus; unsaved: number }): string {
   return unsaved > 0 ? `${statusLines[status]} · ${unsaved} not saved yet` : statusLines[status];
 }

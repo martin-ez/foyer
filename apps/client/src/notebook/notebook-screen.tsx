@@ -21,10 +21,9 @@ import { doneTasks } from "../tasks/task-lists";
 import { DeleteTask, NoteNesting } from "../tasks/task-nesting";
 import { type NotePage, newNoteTitle, notebookPages } from "./notes";
 
-/** The Notebook: the pages of every note the member sees, or of one space's notes in its notebook,
- *  flipped through page by page, starting with the notebook of `spaceId`. It opens on the newest
- *  note, or on `openNoteId`, reporting it with `onOpened`. Notes are made, renamed, given pages,
- *  nested, moved and deleted here. With `onHide`, a button in its title row calls it. */
+/** The Notebook: every note the member sees, or one space's, flipped through page by page from the
+ *  notebook of `spaceId`, on the newest note or `openNoteId`, reported with `onOpened`. Notes are
+ *  made, renamed, given pages, nested, moved and deleted here; `onHide` adds a button to hide it. */
 export function NotebookScreen({
   spaceId,
   openNoteId,

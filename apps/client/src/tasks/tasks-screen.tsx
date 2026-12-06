@@ -26,10 +26,9 @@ import { useTick } from "./ticking";
 
 type SpacePage = { spaceId: string; number: number };
 
-/** A space's page, the Inbox's too, opening on its newest page or on page `page`, with its tasks
- *  as stickers, and ways to move between its pages, add tasks, open a task or an event above the
- *  page, show the spaces or the task lists, and show the space's notebook with `onShowNotebook`.
- *  An archived space's page can only be looked at, and restored. */
+/** A space's page, the Inbox's too, on its newest page or page `page`, with its tasks as stickers
+ *  and ways to turn pages, add and open tasks and events, and show the spaces, the lists or, with
+ *  `onShowNotebook`, its notebook. An archived space's page is only looked at, and restored. */
 export function TasksScreen({
   spaceId,
   page,
@@ -182,7 +181,6 @@ export function TasksScreen({
   );
 }
 
-/** Opens the space `spaceId`'s view, on its page `number`, or where it was left. */
 function showSpacePage(spaceId: string, number: number | undefined, spaces: readonly Space[]) {
   const href = placeHref(placeOfSpace(spaceId, spaces));
   router.navigate(number === undefined ? href : { pathname: href, params: { page: number } });

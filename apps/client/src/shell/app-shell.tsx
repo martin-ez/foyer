@@ -17,10 +17,9 @@ import { placeAt } from "./places";
 import { ThrowWhenAsked } from "./throw-when-asked";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view of the card in front, with Capture in its corner and
- *  sync's problems above it, and all the cards, which the view's title shrinks it back into and
- *  which grow into the view of the card tapped. Each card's view has its own address, and a view
- *  that isn't in front keeps its state. */
+/** The frame around Foyer's views: the view in front, with Capture in its corner and sync's
+ *  problems above it, and all the cards, which its title shrinks it into and which grow into the
+ *  view of the card tapped. Each view has its own address and keeps its state while hidden. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "today" };

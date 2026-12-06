@@ -48,6 +48,26 @@ test("opens each card's view from its address, and goes back through them", asyn
   await expect(pageTitle(page)).toHaveText(today);
 });
 
+test("says so when a space's address names no space it has", async ({ page }) => {
+  await page.goto("/spaces/no-such-space");
+
+  await expect(pageTitle(page)).toHaveText("Space");
+  await expect(
+    page.getByText("This space isn't here. It may no longer be shared with you."),
+  ).toBeVisible();
+});
+
+test("opens another space from the spaces, at its own address", async ({ page }) => {
+  await openCard(page, "Inbox");
+  await page.getByRole("button", { name: "Spaces", exact: true }).click();
+  await page.getByRole("button", { name: /^Open Personal/ }).click();
+
+  await expect(page).toHaveURL(/\/spaces\/[^/]+$/);
+  await expect(pageTitle(page)).toHaveText(/^Personal.*, page \d+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/inbox$/);
+});
+
 test("keeps the day the Calendar showed while another view is in front", async ({ page }) => {
   await openCard(page, "Calendar");
   await page.getByRole("button", { name: "Next day" }).click();

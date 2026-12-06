@@ -23,10 +23,17 @@ export function cardNames(page: Page): Locator {
   return page.getByRole("tablist", { name: "The cards" });
 }
 
-/** Taps the title of the view in front, and waits until all the cards are shown. */
+/** Taps the title of the view in front, and waits until all the cards have come in around it,
+ *  hiding the view from screen readers. */
 export async function showAllCards(page: Page) {
   await titleHandle(page).click();
+  await cardsCameIn(page);
+}
+
+/** Waits until all the cards have come in, hiding the view in front from screen readers. */
+export async function cardsCameIn(page: Page) {
   await expect(allCardsHeading(page)).toBeAttached();
+  await expect(titleHandle(page)).toHaveCount(0);
 }
 
 /** Goes out to all the cards and opens the card named `name`, choosing it by its name first on a
