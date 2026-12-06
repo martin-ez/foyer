@@ -49,6 +49,9 @@ test(
     await page.getByRole("button", { name: "Save" }).click();
     await saved(page);
 
+    await page.getByRole("button", { name: "Turn into an event" }).click();
+    await page.getByRole("button", { name: "Keep it as a task" }).click();
+    await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeHidden();
     await page.getByRole("button", { name: "Turn into a note" }).click();
     await page.getByRole("button", { name: "Keep it as a task" }).click();
     await expect(page.getByRole("button", { name: "Turn it into a note" })).toBeHidden();

@@ -1,6 +1,6 @@
-// `pnpm web-checks-results [branch]` prints how the web checks did in CI on a branch, the current
-// one unless another is given: each quarter's result, and for those that failed, the failed checks
-// with their errors and the artifact that keeps their traces. Reads GitHub's REST API through `gh`.
+// `pnpm --filter @foyer/client web-checks-results [branch]` prints how the web checks did in CI on
+// a branch, the current one unless given another: each part's result, and for a failed part, its
+// failed checks with their errors and how to download their traces. Reads GitHub through `gh api`.
 import { execFileSync } from "node:child_process";
 
 const repo = repositoryOf(git("remote", "get-url", "origin"));

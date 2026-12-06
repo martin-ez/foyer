@@ -11,6 +11,7 @@
     "check-web-export": "pnpm --filter @foyer/shared generate && sh web-export-checks/export-versions.sh && playwright test --config playwright.export.config.ts",
     "check-ios-simulator": "sh ios-checks/run.sh",
     "check-ios-bundle": "pnpm --filter @foyer/shared generate && dir=\"$(mktemp -d)\" && trap 'rm -rf \"$dir\"' EXIT && expo export --platform ios --output-dir \"$dir\"",
+    "web-checks-results": "node scripts/web-checks-results.mjs",
     "typecheck": "tsc --noEmit",
     "check-design-values": "node scripts/check-design-values.mjs",
     "postinstall": "setup-skia-web public",
