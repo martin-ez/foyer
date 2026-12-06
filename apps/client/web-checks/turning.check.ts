@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import { notePage, openNotebookOf } from "./notes";
@@ -34,164 +35,167 @@ async function anotherDevice(page: Page): Promise<Page> {
   return other;
 }
 
-test("turns an Inbox task into a note, which opens in the Notebook, and another device sees it", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(bundleBuildTimeout + 90_000);
-  await signIn(page, memberOfItsOwn(turningMembers, testInfo));
-  await upToDate(page);
-  await openSpace(page, "Inbox");
-  const title = await addTask(page, `Gift ideas ${Date.now()}`);
-  await stickerOf(page, title).click();
-  await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
-  await page.getByRole("button", { name: "Save" }).click();
-  await saved(page);
+test(
+  "turns an Inbox task into a note, which opens in the Notebook, and another device sees it",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    test.setTimeout(bundleBuildTimeout + 90_000);
+    await signIn(page, memberOfItsOwn(turningMembers, testInfo));
+    await upToDate(page);
+    await openSpace(page, "Inbox");
+    const title = await addTask(page, `Gift ideas ${Date.now()}`);
+    await stickerOf(page, title).click();
+    await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
+    await page.getByRole("button", { name: "Save" }).click();
+    await saved(page);
 
-  await page.getByRole("button", { name: "Turn into an event" }).click();
-  await expect(
-    page.getByText("Events go in spaces with a Google calendar, and none has one yet."),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeDisabled();
-  await page.getByRole("button", { name: "Keep it as a task" }).click();
-  await page.getByRole("button", { name: "Turn into a note" }).click();
-  await page.getByRole("button", { name: "Keep it as a task" }).click();
-  await expect(page.getByRole("button", { name: "Turn it into a note" })).toBeHidden();
+    await page.getByRole("button", { name: "Turn into an event" }).click();
+    await page.getByRole("button", { name: "Keep it as a task" }).click();
+    await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeHidden();
+    await page.getByRole("button", { name: "Turn into a note" }).click();
+    await page.getByRole("button", { name: "Keep it as a task" }).click();
+    await expect(page.getByRole("button", { name: "Turn it into a note" })).toBeHidden();
 
-  await page.getByRole("button", { name: "Turn into a note" }).click();
-  await expect(whatChanges(page)).toContainText("Its date is cleared, since notes have no date.");
-  await expect(whatChanges(page)).toContainText("It comes off the calendar.");
-  await expect(whatChanges(page)).toContainText("It comes off the Inbox's page.");
-  await page.getByRole("button", { name: "Turn it into a note" }).scrollIntoViewIfNeeded();
-  await saveScreenshot(page, testInfo, "turn-into-note");
-  await page.getByRole("button", { name: "Turn it into a note" }).click();
+    await page.getByRole("button", { name: "Turn into a note" }).click();
+    await expect(whatChanges(page)).toContainText("Its date is cleared, since notes have no date.");
+    await expect(whatChanges(page)).toContainText("It comes off the calendar.");
+    await expect(whatChanges(page)).toContainText("It comes off the Inbox's page.");
+    await page.getByRole("button", { name: "Turn it into a note" }).scrollIntoViewIfNeeded();
+    await saveScreenshot(page, testInfo, "turn-into-note");
+    await page.getByRole("button", { name: "Turn it into a note" }).click();
 
-  await expect(notePage(page, title, 1)).toBeVisible();
-  await saved(page);
-  await saveScreenshot(page, testInfo, "turned-into-note");
-  const other = await anotherDevice(page);
-  await openSpace(other, "Inbox");
-  await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
-  await openNotebookOf(other, "Inbox");
-  await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
-});
+    await expect(notePage(page, title, 1)).toBeVisible();
+    await saved(page);
+    await saveScreenshot(page, testInfo, "turned-into-note");
+    const other = await anotherDevice(page);
+    await openSpace(other, "Inbox");
+    await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
+    await openNotebookOf(other, "Inbox");
+    await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
+  },
+);
 
-test("turns tasks into events in a space with a Google calendar, which reach Google and another device", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(bundleBuildTimeout + 180_000);
-  const email = memberOfItsOwn(turningMembers, testInfo);
-  await signIn(page, email);
-  await upToDate(page);
-  await connectAtFakeGoogle(page, /^Continue as /);
-  const stamp = Date.now();
-  const tomorrow = await tomorrowInBrowser(page);
+test(
+  "turns tasks into events in a space with a Google calendar, which reach Google and another device",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    test.setTimeout(bundleBuildTimeout + 180_000);
+    const email = memberOfItsOwn(turningMembers, testInfo);
+    await signIn(page, email);
+    await upToDate(page);
+    await connectAtFakeGoogle(page, /^Continue as /);
+    const stamp = Date.now();
+    const tomorrow = await tomorrowInBrowser(page);
 
-  await openSpace(page, "Personal");
-  const dentist = await addTask(page, `Dentist ${stamp}`);
-  await stickerOf(page, dentist).click();
-  await page.getByLabel("Date", { exact: true }).fill(tomorrow);
-  await page.getByLabel("Time", { exact: true }).fill("19:00");
-  await page.getByRole("button", { name: "Save" }).click();
-  await saved(page);
-  await page.getByRole("button", { name: "Turn into an event" }).click();
-  await expect(page.getByLabel("First day")).toHaveValue(tomorrow);
-  await expect(page.getByLabel("Starts at")).toHaveValue("19:00");
-  await expect(page.getByLabel("Ends at")).toHaveValue("20:00");
-  await expect(whatChanges(page)).toContainText("It's added to the Google calendar of Personal.");
-  await page.getByRole("button", { name: "Turn it into an event" }).scrollIntoViewIfNeeded();
-  await saveScreenshot(page, testInfo, "turn-into-event");
-  await page.getByRole("button", { name: "Turn it into an event" }).click();
-  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(dentist);
-  await expect(page.getByText("In Personal")).toBeVisible();
-  await saved(page);
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(stickerOf(page, dentist)).toBeHidden();
+    await openSpace(page, "Personal");
+    const dentist = await addTask(page, `Dentist ${stamp}`);
+    await stickerOf(page, dentist).click();
+    await page.getByLabel("Date", { exact: true }).fill(tomorrow);
+    await page.getByLabel("Time", { exact: true }).fill("19:00");
+    await page.getByRole("button", { name: "Save" }).click();
+    await saved(page);
+    await page.getByRole("button", { name: "Turn into an event" }).click();
+    await expect(page.getByLabel("First day")).toHaveValue(tomorrow);
+    await expect(page.getByLabel("Starts at")).toHaveValue("19:00");
+    await expect(page.getByLabel("Ends at")).toHaveValue("20:00");
+    await expect(whatChanges(page)).toContainText("It's added to the Google calendar of Personal.");
+    await page.getByRole("button", { name: "Turn it into an event" }).scrollIntoViewIfNeeded();
+    await saveScreenshot(page, testInfo, "turn-into-event");
+    await page.getByRole("button", { name: "Turn it into an event" }).click();
+    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(dentist);
+    await expect(page.getByText("In Personal")).toBeVisible();
+    await saved(page);
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(stickerOf(page, dentist)).toBeHidden();
 
-  const bins = await addTask(page, `Bins ${stamp}`);
-  await stickerOf(page, bins).click();
-  await page.getByLabel("Date", { exact: true }).fill(tomorrow);
-  await page.getByRole("radio", { name: "Weekly" }).click();
-  await page.getByRole("button", { name: "Save" }).click();
-  await saved(page);
-  await page.getByRole("button", { name: "Turn into an event" }).click();
-  await expect(page.getByRole("checkbox", { name: "All day" })).toBeChecked();
-  await expect(whatChanges(page)).toContainText("It stops repeating, and becomes one event.");
-  await page.getByRole("button", { name: "Turn it into an event" }).click();
-  await expect(page.getByText("In Personal")).toBeVisible();
-  await saved(page);
-  await page.getByRole("button", { name: "Close" }).click();
+    const bins = await addTask(page, `Bins ${stamp}`);
+    await stickerOf(page, bins).click();
+    await page.getByLabel("Date", { exact: true }).fill(tomorrow);
+    await page.getByRole("radio", { name: "Weekly" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await saved(page);
+    await page.getByRole("button", { name: "Turn into an event" }).click();
+    await expect(page.getByRole("checkbox", { name: "All day" })).toBeChecked();
+    await expect(whatChanges(page)).toContainText("It stops repeating, and becomes one event.");
+    await page.getByRole("button", { name: "Turn it into an event" }).click();
+    await expect(page.getByText("In Personal")).toBeVisible();
+    await saved(page);
+    await page.getByRole("button", { name: "Close" }).click();
 
-  const trip = await addTask(page, `Trip ${stamp}`);
-  const packing = `Packing ${stamp}`;
-  const socks = `Socks ${stamp}`;
-  await stickerOf(page, trip).click();
-  await page.getByLabel("New task under it").fill(packing);
-  await page.getByRole("button", { name: "Add under it" }).click();
-  await stickerOf(page, packing).click();
-  await page.getByLabel("New task under it").fill(socks);
-  await page.getByRole("button", { name: "Add under it" }).click();
-  await expect(stickerOf(page, socks)).toBeVisible();
-  await page.getByRole("button", { name: "Turn into an event" }).click();
-  await page.getByLabel("First day").fill("someday");
-  await expect(page.getByText("Days are dates, as in 2026-11-17.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeDisabled();
-  await page.getByLabel("First day").fill(tomorrow);
-  await page.getByLabel("Last day").fill(tomorrow);
-  await page.getByRole("checkbox", { name: "Move them to the top of Personal" }).click();
-  await expect(whatChanges(page)).toContainText("the item under it moves to the top of Personal.");
-  await page.getByRole("checkbox", { name: `Move them up to “${trip}”` }).click();
-  await expect(whatChanges(page)).toContainText(`the item under it moves up to “${trip}”.`);
-  await page.getByRole("button", { name: "Turn it into an event" }).click();
-  await expect(page.getByText(`Under “${trip}”`)).toBeVisible();
-  await expect(page.getByRole("button", { name: `Event: ${packing}` })).toBeVisible();
-  await expect(stickerOf(page, socks)).toBeVisible();
-  await saved(page);
-  await page.getByRole("button", { name: "Close" }).click();
+    const trip = await addTask(page, `Trip ${stamp}`);
+    const packing = `Packing ${stamp}`;
+    const socks = `Socks ${stamp}`;
+    await stickerOf(page, trip).click();
+    await page.getByLabel("New task under it").fill(packing);
+    await page.getByRole("button", { name: "Add under it" }).click();
+    await stickerOf(page, packing).click();
+    await page.getByLabel("New task under it").fill(socks);
+    await page.getByRole("button", { name: "Add under it" }).click();
+    await expect(stickerOf(page, socks)).toBeVisible();
+    await page.getByRole("button", { name: "Turn into an event" }).click();
+    await page.getByLabel("First day").fill("someday");
+    await expect(page.getByText("Days are dates, as in 2026-11-17.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeDisabled();
+    await page.getByLabel("First day").fill(tomorrow);
+    await page.getByLabel("Last day").fill(tomorrow);
+    await page.getByRole("checkbox", { name: "Move them to the top of Personal" }).click();
+    await expect(whatChanges(page)).toContainText(
+      "the item under it moves to the top of Personal.",
+    );
+    await page.getByRole("checkbox", { name: `Move them up to “${trip}”` }).click();
+    await expect(whatChanges(page)).toContainText(`the item under it moves up to “${trip}”.`);
+    await page.getByRole("button", { name: "Turn it into an event" }).click();
+    await expect(page.getByText(`Under “${trip}”`)).toBeVisible();
+    await expect(page.getByRole("button", { name: `Event: ${packing}` })).toBeVisible();
+    await expect(stickerOf(page, socks)).toBeVisible();
+    await saved(page);
+    await page.getByRole("button", { name: "Close" }).click();
 
-  await openSpace(page, "Inbox");
-  const party = await addTask(page, `Party ${stamp}`);
-  const cake = `Cake ${stamp}`;
-  await stickerOf(page, party).click();
-  await page.getByLabel("New task under it").fill(cake);
-  await page.getByRole("button", { name: "Add under it" }).click();
-  await expect(stickerOf(page, cake)).toBeVisible();
-  await page.getByRole("button", { name: "Turn into an event" }).click();
-  await expect(page.getByText(/the Inbox has none/)).toBeVisible();
-  await page.getByRole("checkbox", { name: "In Personal" }).click();
-  await expect(whatChanges(page)).toContainText("It moves to Personal.");
-  await expect(whatChanges(page)).toContainText(
-    "Events hold no items, so the item under it moves to the top of the Inbox.",
-  );
-  await page.getByRole("button", { name: "Turn it into an event" }).scrollIntoViewIfNeeded();
-  await saveScreenshot(page, testInfo, "turn-inbox-task-into-event");
-  await page.getByRole("button", { name: "Turn it into an event" }).click();
-  await expect(page.getByText("In Personal")).toBeVisible();
-  await saved(page);
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(stickerOf(page, cake)).toBeVisible();
-  await expect(stickerOf(page, party)).toBeHidden();
+    await openSpace(page, "Inbox");
+    const party = await addTask(page, `Party ${stamp}`);
+    const cake = `Cake ${stamp}`;
+    await stickerOf(page, party).click();
+    await page.getByLabel("New task under it").fill(cake);
+    await page.getByRole("button", { name: "Add under it" }).click();
+    await expect(stickerOf(page, cake)).toBeVisible();
+    await page.getByRole("button", { name: "Turn into an event" }).click();
+    await expect(page.getByText(/the Inbox has none/)).toBeVisible();
+    await page.getByRole("checkbox", { name: "In Personal" }).click();
+    await expect(whatChanges(page)).toContainText("It moves to Personal.");
+    await expect(whatChanges(page)).toContainText(
+      "Events hold no items, so the item under it moves to the top of the Inbox.",
+    );
+    await page.getByRole("button", { name: "Turn it into an event" }).scrollIntoViewIfNeeded();
+    await saveScreenshot(page, testInfo, "turn-inbox-task-into-event");
+    await page.getByRole("button", { name: "Turn it into an event" }).click();
+    await expect(page.getByText("In Personal")).toBeVisible();
+    await saved(page);
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(stickerOf(page, cake)).toBeVisible();
+    await expect(stickerOf(page, party)).toBeHidden();
 
-  await openCard(page, "Calendar");
-  for (const title of [dentist, bins, party]) await expect(upcoming(page, title)).toBeVisible();
-  await saveScreenshot(page, testInfo, "turned-into-events");
+    await openCard(page, "Calendar");
+    for (const title of [dentist, bins, party]) await expect(upcoming(page, title)).toBeVisible();
+    await saveScreenshot(page, testInfo, "turned-into-events");
 
-  const google = await page.context().newPage();
-  const calendar = google.getByRole("region", { name: `Foyer · Personal (dev:${email})` });
-  await expect(async () => {
-    await google.goto("/auth/dev/google/calendar");
+    const google = await page.context().newPage();
+    const calendar = google.getByRole("region", { name: `Foyer · Personal (dev:${email})` });
+    await expect(async () => {
+      await google.goto("/auth/dev/google/calendar");
+      for (const title of [dentist, bins, party]) {
+        await expect(calendar).toContainText(title, { timeout: 1000 });
+      }
+    }).toPass({ timeout: 30_000 });
+    await expect(calendar).not.toContainText("repeating");
+    await google.close();
+
+    const other = await anotherDevice(page);
+    await openCard(other, "Calendar");
     for (const title of [dentist, bins, party]) {
-      await expect(calendar).toContainText(title, { timeout: 1000 });
+      await expectOnAnotherDevice(upcoming(other, title)).toBeVisible();
     }
-  }).toPass({ timeout: 30_000 });
-  await expect(calendar).not.toContainText("repeating");
-  await google.close();
-
-  const other = await anotherDevice(page);
-  await openCard(other, "Calendar");
-  for (const title of [dentist, bins, party]) {
-    await expectOnAnotherDevice(upcoming(other, title)).toBeVisible();
-  }
-  await openSpace(other, "Inbox");
-  await expectOnAnotherDevice(stickerOf(other, cake)).toBeVisible();
-  await expect(stickerOf(other, party)).toBeHidden();
-});
+    await openSpace(other, "Inbox");
+    await expectOnAnotherDevice(stickerOf(other, cake)).toBeVisible();
+    await expect(stickerOf(other, party)).toBeHidden();
+  },
+);

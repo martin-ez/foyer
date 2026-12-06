@@ -1,10 +1,12 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import {
   dayLabel,
   dayPage,
   describeWeekday,
   isInColumn,
+  openDayInWeek,
   openWeek,
   show,
   tapInDay,
@@ -85,12 +87,12 @@ test("adds a task to a day where it was tapped, which shows on its month, week a
   await openWeek(other, weeks);
   await expect(stickerOf(other, title)).toBeVisible();
   expect(await isInColumn(other, stickerOf(other, title), wednesday)).toBe(true);
-  await show(other, "Month");
-  await expect(stickerOf(other, title)).toBeVisible();
-  await saveScreenshot(other, testInfo, "added-to-day-month");
   await dayLabel(other, wednesday).click();
   await expect(dayPage(other, wednesday)).toBeVisible();
   await expect(stickerOf(other, title)).toBeVisible();
+  await show(other, "Month");
+  await expect(stickerOf(other, title)).toBeVisible();
+  await saveScreenshot(other, testInfo, "added-to-day-month");
 
   await deleteTask(page, title);
   await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
@@ -186,7 +188,7 @@ test("ticks a task on the calendar, which shows as done on its other pages and d
   await expect(done(page)).toBeChecked();
   const other = await page.context().newPage();
   await openCalendar(other);
-  await openWeek(other, weeks);
+  await openDayInWeek(other, weeks, 2);
   await show(other, "Month");
   await expectOnAnotherDevice(done(other)).toBeChecked();
   await done(other).click();
@@ -213,27 +215,28 @@ test("gives an open task without a date the day tapped", async ({ page }, testIn
   await deleteTask(page, title);
 });
 
-test("shows another member a task they can't see as a hidden sticker on its day", async ({
-  page,
-  browser,
-}, testInfo) => {
-  const weeks = weeksAhead(testInfo);
-  const theirs = await (await browser.newContext({ ...testInfo.project.use })).newPage();
-  await openCalendar(theirs, housemate);
-  await openWeek(theirs, weeks);
-  const wednesday = await describeWeekday(theirs, weeks, 2);
-  const hidden = theirs.getByRole("button", { name: "Task, hidden" });
-  const before = await hidden.count();
+test(
+  "shows another member a task they can't see as a hidden sticker on its day",
+  { tag: oneViewport },
+  async ({ page, browser }, testInfo) => {
+    const weeks = weeksAhead(testInfo);
+    const theirs = await (await browser.newContext({ ...testInfo.project.use })).newPage();
+    await openCalendar(theirs, housemate);
+    await openWeek(theirs, weeks);
+    const wednesday = await describeWeekday(theirs, weeks, 2);
+    const hidden = theirs.getByRole("button", { name: "Task, hidden" });
+    const before = await hidden.count();
 
-  const space = await openCalendarWithSpaceOfItsOwn(page);
-  await openWeek(page, weeks);
-  const title = await addTaskToDay(page, wednesday, 10, space);
+    const space = await openCalendarWithSpaceOfItsOwn(page);
+    await openWeek(page, weeks);
+    const title = await addTaskToDay(page, wednesday, 10, space);
 
-  await expectOnAnotherDevice(hidden).toHaveCount(before + 1);
-  await expect(theirs.getByRole("button", { name: `Task: ${title}` })).toHaveCount(0);
-  expect(await isInColumn(theirs, hidden.last(), wednesday)).toBe(true);
-  await saveScreenshot(theirs, testInfo, "hidden-on-day");
+    await expectOnAnotherDevice(hidden).toHaveCount(before + 1);
+    await expect(theirs.getByRole("button", { name: `Task: ${title}` })).toHaveCount(0);
+    expect(await isInColumn(theirs, hidden.last(), wednesday)).toBe(true);
+    await saveScreenshot(theirs, testInfo, "hidden-on-day");
 
-  await deleteTask(page, title);
-  await expectOnAnotherDevice(hidden).toHaveCount(before);
-});
+    await deleteTask(page, title);
+    await expectOnAnotherDevice(hidden).toHaveCount(before);
+  },
+);

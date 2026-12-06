@@ -11,6 +11,7 @@ import {
   eventDraftOfTask,
   type Household,
   itemsDirectlyUnder,
+  whyNotAnEvent,
 } from "../src/tasks/turning";
 
 const inbox = create(SpaceSchema, { id: "inbox", kind: SpaceKind.INBOX });
@@ -179,5 +180,25 @@ describe("itemsDirectlyUnder", () => {
     const under = itemsDirectlyUnder(party, household([party, food, cake, drinks]));
 
     expect(under.map(({ id }) => id)).toEqual([food.id, drinks.id]);
+  });
+});
+
+describe("whyNotAnEvent", () => {
+  const allDay = { allDay: true, startsOn: "2026-11-17", endsOn: "2026-11-17" } as const;
+
+  it("refuses while no space has a Google calendar, whatever the time", () => {
+    const refusal = "Events go in spaces with a Google calendar, and none has one yet.";
+    expect(whyNotAnEvent([], allDay)).toBe(refusal);
+    expect(whyNotAnEvent([], { problem: "Times are as in 19:00." })).toBe(refusal);
+  });
+
+  it("gives the time's problem once a space has a calendar", () => {
+    expect(whyNotAnEvent([personal], { problem: "Times are as in 19:00." })).toBe(
+      "Times are as in 19:00.",
+    );
+  });
+
+  it("lets a task with a valid time become an event in a space with a calendar", () => {
+    expect(whyNotAnEvent([personal], allDay)).toBeNull();
   });
 });

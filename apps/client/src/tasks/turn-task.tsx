@@ -17,6 +17,7 @@ import {
   eventDraftOfTask,
   type ItemsUnderTurned,
   itemsDirectlyUnder,
+  whyNotAnEvent,
 } from "./turning";
 
 /** Ways to turn a task into a note or an event, each saying what will change before it's done. A
@@ -99,12 +100,7 @@ function TurnIntoEvent({
   const time = timeFromDraft(draft);
   const parent = task.parentId ? state.items.get(task.parentId) : undefined;
   const holds = itemsDirectlyUnder(task, state).length > 0;
-  const problem =
-    withCalendar.length === 0
-      ? "Events go in spaces with a Google calendar, and none has one yet."
-      : "problem" in time
-        ? time.problem
-        : null;
+  const problem = whyNotAnEvent(withCalendar, time);
   const turn = () => {
     if (problem || "problem" in time) return;
     sync.turnIntoEvent(task.id, { time, spaceId, under: parent ? under : "to-top" });

@@ -1,5 +1,6 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { cardsCameIn, openCard, openCardAmongTheCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { notSavedYet, offline, upToDate } from "./sync-status";
@@ -54,41 +55,45 @@ async function connectionToTheHousehold(page: Page) {
   };
 }
 
-test("keeps the way to the cards and sends unsaved changes when the open view fails", async ({
-  page,
-}, testInfo) => {
-  const errors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  const connection = await connectionToTheHousehold(page);
-  const space = await openSpaceOfItsOwn(page);
-  await connection.goOffline();
-  const title = `Added just before the view failed ${Date.now()}`;
-  await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
-  await page.getByRole("button", { name: "Add task" }).click();
-  await notSavedYet(page);
+test(
+  "keeps the way to the cards and sends unsaved changes when the open view fails",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    const connection = await connectionToTheHousehold(page);
+    const space = await openSpaceOfItsOwn(page);
+    await connection.goOffline();
+    const title = `Added just before the view failed ${Date.now()}`;
+    await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
+    await page.getByRole("button", { name: "Add task" }).click();
+    await notSavedYet(page);
 
-  await throwInOpenView(page);
+    await throwInOpenView(page);
 
-  await expect(page.getByRole("button", { name: "All the cards" })).toBeVisible();
-  await notSavedYet(page);
-  expect(errors.join("\n")).toContain(thrownOnPurpose);
-  await saveScreenshot(page, testInfo, "view-failed");
+    await expect(page.getByRole("button", { name: "All the cards" })).toBeVisible();
+    await notSavedYet(page);
+    expect(errors.join("\n")).toContain(thrownOnPurpose);
+    await saveScreenshot(page, testInfo, "view-failed");
 
-  await page.getByRole("button", { name: "Reload" }).click();
-  await expect(page.getByText("Foyer reloads once your changes are saved.")).toBeVisible();
+    await page.getByRole("button", { name: "Reload" }).click();
+    await expect(page.getByText("Foyer reloads once your changes are saved.")).toBeVisible();
 
-  const reloaded = page.waitForEvent("load", { timeout: 40_000 });
-  connection.comeBack();
-  await reloaded;
-  await upToDate(page);
-  await expect(pageTitle(page)).toHaveText(new RegExp(`^${space}, page \\d+$`));
-  const other = await sameMemberOnAnotherDevice(page, space);
-  await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
-});
+    const reloaded = page.waitForEvent("load", { timeout: 40_000 });
+    connection.comeBack();
+    await reloaded;
+    await upToDate(page);
+    await expect(pageTitle(page)).toHaveText(new RegExp(`^${space}, page \\d+$`));
+    const other = await sameMemberOnAnotherDevice(page, space);
+    await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
+  },
+);
 
-test("opens a view again after it failed, when another card is opened", async ({ page }) => {
+test("opens a view again after it failed, when another card is opened", {
+  tag: oneViewport,
+}, async ({ page }) => {
   await openApp(page);
   await openCard(page, "Calendar");
 
@@ -107,7 +112,9 @@ test("opens a view again after it failed, when another card is opened", async ({
   await expect(page.getByRole("button", { name: "Next day" })).toBeVisible();
 });
 
-test("reloads at once when the open view fails with nothing unsaved", async ({ page }) => {
+test("reloads at once when the open view fails with nothing unsaved", { tag: oneViewport }, async ({
+  page,
+}) => {
   await openApp(page);
   await openCard(page, "Inbox");
   await throwInOpenView(page);

@@ -1,4 +1,4 @@
-import { addDays, minutesOf, timeOfDay } from "@foyer/shared";
+import { addDays, type EventTime, minutesOf, timeOfDay } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { EventTimeDraft } from "../calendar/events";
@@ -86,6 +86,18 @@ export function changesIntoEvent(
   changes.push(`It's added to the Google calendar of ${nameOf(into.spaceId, spaces)}.`);
   if (ticked(task, household)) changes.push("Its ticks are kept, but not shown.");
   return changes;
+}
+
+/** What stops a task becoming an event at `time`, with `withCalendar` the spaces that can hold
+ *  events, or null when nothing does. */
+export function whyNotAnEvent(
+  withCalendar: readonly Space[],
+  time: EventTime | { problem: string },
+): string | null {
+  if (withCalendar.length === 0) {
+    return "Events go in spaces with a Google calendar, and none has one yet.";
+  }
+  return "problem" in time ? time.problem : null;
 }
 
 /** The items directly under an item. */

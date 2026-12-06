@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import { newNote, notePage, openNotebookOf, openSpaceOfItsOwnAsNotebookMember } from "./notes";
@@ -97,63 +98,68 @@ test("sticks a task and a note on a note's page and on a task's body page, which
   await expect(notePage(page, recipes, 1)).toBeVisible();
 });
 
-test("shows a reference to a note only its owner sees hidden to someone else on a shared task's body page", async ({
-  page,
-  browser,
-}, testInfo) => {
-  await signIn(page, memberOfItsOwn(notebookMembers, testInfo));
-  await upToDate(page);
-  const shared = `Shared ${randomUUID().slice(0, 8)}`;
-  await createSpace(page, shared, "shared");
-  const own = await createSpaceOfItsOwn(page);
-  await openNotebookOf(page, own);
-  const note = `Surprise party plans ${Date.now()}`;
-  await newNote(page, note);
-  await openSpace(page, shared);
-  const task = await addTask(page, `Book the hall ${Date.now()}`);
+test(
+  "shows a reference to a note only its owner sees hidden to someone else on a shared task's body page",
+  { tag: oneViewport },
+  async ({ page, browser }, testInfo) => {
+    await signIn(page, memberOfItsOwn(notebookMembers, testInfo));
+    await upToDate(page);
+    const shared = `Shared ${randomUUID().slice(0, 8)}`;
+    await createSpace(page, shared, "shared");
+    const own = await createSpaceOfItsOwn(page);
+    await openNotebookOf(page, own);
+    const note = `Surprise party plans ${Date.now()}`;
+    await newNote(page, note);
+    await openSpace(page, shared);
+    const task = await addTask(page, `Book the hall ${Date.now()}`);
 
-  await stickerOf(page, task).click();
-  await stickHere(page, "note", note, ` in ${own}`);
-  await expect(noteStickerOf(page, note)).toBeVisible();
-  await saved(page);
+    await stickerOf(page, task).click();
+    await stickHere(page, "note", note, ` in ${own}`);
+    await expect(noteStickerOf(page, note)).toBeVisible();
+    await saved(page);
 
-  const theirs = await (await browser.newContext({ ...testInfo.project.use })).newPage();
-  await signIn(theirs, housemate);
-  await upToDate(theirs);
-  await openSpace(theirs, shared);
-  await stickerOf(theirs, task).click();
-  await expect(pageTitle(theirs)).toHaveText(task);
-  await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
-  await expect(noteStickerOf(theirs, note)).toBeHidden();
-  await theirs.getByRole("button", { name: "Stick something here" }).click();
-  await expect(theirs.getByText("Nothing is stuck on this page.")).toBeVisible();
-  await theirs.getByLabel("Find something to stick here").fill(note);
-  await expect(theirs.getByText(`Nothing else to stick matches “${note}”.`)).toBeVisible();
-  await theirs.getByRole("button", { name: "Done sticking" }).click();
-  await saveScreenshot(theirs, testInfo, "references-hidden");
-});
+    const theirs = await (await browser.newContext({ ...testInfo.project.use })).newPage();
+    await signIn(theirs, housemate);
+    await upToDate(theirs);
+    await openSpace(theirs, shared);
+    await stickerOf(theirs, task).click();
+    await expect(pageTitle(theirs)).toHaveText(task);
+    await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
+    await expect(noteStickerOf(theirs, note)).toBeHidden();
+    await theirs.getByRole("button", { name: "Stick something here" }).click();
+    await expect(theirs.getByText("Nothing is stuck on this page.")).toBeVisible();
+    await theirs.getByLabel("Find something to stick here").fill(note);
+    await expect(theirs.getByText(`Nothing else to stick matches “${note}”.`)).toBeVisible();
+    await theirs.getByRole("button", { name: "Done sticking" }).click();
+    await saveScreenshot(theirs, testInfo, "references-hidden");
+  },
+);
 
-test("keeps a reference to a task in an archived space on the page, and doesn't take it off", async ({
-  page,
-}, testInfo) => {
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
-  const elsewhere = await createSpaceOfItsOwn(page);
-  await openSpace(page, elsewhere);
-  const task = await addTask(page, `Fix the fence ${Date.now()}`);
-  await openNotebookOf(page, space);
-  const note = `Garden ${Date.now()}`;
-  await newNote(page, note);
-  await stickHere(page, "task", task, ` in ${elsewhere}`);
-  await saved(page);
+test(
+  "keeps a reference to a task in an archived space on the page, and doesn't take it off",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+    const elsewhere = await createSpaceOfItsOwn(page);
+    await openSpace(page, elsewhere);
+    const task = await addTask(page, `Fix the fence ${Date.now()}`);
+    await openNotebookOf(page, space);
+    const note = `Garden ${Date.now()}`;
+    await newNote(page, note);
+    await stickHere(page, "task", task, ` in ${elsewhere}`);
+    await saved(page);
 
-  await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
-  await page.getByRole("button", { name: `Archive ${elsewhere}` }).click();
-  await saved(page);
-  await openNotebookOf(page, space);
+    await openCard(page, "Inbox");
+    await page.getByRole("button", { name: "Spaces", exact: true }).click();
+    await page.getByRole("button", { name: `Archive ${elsewhere}` }).click();
+    await saved(page);
+    await openNotebookOf(page, space);
 
-  await expect(notePage(page, note, 1)).toBeVisible();
-  await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
-  await page.getByRole("button", { name: "Stick something here" }).click();
-  await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeDisabled();
-});
+    await expect(notePage(page, note, 1)).toBeVisible();
+    await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
+    await page.getByRole("button", { name: "Stick something here" }).click();
+    await expect(
+      stuckHere(page).getByRole("button", { name: `Take off “${task}”` }),
+    ).toBeDisabled();
+  },
+);

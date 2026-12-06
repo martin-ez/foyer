@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -35,73 +36,77 @@ async function openNewTask(page: Page, date: string): Promise<string> {
   return title;
 }
 
-test("repeats a task weekly, moves it to its next date when ticked, and unticks it", async ({
-  page,
-}, testInfo) => {
-  const today = await todayInBrowser(page);
-  const nextWeek = addDays(today, 7);
-  const title = await openNewTask(page, today);
+test(
+  "repeats a task weekly, moves it to its next date when ticked, and unticks it",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const today = await todayInBrowser(page);
+    const nextWeek = addDays(today, 7);
+    const title = await openNewTask(page, today);
 
-  await page.getByRole("radio", { name: "Weekly" }).click();
-  await expect(page.getByText(`Every week on ${weekdayOf(today)}`)).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: weekdayOf(today) })).toBeChecked();
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
-  await saved(page);
+    await page.getByRole("radio", { name: "Weekly" }).click();
+    await expect(page.getByText(`Every week on ${weekdayOf(today)}`)).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: weekdayOf(today) })).toBeChecked();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await saved(page);
 
-  const done = page.getByRole("checkbox", { name: "Done", exact: true });
-  await done.click();
+    const done = page.getByRole("checkbox", { name: "Done", exact: true });
+    await done.click();
 
-  await expect(page.getByLabel("Date")).toHaveValue(nextWeek);
-  await expect(done).not.toBeChecked();
-  const doneBefore = page.getByRole("list", { name: "Done before" });
-  await expect(doneBefore.getByText(`${today}, ticked by`)).toBeVisible();
-  await saved(page);
-  await saveScreenshot(page, testInfo, "repeating-task-ticked");
+    await expect(page.getByLabel("Date")).toHaveValue(nextWeek);
+    await expect(done).not.toBeChecked();
+    const doneBefore = page.getByRole("list", { name: "Done before" });
+    await expect(doneBefore.getByText(`${today}, ticked by`)).toBeVisible();
+    await saved(page);
+    await saveScreenshot(page, testInfo, "repeating-task-ticked");
 
-  const other = await sameMemberOnAnotherDevice(page, space);
-  await other.getByRole("button", { name: "List", exact: true }).click();
-  const otherList = other.getByRole("list", { name: space });
-  await expect(
-    otherList.getByRole("button", { name: `${title} · ${nextWeek}, repeats` }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(stickerOf(page, `${title}, repeats, next on ${nextWeek}`)).toBeVisible();
-  await saveScreenshot(page, testInfo, "repeating-sticker");
-  await stickerOf(page, title).click();
+    const other = await sameMemberOnAnotherDevice(page, space);
+    await other.getByRole("button", { name: "List", exact: true }).click();
+    const otherList = other.getByRole("list", { name: space });
+    await expect(
+      otherList.getByRole("button", { name: `${title} · ${nextWeek}, repeats` }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(stickerOf(page, `${title}, repeats, next on ${nextWeek}`)).toBeVisible();
+    await saveScreenshot(page, testInfo, "repeating-sticker");
+    await stickerOf(page, title).click();
 
-  await doneBefore.getByRole("button", { name: `Untick ${today}` }).click();
+    await doneBefore.getByRole("button", { name: `Untick ${today}` }).click();
 
-  await expect(page.getByLabel("Date")).toHaveValue(today);
-  await expect(doneBefore).toBeHidden();
-  await expectOnAnotherDevice(
-    otherList.getByRole("button", { name: `${title} · ${today}, repeats` }),
-  ).toBeVisible();
-});
+    await expect(page.getByLabel("Date")).toHaveValue(today);
+    await expect(doneBefore).toBeHidden();
+    await expectOnAnotherDevice(
+      otherList.getByRole("button", { name: `${title} · ${today}, repeats` }),
+    ).toBeVisible();
+  },
+);
 
-test("repeats a task from when it's done, skipping the days it was overdue", async ({
-  page,
-}, testInfo) => {
-  const today = await todayInBrowser(page);
-  await openNewTask(page, addDays(today, -10));
+test(
+  "repeats a task from when it's done, skipping the days it was overdue",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const today = await todayInBrowser(page);
+    await openNewTask(page, addDays(today, -10));
 
-  await page.getByRole("radio", { name: "Daily" }).click();
-  await page.getByLabel("Repeat every how many days").fill("3");
-  await page.getByRole("radio", { name: "After it's done" }).click();
-  await expect(page.getByText("Every 3 days after it's done")).toBeVisible();
-  await saveScreenshot(page, testInfo, "repeat-picker");
-  await page.getByRole("button", { name: "Save" }).click();
-  await saved(page);
+    await page.getByRole("radio", { name: "Daily" }).click();
+    await page.getByLabel("Repeat every how many days").fill("3");
+    await page.getByRole("radio", { name: "After it's done" }).click();
+    await expect(page.getByText("Every 3 days after it's done")).toBeVisible();
+    await saveScreenshot(page, testInfo, "repeat-picker");
+    await page.getByRole("button", { name: "Save" }).click();
+    await saved(page);
 
-  await page.getByRole("checkbox", { name: "Done", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Done", exact: true }).click();
 
-  await expect(page.getByLabel("Date")).toHaveValue(addDays(today, 3));
-  await saved(page);
-});
+    await expect(page.getByLabel("Date")).toHaveValue(addDays(today, 3));
+    await saved(page);
+  },
+);
 
-test("chooses the days a task repeats on, moving its date to the first of them", async ({
-  page,
-}) => {
+test("chooses the days a task repeats on, moving its date to the first of them", {
+  tag: oneViewport,
+}, async ({ page }) => {
   const today = await todayInBrowser(page);
   const tomorrow = addDays(today, 1);
   const title = await openNewTask(page, today);
@@ -142,7 +147,7 @@ test("chooses the days a task repeats on, moving its date to the first of them",
   await expect(list.getByRole("button", { name: `${title} · ${tomorrow}, repeats` })).toBeVisible();
 });
 
-test("stops a task repeating, keeping its date", async ({ page }) => {
+test("stops a task repeating, keeping its date", { tag: oneViewport }, async ({ page }) => {
   const today = await todayInBrowser(page);
   const title = await openNewTask(page, today);
   await page.getByRole("radio", { name: "Monthly" }).click();
