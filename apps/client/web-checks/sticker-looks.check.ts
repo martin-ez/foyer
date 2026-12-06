@@ -39,9 +39,17 @@ async function zoomInOn(page: Page, sticker: Locator) {
   const box = await boxOf(sticker);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.keyboard.down("Control");
-  for (let step = 0; step < 4; step++) await page.mouse.wheel(0, -100);
+  for (let step = 0; step < 10; step++) await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
-  await expect.poll(async () => (await boxOf(sticker)).width).toBeGreaterThan(box.width * 1.5);
+  let last = 0;
+  await expect
+    .poll(async () => {
+      const { width } = await boxOf(sticker);
+      const still = width === last;
+      last = width;
+      return still && width > box.width * 2.5;
+    })
+    .toBe(true);
 }
 
 test("draws a task's sticker with its tick, its title and its date under it, ticks it, and lifts it while it's dragged", async ({
