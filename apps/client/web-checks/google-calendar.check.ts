@@ -13,10 +13,12 @@ import {
   toHour,
 } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
+import { allCardsHeading, closeAllCards, openCard, showAllCards } from "./moving";
 import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { googleCalendarMembers, signIn } from "./sign-in";
-import { bundleBuildTimeout, drag } from "./tasks";
+import { upToDate } from "./sync-status";
+import { bundleBuildTimeout, createSpace, drag } from "./tasks";
 
 const connectPrompt = "Connect Google Calendar to keep a Google calendar for each of your spaces.";
 
@@ -25,17 +27,19 @@ function memberOfItsOwnFor(testInfo: TestInfo): string {
 }
 
 async function openAccount(page: Page) {
-  const show = page.getByRole("button", { name: "Account", exact: true });
-  if (await show.isVisible()) await show.click();
+  if ((await allCardsHeading(page).count()) === 0) await showAllCards(page);
+  const account = page.getByRole("button", { name: "Account", exact: true });
+  if ((await account.getAttribute("aria-expanded")) !== "true") await account.click();
+  await expect(page.getByRole("dialog", { name: "Account" })).toBeVisible();
 }
 
 async function hideAccount(page: Page) {
-  await page.getByRole("button", { name: "Hide account" }).click();
+  await closeAllCards(page);
 }
 
 async function signInDisconnected(page: Page, email: string) {
   await signIn(page, email);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
   await openAccount(page);
   const disconnect = page.getByRole("button", { name: "Disconnect Google Calendar" });
   if (await disconnect.isVisible()) {
@@ -44,10 +48,11 @@ async function signInDisconnected(page: Page, email: string) {
   }
   await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
   await hideAccount(page);
+  await openCard(page, "Calendar");
 }
 
 async function openSpaces(page: Page) {
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "Spaces", exact: true }).click();
 }
 
@@ -63,6 +68,7 @@ test("connects Google Calendar, makes a calendar for each space, and disconnects
   await saveScreenshot(page, testInfo, "google-calendar-prompt");
 
   await connectAtFakeGoogle(page, /^Continue as /);
+  await expect(page).toHaveURL(/\/calendar$/);
   await expect(page.getByText(connectPrompt)).toBeHidden();
   await openAccount(page);
   await expect(page.getByText("Google Calendar: Connected")).toBeVisible();
@@ -113,12 +119,9 @@ test("returns without connecting when someone cancels", async ({ page }, testInf
 
 async function ensurePersonalSpace(page: Page, name: string) {
   await openSpaces(page);
-  if ((await page.getByText(name, { exact: true }).count()) === 0) {
-    await page.getByLabel("New space's name").fill(name);
-    await page.getByRole("button", { name: "Create personal" }).click();
-    await expect(page.getByText(name, { exact: true })).toBeVisible();
-  }
+  const missing = (await page.getByText(name, { exact: true }).count()) === 0;
   await page.getByRole("button", { name: "Hide spaces" }).click();
+  if (missing) await createSpace(page, name, "personal");
 }
 
 function dayFromToday(days: number): string {
@@ -138,7 +141,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await signInDisconnected(page, email);
   await connectAtFakeGoogle(page, /^Continue as /);
   await ensurePersonalSpace(page, "Work");
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
 
   await page.getByRole("button", { name: "New event" }).click();
   await page.getByLabel("Title").fill(title);
@@ -239,7 +242,7 @@ test("puts an event on a day page's timeline when it starts, as long as it lasts
   await signInDisconnected(page, memberOfItsOwnFor(testInfo));
   await connectAtFakeGoogle(page, /^Continue as /);
   await ensurePersonalSpace(page, "Work");
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   const day = await openDayInWeek(page, weeks, 2);
   const [ten, eleven, three, four] = [
     await describeTimeInBrowser(page, 10 * 60),

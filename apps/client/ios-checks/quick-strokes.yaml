@@ -5,6 +5,10 @@ appId: io.github.martin-ez.foyer
 name: Keeps every stroke when each starts before the Pencil's view lets go of the last, then erases them
 ---
 - runFlow: steps/open-and-sign-in.yaml
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Calendar
 - openLink: foyer://dev/delay-handoff?ms=1500
 - tapOn: Draw with the mouse
 - copyTextFrom:
@@ -23,7 +27,9 @@ name: Keeps every stroke when each starts before the Pencil's view lets go of th
     end: 57%, 46%
     duration: 2000
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 10000
 - copyTextFrom:
     id: scene
@@ -35,7 +41,9 @@ name: Keeps every stroke when each starts before the Pencil's view lets go of th
     end: 60%, 43%
     duration: 800
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 10000
 - copyTextFrom:
     id: scene

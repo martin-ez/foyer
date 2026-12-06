@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
@@ -15,7 +17,7 @@ test.beforeEach(() => {
 });
 
 async function showSpaces(page: Page) {
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "Spaces", exact: true }).click();
 }
 
@@ -37,12 +39,12 @@ test("gives a new space a colour, and changes it on each of the member's devices
   await coloursOf(page, space).getByRole("radio", { name: "Plum" }).click();
 
   await expect(coloursOf(page, space)).toBeHidden();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   const other = await page.context().newPage();
   await openApp(other);
   for (const device of [page, other]) {
     if (device === page) await device.reload();
-    await expect(device.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+    await upToDate(device);
     await showSpaces(device);
     await device.getByRole("button", { name: `Change ${space}'s colour` }).click();
     await expect(coloursOf(device, space).getByRole("radio", { name: "Plum" })).toBeChecked();

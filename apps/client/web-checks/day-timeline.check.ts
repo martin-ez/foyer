@@ -8,8 +8,10 @@ import {
   toHour,
   toStrip,
 } from "./calendar-pages";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import { bundleBuildTimeout, createSpaceOfItsOwn, drag, openApp, stickerOf } from "./tasks";
 
 test.beforeEach(() => {
@@ -23,8 +25,8 @@ function weeksAhead(testInfo: TestInfo): number {
 async function openTheDayOnAnotherDevice(page: Page, weeks: number): Promise<Page> {
   const other = await page.context().newPage();
   await signIn(other);
-  await expect(other.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
-  await other.getByRole("tab", { name: "Calendar" }).click();
+  await upToDate(other);
+  await openCard(other, "Calendar");
   await openDayInWeek(other, weeks, 2);
   return other;
 }
@@ -35,7 +37,7 @@ test("moves a task along a day page's timeline, changing its time on every devic
   const weeks = weeksAhead(testInfo);
   await openApp(page);
   const space = await createSpaceOfItsOwn(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   const day = await openDayInWeek(page, weeks, 2);
   const nine = await describeTimeInBrowser(page, 9 * 60);
   const two = await describeTimeInBrowser(page, 14 * 60);
@@ -50,7 +52,7 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(timed(page, nine)).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   expect(await toHour(page, day, timed(page, nine), 9 * 60)).toBeCloseTo(0, 0);
 
   const other = await openTheDayOnAnotherDevice(page, weeks);

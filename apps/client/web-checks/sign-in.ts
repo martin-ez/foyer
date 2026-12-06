@@ -34,11 +34,11 @@ export const archivedEventMembers: Readonly<Record<string, string>> = {
   phone: "archive.phone@example.com",
 };
 
-/** Members only the check of today's events on the Overview signs in as, one for each viewport,
- *  since it connects Google Calendar to add an event. */
-export const overviewMembers: Readonly<Record<string, string>> = {
-  ipad: "overview.ipad@example.com",
-  phone: "overview.phone@example.com",
+/** Members only the check of today's events on Today signs in as, one for each viewport, since it
+ *  connects Google Calendar to add an event. */
+export const todayMembers: Readonly<Record<string, string>> = {
+  ipad: "today.ipad@example.com",
+  phone: "today.phone@example.com",
 };
 
 /** Members only the Notebook's checks sign in as, one for each viewport, so the notes they make
@@ -88,7 +88,7 @@ export const checksHouseholdMembers = [
   ...Object.values(eventNestingMembers),
   ...Object.values(repeatingEventMembers),
   ...Object.values(archivedEventMembers),
-  ...Object.values(overviewMembers),
+  ...Object.values(todayMembers),
   ...Object.values(notebookMembers),
   ...Object.values(turningMembers),
   ...Object.values(leavingMembers),

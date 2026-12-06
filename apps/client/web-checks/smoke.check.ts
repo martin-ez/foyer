@@ -1,12 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { dayPage } from "./calendar-pages";
+import { openCard, showAllCards } from "./moving";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
+import { upToDate } from "./sync-status";
+import { pageTitle } from "./tasks";
 
 const bundleBuildTimeout = 120_000;
 
-test("the app opens, signs in and shows today's day page", async ({ page }, testInfo) => {
+test("the app opens, signs in and shows today, then today's day page", async ({
+  page,
+}, testInfo) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
 
   await page.goto("/");
@@ -16,12 +21,14 @@ test("the app opens, signs in and shows today's day page", async ({ page }, test
   await expect(page.getByRole("button", { name: "Sign in without Google" })).toHaveCount(0);
 
   await signIn(page);
-  await expect(page.getByText("Up to date")).toBeVisible();
+  await upToDate(page);
   await expect(page.getByRole("button", { name: "Eraser" })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Calendar", selected: true })).toBeVisible();
-  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+  await expect(pageTitle(page)).toHaveText("Today");
   await saveScreenshot(page, testInfo, "first-page");
+  await openCard(page, "Calendar");
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
 
+  await showAllCards(page);
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByText(/^Signed in as /)).toBeVisible();
 });

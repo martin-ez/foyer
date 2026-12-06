@@ -44,7 +44,8 @@ export function CalendarScreen() {
   const openedItem = opened === null || opened === "new" ? undefined : state.items.get(opened);
   const open = (itemId: string | "new" | null) => {
     setAdding(null);
-    if (itemId !== null && state.items.get(itemId)?.kind === ItemKind.NOTE) openNote(itemId);
+    const item = itemId === null ? undefined : state.items.get(itemId);
+    if (item?.kind === ItemKind.NOTE) openNote(item, state.spaces);
     else setOpened(itemId);
   };
   const tapDay = (at: Point) => {

@@ -1,6 +1,7 @@
 import { limitItemTitle } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
@@ -12,6 +13,7 @@ import { PageView } from "../page/page-view";
 import { newestSpacePage } from "../page/sticker-layout";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
+import { placeHref, placeOfSpace } from "../shell/places";
 import { TitleRow } from "../shell/title-row";
 import { SpaceTools } from "../spaces/space-tools";
 import { describeWhoSees } from "../spaces/who-sees";
@@ -24,27 +26,39 @@ import { useTick } from "./ticking";
 
 type SpacePage = { spaceId: string; number: number };
 
-/** The member's spaces and their tasks: a space's page, opening on the Inbox's newest, with ways to
- *  move between pages, add tasks, open a task or an event above its page, and show the spaces, the
- *  task lists or Today's alone, which it opens showing when `openOnToday` is on. */
-export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) {
+/** A space's page, the Inbox's too, on its newest page or page `page`, with its tasks as stickers
+ *  and ways to turn pages, add and open tasks and events, and show the spaces, the lists or, with
+ *  `onShowNotebook`, its notebook. An archived space's page is only looked at, and restored. */
+export function TasksScreen({
+  spaceId,
+  page,
+  onShowNotebook,
+}: {
+  spaceId: string;
+  page?: number;
+  onShowNotebook: () => void;
+}) {
   const { member, state, sync } = useHousehold();
-  const [chosen, setChosen] = useState<SpacePage | null>(null);
-  const [panel, setPanel] = useState<"spaces" | "lists" | "list" | "today" | null>(
-    openOnToday ? "today" : null,
-  );
+  const [chosen, setChosen] = useState<number | null>(page ?? null);
+  const [panel, setPanel] = useState<"spaces" | "lists" | "list" | null>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const inbox = state.spaces.find(({ kind }) => kind === SpaceKind.INBOX);
-  const shownSpace = state.spaces.some(({ id }) => id === chosen?.spaceId) ? chosen : null;
-  const space =
-    shownSpace ??
-    (inbox ? { spaceId: inbox.id, number: newestSpacePage(inbox.id, state.pages) } : null);
+  const [asked, setAsked] = useState(page);
+  if (page !== asked) {
+    setAsked(page);
+    if (page !== undefined) setChosen(page);
+  }
+  const shownSpace =
+    state.spaces.find(({ id }) => id === spaceId) ??
+    state.archivedSpaces.find(({ id }) => id === spaceId);
+  const newest = newestSpacePage(spaceId, state.pages);
+  const space = { spaceId, number: chosen === null ? newest : Math.min(chosen, newest) };
   const openItem = openTaskId === null ? undefined : state.items.get(openTaskId);
   const openTask = openItem?.kind === ItemKind.TASK ? openItem : undefined;
   const openEvent = openItem?.kind === ItemKind.EVENT ? openItem : undefined;
   const open = (itemId: string) => {
-    if (state.items.get(itemId)?.kind === ItemKind.NOTE) openNote(itemId);
+    const item = state.items.get(itemId);
+    if (item?.kind === ItemKind.NOTE) openNote(item, state.spaces);
     else setOpenTaskId(itemId);
   };
   const toggle = (which: typeof panel) => {
@@ -54,44 +68,57 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
   const tick = useTick();
   const { wide } = useLayout();
 
-  if (!space) {
+  if (!shownSpace) {
     return (
       <View style={styles.fill}>
-        <TitleRow title="Tasks" />
+        <TitleRow title="Space" />
         <View style={styles.empty}>
-          <Text style={styles.line}>Waiting for the household's spaces…</Text>
+          <Text style={styles.line}>
+            This space isn't here. It may no longer be shared with you.
+          </Text>
         </View>
       </View>
     );
   }
+  const archived = shownSpace.archived;
   const bodyPageOf = openTask?.id ?? openEvent?.parentId;
   const shown: OpenPage = bodyPageOf
     ? { kind: "item", itemId: bodyPageOf }
     : { kind: "space", ...space };
-  const shownSpaceOf = bodyPageOf ? undefined : state.spaces.find(({ id }) => id === space.spaceId);
-  const saysWhoSees = shownSpaceOf && (!wide || shownSpaceOf.kind === SpaceKind.INBOX);
+  const saysWhoSees = !bodyPageOf && (!wide || shownSpace.kind === SpaceKind.INBOX);
+  const subtitle = archived
+    ? "Archived · restore it to change it"
+    : saysWhoSees
+      ? describeWhoSees(shownSpace)
+      : undefined;
 
   return (
     <View style={styles.fill}>
       <TitleRow
-        title={describePage(shown, state)}
-        subtitle={saysWhoSees ? describeWhoSees(shownSpaceOf) : undefined}
+        title={describePage(shown, {
+          spaces: [...state.spaces, ...state.archivedSpaces],
+          items: state.items,
+        })}
+        subtitle={subtitle}
       >
-        <Button
-          title={panel === "spaces" ? "Hide spaces" : "Spaces"}
-          onPress={() => toggle("spaces")}
-        />
-        <Button
-          title={panel === "lists" ? "Hide all lists" : "All lists"}
-          onPress={() => toggle("lists")}
-        />
-        <Button
-          title={panel === "today" ? "Hide Today list" : "Today list"}
-          onPress={() => toggle("today")}
-        />
-        {shownSpaceOf ? (
-          <SpaceTools space={shownSpaceOf} members={state.members} sync={sync} />
-        ) : null}
+        {archived ? (
+          <Button title="Restore" look="ink" onPress={() => sync.restoreSpace(spaceId)} />
+        ) : (
+          <>
+            <Button title="Notebook" onPress={onShowNotebook} />
+            <Button
+              title={panel === "spaces" ? "Hide spaces" : "Spaces"}
+              onPress={() => toggle("spaces")}
+            />
+            <Button
+              title={panel === "lists" ? "Hide all lists" : "All lists"}
+              onPress={() => toggle("lists")}
+            />
+            {bodyPageOf ? null : (
+              <SpaceTools space={shownSpace} members={state.members} sync={sync} />
+            )}
+          </>
+        )}
       </TitleRow>
       {openTask ? (
         <TaskEditor
@@ -100,9 +127,10 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
           done={doneTasks(state.items, state.completions.values()).has(openTask.id)}
           state={state}
           sync={sync}
-          onShowOnPage={(spaceId, number) => {
-            setChosen({ spaceId, number });
+          onShowOnPage={(taskSpaceId, number) => {
             setOpenTaskId(null);
+            if (taskSpaceId === spaceId) setChosen(number);
+            else showSpacePage(taskSpaceId, number, state.spaces);
           }}
           onOpenTask={open}
           onClose={() => setOpenTaskId(null)}
@@ -115,38 +143,33 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
           onOpenTask={open}
           onClose={() => setOpenTaskId(null)}
         />
-      ) : (
+      ) : archived ? null : (
         <SpacePageBar
           page={space}
-          newest={newestSpacePage(space.spaceId, state.pages)}
+          newest={newest}
           sync={sync}
           showingList={panel === "list"}
           onToggleList={() => toggle("list")}
-          onOpen={setChosen}
+          onOpen={({ number }) => setChosen(number)}
         />
       )}
       <View style={styles.fill}>
         <PageView page={shown} onOpenItem={open} />
-        {openItem ? null : panel === "spaces" ? (
+        {openItem || archived ? null : panel === "spaces" ? (
           <SpacesPanel
             state={state}
             sync={sync}
             memberId={member.id}
-            onOpen={(spaceId) => {
-              setChosen({ spaceId, number: newestSpacePage(spaceId, state.pages) });
+            onOpen={(id) => {
               setPanel(null);
+              if (id === spaceId) setChosen(null);
+              else showSpacePage(id, undefined, state.spaces);
             }}
           />
-        ) : panel === "lists" || panel === "list" || panel === "today" ? (
+        ) : panel === "lists" || panel === "list" ? (
           <TasksPanel
             state={state}
-            only={
-              panel === "list"
-                ? { spaceId: space.spaceId }
-                : panel === "today"
-                  ? "today"
-                  : undefined
-            }
+            only={panel === "list" ? { spaceId } : undefined}
             showDone={showDone}
             onShowDone={setShowDone}
             onOpenTask={open}
@@ -156,6 +179,11 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
       </View>
     </View>
   );
+}
+
+function showSpacePage(spaceId: string, number: number | undefined, spaces: readonly Space[]) {
+  const href = placeHref(placeOfSpace(spaceId, spaces));
+  router.navigate(number === undefined ? href : { pathname: href, params: { page: number } });
 }
 
 function SpacePageBar({

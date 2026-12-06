@@ -3,12 +3,12 @@ import { expectOnAnotherDevice } from "./another-device";
 import {
   newNote,
   notePage,
+  openAllNotes,
   openNotebookOf,
   openSpaceOfItsOwnAsNotebookMember,
-  saved,
-  upToDate,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -80,11 +80,11 @@ test("makes a note from the whole Notebook in the space last picked there, and p
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   const task = await addTask(page, `Party ${Date.now()}`);
 
-  await page.getByRole("tab", { name: "Notebook" }).click();
-  await expect(pageTitle(page)).toHaveText("Notebook");
+  await openAllNotes(page, space);
   await page.getByRole("checkbox", { name: `New notes in ${space}` }).click();
   await page.reload();
   await upToDate(page);
+  await openAllNotes(page, space);
   await expect(page.getByRole("checkbox", { name: `New notes in ${space}` })).toBeChecked();
   const title = `Ideas ${Date.now()}`;
   await newNote(page, title);
@@ -128,7 +128,7 @@ test("opens the task under a note from the note's first page", async ({ page }, 
   await saveScreenshot(page, testInfo, "notebook-task-under-note");
 });
 
-test("deletes an empty page without asking, takes a note out, moves it, opens it from the Overview and deletes it", async ({
+test("deletes an empty page without asking, takes a note out, moves it, opens it in its new space and deletes it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
@@ -154,11 +154,7 @@ test("deletes an empty page without asking, takes a note out, moves it, opens it
   await expect(page.getByText(`No notes in ${space} yet.`)).toBeVisible();
   await saved(page);
 
-  await page.goto("/overview");
-  await upToDate(page);
-  const notes = page.getByRole("list", { name: "Recent notes" });
-  await notes.getByRole("button", { name: `Open “${title}”` }).click();
-  await expect(pageTitle(page)).toHaveText("Notebook");
+  await openNotebookOf(page, elsewhere);
   await expect(notePage(page, title, 1)).toBeVisible();
 
   await page.getByRole("button", { name: "About this note" }).click();
@@ -167,7 +163,6 @@ test("deletes an empty page without asking, takes a note out, moves it, opens it
   await expect(page.getByText("Delete this note and its pages?")).toBeVisible();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(notePage(page, title, 1)).toBeHidden();
-  await openNotebookOf(page, elsewhere);
   await expect(page.getByText(`No notes in ${elsewhere} yet.`)).toBeVisible();
   await saved(page);
 });

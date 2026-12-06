@@ -1,16 +1,21 @@
 import { expect, test } from "@playwright/test";
+import { upToDateAmongTheCards } from "../web-checks/moving";
 import { saveScreenshot } from "../web-checks/screenshot";
 import { signIn } from "../web-checks/sign-in";
+import { pageTitle } from "../web-checks/tasks";
 import { current, deploy } from "./versions";
 
-test("the exported app opens, signs in and gets up to date", async ({ page }, testInfo) => {
+test("the exported app opens, signs in on Today and gets up to date", async ({
+  page,
+}, testInfo) => {
   await deploy(current);
 
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
 
   await signIn(page);
-  await expect(page.getByText("Up to date")).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Calendar", selected: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(pageTitle(page)).toHaveText("Today");
+  await upToDateAmongTheCards(page);
   await saveScreenshot(page, testInfo, "first-page");
 });

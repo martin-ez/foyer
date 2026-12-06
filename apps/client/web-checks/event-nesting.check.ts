@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { eventNestingMembers, signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
@@ -20,7 +22,7 @@ function eventSticker(page: Page, title: string) {
 }
 
 async function addEventTomorrow(page: Page, title: string, space: string) {
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await page.getByRole("button", { name: "New event" }).click();
   await page.getByLabel("Title").fill(title);
   await page.getByRole("checkbox", { name: "All day" }).click();
@@ -42,7 +44,7 @@ test("puts an event under a task, shows it on the task's page and list, offers t
 }, testInfo) => {
   test.setTimeout(bundleBuildTimeout + 120_000);
   await signIn(page, memberOfItsOwn(eventNestingMembers, testInfo));
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
   await connectAtFakeGoogle(page, /^Continue as /);
   const stamp = Date.now();
   await openSpace(page, "Personal");
@@ -112,5 +114,5 @@ test("puts an event under a task, shows it on the task's page and list, offers t
   await expect(page.getByText(`Under “${party}”`)).toBeHidden();
   await expect(pageTitle(page)).toHaveText(/^Personal, page \d+$/);
   await expect(eventSticker(page, dinner)).toBeVisible();
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });

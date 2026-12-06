@@ -1,0 +1,6 @@
+# Goes out to all the cards through the open view's title, and opens the account menu from the
+# member's chip.
+appId: io.github.martin-ez.foyer
+---
+- tapOn: ".*: show all the cards"
+- tapOn: Account

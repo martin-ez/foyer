@@ -3,17 +3,19 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { describeWeekday, isInColumn, openWeek, tapInDay } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { card, closeAllCards, openCard, showArchivedSpaces } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { archivedEventMembers, housemate, signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  createSpace,
   createSpaceOfItsOwn,
   drag,
   openApp,
   openSpace,
-  pageTitle,
   stickerOf,
 } from "./tasks";
 
@@ -22,7 +24,7 @@ test.beforeEach(() => {
 });
 
 async function showSpaces(page: Page) {
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "Spaces", exact: true }).click();
 }
 
@@ -32,12 +34,7 @@ async function hideSpaces(page: Page) {
 
 async function createSharedSpace(page: Page): Promise<string> {
   const name = `Shared ${randomUUID().slice(0, 8)}`;
-  await showSpaces(page);
-  await page.getByLabel("New space's name").fill(name);
-  await page.getByRole("button", { name: "Create shared" }).click();
-  await expect(page.getByRole("button", { name: `Open ${name}` })).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
-  await hideSpaces(page);
+  await createSpace(page, name, "shared");
   return name;
 }
 
@@ -48,18 +45,18 @@ async function addTaskToDay(page: Page, day: string, space: string): Promise<str
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(stickerOf(page, title)).toBeVisible();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   return title;
 }
 
-test("archives a shared space out of every list and picker on each device, keeps its tasks on the calendar read-only, and restores it", async ({
+test("archives a shared space out of the cards and every list and picker on each device, keeps its tasks on the calendar read-only, and restores it", async ({
   page,
   browser,
 }, testInfo) => {
   const weeks = testInfo.project.name === "ipad" ? 21 : 22;
   await openApp(page);
   const space = await createSharedSpace(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await openWeek(page, weeks);
   const wednesday = await describeWeekday(page, weeks, 2);
   const friday = await describeWeekday(page, weeks, 4);
@@ -69,7 +66,7 @@ test("archives a shared space out of every list and picker on each device, keeps
   const ownTask = await addTask(page);
   const theirs = await (await browser.newContext({ ...testInfo.project.use })).newPage();
   await signIn(theirs, housemate);
-  await expect(theirs.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(theirs);
   await showSpaces(theirs);
   await expect(theirs.getByRole("button", { name: `Open ${space}` })).toBeVisible();
   await openSpace(page, space);
@@ -77,14 +74,16 @@ test("archives a shared space out of every list and picker on each device, keeps
   await page.getByRole("button", { name: "Spaces", exact: true }).click();
   await page.getByRole("button", { name: `Archive ${space}` }).click();
 
+  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expectOnAnotherDevice(theirs.getByRole("button", { name: `Open ${space}` })).toBeHidden();
   for (const device of [page, theirs]) {
-    await expectOnAnotherDevice(device.getByRole("button", { name: `Open ${space}` })).toBeHidden();
-    const archived = device.getByRole("list", { name: "Archived spaces" });
+    const archived = await showArchivedSpaces(device);
     await expect(archived.getByRole("button", { name: `Restore ${space}` })).toBeVisible();
+    await expect(card(device, space)).toHaveCount(0);
   }
-  await saveScreenshot(theirs, testInfo, "archived-space-in-spaces");
-  await hideSpaces(page);
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await saveScreenshot(theirs, testInfo, "archived-space-among-the-cards");
+  await closeAllCards(page);
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "All lists" }).click();
   await expect(page.getByRole("list", { name: "Today" })).toBeVisible();
   await expect(page.getByRole("list", { name: space })).toHaveCount(0);
@@ -95,7 +94,7 @@ test("archives a shared space out of every list and picker on each device, keeps
   await expect(page.getByRole("button", { name: /^Put under/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Close" }).click();
 
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await tapInDay(page, friday, 6);
   await expect(page.getByText(`Add to ${friday}`)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: `In ${space}` })).toHaveCount(0);
@@ -121,7 +120,7 @@ test("archives a shared space out of every list and picker on each device, keeps
   await showSpaces(page);
   await expect(page.getByRole("button", { name: `Open ${space}` })).toBeVisible();
   await hideSpaces(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await stickerOf(page, title).click();
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
@@ -132,10 +131,10 @@ test("leaves an archived space's events out of Upcoming events, and opens them r
   page,
 }, testInfo) => {
   await signIn(page, memberOfItsOwn(archivedEventMembers, testInfo));
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
   await connectAtFakeGoogle(page, /^Continue as /);
   const dinner = `Dinner ${Date.now()}`;
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await page.getByRole("button", { name: "New event" }).click();
   await page.getByLabel("Title").fill(dinner);
   await page.getByRole("checkbox", { name: "All day" }).click();
@@ -155,7 +154,7 @@ test("leaves an archived space's events out of Upcoming events, and opens them r
   await showSpaces(page);
   await page.getByRole("button", { name: "Archive Personal" }).click();
   await hideSpaces(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
 
   await expect(upcoming.getByLabel(`Event: ${dinner}`)).toHaveCount(0);
   await page.getByRole("button", { name: "Next day" }).click();
@@ -165,9 +164,8 @@ test("leaves an archived space's events out of Upcoming events, and opens them r
   await saveScreenshot(page, testInfo, "archived-event-on-calendar");
   await page.getByRole("button", { name: "Close" }).click();
 
-  await showSpaces(page);
-  await page.getByRole("button", { name: "Restore Personal" }).click();
-  await hideSpaces(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  const archived = await showArchivedSpaces(page);
+  await archived.getByRole("button", { name: "Restore Personal" }).click();
+  await closeAllCards(page);
   await expect(upcoming.getByLabel(`Event: ${dinner}`)).toBeVisible();
 });

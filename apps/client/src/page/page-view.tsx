@@ -2,7 +2,6 @@ import { dayAt, dropOnDayPage, heightOfTime, keepInDay, timelineOf } from "@foye
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
-import { useIsFocused } from "expo-router";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
@@ -12,6 +11,7 @@ import { InkDrawing } from "../ink/ink-drawing";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { InkBar, PagePencil } from "../ink/page-pencil";
 import { useHousehold } from "../shell/household";
+import { useInFront } from "../shell/in-front";
 import { archivedSpaceOf, canOpenPage } from "../sync/household-sync";
 import { useLivePage } from "../sync/use-live-page";
 import { isStickerDone } from "../tasks/task-lists";
@@ -57,7 +57,7 @@ type PageViewProps = {
  *  moved, ticked and tapped, its ink, which the Apple Pencil writes and erases on the iPad, and
  *  where others are pointing. It's drawn, and this device is on the page, only while in front. */
 export function PageView(props: PageViewProps) {
-  return useIsFocused() ? <PageIfOnDevice {...props} /> : null;
+  return useInFront() ? <PageIfOnDevice {...props} /> : null;
 }
 
 function PageIfOnDevice(props: PageViewProps) {

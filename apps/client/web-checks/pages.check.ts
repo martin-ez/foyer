@@ -1,15 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import { dayPage } from "./calendar-pages";
+import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
+import { upToDate } from "./sync-status";
 
 const bundleBuildTimeout = 120_000;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
   await signIn(page);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
+  await openCard(page, "Calendar");
 });
 
 test("moves between days, and back to today", async ({ page }) => {
@@ -25,19 +28,19 @@ test("moves between days, and back to today", async ({ page }) => {
 });
 
 test("opens a space on its newest page", async ({ page }, testInfo) => {
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "Spaces" }).click();
   await page.getByRole("button", { name: "Open Inbox" }).click();
 
   const heading = page.getByRole("heading");
   await expect(heading).toHaveText(/^Inbox, page \d+$/);
-  await expect(page.getByLabel((await heading.textContent()) ?? "")).toBeVisible();
+  await expect(page.getByLabel((await heading.textContent()) ?? "", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
   await saveScreenshot(page, testInfo, "space-page");
 });
 
 test("shows and hides the spaces", async ({ page }) => {
-  await page.getByRole("tab", { name: "Tasks" }).click();
+  await openCard(page, "Inbox");
   await page.getByRole("button", { name: "Spaces" }).click();
   await expect(page.getByRole("button", { name: "Open Inbox" })).toBeVisible();
 

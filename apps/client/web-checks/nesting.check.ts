@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
 import { addTask, bundleBuildTimeout, openSpaceOfItsOwn, pageTitle, stickerOf } from "./tasks";
 
 let space = "";
@@ -48,7 +49,7 @@ test("puts a task under another and takes it out again, moving its sticker", asy
   await expect(page.getByText(`Under “${party}”`)).toBeHidden();
   await page.getByRole("button", { name: "Show on its page" }).click();
   await expect(stickerOf(page, cake)).toBeVisible();
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });
 
 test("lists the tasks under a task right after it", async ({ page }, testInfo) => {
@@ -128,7 +129,7 @@ test("moves the tasks under a deleted task to the top of its space", async ({ pa
   const names = await spaceListNames(page);
   expect(names.some((name) => name.startsWith(cake))).toBe(true);
   expect(names.some((name) => name.startsWith(party))).toBe(false);
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });
 
 test("moves the tasks under a deleted task up to its own parent", async ({ page }) => {
@@ -146,7 +147,7 @@ test("moves the tasks under a deleted task up to its own parent", async ({ page 
   await stickerOf(page, party).click();
   await expect(stickerOf(page, cake)).toBeVisible();
   await expect(stickerOf(page, food)).toBeHidden();
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });
 
 test("deletes the tasks under a deleted task too", async ({ page }) => {
@@ -160,5 +161,5 @@ test("deletes the tasks under a deleted task too", async ({ page }) => {
   await page.getByRole("button", { name: "List", exact: true }).click();
   const names = await spaceListNames(page);
   expect(names.some((name) => name.startsWith(cake) || name.startsWith(party))).toBe(false);
-  await expect(page.getByText(/not saved yet|Couldn't save/)).toBeHidden();
+  await saved(page);
 });

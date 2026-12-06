@@ -10,8 +10,10 @@ import { type Browser, expect, type Locator, type Page, test } from "@playwright
 import { type Camera, fittedCamera, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { dayPage, describeDayOfMonth, openDayInMonth } from "./calendar-pages";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
+import { upToDate } from "./sync-status";
 
 const bundleBuildTimeout = 120_000;
 
@@ -109,10 +111,10 @@ test("shows who else is on the page and where they point, through the household"
   await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 1 });
   await expectOnAnotherDevice(samsMarker).toBeVisible();
 
-  await sam.page.getByRole("tab", { name: "Notebook" }).click();
+  await openCard(sam.page, "Inbox");
   await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 0 });
   await expectOnAnotherDevice(samsMarker).toHaveCount(0);
-  await sam.page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(sam.page, "Calendar");
   await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 1 });
   await expectOnAnotherDevice(samsMarker).toBeVisible();
   await sam.page.context().close();
@@ -154,7 +156,8 @@ async function openAs(browser: Browser, baseURL: string | undefined, email: stri
     });
   });
   await signIn(page, email);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
+  await openCard(page, "Calendar");
   return device;
 }
 

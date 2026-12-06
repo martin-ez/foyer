@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  type GestureResponderEvent,
+  type GestureResponderHandlers,
+  type HostInstance,
   PanResponder,
   ScrollView,
   type ScrollViewInstance,
@@ -9,38 +13,77 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PictureButton, Tab } from "../design/buttons";
+import { Button, PictureButton, Tab } from "../design/buttons";
 import { unseen, useLayout } from "../design/styles";
 import { cards, colours, type Device, sizes, spacing } from "../design/tokens";
+import { type Frame, spread } from "../shell/card-frames";
 import { useHousehold } from "../shell/household";
+import { Account, AccountMenu } from "./account";
 import { Card } from "./card";
 import type { Place } from "./card-contents";
 import { cardPlaces, placeName, samePlace } from "./card-order";
+import { ArchivedSheet, NewSpaceSheet } from "./space-sheets";
 
 const swipeAfterPoints = 8;
 const flickPointsPerMillisecond = 0.2;
 const shareOfASwipePastTheEnds = 0.3;
+const spreadToOpenPoints = 40;
 const spring = { speed: 16, bounciness: 4 };
 
-/** Every card in the row's order, opened from `from`'s: swiped along with their names under
- *  them on a phone, and overlapping in one row with `from`'s lifted on a wide screen. Opening a
- *  card calls `onOpen` with its place, and Close calls `onClose`. */
+type Sheet = "account" | "new-space" | "archived";
+
+/** Every card in the row's order, opened from `from`'s: swiped along on a phone, and overlapping
+ *  in one row on a wide screen. Above them are the member's chip, which opens their account's menu,
+ *  the sync status, New space, the archived spaces and Close, which calls `onClose`. */
 export function AllCards({
   from,
+  onFromCard,
   onOpen,
+  onOpenArchived,
   onClose,
 }: {
   from: Place;
-  onOpen: (place: Place) => void;
+  /** Says where `from`'s card lies once laid out, or null when it has none. */
+  onFromCard?: (card: Frame | null) => void;
+  /** Opens a card, tapped or spread with two fingers, given where it lies. */
+  onOpen: (place: Place, card: Frame | null) => void;
+  /** Opens an archived space, read-only, from the list of them. */
+  onOpenArchived: (spaceId: string) => void;
   onClose: () => void;
 }) {
-  const { member, state } = useHousehold();
+  const { member, state, sync } = useHousehold();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
   const places = useMemo(() => cardPlaces(member.id, state.spaces), [member.id, state.spaces]);
   const names = places.map((place) => placeName(place, state.spaces));
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [toFront, setToFront] = useState<Place | null>(null);
+  const [underHeader, setUnderHeader] = useState(0);
+  const root = useRef<HostInstance>(null);
+  const toggle = (which: Sheet) => setSheet(sheet === which ? null : which);
+  const archived = state.archivedSpaces;
+
+  const measure = useCallback((view: HostInstance | null, then: (card: Frame | null) => void) => {
+    const frame = root.current;
+    if (!frame || !view) {
+      then(null);
+      return;
+    }
+    frame.measureInWindow((left, top) =>
+      view.measureInWindow((x, y, width, height) =>
+        then({ x: x - left, y: y - top, width, height }),
+      ),
+    );
+  }, []);
+  const open = (place: Place, view: HostInstance | null) => {
+    setSheet(null);
+    measure(view, (card) => onOpen(place, card));
+  };
+
+  const newSpace = <Button title="New space" picture="add" onPress={() => toggle("new-space")} />;
   return (
     <View
+      ref={root}
       style={[
         styles.view,
         {
@@ -51,31 +94,101 @@ export function AllCards({
         },
       ]}
     >
-      <View style={[styles.header, { paddingHorizontal: layout.margin }]}>
+      <View
+        style={[styles.header, { paddingHorizontal: layout.margin }]}
+        onLayout={({ nativeEvent: { layout: header } }) => setUnderHeader(header.y + header.height)}
+      >
         <Text accessibilityRole="header" style={styles.heading}>
           All the cards
         </Text>
-        <View style={styles.close}>
-          <PictureButton label="Close" picture="cross" onPress={onClose} />
+        <Account open={sheet === "account"} onToggle={() => toggle("account")} />
+        <View style={styles.ends}>
+          {layout.wide ? (
+            <>
+              {archived.length > 0 ? (
+                <Button
+                  title={sheet === "archived" ? "Hide archived" : "Archived"}
+                  onPress={() => toggle("archived")}
+                />
+              ) : null}
+              {newSpace}
+            </>
+          ) : null}
+          <View style={styles.close}>
+            <PictureButton label="Close" picture="cross" onPress={onClose} />
+          </View>
         </View>
       </View>
       {layout.wide ? (
         <Row
           places={places}
           from={from}
+          toFront={toFront}
           device={layout.device}
           margin={layout.margin}
-          onOpen={onOpen}
+          measure={measure}
+          onFromCard={onFromCard}
+          onOpen={open}
         />
       ) : (
         <Carousel
           places={places}
           names={names}
           from={from}
+          toFront={toFront}
           margin={layout.margin}
-          onOpen={onOpen}
+          archived={archived.length > 0 ? sheet === "archived" : null}
+          measure={measure}
+          onFromCard={onFromCard}
+          onOpen={open}
+          onArchived={() => toggle("archived")}
+          underNames={
+            <View style={[styles.under, { paddingHorizontal: layout.margin }]}>{newSpace}</View>
+          }
         />
       )}
+      {sheet ? (
+        <View
+          style={[
+            styles.sheets,
+            {
+              top: underHeader,
+              left: insets.left + layout.margin,
+              right: insets.right + layout.margin,
+              bottom: insets.bottom + layout.margin,
+              alignItems: sheet === "account" || !layout.wide ? "flex-start" : "flex-end",
+            },
+          ]}
+          pointerEvents="box-none"
+        >
+          {sheet === "account" ? (
+            <AccountMenu />
+          ) : sheet === "new-space" ? (
+            <NewSpaceSheet
+              problemWith={(name) => sync.nameProblem(name)}
+              onCreate={(kind: SpaceKind.PERSONAL | SpaceKind.SHARED, name) => {
+                const spaceId = sync.createSpace(kind, name);
+                setSheet(null);
+                setToFront({ kind: "space", spaceId });
+              }}
+              onCancel={() => setSheet(null)}
+            />
+          ) : (
+            <ArchivedSheet
+              spaces={archived}
+              onOpen={(spaceId) => {
+                setSheet(null);
+                onOpenArchived(spaceId);
+              }}
+              onRestore={(spaceId) => {
+                sync.restoreSpace(spaceId);
+                setToFront({ kind: "space", spaceId });
+                if (archived.length <= 1) setSheet(null);
+              }}
+            />
+          )}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -84,14 +197,26 @@ function Carousel({
   places,
   names,
   from,
+  toFront,
   margin,
+  archived,
+  measure,
+  onFromCard,
   onOpen,
+  onArchived,
+  underNames,
 }: {
   places: Place[];
   names: string[];
   from: Place;
+  toFront: Place | null;
   margin: number;
-  onOpen: (place: Place) => void;
+  archived: boolean | null;
+  measure: (view: HostInstance | null, then: (card: Frame | null) => void) => void;
+  onFromCard?: (card: Frame | null) => void;
+  onOpen: (place: Place, view: HostInstance | null) => void;
+  onArchived: () => void;
+  underNames?: ReactNode;
 }) {
   const width = cards.front.phone;
   const step = (width * (1 + cards.beside.scale)) / 2 + cards.beside.gap;
@@ -106,6 +231,7 @@ function Carousel({
   const held = useRef(front);
   const ignoreTheClickAfterASwipe = useRef(false);
   const [across, setAcross] = useState(0);
+  const views = useRef(new Map<string, HostInstance>());
 
   useEffect(
     function keepTheCardInFrontWhenCardsComeAndGo() {
@@ -128,6 +254,26 @@ function Carousel({
     [places, position],
   );
 
+  const comingToFront = toFront ? places.findIndex((place) => samePlace(place, toFront)) : -1;
+  useEffect(() => {
+    if (comingToFront >= 0) bring(comingToFront);
+  }, [bring, comingToFront]);
+
+  const fromIndex = places.findIndex((place) => samePlace(place, from));
+  const fromKey = fromIndex >= 0 ? keyOf(from) : null;
+  useEffect(
+    function sayWhereTheCardCameFromLies() {
+      if (across === 0) return;
+      const frame = requestAnimationFrame(() =>
+        measure(fromKey ? (views.current.get(fromKey) ?? null) : null, (card) =>
+          onFromCard?.(card),
+        ),
+      );
+      return () => cancelAnimationFrame(frame);
+    },
+    [across, fromKey, measure, onFromCard],
+  );
+
   const responder = useMemo(() => {
     const swiped = (dx: number) => held.current - dx / step;
     const settle = (dx: number, vx: number) => {
@@ -144,8 +290,8 @@ function Carousel({
       bring(Math.min(Math.max(to, 0), last));
     };
     return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-        Math.abs(dx) > swipeAfterPoints && Math.abs(dx) > Math.abs(dy),
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) =>
+        numberActiveTouches < 2 && Math.abs(dx) > swipeAfterPoints && Math.abs(dx) > Math.abs(dy),
       onPanResponderGrant: () => {
         ignoreTheClickAfterASwipe.current = true;
         position.stopAnimation((value) => {
@@ -173,9 +319,15 @@ function Carousel({
               outputRange: [value, 1, value],
               extrapolate: "clamp",
             });
+          const key = keyOf(place);
+          const opened = () => onOpen(place, views.current.get(key) ?? null);
           return (
             <Animated.View
-              key={keyOf(place)}
+              key={key}
+              ref={(view: HostInstance | null) => {
+                if (view) views.current.set(key, view);
+                else views.current.delete(key);
+              }}
               style={[
                 styles.inRow,
                 {
@@ -189,15 +341,17 @@ function Carousel({
                 },
               ]}
             >
-              <Card
-                place={place}
-                width={width}
-                onOpen={() => {
-                  if (ignoreTheClickAfterASwipe.current) return;
-                  if (index === front) onOpen(place);
-                  else bring(index);
-                }}
-              />
+              <SpreadToOpen onSpread={opened}>
+                <Card
+                  place={place}
+                  width={width}
+                  onOpen={() => {
+                    if (ignoreTheClickAfterASwipe.current) return;
+                    if (index === front) opened();
+                    else bring(index);
+                  }}
+                />
+              </SpreadToOpen>
             </Animated.View>
           );
         })}
@@ -207,8 +361,11 @@ function Carousel({
         keys={places.map(keyOf)}
         chosen={front}
         margin={margin}
+        archived={archived}
         onChoose={bring}
+        onArchived={onArchived}
       />
+      {underNames}
     </View>
   );
 }
@@ -224,13 +381,17 @@ function Names({
   keys,
   chosen,
   margin,
+  archived,
   onChoose,
+  onArchived,
 }: {
   names: string[];
   keys: string[];
   chosen: number;
   margin: number;
+  archived: boolean | null;
   onChoose: (index: number) => void;
+  onArchived: () => void;
 }) {
   const scroller = useRef<ScrollViewInstance>(null);
   const spots = useRef<{ x: number; width: number }[]>([]);
@@ -270,6 +431,7 @@ function Names({
           <Tab title={name} selected={index === chosen} onPress={() => onChoose(index)} />
         </View>
       ))}
+      {archived === null ? null : <Tab title="Archived" selected={archived} onPress={onArchived} />}
     </ScrollView>
   );
 }
@@ -277,15 +439,21 @@ function Names({
 function Row({
   places,
   from,
+  toFront,
   device,
   margin,
+  measure,
+  onFromCard,
   onOpen,
 }: {
   places: Place[];
   from: Place;
+  toFront: Place | null;
   device: Device;
   margin: number;
-  onOpen: (place: Place) => void;
+  measure: (view: HostInstance | null, then: (card: Frame | null) => void) => void;
+  onFromCard?: (card: Frame | null) => void;
+  onOpen: (place: Place, view: HostInstance | null) => void;
 }) {
   const width = cards.front[device];
   const { overlap, lift, tilts } = cards.row;
@@ -294,16 +462,40 @@ function Row({
   const lifted = places.findIndex((place) => samePlace(place, from));
   const scroller = useRef<ScrollViewInstance>(null);
   const shown = useRef(false);
+  const [across, setAcross] = useState(0);
+  const views = useRef(new Map<string, HostInstance>());
   const content = margin * 2 + width + Math.max(places.length - 1, 0) * (width - overlap);
 
-  const showLifted = (across: number) => {
-    if (shown.current || across === 0 || lifted < 0) return;
-    shown.current = true;
-    if (content <= across) return;
-    const middle = margin + lifted * (width - overlap) + width / 2;
-    const x = Math.min(Math.max(middle - across / 2, 0), content - across);
-    scroller.current?.scrollTo({ x, animated: false });
-  };
+  const scrollToShow = useCallback(
+    (index: number, animated: boolean) => {
+      if (across === 0 || content <= across) return;
+      const middle = margin + index * (width - overlap) + width / 2;
+      const x = Math.min(Math.max(middle - across / 2, 0), content - across);
+      scroller.current?.scrollTo({ x, animated });
+    },
+    [across, content, margin, overlap, width],
+  );
+
+  const fromKey = lifted >= 0 ? keyOf(from) : null;
+  useEffect(
+    function showTheCardItCameFromAndSayWhereItLies() {
+      if (across === 0 || shown.current) return;
+      shown.current = true;
+      if (lifted >= 0) scrollToShow(lifted, false);
+      const frame = requestAnimationFrame(() =>
+        measure(fromKey ? (views.current.get(fromKey) ?? null) : null, (card) =>
+          onFromCard?.(card),
+        ),
+      );
+      return () => cancelAnimationFrame(frame);
+    },
+    [across, fromKey, lifted, measure, onFromCard, scrollToShow],
+  );
+
+  const comingToFront = toFront ? places.findIndex((place) => samePlace(place, toFront)) : -1;
+  useEffect(() => {
+    if (comingToFront >= 0) scrollToShow(comingToFront, true);
+  }, [comingToFront, scrollToShow]);
 
   return (
     <View style={styles.middle}>
@@ -316,27 +508,64 @@ function Row({
           styles.row,
           { paddingHorizontal: margin, paddingTop: lift + shadowRoom, paddingBottom: shadowRoom },
         ]}
-        onLayout={(event) => showLifted(event.nativeEvent.layout.width)}
+        onLayout={(event) => setAcross(event.nativeEvent.layout.width)}
       >
         {places.map((place, index) => {
           const up = index === lifted;
           const tilt = up ? 0 : (tilts[index % tilts.length] ?? 0);
+          const key = keyOf(place);
+          const opened = () => onOpen(place, views.current.get(key) ?? null);
           return (
             <View
-              key={keyOf(place)}
+              key={key}
+              ref={(view) => {
+                if (view) views.current.set(key, view);
+                else views.current.delete(key);
+              }}
               style={{
                 marginLeft: index === 0 ? 0 : -overlap,
                 zIndex: up ? places.length : index,
                 transform: [{ translateY: up ? -lift : 0 }, { rotate: `${tilt}deg` }],
               }}
             >
-              <Card place={place} width={width} onOpen={() => onOpen(place)} />
+              <SpreadToOpen onSpread={opened}>
+                <Card place={place} width={width} onOpen={opened} />
+              </SpreadToOpen>
             </View>
           );
         })}
       </ScrollView>
     </View>
   );
+}
+
+function SpreadToOpen({ onSpread, children }: { onSpread: () => void; children: ReactNode }) {
+  const started = useRef(0);
+  const done = useRef(false);
+  const latest = useRef(onSpread);
+  latest.current = onSpread;
+  const handlers = useMemo((): GestureResponderHandlers => {
+    const twoFingers = ({ nativeEvent }: GestureResponderEvent) => nativeEvent.touches.length >= 2;
+    return {
+      onStartShouldSetResponderCapture: twoFingers,
+      onMoveShouldSetResponderCapture: twoFingers,
+      onResponderGrant: ({ nativeEvent }) => {
+        started.current = spread(nativeEvent.touches);
+        done.current = false;
+      },
+      onResponderMove: ({ nativeEvent }) => {
+        if (nativeEvent.touches.length < 2) return;
+        if (started.current === 0) started.current = spread(nativeEvent.touches);
+        if (done.current || spread(nativeEvent.touches) - started.current < spreadToOpenPoints) {
+          return;
+        }
+        done.current = true;
+        latest.current();
+      },
+      onResponderTerminationRequest: () => false,
+    };
+  }, []);
+  return <View {...handlers}>{children}</View>;
 }
 
 function keyOf(place: Place): string {
@@ -346,18 +575,23 @@ function keyOf(place: Place): string {
 const styles = StyleSheet.create({
   view: {
     ...StyleSheet.absoluteFill,
-    zIndex: 1,
     overflow: "hidden",
     backgroundColor: colours.surface,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "flex-end",
     minHeight: sizes.touchTarget + spacing.extraSmall,
     paddingVertical: spacing.small,
+    gap: spacing.small,
   },
   heading: { ...unseen, position: "absolute" },
+  ends: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.small,
+    marginLeft: "auto",
+  },
   close: { marginRight: -(sizes.touchTarget - sizes.icon.large) / 2 },
   middle: { flex: 1, justifyContent: "center" },
   carousel: { alignSelf: "stretch" },
@@ -366,4 +600,6 @@ const styles = StyleSheet.create({
   nameRow: { gap: spacing.small },
   rowScroll: { flexGrow: 0 },
   row: { flexGrow: 1, justifyContent: "center", alignItems: "flex-start" },
+  under: { flexDirection: "row", marginTop: spacing.extraLarge },
+  sheets: { position: "absolute", zIndex: 2 },
 });

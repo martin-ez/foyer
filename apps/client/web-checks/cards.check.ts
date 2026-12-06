@@ -1,8 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
-import { newNote, openNotebookOf, upToDate } from "./notes";
+import { openCard } from "./moving";
+import { newNote, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { cardsMembers, signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
@@ -22,14 +24,14 @@ async function addTaskForToday(page: Page, title: string) {
   await page.getByLabel("Date").fill(await todayInBrowser(page));
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
 }
 
 async function addEventOnNow(page: Page, space: string, title: string) {
   const today = await todayInBrowser(page);
   const hour = await page.evaluate(() => new Date().getHours());
   const two = (value: number) => String(value).padStart(2, "0");
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   await page.getByRole("button", { name: "New event" }).click();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
   await page.getByLabel("First day").fill(today);
@@ -38,7 +40,7 @@ async function addEventOnNow(page: Page, space: string, title: string) {
   await page.getByLabel("Ends at").fill(hour < 22 ? `${two(hour + 2)}:00` : "23:59");
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
   await page.getByRole("button", { name: "Add event" }).click();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
 }
 
 async function showCards(page: Page) {

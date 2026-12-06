@@ -17,3 +17,11 @@ export async function connectGoogleCalendar(calendars: Calendars): Promise<strin
 export function problemFromConnecting(): string | undefined {
   return undefined;
 }
+
+/** The iPad app never leaves for Google, so it has no address to come back to. */
+export function addressBeforeConnecting(): string | null {
+  return null;
+}
+
+/** The iPad app never leaves for Google, so it has no address to forget. */
+export function forgetAddressBeforeConnecting() {}

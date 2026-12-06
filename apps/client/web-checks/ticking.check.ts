@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
@@ -34,7 +35,7 @@ test("ticks a task on its sticker, and unticks it, on this device and another", 
   await expect(stickerCheckbox(page, title)).toBeChecked();
   await expectOnAnotherDevice(stickerCheckbox(other, title)).toBeChecked();
   await expect(page.getByLabel("Title")).toBeHidden();
-  await expect(page.getByText(/not saved yet/)).toBeHidden();
+  await saved(page);
   await saveScreenshot(page, testInfo, "ticked-sticker");
 
   await stickerCheckbox(other, title).click();

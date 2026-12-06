@@ -11,12 +11,13 @@ export type ButtonLook = "ink" | "pencil";
 export type ButtonPicture = "add" | "close";
 
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
- *  and pencil, the default, for every other choice, such as Put it back. A `small` one, such as
- *  Today among a view's arrows, is drawn lower but tapped as any other. */
+ *  and pencil, the default, for every other choice. A `small` one, such as Today among a view's
+ *  arrows, is drawn lower but tapped as any other. A `picture` goes before the title. */
 export function Button({
   title,
   look = "pencil",
   small = false,
+  picture,
   accessibilityLabel,
   disabled = false,
   onPress,
@@ -24,10 +25,12 @@ export function Button({
   title: string;
   look?: ButtonLook;
   small?: boolean;
+  picture?: ButtonPicture;
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const ink = disabled ? colours.faint : look === "ink" ? colours.sticker : colours.strong;
   return (
     <Pressable
       accessibilityRole="button"
@@ -40,9 +43,11 @@ export function Button({
       style={({ pressed }) => [
         styles.words,
         small ? styles.small : null,
+        picture ? styles.withPicture : null,
         ...looksFor(look, pressed, disabled),
       ]}
     >
+      {picture ? <Picture picture={picture} size={sizes.icon.round} colour={ink} /> : null}
       <Text
         style={[
           text.message,
@@ -194,6 +199,7 @@ const styles = StyleSheet.create({
     borderWidth: lines.stroke,
     borderRadius: radii.round,
   },
+  withPicture: { flexDirection: "row", gap: spacing.small, paddingLeft: spacing.medium },
   small: {
     minHeight: sizes.smallButton,
     height: sizes.smallButton,

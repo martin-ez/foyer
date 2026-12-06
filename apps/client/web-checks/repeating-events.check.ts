@@ -2,9 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { describeWeekday, isInColumn, openWeek } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
+import { openCard } from "./moving";
 import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { repeatingEventMembers, signIn } from "./sign-in";
+import { upToDate } from "./sync-status";
 import { addTask, bundleBuildTimeout, createSpaceOfItsOwn, openSpace } from "./tasks";
 
 /** A weekday of the week `weeks` weeks from this one, counted from Monday as 0, as an ISO 8601 date
@@ -31,7 +33,7 @@ test("lists each series added in Google once, shows each occurrence on its day, 
   const title = `Choir ${stamp}`;
   const daily = `Walk ${stamp}`;
   await signIn(page, email);
-  await expect(page.getByText("Up to date")).toBeVisible({ timeout: bundleBuildTimeout });
+  await upToDate(page);
   await connectAtFakeGoogle(page, /^Continue as /);
   const otherSpace = await createSpaceOfItsOwn(page);
   await openSpace(page, otherSpace);
@@ -60,7 +62,7 @@ test("lists each series added in Google once, shows each occurrence on its day, 
   }
 
   await readGoogleNow(page);
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await openCard(page, "Calendar");
   const weeks = 2;
   await openWeek(page, weeks);
   const wednesday = await describeWeekday(page, weeks, 2);

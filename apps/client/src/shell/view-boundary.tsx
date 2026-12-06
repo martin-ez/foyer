@@ -12,11 +12,12 @@ import {
   reloadApp,
   reloadForFile,
 } from "./app-files";
+import { useCardsHandle } from "./cards-handle";
 import { useHousehold } from "./household";
 
 /** Shows the open view, or, when drawing it fails, a message in its place that keeps the frame and
  *  the household's connection, so unsaved changes are still sent. Reloading waits until nothing is
- *  unsaved, as it does for a view whose file a deploy replaced. Opening another view tries again. */
+ *  unsaved, as it does for a view whose file a deploy replaced. Opening another card tries again. */
 export function ViewBoundary({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   return <Boundary openedAt={pathname}>{children}</Boundary>;
@@ -120,10 +121,14 @@ type Action = { title: string; onPress: () => void };
 const reloadAtOnce: Action = { title: "Reload", onPress: reloadApp };
 
 function Message({ line, action }: { line: string; action?: Action }) {
+  const cards = useCardsHandle();
   return (
     <View style={styles.message}>
       <Text style={styles.line}>{line}</Text>
-      {action ? <Button title={action.title} look="ink" onPress={action.onPress} /> : null}
+      <View style={styles.actions}>
+        {action ? <Button title={action.title} look="ink" onPress={action.onPress} /> : null}
+        {cards ? <Button title="All the cards" onPress={cards.show} /> : null}
+      </View>
     </View>
   );
 }
@@ -137,4 +142,5 @@ const styles = StyleSheet.create({
     padding: spacing.extraLarge,
   },
   line: { ...text.message, textAlign: "center" },
+  actions: { flexDirection: "row", gap: spacing.small },
 });

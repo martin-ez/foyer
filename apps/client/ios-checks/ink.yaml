@@ -2,6 +2,10 @@ appId: io.github.martin-ez.foyer
 name: Draws on the day page with the mouse, keeps it, and erases it
 ---
 - runFlow: steps/open-and-sign-in.yaml
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Calendar
 - tapOn: Draw with the mouse
 - tapOn: Even line
 - assertVisible:
@@ -16,10 +20,16 @@ name: Draws on the day page with the mouse, keeps it, and erases it
     end: 70%, 50%
     duration: 800
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 10000
 - takeScreenshot: ink-drawn-ipad
 - runFlow: steps/open-and-sign-in.yaml
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Calendar
 - takeScreenshot: ink-kept-ipad
 - tapOn: Draw with the mouse
 - tapOn: Eraser
@@ -28,6 +38,8 @@ name: Draws on the day page with the mouse, keeps it, and erases it
     end: 50%, 55%
     duration: 800
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 10000
 - takeScreenshot: ink-erased-ipad

@@ -4,7 +4,10 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - runFlow: steps/open-and-sign-in.yaml
 - evalScript: ${output.task = 'Wrap presents ' + Date.now()}
 - evalScript: ${output.note = 'Party ideas ' + Date.now()}
-- tapOn: Tasks
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Inbox
 - tapOn: New task
 - inputText: ${output.task}
 - tapOn: Add task
@@ -27,7 +30,7 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: "Task: ${output.task}"
 - assertVisible: Close
 - tapOn: Close
-- tapOn: Tasks
+- tapOn: Hide notebook
 - tapOn: "Task: ${output.task}"
 - tapOn: Stick something here
 - tapOn: Find something to stick here
@@ -36,7 +39,9 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: Done sticking
 - assertVisible: "Note: ${output.note}"
 - extendedWaitUntil:
-    visible: Up to date
+    visible:
+      id: sync-status
+      text: Up to date
     timeout: 10000
 - takeScreenshot: references-on-task-page-ipad
 - tapOn: Stick something here
