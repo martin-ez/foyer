@@ -40,6 +40,12 @@ export async function cardsCameIn(page: Page) {
  *  phone, and waits until its view is in front. */
 export async function openCard(page: Page, name: string) {
   await showAllCards(page);
+  await openCardAmongTheCards(page, name);
+}
+
+/** Opens the card named `name` among all the cards, choosing it by its name first on a phone, and
+ *  waits until its view is in front. */
+export async function openCardAmongTheCards(page: Page, name: string) {
   if (await cardNames(page).isVisible()) {
     await cardNames(page).getByRole("tab", { name, exact: true }).click();
   }

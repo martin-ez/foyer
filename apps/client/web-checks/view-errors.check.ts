@@ -1,6 +1,6 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
-import { allCardsHeading, openCard } from "./moving";
+import { cardsCameIn, openCard, openCardAmongTheCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { notSavedYet, offline, upToDate } from "./sync-status";
 import {
@@ -94,10 +94,12 @@ test("opens a view again after it failed, when another card is opened", async ({
 
   await throwInOpenView(page);
   await page.getByRole("button", { name: "All the cards" }).click();
-  await expect(allCardsHeading(page)).toBeAttached();
+  await cardsCameIn(page);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByText("This view couldn't be shown.")).toBeVisible();
-  await openCard(page, "Inbox");
+  await page.getByRole("button", { name: "All the cards" }).click();
+  await cardsCameIn(page);
+  await openCardAmongTheCards(page, "Inbox");
 
   await expect(page.getByText("This view couldn't be shown.")).toBeHidden();
   await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
