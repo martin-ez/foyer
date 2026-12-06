@@ -111,9 +111,9 @@ function Figure({
   const across = front * growth;
   const down = front * cards.tallness * growth;
   return (
-    <View style={[styles.figure, { marginHorizontal: across, marginVertical: down }]}>
+    <View style={[styles.figure, { marginHorizontal: across, marginTop: down }]}>
       {children}
-      <Text style={text.detail}>{caption}</Text>
+      <Text style={[text.detail, { marginTop: down }]}>{caption}</Text>
     </View>
   );
 }
