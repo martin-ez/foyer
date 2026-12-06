@@ -93,8 +93,7 @@ export class Household extends DurableObject<Env> {
 
   /** Opens a sync connection for the session the Worker checked, named by the headers in
    *  `syncConnectionHeaders`, and welcomes it with the number of the household's latest change and
-   *  the session's member. Reads the changes made in Google Calendar soon after. Refuses it, as an
-   *  unreachable backend would, while a local backend has taken the member offline. */
+   *  the session's member. Reads the changes made in Google Calendar soon after. */
   override async fetch(request: Request): Promise<Response> {
     const memberId = request.headers.get(syncConnectionHeaders.member);
     const sessionId = request.headers.get(syncConnectionHeaders.session);
@@ -307,9 +306,8 @@ export class Household extends DurableObject<Env> {
   }
 
   /** Takes the members who signed in with an email offline on a local backend for some seconds, as
-   *  if their devices had lost their connection: closes their sync connections, and refuses new
-   *  ones until then. Zero seconds lets them connect again at once. Does nothing on a deployed
-   *  backend. */
+   *  if their devices lost their connection: closes their sync connections and refuses new ones.
+   *  Zero seconds ends it. Does nothing on a deployed backend. */
   takeOfflineLocally(email: string, seconds: number): void {
     const now = Date.now();
     const members = this.ctx.storage.sql

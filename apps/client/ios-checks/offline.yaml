@@ -12,8 +12,8 @@ onFlowComplete:
     file: steps/open-card.yaml
     env:
       CARD: Calendar
-# A week ahead is always among the days the iPad keeps, and no other flow opens it.
 - repeat:
+    label: Go a week ahead, to a day the iPad always keeps and no other flow opens
     times: 7
     commands:
       - tapOn: Next day
@@ -21,8 +21,8 @@ onFlowComplete:
 - copyTextFrom:
     id: scene
 - evalScript: ${output.before = JSON.parse(maestro.copiedText).stickers.map(s => s.id)}
-# The sticker's corner goes where the page is tapped, at 11:00.
 - tapOn:
+    label: Tap the day at 11:00, where the new task's sticker puts its corner
     point: 75%, 55%
 - tapOn: Title
 - inputText: ${output.task}
@@ -66,8 +66,8 @@ onFlowComplete:
     id: sync-status
     text: Offline.* not saved yet
 - takeScreenshot: offline-kept-page-ipad
-# Two weeks ahead is past every day the iPad keeps.
 - repeat:
+    label: Go another week ahead, past every day the iPad keeps
     times: 7
     commands:
       - tapOn: Next day
@@ -85,8 +85,9 @@ onFlowComplete:
     timeout: 60000
 - assertNotVisible: .*isn't on this iPad.*
 
-# Opened afresh, the iPad holds only what the household saved.
-- runFlow: steps/open-and-sign-in.yaml
+- runFlow:
+    label: Open the app afresh, holding only what the household saved
+    file: steps/open-and-sign-in.yaml
 - runFlow:
     file: steps/open-card.yaml
     env:
@@ -107,18 +108,16 @@ onFlowComplete:
 - assertTrue: ${JSON.parse(maestro.copiedText).strokes.some(s => s.id == output.stroke)}
 - takeScreenshot: offline-saved-ipad
 
-# Leaves the day as it was.
-# A tap on the sticker sometimes doesn't open the task, so it's tapped again until it does.
 - repeat:
+    label: Open the task to delete it, tapping its sticker again if a tap is lost
     while:
       notVisible: Show on its page
     times: 3
     commands:
       - tapOn: "Task: ${output.task}.*"
       - waitForAnimationToEnd
-# The task's panel scrolls only under a swipe that starts on it, and Maestro counts what it clips
-# as visible, so it's scrolled to its end.
 - repeat:
+    label: Scroll the task's panel to its end, since Maestro counts what it clips as visible
     times: 3
     commands:
       - swipe:
