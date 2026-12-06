@@ -6,6 +6,7 @@ import { BackendStatus } from "../backend/backend-status";
 import { GoogleCalendarEntry } from "../calendar/google-calendar-views";
 import { CapturePanel } from "../capture/capture-panel";
 import { ShortcutsPanel } from "../capture/shortcuts-panel";
+import { AllCardsWhenAsked } from "../cards/all-cards-when-asked";
 import { CardsGallery } from "../cards/cards-gallery";
 import { Button, CaptureButton } from "../design/buttons";
 import { choice, chosen, sheet, text, textState, useLayout } from "../design/styles";
@@ -94,6 +95,7 @@ export function AppShell() {
         {CardsGallery ? <CardsGallery /> : null}
       </View>
       {side ? null : bar}
+      {AllCardsWhenAsked ? <AllCardsWhenAsked /> : null}
     </Tabs>
   );
 }

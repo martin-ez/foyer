@@ -302,14 +302,20 @@ export const cards = {
   width: 262,
   /** How tall a card is for each point of its width. */
   tallness: Math.SQRT2,
-  /** How wide the card in front is, on a phone and on a wide screen, and a card in the tray. */
-  front: { phone: 262, wide: 300 },
+  /** How wide a card is in the row of all the cards, on each device, and in the tray. */
+  front: { phone: 262, iPad: 300, desktop: 330 },
   tray: 100,
-  /** A card beside the one in front is smaller and faded; one opening grows; and in the tray,
-   *  the card under a task rises and grows to meet it. */
-  beside: { scale: 0.86, opacity: 0.75 },
+  /** A card beside the one in front is smaller and faded, `gap` points from it; one opening
+   *  grows; and in the tray, the card under a task rises and grows to meet it. */
+  beside: { scale: 0.86, opacity: 0.75, gap: 12 },
   opening: { scale: 1.16 },
   risen: { raise: 14, scale: 1.08 },
+  /** On a wide screen, each card in the row lies over the one before by `overlap`, turned by the
+   *  next of `tilts` in degrees, and the card someone came from lies straight, `lift` higher, on
+   *  top of the others. */
+  row: { overlap: 134, lift: 22, tilts: [-1.5, 1, -0.5, 0.5, -1, 1.5] },
+  /** How far the cards' names are under the row on a phone. */
+  namesGap: 30,
   /** How far a card's name is under it in the tray. */
   nameGap: 8,
   /** How many sheets lie under each kind of card, their edges showing one point apart: a ringed

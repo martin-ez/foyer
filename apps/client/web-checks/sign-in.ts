@@ -73,6 +73,13 @@ export const cardsMembers: Readonly<Record<string, string>> = {
   phone: "cards.phone@example.com",
 };
 
+/** Members only the checks of the view of all the cards sign in as, one for each viewport, so
+ *  their row holds only the spaces those checks make. */
+export const allCardsMembers: Readonly<Record<string, string>> = {
+  ipad: "all-cards.ipad@example.com",
+  phone: "all-cards.phone@example.com",
+};
+
 /** Everyone the checks' backend lets in, in place of `HOUSEHOLD_MEMBERS` in `.dev.vars`. */
 export const checksHouseholdMembers = [
   member,
@@ -87,6 +94,7 @@ export const checksHouseholdMembers = [
   ...Object.values(leavingMembers),
   ...Object.values(stayingMembers),
   ...Object.values(cardsMembers),
+  ...Object.values(allCardsMembers),
 ];
 
 /** Signs in to the checks' backend without Google, as `email`, which returns to the web app. */

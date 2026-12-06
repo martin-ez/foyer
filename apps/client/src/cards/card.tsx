@@ -15,7 +15,7 @@ const useNativeDriver = Platform.OS !== "web";
 const spring = { speed: 16, bounciness: 4 };
 
 /** The card of `place`, showing what's there now, `width` points wide: by default the width of
- *  the card in front on this layout, or of a card in the tray. Tapping it calls `onOpen`. Moving
+ *  a card in the row on this device, or of a card in the tray. Tapping it calls `onOpen`. Moving
  *  from one state to another is animated. */
 export function Card({
   place,
@@ -29,7 +29,7 @@ export function Card({
   onOpen: () => void;
 }) {
   const { member, state: household } = useHousehold();
-  const { wide } = useLayout();
+  const { device } = useLayout();
   const { members, spaces, items, stickers, completions } = household;
   const spaceId = place.kind === "space" ? place.spaceId : "";
   const contents = useMemo(
@@ -51,7 +51,7 @@ export function Card({
       contents={contents}
       members={members}
       state={state}
-      width={width ?? (inTray ? cards.tray : wide ? cards.front.wide : cards.front.phone)}
+      width={width ?? (inTray ? cards.tray : cards.front[device])}
       onOpen={onOpen}
     />
   );

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, type ViewStyle } from "react-native";
-import { Picture } from "./pictures";
+import { Picture, type PictureName } from "./pictures";
 import { text, textState, useLayout } from "./styles";
 import { boxShadow, colours, depth, lines, pressedSink, radii, sizes, spacing } from "./tokens";
 
@@ -87,6 +87,54 @@ export function RoundButton({
   );
 }
 
+/** A picture alone in a touch target, with no outline, named by `label` for screen readers, such
+ *  as Close above all the cards. */
+export function PictureButton({
+  label,
+  picture,
+  onPress,
+}: {
+  label: string;
+  picture: PictureName;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.bare, pressed ? pressedIn : null]}
+    >
+      <Picture picture={picture} size={sizes.icon.large} colour={colours.strong} />
+    </Pressable>
+  );
+}
+
+/** One of a row of tabs named by their titles, such as the cards' names under the row: small,
+ *  pencil, and ink while it's the one `selected`. */
+export function Tab({
+  title,
+  selected,
+  onPress,
+}: {
+  title: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const look = selected ? "ink" : "pencil";
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      aria-selected={selected}
+      hitSlop={(sizes.touchTarget - sizes.smallButton) / 2}
+      onPress={onPress}
+      style={({ pressed }) => [styles.words, styles.small, ...looksFor(look, pressed, false)]}
+    >
+      <Text style={[text.message, selected ? textState.reversed : null]}>{title}</Text>
+    </Pressable>
+  );
+}
+
 /** The capture button: dark and round with a plus, larger on a wide screen, and raised off the
  *  view it sits on. `expanded` says whether what it opens is open. */
 export function CaptureButton({
@@ -150,6 +198,12 @@ const styles = StyleSheet.create({
     minHeight: sizes.smallButton,
     height: sizes.smallButton,
     paddingHorizontal: spacing.medium,
+  },
+  bare: {
+    width: sizes.touchTarget,
+    height: sizes.touchTarget,
+    alignItems: "center",
+    justifyContent: "center",
   },
   round: {
     width: sizes.touchTarget,

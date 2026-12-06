@@ -105,8 +105,8 @@ function Figure({
   grows?: boolean;
   children: ReactNode;
 }) {
-  const { wide } = useLayout();
-  const front = wide ? cards.front.wide : cards.front.phone;
+  const { device } = useLayout();
+  const front = cards.front[device];
   const growth = grows ? (cards.opening.scale - 1) / 2 : 0;
   const across = front * growth;
   const down = front * cards.tallness * growth;
