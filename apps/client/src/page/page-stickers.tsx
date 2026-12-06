@@ -14,8 +14,6 @@ import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
 import { keepOnPage, stickerSize } from "./sticker-layout";
 
-/** How a sticker of each kind is cut: a task's label with round ends, an event's ticket with
- *  notched sides, and a note's slip of paper. */
 type Shape = "label" | "ticket" | "slip";
 
 const shapes: Partial<Record<StickerKind, Shape>> = {
@@ -24,7 +22,6 @@ const shapes: Partial<Record<StickerKind, Shape>> = {
   [StickerKind.NOTE]: "slip",
 };
 
-/** How a sticker is drawn: one line tall on a calendar page, and with a second line elsewhere. */
 type Look = (typeof sizes.sticker)[keyof typeof sizes.sticker];
 
 /** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. One
@@ -197,9 +194,6 @@ function StickerView({
   );
 }
 
-/** What a sticker whose item the member sees shows: a task's round tick, or a note's page, at its
- *  start, then its title, cut short to one line, and under it its second line; on a calendar page,
- *  one line with the time first. */
 function Contents({
   shape,
   item,
@@ -246,7 +240,6 @@ function Contents({
   );
 }
 
-/** A task's round tick on its sticker, ticked in `ticked`, the colour of whoever ticked it. */
 function RoundTick({ size, ticked }: { size: number; ticked: string | null }) {
   return (
     <View style={{ width: size, height: size }}>
@@ -260,35 +253,33 @@ function RoundTick({ size, ticked }: { size: number; ticked: string | null }) {
   );
 }
 
-/** An event's ticket: the sticker's paper with a notch `notch` deep in the middle of each side.
- *  Each half is a ring around its notch, clipped to the half, so the page shows through, shaded
- *  where the ticket's edge casts its shadow into the notch. */
 function TicketCut({ size, notch }: { size: PageSize; notch: number }) {
-  const half = size.width / 2 + lines.hairline;
-  const outer = Math.hypot(half, size.height / 2) + lines.hairline;
-  const ring = {
-    top: size.height / 2 - outer,
-    width: outer * 2,
-    height: outer * 2,
-    borderRadius: outer,
-    borderWidth: outer - notch,
+  const halfWidth = size.width / 2 + lines.hairline;
+  const toFarCorner = Math.hypot(halfWidth, size.height / 2) + lines.hairline;
+  const paperAroundNotch = {
+    top: size.height / 2 - toFarCorner,
+    width: toFarCorner * 2,
+    height: toFarCorner * 2,
+    borderRadius: toFarCorner,
+    borderWidth: toFarCorner - notch,
   };
-  const shade = { top: size.height / 2 - notch, width: notch * 2, height: notch * 2 };
+  const notchShadow = { top: size.height / 2 - notch, width: notch * 2, height: notch * 2 };
   return (
     <View style={styles.cut}>
-      <View style={[styles.half, { left: 0, width: half }]}>
-        <View style={[styles.ring, styles.paper, ring, { left: -outer }]} />
-        <View style={[styles.notch, shade, { left: -notch }]} />
+      <View style={[styles.half, { left: 0, width: halfWidth }]}>
+        <View style={[styles.ring, styles.paper, paperAroundNotch, { left: -toFarCorner }]} />
+        <View style={[styles.notch, notchShadow, { left: -notch }]} />
       </View>
-      <View style={[styles.half, { right: 0, width: half }]}>
-        <View style={[styles.ring, styles.paper, ring, { left: half - outer }]} />
-        <View style={[styles.notch, shade, { left: half - notch }]} />
+      <View style={[styles.half, { right: 0, width: halfWidth }]}>
+        <View
+          style={[styles.ring, styles.paper, paperAroundNotch, { left: halfWidth - toFarCorner }]}
+        />
+        <View style={[styles.notch, notchShadow, { left: halfWidth - notch }]} />
       </View>
     </View>
   );
 }
 
-/** Where a task's sticker is ticked: its round end, over the tick drawn on it. */
 function TickTarget({
   title,
   done,

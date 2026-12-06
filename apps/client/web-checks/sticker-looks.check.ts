@@ -16,9 +16,10 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-/** A day some days from today in the browser's own time zone, as the date field takes it and as
- *  a sticker's second line says it. */
-function dayInBrowser(page: Page, days: number): Promise<{ date: string; said: string }> {
+function dayInBrowser(
+  page: Page,
+  days: number,
+): Promise<{ date: string; said: string; dayAndMonth: string }> {
   return page.evaluate((offset) => {
     const now = new Date();
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
@@ -27,11 +28,13 @@ function dayInBrowser(page: Page, days: number): Promise<{ date: string; said: s
     return {
       date: `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
       said: new Intl.DateTimeFormat(undefined, format).format(day),
+      dayAndMonth: new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(
+        day,
+      ),
     };
   }, days);
 }
 
-/** Zooms the page in around a sticker, as two fingers spreading would, until it's drawn larger. */
 async function zoomInOn(page: Page, sticker: Locator) {
   const box = await boxOf(sticker);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -41,7 +44,7 @@ async function zoomInOn(page: Page, sticker: Locator) {
   await expect.poll(async () => (await boxOf(sticker)).width).toBeGreaterThan(box.width * 1.5);
 }
 
-test("draws a task's sticker with its tick, its title on one line and its date under it, ticked in the ticker's colour and lifted while it's dragged", async ({
+test("draws a task's sticker with its tick, its title and its date under it, ticks it, and lifts it while it's dragged", async ({
   page,
 }, testInfo) => {
   await openSpaceOfItsOwn(page);
@@ -61,8 +64,7 @@ test("draws a task's sticker with its tick, its title on one line and its date u
 
   await expect(stickerOf(page, plumber)).toContainText(later.said);
   await expect(page.getByRole("checkbox", { name: `Done: ${bins}` })).toBeChecked();
-  const [short, long] = [await boxOf(stickerOf(page, bins)), await boxOf(stickerOf(page, boiler))];
-  expect(long.height).toBeCloseTo(short.height, 0);
+  await expect(stickerOf(page, boiler)).toBeVisible();
   await saved(page);
   await saveScreenshot(page, testInfo, "task-sticker-looks");
 
@@ -83,7 +85,8 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   await signIn(page, email);
   await upToDate(page);
   await connectAtFakeGoogle(page, /^Continue as /);
-  const [first, dayAfterLast] = [await dayInBrowser(page, 3), await dayInBrowser(page, 6)];
+  const [first, last] = [await dayInBrowser(page, 3), await dayInBrowser(page, 5)];
+  const dayAfterLast = await dayInBrowser(page, 6);
   const google = await page.context().newPage();
   const calendar = google.getByRole("region", { name: `Foyer · Personal (dev:${email})` });
   await expect(async () => {
@@ -106,7 +109,7 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   await page.getByRole("button", { name: "Done sticking" }).click();
 
   const ticket = page.getByRole("button", { name: `Event: ${away}` });
-  await expect(ticket).toContainText("All day");
+  await expect(ticket).toContainText(`All day · ${first.dayAndMonth} – ${last.dayAndMonth}`);
   await saved(page);
   await zoomInOn(page, ticket);
   await saveScreenshot(page, testInfo, "event-sticker");

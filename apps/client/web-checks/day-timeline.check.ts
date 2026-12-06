@@ -51,7 +51,7 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await page.getByLabel("Title").fill(title);
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
   await page.getByRole("button", { name: "Add task" }).click();
-  await expect(timed(page, nine)).toBeVisible();
+  await expect(timed(page, nine)).toHaveText(`${nine} ${title}`);
   await saved(page);
   expect(await toHour(page, day, timed(page, nine), 9 * 60)).toBeCloseTo(0, 0);
 

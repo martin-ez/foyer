@@ -229,9 +229,9 @@ export function Scribble({
   height: number;
   colour: string;
 }) {
-  const depth = height * scribble.depth;
-  const step = height * scribble.step;
-  const from = height * scribble.inset;
+  const depth = height * scribbleShareOfHeight.depth;
+  const step = height * scribbleShareOfHeight.step;
+  const from = height * scribbleShareOfHeight.inset;
   const steps = Math.max(Math.floor((width - 2 * from) / step), 0);
   const top = (height - depth) / 2;
   return (
@@ -250,9 +250,7 @@ export function Scribble({
   );
 }
 
-/** A scribble's zigzag, by shares of its box's height: how deep it goes, how far apart its turns
- *  are, and how far in from the box's ends it starts and stops. */
-const scribble = { depth: 0.17, step: 0.13, inset: 0.22 };
+const scribbleShareOfHeight = { depth: 0.17, step: 0.13, inset: 0.22 };
 
 /** A note's first page in small, `size` points tall: a sheet of paper with the start of its
  *  writing, a line in the Pencil's blue over two in its black. Screen readers skip it. */
