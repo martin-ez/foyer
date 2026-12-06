@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { dayPage } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -49,7 +50,7 @@ test("opens on today's day page until another first screen is chosen", async ({
 
   await expect(page).toHaveURL(/\/calendar$/);
   await expect(page.getByRole("tab", { name: "Calendar", selected: true })).toBeVisible();
-  await expect(pageTitle(page)).toHaveText(await describeDayInBrowser(page, 0));
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("radio", { name: "Today's day page" })).toBeChecked();
   await saveScreenshot(page, testInfo, "first-screen-setting");

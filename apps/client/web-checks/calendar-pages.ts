@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { boxOf } from "./tasks";
 
 /** Shows the Calendar's day, week or month page. */
@@ -6,10 +6,18 @@ export function show(page: Page, span: "Day" | "Week" | "Month") {
   return page.getByRole("radio", { name: span }).click();
 }
 
+/** Brings the Calendar back to today's day, week or month, through its Today button, which it
+ *  shows only away from today. */
+export async function backToToday(page: Page) {
+  const today = page.getByRole("button", { name: "Today", exact: true });
+  if (await today.isVisible()) await today.click();
+  await expect(today).toBeHidden();
+}
+
 /** Opens the week page `weeks` weeks from this one. */
 export async function openWeek(page: Page, weeks: number) {
   await show(page, "Week");
-  await page.getByRole("button", { name: "Today" }).click();
+  await backToToday(page);
   for (let step = 0; step < weeks; step += 1) {
     await page.getByRole("button", { name: "Next week" }).click();
   }
@@ -77,7 +85,7 @@ export function describeDayOfMonth(page: Page, months: number, day: number): Pro
  *  and returns the day as the app describes it. */
 export async function openDayInMonth(page: Page, months: number, day: number): Promise<string> {
   await show(page, "Month");
-  await page.getByRole("button", { name: "Today" }).click();
+  await backToToday(page);
   for (let step = 0; step < months; step += 1) {
     await page.getByRole("button", { name: "Next month" }).click();
   }

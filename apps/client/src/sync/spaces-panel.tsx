@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { describeSpaceCalendar, shareReminder } from "../calendar/google-calendar";
 import { Button } from "../design/buttons";
-import { field, sheet, text, textState } from "../design/styles";
+import { field, sheet, text } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { Chip } from "../people/chip";
+import { RenameSpace } from "../spaces/rename-space";
 import { colourChoices, spaceTabColour } from "../spaces/space-colours";
 import { SpaceName } from "../spaces/space-tab";
 import type { HouseholdSync, SyncState } from "./household-sync";
@@ -110,32 +111,17 @@ function SpaceRow({
   onArchive: () => void;
   onOpen: () => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [choosingColour, setChoosingColour] = useState(false);
-  const problem = draft === null ? null : problemWith(draft);
-  const save = () => {
-    if (draft === null || problem) return;
-    if (draft.trim() !== space.name) onRename(draft);
-    setDraft(null);
-  };
 
-  if (draft !== null) {
+  if (renaming) {
     return (
-      <View>
-        <View style={styles.row}>
-          <TextInput
-            style={[styles.input, styles.grow]}
-            value={draft}
-            onChangeText={(text) => setDraft(limitSpaceName(text))}
-            onSubmitEditing={save}
-            accessibilityLabel={`New name for ${space.name}`}
-            autoFocus
-          />
-          <Button title="Save" look="ink" disabled={problem !== null} onPress={save} />
-          <Button title="Cancel" onPress={() => setDraft(null)} />
-        </View>
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-      </View>
+      <RenameSpace
+        name={space.name}
+        problemWith={problemWith}
+        onRename={onRename}
+        onDone={() => setRenaming(false)}
+      />
     );
   }
   const name = space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
@@ -152,7 +138,7 @@ function SpaceRow({
             <Button
               title="Rename"
               accessibilityLabel={`Rename ${space.name}`}
-              onPress={() => setDraft(space.name)}
+              onPress={() => setRenaming(true)}
             />
             <Button
               title="Colour"
@@ -267,7 +253,6 @@ const styles = StyleSheet.create({
   subheading: text.heading,
   archived: { gap: spacing.extraSmall, paddingTop: spacing.small },
   line: text.detail,
-  problem: { ...text.detail, ...textState.alert },
   list: { flexGrow: 0 },
   row: {
     flexDirection: "row",
@@ -277,7 +262,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.extraSmall,
   },
   member: { flexDirection: "row", alignItems: "center", gap: spacing.extraSmall },
-  grow: { flex: 1 },
   nameCell: { flexGrow: 1 },
   name: text.entry,
   newSpace: { gap: spacing.extraSmall },

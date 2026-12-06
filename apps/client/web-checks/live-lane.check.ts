@@ -9,7 +9,7 @@ import {
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { type Camera, fittedCamera, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
-import { describeDayOfMonth, openDayInMonth } from "./calendar-pages";
+import { dayPage, describeDayOfMonth, openDayInMonth } from "./calendar-pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 
@@ -89,20 +89,23 @@ test("shows who else is on the page and where they point, through the household"
   await expectOnAnotherDevice(samsMarker).toBeVisible();
 
   await sam.page.getByRole("button", { name: "Next day" }).click();
-  await expect(sam.page.getByRole("heading")).toHaveText(
-    await describeDayOfMonth(
+  await expect(
+    dayPage(
       sam.page,
-      dayNoOtherCheckOpens.months,
-      dayNoOtherCheckOpens.dayOfMonth + 1,
+      await describeDayOfMonth(
+        sam.page,
+        dayNoOtherCheckOpens.months,
+        dayNoOtherCheckOpens.dayOfMonth + 1,
+      ),
     ),
-  );
+  ).toBeVisible();
   await expect.poll(() => entered(sam).length).toBe(enteredBefore + 2);
   await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 0 });
   await expectOnAnotherDevice(samsMarker).toHaveCount(0);
   await expect(markerOf(sam.page, member)).toHaveCount(0);
 
   await sam.page.getByRole("button", { name: "Previous day" }).click();
-  await expect(sam.page.getByRole("heading")).toHaveText(day);
+  await expect(dayPage(sam.page, day)).toBeVisible();
   await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 1 });
   await expectOnAnotherDevice(samsMarker).toBeVisible();
 
@@ -122,7 +125,7 @@ test("shows who else is on the page and where they point, through the household"
 async function openDayNoOtherCheckOpens(device: Member) {
   const { months, dayOfMonth } = dayNoOtherCheckOpens;
   const name = await openDayInMonth(device.page, months, dayOfMonth);
-  await expect(device.page.getByRole("heading")).toHaveText(name);
+  await expect(dayPage(device.page, name)).toBeVisible();
   const pageId = await device.page.evaluate(
     ([ahead, of]) => {
       const now = new Date();

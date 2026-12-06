@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dayPage } from "./calendar-pages";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -18,7 +19,7 @@ test("the app opens, signs in and shows today's day page", async ({ page }, test
   await expect(page.getByText("Up to date")).toBeVisible();
   await expect(page.getByRole("button", { name: "Eraser" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Calendar", selected: true })).toBeVisible();
-  await expect(page.getByRole("heading")).toHaveText(await describeDayInBrowser(page, 0));
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
   await saveScreenshot(page, testInfo, "first-page");
 
   await page.getByRole("button", { name: "Account" }).click();

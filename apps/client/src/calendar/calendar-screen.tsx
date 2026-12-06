@@ -1,31 +1,27 @@
 import { calendarLayout, dayAt, dropOnDayPage, keepInDay } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { choice, chosen, joinedChoices, sheet, text, textState } from "../design/styles";
+import { sheet, text, useLayout } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
-import { describePage, pageIdOf, sizeOf } from "../page/open-page";
+import { pageIdOf, sizeOf } from "../page/open-page";
 import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
-import { TitleBar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
+import { Arrows, TitleRow } from "../shell/title-row";
 import type { SpotOnDay } from "../sync/household-sync";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks } from "../tasks/task-lists";
 import { AddToDay } from "./add-to-day";
 import { CalendarLabels } from "./calendar-labels";
-import { type CalendarSpan, type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
+import { calendarTitle, showsToday } from "./calendar-title";
+import { type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
 import { EventsPanel } from "./events-panel";
 import { ConnectGooglePrompt } from "./google-calendar-views";
-
-const spans: { span: CalendarSpan; name: string }[] = [
-  { span: "day", name: "Day" },
-  { span: "week", name: "Week" },
-  { span: "month", name: "Month" },
-];
+import { SpanSwitch } from "./span-switch";
 
 type Moving = { stickerId: string; at: Point; date: string };
 
@@ -42,6 +38,9 @@ export function CalendarScreen() {
   const pageId = pageIdOf(page);
   const size = sizeOf(page, state.pages);
   const layout = calendarLayout(pageId, size);
+  const { wide } = useLayout();
+  const today = localToday();
+  const named = calendarTitle(view, today, wide);
   const openedItem = opened === null || opened === "new" ? undefined : state.items.get(opened);
   const open = (itemId: string | "new" | null) => {
     setAdding(null);
@@ -59,14 +58,17 @@ export function CalendarScreen() {
 
   return (
     <View style={styles.fill}>
-      <TitleBar
-        title={describePage(page, state)}
-        after={<SpanPicker span={view.span} onPick={(span) => setView({ ...view, span })} />}
-      >
-        <Button title="Today" onPress={() => setView({ ...view, date: localToday() })} />
-        <Button title={`Previous ${view.span}`} onPress={() => setView(stepCalendar(view, -1))} />
-        <Button title={`Next ${view.span}`} onPress={() => setView(stepCalendar(view, 1))} />
-      </TitleBar>
+      <TitleRow title={named.title} subtitle={named.subtitle}>
+        {showsToday(view, today) ? null : (
+          <Button title="Today" small onPress={() => setView({ ...view, date: today })} />
+        )}
+        <Arrows
+          unit={view.span}
+          tight={!wide}
+          onStep={(steps) => setView(stepCalendar(view, steps))}
+        />
+        <SpanSwitch span={view.span} onPick={(span) => setView({ ...view, span })} />
+      </TitleRow>
       <ConnectGooglePrompt />
       {openedItem?.kind === ItemKind.TASK ? (
         <TaskEditor
@@ -135,42 +137,8 @@ function AskToChangeDate({ date, onAnswer }: { date: string; onAnswer: (yes: boo
   );
 }
 
-function SpanPicker({
-  span,
-  onPick,
-}: {
-  span: CalendarSpan;
-  onPick: (span: CalendarSpan) => void;
-}) {
-  return (
-    <View style={styles.picker} accessibilityRole="radiogroup" accessibilityLabel="Calendar view">
-      {spans.map((choice) => {
-        const picked = choice.span === span;
-        return (
-          <Pressable
-            key={choice.span}
-            accessibilityRole="radio"
-            aria-checked={picked}
-            onPress={() => onPick(choice.span)}
-            style={[styles.choice, picked ? styles.picked : null]}
-          >
-            <Text style={[styles.choiceName, picked ? styles.pickedName : null]}>
-              {choice.name}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  picker: joinedChoices,
-  choice,
-  picked: chosen,
-  choiceName: text.message,
-  pickedName: textState.chosen,
   cover: {
     position: "absolute",
     top: 0,

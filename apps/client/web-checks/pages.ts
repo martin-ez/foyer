@@ -41,3 +41,18 @@ export function describeWeekInBrowser(page: Page, weeks: number): Promise<string
     return `${format.format(monday)} – ${format.format(sunday)}`;
   }, weeks);
 }
+
+/** The Calendar's title for the day `days` days from today, by the browser's clock and time zone,
+ *  as the app names it: its weekday and number, such as "Tuesday 17". */
+export function dayTitleInBrowser(page: Page, days: number): Promise<string> {
+  return page.evaluate((offset) => {
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const parts = new Intl.DateTimeFormat(undefined, {
+      weekday: "long",
+      day: "numeric",
+    }).formatToParts(day);
+    const part = (type: string) => parts.find((found) => found.type === type)?.value;
+    return `${part("weekday")} ${part("day")}`;
+  }, days);
+}

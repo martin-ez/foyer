@@ -106,13 +106,23 @@ export function textStyle(look: TextLook): TextStyle {
 }
 
 /** Sizes in points: touch targets, where the phone's layout ends, each device's side margins and
- *  titles, small marks, the capture button and buttons' pictures, and the widths of panels and
- *  columns. */
+ *  titles, the controls beside a title, small marks, the capture button and buttons' pictures,
+ *  and the widths of panels and columns. */
 export const sizes = {
   touchTarget: 44,
   wideFrom: 700,
   margin: { phone: 20, iPad: 26, desktop: 32 },
   title: { phone: 32, wide: 36 },
+  /** How far below the top of a view's title the chevron beside it sits, at each title's size. */
+  handleDrop: { phone: 7, wide: 8 },
+  /** The height of a small pencil button among a view's arrows, such as Today, which still takes
+   *  a touch target's height to tap. */
+  smallButton: 34,
+  /** An arrow's width on a phone when the Calendar's switch shares the row. */
+  tightArrow: 36,
+  /** The Calendar's switch: each choice's width on a phone and on a wide screen, its height, and
+   *  the space between the choices and the switch's outline. */
+  switch: { choice: { phone: 32, wide: 36 }, height: 30, inset: 3 },
   /** Small things drawn in views: a box to tick or a handle, a swatch, and the round mark on
    *  today's number or the room a sticker keeps for its box. */
   mark: { small: 16, medium: 24, large: 32 },
@@ -122,13 +132,18 @@ export const sizes = {
     pointing: { width: 30, initial: 13 },
     waiting: { width: 28, initial: 13 },
     chip: { width: 22, initial: 10 },
+    /** Their chip beside a view's title, among the chips of whoever sees a space, each laid over
+     *  the one before by `overlap`. */
+    titleChip: { width: 26, initial: 12, overlap: 7 },
   },
   /** A space's tab beside its name: its width and height, and the space between it and the name. */
   spaceTab: { width: 7, height: 10, gap: 6 },
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 52, wide: 60 },
-  /** How long the strokes of a button's picture are, on a round button and the capture button. */
-  icon: { round: 12, capture: 18 },
+  /** How long the strokes of a button's picture are, on a round button and the capture button,
+   *  and the boxes other pictures are drawn in: small beside a view's title and in the Calendar's
+   *  switch, large on arrows and menus. */
+  icon: { round: 12, capture: 18, small: 20, large: 22 },
   /** A panel or a question laid over a view. */
   panel: 320,
   /** A column of lists, such as the overview's. */
@@ -145,6 +160,14 @@ export const textLooks = {
     size: sizes.title.wide,
     colour: "strong",
     lineHeight: 1.1,
+  },
+  /** Under a view's title: another day's date, a week's days, or who sees a space. */
+  subtitle: {
+    family: "printed",
+    weight: "light",
+    size: 14,
+    colour: "label",
+    lineHeight: 1.3,
   },
   /** The heading of a section or a panel, and a day's number on a calendar page. */
   heading: { family: "printed", weight: "medium", size: 16, colour: "strong" },
