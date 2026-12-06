@@ -1,0 +1,191 @@
+import { useEffect, useMemo, useState } from "react";
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useLayout } from "../design/styles";
+import { cardShadow, cards, cardTextStyle } from "../design/tokens";
+import { useHousehold } from "../shell/household";
+import { type CardContents, cardContents, cardLabel, type Place } from "./card-contents";
+import { CardFace, paperOf } from "./card-faces";
+
+/** Where a card is: in front, in the middle of the row; beside it, smaller and faded; opening,
+ *  grown as it opens into its view; in the tray, small, while a task is dragged; or risen there
+ *  to meet the task over it. */
+export type CardState = "front" | "beside" | "opening" | "tray" | "risen";
+
+const useNativeDriver = Platform.OS !== "web";
+const spring = { speed: 16, bounciness: 4 };
+
+/** The card of `place`, showing what's there now, `width` points wide: by default the width of
+ *  the card in front on this layout, or of a card in the tray. Tapping it calls `onOpen`. Moving
+ *  from one state to another is animated. */
+export function Card({
+  place,
+  state = "front",
+  width,
+  onOpen,
+}: {
+  place: Place;
+  state?: CardState;
+  width?: number;
+  onOpen: () => void;
+}) {
+  const { member, state: household } = useHousehold();
+  const { wide } = useLayout();
+  const { members, spaces, items, stickers, completions } = household;
+  const spaceId = place.kind === "space" ? place.spaceId : "";
+  const contents = useMemo(
+    () =>
+      cardContents(place.kind === "space" ? { kind: "space", spaceId } : { kind: place.kind }, {
+        memberId: member.id,
+        members,
+        spaces,
+        items,
+        stickers,
+        completions,
+      }),
+    [place.kind, spaceId, member.id, members, spaces, items, stickers, completions],
+  );
+  if (!contents) return null;
+  const inTray = state === "tray" || state === "risen";
+  return (
+    <CardView
+      contents={contents}
+      members={members}
+      state={state}
+      width={width ?? (inTray ? cards.tray : wide ? cards.front.wide : cards.front.phone)}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** A card showing `contents`, `width` points wide, in `state`. */
+export function CardView({
+  contents,
+  members,
+  state,
+  width,
+  onOpen,
+}: {
+  contents: CardContents;
+  members: readonly { id: string; name: string }[];
+  state: CardState;
+  width: number;
+  onOpen: () => void;
+}) {
+  const look = lookOf(state);
+  const [motion] = useState(() => ({
+    scale: new Animated.Value(look.scale),
+    opacity: new Animated.Value(look.opacity),
+    raise: new Animated.Value(look.raise),
+  }));
+  useEffect(() => {
+    const moving = Animated.parallel([
+      Animated.spring(motion.scale, { toValue: look.scale, useNativeDriver, ...spring }),
+      Animated.spring(motion.opacity, { toValue: look.opacity, useNativeDriver, ...spring }),
+      Animated.spring(motion.raise, { toValue: look.raise, useNativeDriver, ...spring }),
+    ]);
+    moving.start();
+    return () => moving.stop();
+  }, [motion, look.scale, look.opacity, look.raise]);
+
+  const height = width * cards.tallness;
+  const inTray = state === "tray" || state === "risen";
+  const label = cardLabel(contents);
+  return (
+    <View style={[{ width }, state === "risen" ? styles.above : null]}>
+      <Animated.View
+        style={{
+          width,
+          height,
+          opacity: motion.opacity,
+          transform: [{ translateY: Animated.multiply(motion.raise, -1) }, { scale: motion.scale }],
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={onOpen}
+          style={[
+            styles.paper,
+            cornersOf(contents),
+            { backgroundColor: paperOf(contents), boxShadow: cardShadow(sheetsOf(contents)) },
+          ]}
+        >
+          <View style={[styles.clip, cornersOf(contents)]}>
+            <CardFace contents={contents} members={members} scale={width / cards.width} />
+          </View>
+        </Pressable>
+      </Animated.View>
+      {inTray ? (
+        <Text
+          aria-hidden
+          numberOfLines={1}
+          style={[
+            cardTextStyle(state === "risen" ? cards.text.risenName : cards.text.name, 1),
+            styles.name,
+          ]}
+        >
+          {nameOf(contents)}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function lookOf(state: CardState): { scale: number; opacity: number; raise: number } {
+  switch (state) {
+    case "beside":
+      return { scale: cards.beside.scale, opacity: cards.beside.opacity, raise: 0 };
+    case "opening":
+      return { scale: cards.opening.scale, opacity: 1, raise: 0 };
+    case "risen":
+      return { scale: cards.risen.scale, opacity: 1, raise: cards.risen.raise };
+    default:
+      return { scale: 1, opacity: 1, raise: 0 };
+  }
+}
+
+function sheetsOf(contents: CardContents): number {
+  return cards.sheets[contents.kind];
+}
+
+function cornersOf(contents: CardContents) {
+  const { paper, foot, edge } = cards.corners;
+  switch (contents.kind) {
+    case "space":
+      return {
+        borderTopLeftRadius: paper,
+        borderBottomLeftRadius: paper,
+        borderTopRightRadius: edge,
+        borderBottomRightRadius: edge,
+      };
+    case "inbox":
+      return {
+        borderTopLeftRadius: paper,
+        borderTopRightRadius: paper,
+        borderBottomLeftRadius: foot,
+        borderBottomRightRadius: foot,
+      };
+    default:
+      return { borderRadius: paper };
+  }
+}
+
+function nameOf(contents: CardContents): string {
+  switch (contents.kind) {
+    case "today":
+      return "Today";
+    case "calendar":
+      return "Calendar";
+    case "inbox":
+      return "Inbox";
+    case "space":
+      return contents.space.name;
+  }
+}
+
+const styles = StyleSheet.create({
+  above: { zIndex: 1 },
+  paper: { flex: 1 },
+  clip: { flex: 1, overflow: "hidden" },
+  name: { marginTop: cards.nameGap, textAlign: "center" },
+});

@@ -1,6 +1,7 @@
 import { Platform, type TextStyle, useWindowDimensions, type ViewStyle } from "react-native";
 import {
   boxShadow,
+  cards,
   colours,
   depth,
   type Layout,
@@ -100,6 +101,11 @@ export function titleStyle(layout: Layout): TextStyle {
 /** A person's initial, at its size on one of their marks. */
 export function initialStyle(mark: keyof typeof sizes.person): TextStyle {
   return textStyle({ ...textLooks.initial, size: sizes.person[mark].initial });
+}
+
+/** A chip's initial on a card, at its size on a chip `width` points wide. */
+export function cardInitialStyle(width: number): TextStyle {
+  return textStyle({ ...textLooks.initial, size: width * cards.initial });
 }
 
 /** The layout for the window as it is now, in the iPad app or on the web. */

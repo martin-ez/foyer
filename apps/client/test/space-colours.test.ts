@@ -1,7 +1,7 @@
 import { spaceColours as palette } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import { memberColours, neutralSpaceColour } from "../src/design/tokens";
-import { colourChoices, spaceTabColour } from "../src/spaces/space-colours";
+import { colourChoices, spaceCoverColour, spaceTabColour } from "../src/spaces/space-colours";
 
 describe("spaceTabColour", () => {
   it("draws each colour in the palette apart from the others, the grey and members' colours", () => {
@@ -29,5 +29,17 @@ describe("colourChoices", () => {
       "Teal",
       "Moss",
     ]);
+  });
+});
+
+describe("spaceCoverColour", () => {
+  it("draws a space's cover in its tab's colour, a shade darker, as the cards show it", () => {
+    expect(spaceCoverColour("terracotta")).toBe("#B8643B");
+    expect(spaceCoverColour("sage")).toBe("#688B5B");
+    expect(spaceCoverColour("berry")).toBe("#9E3F46");
+  });
+
+  it("draws a cover neutral grey, a shade darker, for a colour the app doesn't know", () => {
+    expect(spaceCoverColour("vermilion")).toBe(spaceCoverColour(""));
   });
 });
