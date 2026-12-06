@@ -7,7 +7,7 @@ export type CalendarTitle = { title: string; subtitle: string };
 
 /** How the Calendar names what it shows: a day as "Friday 4" over "December 2026"; this, next and
  *  last week by name over their days, "30 Nov – 6 Dec", written out on a `wide` screen, and other
- *  weeks by their days over their year; a month by its name over its year. */
+ *  weeks by their days over their years; a month by its name over its year. */
 export function calendarTitle(
   { span, date }: CalendarView,
   today: string,
@@ -39,17 +39,19 @@ export function calendarTitle(
   const sunday = addDays(monday, 6);
   const [first, last] = [dateOf(monday), dateOf(sunday)];
   const acrossYears = first.getFullYear() !== last.getFullYear();
-  const day = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: wide ? "long" : "short",
-    ...(acrossYears ? { year: "numeric" } : null),
-  });
-  const days = `${day.format(first)} – ${day.format(last)}`;
+  const days = (withYears: boolean) => {
+    const day = new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: wide ? "long" : "short",
+      ...(withYears ? { year: "numeric" } : null),
+    });
+    return `${day.format(first)} – ${day.format(last)}`;
+  };
   const name = weekNames.get(daysBetween(firstDayOfWeek(today), monday) / 7);
-  if (name) return { title: name, subtitle: days };
+  if (name) return { title: name, subtitle: days(acrossYears) };
   const year = new Intl.DateTimeFormat(locale, { year: "numeric" });
   return {
-    title: days,
+    title: days(false),
     subtitle: acrossYears ? `${year.format(first)} – ${year.format(last)}` : year.format(first),
   };
 }

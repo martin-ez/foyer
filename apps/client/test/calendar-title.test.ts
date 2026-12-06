@@ -39,10 +39,16 @@ describe("calendarTitle", () => {
     });
   });
 
-  it("names a week across the new year by its days with their years, over both years", () => {
+  it("names a week across the new year by its days, over both years", () => {
     expect(
       calendarTitle({ span: "week", date: "2027-01-01" }, "2026-11-02", false, "en-GB"),
-    ).toEqual({ title: "28 Dec 2026 – 3 Jan 2027", subtitle: "2026 – 2027" });
+    ).toEqual({ title: "28 Dec – 3 Jan", subtitle: "2026 – 2027" });
+  });
+
+  it("gives this week's days their years when it crosses the new year", () => {
+    expect(
+      calendarTitle({ span: "week", date: "2027-01-01" }, "2026-12-30", false, "en-GB"),
+    ).toEqual({ title: "This week", subtitle: "28 Dec 2026 – 3 Jan 2027" });
   });
 
   it("names a month, over its year", () => {
