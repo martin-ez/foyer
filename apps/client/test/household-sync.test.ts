@@ -13,6 +13,7 @@ import {
   heightOfTime,
   inStrip,
   itemPageId,
+  itemStickerSize,
   newId,
   pageMargin,
   signedOutCloseCode,
@@ -20,7 +21,6 @@ import {
   spotInDay,
   stickerGap,
   strokeBounds,
-  taskStickerSize,
   timelineOf,
 } from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
@@ -1355,12 +1355,12 @@ describe("tasks and stickers", () => {
     expect(placed.map((change) => change.case)).toEqual(["itemCreate", "stickerPlace"]);
     expect(placed[1]?.value).toMatchObject({
       x: pageMargin,
-      y: 48 + taskStickerSize.height + stickerGap,
+      y: 48 + itemStickerSize.height + stickerGap,
     });
   });
 
   it("puts a task on the space's next page when its newest page is full", () => {
-    const low = a4Portrait.height - pageMargin - taskStickerSize.height;
+    const low = a4Portrait.height - pageMargin - itemStickerSize.height;
     startUpToDate(
       [spaceRow(1, inbox), inboxPageRow, itemRow(3, task), stickerRow(4, { ...sticker, y: low })],
       4,
@@ -1951,7 +1951,7 @@ describe("nesting tasks", () => {
         value: expect.objectContaining({
           pageId: partyBody,
           itemId: added,
-          y: 48 + taskStickerSize.height + stickerGap,
+          y: 48 + itemStickerSize.height + stickerGap,
         }),
       },
     ]);
@@ -2259,7 +2259,7 @@ describe("notes", () => {
         value: expect.objectContaining({
           pageId: added,
           x: pageMargin,
-          y: 100 + taskStickerSize.height + stickerGap,
+          y: 100 + itemStickerSize.height + stickerGap,
           kind: StickerKind.NOTE,
           itemId: ideas.id,
         }),

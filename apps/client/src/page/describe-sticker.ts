@@ -1,7 +1,8 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { minutesOf } from "@foyer/shared";
-import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import { timeOf } from "../calendar/events";
 import { describeTime } from "./calendar-date";
 
 /** What a sticker says to VoiceOver's users: its item's title, with a task's time and next date
@@ -21,4 +22,18 @@ export function describeSticker(sticker: Sticker, item: Item | undefined, locale
   const time = item.time === "" ? "" : `, at ${describeTime(minutesOf(item.time), locale)}`;
   const repeats = item.repeat ? `, repeats, next on ${item.date}` : "";
   return `Task: ${item.title}${time}${repeats}`;
+}
+
+/** The time a sticker one line tall, as on a calendar page, shows before its item's title: a
+ *  task's time, or when an event with times starts on the device's clock. Null for anything else,
+ *  such as an all-day event or a task without a time. */
+export function stickerClock(item: Item, locale?: string): string | null {
+  if (item.kind === ItemKind.TASK) {
+    return item.time === "" ? null : describeTime(minutesOf(item.time), locale);
+  }
+  const time = item.kind === ItemKind.EVENT ? timeOf(item) : null;
+  if (!time || time.allDay) return null;
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(
+    time.startsAt,
+  );
 }

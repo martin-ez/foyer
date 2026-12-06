@@ -8,12 +8,12 @@ import { describe, expect, it } from "vitest";
 import {
   canMoveTo,
   doneTasks,
-  isStickerDone,
   itemsUnder,
   openTasksUnder,
   shownTree,
   spaceList,
   spaceTree,
+  stickerTickedBy,
   todayList,
   whoTicked,
 } from "../src/tasks/task-lists";
@@ -171,9 +171,9 @@ describe("doneTasks", () => {
   });
 });
 
-describe("isStickerDone", () => {
-  const completion = (itemId: string, occurrence = "") =>
-    create(CompletionSchema, { id: `c${itemId}${occurrence}`, itemId, occurrence });
+describe("stickerTickedBy", () => {
+  const completion = (itemId: string, occurrence = "", doneBy = "alex") =>
+    create(CompletionSchema, { id: `c${itemId}${occurrence}`, itemId, occurrence, doneBy });
   const onDay = (itemId: string, occurrence: string) =>
     create(StickerSchema, {
       id: `s${itemId}${occurrence}`,
@@ -186,35 +186,37 @@ describe("isStickerDone", () => {
     repeat: "FREQ=WEEKLY;BYDAY=TU",
   });
 
-  it("shows a repeating task's sticker as done on a day it was ticked, and open on its next date", () => {
+  it("gives who ticked a repeating task on a sticker's day, and nobody on its next date", () => {
     const completions = [completion("a", "2026-11-17")];
 
-    expect(isStickerDone(onDay("a", "2026-11-17"), bins, completions)).toBe(true);
-    expect(isStickerDone(onDay("a", "2026-11-24"), bins, completions)).toBe(false);
+    expect(stickerTickedBy(onDay("a", "2026-11-17"), bins, completions)).toBe("alex");
+    expect(stickerTickedBy(onDay("a", "2026-11-24"), bins, completions)).toBeNull();
   });
 
-  it("shows a repeating task's sticker on a space's page as done when its next date is ticked", () => {
+  it("gives who ticked a repeating task's next date for its sticker on a space's page", () => {
     const onSpace = sticker("a", inbox.id, 1, 36);
 
-    expect(isStickerDone(onSpace, bins, [completion("a", "2026-11-17")])).toBe(false);
-    expect(isStickerDone(onSpace, bins, [completion("a", "2026-11-24")])).toBe(true);
+    expect(stickerTickedBy(onSpace, bins, [completion("a", "2026-11-17")])).toBeNull();
+    expect(stickerTickedBy(onSpace, bins, [completion("a", "2026-11-24")])).toBe("alex");
   });
 
-  it("shows every sticker of a task that doesn't repeat as done once it's ticked", () => {
+  it("gives who ticked a task that doesn't repeat for every sticker of it", () => {
     const once = task("b", inbox.id, "2026-11-20");
 
-    expect(isStickerDone(onDay("b", "2026-11-20"), once, [completion("b")])).toBe(true);
-    expect(isStickerDone(sticker("b", inbox.id, 1, 36), once, [completion("b")])).toBe(true);
-    expect(isStickerDone(onDay("b", "2026-11-20"), once, [])).toBe(false);
+    const bySam = [completion("b", "", "sam")];
+
+    expect(stickerTickedBy(onDay("b", "2026-11-20"), once, bySam)).toBe("sam");
+    expect(stickerTickedBy(sticker("b", inbox.id, 1, 36), once, bySam)).toBe("sam");
+    expect(stickerTickedBy(onDay("b", "2026-11-20"), once, [])).toBeNull();
   });
 
-  it("never shows a sticker done when the member can't see its item, or it isn't a task", () => {
+  it("gives nobody when the member can't see a sticker's item, or it isn't a task", () => {
     const event = create(ItemSchema, { id: "e", kind: ItemKind.EVENT, title: "Dinner" });
 
     expect(
-      isStickerDone(onDay("a", "2026-11-17"), undefined, [completion("a", "2026-11-17")]),
-    ).toBe(false);
-    expect(isStickerDone(onDay("e", "2026-11-20"), event, [completion("e")])).toBe(false);
+      stickerTickedBy(onDay("a", "2026-11-17"), undefined, [completion("a", "2026-11-17")]),
+    ).toBeNull();
+    expect(stickerTickedBy(onDay("e", "2026-11-20"), event, [completion("e")])).toBeNull();
   });
 });
 

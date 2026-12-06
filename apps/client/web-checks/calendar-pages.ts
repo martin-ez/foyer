@@ -124,10 +124,12 @@ export function describeTimeInBrowser(page: Page, minutes: number): Promise<stri
   }, minutes);
 }
 
-/** Where a whole hour, in minutes after midnight, is printed beside a day page's timeline. */
+/** Where a whole hour, in minutes after midnight, is printed beside a day page's timeline, rather
+ *  than on a sticker at that time. */
 export async function hourOnTimeline(page: Page, day: string, minutes: number) {
   const name = await describeTimeInBrowser(page, minutes);
-  return boxOf(dayPage(page, day).getByText(name, { exact: true }));
+  const offStickers = page.locator(":not([role=button] *)");
+  return boxOf(dayPage(page, day).getByText(name, { exact: true }).and(offStickers));
 }
 
 /** Taps an empty spot on a day page's timeline at a whole hour, right of the hours. */

@@ -3,7 +3,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { StickerKind, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { describe, expect, it } from "vitest";
-import { describeSticker } from "../src/page/describe-sticker";
+import { describeSticker, stickerClock } from "../src/page/describe-sticker";
 
 const task = create(ItemSchema, {
   id: "019a8f4e-5c00-7000-8000-0000000000c1",
@@ -78,5 +78,30 @@ describe("describeSticker", () => {
 
   it("calls a sticker of a kind the app can't draw yet a sticker", () => {
     expect(describeSticker(sticker(99 as StickerKind), undefined)).toBe("Sticker");
+  });
+});
+
+describe("stickerClock", () => {
+  it("shows a task's time on the device's clock, and nothing for a task without one", () => {
+    const timed = { ...task, time: "19:00", date: "2026-11-24" };
+
+    expect(stickerClock(timed, "en-GB")).toBe("19:00");
+    expect(stickerClock(timed, "en-US")).toBe("7:00 PM");
+    expect(stickerClock(task, "en-GB")).toBeNull();
+  });
+
+  it("shows when an event with times starts, and nothing for an all-day event or a note", () => {
+    const startsAt = new Date(2026, 10, 20, 8, 30).getTime();
+    const timed = {
+      ...task,
+      kind: ItemKind.EVENT,
+      startsAt: timestampFromMs(startsAt),
+      endsAt: timestampFromMs(startsAt + 60 * 60_000),
+    };
+    const allDay = { ...task, kind: ItemKind.EVENT, startsOn: "2026-12-07", endsOn: "2026-12-09" };
+
+    expect(stickerClock(timed, "en-US")).toBe("8:30 AM");
+    expect(stickerClock(allDay, "en-GB")).toBeNull();
+    expect(stickerClock({ ...task, kind: ItemKind.NOTE }, "en-GB")).toBeNull();
   });
 });

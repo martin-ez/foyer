@@ -12,6 +12,7 @@ import {
   dropOnDayPage,
   heightOfTime,
   inStrip,
+  itemStickerSize,
   keepInDay,
   type PlacedSticker,
   pileStep,
@@ -20,7 +21,6 @@ import {
   spotAtTime,
   spotInDay,
   stickerSizeOn,
-  taskStickerSize,
   timelineOf,
 } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
@@ -65,7 +65,7 @@ describe("stickerSizeOn", () => {
 
   it("gives stickers on other pages their kind's size", () => {
     expect(stickerSizeOn("space:0190c6c4-6c2b-7d4e-8a1b-1234567890ab:1", "task")).toEqual(
-      taskStickerSize,
+      itemStickerSize,
     );
   });
 

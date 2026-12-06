@@ -147,6 +147,13 @@ export const sizes = {
      *  the one before by `overlap`. */
     titleChip: { width: 26, initial: 12, overlap: 7 },
   },
+  /** A sticker on a page, in the page's points: with a second line, as on most pages, or one line
+   *  tall, as on calendar pages. Each has its round tick, centred in a task's round end, the room
+   *  its words keep from its ends, and how deep the notches in an event's sides are. */
+  sticker: {
+    twoLines: { tick: 26, end: 16, notch: 5 },
+    oneLine: { tick: 20, end: 12, notch: 4 },
+  },
   /** A space's tab beside its name: its width and height, and the space between it and the name. */
   spaceTab: { width: 7, height: 10, gap: 6 },
   /** A row in a list: its round tick's width, and how far each level of items under an item is

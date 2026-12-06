@@ -218,6 +218,42 @@ function markStyle(mark: Mark, scale: number, width: number, colour: string) {
   } as const;
 }
 
+/** A scribble over what can't be seen, such as a hidden sticker's contents: a zigzag across a box
+ *  `width` by `height` points, as deep and as dense as the box is tall. Screen readers skip it. */
+export function Scribble({
+  width,
+  height,
+  colour,
+}: {
+  width: number;
+  height: number;
+  colour: string;
+}) {
+  const depth = height * scribble.depth;
+  const step = height * scribble.step;
+  const from = height * scribble.inset;
+  const steps = Math.max(Math.floor((width - 2 * from) / step), 0);
+  const top = (height - depth) / 2;
+  return (
+    <View aria-hidden style={[styles.over, { width, height }]}>
+      {Array.from({ length: steps }, (_, index) => {
+        const x = from + index * step;
+        const [y1, y2] = index % 2 === 0 ? [top + depth, top] : [top, top + depth];
+        return (
+          <View
+            key={x}
+            style={markStyle({ line: [x, y1, x + step, y2] }, 1, marks.stroke, colour)}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/** A scribble's zigzag, by shares of its box's height: how deep it goes, how far apart its turns
+ *  are, and how far in from the box's ends it starts and stops. */
+const scribble = { depth: 0.17, step: 0.13, inset: 0.22 };
+
 /** A note's first page in small, `size` points tall: a sheet of paper with the start of its
  *  writing, a line in the Pencil's blue over two in its black. Screen readers skip it. */
 export function NotePicture({ size }: { size: number }) {
@@ -257,6 +293,7 @@ const styles = StyleSheet.create({
     borderWidth: lines.hairline,
   },
   centred: { alignItems: "center", justifyContent: "center" },
+  over: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },
   turned: { transform: [{ rotate: "45deg" }] },
   stroke: { position: "absolute", height: lines.stroke, borderRadius: radii.round },
   upright: { transform: [{ rotate: "90deg" }] },
