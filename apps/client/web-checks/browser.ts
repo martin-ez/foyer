@@ -13,8 +13,16 @@ export const browser = {
   launchOptions: { executablePath },
 } satisfies PlaywrightTestConfig["use"];
 
-/** The viewports every web check runs in, an iPad's and a phone's, named for screenshots. */
+/** The tag of a check whose behaviour doesn't depend on the screen, such as how a change syncs,
+ *  which runs in the iPad's viewport only, unless `CHECK_EVERY_VIEWPORT=1` asks for both. */
+export const oneViewport = "@one-viewport";
+
+/** The viewports the web checks run in, an iPad's and a phone's, named for screenshots. */
 export const viewports = [
   { name: "ipad", use: { ...devices["iPad Pro 11 landscape"], browserName: "chromium" } },
-  { name: "phone", use: { ...devices["iPhone 15"], browserName: "chromium" } },
+  {
+    name: "phone",
+    use: { ...devices["iPhone 15"], browserName: "chromium" },
+    grepInvert: process.env.CHECK_EVERY_VIEWPORT === "1" ? undefined : new RegExp(oneViewport),
+  },
 ] satisfies PlaywrightTestConfig["projects"];

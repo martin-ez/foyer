@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { dayPage } from "./calendar-pages";
 import { openCard, showAllCards } from "./moving";
 import { describeDayInBrowser } from "./pages";
@@ -33,7 +34,9 @@ test("the app opens, signs in and shows today, then today's day page", async ({
   await expect(page.getByText(/^Signed in as /)).toBeVisible();
 });
 
-test("says why sign-in didn't work once it returns to the app", async ({ page }) => {
+test("says why sign-in didn't work once it returns to the app", { tag: oneViewport }, async ({
+  page,
+}) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
 
   await page.goto("/?sign-in-error=not-in-household");

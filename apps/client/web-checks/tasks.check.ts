@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { saveScreenshot } from "./screenshot";
 import {
   addTask,
@@ -18,22 +19,28 @@ test.beforeEach(async ({ page }) => {
   space = await openSpaceOfItsOwn(page);
 });
 
-test("lists a space's tasks in the order of their stickers", async ({ page }, testInfo) => {
-  const first = await addTask(page);
-  const second = await addTask(page);
+test(
+  "lists a space's tasks in the order of their stickers",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const first = await addTask(page);
+    const second = await addTask(page);
 
-  await page.getByRole("button", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "List", exact: true }).click();
 
-  const list = page.getByRole("list", { name: space });
-  const titles = await list.getByRole("button").allTextContents();
-  expect(titles.indexOf(first)).toBeGreaterThanOrEqual(0);
-  expect(titles.indexOf(second)).toBeGreaterThan(titles.indexOf(first));
-  await saveScreenshot(page, testInfo, "space-list");
-  await page.getByRole("button", { name: "Hide list" }).click();
-  await expect(list).toBeHidden();
-});
+    const list = page.getByRole("list", { name: space });
+    const titles = await list.getByRole("button").allTextContents();
+    expect(titles.indexOf(first)).toBeGreaterThanOrEqual(0);
+    expect(titles.indexOf(second)).toBeGreaterThan(titles.indexOf(first));
+    await saveScreenshot(page, testInfo, "space-list");
+    await page.getByRole("button", { name: "Hide list" }).click();
+    await expect(list).toBeHidden();
+  },
+);
 
-test("edits a task's title, description and date, on this device and another", async ({ page }) => {
+test("edits a task's title, description and date, on this device and another", {
+  tag: oneViewport,
+}, async ({ page }) => {
   const title = await addTask(page);
   const other = await sameMemberOnAnotherDevice(page, space);
   const renamed = `${title} renamed`;
@@ -53,7 +60,9 @@ test("edits a task's title, description and date, on this device and another", a
   await expectOnAnotherDevice(other.getByLabel("Date")).toHaveValue("2026-11-20");
 });
 
-test("keeps a rename made on another device while the task is open here", async ({ page }) => {
+test("keeps a rename made on another device while the task is open here", {
+  tag: oneViewport,
+}, async ({ page }) => {
   const title = await addTask(page);
   const other = await sameMemberOnAnotherDevice(page, space);
   const renamed = `${title} renamed`;
@@ -74,7 +83,9 @@ test("keeps a rename made on another device while the task is open here", async 
   await expect(stickerOf(page, renamed)).toBeVisible();
 });
 
-test("won't save a blank title or a date that isn't a day", async ({ page }) => {
+test("won't save a blank title or a date that isn't a day", { tag: oneViewport }, async ({
+  page,
+}) => {
   const title = await addTask(page);
   await stickerOf(page, title).click();
 
@@ -87,7 +98,7 @@ test("won't save a blank title or a date that isn't a day", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
-test("lists tasks dated today under Today", async ({ page }, testInfo) => {
+test("lists tasks dated today under Today", { tag: oneViewport }, async ({ page }, testInfo) => {
   const title = await addTask(page);
   await stickerOf(page, title).click();
   await page.getByLabel("Date").fill(await todayInBrowser(page));
@@ -106,23 +117,29 @@ test("lists tasks dated today under Today", async ({ page }, testInfo) => {
   await expect(page.getByLabel("Title")).toHaveValue(title);
 });
 
-test("moves a task to another space, with its sticker", async ({ page }, testInfo) => {
-  const title = await addTask(page);
-  await stickerOf(page, title).click();
+test(
+  "moves a task to another space, with its sticker",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const title = await addTask(page);
+    await stickerOf(page, title).click();
 
-  await page
-    .getByRole("button", { name: /^Move to Personal/ })
-    .first()
-    .click();
+    await page
+      .getByRole("button", { name: /^Move to Personal/ })
+      .first()
+      .click();
 
-  await expect(stickerOf(page, title)).toBeHidden();
-  await page.getByRole("button", { name: "Show on its page" }).click();
-  await expect(pageTitle(page)).toHaveText(/^Personal.*, page \d+$/);
-  await expect(stickerOf(page, title)).toBeVisible();
-  await saveScreenshot(page, testInfo, "moved-task");
-});
+    await expect(stickerOf(page, title)).toBeHidden();
+    await page.getByRole("button", { name: "Show on its page" }).click();
+    await expect(pageTitle(page)).toHaveText(/^Personal.*, page \d+$/);
+    await expect(stickerOf(page, title)).toBeVisible();
+    await saveScreenshot(page, testInfo, "moved-task");
+  },
+);
 
-test("deletes a task after asking, on this device and another", async ({ page }) => {
+test("deletes a task after asking, on this device and another", { tag: oneViewport }, async ({
+  page,
+}) => {
   const title = await addTask(page);
   const other = await sameMemberOnAnotherDevice(page, space);
   await expect(stickerOf(other, title)).toBeVisible();

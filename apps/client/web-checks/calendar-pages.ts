@@ -44,10 +44,26 @@ export function dayLabel(page: Page, day: string): Locator {
 }
 
 /** Taps an empty spot in a day's column on a week page, `down` times its label's height below
- *  its label: up to about 12 stays on the page. */
+ *  its label: up to about 12 stays on the page. Waits for a page sliding in to come to rest. */
 export async function tapInDay(page: Page, day: string, down: number) {
-  const label = await boxOf(dayLabel(page, day));
+  const label = await settledBoxOf(page, dayLabel(page, day));
   await page.mouse.click(label.x + label.width / 3, label.y + label.height * (1 + down));
+}
+
+async function settledBoxOf(page: Page, locator: Locator) {
+  let last = await boxOf(locator);
+  await expect
+    .poll(async () => {
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      const box = await boxOf(locator);
+      const still = box.x === last.x && box.y === last.y;
+      last = box;
+      return still;
+    })
+    .toBe(true);
+  return last;
 }
 
 /** Whether a sticker sits in a day's column on a week page. */

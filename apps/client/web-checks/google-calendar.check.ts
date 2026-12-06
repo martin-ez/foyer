@@ -1,5 +1,6 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import {
   dayPage,
   describeTimeInBrowser,
@@ -60,62 +61,72 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
 
-test("connects Google Calendar, makes a calendar for each space, and disconnects", async ({
-  page,
-}, testInfo) => {
-  await signInDisconnected(page, memberOfItsOwnFor(testInfo));
-  await expect(page.getByText(connectPrompt)).toBeVisible();
-  await saveScreenshot(page, testInfo, "google-calendar-prompt");
+test(
+  "connects Google Calendar, makes a calendar for each space, and disconnects",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    await signInDisconnected(page, memberOfItsOwnFor(testInfo));
+    await expect(page.getByText(connectPrompt)).toBeVisible();
+    await saveScreenshot(page, testInfo, "google-calendar-prompt");
 
-  await connectAtFakeGoogle(page, /^Continue as /);
-  await expect(page).toHaveURL(/\/calendar$/);
-  await expect(page.getByText(connectPrompt)).toBeHidden();
-  await openAccount(page);
-  await expect(page.getByText("Google Calendar: Connected")).toBeVisible();
-  await saveScreenshot(page, testInfo, "google-calendar-connected");
-  await hideAccount(page);
+    await connectAtFakeGoogle(page, /^Continue as /);
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.getByText(connectPrompt)).toBeHidden();
+    await openAccount(page);
+    await expect(page.getByText("Google Calendar: Connected")).toBeVisible();
+    await saveScreenshot(page, testInfo, "google-calendar-connected");
+    await hideAccount(page);
 
-  await openSpaces(page);
-  await expect(page.getByText("Calendar in your Google account").first()).toBeVisible();
-  await saveScreenshot(page, testInfo, "google-calendar-spaces");
+    await openSpaces(page);
+    await expect(page.getByText("Calendar in your Google account").first()).toBeVisible();
+    await saveScreenshot(page, testInfo, "google-calendar-spaces");
 
-  await openAccount(page);
-  await page.getByRole("button", { name: "Disconnect Google Calendar" }).click();
-  await page.getByRole("button", { name: "Stay connected" }).click();
-  await expect(page.getByText("Google Calendar: Connected")).toBeVisible();
-  await page.getByRole("button", { name: "Disconnect Google Calendar" }).click();
-  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
-  await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
-  await hideAccount(page);
-  await expect(
-    page.getByText("Calendar paused until you reconnect Google Calendar").first(),
-  ).toBeVisible();
-  await saveScreenshot(page, testInfo, "google-calendar-paused");
-});
+    await openAccount(page);
+    await page.getByRole("button", { name: "Disconnect Google Calendar" }).click();
+    await page.getByRole("button", { name: "Stay connected" }).click();
+    await expect(page.getByText("Google Calendar: Connected")).toBeVisible();
+    await page.getByRole("button", { name: "Disconnect Google Calendar" }).click();
+    await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+    await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
+    await hideAccount(page);
+    await expect(
+      page.getByText("Calendar paused until you reconnect Google Calendar").first(),
+    ).toBeVisible();
+    await saveScreenshot(page, testInfo, "google-calendar-paused");
+  },
+);
 
-test("says so when someone connects another Google account", async ({ page }, testInfo) => {
-  await signInDisconnected(page, memberOfItsOwnFor(testInfo));
+test(
+  "says so when someone connects another Google account",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    await signInDisconnected(page, memberOfItsOwnFor(testInfo));
 
-  await connectAtFakeGoogle(page, /^Continue with another account$/);
+    await connectAtFakeGoogle(page, /^Continue with another account$/);
 
-  await expect(
-    page.getByText(
-      "That isn't the Google account you sign in with. Connect Google Calendar with that one.",
-    ),
-  ).toBeVisible();
-  await expect(page.getByText(connectPrompt)).toBeVisible();
-  await saveScreenshot(page, testInfo, "google-calendar-other-account");
-});
+    await expect(
+      page.getByText(
+        "That isn't the Google account you sign in with. Connect Google Calendar with that one.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(connectPrompt)).toBeVisible();
+    await saveScreenshot(page, testInfo, "google-calendar-other-account");
+  },
+);
 
-test("returns without connecting when someone cancels", async ({ page }, testInfo) => {
-  await signInDisconnected(page, memberOfItsOwnFor(testInfo));
+test(
+  "returns without connecting when someone cancels",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    await signInDisconnected(page, memberOfItsOwnFor(testInfo));
 
-  await connectAtFakeGoogle(page, /^Cancel$/);
+    await connectAtFakeGoogle(page, /^Cancel$/);
 
-  await expect(page.getByText(connectPrompt)).toBeVisible();
-  await openAccount(page);
-  await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
-});
+    await expect(page.getByText(connectPrompt)).toBeVisible();
+    await openAccount(page);
+    await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
+  },
+);
 
 async function ensurePersonalSpace(page: Page, name: string) {
   await openSpaces(page);

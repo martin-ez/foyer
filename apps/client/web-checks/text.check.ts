@@ -7,6 +7,7 @@ import {
   type WebSocketRoute,
 } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { openDayInWeek } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
@@ -199,26 +200,28 @@ test("styles and nests lines with the bar and the keyboard, and deletes text", a
   await saved(page);
 });
 
-test("writes on a task's body page, which the member's other devices show", async ({
-  page,
-}, testInfo) => {
-  const space = await openSpaceOfItsOwn(page);
-  const task = await addTask(page, `Trip ${Date.now()}`);
-  await stickerOf(page, task).click();
-  await addTextAt(page, openPage(page, task), 0.1, 0.4);
-  await page.keyboard.type("## Pack");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("1. Passports");
-  await done(page);
-  await expect(textGroupNamed(page, "Pack\n1. Passports")).toBeVisible();
-  await saveScreenshot(page, testInfo, "text-on-body-page");
+test(
+  "writes on a task's body page, which the member's other devices show",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const space = await openSpaceOfItsOwn(page);
+    const task = await addTask(page, `Trip ${Date.now()}`);
+    await stickerOf(page, task).click();
+    await addTextAt(page, openPage(page, task), 0.1, 0.4);
+    await page.keyboard.type("## Pack");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("1. Passports");
+    await done(page);
+    await expect(textGroupNamed(page, "Pack\n1. Passports")).toBeVisible();
+    await saveScreenshot(page, testInfo, "text-on-body-page");
 
-  const other = await sameMemberOnAnotherDevice(page, space);
-  await stickerOf(other, task).click();
-  await expectOnAnotherDevice(textGroupNamed(other, "Pack\n1. Passports")).toBeVisible();
-});
+    const other = await sameMemberOnAnotherDevice(page, space);
+    await stickerOf(other, task).click();
+    await expectOnAnotherDevice(textGroupNamed(other, "Pack\n1. Passports")).toBeVisible();
+  },
+);
 
-test("can't change text while offline", async ({ page }, testInfo) => {
+test("can't change text while offline", { tag: oneViewport }, async ({ page }, testInfo) => {
   let online = true;
   let connection: WebSocketRoute | undefined;
   await page.routeWebSocket(/\/sync$/, (socket) => {

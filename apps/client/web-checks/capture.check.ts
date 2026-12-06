@@ -1,4 +1,5 @@
 import { expect, type Page, type TestInfo, test, type WebSocketRoute } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { closeAllCards, openCard, showAllCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
@@ -79,7 +80,9 @@ test("captures a task into the Inbox from each card's view", async ({ page }, te
   }
 });
 
-test("captures several tasks in a row without leaving the field", async ({ page }) => {
+test("captures several tasks in a row without leaving the field", { tag: oneViewport }, async ({
+  page,
+}) => {
   await open(page);
   await page.getByRole("button", { name: "Capture a task" }).click();
   const first = `Buy stamps ${Date.now()}`;
@@ -96,9 +99,9 @@ test("captures several tasks in a row without leaving the field", async ({ page 
   }
 });
 
-test("says which task it added until the next is typed, even when it's the same", async ({
-  page,
-}) => {
+test("says which task it added until the next is typed, even when it's the same", {
+  tag: oneViewport,
+}, async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Capture a task" }).click();
   const title = `Buy stamps ${Date.now()}`;
@@ -113,7 +116,7 @@ test("says which task it added until the next is typed, even when it's the same"
   await expect(status).toHaveText(`Added “${title}” to Inbox`);
 });
 
-test("won't capture a blank title", async ({ page }) => {
+test("won't capture a blank title", { tag: oneViewport }, async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Capture a task" }).click();
 
@@ -122,55 +125,59 @@ test("won't capture a blank title", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add to Inbox" })).toBeDisabled();
 });
 
-test("makes a capture key that a Shortcut captures with, then replaces and removes it", async ({
-  page,
-}, testInfo) => {
-  await open(page, keyHolderOfItsOwnFor(testInfo));
-  await openShortcuts(page);
+test(
+  "makes a capture key that a Shortcut captures with, then replaces and removes it",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    await open(page, keyHolderOfItsOwnFor(testInfo));
+    await openShortcuts(page);
 
-  const key = await makeKey(page);
-  const address = (await page.getByLabel("Capture address").textContent()) ?? "";
-  await expect(page.getByText(/^Your capture key was made on .+, and never used\.$/)).toBeVisible();
-  await saveScreenshot(page, testInfo, "capture-key");
-  await closeAllCards(page);
+    const key = await makeKey(page);
+    const address = (await page.getByLabel("Capture address").textContent()) ?? "";
+    await expect(
+      page.getByText(/^Your capture key was made on .+, and never used\.$/),
+    ).toBeVisible();
+    await saveScreenshot(page, testInfo, "capture-key");
+    await closeAllCards(page);
 
-  const title = `Captured from a Shortcut ${Date.now()}`;
-  const sent = await page.request.post(address, {
-    headers: { Authorization: `Bearer ${key}` },
-    data: { title },
-  });
-  expect(sent.status()).toBe(200);
-  expect(await sent.json()).toEqual({});
-  const list = await openInboxList(page);
-  await expect(list.getByRole("button", { name: title })).toBeVisible();
+    const title = `Captured from a Shortcut ${Date.now()}`;
+    const sent = await page.request.post(address, {
+      headers: { Authorization: `Bearer ${key}` },
+      data: { title },
+    });
+    expect(sent.status()).toBe(200);
+    expect(await sent.json()).toEqual({});
+    const list = await openInboxList(page);
+    await expect(list.getByRole("button", { name: title })).toBeVisible();
 
-  const blank = await page.request.post(address, {
-    headers: { Authorization: `Bearer ${key}` },
-    data: { title: " " },
-  });
-  expect(blank.status()).toBe(400);
-  expect(await blank.json()).toMatchObject({ message: "A title can't be blank." });
+    const blank = await page.request.post(address, {
+      headers: { Authorization: `Bearer ${key}` },
+      data: { title: " " },
+    });
+    expect(blank.status()).toBe(400);
+    expect(await blank.json()).toMatchObject({ message: "A title can't be blank." });
 
-  await openShortcuts(page);
-  await expect(page.getByText(/, and last used on /)).toBeVisible();
-  await page.getByRole("button", { name: "Replace key" }).click();
-  await expect(page.getByLabel("Capture key")).not.toHaveText(key);
-  const withOldKey = await page.request.post(address, {
-    headers: { Authorization: `Bearer ${key}` },
-    data: { title },
-  });
-  expect(withOldKey.status()).toBe(401);
+    await openShortcuts(page);
+    await expect(page.getByText(/, and last used on /)).toBeVisible();
+    await page.getByRole("button", { name: "Replace key" }).click();
+    await expect(page.getByLabel("Capture key")).not.toHaveText(key);
+    const withOldKey = await page.request.post(address, {
+      headers: { Authorization: `Bearer ${key}` },
+      data: { title },
+    });
+    expect(withOldKey.status()).toBe(401);
 
-  const newKey = (await page.getByLabel("Capture key").textContent()) ?? "";
-  await page.getByRole("button", { name: "Remove key" }).click();
-  await expect(page.getByText("You have no capture key.")).toBeVisible();
-  await expect(page.getByLabel("Capture key")).toBeHidden();
-  const withRemovedKey = await page.request.post(address, {
-    headers: { Authorization: `Bearer ${newKey}` },
-    data: { title },
-  });
-  expect(withRemovedKey.status()).toBe(401);
-});
+    const newKey = (await page.getByLabel("Capture key").textContent()) ?? "";
+    await page.getByRole("button", { name: "Remove key" }).click();
+    await expect(page.getByText("You have no capture key.")).toBeVisible();
+    await expect(page.getByLabel("Capture key")).toBeHidden();
+    const withRemovedKey = await page.request.post(address, {
+      headers: { Authorization: `Bearer ${newKey}` },
+      data: { title },
+    });
+    expect(withRemovedKey.status()).toBe(401);
+  },
+);
 
 test("adds a task with the Add to Inbox button", async ({ page }) => {
   await open(page);
@@ -185,7 +192,9 @@ test("adds a task with the Add to Inbox button", async ({ page }) => {
   await expect(list.getByRole("button", { name: title })).toBeVisible();
 });
 
-test("sends a capture made offline once the device connects again", async ({ page }) => {
+test("sends a capture made offline once the device connects again", { tag: oneViewport }, async ({
+  page,
+}) => {
   let online = true;
   let connection: WebSocketRoute | undefined;
   await page.routeWebSocket(/\/sync$/, (socket) => {
@@ -210,7 +219,9 @@ test("sends a capture made offline once the device connects again", async ({ pag
   await expect(list.getByRole("button", { name: title })).toBeVisible();
 });
 
-test("can't capture until the household's spaces arrive", async ({ browser }) => {
+test("can't capture until the household's spaces arrive", { tag: oneViewport }, async ({
+  browser,
+}) => {
   const context = await browser.newContext(test.info().project.use);
   const page = await context.newPage();
   await page.routeWebSocket(/\/sync$/, () => {});
@@ -226,24 +237,28 @@ test("can't capture until the household's spaces arrive", async ({ browser }) =>
   await context.close();
 });
 
-test("copies the capture address and a new key", async ({ page, context }, testInfo) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await open(page, keyHolderOfItsOwnFor(testInfo));
-  await openShortcuts(page);
-  const key = await makeKey(page);
-  const address = (await page.getByLabel("Capture address").textContent()) ?? "";
-  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+test(
+  "copies the capture address and a new key",
+  { tag: oneViewport },
+  async ({ page, context }, testInfo) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page, keyHolderOfItsOwnFor(testInfo));
+    await openShortcuts(page);
+    const key = await makeKey(page);
+    const address = (await page.getByLabel("Capture address").textContent()) ?? "";
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 
-  await page.getByRole("button", { name: "Copy key" }).click();
-  await expect.poll(clipboard).toBe(key);
-  await page.getByRole("button", { name: "Copy address" }).click();
-  await expect.poll(clipboard).toBe(address);
+    await page.getByRole("button", { name: "Copy key" }).click();
+    await expect.poll(clipboard).toBe(key);
+    await page.getByRole("button", { name: "Copy address" }).click();
+    await expect.poll(clipboard).toBe(address);
 
-  await page.getByRole("button", { name: "Remove key" }).click();
-  await expect(page.getByText("You have no capture key.")).toBeVisible();
-});
+    await page.getByRole("button", { name: "Remove key" }).click();
+    await expect(page.getByText("You have no capture key.")).toBeVisible();
+  },
+);
 
-test("says when it can't check the capture key", async ({ page }) => {
+test("says when it can't check the capture key", { tag: oneViewport }, async ({ page }) => {
   await page.route("**/foyer.capture.v1.CaptureService/GetKey", (route) => route.abort());
   await open(page);
 

@@ -11,6 +11,7 @@ import {
   weekPageId,
 } from "@foyer/shared";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import type { Scene } from "../src/page/scene";
 import { openWeek } from "./calendar-pages";
 import { type CheckStroke, framesSentBy, inkDevice } from "./ink";
 import { openCard } from "./moving";
@@ -53,19 +54,24 @@ test("places a task dated on a day with scribbles around them, and on a day full
   const onInk = await addTask(page, `Water the plants ${Date.now()}`);
   await dateTask(page, onInk, inked);
   await openCard(page, "Calendar");
+  await expect(stickerOf(page, besideNotes)).toBeVisible();
   await expect(stickerOf(page, onInk)).toBeVisible();
 
-  const stickers = (await sceneOn(page))?.stickers ?? [];
+  let stickers: Scene["stickers"] = [];
   const placedOn = (date: string) => {
     const area = areaOf(weekPage, date);
     return stickers.filter(({ x }) => x >= area.x && x < area.x + area.width);
   };
+  await expect
+    .poll(async () => {
+      stickers = (await sceneOn(page))?.stickers ?? [];
+      return [placedOn(scribbled).length, placedOn(inked).length];
+    })
+    .toEqual([1, 1]);
   const boxes = (strokes: CheckStroke[]) =>
     strokes.map(({ samples, size = 1.4 }) =>
       strokeBounds({ size, samples: encodeSamples(samples) }),
     );
-  expect(placedOn(scribbled)).toHaveLength(1);
-  expect(placedOn(inked)).toHaveLength(1);
   const [besideAt] = placedOn(scribbled);
   const [onInkAt] = placedOn(inked);
 

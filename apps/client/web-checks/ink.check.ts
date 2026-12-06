@@ -3,6 +3,7 @@ import { Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { fittedCamera, type Point, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { framesSentBy, handwriting, inkDevice, inkFollowed, inkPixels, line } from "./ink";
 import { saveScreenshot } from "./screenshot";
 import { upToDate } from "./sync-status";
@@ -54,26 +55,30 @@ test("draws the ink another device writes above the page's stickers, moving with
   await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
 });
 
-test("zooms a page holding hundreds of strokes", async ({ page }, testInfo) => {
-  const sent = framesSentBy(page);
-  const space = await openSpaceOfItsOwn(page);
-  await addTask(page);
-  const sheet = sheetOf(page, space);
-  const pageId = await inkFollowed(sent);
-  const iPad = await inkDevice(page);
+test(
+  "zooms a page holding hundreds of strokes",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const sent = framesSentBy(page);
+    const space = await openSpaceOfItsOwn(page);
+    await addTask(page);
+    const sheet = sheetOf(page, space);
+    const pageId = await inkFollowed(sent);
+    const iPad = await inkDevice(page);
 
-  await iPad.addStrokes(pageId, handwriting(a4Portrait, 300));
-  await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBeGreaterThan(2000);
-  await saveScreenshot(page, testInfo, "ink-handwriting");
+    await iPad.addStrokes(pageId, handwriting(a4Portrait, 300));
+    await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBeGreaterThan(2000);
+    await saveScreenshot(page, testInfo, "ink-handwriting");
 
-  const box = await boxOf(sheet);
-  await page.mouse.move(box.x + box.width / 3, box.y + box.height / 4);
-  await page.keyboard.down("Control");
-  for (let step = 0; step < 6; step++) await page.mouse.wheel(0, -100);
-  await page.keyboard.up("Control");
-  await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(2000);
-  await saveScreenshot(page, testInfo, "ink-handwriting-zoomed");
-});
+    const box = await boxOf(sheet);
+    await page.mouse.move(box.x + box.width / 3, box.y + box.height / 4);
+    await page.keyboard.down("Control");
+    for (let step = 0; step < 6; step++) await page.mouse.wheel(0, -100);
+    await page.keyboard.up("Control");
+    await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(2000);
+    await saveScreenshot(page, testInfo, "ink-handwriting-zoomed");
+  },
+);
 
 function sheetOf(page: Page, name: string): Locator {
   return page.getByLabel(`${name}, page 1`, { exact: true });

@@ -20,7 +20,8 @@
     "test": "pnpm -r --workspace-concurrency=1 --if-present test",
     "update-golden-images": "pnpm -r --if-present update-golden-images",
     "record-strokes": "node scripts/record-strokes.mjs",
-    "sign-in-ipad": "node scripts/sign-in-ipad.mjs"
+    "sign-in-ipad": "node scripts/sign-in-ipad.mjs",
+    "web-checks-results": "node scripts/web-checks-results.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
