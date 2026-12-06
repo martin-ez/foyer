@@ -1,0 +1,108 @@
+import { expect, test } from "@playwright/test";
+import { show } from "./calendar-pages";
+import { dayTitleInBrowser } from "./pages";
+import { saveScreenshot } from "./screenshot";
+import { bundleBuildTimeout, openApp, openSpaceOfItsOwn, pageTitle } from "./tasks";
+
+test.beforeEach(() => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+});
+
+test("names the Calendar's day, week and month, and offers Today away from today", async ({
+  page,
+}, testInfo) => {
+  await openApp(page);
+  const title = page.getByRole("heading");
+  const today = page.getByRole("button", { name: "Today", exact: true });
+  const wide = testInfo.project.name !== "phone";
+  const { monthAndYear, month, days } = await page.evaluate((wide) => {
+    const now = new Date();
+    const monday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - ((now.getDay() + 6) % 7),
+    );
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    const acrossYears = monday.getFullYear() !== sunday.getFullYear();
+    const day = new Intl.DateTimeFormat(undefined, {
+      day: "numeric",
+      month: wide ? "long" : "short",
+      ...(acrossYears ? { year: "numeric" } : null),
+    });
+    return {
+      monthAndYear: new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
+        now,
+      ),
+      month: new Intl.DateTimeFormat(undefined, { month: "long" }).format(now),
+      days: `${day.format(monday)} – ${day.format(sunday)}`,
+    };
+  }, wide);
+
+  await expect(title).toHaveText(await dayTitleInBrowser(page, 0));
+  await expect(page.getByText(monthAndYear, { exact: true })).toBeVisible();
+  await expect(today).toBeHidden();
+  const views = page.getByRole("radiogroup", { name: "Show a day, a week or a month" });
+  await expect(views.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(title).toHaveText(await dayTitleInBrowser(page, 1));
+  await expect(today).toBeVisible();
+  await saveScreenshot(page, testInfo, "title-row-another-day");
+  await today.click();
+  await expect(title).toHaveText(await dayTitleInBrowser(page, 0));
+  await expect(today).toBeHidden();
+
+  await show(page, "Week");
+  await expect(title).toHaveText("This week");
+  await expect(page.getByText(days, { exact: true })).toBeVisible();
+  await expect(views.getByRole("radio", { name: "Week", checked: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "title-row-week");
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(title).toHaveText("Next week");
+  await page.getByRole("button", { name: "Previous week" }).click();
+  await page.getByRole("button", { name: "Previous week" }).click();
+  await expect(title).toHaveText("Last week");
+  await today.click();
+  await expect(title).toHaveText("This week");
+
+  await show(page, "Month");
+  await expect(title).toHaveText(month);
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(title).not.toHaveText(month);
+  await expect(today).toBeVisible();
+  await saveScreenshot(page, testInfo, "title-row-month");
+});
+
+test("says who sees a space, and renames and archives it from its menu", async ({
+  page,
+}, testInfo) => {
+  const name = await openSpaceOfItsOwn(page);
+  await expect(page.getByRole("img", { name: /^Seen by / })).toBeVisible();
+  if (testInfo.project.name === "phone") {
+    await expect(page.getByText("Personal", { exact: true })).toBeVisible();
+  }
+
+  const menu = page.getByRole("button", { name: "This space: rename or archive" });
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Archive" })).toBeVisible();
+  await saveScreenshot(page, testInfo, "space-menu");
+
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  const field = page.getByLabel(`New name for ${name}`);
+  await field.fill("Personal");
+  await expect(page.getByText("Another space you see is called “Personal”.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  const renamed = `${name} renamed`;
+  await field.fill(renamed);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(pageTitle(page)).toHaveText(`${renamed}, page 1`);
+  await expect(page.getByText(/not saved yet/)).toBeHidden();
+
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await expect(page.getByText("Only you · what has no space yet")).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /^Seen by / })).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "title-row-inbox");
+});

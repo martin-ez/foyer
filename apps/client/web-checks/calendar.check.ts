@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import { dayPage } from "./calendar-pages";
 import { describeDayInBrowser, describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
-import { bundleBuildTimeout, pageTitle } from "./tasks";
+import { bundleBuildTimeout } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
@@ -14,18 +15,21 @@ function show(page: Page, span: "Day" | "Week" | "Month") {
   return page.getByRole("radio", { name: span }).click();
 }
 
+function shownPage(page: Page, name: string) {
+  return page.getByLabel(name, { exact: true });
+}
+
 test("switches between day, week and month pages around the same day", async ({
   page,
 }, testInfo) => {
   await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
 
   await show(page, "Week");
-  await expect(pageTitle(page)).toHaveText(await describeWeekInBrowser(page, 0));
-  await expect(page.getByLabel(await describeWeekInBrowser(page, 0))).toBeVisible();
+  await expect(shownPage(page, await describeWeekInBrowser(page, 0))).toBeVisible();
   await saveScreenshot(page, testInfo, "week-page");
 
   await show(page, "Month");
-  await expect(pageTitle(page)).toHaveText(await describeMonthInBrowser(page, 0));
+  await expect(shownPage(page, await describeMonthInBrowser(page, 0))).toBeVisible();
   const monday = await page.evaluate(() =>
     new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(new Date(2026, 10, 16)),
   );
@@ -33,28 +37,28 @@ test("switches between day, week and month pages around the same day", async ({
   await saveScreenshot(page, testInfo, "month-page");
 
   await show(page, "Day");
-  await expect(pageTitle(page)).toHaveText(await describeDayInBrowser(page, 0));
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
 });
 
 test("moves between months and weeks, and back to today", async ({ page }) => {
   await show(page, "Month");
   await page.getByRole("button", { name: "Next month" }).click();
   await page.getByRole("button", { name: "Next month" }).click();
-  await expect(pageTitle(page)).toHaveText(await describeMonthInBrowser(page, 2));
+  await expect(shownPage(page, await describeMonthInBrowser(page, 2))).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
-  await expect(pageTitle(page)).toHaveText(await describeMonthInBrowser(page, 1));
+  await expect(shownPage(page, await describeMonthInBrowser(page, 1))).toBeVisible();
 
   await page.getByRole("button", { name: "Today" }).click();
-  await expect(pageTitle(page)).toHaveText(await describeMonthInBrowser(page, 0));
+  await expect(shownPage(page, await describeMonthInBrowser(page, 0))).toBeVisible();
 
   await show(page, "Week");
   await page.getByRole("button", { name: "Previous week" }).click();
-  await expect(pageTitle(page)).toHaveText(await describeWeekInBrowser(page, -1));
+  await expect(shownPage(page, await describeWeekInBrowser(page, -1))).toBeVisible();
   await page.getByRole("button", { name: "Next week" }).click();
   await page.getByRole("button", { name: "Next week" }).click();
-  await expect(pageTitle(page)).toHaveText(await describeWeekInBrowser(page, 1));
+  await expect(shownPage(page, await describeWeekInBrowser(page, 1))).toBeVisible();
   await page.getByRole("button", { name: "Today" }).click();
-  await expect(pageTitle(page)).toHaveText(await describeWeekInBrowser(page, 0));
+  await expect(shownPage(page, await describeWeekInBrowser(page, 0))).toBeVisible();
 });
 
 test("opens a day's page from the month and the week pages", async ({ page }) => {
@@ -63,11 +67,11 @@ test("opens a day's page from the month and the week pages", async ({ page }) =>
 
   await show(page, "Month");
   await page.getByRole("button", { name: `Open ${today}` }).click();
-  await expect(pageTitle(page)).toHaveText(today);
+  await expect(dayPage(page, today)).toBeVisible();
   await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
 
   await show(page, "Week");
   await page.getByRole("button", { name: "Next week" }).click();
   await page.getByRole("button", { name: `Open ${inAWeek}` }).click();
-  await expect(pageTitle(page)).toHaveText(inAWeek);
+  await expect(dayPage(page, inAWeek)).toBeVisible();
 });

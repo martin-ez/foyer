@@ -11,8 +11,9 @@ import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { describePage, type OpenPage } from "../page/open-page";
 import { PageView } from "../page/page-view";
-import { Bar, TitleBar } from "../shell/bars";
+import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
+import { Arrows, TitleRow } from "../shell/title-row";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { Checkbox } from "../tasks/checkbox";
 import { TaskEditor } from "../tasks/task-editor";
@@ -65,26 +66,18 @@ export function NotebookScreen({
 
   return (
     <View style={styles.fill}>
-      <TitleBar
-        title={space ? `${nameOf(space)} notebook` : "Notebook"}
-        after={
-          <Button
-            title={panel === "notebooks" ? "Hide notebooks" : "Notebooks"}
-            onPress={() => setPanel(panel === "notebooks" ? null : "notebooks")}
-          />
-        }
-      >
-        <Button
-          title="Previous page"
-          disabled={at <= 0}
-          onPress={() => setShownPageId(pages[at - 1]?.pageId ?? null)}
+      <TitleRow title={space ? `${nameOf(space)} notebook` : "Notebook"}>
+        <Arrows
+          unit="page"
+          canGoBack={at > 0}
+          canGoOn={at >= 0 && at < pages.length - 1}
+          onStep={(steps) => setShownPageId(pages[at + steps]?.pageId ?? null)}
         />
         <Button
-          title="Next page"
-          disabled={at < 0 || at >= pages.length - 1}
-          onPress={() => setShownPageId(pages[at + 1]?.pageId ?? null)}
+          title={panel === "notebooks" ? "Hide notebooks" : "Notebooks"}
+          onPress={() => setPanel(panel === "notebooks" ? null : "notebooks")}
         />
-      </TitleBar>
+      </TitleRow>
       {panel === "notebooks" ? (
         <NotebookPicker
           spaces={state.spaces}

@@ -8,8 +8,8 @@ import { sizes, spacing } from "../design/tokens";
 import { recentNotes } from "../notebook/notes";
 import { openNote } from "../notebook/open-note";
 import { describeDay, localToday } from "../page/calendar-date";
-import { TitleBar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
+import { TitleRow } from "../shell/title-row";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks, todayList } from "../tasks/task-lists";
 import { TaskList } from "../tasks/tasks-panel";
@@ -41,7 +41,7 @@ export function OverviewScreen() {
 
   return (
     <View style={styles.fill}>
-      <TitleBar title={`Today, ${describeDay(today)}`} />
+      <TitleRow title={`Today, ${describeDay(today)}`} />
       {open?.kind === ItemKind.TASK ? (
         <TaskEditor
           key={open.id}

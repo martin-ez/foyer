@@ -1,6 +1,14 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
-import { dayLabel, describeWeekday, isInColumn, openWeek, show, tapInDay } from "./calendar-pages";
+import {
+  dayLabel,
+  dayPage,
+  describeWeekday,
+  isInColumn,
+  openWeek,
+  show,
+  tapInDay,
+} from "./calendar-pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import {
@@ -11,7 +19,6 @@ import {
   drag,
   openApp,
   openSpaceOfItsOwn,
-  pageTitle,
   stickerOf,
 } from "./tasks";
 
@@ -80,7 +87,7 @@ test("adds a task to a day where it was tapped, which shows on its month, week a
   await expect(stickerOf(other, title)).toBeVisible();
   await saveScreenshot(other, testInfo, "added-to-day-month");
   await dayLabel(other, wednesday).click();
-  await expect(pageTitle(other)).toHaveText(wednesday);
+  await expect(dayPage(other, wednesday)).toBeVisible();
   await expect(stickerOf(other, title)).toBeVisible();
 
   await deleteTask(page, title);
@@ -119,7 +126,7 @@ test("asks before moving a sticker to another day, puts it back on no, and moves
     .toBe(true);
   await saveScreenshot(other, testInfo, "moved-to-another-day");
   await dayLabel(other, thursday).click();
-  await expect(pageTitle(other)).toHaveText(thursday);
+  await expect(dayPage(other, thursday)).toBeVisible();
   await expect(stickerOf(other, title)).toBeVisible();
 
   await deleteTask(page, title);

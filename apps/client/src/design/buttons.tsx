@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, type ViewStyle } from "react-native";
+import { Picture } from "./pictures";
 import { text, textState, useLayout } from "./styles";
 import { boxShadow, colours, depth, lines, pressedSink, radii, sizes, spacing } from "./tokens";
 
@@ -10,16 +11,19 @@ export type ButtonLook = "ink" | "pencil";
 export type ButtonPicture = "add" | "close";
 
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
- *  and pencil, the default, for every other choice, such as Put it back. */
+ *  and pencil, the default, for every other choice, such as Put it back. A `small` one, such as
+ *  Today among a view's arrows, is drawn lower but tapped as any other. */
 export function Button({
   title,
   look = "pencil",
+  small = false,
   accessibilityLabel,
   disabled = false,
   onPress,
 }: {
   title: string;
   look?: ButtonLook;
+  small?: boolean;
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
@@ -31,8 +35,13 @@ export function Button({
       aria-disabled={disabled}
       disabled={disabled}
       focusable={!disabled}
+      hitSlop={small ? (sizes.touchTarget - sizes.smallButton) / 2 : undefined}
       onPress={onPress}
-      style={({ pressed }) => [styles.words, ...looksFor(look, pressed, disabled)]}
+      style={({ pressed }) => [
+        styles.words,
+        small ? styles.small : null,
+        ...looksFor(look, pressed, disabled),
+      ]}
     >
       <Text
         style={[
@@ -73,7 +82,7 @@ export function RoundButton({
       onPress={onPress}
       style={({ pressed }) => [styles.round, ...looksFor(look, pressed, disabled)]}
     >
-      <Picture picture={picture} length={sizes.icon.round} colour={ink} />
+      <Picture picture={picture} size={sizes.icon.round} colour={ink} />
     </Pressable>
   );
 }
@@ -103,7 +112,7 @@ export function CaptureButton({
         pressed ? looks.ink.pressed : null,
       ]}
     >
-      <Picture picture="add" length={sizes.icon.capture} colour={colours.sticker} />
+      <Picture picture="add" size={sizes.icon.capture} colour={colours.sticker} />
     </Pressable>
   );
 }
@@ -111,30 +120,6 @@ export function CaptureButton({
 function looksFor(look: ButtonLook, pressed: boolean, disabled: boolean): (ViewStyle | null)[] {
   const looking = looks[look];
   return [looking.rest, disabled ? looking.off : pressed ? looking.pressed : null];
-}
-
-function Picture({
-  picture,
-  length,
-  colour,
-}: {
-  picture: ButtonPicture;
-  length: number;
-  colour: string;
-}) {
-  const stroke = { width: length, backgroundColor: colour };
-  return (
-    <View
-      style={[
-        { width: length, height: length },
-        styles.picture,
-        picture === "close" ? styles.turned : null,
-      ]}
-    >
-      <View style={[styles.stroke, stroke]} />
-      <View style={[styles.stroke, stroke, styles.upright]} />
-    </View>
-  );
 }
 
 const pressedIn: ViewStyle = { transform: [{ translateY: pressedSink }] };
@@ -161,6 +146,11 @@ const styles = StyleSheet.create({
     borderWidth: lines.stroke,
     borderRadius: radii.round,
   },
+  small: {
+    minHeight: sizes.smallButton,
+    height: sizes.smallButton,
+    paddingHorizontal: spacing.medium,
+  },
   round: {
     width: sizes.touchTarget,
     height: sizes.touchTarget,
@@ -176,8 +166,4 @@ const styles = StyleSheet.create({
     backgroundColor: colours.black,
     boxShadow: boxShadow(depth.lifted),
   },
-  picture: { alignItems: "center", justifyContent: "center" },
-  turned: { transform: [{ rotate: "45deg" }] },
-  stroke: { position: "absolute", height: lines.stroke, borderRadius: radii.round },
-  upright: { transform: [{ rotate: "90deg" }] },
 });

@@ -5,13 +5,16 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { Button } from "../design/buttons";
-import { field, text } from "../design/styles";
+import { field, text, useLayout } from "../design/styles";
 import { openNote } from "../notebook/open-note";
 import { describePage, type OpenPage } from "../page/open-page";
 import { PageView } from "../page/page-view";
 import { newestSpacePage } from "../page/sticker-layout";
-import { Bar, TitleBar } from "../shell/bars";
+import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
+import { TitleRow } from "../shell/title-row";
+import { SpaceTools } from "../spaces/space-tools";
+import { describeWhoSees } from "../spaces/who-sees";
 import type { HouseholdSync } from "../sync/household-sync";
 import { SpacesPanel } from "../sync/spaces-panel";
 import { TaskEditor } from "./task-editor";
@@ -49,11 +52,12 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
     setPanel(panel === which ? null : which);
   };
   const tick = useTick();
+  const { wide } = useLayout();
 
   if (!space) {
     return (
       <View style={styles.fill}>
-        <TitleBar title="Tasks" />
+        <TitleRow title="Tasks" />
         <View style={styles.empty}>
           <Text style={styles.line}>Waiting for the household's spaces…</Text>
         </View>
@@ -64,10 +68,15 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
   const shown: OpenPage = bodyPageOf
     ? { kind: "item", itemId: bodyPageOf }
     : { kind: "space", ...space };
+  const shownSpaceOf = bodyPageOf ? undefined : state.spaces.find(({ id }) => id === space.spaceId);
+  const saysWhoSees = shownSpaceOf && (!wide || shownSpaceOf.kind === SpaceKind.INBOX);
 
   return (
     <View style={styles.fill}>
-      <TitleBar title={describePage(shown, state)}>
+      <TitleRow
+        title={describePage(shown, state)}
+        subtitle={saysWhoSees ? describeWhoSees(shownSpaceOf) : undefined}
+      >
         <Button
           title={panel === "spaces" ? "Hide spaces" : "Spaces"}
           onPress={() => toggle("spaces")}
@@ -80,7 +89,10 @@ export function TasksScreen({ openOnToday = false }: { openOnToday?: boolean }) 
           title={panel === "today" ? "Hide Today list" : "Today list"}
           onPress={() => toggle("today")}
         />
-      </TitleBar>
+        {shownSpaceOf ? (
+          <SpaceTools space={shownSpaceOf} members={state.members} sync={sync} />
+        ) : null}
+      </TitleRow>
       {openTask ? (
         <TaskEditor
           key={openTask.id}

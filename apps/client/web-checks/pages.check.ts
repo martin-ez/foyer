@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { dayPage } from "./calendar-pages";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -12,17 +13,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("moves between days, and back to today", async ({ page }) => {
-  const title = page.getByRole("heading");
-
   await page.getByRole("button", { name: "Next day" }).click();
-  await expect(title).toHaveText(await describeDayInBrowser(page, 1));
+  await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
 
   await page.getByRole("button", { name: "Previous day" }).click();
   await page.getByRole("button", { name: "Previous day" }).click();
-  await expect(title).toHaveText(await describeDayInBrowser(page, -1));
+  await expect(dayPage(page, await describeDayInBrowser(page, -1))).toBeVisible();
 
   await page.getByRole("button", { name: "Today" }).click();
-  await expect(title).toHaveText(await describeDayInBrowser(page, 0));
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
 });
 
 test("opens a space on its newest page", async ({ page }, testInfo) => {

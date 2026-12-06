@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { describeDayInBrowser } from "./pages";
+import { dayTitleInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { bundleBuildTimeout, pageTitle } from "./tasks";
@@ -17,7 +17,7 @@ async function expectToShow(page: Page, destination: string, title: string | Reg
 }
 
 test("opens each destination from the bar", async ({ page }, testInfo) => {
-  const today = await describeDayInBrowser(page, 0);
+  const today = await dayTitleInBrowser(page, 0);
   await expectToShow(page, "Calendar", today);
 
   await page.getByRole("tab", { name: "Notebook" }).click();
@@ -33,7 +33,7 @@ test("opens each destination from the bar", async ({ page }, testInfo) => {
 });
 
 test("opens each destination from its address, and goes back through them", async ({ page }) => {
-  const today = await describeDayInBrowser(page, 0);
+  const today = await dayTitleInBrowser(page, 0);
 
   await page.goto("/tasks");
   await expectToShow(page, "Tasks", /^Inbox, page \d+$/);
@@ -50,7 +50,7 @@ test("opens each destination from its address, and goes back through them", asyn
 
 test("keeps the day a destination showed while another is open", async ({ page }) => {
   await page.getByRole("button", { name: "Next day" }).click();
-  const tomorrow = await describeDayInBrowser(page, 1);
+  const tomorrow = await dayTitleInBrowser(page, 1);
   await expect(pageTitle(page)).toHaveText(tomorrow);
 
   await page.getByRole("tab", { name: "Tasks" }).click();
