@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { dayPage } from "./calendar-pages";
+import { dayPage, describeTimeInBrowser, tapOnTimeline } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
@@ -138,6 +138,45 @@ test("lays the day's page beside its tasks on a wide screen, and only the tasks 
   await page.getByRole("button", { name: "Next day" }).click();
 
   await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
+});
+
+test("adds a task where the day's page is tapped, opens it from its sticker, and gives the page the whole width", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name === "phone",
+    "Only a wide screen lays the day's page beside Today.",
+  );
+  const space = await openSpaceOfItsOwn(page);
+  await openCard(page, "Today");
+  const day = await describeDayInBrowser(page, 0);
+  const nine = await describeTimeInBrowser(page, 9 * 60);
+  const title = `Water the plants ${Date.now()}`;
+  const sticker = dayPage(page, day).getByRole("button", { name: `Task: ${title}, at ${nine}` });
+
+  await tapOnTimeline(page, day, 9 * 60);
+  await expect(page.getByText(`Add to ${day} at ${nine}`)).toBeVisible();
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("checkbox", { name: `In ${space}` }).click();
+  await page.getByRole("button", { name: "Add task" }).click();
+
+  await expect(sticker).toBeVisible();
+  await expect(todayTasks(page).getByRole("button", { name: title })).toBeVisible();
+  await saved(page);
+
+  await sticker.click();
+  await expect(page.getByLabel("Title")).toHaveValue(title);
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Give the page the whole width" }).click();
+  const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
+  await expect(bringBack).toBeVisible();
+  await expect(todayTasks(page)).toBeHidden();
+  await expect(sticker).toBeVisible();
+
+  await bringBack.click();
+  await expect(todayTasks(page).getByRole("button", { name: title })).toBeVisible();
+  await expect(bringBack).toBeHidden();
 });
 
 test("keeps a task ticked on Today crossed out until Today is left, ticked here or on another device", async ({
