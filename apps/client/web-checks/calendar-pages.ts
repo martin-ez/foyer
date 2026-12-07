@@ -38,6 +38,24 @@ export function describeWeekday(page: Page, weeks: number, weekday: number): Pro
   );
 }
 
+/** The month of a weekday of the week `weeks` weeks from this one, counted from Monday as 0, as the
+ *  app names its month page, such as "December 2026". */
+export function describeMonthOfWeekday(
+  page: Page,
+  weeks: number,
+  weekday: number,
+): Promise<string> {
+  return page.evaluate(
+    ([ahead, day]) => {
+      const now = new Date();
+      const monday = now.getDate() - ((now.getDay() + 6) % 7);
+      const date = new Date(now.getFullYear(), now.getMonth(), monday + 7 * ahead + day);
+      return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+    },
+    [weeks, weekday] as const,
+  );
+}
+
 /** A day's column on a week page: the button with its name and number at the top of it. */
 export function dayLabel(page: Page, day: string): Locator {
   return page.getByRole("button", { name: `Open ${day}` });
