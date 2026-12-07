@@ -124,7 +124,7 @@ export function CalendarScreen() {
         onOpenItem={open}
         onTapPage={tapDay}
         borrowed={borrowed}
-        around={layout ? <AroundCalendarPage layout={layout} today={today} /> : null}
+        around={layout ? <AroundCalendarPage layout={layout} /> : null}
       >
         {layout ? (
           <CalendarLabels

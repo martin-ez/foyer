@@ -5,12 +5,13 @@ import {
   dayPage,
   describeTimeInBrowser,
   openDayInWeek,
+  show,
   tapOnTimeline,
   toHead,
   toHour,
 } from "./calendar-pages";
 import { openCard } from "./moving";
-import { describeDayInBrowser } from "./pages";
+import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -103,12 +104,13 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await expect(stickerOf(page, title)).toBeHidden();
 });
 
-test("draws the line of now across today's page as the minutes pass, between its first and last hours alone", {
+test("draws the line of now across today as the minutes pass, between its first and last hours alone", {
   tag: oneViewport,
 }, async ({ page }) => {
-  const today = new Date();
-  const at = (hours: number, minutes: number) =>
-    new Date(today.getFullYear(), today.getMonth(), today.getDate(), hours, minutes);
+  const real = new Date();
+  const monday = real.getDate() - ((real.getDay() + 6) % 7);
+  const at = (hours: number, minutes: number, daysLater = 0) =>
+    new Date(real.getFullYear(), real.getMonth(), monday + daysLater, hours, minutes);
   await page.clock.install({ time: at(16, 55) });
   await signIn(page);
   await upToDate(page);
@@ -131,4 +133,11 @@ test("draws the line of now across today's page as the minutes pass, between its
   await page.clock.setSystemTime(at(22, 30));
   await page.clock.fastForward("01:00");
   await expect(now(day)).toBeHidden();
+
+  await show(page, "Week");
+  await page.clock.setSystemTime(at(7, 0, 1));
+  await page.clock.fastForward("01:00");
+  const week = page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true });
+  const oneMinutePastSeven = await describeTimeInBrowser(page, 7 * 60 + 1);
+  await expect(week.getByRole("img", { name: `Now, ${oneMinutePastSeven}` })).toBeVisible();
 });

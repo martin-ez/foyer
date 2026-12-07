@@ -8,16 +8,23 @@ import {
 import { StyleSheet, Text, View } from "react-native";
 import { text } from "../design/styles";
 import { colours, lines, radii, sizes, textLooks } from "../design/tokens";
-import { describeHour, describeTime, minutesIntoLocalDay, weekdayOf } from "../page/calendar-date";
+import {
+  describeHour,
+  describeTime,
+  localToday,
+  minutesIntoLocalDay,
+  weekdayOf,
+} from "../page/calendar-date";
 import { useSheetScale } from "../page/page-scale";
 import { useMinute } from "./use-minute";
 
 /** What the Calendar prints around its page, in the page's points at their size on the screen:
  *  the hours beside a day or a week, where they have room, the weekdays over a month, and the line
  *  of now across today, between its first and last hours. */
-export function AroundCalendarPage({ layout, today }: { layout: CalendarLayout; today: string }) {
+export function AroundCalendarPage({ layout }: { layout: CalendarLayout }) {
   const scale = useSheetScale();
   const now = useMinute();
+  const today = localToday(new Date(now));
   const timeline = layout.timeline ?? (layout.band ? weekTimeline : null);
   const minutes = minutesIntoLocalDay(now, today);
   const todayOnPage = layout.days.find(({ date }) => date === today);
