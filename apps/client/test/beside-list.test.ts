@@ -1,4 +1,4 @@
-import { a2Landscape, a4Portrait } from "@foyer/shared";
+import { a4Portrait, weekPageSize } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import { layoutFor, sizes, spacing } from "../src/design/tokens";
 import { besideList, nextPageEdge, pageBarHeight } from "../src/page/beside-list";
@@ -42,7 +42,7 @@ describe("a page beside a list", () => {
 
   it("makes a wide page as wide as the room left beside the list", () => {
     const view = { width: 1194, height: 834 };
-    const at = besideList(view, a2Landscape, iPad);
+    const at = besideList(view, weekPageSize, iPad);
     const room = view.width - iPad.margin * 2 - sizes.besideList.gap.iPad;
 
     expect(at.pageWidth).toBeCloseTo(room - sizes.besideList.list.iPad);

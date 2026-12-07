@@ -29,6 +29,8 @@ export const colours = {
   blue: "#2255AA",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
   red: "#B0302A",
+  /** The faint red of a margin line, such as the one down a day page's left column. */
+  margin: "rgba(176, 48, 42, 0.35)",
   /** The dimming behind a question that waits for an answer. */
   dimmed: "rgba(43, 40, 35, 0.3)",
 } as const;

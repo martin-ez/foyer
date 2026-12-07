@@ -14,6 +14,7 @@ import { addDays, daysBetween, monthOf } from "./dates";
 import { dayIn, type EventTime } from "./event";
 import { newId } from "./id";
 import {
+  a4Portrait,
   dayPageId,
   firstDayOfWeek,
   isIsoDate,
@@ -66,16 +67,21 @@ export function dayAt(pageId: string, page: PageSize, at: PagePoint): string | n
   return day?.date ?? null;
 }
 
-/** What a tap at height `y` on a day page means: a time on its timeline, snapped, or null in its
- *  head, for something all day. Null for a page that isn't a day page. */
-export function tapOnDayPage(
+/** What a tap on a calendar page means: the day it's in and, on a day's page or in a week's
+ *  column, which is laid out as the day's page is, the time on its timeline, snapped, or null in its
+ *  head, for something all day. A tap in a month's square means its day, with no time. Null where
+ *  the tap is in no day, or on a page that isn't a calendar page. */
+export function tapOnCalendar(
   pageId: string,
   page: PageSize,
-  y: number,
-): { time: number | null } | null {
-  if (!takesCalendarStickers(pageId)) return null;
-  const timeline = dayTimeline(page);
-  return { time: y < timeline.box.y ? null : timeAtHeight(timeline, y) };
+  at: PagePoint,
+): { date: string; time: number | null } | null {
+  const calendar = calendarPageOf(pageId);
+  const date = dayAt(pageId, page, at);
+  if (!calendar || date === null) return null;
+  if (calendar.kind === "month") return { date, time: null };
+  const timeline = dayTimeline(calendar.kind === "day" ? page : a4Portrait);
+  return { date, time: at.y < timeline.box.y ? null : timeAtHeight(timeline, at.y) };
 }
 
 /** What dropping a calendar sticker with its top edge at `y` on a day page means: the time on its
@@ -316,8 +322,11 @@ export function planCalendarStickers(options: {
   stickers: readonly PlacedSticker[];
   /** The calendar pages that have been created, with their sizes. */
   pages: ReadonlyMap<string, PageSize>;
+  /** The days each other item shows on, or null for one that isn't known, as `layOutDayPage`
+   *  takes them. */
+  daysOf?: DaysOf;
 }): CalendarStickerPlan {
-  const { itemId, kind, days, kept = new Set(), stickers, pages } = options;
+  const { itemId, kind, days, kept = new Set(), stickers, pages, daysOf = () => null } = options;
   const plan: CalendarStickerPlan = { pages: [], place: [], move: [], remove: [] };
   const mine = stickers.filter(
     (sticker) => sticker.itemId === itemId && calendarPageOf(sticker.pageId) !== null,
@@ -333,7 +342,7 @@ export function planCalendarStickers(options: {
     );
     const entries = [
       onDayPageOf(itemId, kind, showing, days, timeline),
-      ...others.map((sticker) => onDayPageFrom(sticker, stickers, timeline)),
+      ...others.map((sticker) => entryOf(sticker, stickers, timeline, daysOf)),
     ];
     const spot = layOutDay(size, entries).get(itemId) ?? { x: 0, y: 0, height: 0 };
     const onPage = mine.filter((sticker) => sticker.pageId === pageId && !staying.has(sticker.id));
@@ -356,6 +365,44 @@ export function planCalendarStickers(options: {
     if (!keep) plan.remove.push(sticker.id);
   }
   return plan;
+}
+
+/** The days an item shows on, as `daysShowing` gives them, or null for one that isn't known. */
+export type DaysOf = (itemId: string) => readonly DayShowing[] | null;
+
+/** The stickers on a day page that aren't where `layOutDay` puts them, each with its spot. A
+ *  sticker of an item that shows on the page's day, by `daysOf`, is laid out from that day; any
+ *  other, such as a repeating task's on a day it was ticked, or one of an item that isn't known,
+ *  from where it sits. */
+export function layOutDayPage(
+  pageId: string,
+  page: PageSize,
+  stickers: readonly PlacedSticker[],
+  daysOf: DaysOf,
+): { sticker: PlacedSticker; spot: DaySpot }[] {
+  const timeline = dayTimeline(page);
+  const onPage = stickers.filter((sticker) => sticker.pageId === pageId);
+  const entries = new Map(
+    onPage.map((sticker) => [sticker.itemId, entryOf(sticker, stickers, timeline, daysOf)]),
+  );
+  const spots = layOutDay(page, [...entries.values()]);
+  return onPage.flatMap((sticker) => {
+    const spot = spots.get(sticker.itemId);
+    return spot && !sitsAt(sticker, spot) ? [{ sticker, spot }] : [];
+  });
+}
+
+function entryOf(
+  sticker: PlacedSticker,
+  stickers: readonly PlacedSticker[],
+  timeline: Timeline,
+  daysOf: DaysOf,
+): OnDayPage {
+  const days = daysOf(sticker.itemId) ?? [];
+  const showing = days.find(({ date }) => date === sticker.occurrence);
+  if (!showing) return onDayPageFrom(sticker, stickers, timeline);
+  const kind = sticker.kind === "event" ? "event" : "task";
+  return onDayPageOf(sticker.itemId, kind, showing, days, timeline);
 }
 
 /** The stickers after a plan for an item, so that the next plan places around them. */

@@ -19,11 +19,15 @@ export const calendarStickerSize: PageSize = { width: 200, height: 32 };
 /** A rectangle on a page, in points from its top-left corner. */
 export type Box = { x: number; y: number; width: number; height: number };
 
+/** A line printed on a page, from one point to another, in the page's own points. */
+export type RuledLine = { from: { x: number; y: number }; to: { x: number; y: number } };
+
 /** What's printed on a page's paper, such as a calendar's grid, in the page's own points: shaded
- *  boxes, with lines over them. */
+ *  boxes, with lines over them, and margin lines printed in red, as on ruled paper. */
 export type Ruling = {
   shaded: readonly Box[];
-  lines: readonly { from: { x: number; y: number }; to: { x: number; y: number } }[];
+  lines: readonly RuledLine[];
+  margins: readonly RuledLine[];
 };
 
 /** How a day page's left column is laid out, in its points: everything Foyer places on the day
@@ -169,9 +173,9 @@ export function dayTimeline(page: PageSize): Timeline {
   return timeline;
 }
 
-/** A day's page: the whole page belongs to the day. Its left column holds what Foyer places: the
- *  date and up to two all-day events in its head, and below it a timeline from 07:00 to 22:00,
- *  with a rule across the page for each hour. The rest of the page is room to write. */
+/** A day's page: the whole page belongs to the day. Its left column, which a margin line marks,
+ *  holds what Foyer places: the date and up to two all-day events in its head, and below it a
+ *  timeline from 07:00 to 22:00, with a rule across the page for each hour. */
 export function dayLayout(date: string, page: PageSize): CalendarLayout {
   const timeline = dayTimeline(page);
   const { width, head, slots, left, inset } = dayColumn;
@@ -184,7 +188,11 @@ export function dayLayout(date: string, page: PageSize): CalendarLayout {
     },
     timeline,
     band: null,
-    ruling: { shaded: [], lines: [across(head), ...timeline.hours.map(({ y }) => across(y))] },
+    ruling: {
+      shaded: [],
+      lines: [across(head), ...timeline.hours.map(({ y }) => across(y))],
+      margins: [{ from: { x: width, y: 0 }, to: { x: width, y: page.height } }],
+    },
   };
 }
 
@@ -228,6 +236,7 @@ export function weekLayout(monday: string, page: PageSize): CalendarLayout {
         ),
         ...bandRules.map((y) => ({ from: { x: 0, y }, to: { x: page.width, y } })),
       ],
+      margins: [],
     },
   };
 }
@@ -284,6 +293,7 @@ export function monthLayout(month: string, _page: PageSize): CalendarLayout {
         })),
       ],
       lines: [],
+      margins: [],
     },
   };
 }

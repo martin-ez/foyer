@@ -34,6 +34,16 @@ export function PageDrawing({
           style="stroke"
         />
       ))}
+      {ruling?.margins.map(({ from, to }) => (
+        <Line
+          key={`${from.x},${from.y},${to.x},${to.y}`}
+          p1={from}
+          p2={to}
+          color={colours.margin}
+          strokeWidth={lines.stroke}
+          style="stroke"
+        />
+      ))}
       {children}
     </>
   );

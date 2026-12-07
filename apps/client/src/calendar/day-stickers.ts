@@ -1,0 +1,131 @@
+import { create } from "@bufbuild/protobuf";
+import {
+  a4Portrait,
+  dayPageId,
+  dayTimeline,
+  heightOfTime,
+  inHead,
+  monthLayout,
+  monthPageSize,
+  monthSquare,
+  type PageSize,
+  takesCalendarStickers,
+  weekLayout,
+  weekPageSize,
+} from "@foyer/shared";
+import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import {
+  type Sticker,
+  StickerKind,
+  StickerSchema,
+} from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import { minutesIntoLocalDay } from "../page/calendar-date";
+import type { Point } from "../page/sheet-camera";
+import { timeOf } from "./events";
+
+/** A sticker as it's drawn: where its top-left corner is, and how far down an event's runs, or
+ *  null for its kind's own height. */
+export type DrawnSticker = { at: Point; reach: number | null };
+
+/** A sticker of another page shown on a page, where it's drawn there: a day's on its week's or its
+ *  month's page. It can be tapped and ticked there, but not moved. */
+export type BorrowedSticker = { sticker: Sticker; reach: number | null };
+
+/** Where a sticker is drawn on its page. On a day's page, an event this device sees runs down the
+ *  timeline from when it starts to when it ends by this device's clock; any other, such as one it
+ *  can't see, sits where the household put it, running down the height it gave. Stickers in a day
+ *  page's head, and on any other page, sit where they are. */
+export function drawnOnPage(
+  sticker: Sticker,
+  item: Item | undefined,
+  page: PageSize = a4Portrait,
+): DrawnSticker {
+  const at = { x: sticker.x, y: sticker.y };
+  if (!takesCalendarStickers(sticker.pageId)) return { at, reach: null };
+  const timeline = dayTimeline(page);
+  if (inHead(timeline, sticker.y)) return { at, reach: null };
+  const time = item ? timeOf(item) : null;
+  if (time && !time.allDay) {
+    const height = (moment: number) =>
+      heightOfTime(timeline, minutesIntoLocalDay(moment, sticker.occurrence));
+    const start = height(time.startsAt);
+    return { at: { x: sticker.x, y: start }, reach: height(time.endsAt) - start };
+  }
+  return { at, reach: sticker.height > 0 ? sticker.height : null };
+}
+
+/** The stickers of a week's days' pages, each drawn in its day's column of the week's page, which
+ *  is laid out as the day page's left column is. */
+export function weekStickers(
+  monday: string,
+  stickers: Iterable<Sticker>,
+  items: ReadonlyMap<string, Item>,
+): BorrowedSticker[] {
+  const columns = new Map(
+    weekLayout(monday, weekPageSize).days.map(({ date, box }) => [dayPageId(date), box.x]),
+  );
+  return [...stickers].flatMap((sticker) => {
+    const left = columns.get(sticker.pageId);
+    if (left === undefined) return [];
+    const { at, reach } = drawnOnPage(sticker, items.get(sticker.itemId));
+    return [{ sticker: create(StickerSchema, { ...sticker, x: left + at.x, y: at.y }), reach }];
+  });
+}
+
+/** The all-day events of a month's days, from the heads of their pages: the first two of each day,
+ *  as its page's head orders them, each drawn in a slot of its day's square on the month's page. */
+export function monthStickers(month: string, stickers: Iterable<Sticker>): BorrowedSticker[] {
+  const squares = new Map(
+    monthLayout(month, monthPageSize(month)).days.map(({ date, box }) => [dayPageId(date), box]),
+  );
+  const timeline = dayTimeline(a4Portrait);
+  const heads = new Map<string, Sticker[]>();
+  for (const sticker of stickers) {
+    if (!squares.has(sticker.pageId) || !inHead(timeline, sticker.y)) continue;
+    heads.set(sticker.pageId, [...(heads.get(sticker.pageId) ?? []), sticker]);
+  }
+  return [...heads].flatMap(([pageId, inHeadOf]) => {
+    const square = squares.get(pageId);
+    if (!square) return [];
+    return inHeadOf
+      .sort((a, b) => a.y - b.y || (a.id < b.id ? -1 : 1))
+      .slice(0, monthSquare.slots.length)
+      .map((sticker, slot) => {
+        const { x, y } = monthSquare.slots[slot] ?? monthSquare.slots[0];
+        const placed = { ...sticker, x: square.x + x, y: square.y + y };
+        return { sticker: create(StickerSchema, placed), reach: null };
+      });
+  });
+}
+
+/** How many tasks and events a day has: the tasks this device sees dated that day, with or without
+ *  a time, and those whose stickers are on its page, such as a repeating task's on a day it was
+ *  ticked; and the events whose stickers are on its page. */
+export function countOnDay(
+  date: string,
+  items: Iterable<Item>,
+  stickers: Iterable<Sticker>,
+): { tasks: number; events: number } {
+  const tasks = new Set<string>();
+  const events = new Set<string>();
+  for (const item of items) {
+    if (item.kind === ItemKind.TASK && item.date === date) tasks.add(item.id);
+  }
+  const pageId = dayPageId(date);
+  for (const sticker of stickers) {
+    if (sticker.pageId !== pageId) continue;
+    if (sticker.kind === StickerKind.EVENT) events.add(sticker.itemId);
+    else if (sticker.kind === StickerKind.TASK) tasks.add(sticker.itemId);
+  }
+  return { tasks: tasks.size, events: events.size };
+}
+
+/** A day's counts as people read them, such as ["2 tasks", "1 event"], leaving out what it has
+ *  none of. */
+export function describeCounts(counts: { tasks: number; events: number }): string[] {
+  const of = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+  return [
+    ...(counts.tasks > 0 ? [of(counts.tasks, "task")] : []),
+    ...(counts.events > 0 ? [of(counts.events, "event")] : []),
+  ];
+}

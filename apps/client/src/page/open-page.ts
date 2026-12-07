@@ -2,10 +2,12 @@ import {
   dayPageId,
   itemPageId,
   monthPageId,
+  monthPageSize,
   type PageSize,
   pageSizeFor,
   spacePageId,
   weekPageId,
+  weekPageSize,
 } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -42,7 +44,9 @@ export function pageIdOf(page: OpenPage): string {
  *  of its kind gets. */
 export function sizeOf(page: OpenPage, made: ReadonlyMap<string, Page>): PageSize {
   const stored = made.get(pageIdOf(page));
-  return stored ? { width: stored.width, height: stored.height } : pageSizeFor(page.kind);
+  if (stored) return { width: stored.width, height: stored.height };
+  if (page.kind === "month") return monthPageSize(page.month);
+  return page.kind === "week" ? weekPageSize : pageSizeFor(page.kind);
 }
 
 /** What the page is, as people read it, such as "November 2026", "Tuesday, November 17, 2026",

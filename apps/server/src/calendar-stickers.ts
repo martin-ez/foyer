@@ -1,20 +1,14 @@
 import {
   type DayShowing,
-  type DaySpot,
   dayPageId,
   daysShowing,
-  dayTimeline,
-  layOutDay,
+  layOutDayPage,
   minutesOf,
   newId,
   type OnCalendar,
-  type OnDayPage,
-  onDayPageFrom,
-  onDayPageOf,
   type PageSize,
   type PlacedSticker,
   planCalendarStickers,
-  sitsAt,
   takesCalendarStickers,
   zoneClock,
 } from "@foyer/shared";
@@ -66,20 +60,22 @@ export function settleCalendarStickers(
     seq ??= nextSeq(sql);
     return seq;
   };
-  const items = itemsAmong(sql, [...new Set(itemIds)]);
+  const known = new Known(sql);
+  const items = known.load([...new Set(itemIds)]);
   const touched = new Set([...dayPages].filter(takesCalendarStickers));
-  for (const item of items.values()) {
-    const days = daysOf(item);
+  for (const item of items) {
+    const days = known.daysOf(item.id) ?? [];
     const pageIds = days.map(({ date }) => dayPageId(date));
     const stickers = stickersOf(sql, item.id, pageIds);
-    const pages = pagesAmong(sql, pageIds);
+    known.load(stickers.map(({ itemId }) => itemId));
     const plan = planCalendarStickers({
       itemId: item.id,
       kind: item.kind === "event" ? "event" : "task",
       days,
       kept: item.repeat === null ? new Set() : ticked(sql, item.id),
       stickers,
-      pages,
+      pages: pagesAmong(sql, pageIds),
+      daysOf: (itemId) => known.daysOf(itemId),
     });
     for (const pageId of pageIds) touched.add(pageId);
     const { place, move, remove } = plan;
@@ -135,8 +131,10 @@ export function settleCalendarStickers(
     }
   }
   for (const pageId of touched) {
-    for (const { sticker, item, spot } of layOutAgain(sql, pageId)) {
-      updateSticker(sql, sticker.id, spot, setter, actorFor(sql, item, actor), nextOnce());
+    for (const { sticker, spot } of layOutAgain(sql, pageId, known)) {
+      const item = known.item(sticker.itemId);
+      const member = item ? memberFor(sql, item) : (actor ?? firstMember(sql));
+      updateSticker(sql, sticker.id, spot, setter, member, nextOnce());
       changed.push({ kind: "sticker", id: sticker.id });
     }
   }
@@ -204,13 +202,8 @@ export function dayPagesHolding(
     .filter(takesCalendarStickers);
 }
 
-/** The stickers on a day page that aren't where `layOutDay` puts them, with their items and the
- *  spot each goes to. An item showing on the page is laid out from the day it shows there; any
- *  other sticker, such as a repeating task's on a day it was ticked, from where it sits. */
-function layOutAgain(
-  sql: SqlStorage,
-  pageId: string,
-): { sticker: PlacedSticker; item: ItemRow | undefined; spot: DaySpot }[] {
+/** The stickers on a day page that aren't where the shared rules lay them out, with their spots. */
+function layOutAgain(sql: SqlStorage, pageId: string, known: Known) {
   const [page] = sql
     .exec<{ width: number; height: number }>("SELECT width, height FROM pages WHERE id = ?", pageId)
     .toArray();
@@ -218,33 +211,48 @@ function layOutAgain(
   const stickers = sql
     .exec<StickerRow>(
       `SELECT id, page_id, item_id, kind, x, y, height, occurrence FROM stickers
-       WHERE page_id = ? AND occurrence IS NOT NULL ORDER BY placed_at, id`,
+       WHERE occurrence IS NOT NULL
+         AND item_id IN (SELECT item_id FROM stickers WHERE page_id = ?)
+       ORDER BY placed_at, id`,
       pageId,
     )
     .toArray()
     .map(placedSticker);
-  const items = itemsAmong(sql, [...new Set(stickers.map(({ itemId }) => itemId))]);
-  const timeline = dayTimeline(page);
-  const entries = new Map<string, OnDayPage>();
-  for (const sticker of stickers) {
-    const item = items.get(sticker.itemId);
-    const days = item ? daysOf(item) : [];
-    const showing = days.find(({ date }) => date === sticker.occurrence);
-    const kind = item?.kind === "event" ? "event" : "task";
-    entries.set(
-      sticker.itemId,
-      showing
-        ? onDayPageOf(sticker.itemId, kind, showing, days, timeline)
-        : onDayPageFrom(sticker, stickers, timeline),
-    );
+  known.load(stickers.map(({ itemId }) => itemId));
+  return layOutDayPage(pageId, page, stickers, (itemId) => known.daysOf(itemId));
+}
+
+/** The items settling reads, each read once, with the days each shows on. */
+class Known {
+  readonly #sql: SqlStorage;
+  readonly #items = new Map<string, ItemRow | null>();
+  readonly #days = new Map<string, readonly DayShowing[]>();
+
+  constructor(sql: SqlStorage) {
+    this.#sql = sql;
   }
-  const spots = layOutDay(page, [...entries.values()]);
-  return stickers.flatMap((sticker) => {
-    const spot = spots.get(sticker.itemId);
-    return spot && !sitsAt(sticker, spot)
-      ? [{ sticker, item: items.get(sticker.itemId), spot }]
-      : [];
-  });
+
+  /** Reads the items among some that haven't been read yet, and returns those that exist. */
+  load(itemIds: readonly string[]): ItemRow[] {
+    const unread = [...new Set(itemIds)].filter((id) => !this.#items.has(id));
+    const read = itemsAmong(this.#sql, unread);
+    for (const id of unread) this.#items.set(id, read.get(id) ?? null);
+    return itemIds.flatMap((id) => this.#items.get(id) ?? []);
+  }
+
+  item(itemId: string): ItemRow | null {
+    return this.#items.get(itemId) ?? null;
+  }
+
+  daysOf(itemId: string): readonly DayShowing[] | null {
+    const item = this.item(itemId);
+    if (!item) return null;
+    const known = this.#days.get(itemId);
+    if (known) return known;
+    const days = daysOf(item);
+    this.#days.set(itemId, days);
+    return days;
+  }
 }
 
 /** The days an item shows on: a task's at its time on its date, and an event's in its calendar's
@@ -286,11 +294,6 @@ function updateSticker(
     seq,
     stickerId,
   );
-}
-
-function actorFor(sql: SqlStorage, item: ItemRow | undefined, actor: string | null): string {
-  if (item) return memberFor(sql, item);
-  return actor ?? firstMember(sql);
 }
 
 function ticked(sql: SqlStorage, itemId: string): Set<string> {

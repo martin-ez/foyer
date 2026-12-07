@@ -1,12 +1,10 @@
-import { calendarLayout, dayAt, dropOnDayPage, keepInDay } from "@foyer/shared";
+import { calendarLayout, tapOnCalendar } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { sheet, text, useLayout } from "../design/styles";
-import { colours, sizes, spacing } from "../design/tokens";
+import { useLayout } from "../design/styles";
 import { openNote } from "../notebook/open-note";
-import { describeDay, localToday } from "../page/calendar-date";
+import { localToday } from "../page/calendar-date";
 import { pageIdOf, sizeOf } from "../page/open-page";
 import { BringListBack } from "../page/page-bar";
 import { PageBesideList } from "../page/page-beside-list";
@@ -14,28 +12,26 @@ import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
 import { Arrows, TitleRow } from "../shell/title-row";
-import type { SpotOnDay } from "../sync/household-sync";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks } from "../tasks/task-lists";
 import { AddToDay } from "./add-to-day";
 import { CalendarLabels } from "./calendar-labels";
 import { calendarTitle, showsToday } from "./calendar-title";
 import { type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
+import { countOnDay, monthStickers, weekStickers } from "./day-stickers";
 import { EventsPanel } from "./events-panel";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { SpanSwitch } from "./span-switch";
 
-type Moving = { stickerId: string; at: Point; date: string };
-
-/** The household's calendar, open on today's day page, with dated tasks and events as stickers on
- *  their days. Tapping an empty day adds something there, dropping a sticker on another day asks
- *  first, and the upcoming events or a tapped sticker's item show above, or beside a day's page. */
+/** The household's calendar, open on today's day page, with tasks with a time and events as
+ *  stickers on their days' pages, which a week's page shows in its days' columns and a month's
+ *  page counts, showing its all-day events. Tapping an empty day adds something there, and the
+ *  upcoming events or a tapped sticker's item show above, or beside a day's page. */
 export function CalendarScreen() {
   const { state, sync } = useHousehold();
   const [view, setView] = useState<CalendarView>(() => ({ span: "day", date: localToday() }));
   const [opened, setOpened] = useState<string | "new" | null>(null);
-  const [adding, setAdding] = useState<{ date: string; spot: SpotOnDay } | null>(null);
-  const [moving, setMoving] = useState<Moving | null>(null);
+  const [adding, setAdding] = useState<{ date: string; time: number | null } | null>(null);
   const [spread, setSpread] = useState(false);
   const page = calendarPage(view);
   const pageId = pageIdOf(page);
@@ -52,13 +48,17 @@ export function CalendarScreen() {
     else setOpened(itemId);
   };
   const tapDay = (at: Point) => {
-    const date = dayAt(pageId, size, at);
-    if (date === null) return;
-    const inDay = keepInDay(pageId, size, date, at);
-    const onDayPage = dropOnDayPage(pageId, size, inDay);
+    const tapped = tapOnCalendar(pageId, size, at);
+    if (tapped === null) return;
     setOpened(null);
-    setAdding({ date, spot: { pageId, ...(onDayPage ?? { at: inDay }) } });
+    setAdding(tapped);
   };
+  const borrowed =
+    page.kind === "week"
+      ? weekStickers(page.monday, state.stickers.values(), state.items)
+      : page.kind === "month"
+        ? monthStickers(page.month, state.stickers.values())
+        : [];
 
   return (
     <PageBesideList
@@ -101,9 +101,9 @@ export function CalendarScreen() {
             />
           ) : adding ? (
             <AddToDay
-              key={`${adding.date} ${adding.spot.at.x} ${adding.spot.at.y}`}
+              key={`${adding.date} ${adding.time}`}
               date={adding.date}
-              spot={adding.spot}
+              time={adding.time}
               state={state}
               sync={sync}
               onClose={() => setAdding(null)}
@@ -123,61 +123,17 @@ export function CalendarScreen() {
         ruling={layout?.ruling}
         onOpenItem={open}
         onTapPage={tapDay}
-        onDropOnDay={(sticker, at, date) => setMoving({ stickerId: sticker.id, at, date })}
+        borrowed={borrowed}
       >
         {layout ? (
           <CalendarLabels
             layout={layout}
             today={localToday()}
+            countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
             onOpenDay={(date) => setView({ span: "day", date })}
           />
         ) : null}
       </PageView>
-      {moving ? (
-        <AskToChangeDate
-          date={moving.date}
-          onAnswer={(yes) => {
-            if (yes) sync.moveToDay(moving.stickerId, moving.at, moving.date);
-            setMoving(null);
-          }}
-        />
-      ) : null}
     </PageBesideList>
   );
 }
-
-function AskToChangeDate({ date, onAnswer }: { date: string; onAnswer: (yes: boolean) => void }) {
-  return (
-    <View style={styles.cover}>
-      <View style={styles.dialog} role="dialog" aria-label="Change the date?">
-        <Text style={styles.question}>Did you mean to change the date to {describeDay(date)}?</Text>
-        <View style={styles.row}>
-          <Button title="Change the date" look="ink" onPress={() => onAnswer(true)} />
-          <Button title="Put it back" onPress={() => onAnswer(false)} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  cover: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.dimmed,
-  },
-  dialog: {
-    ...sheet,
-    maxWidth: sizes.panel,
-    margin: spacing.large,
-    padding: spacing.large,
-    gap: spacing.medium,
-  },
-  question: text.message,
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
-});

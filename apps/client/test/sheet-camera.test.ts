@@ -1,4 +1,4 @@
-import { a2Landscape, a4Portrait } from "@foyer/shared";
+import { a4Portrait, weekPageSize } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import {
   type Camera,
@@ -31,9 +31,9 @@ describe("fitting a page to the desk", () => {
   });
 
   it("fits a wide page by its width", () => {
-    const camera = fittedCamera({ width: 1000, height: 1000 }, a2Landscape);
+    const camera = fittedCamera({ width: 1000, height: 1000 }, weekPageSize);
 
-    expect(a2Landscape.width * camera.scale).toBeCloseTo(1000 - deskMargin * 2);
+    expect(weekPageSize.width * camera.scale).toBeCloseTo(1000 - deskMargin * 2);
     expect(camera.x).toBeCloseTo(deskMargin);
   });
 
@@ -72,7 +72,7 @@ describe("opening a page by its width", () => {
     const tall = { width: 400, height: 2000 };
     const narrow = { width: 10, height: 2000 };
 
-    expect(openingScale(tall, a2Landscape, "width")).toBe(zoomLimits(tall, a2Landscape).smallest);
+    expect(openingScale(tall, weekPageSize, "width")).toBe(zoomLimits(tall, weekPageSize).smallest);
     expect(openingScale({ width: 100000, height: 500 }, page, "width")).toBe(largestScale);
     expect(openingScale(narrow, page, "width")).toBe(0);
   });

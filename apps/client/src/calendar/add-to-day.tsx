@@ -15,7 +15,7 @@ import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { describeDay, describeTime } from "../page/calendar-date";
-import type { HouseholdSync, SpotOnDay, SyncState } from "../sync/household-sync";
+import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { Checkbox } from "../tasks/checkbox";
 import { doneTasks } from "../tasks/task-lists";
 import { timeFromDraft } from "./events";
@@ -23,18 +23,20 @@ import { keepLastSpace, readLastSpace } from "./last-space";
 
 type Adding = "task" | "event";
 
-/** What tapping an empty spot in a day offers: a new task or event on that day, at the time a day
- *  page's timeline shows there, in a space picked as last time on this device, or one of the
- *  member's open tasks without a date. Its sticker goes where they tapped. */
+/** What tapping an empty spot in a day offers: a new task or event on that day, at the time tapped
+ *  on a day page's timeline, or a week's column of it, in a space picked as last time on this
+ *  device, or one of the member's open tasks without a date. Tapped in a day page's head, or a
+ *  month's square, an event is all day and a task has no time. */
 export function AddToDay({
   date,
-  spot,
+  time: tapped,
   state,
   sync,
   onClose,
 }: {
   date: string;
-  spot: SpotOnDay;
+  /** The time tapped, in minutes after midnight, or null for none. */
+  time: number | null;
   state: SyncState;
   sync: HouseholdSync;
   onClose: () => void;
@@ -43,8 +45,7 @@ export function AddToDay({
   const [adding, setAdding] = useState<Adding>("task");
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
-  const [allDay, setAllDay] = useState(false);
-  const tapped = spot.time ?? null;
+  const [allDay, setAllDay] = useState(tapped === null);
   const [times, setTimes] = useState(() =>
     tapped === null
       ? { startTime: "09:00", endTime: "10:00" }
@@ -80,8 +81,8 @@ export function AddToDay({
   const add = () => {
     if (problem || spaceId === null || "problem" in time) return;
     void keepLastSpace("calendar", spaceId);
-    if (adding === "task") sync.addTask(spaceId, title, { date, spot });
-    else sync.addEvent(spaceId, { title, description: "", time }, spot);
+    if (adding === "task") sync.addTask(spaceId, title, { date, time: tapped });
+    else sync.addEvent(spaceId, { title, description: "", time });
     onClose();
   };
 
@@ -169,7 +170,7 @@ export function AddToDay({
                   accessibilityRole="button"
                   accessibilityLabel={`Put “${task.title}” on this day`}
                   onPress={() => {
-                    sync.setDate(task.id, date, spot);
+                    sync.setDate(task.id, date, tapped);
                     onClose();
                   }}
                   style={styles.task}

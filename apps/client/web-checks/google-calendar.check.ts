@@ -2,6 +2,7 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
+  dayLabel,
   dayPage,
   describeTimeInBrowser,
   describeWeekday,
@@ -232,6 +233,10 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await page.getByRole("checkbox", { name: "New event" }).click();
   await expect(page.getByRole("checkbox", { name: "In Work" })).toBeChecked();
   await page.getByRole("button", { name: "Close" }).click();
+  await dayLabel(page, wednesday).click();
+  await show(page, "Month");
+  await expect(page.getByRole("button", { name: `Event: ${fromDay}` })).toBeVisible();
+  await saveScreenshot(page, testInfo, "event-on-its-month");
   await page.getByRole("button", { name: "Today" }).click();
   await show(page, "Day");
   const fromDayListed = page.getByRole("button", { name: `Event: ${fromDay}` });

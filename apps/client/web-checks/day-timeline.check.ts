@@ -5,14 +5,21 @@ import {
   describeTimeInBrowser,
   openDayInWeek,
   tapOnTimeline,
+  toHead,
   toHour,
-  toStrip,
 } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, createSpaceOfItsOwn, drag, openApp, stickerOf } from "./tasks";
+import {
+  bundleBuildTimeout,
+  createSpaceOfItsOwn,
+  drag,
+  openApp,
+  openSpace,
+  stickerOf,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -31,7 +38,7 @@ async function openTheDayOnAnotherDevice(page: Page, weeks: number): Promise<Pag
   return other;
 }
 
-test("moves a task along a day page's timeline, changing its time on every device, and the strip takes its time off", async ({
+test("moves a task along a day page's timeline, changing its time on every device, and the head takes its time and its sticker off", async ({
   page,
 }, testInfo) => {
   const weeks = weeksAhead(testInfo);
@@ -82,13 +89,14 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await expectOnAnotherDevice(timed(other, four)).toBeVisible();
 
   const sticker = stickerOf(page, title);
-  await drag(page, sticker, { x: 0, y: await toStrip(page, day, sticker) });
-  await expect(sticker).toHaveAccessibleName(`Task: ${title}`);
-  await expectOnAnotherDevice(stickerOf(other, title)).toHaveAccessibleName(`Task: ${title}`);
-  await saveScreenshot(page, testInfo, "task-in-strip");
+  await drag(page, sticker, { x: 0, y: await toHead(page, day, sticker) });
+  await expect(sticker).toBeHidden();
+  await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
+  await saveScreenshot(page, testInfo, "task-off-the-day");
 
-  await sticker.click();
+  await openSpace(page, space);
+  await stickerOf(page, title).click();
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(sticker).toBeHidden();
+  await expect(stickerOf(page, title)).toBeHidden();
 });

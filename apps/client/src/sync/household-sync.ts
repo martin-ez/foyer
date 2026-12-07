@@ -1,12 +1,12 @@
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
-  addDays,
   afterPlan,
-  type Box,
-  type CalendarPageKind,
   calendarPageOf,
-  daysBetween,
+  type DayClock,
+  type DayShowing,
+  dayPageId,
+  daysShowing,
   defaultSpaceColour,
   type EventTime,
   encodeSamples,
@@ -16,9 +16,12 @@ import {
   isSpaceColour,
   itemPageId,
   itemTitleProblem,
+  layOutDayPage,
   minutesOf,
+  monthPageSize,
   nameClashProblem,
   newId,
+  type OnCalendar,
   orderBetween,
   type PageSize,
   type PlacedSticker,
@@ -31,8 +34,9 @@ import {
   signedOutCloseCode,
   spaceNameProblem,
   spacePageId,
-  strokeBounds,
+  takesCalendarStickers,
   timeOfDay,
+  weekPageSize,
 } from "@foyer/shared";
 import type { GoogleConnection } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import {
@@ -86,11 +90,6 @@ import { keptPages } from "./kept-pages";
 export type ItemsUnderDeleted = "delete" | "move-up" | "to-top";
 
 import { LiveLane } from "./live-lane";
-
-/** A spot on a calendar page that someone picked for an item's sticker, such as where they tapped
- *  to add it, or where they dropped it. On a day page, `time` is the time of day it means, in
- *  minutes after midnight: null in the strip of things without a time, and missing on other pages. */
-export type SpotOnDay = { pageId: string; at: Point; time?: number | null };
 
 /** Where the device stands with the household. It stops connecting once `signed-out`, when the
  *  session has ended, and once `another-member`, when its connection carries another member's
@@ -463,12 +462,12 @@ export class HouseholdSync {
   }
 
   /** Adds a task to a space, with its sticker in the next free spot on the space's newest page, and
-   *  given a date, on that day of the calendar's pages, at `spot` on its page if given. Spaces at the
-   *  title's ends are dropped. Returns the number of the space's page its sticker went on. */
+   *  given a date, and a time in minutes after midnight, on that day's page at that time. Spaces at
+   *  the title's ends are dropped. Returns the number of the space's page its sticker went on. */
   addTask(
     spaceId: string,
     title: string,
-    dated?: { date: string; spot?: SpotOnDay },
+    dated?: { date: string; time?: number | null },
   ): { itemId: string; pageNumber: number } {
     const itemId = newId();
     const trimmed = title.trim();
@@ -478,13 +477,13 @@ export class HouseholdSync {
       value: { itemId, kind: ItemKind.TASK, spaceId, title: trimmed, date },
     };
     const { changes, pageNumber } = this.#stickOn(spaceId, itemId, StickerKind.TASK);
-    const time = dated?.spot?.time ?? null;
+    const time = dated?.time ?? null;
     const timed: ChangeInit[] =
       dated && time !== null
         ? [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }]
         : [];
     const calendar = dated
-      ? this.#onCalendar(itemId, StickerKind.TASK, date, dated.spot, time)
+      ? this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time })
       : [];
     this.#make(`adding “${trimmed}”`, create, ...timed, ...changes, ...calendar);
     return { itemId, pageNumber };
@@ -574,13 +573,21 @@ export class HouseholdSync {
   }
 
   /** Changes a task's date, a plain ISO 8601 date, or clears it when empty, which clears its time,
-   *  moving its stickers on the calendar's pages to that day, at `spot` on its page if given, or
-   *  taking them off. A spot on a day page's timeline gives the task that time too. */
-  setDate(itemId: string, date: string, spot?: SpotOnDay): void {
-    const time = date !== "" && typeof spot?.time === "number" ? spot.time : undefined;
-    const calendar = this.#onCalendar(itemId, StickerKind.TASK, date || null, spot, time);
+   *  moving its sticker to that day's page, or taking it off. A `time` in minutes after midnight
+   *  gives the task that time too. */
+  setDate(itemId: string, date: string, time?: number | null): void {
+    const given = date !== "" && typeof time === "number" ? time : undefined;
+    const item = this.#state.items.get(itemId);
+    const kept = item?.time ? minutesOf(item.time) : null;
+    const calendar = this.#onCalendar(itemId, StickerKind.TASK, {
+      kind: "task",
+      date: date || null,
+      time: given ?? kept,
+    });
     const timed: ChangeInit[] =
-      time === undefined ? [] : [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }];
+      given === undefined
+        ? []
+        : [{ case: "itemSetTime", value: { itemId, time: timeOfDay(given) } }];
     this.#make(
       "changing a task's date",
       { case: "itemSetDate", value: { itemId, date } },
@@ -590,12 +597,12 @@ export class HouseholdSync {
   }
 
   /** Changes a dated task's time of day, as "19:00", or clears it when empty, moving its sticker on
-   *  its day's page to that time on the timeline, or to the strip, at `spot` if given. */
-  setTime(itemId: string, time: string, spot?: SpotOnDay): void {
+   *  its day's page to that time, or taking it off, since only tasks with a time go there. */
+  setTime(itemId: string, time: string): void {
     const item = this.#state.items.get(itemId);
     const minutes = time === "" ? null : minutesOf(time);
     const calendar = item?.date
-      ? this.#onCalendar(itemId, StickerKind.TASK, item.date, spot, minutes)
+      ? this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date: item.date, time: minutes })
       : [];
     this.#make(
       time === "" ? "taking a task's time off" : `setting a task's time to ${time}`,
@@ -620,7 +627,7 @@ export class HouseholdSync {
       const today = this.#today();
       const date = firstDateOf({ rule, from }, "", today) ?? today;
       changes.unshift({ case: "itemSetDate", value: { itemId, date } });
-      changes.push(...this.#onCalendar(itemId, StickerKind.TASK, date));
+      changes.push(...this.#onCalendar(itemId, StickerKind.TASK, this.#taskOn(item, date)));
     }
     this.#make(`making “${title}” repeat`, ...changes);
   }
@@ -698,14 +705,11 @@ export class HouseholdSync {
     const removals = peeled.map(
       ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
     );
-    const day = this.#dayOf(time);
     const calendar = this.#calendarPlanner().plan(
       itemId,
       StickerKind.EVENT,
-      day,
+      { kind: "event", time },
       new Set(),
-      undefined,
-      startOnDay(time, day),
     );
     this.#make(
       `turning “${item.title}” into an event`,
@@ -776,7 +780,8 @@ export class HouseholdSync {
       };
       if (ticked.nextDate === "") return [tick];
       const kept = new Set([...this.#tickedDays(itemId), ticked.occurrence]);
-      return [tick, ...calendar.plan(itemId, StickerKind.TASK, ticked.nextDate, kept)];
+      const next = this.#taskOn(item, ticked.nextDate);
+      return [tick, ...calendar.plan(itemId, StickerKind.TASK, next, kept)];
     });
     const first = this.#state.items.get(itemIds[0] ?? "")?.title ?? "a task";
     const describe =
@@ -793,7 +798,9 @@ export class HouseholdSync {
     const back = item?.repeat && value.occurrence !== "" ? value.occurrence : null;
     const kept = new Set([...this.#tickedDays(itemId)].filter((day) => day !== back));
     const calendar =
-      back === null ? [] : this.#calendarPlanner().plan(itemId, StickerKind.TASK, back, kept);
+      back === null
+        ? []
+        : this.#calendarPlanner().plan(itemId, StickerKind.TASK, this.#taskOn(item, back), kept);
     this.#make(
       `unticking “${item?.title ?? "a task"}”`,
       { case: "taskUntick", value },
@@ -807,73 +814,48 @@ export class HouseholdSync {
     this.#make("moving a sticker", { case: "stickerMove", value: { stickerId, x, y } });
   }
 
-  /** Moves a sticker within its day page, to a time on its timeline or to the strip (null). A task
-   *  takes that time, or none; an event starts then, keeping its length, or happens all day, and an
+  /** Moves the item of a sticker on its day's page to a time on its timeline, or into its head
+   *  (null), its sticker going where that time puts it. A task takes that time, or none, and with
+   *  it leaves the page; an event starts then, keeping its length, or happens all day, and an
    *  all-day event put on the timeline lasts an hour. */
-  moveOnDayPage(stickerId: string, at: Point, time: number | null): void {
+  moveOnDayPage(stickerId: string, time: number | null): void {
     const sticker = this.#state.stickers.get(stickerId);
     const item = sticker && this.#state.items.get(sticker.itemId);
     if (!sticker || !item) return;
-    const spot = { pageId: sticker.pageId, at, time };
     if (item.kind === ItemKind.EVENT) {
       const before = eventTimeOf(item);
       const after = before && retimeEvent(before, sticker.occurrence, time);
-      if (after) this.setEventTime(item.id, after, spot);
-      else this.moveSticker(stickerId, at.x, at.y);
+      if (after) this.setEventTime(item.id, after);
       return;
     }
     const was = item.time === "" ? null : minutesOf(item.time);
-    if (was === time) this.moveSticker(stickerId, at.x, at.y);
-    else this.setTime(item.id, time === null ? "" : timeOfDay(time), spot);
-  }
-
-  /** Moves the item of a sticker on a calendar page to another day, the sticker staying where it
-   *  was dropped: a task takes the day as its date, and an event moves by as many days, keeping its
-   *  times and length. Its stickers on the other calendar pages go to the new day. */
-  moveToDay(stickerId: string, at: Point, date: string): void {
-    const sticker = this.#state.stickers.get(stickerId);
-    const item = sticker && this.#state.items.get(sticker.itemId);
-    if (!sticker || !item || sticker.occurrence === date) return;
-    const spot = { pageId: sticker.pageId, at };
-    if (item.kind === ItemKind.EVENT) {
-      const time = eventTimeOf(item);
-      if (time) this.setEventTime(item.id, shiftEvent(time, sticker.occurrence, date), spot);
-      return;
-    }
-    this.setDate(item.id, date, spot);
+    if (was !== time) this.setTime(item.id, time === null ? "" : timeOfDay(time));
   }
 
   /** Adds an event to a space that has a Google calendar, which the household writes it to and dates
-   *  it from, and returns its id. Its stickers go on the day it starts on this device, at `spot` on
-   *  its page if given. Spaces at the title's ends are dropped. */
-  addEvent(
-    spaceId: string,
-    event: { title: string; description: string; time: EventTime },
-    spot?: SpotOnDay,
-  ) {
+   *  it from, and returns its id. Its stickers go on the pages of the days it happens on by this
+   *  device's clock. Spaces at the title's ends are dropped. */
+  addEvent(spaceId: string, event: { title: string; description: string; time: EventTime }) {
     const itemId = newId();
     const title = event.title.trim();
     const { description } = event;
     const value = { itemId, kind: ItemKind.EVENT, spaceId, title, description };
-    const day = this.#dayOf(event.time);
-    const time = startOnDay(event.time, day);
     this.#make(
       `adding “${title}”`,
       { case: "itemCreate", value: { ...value, ...timeChange(event.time) } },
-      ...this.#onCalendar(itemId, StickerKind.EVENT, day, spot, time),
+      ...this.#onCalendar(itemId, StickerKind.EVENT, { kind: "event", time: event.time }),
     );
     return itemId;
   }
 
-  /** Changes when an event happens, moving its stickers on the calendar's pages to the day it now
-   *  starts on this device, at `spot` on its page if given. */
-  setEventTime(itemId: string, time: EventTime, spot?: SpotOnDay): void {
+  /** Changes when an event happens, moving its stickers to the pages of the days it now happens on
+   *  by this device's clock. */
+  setEventTime(itemId: string, time: EventTime): void {
     const title = this.#state.items.get(itemId)?.title ?? "an event";
-    const day = this.#dayOf(time);
     this.#make(
       `changing when “${title}” happens`,
       { case: "eventSetTime", value: { itemId, ...timeChange(time) } },
-      ...this.#onCalendar(itemId, StickerKind.EVENT, day, spot, startOnDay(time, day)),
+      ...this.#onCalendar(itemId, StickerKind.EVENT, { kind: "event", time }),
     );
   }
 
@@ -1141,7 +1123,7 @@ export class HouseholdSync {
     if (this.#state.pages.has(pageId)) return [];
     const calendar = calendarPageOf(pageId);
     if (calendar) {
-      const size = pageSizeFor(calendar.kind);
+      const size = calendarPageSize(calendar);
       return [
         { case: "pageCreate", value: { pageId, kind: calendarPageKinds[calendar.kind], ...size } },
       ];
@@ -1165,26 +1147,18 @@ export class HouseholdSync {
     this.#changed();
   }
 
-  #onCalendar(
-    itemId: string,
-    kind: StickerKind,
-    date: string | null,
-    spot?: SpotOnDay,
-    time?: number | null,
-  ) {
-    const kept = this.#tickedDays(itemId);
-    const at = date === null ? undefined : spot;
-    return this.#calendarPlanner().plan(itemId, kind, date, kept, at, time);
+  #onCalendar(itemId: string, kind: StickerKind, onCalendar: OnCalendar): ChangeInit[] {
+    return this.#calendarPlanner().plan(itemId, kind, onCalendar, this.#tickedDays(itemId));
   }
 
-  #timeOn(itemId: string, date: string | null): number | null {
-    const item = this.#state.items.get(itemId);
-    if (!item || date === null) return null;
-    if (item.time !== "") return minutesOf(item.time);
-    const time = eventTimeOf(item);
-    return time ? startOnDay(time, date) : null;
+  /** A task as it would be on the calendar on `date`, keeping its time. */
+  #taskOn(item: Item | undefined, date: string): OnCalendar {
+    return { kind: "task", date, time: item?.time ? minutesOf(item.time) : null };
   }
 
+  /** Plans items' stickers on the pages of the days they show on, by this device's clock, each
+   *  around those planned before it, and moves the other stickers on those pages whose items this
+   *  device sees where the shared rules lay them out. */
   #calendarPlanner() {
     const pages = new Map<string, PageSize>();
     for (const page of this.#state.pages.values()) {
@@ -1192,72 +1166,65 @@ export class HouseholdSync {
     }
     let stickers: PlacedSticker[] = [...this.#state.stickers.values()]
       .filter(({ occurrence }) => occurrence !== "")
-      .map(({ id, pageId, itemId, x, y, occurrence }) => ({
-        id,
-        pageId,
-        itemId,
-        x,
-        y,
-        occurrence,
-      }));
-    let inkByPage: Map<string, Box[]> | null = null;
-    const inkOn = (pageId: string): Box[] => {
-      if (!inkByPage) {
-        inkByPage = new Map();
-        for (const stroke of this.#state.strokes.values()) {
-          const onPage = inkByPage.get(stroke.pageId) ?? [];
-          onPage.push(boundsOf(stroke));
-          inkByPage.set(stroke.pageId, onPage);
-        }
-      }
-      return inkByPage.get(pageId) ?? [];
-    };
-    const createPage = (pageId: string, size: PageSize): ChangeInit[] => {
-      const calendar = calendarPageOf(pageId);
-      if (!calendar || pages.has(pageId)) return [];
-      pages.set(pageId, size);
-      const value = { pageId, kind: calendarPageKinds[calendar.kind], ...size };
-      return [{ case: "pageCreate", value }];
+      .map(placedSticker);
+    const planned = new Map<string, readonly DayShowing[]>();
+    const daysOf = (itemId: string): readonly DayShowing[] | null => {
+      const known = planned.get(itemId);
+      if (known) return known;
+      const item = this.#state.items.get(itemId);
+      return item ? daysShowing(onCalendarOf(item), localClock) : null;
     };
     return {
       plan: (
         itemId: string,
         kind: StickerKind,
-        date: string | null,
+        onCalendar: OnCalendar,
         kept: ReadonlySet<string>,
-        spot?: SpotOnDay,
-        time: number | null = this.#timeOn(itemId, date),
       ): ChangeInit[] => {
+        const days = daysShowing(onCalendar, localClock);
+        planned.set(itemId, days);
+        const kindName = kind === StickerKind.EVENT ? "event" : "task";
+        const plan = planCalendarStickers({
+          itemId,
+          kind: kindName,
+          days,
+          kept,
+          stickers,
+          pages,
+          daysOf,
+        });
         const changes: ChangeInit[] = [];
-        if (spot && date !== null) {
-          const moving = stickers.find(
-            (each) =>
-              each.itemId === itemId && each.pageId === spot.pageId && !kept.has(each.occurrence),
-          );
-          const placed = { ...spot.at, occurrence: date };
-          if (moving) {
-            changes.push({ case: "stickerMove", value: { stickerId: moving.id, ...placed } });
-            stickers = stickers.map((each) => (each === moving ? { ...each, ...placed } : each));
-          } else {
-            const stickerId = newId();
-            const size = sizeOfCalendarPage(spot.pageId, pages);
-            changes.push(...createPage(spot.pageId, size));
-            const value = { stickerId, pageId: spot.pageId, kind, itemId, ...placed };
-            changes.push({ case: "stickerPlace", value });
-            stickers = [...stickers, { id: stickerId, pageId: spot.pageId, itemId, ...placed }];
-          }
+        for (const page of plan.pages) {
+          pages.set(page.pageId, page.size);
+          const value = { pageId: page.pageId, kind: PageKind.DAY, ...page.size };
+          changes.push({ case: "pageCreate", value });
         }
-        const plan = planCalendarStickers({ itemId, date, time, kept, stickers, pages, inkOn });
-        for (const page of plan.pages) changes.push(...createPage(page.pageId, page.size));
         for (const { stickerId, pageId, x, y, occurrence } of plan.place) {
           const value = { stickerId, pageId, x, y, kind, itemId, occurrence };
           changes.push({ case: "stickerPlace", value });
         }
-        for (const value of plan.move) changes.push({ case: "stickerMove", value });
+        for (const { stickerId, x, y, occurrence } of plan.move) {
+          changes.push({ case: "stickerMove", value: { stickerId, x, y, occurrence } });
+        }
         for (const stickerId of plan.remove) {
           changes.push({ case: "stickerRemove", value: { stickerId } });
         }
-        stickers = afterPlan(stickers, itemId, plan);
+        const removed = new Set(plan.remove);
+        const touched = new Set([
+          ...days.map(({ date }) => dayPageId(date)),
+          ...stickers.filter(({ id }) => removed.has(id)).map(({ pageId }) => pageId),
+        ]);
+        stickers = afterPlan(stickers, { id: itemId, kind: kindName }, plan);
+        for (const pageId of touched) {
+          const size = pages.get(pageId);
+          if (!size || !takesCalendarStickers(pageId)) continue;
+          for (const { sticker, spot } of layOutDayPage(pageId, size, stickers, daysOf)) {
+            if (!this.#state.items.has(sticker.itemId)) continue;
+            const { x, y } = spot;
+            changes.push({ case: "stickerMove", value: { stickerId: sticker.id, x, y } });
+            stickers = stickers.map((each) => (each === sticker ? { ...each, ...spot } : each));
+          }
+        }
         return changes;
       },
     };
@@ -1270,10 +1237,6 @@ export class HouseholdSync {
       if (ticked === itemId && occurrence !== "") days.add(occurrence);
     }
     return days;
-  }
-
-  #dayOf(time: EventTime): string {
-    return time.allDay ? time.startsOn : localToday(new Date(time.startsAt));
   }
 
   #placedStickers(item: Item): Sticker[] {
@@ -1797,7 +1760,7 @@ export class HouseholdSync {
           const cleared = { kind, time: "", repeat: "", repeatFrom: RepeatFromKind.UNSPECIFIED };
           const timed = { ...item, ...cleared, startsOn, endsOn, startsAt, endsAt };
           const time = kind === ItemKind.EVENT ? eventTimeOf(timed) : null;
-          items.set(itemId, { ...timed, date: time ? this.#dayOf(time) : "" });
+          items.set(itemId, { ...timed, date: time ? dayOf(time) : "" });
           const stickerKind = stickerKindOf(timed);
           for (const [id, sticker] of stickers) {
             if (sticker.itemId === itemId) stickers.set(id, { ...sticker, kind: stickerKind });
@@ -1954,25 +1917,47 @@ export class HouseholdSync {
   }
 }
 
-const calendarPageKinds: Record<CalendarPageKind, PageKind> = {
+const calendarPageKinds = {
   month: PageKind.MONTH,
   week: PageKind.WEEK,
   day: PageKind.DAY,
-};
+} as const;
 
-function sizeOfCalendarPage(pageId: string, pages: ReadonlyMap<string, PageSize>): PageSize {
-  const calendar = calendarPageOf(pageId);
-  return pages.get(pageId) ?? pageSizeFor(calendar?.kind ?? "day");
+/** The size a calendar page is made at: a day's is A4, a week's fits its seven days' columns, and a
+ *  month's a row for each week it touches. */
+function calendarPageSize(calendar: { kind: "month" | "week" | "day"; date: string }): PageSize {
+  if (calendar.kind === "month") return monthPageSize(calendar.date);
+  return calendar.kind === "week" ? weekPageSize : pageSizeFor("day");
 }
 
-const boundsOfSamples = new WeakMap<Uint8Array, Box>();
+/** The day an event starts on by this device's clock. */
+function dayOf(time: EventTime): string {
+  return time.allDay ? time.startsOn : localToday(new Date(time.startsAt));
+}
 
-function boundsOf(stroke: Stroke): Box {
-  const known = boundsOfSamples.get(stroke.samples);
-  if (known) return known;
-  const bounds = strokeBounds(stroke);
-  boundsOfSamples.set(stroke.samples, bounds);
-  return bounds;
+/** The device's own clock, by which it places events on days. */
+const localClock: DayClock = {
+  dayOf: (at) => localToday(new Date(at)),
+  minutesInto: minutesIntoLocalDay,
+};
+
+function placedSticker(sticker: Sticker): PlacedSticker {
+  const { id, pageId, itemId, x, y, height, occurrence } = sticker;
+  const kind =
+    sticker.kind === StickerKind.EVENT
+      ? "event"
+      : sticker.kind === StickerKind.NOTE
+        ? "note"
+        : "task";
+  return { id, pageId, itemId, kind, x, y, height, occurrence };
+}
+
+/** When an item is on the calendar, as the days it shows on are worked out from it. */
+function onCalendarOf(item: Item): OnCalendar {
+  const time = item.kind === ItemKind.EVENT ? eventTimeOf(item) : null;
+  if (time) return { kind: "event", time };
+  const date = item.kind === ItemKind.TASK && item.date !== "" ? item.date : null;
+  return { kind: "task", date, time: item.time === "" ? null : minutesOf(item.time) };
 }
 
 function strokeOf(added: StrokeAdd, memberId: string): Stroke {
@@ -2012,10 +1997,6 @@ function eventTimeOf(item: Item): EventTime | null {
   return { allDay: false, startsAt: timestampMs(item.startsAt), endsAt: timestampMs(item.endsAt) };
 }
 
-function startOnDay(time: EventTime, date: string | null): number | null {
-  return time.allDay || date === null ? null : minutesIntoLocalDay(time.startsAt, date);
-}
-
 function retimeEvent(time: EventTime, date: string, minutes: number | null): EventTime | null {
   if (minutes === null) {
     if (time.allDay) return null;
@@ -2026,24 +2007,6 @@ function retimeEvent(time: EventTime, date: string, minutes: number | null): Eve
   const length = time.allDay ? 60 * 60 * 1000 : time.endsAt - time.startsAt;
   if (!time.allDay && startsAt === time.startsAt) return null;
   return { allDay: false, startsAt, endsAt: startsAt + length };
-}
-
-function shiftEvent(time: EventTime, from: string, to: string): EventTime {
-  const days = daysBetween(from, to);
-  if (time.allDay) {
-    return {
-      allDay: true,
-      startsOn: addDays(time.startsOn, days),
-      endsOn: addDays(time.endsOn, days),
-    };
-  }
-  const startsAt = new Date(time.startsAt);
-  startsAt.setDate(startsAt.getDate() + days);
-  return {
-    allDay: false,
-    startsAt: startsAt.getTime(),
-    endsAt: startsAt.getTime() + time.endsAt - time.startsAt,
-  };
 }
 
 function timeChange(time: EventTime) {

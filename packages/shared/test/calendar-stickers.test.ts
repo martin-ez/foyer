@@ -11,6 +11,7 @@ import {
   heightOfTime,
   itemStickerSize,
   layOutDay,
+  layOutDayPage,
   longestShown,
   monthPageSize,
   type OnDayPage,
@@ -19,7 +20,7 @@ import {
   showsDay,
   stickerSizeOn,
   takesCalendarStickers,
-  tapOnDayPage,
+  tapOnCalendar,
   weekPageSize,
   zoneClock,
 } from "@foyer/shared";
@@ -112,11 +113,41 @@ describe("dayAt", () => {
   });
 });
 
-describe("tapOnDayPage and dropOnDayPage", () => {
-  it("turns a tap on the timeline into its time, and in the head into all day", () => {
-    expect(tapOnDayPage(day, a4Portrait, at(10 * 60) + 3)).toEqual({ time: 10 * 60 });
-    expect(tapOnDayPage(day, a4Portrait, 100)).toEqual({ time: null });
-    expect(tapOnDayPage(week, weekPageSize, 400)).toBeNull();
+describe("tapOnCalendar and dropOnDayPage", () => {
+  it("turns a tap on a day page's timeline into its time, and in its head into all day", () => {
+    expect(tapOnCalendar(day, a4Portrait, { x: 400, y: at(10 * 60) + 3 })).toEqual({
+      date: "2026-12-02",
+      time: 10 * 60,
+    });
+    expect(tapOnCalendar(day, a4Portrait, { x: 400, y: 100 })).toEqual({
+      date: "2026-12-02",
+      time: null,
+    });
+  });
+
+  it("reads a week's column as its day's page, and a month's square as its day", () => {
+    const column = 2 * 280;
+
+    expect(tapOnCalendar(week, weekPageSize, { x: column + 50, y: at(10 * 60) })).toEqual({
+      date: "2026-12-02",
+      time: 10 * 60,
+    });
+    expect(tapOnCalendar(week, weekPageSize, { x: column + 50, y: 60 })).toEqual({
+      date: "2026-12-02",
+      time: null,
+    });
+    expect(tapOnCalendar(month, monthPageSize("2026-12"), { x: 2 * 248 + 100, y: 70 })).toEqual({
+      date: "2026-12-02",
+      time: null,
+    });
+  });
+
+  it("means nothing outside every day, or on a page that isn't a calendar page", () => {
+    expect(tapOnCalendar(week, weekPageSize, { x: 100, y: 950 })).toBeNull();
+    expect(tapOnCalendar(month, monthPageSize("2026-12"), { x: 10, y: 10 })).toBeNull();
+    expect(
+      tapOnCalendar("space:0190c6c4-6c2b-7d4e-8a1b-1234567890ab:1", a4Portrait, { x: 1, y: 1 }),
+    ).toBeNull();
   });
 
   it("snaps a sticker dropped on the timeline to the nearest quarter of an hour", () => {
@@ -452,6 +483,24 @@ describe("planCalendarStickers", () => {
     expect(plan.remove).toEqual([onWeek.id]);
   });
 
+  it("lays it out among the other items as they show on the day, given their days", () => {
+    const later = sticker({ itemId: "film", x: 20, y: at(19 * 60 + 30), height: 90.4 });
+    const days = (itemId: string): DayShowing[] | null =>
+      itemId === "film"
+        ? [{ date: "2026-12-02", place: "timeline", from: 19 * 60 + 30, to: 21 * 60 + 30 }]
+        : null;
+    const plan = planCalendarStickers({
+      itemId: "dinner",
+      kind: "event",
+      days: dinner,
+      stickers: [{ ...later, y: 600 }],
+      pages: new Map([[day, a4Portrait]]),
+      daysOf: days,
+    });
+
+    expect(plan.place[0]).toMatchObject({ x: 20, y: at(19 * 60) });
+  });
+
   it("removes extra stickers of the item on the same day", () => {
     const first = sticker({ itemId: "dinner", y: at(19 * 60), height: 45.2 });
     const second = sticker({ itemId: "dinner", y: at(19 * 60), height: 45.2 });
@@ -465,6 +514,45 @@ describe("planCalendarStickers", () => {
 
     expect(plan.move).toEqual([]);
     expect(plan.remove).toEqual([second.id]);
+  });
+});
+
+describe("layOutDayPage", () => {
+  const evening = (from: number, to: number): DayShowing[] => [
+    { date: "2026-12-02", place: "timeline", from, to },
+  ];
+
+  it("moves each sticker to where its item's day puts it, among the others on the page", () => {
+    const dinner = sticker({ itemId: "dinner", y: at(19 * 60), height: 45.2 });
+    const film = sticker({ itemId: "film", y: at(19 * 60 + 30), height: 90.4 });
+    const days = new Map([
+      ["dinner", evening(19 * 60, 20 * 60)],
+      ["film", evening(19 * 60 + 30, 21 * 60 + 30)],
+    ]);
+
+    const moves = layOutDayPage(day, a4Portrait, [dinner, film], (id) => days.get(id) ?? null);
+
+    expect(moves).toEqual([{ sticker: film, spot: { x: 36, y: at(19 * 60 + 30), height: 90.4 } }]);
+  });
+
+  it("lays out a sticker of an item it doesn't know from where it sits", () => {
+    const hidden = sticker({ itemId: "hidden", x: 20, y: at(19 * 60), height: 90.4 });
+    const dinner = sticker({ itemId: "dinner", x: 20, y: at(19 * 60 + 30), height: 45.2 });
+    const days = (id: string) => (id === "dinner" ? evening(19 * 60 + 30, 20 * 60 + 30) : null);
+
+    const moves = layOutDayPage(day, a4Portrait, [hidden, dinner], days);
+
+    expect(moves).toEqual([
+      { sticker: dinner, spot: { x: 36, y: at(19 * 60 + 30), height: 45.2 } },
+    ]);
+  });
+
+  it("leaves the stickers on other pages, and those that sit where they go", () => {
+    const onOtherDay = sticker({ itemId: "dinner", pageId: "day:2026-12-03", y: 600 });
+    const sitting = sticker({ itemId: "film", y: at(19 * 60), height: 45.2 });
+    const days = (id: string) => (id === "film" ? evening(19 * 60, 20 * 60) : null);
+
+    expect(layOutDayPage(day, a4Portrait, [onOtherDay, sitting], days)).toEqual([]);
   });
 });
 

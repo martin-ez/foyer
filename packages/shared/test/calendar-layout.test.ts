@@ -202,6 +202,12 @@ describe("dayLayout", () => {
     }
   });
 
+  it("marks its left column with a margin line down the page", () => {
+    expect(day?.ruling.margins).toEqual([
+      { from: { x: 270, y: 0 }, to: { x: 270, y: a4Portrait.height } },
+    ]);
+  });
+
   it("is no calendar page of another kind", () => {
     expect(calendarPageOf("day:2026-12-02")).toEqual({ kind: "day", date: "2026-12-02" });
     expect(calendarLayout("item:0190c6c4-6c2b-7d4e-8a1b-1234567890ab", a4Portrait)).toBeNull();

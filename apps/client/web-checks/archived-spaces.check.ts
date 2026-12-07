@@ -105,7 +105,6 @@ test(
     const before = await boxOf(sticker);
     await drag(page, sticker, { x: before.width * 2, y: before.height * 2 });
     expect(await boxOf(sticker)).toEqual(before);
-    await expect(page.getByRole("dialog", { name: "Change the date?" })).toHaveCount(0);
     await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toBeDisabled();
     await sticker.click();
     await expect(page.getByText(`In ${space}, which is archived.`, { exact: false })).toBeVisible();
