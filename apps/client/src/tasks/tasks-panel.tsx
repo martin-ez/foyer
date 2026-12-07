@@ -53,7 +53,7 @@ export function TasksPanel({
           heading="Today"
           tasks={today.map((item) => ({ item, depth: 0 }))}
           spaces={state.spaces}
-          inToday
+          day={localToday()}
           {...list}
         />
         {others.map((space) => (
@@ -65,15 +65,15 @@ export function TasksPanel({
 }
 
 /** A list named by its heading, of tasks and the items under them as rows, with what it says when
- *  it's `empty`. Items under an item fold away. Given their `spaces`, rows name their space, and
- *  `inToday` they leave today's date out. */
+ *  it's `empty`. Items under an item fold away. Given their `spaces`, rows name their space, and in
+ *  a list of one `day` they leave its date out. */
 export function TaskList({
   heading,
   headingShown = true,
   tasks,
   empty = "No tasks",
   spaces,
-  inToday = false,
+  day,
   ticked,
   members,
   onOpenTask,
@@ -87,7 +87,8 @@ export function TaskList({
   tasks: { item: Item; depth: number }[];
   empty?: string;
   spaces?: readonly Space[];
-  inToday?: boolean;
+  /** The day the list is of, such as Today's. */
+  day?: string;
   /** The tasks that are done, each with the id of the member who ticked it. */
   ticked: ReadonlyMap<string, string>;
   members: readonly Member[];
@@ -178,7 +179,7 @@ export function TaskList({
           key={item.id}
           item={item}
           depth={depth}
-          details={rowDetails(item, { today, inToday })}
+          details={rowDetails(item, { today, day })}
           space={spaceOf(item)}
           ticked={tickedIn(item.id)}
           under={

@@ -172,15 +172,25 @@ export function todayList(
   items: Iterable<Item>,
   done: ReadonlySet<string>,
 ): Item[] {
+  return dayList(today, today, spaces, items, done);
+}
+
+/** The open tasks Today lists on `day`: on `today`, as `todayList` does; on any other day, only
+ *  those dated that day, in the same order. */
+export function dayList(
+  day: string,
+  today: string,
+  spaces: readonly Space[],
+  items: Iterable<Item>,
+  done: ReadonlySet<string>,
+): Item[] {
   const all = [...items];
-  const group = ({ date, time }: Item) => (date < today ? 0 : time !== "" ? 1 : 2);
+  const listed = (date: string) => date === day || (day === today && date !== "" && date < day);
+  const group = ({ date, time }: Item) => (date < day ? 0 : time !== "" ? 1 : 2);
   return [...spaces]
     .sort(byCardOrder)
     .flatMap((space) => spaceList(space.id, all))
-    .filter(
-      ({ id, kind, date }) =>
-        kind === ItemKind.TASK && date !== "" && date <= today && !done.has(id),
-    )
+    .filter(({ id, kind, date }) => kind === ItemKind.TASK && listed(date) && !done.has(id))
     .sort((a, b) => group(a) - group(b) || (group(a) === 1 ? a.time.localeCompare(b.time) : 0));
 }
 

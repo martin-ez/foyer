@@ -42,8 +42,8 @@ function event(time: { on?: [string, string]; at?: [string, string] }) {
   });
 }
 
-const said = (item: ReturnType<typeof task>, inToday = false) =>
-  rowDetails(item, { today, inToday, locale });
+const said = (item: ReturnType<typeof task>, day?: string) =>
+  rowDetails(item, { today, day, locale });
 
 describe("rowDetails", () => {
   it("says a task's date, its time and how often it repeats", () => {
@@ -65,12 +65,22 @@ describe("rowDetails", () => {
 
   it("says Today for a task dated today, which Today itself leaves out", () => {
     expect(said(task({ date: today }))).toEqual([{ text: "Today" }]);
-    expect(said(task({ date: today }), true)).toEqual([]);
-    expect(said(task({ date: today, time: "19:00" }), true)).toEqual([{ text: "19:00" }]);
+    expect(said(task({ date: today }), today)).toEqual([]);
+    expect(said(task({ date: today, time: "19:00" }), today)).toEqual([{ text: "19:00" }]);
+  });
+
+  it("leaves out the date of the day a list is of, whichever day it is", () => {
+    expect(said(task({ date: "2026-12-03", time: "10:00" }), "2026-12-03")).toEqual([
+      { text: "10:00" },
+    ]);
+    expect(said(task({ date: "2026-11-30", time: "09:00" }), "2026-11-30")).toEqual([
+      { text: "9:00" },
+    ]);
+    expect(said(task({ date: today }), "2026-12-03")).toEqual([{ text: "Today" }]);
   });
 
   it("says since when a task is overdue, as overdue, without its time", () => {
-    expect(said(task({ date: "2026-11-30", time: "09:00" }), true)).toEqual([
+    expect(said(task({ date: "2026-11-30", time: "09:00" }), today)).toEqual([
       { text: "since Mon 30 Nov", overdue: true },
     ]);
   });
@@ -84,14 +94,17 @@ describe("rowDetails", () => {
       { text: "Today" },
       { text: "16:30 – 17:30" },
     ]);
-    expect(said(event({ at: ["2026-12-02T16:30:00Z", "2026-12-02T17:30:00Z"] }), true)).toEqual([
+    expect(said(event({ at: ["2026-12-02T16:30:00Z", "2026-12-02T17:30:00Z"] }), today)).toEqual([
       { text: "16:30 – 17:30" },
     ]);
+    expect(
+      said(event({ at: ["2026-12-09T16:30:00Z", "2026-12-09T17:30:00Z"] }), "2026-12-09"),
+    ).toEqual([{ text: "16:30 – 17:30" }]);
     expect(said(event({ on: ["2026-12-07", "2026-12-09"] }))).toEqual([
       { text: "All day" },
       { text: "7 Dec – 9 Dec" },
     ]);
-    expect(said(event({ on: [today, today] }), true)).toEqual([{ text: "All day" }]);
+    expect(said(event({ on: [today, today] }), today)).toEqual([{ text: "All day" }]);
     expect(said(event({ on: ["2026-12-07", "2026-12-07"] }))).toEqual([
       { text: "All day" },
       { text: "Mon 7 Dec" },

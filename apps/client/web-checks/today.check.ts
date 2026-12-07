@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
+import { dayPage, describeTimeInBrowser, tapOnTimeline } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
@@ -21,10 +22,10 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
 
-async function addTaskForToday(page: Page, time = ""): Promise<string> {
+async function addTaskForToday(page: Page, time = "", days = 0): Promise<string> {
   const title = await addTask(page);
   await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(await todayInBrowser(page));
+  await page.getByLabel("Date").fill(await dayAfterToday(page, days));
   if (time) await page.getByLabel("Time", { exact: true }).fill(time);
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Close" }).click();
@@ -32,8 +33,32 @@ async function addTaskForToday(page: Page, time = ""): Promise<string> {
   return title;
 }
 
-function todayTasks(page: Page) {
-  return page.getByRole("list", { name: "Tasks" });
+async function dayAfterToday(page: Page, days: number): Promise<string> {
+  const today = await todayInBrowser(page);
+  const [year = 0, month = 1, day = 1] = today.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+function describeNearDay(page: Page, days: number): Promise<string> {
+  return page.evaluate((offset) => {
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const parts = new Intl.DateTimeFormat(undefined, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).formatToParts(day);
+    const part = (type: string) => parts.find((found) => found.type === type)?.value;
+    return `${part("weekday")} ${part("day")} ${part("month")}`;
+  }, days);
+}
+
+function todayTasks(page: Page, day = "today") {
+  return page.getByRole("list", { name: `Tasks for ${day}` });
+}
+
+function todayButton(page: Page) {
+  return page.getByRole("button", { name: "Today", exact: true });
 }
 
 function tickBox(page: Page, list: string, title: string) {
@@ -48,7 +73,7 @@ test("lists today's tasks, those with a time first, to open", async ({ page }, t
   await openCard(page, "Today");
 
   await expect(viewTitle(page)).toHaveText("Today");
-  await expect(page.getByText(await describeDayInBrowser(page, 0), { exact: true })).toBeVisible();
+  await expect(todayButton(page)).toBeHidden();
   const tasks = todayTasks(page);
   await expect(tasks.getByRole("button", { name: title })).toBeVisible();
   await expect(tasks.getByRole("button", { name: timed })).toBeVisible();
@@ -62,6 +87,98 @@ test("lists today's tasks, those with a time first, to open", async ({ page }, t
   await page.getByRole("button", { name: "Close" }).click();
 });
 
+test("moves a day at a time with its arrows, listing that day's tasks, and Today comes back", async ({
+  page,
+}, testInfo) => {
+  await openSpaceOfItsOwn(page);
+  const today = await addTaskForToday(page);
+  const tomorrow = await addTaskForToday(page, "10:00", 1);
+  await openCard(page, "Today");
+
+  await page.getByRole("button", { name: "Next day" }).click();
+
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  await expect(page.getByText(await describeNearDay(page, 1), { exact: true })).toBeVisible();
+  await expect(todayTasks(page, "tomorrow").getByRole("button", { name: tomorrow })).toBeVisible();
+  await expect(todayTasks(page, "tomorrow").getByRole("button", { name: today })).toBeHidden();
+  await saveScreenshot(page, testInfo, "today-tomorrow");
+
+  await page.getByRole("button", { name: "Previous day" }).click();
+  await page.getByRole("button", { name: "Previous day" }).click();
+  await expect(viewTitle(page)).toHaveText("Yesterday");
+  await expect(todayTasks(page, "yesterday").getByRole("button", { name: today })).toBeHidden();
+
+  await todayButton(page).click();
+
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(todayButton(page)).toBeHidden();
+  await expect(todayTasks(page).getByRole("button", { name: today })).toBeVisible();
+  await expect(todayTasks(page).getByRole("button", { name: tomorrow })).toBeHidden();
+});
+
+test("lays the day's page beside its tasks on a wide screen, and only the tasks on a phone", async ({
+  page,
+}, testInfo) => {
+  await openSpaceOfItsOwn(page);
+  const title = await addTaskForToday(page);
+  await openCard(page, "Today");
+  await expect(todayTasks(page).getByRole("button", { name: title })).toBeVisible();
+  const bar = page.getByRole("toolbar", { name: "The day's page" });
+
+  if (testInfo.project.name === "phone") {
+    await expect(bar).toBeHidden();
+    await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeHidden();
+    return;
+  }
+  await expect(bar).toBeVisible();
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+  await expect(page.getByRole("button", { name: "Capture a task" })).toBeVisible();
+  await saveScreenshot(page, testInfo, "today-page");
+
+  await page.getByRole("button", { name: "Next day" }).click();
+
+  await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
+});
+
+test("adds a task where the day's page is tapped, opens it from its sticker, and gives the page the whole width", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name === "phone",
+    "Only a wide screen lays the day's page beside Today.",
+  );
+  const space = await openSpaceOfItsOwn(page);
+  await openCard(page, "Today");
+  const day = await describeDayInBrowser(page, 0);
+  const nine = await describeTimeInBrowser(page, 9 * 60);
+  const title = `Water the plants ${Date.now()}`;
+  const sticker = dayPage(page, day).getByRole("button", { name: `Task: ${title}, at ${nine}` });
+
+  await tapOnTimeline(page, day, 9 * 60);
+  await expect(page.getByText(`Add to ${day} at ${nine}`)).toBeVisible();
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("checkbox", { name: `In ${space}` }).click();
+  await page.getByRole("button", { name: "Add task" }).click();
+
+  await expect(sticker).toBeVisible();
+  await expect(todayTasks(page).getByRole("button", { name: title })).toBeVisible();
+  await saved(page);
+
+  await sticker.click();
+  await expect(page.getByLabel("Title")).toHaveValue(title);
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Give the page the whole width" }).click();
+  const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
+  await expect(bringBack).toBeVisible();
+  await expect(todayTasks(page)).toBeHidden();
+  await expect(sticker).toBeVisible();
+
+  await bringBack.click();
+  await expect(todayTasks(page).getByRole("button", { name: title })).toBeVisible();
+  await expect(bringBack).toBeHidden();
+});
+
 test("keeps a task ticked on Today crossed out until Today is left, ticked here or on another device", async ({
   page,
 }, testInfo) => {
@@ -72,21 +189,21 @@ test("keeps a task ticked on Today crossed out until Today is left, ticked here 
   await openCard(page, "Today");
   const tasks = todayTasks(page);
 
-  await tickBox(page, "Tasks", here).click();
+  await tickBox(page, "Tasks for today", here).click();
 
-  await expect(tickBox(page, "Tasks", here)).toBeChecked();
+  await expect(tickBox(page, "Tasks for today", here)).toBeChecked();
   await expect(tasks.getByRole("button", { name: here })).toBeVisible();
   await saved(page);
   await saveScreenshot(page, testInfo, "today-ticked");
 
-  await tickBox(page, "Tasks", here).click();
-  await expect(tickBox(page, "Tasks", here)).not.toBeChecked();
-  await tickBox(page, "Tasks", here).click();
-  await expect(tickBox(page, "Tasks", here)).toBeChecked();
+  await tickBox(page, "Tasks for today", here).click();
+  await expect(tickBox(page, "Tasks for today", here)).not.toBeChecked();
+  await tickBox(page, "Tasks for today", here).click();
+  await expect(tickBox(page, "Tasks for today", here)).toBeChecked();
 
   await expectOnAnotherDevice(tickBox(other, space, there)).toBeVisible();
   await tickBox(other, space, there).click();
-  await expectOnAnotherDevice(tickBox(page, "Tasks", there)).toBeChecked();
+  await expectOnAnotherDevice(tickBox(page, "Tasks for today", there)).toBeChecked();
   await expect(tasks.getByRole("button", { name: there })).toBeVisible();
   await saved(page);
 
@@ -111,19 +228,19 @@ test("puts a repeating task ticked on Today back on today when it's unticked the
   await saved(page);
   await openCard(page, "Today");
 
-  await tickBox(page, "Tasks", title).click();
-  await expect(tickBox(page, "Tasks", title)).toBeChecked();
+  await tickBox(page, "Tasks for today", title).click();
+  await expect(tickBox(page, "Tasks for today", title)).toBeChecked();
   await saved(page);
-  await tickBox(page, "Tasks", title).click();
+  await tickBox(page, "Tasks for today", title).click();
 
-  await expect(tickBox(page, "Tasks", title)).not.toBeChecked();
+  await expect(tickBox(page, "Tasks for today", title)).not.toBeChecked();
   await saved(page);
   await openCard(page, space);
   await openCard(page, "Today");
-  await expect(tickBox(page, "Tasks", title)).not.toBeChecked();
+  await expect(tickBox(page, "Tasks for today", title)).not.toBeChecked();
 });
 
-test("says when today has nothing to do, shows today's event, and puts the one on now first", async ({
+test("says when today has nothing to do, and shows today's event, the one on now first on a phone and on the day's page on a wide screen", async ({
   page,
 }, testInfo) => {
   await signIn(page, memberOfItsOwn(todayMembers, testInfo));
@@ -144,6 +261,14 @@ test("says when today has nothing to do, shows today's event, and puts the one o
   await openCard(page, "Today");
 
   const event = page.getByRole("button", { name: `Event: ${title}, Personal, All day` });
+  if (testInfo.project.name !== "phone") {
+    const onPage = dayPage(page, await describeDayInBrowser(page, 0));
+    await expect(
+      onPage.getByRole("button", { name: `Event: ${title}`, exact: true }),
+    ).toBeVisible();
+    await expect(event).toBeHidden();
+    return;
+  }
   await expect(event).toBeVisible();
   await saveScreenshot(page, testInfo, "today-event");
   await event.click();

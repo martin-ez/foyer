@@ -7,20 +7,20 @@ import { describeRepeatBriefly, repeatOf } from "./repeats";
 export type RowDetail = { text: string; overdue?: boolean };
 
 /** What an item's second line in a list says, part by part: a task's date, or since when it's
- *  overdue, its time and repeat; an event's days and times. `today` is the device's date, which
- *  Today, where every item is today's, leaves out. */
+ *  overdue, its time and repeat; an event's days and times. `today` is the device's date. A list
+ *  of one `day`, such as Today's, leaves that day's date out, since every item there is on it. */
 export function rowDetails(
   item: Item,
-  { today, inToday = false, locale }: { today: string; inToday?: boolean; locale?: string },
+  { today, day, locale }: { today: string; day?: string; locale?: string },
 ): RowDetail[] {
-  if (item.kind === ItemKind.EVENT) return eventDetails(item, today, inToday, locale);
+  if (item.kind === ItemKind.EVENT) return eventDetails(item, today, day, locale);
   if (item.kind !== ItemKind.TASK) return [];
   const details: RowDetail[] = [];
-  const overdue = item.date !== "" && item.date < today;
-  if (overdue) details.push({ text: `since ${shortDay(item.date, locale)}`, overdue: true });
-  else if (item.date === today) {
-    if (!inToday) details.push({ text: "Today" });
-  } else if (item.date !== "") details.push({ text: shortDay(item.date, locale) });
+  const date = item.date === day ? "" : item.date;
+  const overdue = date !== "" && date < today;
+  if (overdue) details.push({ text: `since ${shortDay(date, locale)}`, overdue: true });
+  else if (date === today) details.push({ text: "Today" });
+  else if (date !== "") details.push({ text: shortDay(date, locale) });
   if (item.time !== "" && !overdue) details.push({ text: clockOf(item.time, locale) });
   const repeat = describeRepeatBriefly(repeatOf(item));
   if (repeat) details.push({ text: repeat });
@@ -40,13 +40,13 @@ export function shortDay(date: string, locale?: string): string {
 function eventDetails(
   event: Item,
   today: string,
-  inToday: boolean,
+  listDay: string | undefined,
   locale: string | undefined,
 ): RowDetail[] {
   const time = timeOf(event);
   if (!time) return [];
   const day = (date: string) =>
-    date === today ? (inToday ? null : "Today") : shortDay(date, locale);
+    date === listDay ? null : date === today ? "Today" : shortDay(date, locale);
   if (time.allDay) {
     if (time.startsOn === time.endsOn) {
       const on = day(time.startsOn);
