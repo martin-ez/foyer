@@ -20,15 +20,14 @@ const stickerKinds: Partial<Record<StickerKind, ItemKindName>> = {
 type PageRow = {
   id: string;
   kind: string;
-  space_id: string | null;
   item_id: string | null;
   width: number;
   height: number;
 };
 
 /** Places a sticker for an item on a page, where the member sees both and its corner is on it. A
- *  space's page takes its top-level tasks and events, a day's page those on its day, a week's or a
- *  month's page none, and an item's page, a free page, any item as a reference. */
+ *  day's page takes those on its day, a week's or a month's page none, and an item's page, a free
+ *  page, any item as a reference. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,
@@ -43,7 +42,7 @@ export function placeSticker(
   }
   const [page] = sql
     .exec<PageRow>(
-      "SELECT id, kind, space_id, item_id, width, height FROM pages WHERE id = ?",
+      "SELECT id, kind, item_id, width, height FROM pages WHERE id = ?",
       sticker.pageId,
     )
     .toArray();
@@ -62,15 +61,6 @@ export function placeSticker(
   if (item.kind !== kind) return { refused: "A sticker must be of the same kind as its item." };
   if (onCalendar && kind === "note") {
     return { refused: "Only tasks and events go on calendar pages for now." };
-  }
-  if (page.kind === "space" && kind === "note") {
-    return { refused: "A note never goes on a space's page." };
-  }
-  if (page.kind === "space" && item.spaceId !== page.space_id) {
-    return { refused: "A space's page only holds the space's own items." };
-  }
-  if (page.kind === "space" && item.parentId !== null) {
-    return { refused: "An item under another goes on its parent's body page." };
   }
   if (!isOnPage(sticker, page)) return { refused: offPage };
 
@@ -132,22 +122,20 @@ export function moveSticker(
 }
 
 /** Peels a sticker off its page, leaving a tombstone that the members who see the page receive.
- *  Only a member who sees its item can remove it, and a task's sticker stays on its own space's
+ *  Only a member who sees its item can remove it, and a task's sticker stays on its parent's first
  *  page. Removing it again has no effect. */
 export function removeSticker(sql: SqlStorage, memberId: string, remove: StickerRemove): Applied {
   const found = stickerFor(sql, memberId, remove.stickerId, "remove");
   if ("refused" in found || "removed" in found) return found.applied;
   const { sticker } = found;
   const onItsPlace =
-    sticker.page_kind === "space"
-      ? sticker.page_space_id === sticker.item_space_id && sticker.item_parent_id === null
-      : sticker.page_item_id !== null &&
-        sticker.page_item_id === sticker.item_parent_id &&
-        sticker.page_id === itemPageId(sticker.page_item_id);
+    sticker.page_item_id !== null &&
+    sticker.page_item_id === sticker.item_parent_id &&
+    sticker.page_id === itemPageId(sticker.page_item_id);
   if (sticker.kind === "task" && onItsPlace) {
     return {
       refused:
-        "A task's sticker stays on its space's page, or its parent's body page, until the task is deleted or moved.",
+        "A task's sticker stays on its parent's body page until the task is deleted or moved.",
     };
   }
 
@@ -164,8 +152,6 @@ export function removeSticker(sql: SqlStorage, memberId: string, remove: Sticker
 
 type StickerRow = {
   page_id: string;
-  page_kind: string;
-  page_space_id: string | null;
   page_item_id: string | null;
   item_parent_id: string | null;
   kind: ItemKindName;
@@ -190,8 +176,8 @@ function stickerFor(
 ): Found {
   const [sticker] = sql
     .exec<StickerRow>(
-      `SELECT stickers.page_id, pages.kind AS page_kind, pages.space_id AS page_space_id,
-         pages.item_id AS page_item_id, items.parent_id AS item_parent_id, stickers.kind,
+      `SELECT stickers.page_id, pages.item_id AS page_item_id, items.parent_id AS item_parent_id,
+         stickers.kind,
          pages.width, pages.height, items.space_id AS item_space_id,
          spaces.owner_id AS page_owner_id, stickers.placed_at, stickers.placed_change_id
        FROM stickers

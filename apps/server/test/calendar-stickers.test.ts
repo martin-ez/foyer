@@ -6,8 +6,8 @@ import {
   dayTimeline,
   encodeSamples,
   heightOfTime,
+  itemPageId,
   newId,
-  spacePageId,
   weekPageSize,
 } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -116,13 +116,7 @@ function dayPage(on = date): ChangeInit {
 
 function newTask(spaceId: string, on = date) {
   const task = itemCreate({ spaceId, date: on });
-  const pageId = spacePageId(spaceId, 1);
-  const changes = [
-    pageCreate({ pageId, kind: PageKind.SPACE, spaceId, number: 1, ...a4Portrait }),
-    task,
-    stickerPlace({ pageId, itemId: idOf(task) }),
-  ];
-  return { itemId: idOf(task), changes };
+  return { itemId: idOf(task), changes: [task] };
 }
 
 const timeline = dayTimeline(a4Portrait);
@@ -218,11 +212,18 @@ describe("stickers on calendar pages", () => {
   it("refuses a day for a sticker that isn't on a calendar page", async () => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
+    const holder = newTask(inbox);
     const task = newTask(inbox);
-    await device.push(...task.changes);
+    const pageId = itemPageId(holder.itemId);
+    const onBody = stickerPlace({ pageId, itemId: task.itemId });
+    await device.push(
+      ...holder.changes,
+      ...task.changes,
+      pageCreate({ pageId, kind: PageKind.ITEM, itemId: holder.itemId, ...a4Portrait }),
+      onBody,
+    );
 
-    const onSpacePage = idOf(task.changes[2] as ChangeInit);
-    const committed = await device.push(stickerMove(onSpacePage, 36, 90, {}, date));
+    const committed = await device.push(stickerMove(idOf(onBody), 36, 90, {}, date));
 
     expect(resultOf(committed.results[0])).toEqual({
       refused: "Only a sticker on a calendar page is on a day.",
@@ -586,8 +587,11 @@ describe("calendar stickers from before day pages alone held them", () => {
       sticker(untimedOnDay, `day:${date}`, untimed.itemId);
       sql.exec("UPDATE stickers SET y = 600 WHERE id = ?", timedSticker?.id ?? "");
       sql.exec("ALTER TABLE stickers DROP COLUMN height");
-      const last = householdMigrations.at(-1);
-      if (typeof last === "function") last(sql);
+      const daysAlone = householdMigrations.find(
+        (migration) =>
+          typeof migration === "function" && String(migration).includes("place calendar stickers"),
+      );
+      if (typeof daysAlone === "function") daysAlone(sql);
       runJobs(storage, { "place calendar stickers": placeAllCalendarStickers });
     });
 

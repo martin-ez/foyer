@@ -48,9 +48,9 @@ enum StickerKind {
   STICKER_KIND_NOTE = 3;
 }
 
-// Places a sticker of its item's kind on a page, where the member sees both. A space's page takes
-// its top-level tasks and events, an item's first page the items under it, and a day's page the
-// tasks with a time and the events on its day. Week and month pages take none.
+// Places a sticker of its item's kind on a page, where the member sees both. An item's first page
+// takes the items under it, and a day's page the tasks with a time and the events on its day. Week
+// and month pages take none.
 message StickerPlace {
   // A new UUID version 7, made by the device.
   string sticker_id = 1;
@@ -79,7 +79,7 @@ message StickerMove {
 }
 
 // Peels a sticker off its page. Only someone who can see its item can remove it. Its item stays. A
-// task's sticker can't leave its own space's page, until the task is deleted or moved away.
+// task's sticker can't leave its parent's first page, until the task is deleted or moved away.
 message StickerRemove {
   string sticker_id = 1;
 }

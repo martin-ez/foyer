@@ -5,7 +5,6 @@ import {
   itemPageId,
   monthPageSize,
   newId,
-  spacePageId,
   weekPageSize,
 } from "@foyer/shared";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -42,16 +41,6 @@ afterEach(async () => {
 
 function dayPage(date: string) {
   return { pageId: dayPageId(date), kind: PageKind.DAY, ...a4Portrait };
-}
-
-function spacePage(spaceId: string, number = 1) {
-  return {
-    pageId: spacePageId(spaceId, number),
-    kind: PageKind.SPACE,
-    spaceId,
-    number,
-    ...a4Portrait,
-  };
 }
 
 function bodyPage(itemId: string) {
@@ -110,8 +99,6 @@ describe("creating pages", () => {
         expect.objectContaining({
           id: "day:2026-11-17",
           kind: PageKind.DAY,
-          spaceId: "",
-          number: 0,
           itemId: "",
           ...a4Portrait,
         }),
@@ -152,32 +139,6 @@ describe("creating pages", () => {
     expect(await pagesCaughtUpBy(samDevice)).toEqual([asItIs]);
   });
 
-  it("keeps one space page when two devices create it offline", async () => {
-    const alexDevice = await connect(alex);
-    const samDevice = await connect(sam);
-    const spaceId = await newSharedSpace(alexDevice);
-    await samDevice.updates();
-
-    await alexDevice.push(pageCreate(spacePage(spaceId)));
-    const committed = await samDevice.push(pageCreate(spacePage(spaceId)));
-
-    expect(resultOf(committed.results[0])).toEqual({ committed: true });
-    const page = { id: spacePageId(spaceId, 1), ...a4Portrait };
-    expect(await pagesCaughtUpBy(alexDevice)).toEqual([page]);
-    expect(await pagesCaughtUpBy(samDevice)).toEqual([page]);
-  });
-
-  it("gives a space more pages, numbered from 1", async () => {
-    const device = await connect(alex);
-    const spaceId = await newSharedSpace(device);
-
-    await device.push(pageCreate(spacePage(spaceId, 1)), pageCreate(spacePage(spaceId, 2)));
-
-    expect((await pagesCaughtUpBy(device)).map(({ id }) => id)).toEqual([
-      spacePageId(spaceId, 1),
-      spacePageId(spaceId, 2),
-    ]);
-  });
 });
 
 describe("body pages", () => {
@@ -196,8 +157,6 @@ describe("body pages", () => {
         expect.objectContaining({
           id: `item:${itemId}`,
           kind: PageKind.ITEM,
-          spaceId: "",
-          number: 0,
           itemId,
           ...a4Portrait,
         }),
@@ -259,29 +218,25 @@ describe("body pages", () => {
 });
 
 describe("who receives pages", () => {
-  it("sends a shared space's pages to every member, and a personal space's to its owner only", async () => {
+  it("sends a shared space's items' pages to every member, and a personal space's to its owner only", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const personal = await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL);
-    const inbox = await spaceOwnedBy(alexDevice, SpaceKind.INBOX);
-    const shared = await newSharedSpace(alexDevice);
+    const personal = await newTask(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL));
+    const inbox = await newTask(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.INBOX));
+    const shared = await newTask(alexDevice, await newSharedSpace(alexDevice));
     await samDevice.updates();
 
     await alexDevice.push(
-      pageCreate(spacePage(personal)),
-      pageCreate(spacePage(inbox)),
-      pageCreate(spacePage(shared)),
+      pageCreate(bodyPage(personal)),
+      pageCreate(bodyPage(inbox)),
+      pageCreate(bodyPage(shared)),
     );
 
-    const own = [spacePageId(personal, 1), spacePageId(inbox, 1), spacePageId(shared, 1)];
+    const own = [itemPageId(personal), itemPageId(inbox), itemPageId(shared)];
     expect(pagesIn(await alexDevice.updates()).map(({ id }) => id)).toEqual(own);
-    expect(pagesIn(await samDevice.updates()).map(({ id }) => id)).toEqual([
-      spacePageId(shared, 1),
-    ]);
+    expect(pagesIn(await samDevice.updates()).map(({ id }) => id)).toEqual([itemPageId(shared)]);
     expect((await pagesCaughtUpBy(alexDevice)).map(({ id }) => id)).toEqual(own);
-    expect((await pagesCaughtUpBy(samDevice)).map(({ id }) => id)).toEqual([
-      spacePageId(shared, 1),
-    ]);
+    expect((await pagesCaughtUpBy(samDevice)).map(({ id }) => id)).toEqual([itemPageId(shared)]);
   });
 
   it("sends calendar pages to every member when they catch up, members who join later included", async () => {
@@ -295,13 +250,18 @@ describe("who receives pages", () => {
 });
 
 describe("refused pages", () => {
-  const notFound = "There's no such space.";
+  const notAKind = "A page must be a month, week, day or item page.";
 
   it.each([
     [
       "a page of no kind",
       () => ({ ...dayPage("2026-11-17"), kind: PageKind.UNSPECIFIED }),
-      "A page must be a month, week, day, space or item page.",
+      notAKind,
+    ],
+    [
+      "a space's page, which spaces no longer have",
+      () => ({ pageId: `space:${newId()}:1`, kind: 4 as PageKind, ...a4Portrait }),
+      notAKind,
     ],
     [
       "a day page named by a day that doesn't exist",
@@ -329,21 +289,10 @@ describe("refused pages", () => {
       "A month's page must be named by its month, as in “month:2026-11”.",
     ],
     [
-      "a calendar page with a space",
-      () => ({ ...dayPage("2026-11-17"), spaceId: newId(), number: 1 }),
-      "Only space pages have a space and a number, and only item pages have an item.",
+      "a calendar page with an item",
+      () => ({ ...dayPage("2026-11-17"), itemId: newId() }),
+      "Only item pages have an item.",
     ],
-    [
-      "a space page numbered 0",
-      () => ({ ...spacePage(newId()), number: 0 }),
-      "A space's page must be named by its space and its number from 1, as in “space:<space id>:1”.",
-    ],
-    [
-      "a space page named after another space",
-      () => ({ ...spacePage(newId()), pageId: spacePageId(newId(), 1) }),
-      "A space's page must be named by its space and its number from 1, as in “space:<space id>:1”.",
-    ],
-    ["a page of a space that doesn't exist", () => spacePage(newId()), notFound],
     [
       "a body page not named by its item",
       () => ({ ...bodyPage(newId()), pageId: `page:${newId()}` }),
@@ -373,19 +322,5 @@ describe("refused pages", () => {
 
     expect(resultOf(committed.results[0])).toEqual({ refused: reason });
     expect(await device.updates()).toEqual([]);
-  });
-
-  it.each([
-    ["personal space", SpaceKind.PERSONAL],
-    ["Inbox", SpaceKind.INBOX],
-  ])("refuses a page of someone else's %s, as if it didn't exist", async (_, kind) => {
-    const alexDevice = await connect(alex);
-    const samDevice = await connect(sam);
-    const samsSpace = await spaceOwnedBy(samDevice, kind);
-
-    const committed = await alexDevice.push(pageCreate(spacePage(samsSpace)));
-
-    expect(resultOf(committed.results[0])).toEqual({ refused: notFound });
-    expect(await samDevice.updates()).toEqual([]);
   });
 });

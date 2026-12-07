@@ -1413,7 +1413,7 @@ describe("what devices receive", () => {
 });
 
 describe("storage from before events", () => {
-  it("keeps every task with its stickers and completions, and each calendar's time zone", async () => {
+  it("keeps every task with its completions, and each calendar's time zone", async () => {
     const ids = { member: newId(), space: newId(), task: newId(), sticker: newId(), done: newId() };
     const pageId = `space:${ids.space}:1`;
     await runInDurableObject(theHousehold(), async (_, { storage }) => {
@@ -1510,7 +1510,6 @@ describe("storage from before events", () => {
     ).toEqual(
       expect.arrayContaining([
         ["item", ids.task],
-        ["sticker", ids.sticker],
         ["completion", ids.done],
       ]),
     );

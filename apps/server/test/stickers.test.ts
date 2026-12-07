@@ -1,6 +1,6 @@
 import { reset } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { a4Portrait, itemPageId, newId, spacePageId } from "@foyer/shared";
+import { a4Portrait, itemPageId, newId } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -68,16 +68,17 @@ async function newSharedSpace(device: Device): Promise<string> {
   return idOf(create);
 }
 
-function spacePage(spaceId: string, number = 1) {
-  const pageId = spacePageId(spaceId, number);
-  return { pageId, kind: PageKind.SPACE, spaceId, number, ...a4Portrait };
+function bodyPage(itemId: string) {
+  return { pageId: itemPageId(itemId), kind: PageKind.ITEM, itemId, ...a4Portrait };
 }
 
+/** A task with no sticker yet, and a page in its space to stick it on: another task's body page. */
 async function newTaskWithoutSticker(device: Device, spaceId: string) {
+  const holder = itemCreate({ spaceId, title: "Plans" });
   const task = itemCreate({ spaceId });
-  await device.push(pageCreate(spacePage(spaceId)), task);
+  await device.push(holder, pageCreate(bodyPage(idOf(holder))), task);
   await device.updates();
-  return { itemId: idOf(task), pageId: spacePageId(spaceId, 1) };
+  return { itemId: idOf(task), pageId: itemPageId(idOf(holder)) };
 }
 
 async function newTaskWithSticker(device: Device, spaceId: string, made = {}) {
@@ -94,7 +95,7 @@ function resultOf(result: ChangeResult | undefined) {
 }
 
 describe("placing stickers", () => {
-  it("places a task's sticker on its space's page and sends it to the devices that see the page", async () => {
+  it("places a task's sticker on a page and sends it to the devices that see the page", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const { memberId } = await signIn(alex);
@@ -124,13 +125,15 @@ describe("placing stickers", () => {
     }
   });
 
-  it("places a page, a task and its sticker in one push, as a device adding a task does", async () => {
+  it("places a page, a task and its sticker in one push, as a device adding a task under another does", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const party = itemCreate({ spaceId: inbox, title: "Party" });
+    await device.push(party);
     const task = itemCreate({ spaceId: inbox });
-    const place = stickerPlace({ pageId: spacePageId(inbox, 1), itemId: idOf(task) });
+    const place = stickerPlace({ pageId: itemPageId(idOf(party)), itemId: idOf(task) });
 
-    const committed = await device.push(pageCreate(spacePage(inbox)), task, place);
+    const committed = await device.push(pageCreate(bodyPage(idOf(party))), task, place);
 
     expect(committed.results.map(resultOf)).toEqual([
       { committed: true },
@@ -192,12 +195,22 @@ describe("placing stickers", () => {
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const { itemId } = await newTaskWithoutSticker(device, inbox);
 
-    const committed = await device.push(stickerPlace({ pageId: spacePageId(inbox, 2), itemId }));
+    const committed = await device.push(stickerPlace({ pageId: itemPageId(itemId), itemId }));
 
     expect(resultOf(committed.results[0])).toEqual({ refused: "There's no such page." });
   });
 
-  it("refuses a sticker on a space's page that says which day it's on", async () => {
+  it("refuses a sticker on a space's page, which spaces no longer have", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const { itemId } = await newTaskWithoutSticker(device, inbox);
+
+    const committed = await device.push(stickerPlace({ pageId: `space:${inbox}:1`, itemId }));
+
+    expect(resultOf(committed.results[0])).toEqual({ refused: "There's no such page." });
+  });
+
+  it("refuses a sticker on an item's page that says which day it's on", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const { itemId, pageId } = await newTaskWithoutSticker(device, inbox);
@@ -206,20 +219,6 @@ describe("placing stickers", () => {
 
     expect(resultOf(committed.results[0])).toEqual({
       refused: "Only a sticker on a calendar page is on a day.",
-    });
-  });
-
-  it("refuses a sticker for another space's item on a space's page", async () => {
-    const device = await connect(alex);
-    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const shared = await newSharedSpace(device);
-    const { itemId } = await newTaskWithoutSticker(device, inbox);
-    await device.push(pageCreate(spacePage(shared)));
-
-    const committed = await device.push(stickerPlace({ pageId: spacePageId(shared, 1), itemId }));
-
-    expect(resultOf(committed.results[0])).toEqual({
-      refused: "A space's page only holds the space's own items.",
     });
   });
 
@@ -339,21 +338,23 @@ describe("moving stickers", () => {
 });
 
 describe("removing stickers", () => {
-  it("refuses peeling a task's sticker off its own space's page", async () => {
+  it("refuses peeling a task's sticker off its parent's body page", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const { stickerId } = await newTaskWithSticker(device, inbox);
+    const { itemId, pageId } = await newTaskWithoutSticker(device, inbox);
+    const place = stickerPlace({ pageId, itemId });
+    await device.push(itemSetParent(itemId, pageId.slice("item:".length)), place);
 
-    const committed = await device.push(stickerRemove(stickerId));
+    const committed = await device.push(stickerRemove(idOf(place)));
 
     expect(resultOf(committed.results[0])).toEqual({
       refused:
-        "A task's sticker stays on its space's page, or its parent's body page, until the task is deleted or moved.",
+        "A task's sticker stays on its parent's body page until the task is deleted or moved.",
     });
-    expect((await stickersCaughtUpBy(device)).map(({ id }) => id)).toEqual([stickerId]);
+    expect((await stickersCaughtUpBy(device)).map(({ id }) => id)).toEqual([idOf(place)]);
   });
 
-  it("peels a moved task's sticker off its old space's page for every device that sees it, and keeps the task", async () => {
+  it("peels a moved task's sticker off a page for every device that sees it, and keeps the task", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const spaceId = await newSharedSpace(alexDevice);
@@ -459,10 +460,6 @@ describe("who can move and remove stickers", () => {
 });
 
 describe("references on free pages", () => {
-  function bodyPage(itemId: string) {
-    return { pageId: itemPageId(itemId), kind: PageKind.ITEM, itemId, ...a4Portrait };
-  }
-
   function addedPage(noteId: string) {
     return { pageId: newId(), kind: PageKind.ITEM, itemId: noteId, ...a4Portrait };
   }
@@ -623,8 +620,7 @@ describe("catching up with tasks and stickers", () => {
   it("sends spaces, tasks and stickers in the order they changed, in replies within the limit", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const pageId = spacePageId(inbox, 1);
-    await device.push(pageCreate(spacePage(inbox)));
+    const { pageId } = await newTaskWithoutSticker(device, inbox);
     const changes = Array.from({ length: 200 }, (_, index) => {
       const task = itemCreate({ spaceId: inbox, title: `Task ${index}` });
       const place = stickerPlace({ pageId, itemId: idOf(task) });
@@ -642,6 +638,6 @@ describe("catching up with tasks and stickers", () => {
     const ids = rows.map(({ row }) => (row.value && "id" in row.value ? row.value.id : undefined));
     expect(new Set(ids).size).toBe(rows.length);
     expect(stickersIn(rows)).toHaveLength(200);
-    expect(rows.filter(({ row }) => row.case === "item")).toHaveLength(200);
+    expect(rows.filter(({ row }) => row.case === "item")).toHaveLength(202);
   });
 });

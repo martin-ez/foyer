@@ -6,13 +6,14 @@ import {
   holdsOccurrence,
   occurrenceMovesWithSeries,
 } from "./events";
-import { findItem, itemFor, itemsUnder, moveIntoSpace } from "./items";
+import { findItem, itemFor, itemsUnder, moveIntoSpace, putAtEnd } from "./items";
 import { nextSeq, type RowKey } from "./rows";
 import { canSee } from "./spaces";
 
 /** Puts an item the member sees under a task or note they see, or back at the top of its space
- *  when the parent is empty, unless a later change to its parent won. Under a parent in another
- *  space, it moves there with everything under it, unless a later move won. */
+ *  when the parent is empty, at the end of the items there, unless a later change to its parent
+ *  won. Under a parent in another space, it moves there with everything under it, unless a later
+ *  move won. */
 export function setItemParent(
   sql: SqlStorage,
   memberId: string,
@@ -63,5 +64,6 @@ export function setItemParent(
     movesSpace && parentSpace !== null
       ? moveIntoSpace(sql, change.itemId, item.owner_id, parentSpace, setter, seq)
       : [key];
+  if ((item.parent_id ?? "") !== change.parentId) putAtEnd(sql, [change.itemId], setter, seq);
   return { seq, changed, unchanged: [] };
 }

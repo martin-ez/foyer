@@ -1,16 +1,13 @@
 import {
   itemPageId,
   newId,
-  type PagePoint,
   type PageSize,
   pageSizeFor,
   type StickerKindName,
-  spacePageId,
-  stickerSpotInSpace,
   stickerSpotOnPage,
 } from "@foyer/shared";
 import { memberFor } from "./calendar-stickers";
-import { newestPageOf, stickersOnPage } from "./pages";
+import { stickersOnPage } from "./pages";
 import type { RowKey } from "./rows";
 
 /** An item a delete moved up, out from under the item deleted. */
@@ -20,16 +17,9 @@ export type MovedUp = { id: string; kind: StickerKindName; created_by: string | 
  *  member who deleted their parent, or if null, the member the household acts for. */
 export type Placer = { by: string | null; at: number };
 
-type Spot = {
-  at: PagePoint;
-  page: { id: string; spaceId: string | null; number: number | null; itemId: string | null };
-  size: PageSize;
-  isNewPage: boolean;
-};
-
-/** Places a sticker for each item moved up, in the next free spot of its parent's first page, made
- *  if need be, or of its space's newest page or a new one after it, except a note at the top of its
- *  space, which gets none. Returns the rows it changed, as part of change `seq`. */
+/** Places a sticker for each item moved up under another item, in the next free spot of its new
+ *  parent's first page, made if need be. Items moved up to the top of their space get none, as a
+ *  space shows its items as a list. Returns the rows it changed, as part of change `seq`. */
 export function stickMovedUp(
   sql: SqlStorage,
   moved: readonly MovedUp[],
@@ -37,32 +27,31 @@ export function stickMovedUp(
   placer: Placer,
   seq: number,
 ): RowKey[] {
+  const { parentId } = to;
+  if (parentId === null) return [];
   const changeId = newId();
+  const pageId = itemPageId(parentId);
   return moved.flatMap((item): RowKey[] => {
-    if (to.parentId === null && item.kind === "note") return [];
     const by = placer.by ?? memberFor(sql, { ...item, space_id: to.spaceId });
-    const { at, page, size, isNewPage } =
-      to.parentId === null
-        ? spotInSpace(sql, to.spaceId, item.kind)
-        : spotOnBody(sql, to.parentId, item.kind);
+    const [made] = sql
+      .exec<PageSize>("SELECT width, height FROM pages WHERE id = ?", pageId)
+      .toArray();
+    const size = made ?? pageSizeFor("item");
+    const at = stickerSpotOnPage(size, stickersOnPage(sql, pageId), item.kind);
     const changed: RowKey[] = [];
-    if (isNewPage) {
+    if (!made) {
       sql.exec(
-        `INSERT INTO pages (id, kind, space_id, number, item_id, width, height, created_by,
-           created_at, seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        page.id,
-        page.itemId === null ? "space" : "item",
-        page.spaceId,
-        page.number,
-        page.itemId,
+        `INSERT INTO pages (id, kind, item_id, width, height, created_by, created_at, seq)
+         VALUES (?, 'item', ?, ?, ?, ?, ?, ?)`,
+        pageId,
+        parentId,
         size.width,
         size.height,
         by,
         placer.at,
         seq,
       );
-      changed.push({ kind: "page", id: page.id });
+      changed.push({ kind: "page", id: pageId });
     }
     const stickerId = newId();
     sql.exec(
@@ -70,7 +59,7 @@ export function stickMovedUp(
          placed_by, seq)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       stickerId,
-      page.id,
+      pageId,
       at.x,
       at.y,
       item.kind,
@@ -83,26 +72,4 @@ export function stickMovedUp(
     changed.push({ kind: "sticker", id: stickerId });
     return changed;
   });
-}
-
-function spotInSpace(sql: SqlStorage, spaceId: string, kind: StickerKindName): Spot {
-  const size = pageSizeFor("space");
-  const spot = stickerSpotInSpace(newestPageOf(sql, spaceId), kind, size);
-  const page = {
-    id: spacePageId(spaceId, spot.number),
-    spaceId,
-    number: spot.number,
-    itemId: null,
-  };
-  return { at: spot.at, page, size, isNewPage: spot.isNewPage };
-}
-
-function spotOnBody(sql: SqlStorage, parentId: string, kind: StickerKindName): Spot {
-  const page = { id: itemPageId(parentId), spaceId: null, number: null, itemId: parentId };
-  const [made] = sql
-    .exec<PageSize>("SELECT width, height FROM pages WHERE id = ?", page.id)
-    .toArray();
-  const size = made ?? pageSizeFor("item");
-  const at = stickerSpotOnPage(size, stickersOnPage(sql, page.id), kind);
-  return { at, page, size, isNewPage: !made };
 }

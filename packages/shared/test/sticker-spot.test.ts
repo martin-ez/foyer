@@ -5,7 +5,6 @@ import {
   pageMargin,
   stickerGap,
   stickerSizeOf,
-  stickerSpotInSpace,
   stickerSpotOnPage,
   unknownStickerSize,
 } from "@foyer/shared";
@@ -71,39 +70,5 @@ describe("stickerSpotOnPage", () => {
     const tiny = { width: a4Portrait.width, height: 50 };
 
     expect(stickerSpotOnPage(tiny, [], "task")).toEqual({ x: pageMargin, y: 0 });
-  });
-});
-
-describe("stickerSpotInSpace", () => {
-  it("starts at the top of page 1, to be created, when the space has no page", () => {
-    expect(stickerSpotInSpace(null, "task", a4Portrait)).toEqual({
-      number: 1,
-      at: top,
-      isNewPage: true,
-    });
-  });
-
-  it("goes in the next free spot on the newest page", () => {
-    const newest = { number: 3, size: a4Portrait, stickers: [{ y: 100, kind: "task" as const }] };
-
-    expect(stickerSpotInSpace(newest, "task", a4Portrait)).toEqual({
-      number: 3,
-      at: { x: pageMargin, y: 100 + itemStickerSize.height + stickerGap },
-      isNewPage: false,
-    });
-  });
-
-  it("moves on to the top of the next page, to be created, when the newest is full", () => {
-    const newest = {
-      number: 3,
-      size: a4Portrait,
-      stickers: [{ y: lastThatFits, kind: "task" as const }],
-    };
-
-    expect(stickerSpotInSpace(newest, "task", a4Portrait)).toEqual({
-      number: 4,
-      at: top,
-      isNewPage: true,
-    });
   });
 });

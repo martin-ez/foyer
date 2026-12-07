@@ -9,7 +9,6 @@ import {
   monthPageId,
   monthPageSize,
   pageSizeFor,
-  spacePageId,
   weekPageId,
   weekPageSize,
 } from "@foyer/shared";
@@ -20,9 +19,8 @@ describe("page sizes", () => {
     expect(a4Portrait).toEqual({ width: 595.28, height: 841.89 });
   });
 
-  it("makes day, space and item pages A4 portrait", () => {
+  it("makes day and item pages A4 portrait", () => {
     expect(pageSizeFor("day")).toEqual(a4Portrait);
-    expect(pageSizeFor("space")).toEqual(a4Portrait);
     expect(pageSizeFor("item")).toEqual(a4Portrait);
   });
 
@@ -40,12 +38,6 @@ describe("page ids", () => {
     expect(monthPageId("2026-11")).toBe("month:2026-11");
     expect(weekPageId("2026-11-16")).toBe("week:2026-11-16");
     expect(dayPageId("2026-11-14")).toBe("day:2026-11-14");
-  });
-
-  it("names space pages by their space and number", () => {
-    const spaceId = "019a8f4e-5c00-7a3b-8c4d-1e2f3a4b5c6d";
-
-    expect(spacePageId(spaceId, 2)).toBe(`space:${spaceId}:2`);
   });
 
   it("names a body page by its item", () => {

@@ -20,9 +20,8 @@ service CaptureService {
   rpc GetKey(GetKeyRequest) returns (GetKeyResponse);
 }
 
-// A task for the Inbox, with its sticker in the next free spot of the Inbox's newest page, or on a
-// new page when it's full. A key stops working once replaced or removed, or while its member's
-// email is off the allowlist.
+// A task at the end of the Inbox's list. A key stops working once replaced or removed, or while
+// its member's email is off the allowlist.
 message CaptureRequest {
   // The task's title, which is trimmed, and must then not be blank or longer than 500 Unicode code
   // points.

@@ -1,6 +1,6 @@
 import { reset } from "cloudflare:test";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import { a4Portrait, itemPageId, spacePageId } from "@foyer/shared";
+import { a4Portrait, itemPageId } from "@foyer/shared";
 import { type Item, ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -24,7 +24,6 @@ import {
   spaceCreate,
   spaceSetArchived,
   stickerPlace,
-  stickerRemove,
   taskTick,
 } from "./sync-device";
 
@@ -101,23 +100,9 @@ function resultsOf(results: ChangeResult[]) {
 async function newTask(device: Device, spaceId: string, options: { date?: string } = {}) {
   const { date = "" } = options;
   const task = itemCreate({ spaceId, title: "Dentist", description: "Bring the card", date });
-  const itemId = idOf(task);
-  const pageId = spacePageId(spaceId, 1);
-  const { stickers } = await knownBy(device);
-  const pageMade = [...stickers.values()].some((sticker) => sticker.pageId === pageId);
-  const onSpace = stickerPlace({ pageId, itemId });
-  const changes = [
-    ...(pageMade
-      ? []
-      : [pageCreate({ pageId, kind: PageKind.SPACE, spaceId, number: 1, ...a4Portrait })]),
-    task,
-    onSpace,
-  ];
-  expect(resultsOf((await device.push(...changes)).results)).toEqual(
-    changes.map(() => ({ committed: true })),
-  );
+  expect(resultsOf((await device.push(task)).results)).toEqual([{ committed: true }]);
   await device.updates();
-  return { itemId, spaceStickerId: idOf(onSpace) };
+  return { itemId: idOf(task) };
 }
 
 async function stickersOf(device: Device, itemId: string): Promise<Sticker[]> {
@@ -135,7 +120,7 @@ describe("turning a task into a note", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const home = await newSharedSpace(alexDevice);
-    const { itemId, spaceStickerId } = await newTask(alexDevice, home, { date: "2026-11-17" });
+    const { itemId } = await newTask(alexDevice, home, { date: "2026-11-17" });
     const other = await newTask(alexDevice, home);
     const reference = stickerPlace({ pageId: itemPageId(other.itemId), itemId });
     await alexDevice.push(
@@ -153,12 +138,9 @@ describe("turning a task into a note", () => {
     await alexDevice.updates();
     await samDevice.updates();
 
-    const turned = await alexDevice.push(
-      itemSetKind(itemId, ItemKind.NOTE),
-      stickerRemove(spaceStickerId),
-    );
+    const turned = await alexDevice.push(itemSetKind(itemId, ItemKind.NOTE));
 
-    expect(resultsOf(turned.results)).toEqual([{ committed: true }, { committed: true }]);
+    expect(resultsOf(turned.results)).toEqual([{ committed: true }]);
     for (const device of [alexDevice, samDevice]) {
       const known = await knownBy(device);
       expect(known.items.get(itemId)).toMatchObject({
@@ -181,17 +163,14 @@ describe("turning a task into a note", () => {
   it("turns an Inbox task, keeping the items under it", async () => {
     const device = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const { itemId, spaceStickerId } = await newTask(device, inbox);
+    const { itemId } = await newTask(device, inbox);
     const child = itemCreate({ spaceId: inbox, title: "Find the card" });
     await device.push(child, itemSetParent(idOf(child), itemId));
     await device.updates();
 
-    const turned = await device.push(
-      itemSetKind(itemId, ItemKind.NOTE),
-      stickerRemove(spaceStickerId),
-    );
+    const turned = await device.push(itemSetKind(itemId, ItemKind.NOTE));
 
-    expect(resultsOf(turned.results)).toEqual([{ committed: true }, { committed: true }]);
+    expect(resultsOf(turned.results)).toEqual([{ committed: true }]);
     const { items } = await knownBy(device);
     expect(items.get(itemId)).toMatchObject({ kind: ItemKind.NOTE, spaceId: inbox });
     expect(items.get(idOf(child))).toMatchObject({ kind: ItemKind.TASK, parentId: itemId });
@@ -202,17 +181,14 @@ describe("turning a task into an event", () => {
   it("writes it to its space's calendar, dated by when it starts there", async () => {
     const device = await connect(alex, true);
     const personal = await spaceOf(device, SpaceKind.PERSONAL);
-    const { itemId, spaceStickerId } = await newTask(device, personal, { date: "2026-11-20" });
+    const { itemId } = await newTask(device, personal, { date: "2026-11-20" });
     await device.push(itemSetTime(itemId, "19:00"));
     await device.updates();
 
-    const turned = await device.push(
-      itemSetKind(itemId, ItemKind.EVENT, evening),
-      stickerRemove(spaceStickerId),
-    );
+    const turned = await device.push(itemSetKind(itemId, ItemKind.EVENT, evening));
     await work();
 
-    expect(resultsOf(turned.results)).toEqual([{ committed: true }, { committed: true }]);
+    expect(resultsOf(turned.results)).toEqual([{ committed: true }]);
     const { items } = await knownBy(device);
     expect(items.get(itemId)).toMatchObject({
       kind: ItemKind.EVENT,
@@ -240,12 +216,12 @@ describe("turning a task into an event", () => {
   it("turns a repeating task into one event, on its next date", async () => {
     const device = await connect(alex, true);
     const personal = await spaceOf(device, SpaceKind.PERSONAL);
-    const { itemId, spaceStickerId } = await newTask(device, personal, { date: "2026-11-20" });
+    const { itemId } = await newTask(device, personal, { date: "2026-11-20" });
     await device.push(itemSetRepeat(itemId, "FREQ=WEEKLY", RepeatFrom.SCHEDULE));
     await device.updates();
 
     const allDay = { startsOn: "2026-11-20", endsOn: "2026-11-20" };
-    await device.push(itemSetKind(itemId, ItemKind.EVENT, allDay), stickerRemove(spaceStickerId));
+    await device.push(itemSetKind(itemId, ItemKind.EVENT, allDay));
     await work();
 
     const { items } = await knownBy(device);
@@ -265,7 +241,7 @@ describe("turning a task into an event", () => {
     const device = await connect(alex, true);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
     const personal = await spaceOf(device, SpaceKind.PERSONAL);
-    const { itemId, spaceStickerId } = await newTask(device, inbox);
+    const { itemId } = await newTask(device, inbox);
     const child = itemCreate({ spaceId: inbox, title: "Find the card" });
     await device.push(child, itemSetParent(idOf(child), itemId));
     await device.updates();
@@ -273,7 +249,6 @@ describe("turning a task into an event", () => {
     const turned = await device.push(
       itemSetParent(idOf(child), ""),
       itemMove(itemId, personal),
-      stickerRemove(spaceStickerId),
       itemSetKind(itemId, ItemKind.EVENT, evening),
     );
 

@@ -30,11 +30,10 @@ async function connect(email: string): Promise<Connected> {
   return Object.assign(device, { memberId, token });
 }
 
-async function sharedSpacePage(device: Device): Promise<string> {
+async function newSharedSpace(device: Device): Promise<string> {
   const space = spaceCreate({ name: "Home", kind: SpaceKind.SHARED });
   await device.push(space);
-  const spaceId = space.change?.case === "spaceCreate" ? space.change.value.spaceId : "";
-  return `space:${spaceId}:1`;
+  return idOf(space);
 }
 
 async function inboxOf(device: Device): Promise<string> {
@@ -46,9 +45,8 @@ async function inboxOf(device: Device): Promise<string> {
 }
 
 async function bodyPageOfTask(device: Device, kind: "shared" | "inbox"): Promise<string> {
-  const spaceId =
-    kind === "shared" ? (await sharedSpacePage(device)).split(":")[1] : await inboxOf(device);
-  const task = itemCreate({ spaceId: spaceId ?? "" });
+  const spaceId = kind === "shared" ? await newSharedSpace(device) : await inboxOf(device);
+  const task = itemCreate({ spaceId });
   await device.push(task);
   return itemPageId(idOf(task));
 }
@@ -238,18 +236,6 @@ describe("who can be seen on a page", () => {
     }
   });
 
-  it("shows members on a shared space's page to each other", async () => {
-    const alexs = await connect(alex);
-    const page = await sharedSpacePage(alexs);
-    alexs.enter(page);
-    await alexs.next("here");
-    const sams = await connect(sam);
-
-    sams.enter(page);
-
-    expect(describeHere(await sams.next("here")).members).toEqual([{ memberId: alexs.memberId }]);
-  });
-
   it("shows members on the body page of a task they see to each other, before anything is on it", async () => {
     const alexs = await connect(alex);
     const page = await bodyPageOfTask(alexs, "shared");
@@ -262,26 +248,9 @@ describe("who can be seen on a page", () => {
     expect(describeHere(await sams.next("here")).members).toEqual([{ memberId: alexs.memberId }]);
   });
 
-  it("puts nobody on the body page of a task their member can't see", async () => {
+  it("puts nobody on the body page of a task their member can't see, and tells nobody", async () => {
     const alexs = await connect(alex);
     const page = await bodyPageOfTask(alexs, "inbox");
-    alexs.enter(page);
-    await alexs.next("here");
-    const sams = await connect(sam);
-
-    sams.enter(page);
-
-    expect(await sams.all("here")).toEqual([]);
-    expect(await alexs.all("here")).toEqual([]);
-  });
-
-  it("puts nobody on a page their member can't see, and tells nobody", async () => {
-    const alexs = await connect(alex);
-    const inbox = (await alexs.catchUp())
-      .flatMap(({ rows }) => rows)
-      .flatMap(({ row }) => (row.case === "space" ? [row.value] : []))
-      .find(({ kind }) => kind === SpaceKind.INBOX);
-    const page = `space:${inbox?.id}:1`;
     alexs.enter(page);
     await alexs.next("here");
     const sams = await connect(sam);
@@ -313,14 +282,12 @@ describe("who can be seen on a page", () => {
     expect(await alexs.all("here")).toEqual([]);
   });
 
-  it("puts nobody on a space's page that isn't numbered from 1", async () => {
-    const alexs = await connect(alex);
-    const page = await sharedSpacePage(alexs);
-    alexs.enter(page);
-    await alexs.next("here");
+  it("puts nobody on a space's page, which spaces no longer have", async () => {
+    const [alexs] = await onPage(today, alex);
     const sams = await connect(sam);
+    const spaceId = await newSharedSpace(sams);
 
-    for (const number of ["0", "01", "1.5", "-1", ""]) sams.enter(page.replace(/1$/, number));
+    sams.enter(`space:${spaceId}:1`);
 
     expect(await sams.all("here")).toEqual([]);
     expect(await alexs.all("here")).toEqual([]);
@@ -360,7 +327,7 @@ describe("losing sight of a page", () => {
 
   it("keeps everyone on a task's page when the task moves to another space they all see", async () => {
     const { alexs, sams, page } = await bothOnSharedTasksPage();
-    const otherSpace = (await sharedSpacePage(alexs)).split(":")[1] ?? "";
+    const otherSpace = await newSharedSpace(alexs);
 
     await alexs.push(itemMove(taskOf(page), otherSpace));
 

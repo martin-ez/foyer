@@ -1,5 +1,5 @@
 import { reset } from "cloudflare:test";
-import { a4Portrait, dayPageId, itemPageId, spacePageId } from "@foyer/shared";
+import { a4Portrait, dayPageId, itemPageId } from "@foyer/shared";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { ChangeResult, Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
@@ -14,6 +14,7 @@ import {
   itemSetDate,
   itemSetDescription,
   itemSetParent,
+  itemSetPosition,
   itemSetRepeat,
   itemSetTime,
   itemSetTitle,
@@ -83,16 +84,9 @@ async function spaceWithThingsInIt(device: Device) {
   const taskId = idOf(task);
   const bodyId = itemPageId(taskId);
   const body = pageCreate({ pageId: bodyId, kind: PageKind.ITEM, itemId: taskId, ...a4Portrait });
-  const spacePage = pageCreate({
-    pageId: spacePageId(spaceId, 1),
-    kind: PageKind.SPACE,
-    spaceId,
-    number: 1,
-    ...a4Portrait,
-  });
   const group = textGroupCreate({ pageId: bodyId });
   const block = textBlockCreate({ groupId: idOf(group) });
-  await device.push(task, itemSetTime(taskId, "09:00"), body, spacePage, group, block);
+  await device.push(task, itemSetTime(taskId, "09:00"), body, group, block);
   const otherSpaceId = await newSharedSpace(device, "Garden");
   const otherTask = itemCreate({ spaceId: otherSpaceId, title: "Weed the beds" });
   await device.push(otherTask);
@@ -198,6 +192,7 @@ describe("changes inside an archived space", () => {
       ({ taskId }) => [taskTick({ itemId: taskId }), taskUntick({ itemId: taskId })],
     ],
     ["deleting a task", ({ taskId }) => [itemDelete(taskId)]],
+    ["moving a task in its list", ({ taskId }) => [itemSetPosition(taskId, "W")]],
     [
       "moving a task out of it or into it",
       ({ taskId, otherTaskId, spaceId, otherSpaceId }) => [
@@ -227,21 +222,8 @@ describe("changes inside an archived space", () => {
       ],
     ],
     [
-      "making another of its pages",
-      ({ spaceId }) => [
-        pageCreate({
-          pageId: spacePageId(spaceId, 2),
-          kind: PageKind.SPACE,
-          spaceId,
-          number: 2,
-          ...a4Portrait,
-        }),
-      ],
-    ],
-    [
-      "writing on its pages and its items' body pages",
-      ({ spaceId, bodyId, groupId, blockId }) => [
-        textGroupCreate({ pageId: spacePageId(spaceId, 1) }),
+      "writing on its items' body pages",
+      ({ bodyId, groupId, blockId }) => [
         textGroupCreate({ pageId: bodyId }),
         textBlockCreate({ groupId, order: "W" }),
         textChange({ case: "textBlockEdit", value: { blockId, markdown: "Buy bread" } }),

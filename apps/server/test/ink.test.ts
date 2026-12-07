@@ -6,7 +6,6 @@ import {
   encodeSamples,
   itemPageId,
   readStrokeFixture,
-  spacePageId,
 } from "@foyer/shared";
 import { Input, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -15,6 +14,7 @@ import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sy
 import { afterEach, describe, expect, it } from "vitest";
 import { backendUrl, localBackendUrl, requestBackend, requestBackendWith } from "./backend";
 import {
+  type ChangeInit,
   Device,
   idOf,
   itemCreate,
@@ -50,6 +50,13 @@ const day = dayPageId("2026-11-23");
 const dayPage = pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait });
 const nextDay = dayPageId("2026-11-24");
 const nextDayPage = pageCreate({ pageId: nextDay, kind: PageKind.DAY, ...a4Portrait });
+
+function taskWithPage(spaceId: string): { pageId: string; changes: ChangeInit[] } {
+  const task = itemCreate({ spaceId });
+  const pageId = itemPageId(idOf(task));
+  const page = pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(task), ...a4Portrait });
+  return { pageId, changes: [task, page] };
+}
 
 function strokesIn(rows: Row[]) {
   return rows.flatMap(({ row }) => (row.case === "stroke" ? [row.value] : []));
@@ -203,10 +210,8 @@ describe("adding a stroke", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await personalSpaceOf(alexDevice);
-    const pageId = spacePageId(personal, 1);
-    await alexDevice.push(
-      pageCreate({ pageId, kind: PageKind.SPACE, spaceId: personal, number: 1, ...a4Portrait }),
-    );
+    const { pageId, changes } = taskWithPage(personal);
+    await alexDevice.push(...changes);
 
     const committed = await samDevice.push(strokeAdd({ pageId }));
 
@@ -216,17 +221,17 @@ describe("adding a stroke", () => {
   it("refuses adding or erasing ink on a page of an archived space, but not on a calendar page", async () => {
     const device = await connect(alex);
     const space = spaceCreate({ name: "Garden" });
-    const pageId = spacePageId(idOf(space), 1);
-    const page = pageCreate({
-      pageId,
-      kind: PageKind.SPACE,
-      spaceId: idOf(space),
-      number: 1,
-      ...a4Portrait,
-    });
+    const { pageId, changes } = taskWithPage(idOf(space));
     const drawn = strokeAdd({ pageId });
     const onCalendar = strokeAdd({ pageId: day });
-    await device.push(space, page, dayPage, drawn, onCalendar, spaceSetArchived(idOf(space), true));
+    await device.push(
+      space,
+      ...changes,
+      dayPage,
+      drawn,
+      onCalendar,
+      spaceSetArchived(idOf(space), true),
+    );
 
     const committed = await device.push(
       strokeAdd({ pageId }),
@@ -313,10 +318,8 @@ describe("a page's ink", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await personalSpaceOf(alexDevice);
-    const pageId = spacePageId(personal, 1);
-    await alexDevice.push(
-      pageCreate({ pageId, kind: PageKind.SPACE, spaceId: personal, number: 1, ...a4Portrait }),
-    );
+    const { pageId, changes } = taskWithPage(personal);
+    await alexDevice.push(...changes);
     const pulled = await samDevice.catchUpInk(pageId);
     await samDevice.updates();
 
@@ -413,13 +416,9 @@ describe("erasing strokes", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await personalSpaceOf(alexDevice);
-    const pageId = spacePageId(personal, 1);
+    const { pageId, changes } = taskWithPage(personal);
     const hidden = strokeAdd({ pageId });
-    await alexDevice.push(
-      pageCreate({ pageId, kind: PageKind.SPACE, spaceId: personal, number: 1, ...a4Portrait }),
-      dayPage,
-      hidden,
-    );
+    await alexDevice.push(...changes, dayPage, hidden);
     const seen = strokeAdd({ pageId: day });
     await alexDevice.push(seen);
 

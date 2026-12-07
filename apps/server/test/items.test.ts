@@ -1,11 +1,13 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { a4Portrait, itemPageId, newId, spacePageId } from "@foyer/shared";
+import { a4Portrait, byPosition, itemPageId, newId, orderBetween } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it } from "vitest";
+import { theHousehold } from "../src/household";
+import { householdMigrations } from "../src/migrations";
 import {
   Device,
   idOf,
@@ -14,6 +16,8 @@ import {
   itemMove,
   itemSetDate,
   itemSetDescription,
+  itemSetParent,
+  itemSetPosition,
   itemSetRepeat,
   itemSetTime,
   itemSetTitle,
@@ -618,19 +622,157 @@ describe("moving tasks", () => {
   });
 });
 
+describe("ordering tasks in a list", () => {
+  async function listOf(device: Device, spaceId: string, parentId = "") {
+    return itemsIn(await rowsCaughtUpBy(device))
+      .filter((item) => item.spaceId === spaceId && item.parentId === parentId)
+      .sort(byPosition)
+      .map(({ id }) => id);
+  }
+
+  async function positionsOf(device: Device) {
+    const items = itemsIn(await rowsCaughtUpBy(device));
+    return new Map(items.map(({ id, position }) => [id, position]));
+  }
+
+  const notAPosition =
+    "An item's position must be made of 0-9, A-Z and a-z, not end in 0, and be at most 1,000 characters.";
+
+  it("puts each new task at the end of its space's list", async () => {
+    const device = await connect(alex);
+    const spaceId = await newSharedSpace(device);
+    const first = await newTask(device, spaceId, "Buy milk");
+    const second = await newTask(device, spaceId, "Water the plants");
+    const third = await newTask(device, spaceId, "Call the plumber");
+
+    expect(await listOf(device, spaceId)).toEqual([first, second, third]);
+    expect([...(await positionsOf(device)).values()].every((position) => position !== "")).toBe(
+      true,
+    );
+  });
+
+  it("moves a task in its list for every device that sees its space", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const spaceId = await newSharedSpace(alexDevice);
+    const milk = await newTask(alexDevice, spaceId, "Buy milk");
+    const plants = await newTask(alexDevice, spaceId, "Water the plants");
+    const plumber = await newTask(alexDevice, spaceId, "Call the plumber");
+    await samDevice.updates();
+    const positions = await positionsOf(samDevice);
+    const between = orderBetween(positions.get(milk) ?? null, positions.get(plants) ?? null);
+
+    const committed = await samDevice.push(itemSetPosition(plumber, between));
+
+    expect(resultOf(committed.results[0])).toEqual({ committed: true });
+    for (const device of [alexDevice, samDevice]) {
+      expect(itemsIn(await device.updates())).toEqual([
+        expect.objectContaining({ id: plumber, position: between }),
+      ]);
+      expect(await listOf(device, spaceId)).toEqual([milk, plumber, plants]);
+    }
+  });
+
+  it("keeps the position set last when two devices move a task offline", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const spaceId = await newSharedSpace(alexDevice);
+    const milk = await newTask(alexDevice, spaceId, "Buy milk");
+    const plants = await newTask(alexDevice, spaceId, "Water the plants");
+
+    await alexDevice.push(itemSetPosition(plants, "1", { at: madeAt(Date.now() - 10_000) }));
+    await samDevice.push(itemSetPosition(plants, "z", { at: madeAt(Date.now() - 20_000) }));
+
+    expect(await listOf(samDevice, spaceId)).toEqual([plants, milk]);
+  });
+
+  it("orders tasks with the same position by their ids", async () => {
+    const device = await connect(alex);
+    const spaceId = await newSharedSpace(device);
+    const milk = await newTask(device, spaceId, "Buy milk");
+    const plants = await newTask(device, spaceId, "Water the plants");
+
+    await device.push(itemSetPosition(plants, "W"), itemSetPosition(milk, "W"));
+
+    expect(await listOf(device, spaceId)).toEqual([milk, plants].sort());
+  });
+
+  it.each(["", "W0", "W W", "Wé", "W".repeat(1_001)])(
+    "refuses the position “%s”",
+    async (position) => {
+      const device = await connect(alex);
+      const itemId = await newTask(device, await spaceOwnedBy(device, SpaceKind.INBOX));
+
+      const committed = await device.push(itemSetPosition(itemId, position));
+
+      expect(resultOf(committed.results[0])).toEqual({ refused: notAPosition });
+      expect(await device.updates()).toEqual([]);
+    },
+  );
+
+  it("refuses moving a task in a space the member doesn't see, as if it didn't exist", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const itemId = await newTask(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.INBOX));
+
+    const committed = await samDevice.push(itemSetPosition(itemId, "W"));
+
+    expect(resultOf(committed.results[0])).toEqual({ refused: "There's no such item." });
+  });
+
+  it("has no effect on a deleted task, and sends the device its deletion", async () => {
+    const device = await connect(alex);
+    const itemId = await newTask(device, await spaceOwnedBy(device, SpaceKind.INBOX));
+    await device.push(itemDelete(itemId));
+    await device.updates();
+
+    const committed = await device.push(itemSetPosition(itemId, "W"));
+
+    expect(resultOf(committed.results[0])).toEqual({ committed: true });
+    expect(deletedIn(await device.updates(), RowKind.ITEM)).toEqual([itemId]);
+  });
+
+  it("puts a task at the end of the list of the space it moves to", async () => {
+    const device = await connect(alex);
+    const from = await newSharedSpace(device);
+    const to = await newSharedSpace(device);
+    const moved = await newTask(device, from, "Call the plumber");
+    const milk = await newTask(device, to, "Buy milk");
+    const plants = await newTask(device, to, "Water the plants");
+    await device.push(itemSetPosition(moved, "1"));
+
+    await device.push(itemMove(moved, to));
+
+    expect(await listOf(device, to)).toEqual([milk, plants, moved]);
+  });
+
+  it("puts an item at the end of its parent's list when put under it, and of its space's when taken out", async () => {
+    const device = await connect(alex);
+    const spaceId = await newSharedSpace(device);
+    const party = await newTask(device, spaceId, "Party");
+    const cake = await newTask(device, spaceId, "Bake a cake");
+    const drinks = await newTask(device, spaceId, "Buy drinks");
+    const shopping = await newTask(device, spaceId, "Shopping");
+    await device.push(itemSetParent(drinks, party), itemSetPosition(cake, "1"));
+
+    await device.push(itemSetParent(cake, party));
+    const under = await listOf(device, spaceId, party);
+    await device.push(itemSetParent(drinks, ""));
+
+    expect(under).toEqual([drinks, cake]);
+    expect(await listOf(device, spaceId)).toEqual([party, shopping, drinks]);
+  });
+});
+
 describe("deleting tasks", () => {
   it("deletes a task and its stickers for every device that sees them", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const spaceId = await newSharedSpace(alexDevice);
+    const holder = await newTask(alexDevice, spaceId, "Party");
     const task = itemCreate({ spaceId });
-    const pageId = spacePageId(spaceId, 1);
-    const place = stickerPlace({ pageId, itemId: idOf(task) });
-    await alexDevice.push(
-      pageCreate({ pageId, kind: PageKind.SPACE, spaceId, number: 1, ...a4Portrait }),
-      task,
-      place,
-    );
+    const place = stickerPlace({ pageId: itemPageId(holder), itemId: idOf(task) });
+    await alexDevice.push(bodyPage(holder), task, place);
     await samDevice.updates();
 
     const committed = await samDevice.push(itemDelete(idOf(task)));
@@ -641,7 +783,7 @@ describe("deleting tasks", () => {
       expect(deletedIn(live, RowKind.ITEM)).toEqual([idOf(task)]);
       expect(deletedIn(live, RowKind.STICKER)).toEqual([idOf(place)]);
       const rows = await rowsCaughtUpBy(device);
-      expect(itemsIn(rows)).toEqual([]);
+      expect(itemsIn(rows).map(({ id }) => id)).toEqual([holder]);
       expect(rows.some(({ row }) => row.case === "sticker")).toBe(false);
     }
   });
@@ -691,5 +833,122 @@ describe("deleting tasks", () => {
 
     expect(resultOf(committed.results[0])).toEqual({ committed: true });
     expect(deletedIn(await device.updates(), RowKind.ITEM)).toEqual([itemId]);
+  });
+});
+
+describe("storage from before lists", () => {
+  it("orders each list as its stickers were, then takes spaces' pages away with what's on them", async () => {
+    const { memberId } = await signIn(alex);
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const created = ["Milk", "Plants", "Party", "Plumber", "Unplaced", "Drinks", "Cake"].map(
+      (title) => itemCreate({ spaceId: home, title }),
+    );
+    const [milkId, plantsId, partyId, plumberId, unplacedId, drinksId, cakeId] = created.map(
+      (each) => idOf(each),
+    ) as [string, string, string, string, string, string, string];
+    const partyPage = itemPageId(partyId);
+    const onPartyPage = [
+      stickerPlace({ pageId: partyPage, itemId: cakeId, y: 36 }),
+      stickerPlace({ pageId: partyPage, itemId: drinksId, y: 94 }),
+    ];
+    await alexDevice.push(
+      ...created,
+      itemSetParent(drinksId, partyId),
+      itemSetParent(cakeId, partyId),
+      bodyPage(partyId),
+      ...onPartyPage,
+    );
+    const cursor = Number((await samDevice.catchUp()).at(-1)?.cursor);
+    const spacePages = [`space:${home}:1`, `space:${home}:2`];
+    const onSpacePages = [newId(), newId(), newId(), newId()];
+    const [groupId, blockId] = [newId(), newId()];
+
+    await runInDurableObject(theHousehold(), async (_, { storage }) => {
+      const { sql } = storage;
+      sql.exec(`ALTER TABLE items DROP COLUMN position;
+        ALTER TABLE items DROP COLUMN position_at;
+        ALTER TABLE items DROP COLUMN position_change_id`);
+      spacePages.forEach((pageId, index) =>
+        sql.exec(
+          `INSERT INTO pages (id, kind, space_id, number, width, height, created_by, created_at,
+             seq)
+           VALUES (?, 'space', ?, ?, 595, 842, ?, 0, 1)`,
+          pageId,
+          home,
+          index + 1,
+          memberId,
+        ),
+      );
+      const placed: [string, string, number, number][] = [
+        [spacePages[1] ?? "", milkId, 36, 36],
+        [spacePages[0] ?? "", plumberId, 36, 94],
+        [spacePages[0] ?? "", plantsId, 300, 36],
+        [spacePages[0] ?? "", partyId, 36, 36],
+      ];
+      placed.forEach(([pageId, itemId, x, y], index) =>
+        sql.exec(
+          `INSERT INTO stickers (id, page_id, x, y, kind, item_id, placed_at, placed_change_id,
+             placed_by, seq)
+           VALUES (?, ?, ?, ?, 'task', ?, 0, '', ?, 1)`,
+          onSpacePages[index],
+          pageId,
+          x,
+          y,
+          itemId,
+          memberId,
+        ),
+      );
+      sql.exec(
+        `INSERT INTO text_groups (id, page_id, x, y, width, placed_at, placed_change_id, placed_by,
+           width_at, width_change_id, created_by, created_at, seq)
+         VALUES (?, ?, 36, 400, 200, 0, '', ?, 0, '', ?, 0, 1)`,
+        groupId,
+        spacePages[0],
+        memberId,
+        memberId,
+      );
+      sql.exec(
+        `INSERT INTO text_blocks (id, group_id, block_order, order_at, order_change_id, markdown,
+           markdown_at, markdown_change_id, created_by, created_at, seq)
+         VALUES (?, ?, 'V', 0, '', 'Call before Friday', 0, '', ?, 0, 1)`,
+        blockId,
+        groupId,
+        memberId,
+      );
+      sql.exec(
+        `INSERT INTO strokes (id, page_id, drawn_at, drawn_by, input, tool, colour, size, seq)
+         VALUES (?, ?, 0, ?, 'pencil', 'pen', 0, 2, 1)`,
+        newId(),
+        spacePages[0],
+        memberId,
+      );
+      const lists = householdMigrations.find(
+        (migration) =>
+          typeof migration === "function" && String(migration).includes("position_change_id"),
+      );
+      if (typeof lists === "function") lists(sql);
+    });
+
+    const rows = await rowsCaughtUpBy(samDevice, cursor);
+    const items = itemsIn(await rowsCaughtUpBy(samDevice));
+    const listOf = (parentId: string) =>
+      items
+        .filter((item) => item.parentId === parentId)
+        .sort(byPosition)
+        .map(({ id }) => id);
+    expect(listOf("")).toEqual([partyId, plantsId, plumberId, milkId, unplacedId]);
+    expect(listOf(partyId)).toEqual([cakeId, drinksId]);
+    expect(deletedIn(rows, RowKind.PAGE).sort()).toEqual(spacePages);
+    expect(deletedIn(rows, RowKind.STICKER).sort()).toEqual([...onSpacePages].sort());
+    expect(deletedIn(rows, RowKind.TEXT_GROUP)).toEqual([groupId]);
+    expect(deletedIn(rows, RowKind.TEXT_BLOCK)).toEqual([blockId]);
+    const stickers = (await rowsCaughtUpBy(samDevice)).flatMap(({ row }) =>
+      row.case === "sticker" ? [row.value.id] : [],
+    );
+    expect(stickers.sort()).toEqual(onPartyPage.map((each) => idOf(each)).sort());
+    const ink = (await samDevice.catchUpInk(spacePages[0] ?? "")).flatMap(({ rows }) => rows);
+    expect(ink.filter(({ row }) => row.case === "stroke")).toEqual([]);
   });
 });

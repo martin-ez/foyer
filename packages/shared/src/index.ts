@@ -72,12 +72,16 @@ export {
   strokeSizeLimit,
 } from "./ink";
 export {
+  byPosition,
   itemDescriptionLimit,
   itemDescriptionProblem,
+  itemPositionProblem,
   itemTitleLimit,
   itemTitleProblem,
   limitItemDescription,
   limitItemTitle,
+  positionAtEnd,
+  positionsInOrder,
 } from "./item";
 export { liveLimitLiftsAt, pointsPerSecond } from "./live";
 export {
@@ -94,7 +98,6 @@ export {
   type PageKindName,
   type PageSize,
   pageSizeFor,
-  spacePageId,
   weekColumns,
   weekPageId,
   weekPageSize,
@@ -130,7 +133,6 @@ export {
 } from "./space-name";
 export {
   itemStickerSize,
-  type NewestSpacePage,
   nextStickerSpot,
   type PagePoint,
   pageMargin,
@@ -138,7 +140,6 @@ export {
   type StickerOnPage,
   stickerGap,
   stickerSizeOf,
-  stickerSpotInSpace,
   stickerSpotOnPage,
   unknownStickerSize,
 } from "./sticker-spot";
