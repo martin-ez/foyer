@@ -4,7 +4,7 @@ import { closeAllCards, openCard, showAllCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, drag } from "./tasks";
+import { boxOf, bundleBuildTimeout } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -219,7 +219,12 @@ test("closes the capture when it's pulled down or the view beside it is tapped, 
 
   await captureButton.click();
   await expect(captureField(page)).toBeFocused();
-  await drag(page, captureSheet(page).getByText(/^Goes to your Inbox/), { x: 0, y: 200 });
+  const sheet = await boxOf(captureSheet(page));
+  const grab = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  for (let step = 1; step <= 6; step++) await page.mouse.move(grab.x, grab.y + step * 10);
+  await page.mouse.up();
   await expect(captureSheet(page)).toBeHidden();
 
   await captureButton.click();
