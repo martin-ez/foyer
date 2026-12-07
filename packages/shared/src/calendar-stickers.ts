@@ -67,10 +67,9 @@ export function dayAt(pageId: string, page: PageSize, at: PagePoint): string | n
   return day?.date ?? null;
 }
 
-/** What a tap on a calendar page means: the day it's in and, on a day's page or in a week's
- *  column, which is laid out as the day's page is, the time on its timeline, snapped, or null in its
- *  head, for something all day. A tap in a month's square means its day, with no time. Null where
- *  the tap is in no day, or on a page that isn't a calendar page. */
+/** What a tap on a calendar page means: the day it's in and, on a day's page or a week's column of
+ *  it, the time on its timeline, snapped, or null in its head or a month's square, for all day.
+ *  Null where the tap is in no day, or on a page that isn't a calendar page. */
 export function tapOnCalendar(
   pageId: string,
   page: PageSize,
@@ -141,10 +140,9 @@ export function zoneClock(timeZone: string): DayClock {
 /** How many days an event over several days shows on at most, from its first. */
 export const longestShown = 366;
 
-/** The days an item shows on the calendar, by `clock`: a task with a date and a time at its time
- *  on its day; an all-day event in the head of each of its days; and an event with times on its
- *  first day's timeline, from when it starts, and in the head of each day after that it lasts
- *  into. A task without a time shows on none. */
+/** The days an item shows on the calendar, by `clock`: a task with a time at its time on its day,
+ *  and one without on none; an all-day event in the head of each of its days; and an event with
+ *  times on its first day's timeline, from its start, and in the head of each later day it lasts. */
 export function daysShowing(item: OnCalendar, clock: DayClock): DayShowing[] {
   if (item.kind === "task") {
     const { date, time } = item;
@@ -173,10 +171,9 @@ export function daysShowing(item: OnCalendar, clock: DayClock): DayShowing[] {
   ];
 }
 
-/** Something in a day page's left column, as laying it out needs it, by `key`, its item's id: an
- *  all-day event in the head, first when it lasts several days, then by its first day; or a task
- *  or an event on the timeline, from the height of its start to that of its end, a task's being
- *  its start. */
+/** Something in a day page's left column, by `key`, its item's id: an all-day event in the head,
+ *  ordered by whether it lasts several days, then by its first day; or a task or an event on the
+ *  timeline, from the height of its start to that of its end, a task's being its start. */
 export type OnDayPage =
   | { key: string; place: "head"; severalDays: boolean; firstDay: string }
   | { key: string; place: "timeline"; kind: "task" | "event"; top: number; bottom: number };
@@ -185,14 +182,9 @@ export type OnDayPage =
  *  runs on the timeline, or 0 for the kind's own height. */
 export type DaySpot = { x: number; y: number; height: number };
 
-/** Lays out what's in a day page's left column, by key:
- *  - **In the head,** the first all-day event in the first slot, and the rest in the second, on a
- *    pile.
- *  - **On the timeline,** each at the height of its time. A task is at the left. An event runs
- *    down to its end, never shorter than a sticker, and goes a step further right than the
- *    furthest of the events it overlaps that started before it, or at the same time with a
- *    smaller key, up to as far as the column allows.
- *  Spots are rounded to a hundredth of a point, as positions are stored. */
+/** Lays out a day page's left column by key, to a hundredth of a point: the head's first all-day
+ *  event in its first slot, the rest piled on the second; on the timeline, each at its time, tasks
+ *  at the left, events a sticker tall at least and a step right of the earlier ones they overlap. */
 export function layOutDay(page: PageSize, entries: readonly OnDayPage[]): Map<string, DaySpot> {
   const spots = new Map<string, DaySpot>();
   for (const [key, spot] of layOut(page, entries)) {
@@ -263,10 +255,9 @@ export function onDayPageOf(
   return { key, place: "timeline", kind, top, bottom };
 }
 
-/** What a day page holds of an item from where its sticker already sits, for an item this device
- *  can't see or whose days have moved on, such as a repeating task's ticked day: in the head, as
- *  lasting several days when the item has stickers on more than one day, or on the timeline from
- *  the sticker's top down its height. */
+/** What a day page holds of an item from where its sticker sits, for one that isn't known or isn't
+ *  on that day any more: in the head, lasting several days when the item has stickers on several
+ *  day pages, or on the timeline from the sticker's top down its height. */
 export function onDayPageFrom(
   sticker: PlacedSticker,
   stickers: readonly PlacedSticker[],
@@ -308,10 +299,9 @@ export type CalendarStickerPlan = {
   remove: string[];
 };
 
-/** Plans a sticker on the page of each day an item shows on, where `layOutDay` puts it among the
- *  stickers already there: one already on that day stays, or moves there if it's somewhere else on
- *  the page, or a new one is placed. Its others are removed, except on a day page on a `kept` day,
- *  such as a repeating task's ticked days; none stay on a week's or a month's page. */
+/** Plans a sticker on the page of each day an item shows on, where `layOutDay` puts it: the one
+ *  already on that day, moved there if needed, or a new one. Its others are removed, except on day
+ *  pages of `kept` days, such as a repeating task's ticked days. */
 export function planCalendarStickers(options: {
   itemId: string;
   kind: "task" | "event";
@@ -370,10 +360,9 @@ export function planCalendarStickers(options: {
 /** The days an item shows on, as `daysShowing` gives them, or null for one that isn't known. */
 export type DaysOf = (itemId: string) => readonly DayShowing[] | null;
 
-/** The stickers on a day page that aren't where `layOutDay` puts them, each with its spot. A
- *  sticker of an item that shows on the page's day, by `daysOf`, is laid out from that day; any
- *  other, such as a repeating task's on a day it was ticked, or one of an item that isn't known,
- *  from where it sits. */
+/** The stickers on a day page that aren't where `layOutDay` puts them, each with its spot: laid
+ *  out from their items' days, by `daysOf`, when their items show on the page's day, and from
+ *  where they sit otherwise, such as a repeating task's on a day it was ticked. */
 export function layOutDayPage(
   pageId: string,
   page: PageSize,

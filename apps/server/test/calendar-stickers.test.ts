@@ -127,7 +127,6 @@ function newTask(spaceId: string, on = date) {
 
 const timeline = dayTimeline(a4Portrait);
 
-/** The height of a time on a day page, to a hundredth of a point, as positions are stored. */
 function heightAt(minutes: number): number {
   return Math.round(heightOfTime(timeline, minutes) * 100) / 100;
 }

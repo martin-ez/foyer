@@ -50,8 +50,7 @@ enum StickerKind {
 
 // Places a sticker of its item's kind on a page, where the member sees both. A space's page takes
 // its top-level tasks and events, an item's first page the items under it, and a day's page the
-// tasks with a time and the events on its day, which the household keeps on their item's days.
-// Week and month pages take none.
+// tasks with a time and the events on its day. Week and month pages take none.
 message StickerPlace {
   // A new UUID version 7, made by the device.
   string sticker_id = 1;

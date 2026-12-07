@@ -52,9 +52,8 @@ import {
 export type PushOutcome = { results: ChangeResult[]; changed: RowKey[]; unchanged: RowKey[] };
 
 /** Applies a member's changes in order, each action's all or none, remembering each by its id so
- *  that sending it again has no effect. Queues the events they change for Google, then keeps the
- *  calendar stickers of the items they changed on their days, and lays out again the day pages
- *  that held stickers of the items and stickers they named. */
+ *  that sending it again has no effect. Queues the events they change for Google, then lays out
+ *  again the day pages that hold, or held, stickers of the items and stickers they named. */
 export function applyPush(
   storage: DurableObjectStorage,
   memberId: string,
@@ -505,7 +504,6 @@ function remember(
   );
 }
 
-/** The items and the stickers some changes name. */
 function namedIn(changes: readonly Change[]): [string[], string[]] {
   const items = new Set<string>();
   const stickers = new Set<string>();

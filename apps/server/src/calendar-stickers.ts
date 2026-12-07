@@ -42,11 +42,9 @@ type StickerRow = {
   occurrence: string;
 };
 
-/** Keeps items' calendar stickers on the days they show on, by `planCalendarStickers`, then lays
- *  out again every day page that changed, and the `dayPages` given, by `layOutDay`, all in one
- *  change by `setter`, returning the rows it changed. An item's stickers are placed by `actor`, or
- *  if null, by the holder of an event's Google calendar or the item's creator; those it moves on a
- *  day page around them, by whoever dated their own items. */
+/** Keeps items' calendar stickers on their days, then lays out again each day page that changed and
+ *  the `dayPages` given, in one change by `setter`, returning its rows. Stickers are placed by
+ *  `actor`, else by who holds an event's calendar or made the item; others moved, by their own. */
 export function settleCalendarStickers(
   sql: SqlStorage,
   itemIds: Iterable<string>,
@@ -202,7 +200,6 @@ export function dayPagesHolding(
     .filter(takesCalendarStickers);
 }
 
-/** The stickers on a day page that aren't where the shared rules lay them out, with their spots. */
 function layOutAgain(sql: SqlStorage, pageId: string, known: Known) {
   const [page] = sql
     .exec<{ width: number; height: number }>("SELECT width, height FROM pages WHERE id = ?", pageId)
@@ -222,7 +219,6 @@ function layOutAgain(sql: SqlStorage, pageId: string, known: Known) {
   return layOutDayPage(pageId, page, stickers, (itemId) => known.daysOf(itemId));
 }
 
-/** The items settling reads, each read once, with the days each shows on. */
 class Known {
   readonly #sql: SqlStorage;
   readonly #items = new Map<string, ItemRow | null>();
@@ -232,7 +228,6 @@ class Known {
     this.#sql = sql;
   }
 
-  /** Reads the items among some that haven't been read yet, and returns those that exist. */
   load(itemIds: readonly string[]): ItemRow[] {
     const unread = [...new Set(itemIds)].filter((id) => !this.#items.has(id));
     const read = itemsAmong(this.#sql, unread);
@@ -255,8 +250,6 @@ class Known {
   }
 }
 
-/** The days an item shows on: a task's at its time on its date, and an event's in its calendar's
- *  time zone. */
 function daysOf(item: ItemRow): DayShowing[] {
   if (item.kind === "note") return [];
   return daysShowing(onCalendarOf(item), zoneClock(item.time_zone ?? "UTC"));
@@ -324,7 +317,6 @@ function itemsAmong(sql: SqlStorage, itemIds: readonly string[]): Map<string, It
   return new Map(items.map((item) => [item.id, item]));
 }
 
-/** An item's stickers on calendar pages, and the other stickers on the day pages it shows on. */
 function stickersOf(sql: SqlStorage, itemId: string, pageIds: readonly string[]): PlacedSticker[] {
   return sql
     .exec<StickerRow>(

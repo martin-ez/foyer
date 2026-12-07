@@ -23,9 +23,8 @@ import { EventsPanel } from "./events-panel";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { SpanSwitch } from "./span-switch";
 
-/** The household's calendar, open on today's day page, with tasks with a time and events as
- *  stickers on their days' pages, which a week's page shows in its days' columns and a month's
- *  page counts, showing its all-day events. Tapping an empty day adds something there, and the
+/** The household's calendar, open on today's day page, whose stickers a week's page shows in its
+ *  columns and a month's page in its squares. Tapping an empty day adds something there, and the
  *  upcoming events or a tapped sticker's item show above, or beside a day's page. */
 export function CalendarScreen() {
   const { state, sync } = useHousehold();

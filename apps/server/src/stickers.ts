@@ -26,10 +26,9 @@ type PageRow = {
   height: number;
 };
 
-/** Places a sticker for an item on a page, where the member sees both. A space's page takes its
- *  top-level tasks and events, and a day's page tasks and events on its day; a week's or a month's
- *  page takes none. An item's page, a free page, takes any item as a reference. Its corner must be
- *  on the page. */
+/** Places a sticker for an item on a page, where the member sees both and its corner is on it. A
+ *  space's page takes its top-level tasks and events, a day's page those on its day, a week's or a
+ *  month's page none, and an item's page, a free page, any item as a reference. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,

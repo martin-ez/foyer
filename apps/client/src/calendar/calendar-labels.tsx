@@ -93,8 +93,6 @@ export function CalendarLabels({
 
 const weekHours = dayTimeline(a4Portrait).hours;
 
-/** The room right of a day's last slot for all-day events, to its right edge: in a month's square,
- *  or in a day page's left column, which a week's page shows as its day's column. */
 function beside(day: Box, inSquare: boolean): Box {
   const slot = inSquare
     ? (monthSquare.slots.at(-1) ?? monthSquare.slots[0])

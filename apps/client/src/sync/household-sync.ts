@@ -814,10 +814,9 @@ export class HouseholdSync {
     this.#make("moving a sticker", { case: "stickerMove", value: { stickerId, x, y } });
   }
 
-  /** Moves the item of a sticker on its day's page to a time on its timeline, or into its head
-   *  (null), its sticker going where that time puts it. A task takes that time, or none, and with
-   *  it leaves the page; an event starts then, keeping its length, or happens all day, and an
-   *  all-day event put on the timeline lasts an hour. */
+  /** Moves the item of a sticker on its day's page to a time on its timeline, or to none in its
+   *  head: a task takes that time, or none and leaves the page; an event starts then, keeping its
+   *  length, or an hour when it was all day, or happens all day. */
   moveOnDayPage(stickerId: string, time: number | null): void {
     const sticker = this.#state.stickers.get(stickerId);
     const item = sticker && this.#state.items.get(sticker.itemId);
@@ -1151,14 +1150,10 @@ export class HouseholdSync {
     return this.#calendarPlanner().plan(itemId, kind, onCalendar, this.#tickedDays(itemId));
   }
 
-  /** A task as it would be on the calendar on `date`, keeping its time. */
   #taskOn(item: Item | undefined, date: string): OnCalendar {
     return { kind: "task", date, time: item?.time ? minutesOf(item.time) : null };
   }
 
-  /** Plans items' stickers on the pages of the days they show on, by this device's clock, each
-   *  around those planned before it, and moves the other stickers on those pages whose items this
-   *  device sees where the shared rules lay them out. */
   #calendarPlanner() {
     const pages = new Map<string, PageSize>();
     for (const page of this.#state.pages.values()) {
@@ -1923,19 +1918,15 @@ const calendarPageKinds = {
   day: PageKind.DAY,
 } as const;
 
-/** The size a calendar page is made at: a day's is A4, a week's fits its seven days' columns, and a
- *  month's a row for each week it touches. */
 function calendarPageSize(calendar: { kind: "month" | "week" | "day"; date: string }): PageSize {
   if (calendar.kind === "month") return monthPageSize(calendar.date);
   return calendar.kind === "week" ? weekPageSize : pageSizeFor("day");
 }
 
-/** The day an event starts on by this device's clock. */
 function dayOf(time: EventTime): string {
   return time.allDay ? time.startsOn : localToday(new Date(time.startsAt));
 }
 
-/** The device's own clock, by which it places events on days. */
 const localClock: DayClock = {
   dayOf: (at) => localToday(new Date(at)),
   minutesInto: minutesIntoLocalDay,
@@ -1952,7 +1943,6 @@ function placedSticker(sticker: Sticker): PlacedSticker {
   return { id, pageId, itemId, kind, x, y, height, occurrence };
 }
 
-/** When an item is on the calendar, as the days it shows on are worked out from it. */
 function onCalendarOf(item: Item): OnCalendar {
   const time = item.kind === ItemKind.EVENT ? eventTimeOf(item) : null;
   if (time) return { kind: "event", time };

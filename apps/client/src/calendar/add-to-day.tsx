@@ -23,10 +23,9 @@ import { keepLastSpace, readLastSpace } from "./last-space";
 
 type Adding = "task" | "event";
 
-/** What tapping an empty spot in a day offers: a new task or event on that day, at the time tapped
- *  on a day page's timeline, or a week's column of it, in a space picked as last time on this
- *  device, or one of the member's open tasks without a date. Tapped in a day page's head, or a
- *  month's square, an event is all day and a task has no time. */
+/** What tapping an empty spot in a day offers: a new task or event on that day, in a space picked
+ *  as last time on this device, or one of the member's open tasks without a date. Each takes the
+ *  time tapped, or none in a day's head or a month's square, where an event is all day. */
 export function AddToDay({
   date,
   time: tapped,

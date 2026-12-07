@@ -28,10 +28,9 @@ export type DrawnSticker = { at: Point; reach: number | null };
  *  month's page. It can be tapped and ticked there, but not moved. */
 export type BorrowedSticker = { sticker: Sticker; reach: number | null };
 
-/** Where a sticker is drawn on its page. On a day's page, an event this device sees runs down the
- *  timeline from when it starts to when it ends by this device's clock; any other, such as one it
- *  can't see, sits where the household put it, running down the height it gave. Stickers in a day
- *  page's head, and on any other page, sit where they are. */
+/** Where a sticker is drawn on its page: on a day's timeline, an event this device sees runs from
+ *  its start to its end by this device's clock, and any other sits where the household put it,
+ *  down the height it gave; anywhere else, a sticker sits where it is. */
 export function drawnOnPage(
   sticker: Sticker,
   item: Item | undefined,
