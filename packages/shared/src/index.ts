@@ -16,6 +16,7 @@ export {
   monthSquare,
   type RuledLine,
   type Ruling,
+  type Sheet,
   type Timeline,
   timeAtHeight,
   timelineStep,

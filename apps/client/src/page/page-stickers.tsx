@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { NotePicture, Picture, Scribble } from "../design/pictures";
 import { lifted, notchShade, stuck, text, textState } from "../design/styles";
-import { colours, lines, radii, sizes, spacing } from "../design/tokens";
+import { colours, lines, radii, sizes } from "../design/tokens";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
 import { localToday } from "./calendar-date";
@@ -54,7 +54,8 @@ export function PageStickers({
   page: PageSize;
   /** Where a sticker is drawn, by default its own spot. */
   placeOf?: (sticker: Sticker) => Point;
-  /** How far down the page from its top its item lasts, in points, or null to show nothing. */
+  /** How far down the page from its top an event's sticker runs, to its end, in points, or null
+   *  for its kind's own height, which it's never drawn shorter than. */
   reachOf?: (sticker: Sticker) => number | null;
   /** Called when a sticker is tapped. */
   onSelect: (stickerId: string) => void;
@@ -143,6 +144,7 @@ function StickerView({
   const shape = shapes[sticker.kind];
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
+  const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
 
   return (
     <>
@@ -154,13 +156,15 @@ function StickerView({
         accessibilityState={{ disabled: item === undefined }}
         style={[
           styles.sticker,
-          { left: at.x, top: at.y, width: size.width, height: size.height },
+          { left: at.x, top: at.y, ...drawn },
           shape === undefined ? styles.outline : styles[shape],
           shape === undefined ? null : dragged ? lifted : stuck,
           dragged ? styles.held : null,
         ]}
       >
-        {shape === "ticket" ? <TicketCut size={size} notch={look.notch} /> : null}
+        {shape === "ticket" ? (
+          <TicketCut size={drawn} notch={look.notch} middle={size.height / 2} />
+        ) : null}
         {shape && item ? (
           <Contents
             shape={shape}
@@ -173,18 +177,9 @@ function StickerView({
           />
         ) : null}
         {shape && !item ? (
-          <Scribble width={size.width} height={size.height} colour={colours.faint} />
+          <Scribble width={drawn.width} height={drawn.height} colour={colours.faint} />
         ) : null}
       </View>
-      {item && reach !== null ? (
-        <View
-          style={[
-            styles.reach,
-            { left: at.x, top: at.y, height: Math.max(reach, 2) },
-            dragged ? styles.aboveLifted : null,
-          ]}
-        />
-      ) : null}
       {task && item ? (
         <TickTarget
           title={item.title}
@@ -223,7 +218,7 @@ function Contents({
     <View
       style={[
         styles.contents,
-        { paddingRight: look.end, paddingLeft: shape === "ticket" ? look.end : 0 },
+        { height, paddingRight: look.end, paddingLeft: shape === "ticket" ? look.end : 0 },
       ]}
     >
       {shape === "ticket" ? null : (
@@ -259,17 +254,18 @@ function RoundTick({ size, ticked }: { size: number; ticked: string | null }) {
   );
 }
 
-function TicketCut({ size, notch }: { size: PageSize; notch: number }) {
+function TicketCut({ size, notch, middle }: { size: PageSize; notch: number; middle: number }) {
   const halfWidth = size.width / 2 + lines.hairline;
-  const toFarCorner = Math.hypot(halfWidth, size.height / 2) + lines.hairline;
+  const toFarCorner =
+    Math.hypot(halfWidth, Math.max(middle, size.height - middle)) + lines.hairline;
   const paperAroundNotch = {
-    top: size.height / 2 - toFarCorner,
+    top: middle - toFarCorner,
     width: toFarCorner * 2,
     height: toFarCorner * 2,
     borderRadius: toFarCorner,
     borderWidth: toFarCorner - notch,
   };
-  const notchShadow = { top: size.height / 2 - notch, width: notch * 2, height: notch * 2 };
+  const notchShadow = { top: middle - notch, width: notch * 2, height: notch * 2 };
   return (
     <View style={styles.cut}>
       <View style={[styles.half, { left: 0, width: halfWidth }]}>
@@ -353,7 +349,6 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     right: 0,
-    bottom: 0,
     flexDirection: "row",
     alignItems: "center",
     pointerEvents: "none",
@@ -370,12 +365,5 @@ const styles = StyleSheet.create({
   clock: { ...text.detail, fontSize: text.note.fontSize },
   held: { zIndex: 1 },
   aboveLifted: { zIndex: 2 },
-  reach: {
-    position: "absolute",
-    width: spacing.extraSmall,
-    borderRadius: radii.round,
-    backgroundColor: colours.blue,
-    pointerEvents: "none",
-  },
   tickTarget: { position: "absolute", pointerEvents: "auto" },
 });

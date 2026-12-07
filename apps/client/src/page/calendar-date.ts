@@ -30,6 +30,18 @@ export function describeTime(minutes: number, locale?: string): string {
   return clock.format(new Date(2000, 0, 1, 0, minutes));
 }
 
+/** A whole hour as people read it beside a day, from minutes after midnight: the hour's number
+ *  alone, such as "7" or "19", and on a twelve-hour clock with its half of the day, such as
+ *  "7 PM". In the device's language unless `locale` says otherwise. */
+export function describeHour(minutes: number, locale?: string): string {
+  const parts = new Intl.DateTimeFormat(locale, { hour: "numeric" }).formatToParts(
+    new Date(2000, 0, 1, 0, minutes),
+  );
+  const hour = Number(parts.find(({ type }) => type === "hour")?.value ?? Math.floor(minutes / 60));
+  const half = parts.find(({ type }) => type === "dayPeriod")?.value;
+  return half ? `${hour} ${half}` : String(hour);
+}
+
 /** A month as people read it, such as "November 2026". */
 export function describeMonth(month: string, locale?: string): string {
   const [year, number] = partsOf(month);
@@ -44,10 +56,10 @@ export function describeWeek(monday: string, locale?: string): string {
   return `${describeDate(monday, locale)} – ${describeDate(addDays(monday, 6), locale)}`;
 }
 
-/** The name of a day's weekday, such as "Tuesday". */
-export function weekdayOf(date: string, locale?: string): string {
+/** The name of a day's weekday, such as "Tuesday", or "Tue" when `short`. */
+export function weekdayOf(date: string, locale?: string, short = false): string {
   const [year, month, day] = partsOf(date);
-  return new Intl.DateTimeFormat(locale, { weekday: "long" }).format(
+  return new Intl.DateTimeFormat(locale, { weekday: short ? "short" : "long" }).format(
     new Date(year, month - 1, day),
   );
 }

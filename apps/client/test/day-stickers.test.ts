@@ -129,10 +129,15 @@ describe("monthStickers", () => {
     ]);
   });
 
-  it("leaves out the days of other months", () => {
-    const december = sticker({ itemId: "december", pageId: dayPageId("2026-12-01") });
+  it("draws those of the days of other months that share its weeks, and leaves out the rest", () => {
+    const inItsWeeks = sticker({ itemId: "december", pageId: dayPageId("2026-12-01") });
+    const past = sticker({ itemId: "later", pageId: dayPageId("2026-12-07") });
 
-    expect(monthStickers("2026-11", [december])).toEqual([]);
+    const drawn = monthStickers("2026-11", [inItsWeeks, past]);
+
+    expect(drawn.map(({ sticker: { itemId, x, y } }) => ({ itemId, x, y }))).toEqual([
+      { itemId: "december", x: 248 + 20, y: 5 * 158 + 40 },
+    ]);
   });
 });
 

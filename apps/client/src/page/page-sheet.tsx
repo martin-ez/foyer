@@ -19,7 +19,7 @@ import { colours } from "../design/tokens";
 import { handleDevLink } from "../shell/dev-links";
 import { PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
-import { PageScale } from "./page-scale";
+import { PageScale, SheetScale } from "./page-scale";
 import {
   cleared,
   layerDrawn,
@@ -55,6 +55,7 @@ export function PageSheet({
   children,
   ink,
   pencil,
+  around,
 }: {
   size: PageSize;
   /** What's printed on the page, such as a calendar's grid. */
@@ -75,6 +76,10 @@ export function PageSheet({
   ink?: ReactNode;
   /** A view over the whole page, laid out in its own points, that takes the Apple Pencil. */
   pencil?: ReactNode;
+  /** Views a view draws around the page and over it rather than on it, such as the hours beside a
+   *  day and the line of now, laid out in the page's points, sized for the screen by
+   *  `useSheetScale` as the page last came to rest. They take no touches. */
+  around?: ReactNode;
 }) {
   const [view, setView] = useState<Size | null>(null);
   const onLayout = (event: LayoutChangeEvent) => {
@@ -175,7 +180,11 @@ export function PageSheet({
           showsHorizontalScrollIndicator={false}
           showsVerticalScrollIndicator={false}
         >
-          <View style={[sheet, styles.paper]} onTouchStart={touched} onTouchMove={touched}>
+          <View
+            style={[sheet, ruling?.sheets ? null : styles.paper]}
+            onTouchStart={touched}
+            onTouchMove={touched}
+          >
             <View
               style={sheet}
               onStartShouldSetResponder={() => onTap !== undefined}
@@ -205,6 +214,11 @@ export function PageSheet({
                   </SharpCanvas>
                 ))
               : null}
+            {around ? (
+              <View style={[sheet, styles.over, styles.untouched]}>
+                <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{around}</SheetScale>
+              </View>
+            ) : null}
             <SharpZoomView style={[sheet, styles.over]} onRest={rested} />
             {pencil ? <View style={[sheet, styles.over]}>{pencil}</View> : null}
           </View>
@@ -288,5 +302,6 @@ const styles = StyleSheet.create({
   paper: onSurface,
   above: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
+  untouched: { pointerEvents: "none" },
   forChecks: { ...unseen, position: "absolute", left: 0, right: 0, top: 0, height: 2 },
 });

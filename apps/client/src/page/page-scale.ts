@@ -8,3 +8,13 @@ export const PageScale = createContext<() => number>(() => 1);
 export function usePageScale(): () => number {
   return useContext(PageScale);
 }
+
+/** How many screen points one point of the open page takes as it's shown: as the page lies now on
+ *  the web, and on the iPad as it last came to rest. What a view draws around a page at a size on
+ *  the screen, such as the hours beside a day, is drawn that much smaller in the page's points. */
+export const SheetScale = createContext(1);
+
+/** How many screen points one point of the open page takes as it's shown. */
+export function useSheetScale(): number {
+  return useContext(SheetScale);
+}

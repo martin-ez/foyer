@@ -7,6 +7,7 @@ import {
   describeMonthOfWeekday,
   describeTimeInBrowser,
   describeWeekday,
+  hourOnTimeline,
   isInColumn,
   openDayInWeek,
   openWeek,
@@ -21,7 +22,7 @@ import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { googleCalendarMembers, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { bundleBuildTimeout, createSpace, drag } from "./tasks";
+import { boxOf, bundleBuildTimeout, createSpace, drag } from "./tasks";
 
 const connectPrompt = "Connect Google Calendar to keep a Google calendar for each of your spaces.";
 
@@ -237,7 +238,13 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await dayLabel(page, wednesday).click();
   await show(page, "Month");
   const month = page.getByLabel(await describeMonthOfWeekday(page, weeks, 2), { exact: true });
-  await expect(month.getByRole("button", { name: `Event: ${fromDay}` })).toBeVisible();
+  if (testInfo.project.name === "ipad") {
+    await expect(month.getByRole("button", { name: `Event: ${fromDay}` })).toBeVisible();
+  } else {
+    // A phone's month is too small for stickers: its days say how many events they have.
+    const itsDay = month.getByRole("button", { name: `Open ${wednesday},` });
+    await expect(itsDay).toHaveAccessibleName(/\d+ events?$/);
+  }
   await saveScreenshot(page, testInfo, "event-on-its-month");
   await page.getByRole("button", { name: "Today" }).click();
   await show(page, "Day");
@@ -281,6 +288,9 @@ test("puts an event on a day page's timeline when it starts, as long as it lasts
 
   await expect(event(ten, eleven)).toBeVisible();
   expect(await toHour(page, day, event(ten, eleven), 10 * 60)).toBeCloseTo(0, 0);
+  const anHour =
+    (await hourOnTimeline(page, day, 11 * 60)).y - (await hourOnTimeline(page, day, 10 * 60)).y;
+  expect((await boxOf(event(ten, eleven))).height).toBeCloseTo(anHour, 0);
   await saveScreenshot(page, testInfo, "event-on-timeline");
 
   await drag(page, event(ten, eleven), {

@@ -50,6 +50,9 @@ type PageViewProps = {
   borrowed?: readonly BorrowedSticker[];
   /** Views printed on the page under its stickers, laid out in its own points. */
   children?: ReactNode;
+  /** Views the view draws around the page and over everything on it, rather than on it, such as
+   *  the hours beside a day and the line of now, laid out in its own points. */
+  around?: ReactNode;
 };
 
 /** A page as everyone on it sees it: what's printed on it, its text, its stickers, which can be
@@ -84,6 +87,7 @@ function ShownPage({
   onTapPage,
   borrowed = [],
   children,
+  around,
 }: PageViewProps) {
   const { state, sync } = useHousehold();
   const tick = useTick();
@@ -158,6 +162,7 @@ function ShownPage({
       pencil={
         <PagePencil pageId={pageId} strokes={ink.onPage} sync={sync} onErasing={ink.setErasing} />
       }
+      around={around}
     >
       {children}
       <PageText

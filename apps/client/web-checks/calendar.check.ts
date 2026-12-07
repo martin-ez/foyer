@@ -34,7 +34,7 @@ test("switches between day, week and month pages around the same day", async ({
   await show(page, "Month");
   await expect(shownPage(page, await describeMonthInBrowser(page, 0))).toBeVisible();
   const monday = await page.evaluate(() =>
-    new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(new Date(2026, 10, 16)),
+    new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2026, 10, 16)),
   );
   await expect(page.getByText(monday, { exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "month-page");

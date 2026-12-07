@@ -13,6 +13,8 @@ export const colours = {
   shade: "#F4F0E8",
   /** Rules and lines Foyer prints, and the edges of stickers. */
   rule: "#DDD5C7",
+  /** Fainter rules printed to write along, such as the hours across a day. */
+  guide: "#ECE5D8",
   /** The outline of a button that isn't filled. */
   outline: "#B9B1A3",
   /** Faint marks, such as an unticked box or a task that's done. */
@@ -177,6 +179,10 @@ export const sizes = {
   /** The edge of the next page that peeks in at the right of a page with the whole width, on the
    *  iPad and on a desktop, the shade along it, and the round button in it that turns to it. */
   nextPage: { edge: { iPad: 80, desktop: 96 }, shade: 48, button: 40 },
+  /** What a view prints around a calendar page rather than on it: the hours beside a day, in a
+   *  column `width` wide that ends `gap` before the page; the weekdays over a month's days, `above`
+   *  its top and `inset` into each day; and the dot that starts the line of now. */
+  aroundPage: { hours: { width: 40, gap: 4 }, weekdays: { above: 22, inset: 4 }, now: 8 },
 } as const;
 
 /** How each kind of text looks, by what it is. Printed text is what Foyer says; typed text is
@@ -226,7 +232,42 @@ export const textLooks = {
     letterSpacing: 0.12,
     capitals: true,
   },
+  /** The hours a view prints beside a calendar's day. */
+  hour: { family: "printed", weight: "regular", size: 11, colour: "faint" },
+  /** The weekdays a view prints over a month's days. */
+  weekday: { family: "printed", weight: "medium", size: 12, colour: "faint" },
 } as const satisfies Record<string, TextLook>;
+
+/** What calendar pages print, in the page's own points: in a day's head, on its page and in a
+ *  week's column, its date, today's on a red disc, its weekday, and in a week how many tasks it
+ *  has; and in a month's square its date and how many tasks and events it has, apart by
+ *  `countGap`. On a phone a month's squares are too small to read, so each prints its date larger
+ *  and its counts as numbers beside a small box for tasks and bar for events, `markGap` from them,
+ *  and shows only the shape of its first all-day event. */
+export const calendarPrint = {
+  head: {
+    date: { family: "printed", weight: "medium", size: 32, colour: "strong", lineHeight: 1 },
+    today: { disc: 44, size: 28 },
+    weekday: { family: "printed", weight: "medium", size: 14, colour: "label" },
+    count: { family: "printed", weight: "regular", size: 14, colour: "label" },
+  },
+  square: {
+    date: { family: "printed", weight: "medium", size: 24, colour: "strong", lineHeight: 1 },
+    today: { disc: 32, size: 20 },
+    count: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1 },
+    countGap: 14,
+  },
+  smallSquare: {
+    date: { family: "printed", weight: "medium", size: 52, colour: "strong", lineHeight: 1 },
+    today: { disc: 66, size: 47 },
+    count: { family: "printed", weight: "medium", size: 35, colour: "label", lineHeight: 1 },
+    countGap: 19,
+    markGap: 7,
+    task: { size: 26, line: 5, corner: 5 },
+    event: { width: 33, height: 19, corner: 5 },
+    allDay: { height: 24, corner: 5 },
+  },
+} as const satisfies Record<string, Record<string, TextLook | number | Record<string, number>>>;
 
 /** The spaces between and around things, in points, on a grid of 4, smallest first. */
 export const spacing = {

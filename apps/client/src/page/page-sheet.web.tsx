@@ -6,7 +6,7 @@ import { DeskDrawing } from "./desk-drawing";
 import { InkSnapshots } from "./ink-snapshots";
 import type { Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
-import { PageScale } from "./page-scale";
+import { PageScale, SheetScale } from "./page-scale";
 import {
   type Camera,
   type Fit,
@@ -32,6 +32,7 @@ export function PageSheet({
   onTap,
   children,
   ink,
+  around,
 }: {
   size: PageSize;
   /** What's printed on the page, such as a calendar's grid. */
@@ -54,6 +55,10 @@ export function PageSheet({
   ink?: ReactNode;
   /** The Apple Pencil's view, which the web app doesn't have. */
   pencil?: ReactNode;
+  /** Views a view draws around the page and over it rather than on it, such as the hours beside a
+   *  day and the line of now, laid out in the page's points, sized for the screen by
+   *  `useSheetScale`. They take no touches. */
+  around?: ReactNode;
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const keepHost = useCallback((view: unknown) => setHost(view as HTMLElement | null), []);
@@ -129,6 +134,11 @@ export function PageSheet({
   };
   pointing.current = (at) => onThePage(at, onPoint);
   tapping.current = (at) => onThePage(at, onTap);
+  const onCamera = {
+    width: size.width,
+    height: size.height,
+    transform: [{ translateX: camera.x }, { translateY: camera.y }, { scale: camera.scale }],
+  };
   return (
     <View ref={keepHost} style={styles.desk} onLayout={onLayout} accessibilityLabel={label}>
       <Canvas style={styles.fill}>
@@ -136,26 +146,18 @@ export function PageSheet({
           {drawn}
         </DeskDrawing>
       </Canvas>
-      <View
-        style={[
-          styles.above,
-          {
-            width: size.width,
-            height: size.height,
-            transform: [
-              { translateX: camera.x },
-              { translateY: camera.y },
-              { scale: camera.scale },
-            ],
-          },
-        ]}
-      >
+      <View style={[styles.above, onCamera]}>
         <PageScale value={scale}>{children}</PageScale>
       </View>
       {ink ? (
         <Canvas style={styles.over}>
           <InkSnapshots ink={ink} page={size} view={desk.view} camera={camera} held={held} />
         </Canvas>
+      ) : null}
+      {around ? (
+        <View style={[styles.above, styles.untouched, onCamera]}>
+          <SheetScale value={camera.scale || 1}>{around}</SheetScale>
+        </View>
       ) : null}
     </View>
   );
@@ -294,4 +296,5 @@ const styles = StyleSheet.create({
     transformOrigin: "0 0",
     pointerEvents: "box-none",
   },
+  untouched: { pointerEvents: "none" },
 });

@@ -94,16 +94,22 @@ export function monthStickers(month: string, stickers: Iterable<Sticker>): Borro
   });
 }
 
-/** How many of a day's all-day events its page's head can't show: those past its slots, which pile
- *  on the last. Hidden ones count, as they're on the page for everyone. */
-export function moreInHead(date: string, stickers: Iterable<Sticker>): number {
+/** How many all-day events a day's page's head holds. Hidden ones count, as they're on the page
+ *  for everyone. */
+export function allDayOn(date: string, stickers: Iterable<Sticker>): number {
   const pageId = dayPageId(date);
   const timeline = dayTimeline(a4Portrait);
   let inHeadOf = 0;
   for (const sticker of stickers) {
     if (sticker.pageId === pageId && inHead(timeline, sticker.y)) inHeadOf += 1;
   }
-  return Math.max(inHeadOf - dayColumn.slots.length, 0);
+  return inHeadOf;
+}
+
+/** How many of a day's all-day events its page's head can't show: those past its slots, which pile
+ *  on the last. Hidden ones count, as they're on the page for everyone. */
+export function moreInHead(date: string, stickers: Iterable<Sticker>): number {
+  return Math.max(allDayOn(date, stickers) - dayColumn.slots.length, 0);
 }
 
 /** How many tasks and events this device sees on a day, so hidden ones aren't counted: the tasks

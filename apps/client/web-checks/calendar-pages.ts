@@ -142,26 +142,41 @@ export function describeTimeInBrowser(page: Page, minutes: number): Promise<stri
   }, minutes);
 }
 
-/** Where a whole hour, in minutes after midnight, is printed on a day page's timeline, just above
- *  its line, rather than on a sticker at that time. */
-export async function hourOnTimeline(page: Page, day: string, minutes: number) {
-  const name = await describeTimeInBrowser(page, minutes);
-  const offStickers = page.locator(":not([role=button] *)");
-  return boxOf(dayPage(page, day).getByText(name, { exact: true }).and(offStickers));
+/** A whole hour, in minutes after midnight, as the app prints it beside a day, such as "9 AM" in
+ *  American English and "9" in British English. */
+export function describeHourInBrowser(page: Page, minutes: number): Promise<string> {
+  return page.evaluate((after) => {
+    const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
+    const parts = clock.formatToParts(new Date(2000, 0, 1, 0, after));
+    const hour = Number(parts.find(({ type }) => type === "hour")?.value);
+    const half = parts.find(({ type }) => type === "dayPeriod")?.value;
+    return half ? `${hour} ${half}` : String(hour);
+  }, minutes);
 }
 
-/** Taps an empty spot on a day page's timeline at a whole hour, in its left column, left of the
- *  hour's name. */
+/** Where a whole hour's line, in minutes after midnight, crosses the left edge of a day page's
+ *  timeline, on the screen: level with the hour printed beside the page, just right of it. */
+export async function hourOnTimeline(page: Page, day: string, minutes: number) {
+  const name = await describeHourInBrowser(page, minutes);
+  const hour = await boxOf(dayPage(page, day).getByText(name, { exact: true }));
+  return { x: hour.x + hour.width, y: hour.y + hour.height / 2 };
+}
+
+/** Taps an empty spot on a day page's timeline at a whole hour, in its left column, a little
+ *  right of the page's edge. */
 export async function tapOnTimeline(page: Page, day: string, minutes: number) {
   const hour = await hourOnTimeline(page, day, minutes);
-  await page.mouse.click(hour.x - hour.width, hour.y + hour.height);
+  await page.mouse.click(hour.x + intoPage, hour.y);
 }
+
+/** How far right of an hour beside a day page a tap lands on the page, in its left column. */
+const intoPage = 40;
 
 /** How far down the screen a sticker has to move for its top to reach a whole hour's line on a day
  *  page's timeline. */
 export async function toHour(page: Page, day: string, sticker: Locator, minutes: number) {
   const hour = await hourOnTimeline(page, day, minutes);
-  return hour.y + hour.height - (await boxOf(sticker)).y;
+  return hour.y - (await boxOf(sticker)).y;
 }
 
 /** How far down the screen a sticker has to move to sit in a day page's head, above its timeline,

@@ -18,7 +18,7 @@ describe("PageDrawing", () => {
     await expectToMatchGoldenImage("blank-day-page", <PageDrawing size={a4Portrait} />, size);
   });
 
-  it("draws a day page's strip and the lines of its timeline's hours", async () => {
+  it("draws a day page's rule under its head, its hours' fainter rules and its left column's line", async () => {
     const size = { width: Math.ceil(a4Portrait.width), height: Math.ceil(a4Portrait.height) };
     const { ruling } = dayLayout("2026-11-17", a4Portrait);
     const drawing = <PageDrawing size={a4Portrait} ruling={ruling} />;
@@ -30,14 +30,14 @@ describe("PageDrawing", () => {
     height: Math.ceil(page.height),
   });
 
-  it("draws a blank month page's squares, with the days of other months shaded", async () => {
+  it("draws a blank month page's days as sheets on the desk, with the days of other months shaded", async () => {
     const size = monthPageSize("2026-11");
     const { ruling } = monthLayout("2026-11", size);
     const drawing = <PageDrawing size={size} ruling={ruling} />;
     await expectToMatchGoldenImage("blank-month-page", drawing, whole(size));
   });
 
-  it("draws a blank week page's columns, ruled as its days' pages, and its band", async () => {
+  it("draws a blank week page's columns as sheets on the desk, ruled as its days' pages, and its band's rules", async () => {
     const { ruling } = weekLayout("2026-11-16", weekPageSize);
     const drawing = <PageDrawing size={weekPageSize} ruling={ruling} />;
     await expectToMatchGoldenImage("blank-week-page", drawing, whole(weekPageSize));
@@ -57,5 +57,12 @@ describe("DeskDrawing", () => {
     const camera = zoomCamera(fittedCamera(view, a4Portrait), view, a4Portrait, 3, { x: 0, y: 0 });
     const drawing = <DeskDrawing page={a4Portrait} camera={camera} />;
     await expectToMatchGoldenImage("blank-day-page-zoomed", drawing, view);
+  });
+
+  it("draws a week page fitted to the desk, each of its columns with its own shadow", async () => {
+    const camera = fittedCamera(view, weekPageSize);
+    const { ruling } = weekLayout("2026-11-16", weekPageSize);
+    const drawing = <DeskDrawing page={weekPageSize} ruling={ruling} camera={camera} />;
+    await expectToMatchGoldenImage("blank-week-page-fitted", drawing, view);
   });
 });
