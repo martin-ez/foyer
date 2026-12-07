@@ -34,11 +34,14 @@ export async function createSpaceOfItsOwn(page: Page): Promise<string> {
   return name;
 }
 
-/** Opens the space `name`'s view, on its list, hiding its notebook if it was left showing. */
+/** Opens the space `name`'s view, on its list, bringing the list back if its notebook was left
+ *  on its own. */
 export async function openSpace(page: Page, name: string) {
   await openCard(page, name);
+  const back = page.getByRole("button", { name: "Bring the list back beside the notebook" });
   const hide = page.getByRole("button", { name: "Hide notebook" });
-  if (await hide.isVisible()) await hide.click();
+  if (await back.isVisible()) await back.click();
+  else if (await hide.isVisible()) await hide.click();
   await expect(viewTitle(page)).toHaveText(name);
 }
 
