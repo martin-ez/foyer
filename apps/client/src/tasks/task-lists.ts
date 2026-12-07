@@ -163,10 +163,9 @@ export function openTasksUnder(
   });
 }
 
-/** The open tasks dated `today` or earlier, overdue first, each group by space in the order of
- *  the spaces' cards, then in its space's list order. `today` is a plain ISO 8601 date, from the
- *  device's own clock and zone, and `done` holds the ids of the tasks that are done. Events under
- *  tasks aren't listed. */
+/** The open tasks dated `today` or earlier, a plain ISO 8601 date from the device's clock and zone,
+ *  overdue first, each group by space in card order, then in list order. `done` holds the ids of
+ *  the tasks that are done. Events under tasks aren't listed. */
 export function todayList(
   today: string,
   spaces: readonly Space[],

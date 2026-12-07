@@ -66,8 +66,7 @@ export function TasksPanel({
 
 /** A list named by its heading, of tasks and the items under them as rows, with what it says when
  *  it's `empty`. Items under an item fold away. Given their `spaces`, rows name their space, and
- *  `inToday` they leave today's date out. Given `onMove`, a row held and dragged up or down, or
- *  moved by a screen reader, moves among the rows beside it, under the same item. */
+ *  `inToday` they leave today's date out. */
 export function TaskList({
   heading,
   headingShown = true,
@@ -94,7 +93,8 @@ export function TaskList({
   members: readonly Member[];
   onOpenTask: (itemId: string) => void;
   onTick: (itemId: string, done: boolean) => void;
-  /** Moves an item to just after `after`, one of the items beside it, or first when null. */
+  /** Lets a row held and dragged, or moved by a screen reader, move among the rows beside it: to
+   *  just after `after`, one of them, or first when null. */
   onMove?: (itemId: string, after: string | null) => void;
   /** Called when a row is picked up, and again when it's let go. */
   onHolding?: (holding: boolean) => void;

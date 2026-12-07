@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dropAfter, type LaidOutRow, stepAfter } from "../src/tasks/list-moves";
 
-/** Rows 40 points high, one under the other, each at the depth given. */
 function laidOut(...rows: [id: string, depth: number][]): LaidOutRow[] {
   return rows.map(([id, depth], index) => ({ id, depth, y: index * 40, height: 40 }));
 }

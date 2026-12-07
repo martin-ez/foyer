@@ -523,10 +523,9 @@ export function moveItem(
   return { seq, changed: moved, unchanged: [] };
 }
 
-/** Moves an item into another space for the household itself, as when it was moved in Google
- *  Calendar, unless a later move or change to its parent won, taking it out of its parent first,
- *  and puts it at the end of the space's list. Returns the rows it changed, or null when a later
- *  change won. */
+/** Moves an item into another space for the household itself, as when it moved in Google Calendar,
+ *  to the end of its list, taking it out of its parent first, unless a later move or change to its
+ *  parent won. Returns the rows it changed, or null when a later change won. */
 export function moveItemForHousehold(
   sql: SqlStorage,
   itemId: string,

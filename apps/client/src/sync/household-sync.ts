@@ -674,8 +674,8 @@ export class HouseholdSync {
   }
 
   /** Turns a task into an event at `time` in `spaceId`, which has a Google calendar, moving it
-   *  there and the items under it up first, as `under` says, and its calendar stickers to the day it
-   *  starts on this device. */
+   *  there and the items under it up first, as `under` says, and its calendar stickers to the day
+   *  it starts on this device. */
   turnIntoEvent(
     itemId: string,
     event: { time: EventTime; spaceId: string; under: Exclude<ItemsUnderDeleted, "delete"> },

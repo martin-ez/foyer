@@ -199,8 +199,6 @@ function itemRow(
   return { seq: BigInt(seq), row: { case: "item", value: { kind: ItemKind.TASK, ...item } } };
 }
 
-/** The ids of the items in a space's list as the device shows it, those right under `parentId`
- *  when given. */
 function listOf(spaceId: string, parentId = ""): string[] {
   return [...sync.getState().items.values()]
     .filter((item) => item.spaceId === spaceId && item.parentId === parentId)

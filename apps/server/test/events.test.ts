@@ -862,6 +862,23 @@ describe("events moved in Google from one of Foyer's calendars to another", () =
     },
   );
 
+  it("puts the event at the end of its new space's list", async () => {
+    const { device } = await member(alex);
+    const workSpace = await personalSpace(device, "Work");
+    const dinner = await addInPersonal(device, "Dinner");
+    const report = itemCreate({ spaceId: workSpace, title: "Write the report" });
+    await device.push(report);
+
+    moveInGoogle("Dinner", [alexsAccount, "Personal"], [alexsAccount, "Work"]);
+    await readAgain();
+
+    const { items } = await seenBy(device);
+    const positionOf = (itemId: string) => items.get(itemId)?.position ?? "";
+    expect(items.get(dinner)?.spaceId).toBe(workSpace);
+    expect(positionOf(idOf(report))).not.toBe("");
+    expect(positionOf(dinner) > positionOf(idOf(report))).toBe(true);
+  });
+
   it("takes the event out of the sight of members who can't see its new space", async () => {
     const alexs = await member(alex);
     const sams = await member(sam);

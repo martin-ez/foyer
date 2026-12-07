@@ -2,14 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { View, ViewProps } from "react-native";
 import { holdToLift, type RowGestures } from "./row-gestures";
 
-/** How far a pointer can move, in screen pixels, and still tap a row, or a finger while it holds
- *  one still to pick it up. */
 const slop = 6;
 
-/** Lets a mouse drag a row up or down, or a finger pick it up by holding it still, then drag it.
- *  Until then, the pointer scrolls the list or taps the row as usual, and once it has dragged, the
- *  click that follows doesn't open the row. The mouse never selects the row's text. Returns the
- *  props for the row's view. */
+/** Lets a mouse drag a row up or down at once, or a finger once it has held the row still. Until
+ *  then the pointer scrolls or taps as usual; after a drag, the click that follows doesn't open the
+ *  row, and a mouse never selects its text. Returns the props for the row's view. */
 export function useRowDrag(
   gestures: RowGestures,
   enabled: boolean,

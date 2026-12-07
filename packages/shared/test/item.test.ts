@@ -124,6 +124,16 @@ describe("positionsInOrder", () => {
     expect(applied(list, changed)).toEqual(ids);
   });
 
+  it("gives the items without a position one, where they are in the order", () => {
+    const unplaced = [...list, { id: "bins", position: "" }];
+    const ids = ["plumber", "milk", "plants", "bins"];
+
+    const changed = positionsInOrder(inOrder(ids, unplaced), "plumber");
+
+    expect([...changed.keys()]).toEqual(["plumber", "bins"]);
+    expect(applied(unplaced, changed)).toEqual(ids);
+  });
+
   it("moves on the items after it that its new position would leave tied or out of order", () => {
     const tied = [
       { id: "milk", position: "W" },

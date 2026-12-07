@@ -11,7 +11,7 @@ import {
 export const recentPagesKept = 30;
 
 /** The pages whose ink a device keeps, to write on without a connection: this month's page, this
- *  week's and next week's pages and their days, and the pages opened most recently on the device. */
+ *  week's and next week's pages and their days, and the pages the device opened most recently. */
 export function keptPages(known: {
   today: string;
   /** When each page was last opened on the device, in milliseconds. */

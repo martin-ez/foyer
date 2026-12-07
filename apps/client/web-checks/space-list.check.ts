@@ -26,16 +26,14 @@ function namesIn(page: Page, list: string) {
   return page.getByRole("list", { name: list }).getByRole("listitem").allTextContents();
 }
 
-/** Drags the row of the task `title` with the mouse until its middle is over the top of the row of
- *  the task `onto`, saving a screenshot named `held` while it's held there, then lets it go. */
-async function dragRow(page: Page, title: string, onto: string, held?: string) {
+async function dragRowOnto(page: Page, title: string, onto: string, screenshotHeld?: string) {
   const from = await boxOf(taskRow(page, title));
   const to = await boxOf(taskRow(page, onto));
   const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x, to.y, { steps: 10 });
-  if (held) await saveScreenshot(page, test.info(), held);
+  if (screenshotHeld) await saveScreenshot(page, test.info(), screenshotHeld);
   await page.mouse.up();
 }
 
@@ -61,7 +59,7 @@ test("moves a task in its list by dragging it, where it stays after a reload and
   const third = await addTask(page, `Take the bins out ${Date.now()}`);
   const other = await sameMemberOnAnotherDevice(page, space);
 
-  await dragRow(page, third, first, "moving-in-list");
+  await dragRowOnto(page, third, first, "moving-in-list");
 
   await expect.poll(() => namesIn(page, space)).toEqual([third, first, second]);
   await expect(page.getByLabel("Title")).toBeHidden();
@@ -72,10 +70,46 @@ test("moves a task in its list by dragging it, where it stays after a reload and
   await openSpace(page, space);
   await expect.poll(() => namesIn(page, space)).toEqual([third, first, second]);
 
-  await dragRow(page, third, second);
+  await dragRowOnto(page, third, second);
 
   await expect.poll(() => namesIn(page, space)).toEqual([first, third, second]);
   await expectOnAnotherDevice.poll(() => namesIn(other, space)).toEqual([first, third, second]);
+});
+
+async function touchAndDragRowOnto(page: Page, title: string, onto: string, holdStillMs: number) {
+  const from = await boxOf(taskRow(page, title));
+  const to = await boxOf(taskRow(page, onto));
+  const x = from.x + from.width / 2;
+  const start = from.y + from.height / 2;
+  const touch = await page.context().newCDPSession(page);
+  const finger = (y: number) => [{ x, y, id: 1 }];
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: finger(start) });
+  if (holdStillMs > 0) await page.waitForTimeout(holdStillMs);
+  for (let step = 1; step <= 10; step++) {
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: finger(start + ((to.y - start) * step) / 10),
+    });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+test("moves a task in its list when a finger holds it still, then drags it, but not when it only swipes", async ({
+  page,
+}) => {
+  const first = await addTask(page, `Water the plants ${Date.now()}`);
+  const second = await addTask(page, `Feed the cat ${Date.now()}`);
+
+  await touchAndDragRowOnto(page, second, first, 0);
+
+  await expect(page.getByLabel("Title")).toBeHidden();
+  expect(await namesIn(page, space)).toEqual([first, second]);
+
+  await touchAndDragRowOnto(page, second, first, 800);
+
+  await expect.poll(() => namesIn(page, space)).toEqual([second, first]);
+  await expect(page.getByLabel("Title")).toBeHidden();
+  await saved(page);
 });
 
 test("lists a space's tasks for today in Today in the order of its list", {
@@ -90,7 +124,7 @@ test("lists a space's tasks for today in Today in the order of its list", {
     await page.getByRole("button", { name: "Save" }).click();
     await page.getByRole("button", { name: "Close" }).click();
   }
-  await dragRow(page, second, first);
+  await dragRowOnto(page, second, first);
   await expect
     .poll(() => namesIn(page, space))
     .toEqual([

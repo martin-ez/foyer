@@ -2,10 +2,9 @@
  *  from the top of the list. */
 export type LaidOutRow = { id: string; depth: number; y: number; height: number };
 
-/** The item that the row `id`, dragged `by` points down the list, goes after among the rows beside
- *  it, under the same item: the last whose rows, its own and those under it, have their middle
- *  above the dragged row's middle, or null when it goes first. Undefined when it stays where it is,
- *  or isn't in `rows`. */
+/** The item that the row `id`, dragged `by` points down, goes after among the rows beside it: the
+ *  last whose block, with the rows under it, has its middle above the dragged row's middle, or null
+ *  to go first. Undefined when it stays where it is or isn't in `rows`. */
 export function dropAfter(
   rows: readonly LaidOutRow[],
   id: string,

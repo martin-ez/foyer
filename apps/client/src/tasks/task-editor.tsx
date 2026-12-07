@@ -22,9 +22,8 @@ import { TurnTask } from "./turn-task";
 type TaskFieldsAsText = Pick<TaskEdits, "title" | "description" | "date" | "time">;
 
 /** A task's fields and how it repeats, to edit and save without undoing changes made elsewhere,
- *  with ways to tick it, untick occurrences already done, nest it, move it, turn it into a note or
- *  an event, and delete it after asking. Choosing how it repeats moves its date to the rule's first
- *  day. */
+ *  with ways to tick it, untick done occurrences, nest, move, turn it into a note or an event, and
+ *  delete it after asking. Choosing how it repeats moves its date to the rule's first day. */
 export function TaskEditor({
   task,
   done,

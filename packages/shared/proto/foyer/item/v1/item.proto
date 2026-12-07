@@ -50,10 +50,9 @@ message Item {
   // the same on all its occurrences, and empty for every other item. Only the household sets it.
   // An occurrence changes on its own, and moves only with its series, in Google Calendar.
   string series_id = 17;
-  // Where it is in its list, among the items in its space under the same parent, which sort by
-  // position, then by id when two are equal. Made of 0-9, A-Z and a-z, it never ends in 0, and
-  // sorts character by character, so an item can always go between two others, as "V" goes
-  // between "U" and "W", and "UV" between "U" and "V".
+  // Where it is among the items in its space under the same parent, which sort by position, then
+  // by id. Made of 0-9, A-Z and a-z, never ending in 0, and compared character by character, so an
+  // item can always go between two others: "V" between "U" and "W", "UV" between "U" and "V".
   string position = 18;
 }
 
@@ -182,10 +181,9 @@ message ItemDelete {
   string item_id = 1;
 }
 
-// Puts an item under a task or note, or back at the top of its space, at the end of the items
-// there. An item under a parent in another space moves into that space, with everything under it.
-// The change made last wins. A device sends it with the item's sticker moving to the parent's body
-// page, in the same push.
+// Puts an item at the end of the items under a task or note, or at the top of its space. An item
+// under a parent in another space moves into it, with everything under it. The change made last
+// wins. A device sends it in the same push as the item's sticker moving to the parent's body page.
 message ItemSetParent {
   string item_id = 1;
   // A task or note the member sees, other than the item or anything under it, or empty for the top

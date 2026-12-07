@@ -2,7 +2,6 @@ import { useMemo, useRef } from "react";
 import { type GestureResponderEvent, PanResponder, type ViewProps } from "react-native";
 import { holdToLift, type RowGestures } from "./row-gestures";
 
-/** How far a finger can move, in screen points, while it holds a row, and still pick it up. */
 const holdSlop = 6;
 
 type Held = {
@@ -14,7 +13,7 @@ type Held = {
 };
 
 /** Lets a finger pick a row up by holding it still, then drag it up or down. Until it's picked
- *  up, the touch scrolls the list or taps the row as usual. Returns the props for the row's view. */
+ *  up, the touch scrolls the list or taps the row as usual. Returns the props for its view. */
 export function useRowDrag(gestures: RowGestures, enabled: boolean): ViewProps {
   const latest = useRef({ gestures, enabled });
   latest.current = { gestures, enabled };

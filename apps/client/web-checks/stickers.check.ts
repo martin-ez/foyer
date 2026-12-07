@@ -22,8 +22,6 @@ test.beforeEach(async ({ page }) => {
   space = await openSpaceOfItsOwn(page);
 });
 
-/** Adds a task with another under it and opens the first, so the second's sticker is on its body
- *  page, and returns their titles once they're saved. */
 async function taskOnABodyPage(page: Page): Promise<{ parent: string; title: string }> {
   const parent = await addTask(page, `Party ${Date.now()}`);
   await taskRow(page, parent).click();

@@ -24,10 +24,9 @@ import { doneTasks, spaceTree, whoTicked } from "./task-lists";
 import { TaskList, TasksPanel } from "./tasks-panel";
 import { useTick } from "./ticking";
 
-/** A space's view, the Inbox's too: its tasks as a list, in the order people put them in, with
- *  ways to add, open, tick and move tasks, and show the spaces, all the lists or, with
- *  `onShowNotebook`, its notebook. An open task or event shows its editor over its body page. An
- *  archived space's list is only looked at, and restored. */
+/** A space's view, the Inbox's too: its tasks as a list in people's order, to add, open over their
+ *  body page, tick and move, and the spaces, all the lists or, with `onShowNotebook`, its notebook.
+ *  An archived space's list is only looked at, and restored. */
 export function TasksScreen({
   spaceId,
   onShowNotebook,

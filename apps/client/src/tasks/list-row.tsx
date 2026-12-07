@@ -34,8 +34,7 @@ export type RowMoving = {
 
 /** An item as a row in a list, indented by its depth: its tick, ticket or page, its title and its
  *  second line, after its `space` where spaces meet. A ticked task is crossed out in `ticked`, the
- *  colour of whoever ticked it. Tapping the row opens the item. Given `moving`, holding the row
- *  picks it up to drag it up or down, and screen readers offer to move it up or down. */
+ *  colour of whoever ticked it. Tapping the row opens it, and `moving` lets it move up or down. */
 export function ListRow({
   item,
   depth,

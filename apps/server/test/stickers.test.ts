@@ -72,7 +72,6 @@ function bodyPage(itemId: string) {
   return { pageId: itemPageId(itemId), kind: PageKind.ITEM, itemId, ...a4Portrait };
 }
 
-/** A task with no sticker yet, and a page in its space to stick it on: another task's body page. */
 async function newTaskWithoutSticker(device: Device, spaceId: string) {
   const holder = itemCreate({ spaceId, title: "Plans" });
   const task = itemCreate({ spaceId });
