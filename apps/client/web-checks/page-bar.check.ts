@@ -66,7 +66,7 @@ test("lays a day's page beside the Calendar's list under its bar, but not a week
   await expect(page.getByRole("button", { name: "Turn to the next day" })).toHaveCount(0);
 });
 
-test("lays a notebook's page beside its list under a bar that says where it is and turns it, and gives it the whole width, where its edge and the title's arrows turn it", async ({
+test("lays a notebook's page beside its space's list under a bar that says where it is and turns it, and gives it the whole width with its tools, where its edge and the title's arrows turn it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
@@ -85,8 +85,11 @@ test("lays a notebook's page beside its list under a bar that says where it is a
     return;
   }
 
+  const bringBack = page.getByRole("button", { name: "Bring the list back beside the notebook" });
+  await bringBack.click();
   const notebookBar = bar(page, "The notebook");
   await expect(notebookBar.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New note" })).toBeHidden();
   await expect(notebookBar.getByRole("button", { name: "Next page" })).toBeDisabled();
   await notebookBar.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
@@ -95,10 +98,9 @@ test("lays a notebook's page beside its list under a bar that says where it is a
   await saveScreenshot(page, testInfo, "page-bar-notebook");
 
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
-  const bringBack = page.getByRole("button", { name: "Bring the list back beside the notebook" });
   await expect(bringBack).toBeVisible();
   await expect(notebookBar).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "New note" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
   await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "page-bar-notebook-whole-width");
 
@@ -113,7 +115,7 @@ test("lays a notebook's page beside its list under a bar that says where it is a
   await expect(turn).toBeVisible();
 
   await bringBack.click();
-  await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New note" })).toBeHidden();
   await expect(notebookBar.getByText("Page 1 of 2", { exact: true })).toBeVisible();
   await notebookBar.getByRole("button", { name: "Next page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();

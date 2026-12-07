@@ -18,12 +18,42 @@ export async function openSpaceOfItsOwnAsNotebookMember(
   return space;
 }
 
-/** Opens the notebook of the space `space`, from its view, unless its view was left on it. */
+/** Opens the notebook of the space `space` on its own, unless its view was left on it: on a wide
+ *  screen by giving it the whole width, and on a phone from the line above the list. */
 export async function openNotebookOf(page: Page, space: string) {
   await openCard(page, space);
-  const show = page.getByRole("button", { name: "Notebook", exact: true });
-  if (await show.isVisible()) await show.click();
+  const wholeWidth = page.getByRole("button", { name: "Give the notebook the whole width" });
+  const line = page.getByRole("button", { name: `Open the ${space} notebook`, exact: true });
+  const title = page
+    .getByRole("heading")
+    .filter({ hasText: new RegExp(`^${escaped(`${space} notebook`)}$`) });
+  await expect(wholeWidth.or(line).or(title).first()).toBeVisible();
+  if (await wholeWidth.isVisible()) await wholeWidth.click();
+  else if (await line.isVisible()) await line.click();
   await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+}
+
+/** Puts the notebook opened on its own back: beside its space's list on a wide screen, and behind
+ *  the list on a phone. */
+export async function putNotebookBack(page: Page) {
+  const back = page.getByRole("button", { name: "Bring the list back beside the notebook" });
+  if (await back.isVisible()) await back.click();
+  else await page.getByRole("button", { name: "Hide notebook" }).click();
+}
+
+/** Expects the notebook of the space `space` to be open on a note opened from elsewhere: on its
+ *  own on a phone, and on a wide screen beside its list, under the space's name, unless it was
+ *  left with the whole width. */
+export async function expectNotebookOpened(page: Page, testInfo: TestInfo, space: string) {
+  const onItsOwn = `${space} notebook`;
+  const phone = testInfo.project.name === "phone";
+  await expect(viewTitle(page)).toHaveText(
+    phone ? onItsOwn : new RegExp(`^(${escaped(space)}|${escaped(onItsOwn)})$`),
+  );
+}
+
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** The page of the note `title` at `number`, from 1. */

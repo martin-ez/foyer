@@ -3,11 +3,13 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
   aboutFreshPage,
+  expectNotebookOpened,
   freshPage,
   newNote,
   notePage,
   openNotebookOf,
   openSpaceOfItsOwnAsNotebookMember,
+  putNotebookBack,
   typeOn,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -19,7 +21,6 @@ import {
   openSpace,
   stickerOf,
   taskRow,
-  viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -39,14 +40,14 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
   await expect(notePage(page, title, 2)).toBeVisible();
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
-  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Next page", exact: true }).click();
   await typeOn(page, notePage(page, title, 2), "Book for Alex");
   await saveScreenshot(page, testInfo, "notebook-note-page");
 
   await page.getByRole("button", { name: "Delete page" }).click();
   await page.getByRole("button", { name: "Delete it" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Next page", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Add a page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await saved(page);
@@ -57,7 +58,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
   await openNotebookOf(other, space);
   await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
   await expect(other.getByRole("button", { name: "Scarf for Sam", exact: true })).toBeVisible();
-  await other.getByRole("button", { name: "Next page" }).click();
+  await other.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(notePage(other, title, 2)).toBeVisible();
   await expect(other.getByRole("button", { name: "Book for Alex", exact: true })).toBeHidden();
   await saveScreenshot(other, testInfo, "notebook-on-another-device");
@@ -87,7 +88,7 @@ test(
     await expect(onBody).toBeVisible();
     await saveScreenshot(page, testInfo, "notebook-note-on-task-page");
     await onBody.click();
-    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+    await expectNotebookOpened(page, testInfo, space);
     await expect(notePage(page, title, 1)).toBeVisible();
   },
 );
@@ -111,7 +112,7 @@ test(
     await page.getByRole("button", { name: "Done sticking" }).click();
     await page.getByRole("button", { name: `Note: ${recipes}` }).click();
 
-    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+    await expectNotebookOpened(page, testInfo, space);
     await expect(notePage(page, recipes, 1)).toBeVisible();
   },
 );
@@ -134,7 +135,7 @@ test(
     await saved(page);
     await page.getByRole("button", { name: `Open “${title}”` }).click();
 
-    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+    await expectNotebookOpened(page, testInfo, space);
     await expect(notePage(page, title, 1)).toBeVisible();
     await stickerOf(page, task).click();
     await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(task);
@@ -204,10 +205,10 @@ test("opens a space's notebook on a fresh page, which makes nothing until someth
   await expect(page.getByLabel("Note title")).toHaveValue(/^Note, /);
   const title = await page.getByLabel("Note title").inputValue();
   await expect(page.getByRole("button", { name: "New note" })).toBeEnabled();
-  await page.getByRole("button", { name: "Hide notebook" }).click();
+  await putNotebookBack(page);
   await openNotebookOf(page, space);
   await expect(notePage(page, title, 1)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next page" }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Next page", exact: true }).first()).toBeDisabled();
 
   const other = await page.context().newPage();
   await other.goto("/");
@@ -226,7 +227,7 @@ test("opens a space's notebook on the page changed today, and New note on a fres
   await openNotebookOf(page, space);
   const title = `Garden plans ${Date.now()}`;
   await newNote(page, space, title, "East bed: tomatoes");
-  await page.getByRole("button", { name: "Hide notebook" }).click();
+  await putNotebookBack(page);
 
   await openNotebookOf(page, space);
   await expect(notePage(page, title, 1)).toBeVisible();
@@ -237,7 +238,7 @@ test("opens a space's notebook on the page changed today, and New note on a fres
   await expect(aboutFreshPage(page, space)).toBeVisible();
   await page.getByRole("button", { name: "Previous page" }).first().click();
   await expect(notePage(page, title, 1)).toBeVisible();
-  await page.getByRole("button", { name: "Next page" }).first().click();
+  await page.getByRole("button", { name: "Next page", exact: true }).first().click();
   await expect(aboutFreshPage(page, space)).toBeVisible();
 
   const other = await page.context().newPage();
@@ -274,6 +275,7 @@ test("prints a note's head on its first page and a fresh page's, and with the wh
   await saveScreenshot(page, testInfo, "notebook-head");
 
   if (testInfo.project.name === "phone") return;
+  await putNotebookBack(page);
   const previous = page.getByRole("toolbar", { name: "The notebook" }).getByRole("button", {
     name: "Previous page",
   });

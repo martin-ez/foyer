@@ -173,6 +173,9 @@ export const sizes = {
   /** Where the capture button sits in the corner of a view, in from its right edge and up from its
    *  foot, on a phone and on a wide screen. */
   captureCorner: { phone: { right: 20, bottom: 46 }, wide: { right: 24, bottom: 24 } },
+  /** A notebook's cover on the line that opens it from its space on a phone: its size, its spine,
+   *  and how many sheets' edges show under it. */
+  notebookCover: { width: 40, height: 52, spine: 3, sheets: 3 },
   /** How long the strokes of a button's picture are, on a round button and the capture button,
    *  and the boxes other pictures are drawn in: small beside a view's title and in the Calendar's
    *  switch, large on arrows and menus. */
