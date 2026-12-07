@@ -1,4 +1,4 @@
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { a4Portrait, dayPageId, dayTimeline, heightOfTime } from "@foyer/shared";
 import { type Item, ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -28,7 +28,7 @@ const at = (day: string, hours: number) =>
     hours,
   ).getTime();
 
-function sticker(fields: Partial<Sticker> & { itemId: string }): Sticker {
+function sticker(fields: MessageInitShape<typeof StickerSchema> & { itemId: string }): Sticker {
   return create(StickerSchema, {
     id: `sticker-${fields.itemId}`,
     pageId: dayPageId(date),
