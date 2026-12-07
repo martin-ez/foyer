@@ -7,6 +7,7 @@ import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { describe, expect, it } from "vitest";
 import {
   canMoveTo,
+  dayList,
   doneTasks,
   itemsUnder,
   openTasksUnder,
@@ -118,6 +119,42 @@ describe("todayList", () => {
     const listed = todayList("2026-11-17", [inbox], items, new Set());
 
     expect(listed.map(({ id }) => id)).toEqual(["a"]);
+  });
+});
+
+describe("dayList", () => {
+  it("lists on another day only the open tasks dated that day, those with a time first", () => {
+    const at = (id: string, spaceId: string, date: string, time: string) =>
+      create(ItemSchema, { ...task(id, spaceId, date), time });
+    const items = [
+      task("a", home.id, "2026-11-18"),
+      at("b", inbox.id, "2026-11-18", "10:00"),
+      task("c", inbox.id, "2026-11-16"),
+      task("d", inbox.id, "2026-11-17"),
+      task("e", inbox.id, "2026-11-18"),
+      task("f", home.id, "2026-11-19"),
+      task("g", inbox.id, "2026-11-18"),
+    ];
+
+    const listed = dayList("2026-11-18", "2026-11-17", [inbox, home], items, new Set(["g"]));
+
+    expect(listed.map(({ id }) => id)).toEqual(["b", "e", "a"]);
+  });
+
+  it("lists on today what todayList does, overdue tasks too", () => {
+    const items = [task("a", inbox.id, "2026-11-17"), task("b", inbox.id, "2026-11-16")];
+
+    const listed = dayList("2026-11-17", "2026-11-17", [inbox], items, new Set());
+
+    expect(listed.map(({ id }) => id)).toEqual(["b", "a"]);
+  });
+
+  it("lists on an earlier day only the tasks dated that day", () => {
+    const items = [task("a", inbox.id, "2026-11-15"), task("b", inbox.id, "2026-11-16")];
+
+    const listed = dayList("2026-11-16", "2026-11-17", [inbox], items, new Set());
+
+    expect(listed.map(({ id }) => id)).toEqual(["b"]);
   });
 });
 

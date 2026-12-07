@@ -1,15 +1,15 @@
 import { usePathname } from "expo-router";
 import { TabList, TabSlot, Tabs, TabTrigger } from "expo-router/ui";
-import { useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CapturePanel } from "../capture/capture-panel";
 import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
 import { CardsGallery } from "../cards/cards-gallery";
-import { Button, CaptureButton } from "../design/buttons";
-import { text, textState } from "../design/styles";
-import { colours, lines, spacing } from "../design/tokens";
+import { Button } from "../design/buttons";
+import { text, textState, useLayout } from "../design/styles";
+import { colours, lines, sizes, spacing } from "../design/tokens";
+import { CaptureInCorner, CapturePlaceContext, useCapturePlace } from "./capture-place";
 import { CardsHandleContext } from "./cards-handle";
 import { useCardsMove } from "./cards-move";
 import { useHousehold } from "./household";
@@ -23,7 +23,8 @@ import { ViewBoundary } from "./view-boundary";
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "today" };
-  const [captureShown, setCaptureShown] = useState(false);
+  const { atFoot, ...capture } = useCapturePlace();
+  const { wide } = useLayout();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
   const moving = stage.at !== "view";
@@ -74,21 +75,21 @@ export function AppShell() {
           ]}
         >
           <CardsHandleContext value={cards.handle}>
-            {captureShown ? <CapturePanel onClose={() => setCaptureShown(false)} /> : null}
-            <Problems />
-            <ViewBoundary>
-              <TabSlot style={styles.fill} />
-              {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-            </ViewBoundary>
-            <View style={styles.inCorner}>
-              <CaptureButton
-                label="Capture a task"
-                expanded={captureShown}
-                onPress={() => setCaptureShown(!captureShown)}
-              />
-            </View>
-            {CardsGallery ? <CardsGallery /> : null}
-            {__DEV__ ? <SyncForChecks /> : null}
+            <CapturePlaceContext value={capture}>
+              {capture.shown ? <CapturePanel onClose={capture.toggle} /> : null}
+              <Problems />
+              <ViewBoundary>
+                <TabSlot style={styles.fill} />
+                {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+              </ViewBoundary>
+              {atFoot ? null : (
+                <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
+                  <CaptureInCorner capture={capture} />
+                </View>
+              )}
+              {CardsGallery ? <CardsGallery /> : null}
+              {__DEV__ ? <SyncForChecks /> : null}
+            </CapturePlaceContext>
           </CardsHandleContext>
         </View>
       </Animated.View>
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   paper: { backgroundColor: colours.surface },
   hidden: { display: "none" },
-  inCorner: { position: "absolute", right: spacing.large, bottom: spacing.large },
+  inCorner: { position: "absolute" },
   problems: {
     flexDirection: "row",
     alignItems: "center",

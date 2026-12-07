@@ -18,7 +18,8 @@ export function TodayEventTicket({
   space: Pick<Space, "kind" | "name" | "colour"> | undefined;
   onOpen: () => void;
 }) {
-  const details = rowDetails(event, { today: localToday(), inToday: true });
+  const today = localToday();
+  const details = rowDetails(event, { today, day: today });
   const label = [
     `Event: ${event.title}`,
     ...(when === "all day" ? [] : [when]),
