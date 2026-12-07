@@ -2,7 +2,7 @@ import { usePathname } from "expo-router";
 import { TabList, TabSlot, Tabs, TabTrigger } from "expo-router/ui";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CapturePanel } from "../capture/capture-panel";
+import { CaptureSheet } from "../capture/capture-sheet";
 import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
 import { CardsGallery } from "../cards/cards-gallery";
@@ -14,11 +14,12 @@ import { CardsHandleContext } from "./cards-handle";
 import { useCardsMove } from "./cards-move";
 import { useHousehold } from "./household";
 import { placeAt } from "./places";
+import { SheetLayer, SheetsAway } from "./sheets";
 import { ThrowWhenAsked } from "./throw-when-asked";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view in front, with Capture in its corner and sync's
- *  problems above it, and all the cards, which its title shrinks it into and which grow into the
+/** The frame around Foyer's views: the view in front, with Capture in its corner, sync's problems
+ *  and sheets over it, and all the cards, which its title shrinks it into and which grow into the
  *  view of the card tapped. Each view has its own address and keeps its state while hidden. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
@@ -76,23 +77,26 @@ export function AppShell() {
         >
           <CardsHandleContext value={cards.handle}>
             <CapturePlaceContext value={capture}>
-              {capture.shown ? <CapturePanel onClose={capture.toggle} /> : null}
-              <Problems />
-              <ViewBoundary>
-                <TabSlot style={styles.fill} />
-                {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-              </ViewBoundary>
-              {atFoot ? null : (
-                <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
-                  <CaptureInCorner capture={capture} />
-                </View>
-              )}
-              {CardsGallery ? <CardsGallery /> : null}
-              {__DEV__ ? <SyncForChecks /> : null}
+              <SheetsAway away={moving}>
+                {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
+                <Problems />
+                <ViewBoundary>
+                  <TabSlot style={styles.fill} />
+                  {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                </ViewBoundary>
+                {atFoot ? null : (
+                  <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
+                    <CaptureInCorner capture={capture} />
+                  </View>
+                )}
+                {CardsGallery ? <CardsGallery /> : null}
+                {__DEV__ ? <SyncForChecks /> : null}
+              </SheetsAway>
             </CapturePlaceContext>
           </CardsHandleContext>
         </View>
       </Animated.View>
+      <SheetLayer />
     </Tabs>
   );
 }

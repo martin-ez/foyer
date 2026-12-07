@@ -7,6 +7,7 @@ import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
+import { Question } from "../shell/question";
 import type { HouseholdSync, ItemsUnderDeleted, SyncState } from "../sync/household-sync";
 import { canMoveTo, itemsUnder } from "./task-lists";
 
@@ -207,8 +208,8 @@ function PutUnderTask({
   );
 }
 
-/** Deletes a task or a note after asking. One with items under it asks what becomes of them:
- *  deleted too, moved up to its own parent, or moved to the top of its space. */
+/** Deletes a task or a note after asking, on a sheet. One with items under it asks what becomes of
+ *  them: deleted too, moved up to its own parent, or moved to the top of its space. */
 export function DeleteTask({
   task,
   state,
@@ -228,36 +229,36 @@ export function DeleteTask({
     onDeleted();
   };
   const noun = task.kind === ItemKind.NOTE ? "note" : "task";
-  if (!asking) return <Button title={`Delete ${noun}`} onPress={() => setAsking(true)} />;
+  const keep = { title: "Keep it", onPress: () => setAsking(false) };
 
   return (
-    <View style={styles.row}>
-      {under === 0 ? (
-        <>
-          <Text style={styles.line}>
-            {noun === "note"
-              ? "Delete this note and its pages?"
-              : "Delete this task and its stickers?"}
-          </Text>
-          <Button title="Delete" look="ink" onPress={() => remove("delete")} />
-        </>
+    <>
+      <Button title={`Delete ${noun}`} onPress={() => setAsking(true)} />
+      {!asking ? null : under === 0 ? (
+        <Question
+          question={`Delete “${task.title}”?`}
+          detail={noun === "note" ? "Its pages go with it." : "Its stickers go with it."}
+          keep={keep}
+          go={{ title: "Delete", onPress: () => remove("delete") }}
+        />
       ) : (
-        <>
-          <Text style={styles.line}>
-            Delete this {noun}? It has {under === 1 ? "an item" : `${under} items`} under it.
-          </Text>
-          <Button title="Delete them too" look="ink" onPress={() => remove("delete")} />
-          {parent ? (
-            <Button title={`Move them up to “${parent.title}”`} onPress={() => remove("move-up")} />
-          ) : null}
-          <Button
-            title={`Move them to the top of ${spaceName(state, task.spaceId)}`}
-            onPress={() => remove("to-top")}
-          />
-        </>
+        <Question
+          question={`Delete “${task.title}”?`}
+          detail={`It has ${under === 1 ? "an item" : `${under} items`} under it.`}
+          keep={keep}
+          others={[
+            ...(parent
+              ? [{ title: `Move them up to “${parent.title}”`, onPress: () => remove("move-up") }]
+              : []),
+            {
+              title: `Move them to the top of ${spaceName(state, task.spaceId)}`,
+              onPress: () => remove("to-top"),
+            },
+          ]}
+          go={{ title: "Delete them too", onPress: () => remove("delete") }}
+        />
       )}
-      <Button title="Keep it" onPress={() => setAsking(false)} />
-    </View>
+    </>
   );
 }
 

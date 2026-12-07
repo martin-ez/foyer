@@ -36,7 +36,8 @@ export const colours = {
   blue: "#2255AA",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
   red: "#B0302A",
-  /** The faint red of a margin line, such as the one down a day page's left column. */
+  /** The faint red of a margin line, such as the one down a day page's left column, or under a
+   *  sheet's heading, as on an index card. */
   margin: "rgba(176, 48, 42, 0.35)",
   /** The dimming behind a question that waits for an answer. */
   dimmed: "rgba(43, 40, 35, 0.3)",
@@ -182,6 +183,9 @@ export const sizes = {
   icon: { round: 12, capture: 18, small: 20, large: 22 },
   /** A panel or a question laid over a view. */
   panel: 320,
+  /** A sheet's widest on a wide screen: the capture's, and a question's or a search's. On a phone,
+   *  a sheet takes the width, `spacing.small` in from each side. */
+  sheet: { capture: 420, question: 340 },
   /** A column of lists, such as Today's. */
   column: 560,
   /** A page beside a list on a wide screen: the list's widest on the iPad and on a desktop, and

@@ -4,7 +4,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text, textState } from "../design/styles";
-import { sizes, spacing } from "../design/tokens";
+import { spacing } from "../design/tokens";
+import { Question } from "../shell/question";
 
 /** Shown while the app checks who is signed in. */
 export function CheckingSession() {
@@ -66,8 +67,8 @@ function SignInWithoutGoogle({ onSignIn }: { onSignIn: (email: string) => void }
   );
 }
 
-/** Says who is signed in, with a way to sign out, which first asks whether to lose the `unsaved`
- *  changes the household hasn't saved yet, if any. */
+/** Says who is signed in, with a way to sign out, which first asks, on a sheet, whether to lose the
+ *  `unsaved` changes the household hasn't saved yet, if any. */
 export function SignedInAs({
   member,
   unsaved,
@@ -78,25 +79,22 @@ export function SignedInAs({
   onSignOut: () => void;
 }) {
   const [asking, setAsking] = useState(false);
-  if (asking) {
-    return (
-      <View style={styles.asking}>
-        <Text style={styles.problem}>
-          {unsaved === 1
-            ? "1 change isn't saved yet. Signing out now loses it."
-            : `${unsaved} changes aren't saved yet. Signing out now loses them.`}
-        </Text>
-        <View style={styles.signedInAs}>
-          <Button title="Sign out anyway" look="ink" onPress={onSignOut} />
-          <Button title="Stay signed in" onPress={() => setAsking(false)} />
-        </View>
-      </View>
-    );
-  }
   return (
     <View style={styles.signedInAs}>
       <Text style={styles.line}>Signed in as {member.name}</Text>
       <Button title="Sign out" onPress={() => (unsaved > 0 ? setAsking(true) : onSignOut())} />
+      {asking ? (
+        <Question
+          question="Sign out?"
+          detail={
+            unsaved === 1
+              ? "1 change isn't saved yet. Signing out now loses it."
+              : `${unsaved} changes aren't saved yet. Signing out now loses them.`
+          }
+          keep={{ title: "Stay signed in", onPress: () => setAsking(false) }}
+          go={{ title: "Sign out anyway", onPress: onSignOut }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -115,6 +113,5 @@ const styles = StyleSheet.create({
   withoutGoogle: { flexDirection: "row", alignItems: "center", gap: spacing.small },
   email: { minWidth: 220 },
   signedInAs: { flexDirection: "row", alignItems: "center", gap: spacing.small },
-  asking: { gap: spacing.small, maxWidth: sizes.panel },
   line: text.detail,
 });
