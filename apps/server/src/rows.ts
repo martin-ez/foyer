@@ -309,6 +309,7 @@ type StickerRow = {
   page_id: string;
   x: number;
   y: number;
+  height: number;
   kind: "task" | "event" | "note";
   item_id: string;
   occurrence: string | null;
@@ -407,7 +408,7 @@ const selectItems = `SELECT ${itemColumns}, spaces.owner_id FROM ${itemsWithOwne
 const stickersWithOwner = `stickers JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
   WHERE (pages.kind != 'item' OR page_items.id IS NOT NULL)`;
 
-const stickerColumns = `stickers.id, stickers.page_id, stickers.x, stickers.y, stickers.kind,
+const stickerColumns = `stickers.id, stickers.page_id, stickers.x, stickers.y, stickers.height, stickers.kind,
   stickers.item_id, stickers.occurrence, stickers.placed_at, stickers.placed_by, stickers.seq`;
 
 const selectStickers = `SELECT ${stickerColumns}, spaces.owner_id FROM ${stickersWithOwner}`;
@@ -703,6 +704,7 @@ function stickerRow(sticker: StickerRow): VisibleRow {
     pageId: sticker.page_id,
     x: sticker.x,
     y: sticker.y,
+    height: sticker.height,
     kind: stickerKinds[sticker.kind],
     itemId: sticker.item_id,
     placedAt: timestampFromMs(sticker.placed_at),

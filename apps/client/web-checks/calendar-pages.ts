@@ -38,6 +38,24 @@ export function describeWeekday(page: Page, weeks: number, weekday: number): Pro
   );
 }
 
+/** The month of a weekday of the week `weeks` weeks from this one, counted from Monday as 0, as the
+ *  app names its month page, such as "December 2026". */
+export function describeMonthOfWeekday(
+  page: Page,
+  weeks: number,
+  weekday: number,
+): Promise<string> {
+  return page.evaluate(
+    ([ahead, day]) => {
+      const now = new Date();
+      const monday = now.getDate() - ((now.getDay() + 6) % 7);
+      const date = new Date(now.getFullYear(), now.getMonth(), monday + 7 * ahead + day);
+      return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+    },
+    [weeks, weekday] as const,
+  );
+}
+
 /** A day's column on a week page: the button with its name and number at the top of it. */
 export function dayLabel(page: Page, day: string): Locator {
   return page.getByRole("button", { name: `Open ${day}` });
@@ -124,31 +142,32 @@ export function describeTimeInBrowser(page: Page, minutes: number): Promise<stri
   }, minutes);
 }
 
-/** Where a whole hour, in minutes after midnight, is printed beside a day page's timeline, rather
- *  than on a sticker at that time. */
+/** Where a whole hour, in minutes after midnight, is printed on a day page's timeline, just above
+ *  its line, rather than on a sticker at that time. */
 export async function hourOnTimeline(page: Page, day: string, minutes: number) {
   const name = await describeTimeInBrowser(page, minutes);
   const offStickers = page.locator(":not([role=button] *)");
   return boxOf(dayPage(page, day).getByText(name, { exact: true }).and(offStickers));
 }
 
-/** Taps an empty spot on a day page's timeline at a whole hour, right of the hours. */
+/** Taps an empty spot on a day page's timeline at a whole hour, in its left column, left of the
+ *  hour's name. */
 export async function tapOnTimeline(page: Page, day: string, minutes: number) {
   const hour = await hourOnTimeline(page, day, minutes);
-  await page.mouse.click(hour.x + hour.width + 40, hour.y + hour.height / 2);
+  await page.mouse.click(hour.x - hour.width, hour.y + hour.height);
 }
 
 /** How far down the screen a sticker has to move for its top to reach a whole hour's line on a day
  *  page's timeline. */
 export async function toHour(page: Page, day: string, sticker: Locator, minutes: number) {
   const hour = await hourOnTimeline(page, day, minutes);
-  return hour.y + hour.height / 2 - (await boxOf(sticker)).y;
+  return hour.y + hour.height - (await boxOf(sticker)).y;
 }
 
-/** How far down the screen a sticker has to move for its middle to reach a day page's strip of
- *  things without a time, where it's named. */
-export async function toStrip(page: Page, day: string, sticker: Locator) {
-  const strip = await boxOf(dayPage(page, day).getByText("No time", { exact: true }));
-  const box = await boxOf(sticker);
-  return strip.y + strip.height / 2 - (box.y + box.height / 2);
+/** How far down the screen a sticker has to move to sit in a day page's head, above its timeline,
+ *  where a task has no time and an event lasts all day: its top two hours above 07:00. */
+export async function toHead(page: Page, day: string, sticker: Locator) {
+  const seven = await hourOnTimeline(page, day, 7 * 60);
+  const eight = await hourOnTimeline(page, day, 8 * 60);
+  return seven.y - 2 * (eight.y - seven.y) - (await boxOf(sticker)).y;
 }

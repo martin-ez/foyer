@@ -1,14 +1,6 @@
 import { reset } from "cloudflare:test";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import {
-  a2Landscape,
-  a4Portrait,
-  calendarPageId,
-  calendarPageKinds,
-  itemPageId,
-  spacePageId,
-  spotInDay,
-} from "@foyer/shared";
+import { a4Portrait, itemPageId, spacePageId } from "@foyer/shared";
 import { type Item, ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -18,7 +10,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
 import { connectGoogle, work } from "./calendar-helpers";
 import {
-  type ChangeInit,
   Device,
   idOf,
   itemCreate,
@@ -39,7 +30,6 @@ import {
 
 const alex = "member@example.com";
 const sam = "housemate@example.com";
-const pageKinds = { month: PageKind.MONTH, week: PageKind.WEEK, day: PageKind.DAY };
 
 const devices: Device[] = [];
 
@@ -122,29 +112,12 @@ async function newTask(device: Device, spaceId: string, options: { date?: string
       : [pageCreate({ pageId, kind: PageKind.SPACE, spaceId, number: 1, ...a4Portrait })]),
     task,
     onSpace,
-    ...(date === "" ? [] : calendarStickers(itemId, date)),
   ];
   expect(resultsOf((await device.push(...changes)).results)).toEqual(
     changes.map(() => ({ committed: true })),
   );
   await device.updates();
   return { itemId, spaceStickerId: idOf(onSpace) };
-}
-
-function calendarStickers(itemId: string, date: string): ChangeInit[] {
-  return calendarPageKinds.flatMap((kind) => {
-    const pageId = calendarPageId(kind, date);
-    const size = kind === "day" ? a4Portrait : a2Landscape;
-    return [
-      pageCreate({ pageId, kind: pageKinds[kind], ...size }),
-      stickerPlace({
-        pageId,
-        itemId,
-        occurrence: date,
-        ...spotInDay(pageId, size, date, []),
-      }),
-    ];
-  });
 }
 
 async function stickersOf(device: Device, itemId: string): Promise<Sticker[]> {
@@ -250,16 +223,9 @@ describe("turning a task into an event", () => {
       endsAt: evening.endsAt,
     });
     const stickers = await stickersOf(device, itemId);
-    expect(stickers.map(({ kind, pageId, occurrence }) => ({ kind, pageId, occurrence }))).toEqual(
-      expect.arrayContaining(
-        calendarPageKinds.map((kind) => ({
-          kind: StickerKind.EVENT,
-          pageId: calendarPageId(kind, "2026-11-21"),
-          occurrence: "2026-11-21",
-        })),
-      ),
-    );
-    expect(stickers).toHaveLength(calendarPageKinds.length);
+    expect(stickers.map(({ kind, pageId, occurrence }) => ({ kind, pageId, occurrence }))).toEqual([
+      { kind: StickerKind.EVENT, pageId: "day:2026-11-21", occurrence: "2026-11-21" },
+    ]);
     const [calendar] = [...fakeGoogle.calendars.keys()];
     expect(fakeGoogle.eventsOf(calendar ?? "")).toEqual([
       expect.objectContaining({

@@ -33,6 +33,7 @@ export function PageStickers({
   items,
   tickedBy,
   isFixed = () => false,
+  isPinned = () => false,
   page,
   placeOf = (sticker) => sticker,
   reachOf = () => null,
@@ -48,6 +49,8 @@ export function PageStickers({
   tickedBy: (sticker: Sticker) => string | null;
   /** Whether a sticker can only be tapped, not moved or ticked, as one in an archived space. */
   isFixed?: (sticker: Sticker) => boolean;
+  /** Whether a sticker can be tapped and ticked but not moved, as a day's on its week's page. */
+  isPinned?: (sticker: Sticker) => boolean;
   page: PageSize;
   /** Where a sticker is drawn, by default its own spot. */
   placeOf?: (sticker: Sticker) => Point;
@@ -71,6 +74,7 @@ export function PageStickers({
         item={items.get(sticker.itemId)}
         ticked={ticked}
         fixed={isFixed(sticker)}
+        pinned={isPinned(sticker)}
         size={stickerSize(sticker.kind, pageId)}
         oneLine={oneLine}
         today={today}
@@ -90,6 +94,7 @@ function StickerView({
   item,
   ticked,
   fixed,
+  pinned,
   size,
   oneLine,
   today,
@@ -104,6 +109,7 @@ function StickerView({
   item: Item | undefined;
   ticked: string | null;
   fixed: boolean;
+  pinned: boolean;
   size: PageSize;
   oneLine: boolean;
   today: string;
@@ -119,11 +125,11 @@ function StickerView({
   const drag = useStickerDrag(
     {
       dragged: (by) => {
-        if (!fixed) setDragged(by);
+        if (!fixed && !pinned) setDragged(by);
       },
       dropped: (by) => {
         setDragged(null);
-        if (!fixed) onMove(to(by));
+        if (!fixed && !pinned) onMove(to(by));
       },
       tapped: () => {
         setDragged(null);

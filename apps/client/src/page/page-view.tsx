@@ -1,11 +1,10 @@
-import { dayAt, dropOnDayPage, heightOfTime, keepInDay, timelineOf } from "@foyer/shared";
-import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { dropOnDayPage } from "@foyer/shared";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
-import { timeOf } from "../calendar/events";
+import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
 import { spacing } from "../design/tokens";
 import { InkDrawing } from "../ink/ink-drawing";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
@@ -24,7 +23,6 @@ import { useTextEditing } from "../text/text-editing";
 import { useTextFonts } from "../text/text-fonts";
 import { blocksIn, groupsOn } from "../text/text-groups";
 import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "../text/text-layout";
-import { minutesIntoLocalDay } from "./calendar-date";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
 import type { Ruling } from "./page-drawing";
 import { PageSheet } from "./page-sheet";
@@ -33,7 +31,7 @@ import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
 import type { Point } from "./sheet-camera";
 import { StickOnPage } from "./stick-on-page";
-import { stickerSize, stickersOn } from "./sticker-layout";
+import { stickersOn } from "./sticker-layout";
 
 const SceneHooks: typeof import("./scene-hooks").SceneHooks | null = __DEV__
   ? require("./scene-hooks").SceneHooks
@@ -47,9 +45,9 @@ type PageViewProps = {
   onOpenItem?: (itemId: string) => void;
   /** Called when the page itself is tapped, rather than something on it, in its own points. */
   onTapPage?: (at: Point) => void;
-  /** Called when a sticker on a calendar page that's on its item's day is dropped on another day
-   *  of the page, with its new top-left corner. Without it, the sticker goes back. */
-  onDropOnDay?: (sticker: Sticker, at: Point, date: string) => void;
+  /** Stickers of other pages drawn on this one, such as a week's days' stickers on its page, which
+   *  can be tapped and ticked, but not moved. */
+  borrowed?: readonly BorrowedSticker[];
   /** Views printed on the page under its stickers, laid out in its own points. */
   children?: ReactNode;
 };
@@ -79,7 +77,14 @@ function PageNotOnDevice({ page }: PageViewProps) {
   );
 }
 
-function ShownPage({ page, ruling, onOpenItem, onTapPage, onDropOnDay, children }: PageViewProps) {
+function ShownPage({
+  page,
+  ruling,
+  onOpenItem,
+  onTapPage,
+  borrowed = [],
+  children,
+}: PageViewProps) {
   const { state, sync } = useHousehold();
   const tick = useTick();
   const pageId = pageIdOf(page);
@@ -106,47 +111,25 @@ function ShownPage({ page, ruling, onOpenItem, onTapPage, onDropOnDay, children 
     else if (editing.groupId !== null) editing.finish();
     else onTapPage?.(at);
   };
-  const timeline = timelineOf(pageId, size);
   const completions = [...state.completions.values()];
-  const startAndEnd = (sticker: Sticker) => {
-    const item = state.items.get(sticker.itemId);
-    const time = timeline && item ? timeOf(item) : null;
-    if (!timeline || !time || time.allDay) return null;
-    const height = (at: number) =>
-      heightOfTime(timeline, minutesIntoLocalDay(at, sticker.occurrence));
-    return { start: height(time.startsAt), end: height(time.endsAt), left: timeline.left };
-  };
-  const placeOf = (sticker: Sticker): Point => {
-    const drawn = startAndEnd(sticker);
-    return drawn ? { x: Math.max(sticker.x, drawn.left), y: drawn.start } : sticker;
-  };
-  const reachOf = (sticker: Sticker) => {
-    const drawn = startAndEnd(sticker);
-    return drawn ? drawn.end - drawn.start : null;
-  };
+  const shown = new Map(borrowed.map((each) => [each.sticker.id, each]));
+  const drawn = (sticker: Sticker) =>
+    shown.get(sticker.id) === undefined
+      ? drawnOnPage(sticker, state.items.get(sticker.itemId), size)
+      : { at: sticker, reach: shown.get(sticker.id)?.reach ?? null };
   const select = (stickerId: string) => {
     const itemId = state.stickers.get(stickerId)?.itemId;
     if (itemId !== undefined) onOpenItem?.(itemId);
   };
   const move = (stickerId: string, to: Point) => {
     const sticker = state.stickers.get(stickerId);
-    if (!sticker) return;
+    if (!sticker || shown.has(stickerId)) return;
     if (sticker.occurrence === "") {
       sync.moveSticker(stickerId, to.x, to.y);
       return;
     }
-    const { width, height } = stickerSize(sticker.kind, pageId);
-    const date = dayAt(pageId, size, { x: to.x + width / 2, y: to.y + height / 2 });
-    if (date === null) return;
-    const at = keepInDay(pageId, size, date, to);
-    const onTimeline = date === sticker.occurrence ? dropOnDayPage(pageId, size, at) : null;
-    if (onTimeline) sync.moveOnDayPage(stickerId, onTimeline.at, onTimeline.time);
-    else if (date === sticker.occurrence) sync.moveSticker(stickerId, at.x, at.y);
-    else if (onItsDay(sticker)) onDropOnDay?.(sticker, at, date);
-  };
-  const onItsDay = (sticker: Sticker) => {
-    const item = state.items.get(sticker.itemId);
-    return item?.kind === ItemKind.EVENT || item?.date === sticker.occurrence;
+    const dropped = dropOnDayPage(pageId, size, to.y);
+    if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
   };
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const takesReferences = pageItem !== undefined && archivedSpaceOf(state, pageItem) === undefined;
@@ -186,7 +169,10 @@ function ShownPage({ page, ruling, onOpenItem, onTapPage, onDropOnDay, children 
       />
       <PageStickers
         pageId={pageId}
-        stickers={stickersOn(pageId, state.stickers.values())}
+        stickers={[
+          ...stickersOn(pageId, state.stickers.values()),
+          ...borrowed.map(({ sticker }) => sticker),
+        ]}
         items={state.items}
         tickedBy={(sticker) => {
           const by = stickerTickedBy(sticker, state.items.get(sticker.itemId), completions);
@@ -196,9 +182,10 @@ function ShownPage({ page, ruling, onOpenItem, onTapPage, onDropOnDay, children 
           const item = state.items.get(sticker.itemId);
           return item !== undefined && archivedSpaceOf(state, item) !== undefined;
         }}
+        isPinned={(sticker) => shown.has(sticker.id)}
         page={size}
-        placeOf={placeOf}
-        reachOf={reachOf}
+        placeOf={(sticker) => drawn(sticker).at}
+        reachOf={(sticker) => drawn(sticker).reach}
         onSelect={select}
         onMove={move}
         onTick={tickSticker}

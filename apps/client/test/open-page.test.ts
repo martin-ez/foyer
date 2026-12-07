@@ -1,4 +1,4 @@
-import { a2Landscape, a4Portrait, itemPageId } from "@foyer/shared";
+import { a4Portrait, itemPageId, monthPageSize, weekPageSize } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Page, PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -40,16 +40,18 @@ describe("sizeOf", () => {
   const day = { kind: "day", date: "2026-11-17" } as const;
 
   it("gives a page that hasn't been made the size of its kind", () => {
-    expect(sizeOf({ kind: "month", month: "2026-11" }, new Map())).toEqual(a2Landscape);
-    expect(sizeOf({ kind: "week", monday: "2026-11-16" }, new Map())).toEqual(a2Landscape);
+    expect(sizeOf({ kind: "month", month: "2026-11" }, new Map())).toEqual(
+      monthPageSize("2026-11"),
+    );
+    expect(sizeOf({ kind: "week", monday: "2026-11-16" }, new Map())).toEqual(weekPageSize);
     expect(sizeOf(day, new Map())).toEqual(a4Portrait);
     expect(sizeOf({ kind: "item", itemId: task.id }, new Map())).toEqual(a4Portrait);
   });
 
   it("gives a page that has been made the size it was made with", () => {
-    const made = { id: "day:2026-11-17", kind: PageKind.DAY, ...a2Landscape } as Page;
+    const made = { id: "day:2026-11-17", kind: PageKind.DAY, ...weekPageSize } as Page;
 
-    expect(sizeOf(day, new Map([[made.id, made]]))).toEqual(a2Landscape);
+    expect(sizeOf(day, new Map([[made.id, made]]))).toEqual(weekPageSize);
   });
 });
 

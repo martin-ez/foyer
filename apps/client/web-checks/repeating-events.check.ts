@@ -26,7 +26,7 @@ function weekdayInBrowser(page: Page, weeks: number, weekday: number): Promise<s
 }
 
 test(
-  "lists each series added in Google once, shows each occurrence on its day, and changes one on its own",
+  "lists each series added in Google once, shows each occurrence on its day, saying how many its head can't show, and changes one on its own",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 120_000);
@@ -34,6 +34,7 @@ test(
     const stamp = Date.now();
     const title = `Choir ${stamp}`;
     const daily = `Walk ${stamp}`;
+    const club = `Book club ${stamp}`;
     await signIn(page, email);
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
@@ -54,6 +55,7 @@ test(
     for (const [name, rule] of [
       [title, "FREQ=WEEKLY;COUNT=4"],
       [daily, "FREQ=DAILY;COUNT=10"],
+      [club, "FREQ=WEEKLY;COUNT=4"],
     ] as const) {
       await calendar.getByLabel("Title", { exact: true }).fill(name);
       await calendar.getByLabel("Starts").fill(firstDay);
@@ -74,6 +76,7 @@ test(
     await expectOnAnotherDevice(onItsDay).toBeVisible();
     expect(await isInColumn(page, onItsDay, wednesday)).toBe(true);
     await expect(walks).toHaveCount(5);
+    await expect(week.getByText("+1", { exact: true })).toBeVisible();
     await saveScreenshot(page, testInfo, "repeating-event-on-its-day");
 
     const upcoming = page.getByRole("list", { name: "Upcoming events" });

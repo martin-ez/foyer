@@ -20,6 +20,7 @@ import {
   type ItemSetRepeat,
   RepeatFrom,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { dayPagesHolding, settleCalendarStickers } from "./calendar-stickers";
 import { type Applied, isLater, type Setter } from "./changes";
 import {
   calendarTimeZone,
@@ -581,7 +582,8 @@ export function deleteItem(
 }
 
 /** Deletes an item as `deleteItem` does, for the household itself rather than a member, as when
- *  it was deleted in Google Calendar. Does nothing to an item that doesn't exist. */
+ *  it was deleted in Google Calendar, and lays out again the day pages its stickers were on. Does
+ *  nothing to an item that doesn't exist. */
 export function deleteItemForHousehold(sql: SqlStorage, itemId: string, setter: Setter): RowKey[] {
   const [item] = sql
     .exec<Pick<ItemRow, "space_id" | "owner_id" | "parent_id">>(
@@ -591,8 +593,10 @@ export function deleteItemForHousehold(sql: SqlStorage, itemId: string, setter: 
     )
     .toArray();
   if (!item) return [];
+  const dayPages = dayPagesHolding(sql, [itemId]);
   const applied = deleteFound(sql, itemId, item, setter, { by: null, at: setter.at });
-  return "changed" in applied ? applied.changed : [];
+  const changed = "changed" in applied ? applied.changed : [];
+  return [...changed, ...settleCalendarStickers(sql, [], setter, null, dayPages)];
 }
 
 function deleteFound(

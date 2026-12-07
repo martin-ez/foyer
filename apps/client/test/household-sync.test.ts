@@ -1,27 +1,20 @@
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
-  a2Landscape,
   a4Portrait,
-  calendarLayout,
-  calendarPageId,
-  calendarPageKinds,
-  calendarStickerGap,
   dayPageId,
+  dayTimeline,
   decodeSamples,
   encodeSamples,
   heightOfTime,
-  inStrip,
   itemPageId,
   itemStickerSize,
   newId,
   pageMargin,
   signedOutCloseCode,
   spacePageId,
-  spotInDay,
   stickerGap,
-  strokeBounds,
-  timelineOf,
+  weekPageSize,
 } from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { Input, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
@@ -217,6 +210,8 @@ function stickerRow(
     y?: number;
     placedAt?: number;
     kind?: StickerKind;
+    occurrence?: string;
+    height?: number;
   },
 ): RowInit {
   const { placedAt = 0, ...rest } = sticker;
@@ -377,12 +372,12 @@ describe("pages", () => {
   it("keeps the pages the household sends, by id, with the size each was made with", () => {
     startUpToDate([spaceRow(1, inbox), pageRow(2, { id: "day:2026-11-17" })]);
 
-    household().update(pageRow(3, { id: "day:2026-11-18", ...a2Landscape }));
+    household().update(pageRow(3, { id: "day:2026-11-18", ...weekPageSize }));
 
     const { pages } = sync.getState();
     expect([...pages.keys()]).toEqual(["day:2026-11-17", "day:2026-11-18"]);
     expect(pages.get("day:2026-11-17")).toMatchObject(a4Portrait);
-    expect(pages.get("day:2026-11-18")).toMatchObject(a2Landscape);
+    expect(pages.get("day:2026-11-18")).toMatchObject(weekPageSize);
   });
 
   it("drops a deleted page", () => {
@@ -2360,10 +2355,10 @@ describe("events", () => {
       createdBy: me,
       startsAt: timestampFromMs(startsAt),
     });
-    const day = localToday(new Date(startsAt));
+    const [first, last] = [startsAt, endsAt - 1].map((moment) => localToday(new Date(moment)));
     const stickers = [...sync.getState().stickers.values()];
     expect(stickers.map(({ pageId, occurrence, kind }) => [pageId, occurrence, kind])).toEqual(
-      calendarPageKinds.map((pageKind) => [calendarPageId(pageKind, day), day, StickerKind.EVENT]),
+      [...new Set([first, last])].map((day) => [dayPageId(day ?? ""), day, StickerKind.EVENT]),
     );
   });
 
@@ -2561,6 +2556,8 @@ describe("events", () => {
 
 describe("calendar stickers", () => {
   const today = "2026-11-17";
+  const date = "2026-11-20";
+  const dayPage = dayPageId(date);
   const task = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: inbox.id, title: "Buy milk" };
   const personal = {
     id: "019a8f4e-5c00-7000-8000-0000000000a3",
@@ -2570,6 +2567,16 @@ describe("calendar stickers", () => {
     calendarMemberId: me,
     calendarState: CalendarState.SYNCING,
   };
+  const timeline = dayTimeline(a4Portrait);
+  const heightAt = (minutes: number) => Math.round(heightOfTime(timeline, minutes) * 100) / 100;
+  const at = (day: string, hours: number, minutes = 0) =>
+    new Date(
+      Number(day.slice(0, 4)),
+      Number(day.slice(5, 7)) - 1,
+      Number(day.slice(8)),
+      hours,
+      minutes,
+    ).getTime();
 
   beforeEach(() => {
     sync = new HouseholdSync({ memberId: me, connect, today: () => today });
@@ -2579,347 +2586,19 @@ describe("calendar stickers", () => {
     return [...sync.getState().stickers.values()]
       .filter((sticker) => sticker.itemId === itemId && sticker.occurrence !== "")
       .map(({ id, pageId, occurrence, x, y }) => ({ id, pageId, occurrence, x, y }))
-      .sort((a, b) => a.pageId.localeCompare(b.pageId) || a.occurrence.localeCompare(b.occurrence));
+      .sort((a, b) => a.pageId.localeCompare(b.pageId));
   }
 
   function days(itemId: string) {
     return onCalendar(itemId).map(({ pageId, occurrence }) => `${pageId} ${occurrence}`);
   }
 
-  function onDay(date: string) {
-    return calendarPageKinds.map((kind) => `${calendarPageId(kind, date)} ${date}`).sort();
+  function onDays(...dates: string[]) {
+    return dates.map((each) => `${dayPageId(each)} ${each}`).sort();
   }
 
-  function pushedOnPages() {
-    const { changes } = household().lastPush();
-    const at = (index: number) => changes[index]?.change;
-    const created = new Set<string>();
-    const pages: string[] = [];
-    const placed: string[] = [];
-    const moved: string[] = [];
-    const removed: string[] = [];
-    let placedBeforeItsPage = false;
-    changes.forEach((_, index) => {
-      const change = at(index);
-      if (change?.case === "pageCreate") {
-        created.add(change.value.pageId);
-        pages.push(change.value.pageId);
-      }
-      if (change?.case === "stickerPlace") {
-        const { pageId, occurrence } = change.value;
-        if (!created.has(pageId)) placedBeforeItsPage = true;
-        placed.push(`${pageId} ${occurrence}`);
-      }
-      if (change?.case === "stickerMove") moved.push(change.value.stickerId);
-      if (change?.case === "stickerRemove") removed.push(change.value.stickerId);
-    });
-    return {
-      first: at(0)?.case,
-      pages: pages.sort(),
-      placed: placed.sort(),
-      moved: moved.sort(),
-      removed,
-      placedBeforeItsPage,
-    };
-  }
-
-  it("puts a task given a date on its day's month, week and day pages at once, in the same push", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-
-    sync.setDate(task.id, "2026-11-20");
-
-    expect(days(task.id)).toEqual(onDay("2026-11-20"));
-    expect(pushedOnPages()).toEqual({
-      first: "itemSetDate",
-      pages: ["day:2026-11-20", "month:2026-11", "week:2026-11-16"],
-      placed: onDay("2026-11-20"),
-      moved: [],
-      removed: [],
-      placedBeforeItsPage: false,
-    });
-  });
-
-  it("moves a task's stickers to its new date, and takes them off when the date is cleared", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-    sync.setDate(task.id, "2026-11-20");
-    const before = onCalendar(task.id);
-
-    sync.setDate(task.id, "2026-11-18");
-
-    expect(days(task.id)).toEqual(onDay("2026-11-18"));
-    const month = (stickers: typeof before) =>
-      stickers.find(({ pageId }) => pageId === "month:2026-11")?.id;
-    expect(month(onCalendar(task.id))).toBe(month(before));
-    const kept = before.filter(({ pageId }) => pageId !== "day:2026-11-20");
-    expect(pushedOnPages()).toEqual({
-      first: "itemSetDate",
-      pages: ["day:2026-11-18"],
-      placed: ["day:2026-11-18 2026-11-18"],
-      moved: kept.map(({ id }) => id).sort(),
-      removed: before.filter(({ pageId }) => pageId === "day:2026-11-20").map(({ id }) => id),
-      placedBeforeItsPage: false,
-    });
-
-    sync.setDate(task.id, "");
-
-    expect(onCalendar(task.id)).toEqual([]);
-  });
-
-  it("puts a task on the calendar when making it repeat gives it its first date", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-
-    sync.setRepeat(task.id, { frequency: "weekly", interval: 1, days: ["FR"] }, "schedule");
-
-    expect(days(task.id)).toEqual(onDay("2026-11-20"));
-    expect(pushedOnPages().placed).toEqual(onDay("2026-11-20"));
-  });
-
-  it("moves an event's stickers to the day it now starts on this device", () => {
-    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
-    const startsAt = new Date(2026, 10, 20, 19, 0).getTime();
-    const itemId = sync.addEvent(personal.id, {
-      title: "Dinner",
-      description: "",
-      time: { allDay: false, startsAt, endsAt: startsAt + 3_600_000 },
-    });
-
-    sync.setEventTime(itemId, { allDay: true, startsOn: "2026-12-01", endsOn: "2026-12-02" });
-
-    expect(days(itemId)).toEqual(onDay("2026-12-01"));
-    expect(household().lastPush().changes[0]?.change.case).toBe("eventSetTime");
-  });
-
-  it("adds an event to a day with its sticker where it was tapped", () => {
-    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
-
-    const itemId = sync.addEvent(
-      personal.id,
-      {
-        title: "Dinner",
-        description: "",
-        time: { allDay: true, startsOn: "2026-11-19", endsOn: "2026-11-19" },
-      },
-      { pageId: "month:2026-11", at: { x: 820, y: 640 } },
-    );
-
-    expect(days(itemId)).toEqual(onDay("2026-11-19"));
-    expect(onCalendar(itemId).find(({ pageId }) => pageId === "month:2026-11")).toMatchObject({
-      x: 820,
-      y: 640,
-    });
-  });
-
-  it("adds a task to a day with its sticker where it was tapped, and the rest on their days", () => {
-    startUpToDate([spaceRow(1, inbox)], 1);
-
-    const { itemId } = sync.addTask(inbox.id, "Buy milk", {
-      date: "2026-11-19",
-      spot: { pageId: "week:2026-11-16", at: { x: 700, y: 400 } },
-    });
-
-    expect(days(itemId)).toEqual(onDay("2026-11-19"));
-    expect(onCalendar(itemId).find(({ pageId }) => pageId === "week:2026-11-16")).toMatchObject({
-      x: 700,
-      y: 400,
-    });
-    expect(sync.getState().items.get(itemId)?.date).toBe("2026-11-19");
-  });
-
-  it("moves a task dropped on another day there, keeping the sticker where it was dropped", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-    sync.setDate(task.id, "2026-11-17");
-    const week = onCalendar(task.id).find(({ pageId }) => pageId === "week:2026-11-16");
-
-    sync.moveToDay(week?.id ?? "", { x: 900, y: 500 }, "2026-11-21");
-
-    expect(sync.getState().items.get(task.id)?.date).toBe("2026-11-21");
-    expect(days(task.id)).toEqual(onDay("2026-11-21"));
-    expect(onCalendar(task.id).find(({ id }) => id === week?.id)).toMatchObject({
-      x: 900,
-      y: 500,
-      occurrence: "2026-11-21",
-    });
-  });
-
-  it("moves an event dropped on another day by as many days, keeping its times and length", () => {
-    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
-    const startsAt = new Date(2026, 10, 20, 19, 0).getTime();
-    const itemId = sync.addEvent(personal.id, {
-      title: "Dinner",
-      description: "",
-      time: { allDay: false, startsAt, endsAt: startsAt + 2 * 3_600_000 },
-    });
-    const month = onCalendar(itemId).find(({ pageId }) => pageId === "month:2026-11");
-
-    sync.moveToDay(month?.id ?? "", { x: 400, y: 600 }, "2026-11-23");
-
-    const [change] = household().lastPush().changes;
-    expect(change?.change.case).toBe("eventSetTime");
-    expect(change?.change.value).toMatchObject({
-      startsAt: timestampFromMs(new Date(2026, 10, 23, 19, 0).getTime()),
-      endsAt: timestampFromMs(new Date(2026, 10, 23, 21, 0).getTime()),
-    });
-    expect(days(itemId)).toEqual(onDay("2026-11-23"));
-  });
-
-  it("leaves a repeating task's stickers on the day ticked, and puts it on its next date", () => {
-    const bins = { ...task, date: today, repeat: "FREQ=WEEKLY;BYDAY=TU" };
-    startUpToDate(
-      [spaceRow(1, inbox), itemRow(2, { ...bins, repeatFrom: RepeatFrom.SCHEDULE })],
-      2,
-    );
-    sync.setDate(task.id, today);
-
-    sync.tickTask(task.id);
-
-    expect(days(task.id)).toEqual([...onDay(today), ...onDay("2026-11-24")].sort());
-
-    sync.untickTask(task.id, today);
-
-    expect(days(task.id)).toEqual(onDay(today));
-  });
-
-  it("places a dated item below what's already on its day", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-    const { itemId } = sync.addTask(inbox.id, "Water the plants", { date: "2026-11-20" });
-
-    sync.setDate(task.id, "2026-11-20");
-
-    const onDayPage = (id: string) =>
-      onCalendar(id).find(({ pageId }) => pageId === "day:2026-11-20");
-    expect(onDayPage(task.id)?.y).toBeGreaterThan((onDayPage(itemId)?.y ?? 0) + calendarStickerGap);
-  });
-
-  describe("around ink", () => {
-    const date = "2026-11-20";
-    const week = calendarPageId("week", date);
-    const day = calendarPageId("day", date);
-    const sizes: Record<string, typeof a4Portrait> = { [day]: a4Portrait };
-
-    function scribbleOn(pageId: string) {
-      const size = sizes[pageId] ?? a2Landscape;
-      const area = calendarLayout(pageId, size)?.days.find((each) => each.date === date)?.stickers;
-      const x = (area?.x ?? 0) + 10;
-      const y = (area?.y ?? 0) + 10;
-      const samples = encodeSamples({ x: [x, x + 150], y: [y, y + 60], time: [0, 30] });
-      return { samples, ink: [strokeBounds({ size: 2, samples })] };
-    }
-
-    function strokeRow(seq: number, pageId: string, samples: Uint8Array): RowInit {
-      const value = {
-        id: newId(),
-        pageId,
-        drawnBy: housemate,
-        input: Input.PENCIL,
-        tool: Tool.PEN,
-        colour: 0x1a1a1a,
-        size: 2,
-        samples,
-      };
-      return { seq: BigInt(seq), row: { case: "stroke", value } };
-    }
-
-    function placedOn(pageId: string) {
-      const sticker = onCalendar(task.id).find((each) => each.pageId === pageId);
-      return sticker && { x: sticker.x, y: sticker.y };
-    }
-
-    it("places a dated task around the ink it holds on its pages, and as before on others", () => {
-      startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-      const scribble = scribbleOn(week);
-      sync.followInk(week);
-      household().inkReply(week, [strokeRow(3, week, scribble.samples)], 3);
-
-      sync.setDate(task.id, date);
-
-      expect(placedOn(week)).toEqual(spotInDay(week, a2Landscape, date, [], scribble.ink));
-      expect(placedOn(week)).not.toEqual(spotInDay(week, a2Landscape, date, []));
-      for (const kind of ["month", "day"] as const) {
-        const pageId = calendarPageId(kind, date);
-        const size = sizes[pageId] ?? a2Landscape;
-        expect(placedOn(pageId), kind).toEqual(spotInDay(pageId, size, date, []));
-      }
-    });
-
-    it("places a dated task around its own strokes not sent yet", () => {
-      startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-      const scribble = scribbleOn(day);
-      sync.addStroke(day, {
-        drawnAt: Date.now(),
-        input: Input.PENCIL,
-        tool: Tool.PEN,
-        colour: 0x1a1a1a,
-        size: 2,
-        samples: scribble.samples,
-      });
-
-      sync.setDate(task.id, date);
-
-      expect(placedOn(day)).toEqual(spotInDay(day, a4Portrait, date, [], scribble.ink));
-      expect(placedOn(day)).not.toEqual(spotInDay(day, a4Portrait, date, []));
-    });
-
-    it("places a dated task over ink the household erased", () => {
-      startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-      const scribble = scribbleOn(week);
-      const row = strokeRow(3, week, scribble.samples);
-      sync.followInk(week);
-      household().inkReply(week, [row], 3);
-      const id = row.row?.case === "stroke" ? (row.row.value.id ?? "") : "";
-      household().update({
-        seq: 4n,
-        row: { case: "deleted", value: { kind: RowKind.STROKE, id } },
-      });
-
-      sync.setDate(task.id, date);
-
-      expect(placedOn(week)).toEqual(spotInDay(week, a2Landscape, date, []));
-    });
-  });
-
-  it("keeps a sticker's day when it moves within it", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-    sync.setDate(task.id, "2026-11-20");
-    const [first] = onCalendar(task.id);
-
-    sync.moveSticker(first?.id ?? "", 300, 300);
-
-    expect(onCalendar(task.id).find(({ id }) => id === first?.id)).toMatchObject({
-      x: 300,
-      y: 300,
-      occurrence: "2026-11-20",
-    });
-  });
-});
-
-describe("times on a day page's timeline", () => {
-  const task = {
-    id: "019a8f4e-5c00-7000-8000-0000000000c1",
-    spaceId: inbox.id,
-    title: "Buy milk",
-    date: "2026-11-20",
-  };
-  const personal = {
-    id: "019a8f4e-5c00-7000-8000-0000000000a3",
-    kind: SpaceKind.PERSONAL,
-    ownerId: me,
-    name: "Personal",
-    calendarMemberId: me,
-    calendarState: CalendarState.SYNCING,
-  };
-  const dayPage = "day:2026-11-20";
-  const timeline = timelineOf(dayPage, a4Portrait);
-  if (!timeline) throw new Error("A day page has a timeline.");
-  const heightAt = (minutes: number) => heightOfTime(timeline, minutes);
-
-  beforeEach(() => {
-    sync = new HouseholdSync({ memberId: me, connect, today: () => "2026-11-17" });
-  });
-
-  function onDayPage(itemId: string) {
-    return [...sync.getState().stickers.values()].find(
-      (sticker) => sticker.itemId === itemId && sticker.pageId === dayPage,
-    );
+  function onDayPage(itemId: string, page = dayPage) {
+    return onCalendar(itemId).find(({ pageId }) => pageId === page);
   }
 
   function pushed() {
@@ -2928,144 +2607,212 @@ describe("times on a day page's timeline", () => {
       .changes.map(({ change }) => change.case);
   }
 
-  it("sets a task's time at once, moving its day page sticker to that time", () => {
+  function addDinner(from: number, to: number, title = "Dinner") {
+    return sync.addEvent(personal.id, {
+      title,
+      description: "",
+      time: { allDay: false, startsAt: at(date, 0, from), endsAt: at(date, 0, to) },
+    });
+  }
+
+  it("puts a dated task on its day's page at its time at once, in the same push", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, time: "09:00" })], 2);
+
+    sync.setDate(task.id, date);
+
+    expect(days(task.id)).toEqual(onDays(date));
+    expect(onDayPage(task.id)).toMatchObject({ x: 20, y: heightAt(9 * 60) });
+    expect(pushed()).toEqual(["itemSetDate", "pageCreate", "stickerPlace"]);
+  });
+
+  it("keeps a task without a time off the calendar, and puts it on when it gets one", () => {
     startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-    sync.setDate(task.id, task.date);
 
+    sync.setDate(task.id, date);
+    const dated = days(task.id);
     sync.setTime(task.id, "19:30");
-
-    expect(sync.getState().items.get(task.id)?.time).toBe("19:30");
-    expect(onDayPage(task.id)).toMatchObject({ x: timeline.left, y: heightAt(19 * 60 + 30) });
-    expect(pushed()).toEqual(["itemSetTime", "stickerMove"]);
-
+    const timed = onDayPage(task.id);
     sync.setTime(task.id, "");
 
-    expect(sync.getState().items.get(task.id)?.time).toBe("");
-    expect(inStrip(timeline, onDayPage(task.id)?.y ?? 0)).toBe(true);
+    expect(dated).toEqual([]);
+    expect(timed).toMatchObject({ x: 20, y: heightAt(19 * 60 + 30) });
+    expect(pushed()).toEqual(["itemSetTime", "stickerRemove"]);
+    expect(days(task.id)).toEqual([]);
   });
 
-  it("takes a task's time off with its date", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, time: "19:30" })], 2);
-
-    sync.setDate(task.id, "");
-
-    expect(sync.getState().items.get(task.id)).toMatchObject({ date: "", time: "" });
-  });
-
-  it("keeps a task's time when its date changes, on the new day's timeline", () => {
+  it("moves a task's sticker to its new date, at its time, and takes it off when the date is cleared", () => {
     startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, time: "07:15" })], 2);
+    sync.setDate(task.id, date);
 
     sync.setDate(task.id, "2026-11-21");
+    const moved = onDayPage(task.id, dayPageId("2026-11-21"));
+    sync.setDate(task.id, "");
 
-    const onNewDay = [...sync.getState().stickers.values()].find(
-      ({ pageId }) => pageId === "day:2026-11-21",
-    );
-    expect(sync.getState().items.get(task.id)?.time).toBe("07:15");
-    expect(onNewDay?.y).toBe(heightAt(7 * 60 + 15));
+    expect(moved).toMatchObject({ y: heightAt(7 * 60 + 15) });
+    expect(sync.getState().items.get(task.id)).toMatchObject({ date: "", time: "" });
+    expect(days(task.id)).toEqual([]);
   });
 
-  it("changes a task's time when its sticker is dropped on the timeline, and clears it in the strip", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
-    sync.setDate(task.id, task.date);
-    const sticker = onDayPage(task.id);
+  it("puts a task with a time on the calendar when making it repeat gives it its first date", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, time: "09:00" })], 2);
 
-    sync.moveOnDayPage(sticker?.id ?? "", { x: 320, y: heightAt(9 * 60) }, 9 * 60);
+    sync.setRepeat(task.id, { frequency: "weekly", interval: 1, days: ["FR"] }, "schedule");
 
-    expect(sync.getState().items.get(task.id)?.time).toBe("09:00");
-    expect(onDayPage(task.id)).toMatchObject({ id: sticker?.id, x: 320, y: heightAt(9 * 60) });
-    expect(pushed()).toEqual(["itemSetTime", "stickerMove"]);
-
-    sync.moveOnDayPage(sticker?.id ?? "", { x: 320, y: heightAt(9 * 60) }, 9 * 60);
-
-    expect(pushed()).toEqual(["stickerMove"]);
-
-    sync.moveOnDayPage(sticker?.id ?? "", { x: 60, y: 60 }, null);
-
-    expect(sync.getState().items.get(task.id)?.time).toBe("");
-    expect(onDayPage(task.id)).toMatchObject({ x: 60, y: 60 });
+    expect(days(task.id)).toEqual(onDays(date));
   });
 
-  it("adds a task at the time tapped on the timeline, in the same push", () => {
+  it("adds a task at the day and time tapped, in the same push", () => {
     startUpToDate([spaceRow(1, inbox)], 1);
 
-    const { itemId } = sync.addTask(inbox.id, "Call the plumber", {
-      date: "2026-11-20",
-      spot: { pageId: dayPage, at: { x: 200, y: heightAt(14 * 60) }, time: 14 * 60 },
-    });
+    const { itemId } = sync.addTask(inbox.id, "Call the plumber", { date, time: 14 * 60 });
 
-    expect(sync.getState().items.get(itemId)).toMatchObject({ date: "2026-11-20", time: "14:00" });
-    expect(onDayPage(itemId)).toMatchObject({ x: 200, y: heightAt(14 * 60) });
+    expect(sync.getState().items.get(itemId)).toMatchObject({ date, time: "14:00" });
+    expect(onDayPage(itemId)).toMatchObject({ x: 20, y: heightAt(14 * 60) });
     expect(pushed().slice(0, 2)).toEqual(["itemCreate", "itemSetTime"]);
   });
 
   it("gives an undated task the day and time tapped", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, date: "" })], 2);
+    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
 
-    sync.setDate(task.id, "2026-11-20", {
-      pageId: dayPage,
-      at: { x: 200, y: heightAt(8 * 60) },
-      time: 8 * 60,
-    });
+    sync.setDate(task.id, date, 8 * 60);
 
-    expect(sync.getState().items.get(task.id)).toMatchObject({ date: "2026-11-20", time: "08:00" });
+    expect(sync.getState().items.get(task.id)).toMatchObject({ date, time: "08:00" });
+    expect(onDayPage(task.id)).toMatchObject({ y: heightAt(8 * 60) });
     expect(pushed().slice(0, 2)).toEqual(["itemSetDate", "itemSetTime"]);
   });
 
-  it("puts an event's day page sticker at the time it starts here", () => {
+  it("puts an event on its first day's page at the time it starts here, and in the heads of the days it lasts into", () => {
     startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
-    const startsAt = new Date(2026, 10, 20, 19, 0).getTime();
 
     const itemId = sync.addEvent(personal.id, {
-      title: "Dinner",
+      title: "Gran staying",
       description: "",
-      time: { allDay: false, startsAt, endsAt: startsAt + 2 * 3_600_000 },
+      time: { allDay: false, startsAt: at(date, 19), endsAt: at("2026-11-22", 10) },
     });
 
-    expect(onDayPage(itemId)?.y).toBe(heightAt(19 * 60));
+    expect(days(itemId)).toEqual(onDays(date, "2026-11-21", "2026-11-22"));
+    expect(onDayPage(itemId)).toMatchObject({ x: 20, y: heightAt(19 * 60) });
+    expect(onDayPage(itemId, dayPageId("2026-11-21"))).toMatchObject({ x: 20, y: 58 });
+  });
+
+  it("moves an event's stickers to the days it now happens on", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
+    const itemId = addDinner(19 * 60, 20 * 60);
+
+    sync.setEventTime(itemId, { allDay: true, startsOn: "2026-12-01", endsOn: "2026-12-02" });
+
+    expect(days(itemId)).toEqual(onDays("2026-12-01", "2026-12-02"));
+    expect(household().lastPush().changes[0]?.change.case).toBe("eventSetTime");
+  });
+
+  it("steps an event right of one it overlaps that starts first, moving a later one out of its way", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
+    const film = addDinner(19 * 60 + 30, 21 * 60, "Film");
+
+    const dinner = addDinner(19 * 60, 20 * 60);
+
+    expect(onDayPage(dinner)).toMatchObject({ x: 20, y: heightAt(19 * 60) });
+    expect(onDayPage(film)).toMatchObject({ x: 36, y: heightAt(19 * 60 + 30) });
+    expect(pushed()).toContain("stickerMove");
+  });
+
+  it("lays out around the stickers of items it can't see, without moving them", () => {
+    const hidden = {
+      id: "019a8f4e-5c00-7000-8000-0000000001f1",
+      pageId: dayPage,
+      itemId: "019a8f4e-5c00-7000-8000-0000000000f1",
+      kind: StickerKind.EVENT,
+      occurrence: date,
+      x: 20,
+      y: heightAt(19 * 60 + 30),
+      height: 90.4,
+    };
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, personal),
+        pageRow(3, { id: dayPage }),
+        stickerRow(4, hidden),
+      ],
+      4,
+    );
+
+    const dinner = addDinner(19 * 60, 20 * 60);
+
+    expect(onDayPage(dinner)).toMatchObject({ x: 20 });
+    expect(sync.getState().stickers.get(hidden.id)).toMatchObject({ x: 20, y: hidden.y });
+    expect(pushed()).not.toContain("stickerMove");
+  });
+
+  it("leaves a repeating task's sticker on the day ticked, and puts it on its next date", () => {
+    const bins = { ...task, date: today, time: "07:00", repeat: "FREQ=WEEKLY;BYDAY=TU" };
+    startUpToDate(
+      [spaceRow(1, inbox), itemRow(2, { ...bins, repeatFrom: RepeatFrom.SCHEDULE })],
+      2,
+    );
+    sync.setDate(task.id, today);
+
+    sync.tickTask(task.id);
+
+    expect(days(task.id)).toEqual(onDays(today, "2026-11-24"));
+
+    sync.untickTask(task.id, today);
+
+    expect(days(task.id)).toEqual(onDays(today));
+  });
+
+  it("changes a task's time when its sticker is dropped on the timeline, and takes it off in the head", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, date, time: "07:00" })], 2);
+    sync.setDate(task.id, date);
+    const sticker = onDayPage(task.id);
+
+    sync.moveOnDayPage(sticker?.id ?? "", 9 * 60);
+
+    expect(sync.getState().items.get(task.id)?.time).toBe("09:00");
+    expect(onDayPage(task.id)).toMatchObject({ id: sticker?.id, x: 20, y: heightAt(9 * 60) });
+    expect(pushed()).toEqual(["itemSetTime", "stickerMove"]);
+
+    const before = household().pushes().length;
+    sync.moveOnDayPage(sticker?.id ?? "", 9 * 60);
+
+    expect(household().pushes()).toHaveLength(before);
+
+    sync.moveOnDayPage(sticker?.id ?? "", null);
+
+    expect(sync.getState().items.get(task.id)?.time).toBe("");
+    expect(days(task.id)).toEqual([]);
   });
 
   it("moves an event dropped on the timeline to start then, keeping its length", () => {
     startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
-    const startsAt = new Date(2026, 10, 20, 19, 0).getTime();
-    const itemId = sync.addEvent(personal.id, {
-      title: "Dinner",
-      description: "",
-      time: { allDay: false, startsAt, endsAt: startsAt + 2 * 3_600_000 },
-    });
+    const itemId = addDinner(19 * 60, 21 * 60);
 
-    sync.moveOnDayPage(onDayPage(itemId)?.id ?? "", { x: 300, y: heightAt(18 * 60) }, 18 * 60);
+    sync.moveOnDayPage(onDayPage(itemId)?.id ?? "", 18 * 60);
 
     const [change] = household().lastPush().changes;
     expect(change?.change.case).toBe("eventSetTime");
     expect(change?.change.value).toMatchObject({
-      startsAt: timestampFromMs(new Date(2026, 10, 20, 18, 0).getTime()),
-      endsAt: timestampFromMs(new Date(2026, 10, 20, 20, 0).getTime()),
+      startsAt: timestampFromMs(at(date, 18)),
+      endsAt: timestampFromMs(at(date, 20)),
     });
-    expect(onDayPage(itemId)).toMatchObject({ x: 300, y: heightAt(18 * 60) });
+    expect(onDayPage(itemId)).toMatchObject({ x: 20, y: heightAt(18 * 60) });
   });
 
-  it("makes an event dropped in the strip all day, and one put on the timeline last an hour", () => {
+  it("makes an event dropped in the head all day, and one put on the timeline last an hour", () => {
     startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
-    const startsAt = new Date(2026, 10, 20, 19, 0).getTime();
-    const itemId = sync.addEvent(personal.id, {
-      title: "Dinner",
-      description: "",
-      time: { allDay: false, startsAt, endsAt: startsAt + 2 * 3_600_000 },
-    });
+    const itemId = addDinner(19 * 60, 21 * 60);
     const stickerId = onDayPage(itemId)?.id ?? "";
 
-    sync.moveOnDayPage(stickerId, { x: 60, y: 60 }, null);
+    sync.moveOnDayPage(stickerId, null);
 
-    expect(sync.getState().items.get(itemId)).toMatchObject({
-      startsOn: "2026-11-20",
-      endsOn: "2026-11-20",
-    });
+    expect(sync.getState().items.get(itemId)).toMatchObject({ startsOn: date, endsOn: date });
+    expect(onDayPage(itemId)).toMatchObject({ y: 58 });
 
-    sync.moveOnDayPage(stickerId, { x: 300, y: heightAt(10 * 60) }, 10 * 60);
+    sync.moveOnDayPage(stickerId, 10 * 60);
 
     expect(household().lastPush().changes[0]?.change.value).toMatchObject({
-      startsAt: timestampFromMs(new Date(2026, 10, 20, 10, 0).getTime()),
-      endsAt: timestampFromMs(new Date(2026, 10, 20, 11, 0).getTime()),
+      startsAt: timestampFromMs(at(date, 10)),
+      endsAt: timestampFromMs(at(date, 11)),
     });
   });
 });
@@ -3775,14 +3522,10 @@ describe("turning tasks", () => {
   }
 
   function onDay(seq: number, itemId: string, date: string) {
-    return calendarPageKinds.flatMap((kind, index) => [
-      pageRow(seq + index, {
-        id: calendarPageId(kind, date),
-        kind: kind === "day" ? PageKind.DAY : kind === "week" ? PageKind.WEEK : PageKind.MONTH,
-        ...(kind === "day" ? a4Portrait : a2Landscape),
-      }),
-      stuck(seq + 10 + index, itemId, calendarPageId(kind, date), date),
-    ]);
+    return [
+      pageRow(seq, { id: dayPageId(date), kind: PageKind.DAY, ...a4Portrait }),
+      stuck(seq + 10, itemId, dayPageId(date), date),
+    ];
   }
 
   function changesIn(push: Push) {
@@ -3817,7 +3560,7 @@ describe("turning tasks", () => {
       case: "itemSetKind",
       value: expect.objectContaining({ itemId: dentist.id, kind: ItemKind.NOTE }),
     });
-    expect(removals.map(({ case: kind }) => kind)).toEqual(Array(4).fill("stickerRemove"));
+    expect(removals.map(({ case: kind }) => kind)).toEqual(Array(2).fill("stickerRemove"));
     expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
     expect(sync.getState().items.get(dentist.id)).toMatchObject({
       kind: ItemKind.NOTE,
@@ -3862,16 +3605,9 @@ describe("turning tasks", () => {
       startsOn: "2026-11-21",
     });
     const stickers = stickersOf(dentist.id);
-    expect(stickers.map(({ pageId, occurrence, kind }) => [pageId, occurrence, kind])).toEqual(
-      expect.arrayContaining(
-        calendarPageKinds.map((kind) => [
-          calendarPageId(kind, "2026-11-21"),
-          "2026-11-21",
-          StickerKind.EVENT,
-        ]),
-      ),
-    );
-    expect(stickers).toHaveLength(calendarPageKinds.length);
+    expect(stickers.map(({ pageId, occurrence, kind }) => [pageId, occurrence, kind])).toEqual([
+      ["day:2026-11-21", "2026-11-21", StickerKind.EVENT],
+    ]);
   });
 
   it("moves an Inbox task to a space with a calendar, and the items under it up, before turning it", () => {
@@ -3959,6 +3695,6 @@ describe("turning tasks", () => {
       kind: ItemKind.TASK,
       date: dentist.date,
     });
-    expect(stickersOf(dentist.id)).toHaveLength(4);
+    expect(stickersOf(dentist.id)).toHaveLength(2);
   });
 });

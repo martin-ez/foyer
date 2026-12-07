@@ -17,7 +17,7 @@ import {
   type Push,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { spaceIsArchived, touchesArchivedSpace } from "./archived";
-import { itemsOfRows, settleCalendarStickers } from "./calendar-stickers";
+import { dayPagesHolding, itemsOfRows, settleCalendarStickers } from "./calendar-stickers";
 import { tickTask, tickTasksTogether, untickTask } from "./completions";
 import { queueEventWrites, wakeWaitingWrites } from "./event-sync";
 import { setEventTime } from "./events";
@@ -52,8 +52,8 @@ import {
 export type PushOutcome = { results: ChangeResult[]; changed: RowKey[]; unchanged: RowKey[] };
 
 /** Applies a member's changes in order, each action's all or none, remembering each by its id so
- *  that sending it again has no effect. Queues the events they change for Google, then keeps the
- *  calendar stickers of the items they changed on their days. */
+ *  that sending it again has no effect. Queues the events they change for Google, then lays out
+ *  again the day pages that hold, or held, stickers of the items and stickers they named. */
 export function applyPush(
   storage: DurableObjectStorage,
   memberId: string,
@@ -61,6 +61,7 @@ export function applyPush(
   now: number,
 ): PushOutcome {
   const outcome: PushOutcome = { results: [], changed: [], unchanged: [] };
+  const dayPages = dayPagesHolding(storage.sql, ...namedIn(push.changes));
   for (const action of actionsOf(push.changes)) {
     const outcomes = applyAction(storage, memberId, action, now);
     for (const [index, change] of action.entries()) {
@@ -77,7 +78,7 @@ export function applyPush(
     const setter = { at: now, changeId: newId() };
     outcome.changed.push(
       ...storage.transactionSync(() =>
-        settleCalendarStickers(storage.sql, items, setter, memberId),
+        settleCalendarStickers(storage.sql, items, setter, memberId, dayPages),
       ),
     );
   } catch (error) {
@@ -501,4 +502,15 @@ function remember(
     now,
     JSON.stringify(rows),
   );
+}
+
+function namedIn(changes: readonly Change[]): [string[], string[]] {
+  const items = new Set<string>();
+  const stickers = new Set<string>();
+  for (const { change } of changes) {
+    const value: object = change.value ?? {};
+    if ("itemId" in value && typeof value.itemId === "string") items.add(value.itemId);
+    if ("stickerId" in value && typeof value.stickerId === "string") stickers.add(value.stickerId);
+  }
+  return [[...items], [...stickers]];
 }

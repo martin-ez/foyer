@@ -30,6 +30,10 @@ message Sticker {
   // page: a day the page shows. A repeating task's stickers stay on the days it was ticked, shown
   // as done for that occurrence. Empty on every other page.
   string occurrence = 9;
+  // How far down a day page an event's sticker on its timeline runs, in points, from its start to
+  // its end, so that members who can't see the event see how long it takes. The household sets it
+  // whenever it lays out a day page. 0 for every other sticker, which takes its kind's height.
+  double height = 10;
 }
 
 // What a sticker shows, which sets its size. An app that doesn't know a kind draws a plain outline
@@ -45,8 +49,8 @@ enum StickerKind {
 }
 
 // Places a sticker of its item's kind on a page, where the member sees both. A space's page takes
-// its top-level tasks and events, an item's first page the items under it, and a calendar page tasks
-// and events on a day it shows, which the household keeps on their item's day.
+// its top-level tasks and events, an item's first page the items under it, and a day's page the
+// tasks with a time and the events on its day. Week and month pages take none.
 message StickerPlace {
   // A new UUID version 7, made by the device.
   string sticker_id = 1;

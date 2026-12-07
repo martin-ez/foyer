@@ -1,51 +1,93 @@
 import { addDays, daysIn } from "./dates";
-import { firstDayOfWeek, isIsoDate, isIsoMonth, type PageSize } from "./page";
+import {
+  a4Portrait,
+  firstDayOfWeek,
+  isIsoDate,
+  isIsoMonth,
+  monthSquares,
+  type PageSize,
+  weekColumns,
+  weeksIn,
+} from "./page";
+import type { PagePoint } from "./sticker-spot";
 import { timeOfDay } from "./time";
 
-/** The size of a sticker on a calendar page, of any kind, in points: small enough that a few fit
- *  in a day of a month's page. */
+/** The size of a sticker on a calendar page, of any kind, in points: one line tall. An event's on
+ *  a day page's timeline runs down to its end, and is never shorter. */
 export const calendarStickerSize: PageSize = { width: 200, height: 32 };
-
-/** The space automatic placement leaves between a day's stickers, and around them in its box. */
-export const calendarStickerGap = 6;
 
 /** A rectangle on a page, in points from its top-left corner. */
 export type Box = { x: number; y: number; width: number; height: number };
 
+/** A line printed on a page, from one point to another, in the page's own points. */
+export type RuledLine = { from: { x: number; y: number }; to: { x: number; y: number } };
+
 /** What's printed on a page's paper, such as a calendar's grid, in the page's own points: shaded
- *  boxes, with lines over them. */
+ *  boxes, with lines over them, and margin lines printed in red, as on ruled paper. */
 export type Ruling = {
   shaded: readonly Box[];
-  lines: readonly { from: { x: number; y: number }; to: { x: number; y: number } }[];
+  lines: readonly RuledLine[];
+  margins: readonly RuledLine[];
 };
 
-const margin = 48;
-const weekdayRow = 40;
-const weekHeading = 80;
-const dayNumber = { width: 48, height: 40 };
+/** How a day page's left column is laid out, in its points: everything Foyer places on the day
+ *  stays in it, and the rest of the page is room to write. A week's page shows these columns. */
+export const dayColumn = {
+  /** Its width, which a faint red line marks. */
+  width: weekColumns.width,
+  /** How far right of the page's edge stickers start. */
+  left: 20,
+  /** How much further right an event goes for each step it takes over events it overlaps. */
+  step: 16,
+  /** The bottom of its head, which holds the date and the day's all-day events. */
+  head: 128,
+  /** The tops of the two slots in its head for all-day events. */
+  slots: [58, 92],
+  /** Where the date is printed, in its head. */
+  date: { x: 12, y: 10, width: 120, height: 44 },
+  /** How far from the page's edges its rules stop. */
+  inset: 12,
+  /** The height of 07:00 on its timeline, and of each hour after it. */
+  timelineTop: 144,
+  hour: 45.2,
+} as const;
 
-/** A day on a calendar page, in its points: where its name or number is printed, if anywhere, the
- *  space that belongs to it, and the part of that space its stickers are placed in. */
-export type DayOnPage = { date: string; label: Box | null; box: Box; stickers: Box };
+/** How a month's square is laid out, in its points: its date, two slots for all-day events, and
+ *  how many tasks and events the day has at its foot. */
+export const monthSquare = {
+  date: { x: 12, y: 8, width: 120, height: 32 },
+  slots: [
+    { x: 20, y: 40 },
+    { x: 20, y: 76 },
+  ],
+  counts: { x: 12, y: 116, width: 216, height: 24 },
+} as const;
+
+/** A day on a calendar page, in its points: where its date is printed, if anywhere, and the space
+ *  that belongs to it. */
+export type DayOnPage = { date: string; label: Box | null; box: Box };
+
+/** A day page's head, at its top: the date, and two slots for the day's all-day events. */
+export type DayHead = { box: Box; slots: readonly PagePoint[] };
 
 /** What a calendar page prints, in its own points, and where each of its days is. */
 export type CalendarLayout = {
-  /** Where a month page names each weekday, Monday first, by one of its dates. Empty for a week
-   *  page, which names each day in its label, and for a day page. */
-  weekdays: { date: string; box: Box }[];
   days: DayOnPage[];
-  /** Where height means time on a day page, below the strip for things with no time. Null on a
-   *  month or week page. */
+  /** A day page's head. Null on a month or week page. */
+  head: DayHead | null;
+  /** Where height means time on a day page, below its head. Null on a month or week page. */
   timeline: Timeline | null;
+  /** A week page's band below its days, to write in. Null on a month or day page. */
+  band: Box | null;
   ruling: Ruling;
 };
 
 /** A day page's timeline, where a sticker's top edge is at its item's time, in the page's points.
  *  Times it doesn't show sit at its top or bottom. */
 export type Timeline = {
-  /** The part of the page it takes, below the strip that holds things without a time. */
+  /** The part of the page it takes, below the head. */
   box: Box;
-  /** Where stickers on it start across the page, right of the hours printed on it. */
+  /** Where stickers on it start across the page. */
   left: number;
   /** The earliest and latest times it shows, in minutes after midnight. */
   from: number;
@@ -53,7 +95,7 @@ export type Timeline = {
   /** The heights of those times. */
   top: number;
   bottom: number;
-  /** Each whole hour it shows, such as "06:00", at its height, with the box its name is printed in. */
+  /** Each whole hour it shows, such as "07:00", at its height, with the box its name is printed in. */
   hours: { time: string; y: number; label: Box }[];
 };
 
@@ -77,9 +119,9 @@ export function timeAtHeight(timeline: Timeline, y: number): number {
   return Math.min(Math.max(snapped, from), to);
 }
 
-/** Whether a calendar sticker whose top-left corner is at `y` sits in a day page's strip, rather
- *  than on its timeline: whether its middle is above the timeline. */
-export function inStrip(timeline: Timeline, y: number): boolean {
+/** Whether a calendar sticker whose top edge is at `y` sits in a day page's head, rather than on
+ *  its timeline: whether its middle is above the timeline. */
+export function inHead(timeline: Timeline, y: number): boolean {
   return y + calendarStickerSize.height / 2 < timeline.box.y;
 }
 
@@ -110,144 +152,150 @@ export function calendarLayout(pageId: string, page: PageSize): CalendarLayout |
   }
 }
 
-/** A day's page: the whole page inside its margins belongs to the day, which the page's title
- *  names. At the top, a strip holds the stickers of things without a time, and below it a
- *  timeline runs from 6:00 to 23:00, with each hour printed beside a line across it. */
-export function dayLayout(date: string, page: PageSize): CalendarLayout {
-  const box = {
-    x: margin,
-    y: margin,
-    width: page.width - 2 * margin,
-    height: page.height - 2 * margin,
-  };
-  const row = calendarStickerSize.height + calendarStickerGap;
-  const strip = { ...box, height: stripRows * row + calendarStickerGap };
-  const below = strip.y + strip.height;
+/** A day page's timeline, at its size: from 07:00 to 22:00 below its head, with each hour's name
+ *  printed at the right of its left column. */
+export function dayTimeline(page: PageSize): Timeline {
+  const { width, head, left, timelineTop, hour } = dayColumn;
   const timeline: Timeline = {
-    box: { ...box, y: below, height: box.y + box.height - below },
-    left: box.x + hourColumn,
+    box: { x: 0, y: head, width, height: page.height - head },
+    left,
     from: timelineFrom,
     to: timelineTo,
-    top: below + hourLabel.height,
-    bottom: box.y + box.height - calendarStickerSize.height,
+    top: timelineTop,
+    bottom: timelineTop + ((timelineTo - timelineFrom) / 60) * hour,
     hours: [],
   };
-  for (let hour = timelineFrom; hour <= timelineTo; hour += 60) {
-    const y = heightOfTime(timeline, hour);
-    const label = { x: box.x, y: y - hourLabel.height / 2, ...hourLabel };
-    timeline.hours.push({ time: timeOfDay(hour), y, label });
+  for (let minutes = timelineFrom; minutes <= timelineTo; minutes += 60) {
+    const y = heightOfTime(timeline, minutes);
+    const label = { x: width - hourLabel.width - 4, y: y - hourLabel.height, ...hourLabel };
+    timeline.hours.push({ time: timeOfDay(minutes), y, label });
   }
-  const right = box.x + box.width;
+  return timeline;
+}
+
+/** A day's page: the whole page belongs to the day. Its left column, which a margin line marks,
+ *  holds what Foyer places: the date and up to two all-day events in its head, and below it a
+ *  timeline from 07:00 to 22:00, with a rule across the page for each hour. */
+export function dayLayout(date: string, page: PageSize): CalendarLayout {
+  const timeline = dayTimeline(page);
+  const { width, head, slots, left, inset } = dayColumn;
+  const across = (y: number) => ({ from: { x: inset, y }, to: { x: page.width - inset, y } });
   return {
-    weekdays: [],
-    days: [{ date, label: null, box, stickers: strip }],
+    days: [{ date, label: dayColumn.date, box: { x: 0, y: 0, ...page } }],
+    head: {
+      box: { x: 0, y: 0, width, height: head },
+      slots: slots.map((y) => ({ x: left, y })),
+    },
     timeline,
+    band: null,
     ruling: {
       shaded: [],
-      lines: [
-        { from: { x: box.x, y: below }, to: { x: right, y: below } },
-        ...timeline.hours.map(({ y }) => ({ from: { x: timeline.left, y }, to: { x: right, y } })),
-      ],
+      lines: [across(head), ...timeline.hours.map(({ y }) => across(y))],
+      margins: [{ from: { x: width, y: 0 }, to: { x: width, y: page.height } }],
     },
   };
 }
 
-const stripRows = 3;
-const hourColumn = 56;
-const hourLabel = { width: hourColumn - 8, height: 16 };
-const timelineFrom = 6 * 60;
-const timelineTo = 23 * 60;
+const timelineFrom = 7 * 60;
+const timelineTo = 22 * 60;
+const hourLabel = { width: 44, height: 14 };
 
-/** A month's page, from the month as "2026-11": a column for each weekday from Monday, and a row
- *  for each week the month touches, with the days of the months around it left blank and shaded.
- *  A day's stickers go below its number. */
-export function monthLayout(month: string, page: PageSize): CalendarLayout {
+/** A week's page, named by its Monday: the left column of each of its days' pages, side by side
+ *  and ruled as they are, with the gaps between them shaded, and a band below them to write in. */
+export function weekLayout(monday: string, page: PageSize): CalendarLayout {
+  const { width, gap } = weekColumns;
+  const height = a4Portrait.height;
+  const timeline = dayTimeline(a4Portrait);
+  const rules = [dayColumn.head, ...timeline.hours.map(({ y }) => y)];
+  const band = { x: 0, y: height, width: page.width, height: page.height - height };
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const x = index * (width + gap);
+    return {
+      date: addDays(monday, index),
+      label: { ...dayColumn.date, x: x + dayColumn.date.x },
+      box: { x, y: 0, width, height },
+    };
+  });
+  const bandRules = Array.from(
+    { length: Math.floor(band.height / bandRule) },
+    (_, row) => band.y + row * bandRule,
+  );
+  return {
+    days,
+    head: null,
+    timeline: null,
+    band,
+    ruling: {
+      shaded: days.slice(1).map(({ box }) => ({ x: box.x - gap, y: 0, width: gap, height })),
+      lines: [
+        ...days.flatMap(({ box }) =>
+          rules.map((y) => ({
+            from: { x: box.x + dayColumn.inset, y },
+            to: { x: box.x + width, y },
+          })),
+        ),
+        ...bandRules.map((y) => ({ from: { x: 0, y }, to: { x: page.width, y } })),
+      ],
+      margins: [],
+    },
+  };
+}
+
+const bandRule = 40;
+
+/** A month's page, from the month as "2026-11": a square for each day, in a column for each
+ *  weekday from Monday and a row for each week the month touches, with the gaps between them and
+ *  the days of the months around it shaded. */
+export function monthLayout(month: string, _page: PageSize): CalendarLayout {
   const first = `${month}-01`;
-  const monday = firstDayOfWeek(first);
   const offset = weekdayIndex(first);
   const count = daysIn(month);
-  const rows = Math.ceil((offset + count) / 7);
-  const top = margin + weekdayRow;
-  const width = (page.width - 2 * margin) / 7;
-  const height = (page.height - top - margin) / rows;
-  const cell = (index: number): Box => ({
-    x: margin + (index % 7) * width,
-    y: top + Math.floor(index / 7) * height,
+  const rows = weeksIn(month);
+  const { width, height, gap } = monthSquares;
+  const square = (index: number): Box => ({
+    x: (index % 7) * (width + gap),
+    y: Math.floor(index / 7) * (height + gap),
     width,
     height,
   });
-  const cells = Array.from({ length: rows * 7 }, (_, index) => index);
-
+  const squares = Array.from({ length: rows * 7 }, (_, index) => index);
+  const down = rows * height + (rows - 1) * gap;
   return {
-    timeline: null,
-    weekdays: Array.from({ length: 7 }, (_, column) => ({
-      date: addDays(monday, column),
-      box: { x: margin + column * width, y: margin, width, height: weekdayRow },
-    })),
     days: Array.from({ length: count }, (_, day) => {
-      const box = cell(offset + day);
-      const stickers = {
-        ...box,
-        y: box.y + dayNumber.height,
-        height: box.height - dayNumber.height,
-      };
+      const box = square(offset + day);
       return {
         date: addDays(first, day),
-        label: { x: box.x, y: box.y, ...dayNumber },
+        label: {
+          ...monthSquare.date,
+          x: box.x + monthSquare.date.x,
+          y: box.y + monthSquare.date.y,
+        },
         box,
-        stickers,
       };
     }),
-    ruling: {
-      shaded: cells.filter((index) => index < offset || index >= offset + count).map(cell),
-      lines: grid({ x: margin, y: top, width: 7 * width, height: rows * height }, 7, rows),
-    },
-  };
-}
-
-/** A week's page, named by its Monday: a column for each day, with the day's name and number
- *  above it, and its stickers below them. */
-export function weekLayout(monday: string, page: PageSize): CalendarLayout {
-  const width = (page.width - 2 * margin) / 7;
-  const below = margin + weekHeading;
-  const height = page.height - margin - below;
-  const columns = { x: margin, y: margin, width: 7 * width, height: page.height - 2 * margin };
-
-  return {
-    weekdays: [],
+    head: null,
     timeline: null,
-    days: Array.from({ length: 7 }, (_, column) => {
-      const x = margin + column * width;
-      const box = { x, y: below, width, height };
-      return {
-        date: addDays(monday, column),
-        label: { x, y: margin, width, height: weekHeading },
-        box,
-        stickers: box,
-      };
-    }),
+    band: null,
     ruling: {
-      shaded: [],
-      lines: [
-        ...grid(columns, 7, 1),
-        { from: { x: margin, y: below }, to: { x: margin + 7 * width, y: below } },
+      shaded: [
+        ...squares.filter((index) => index < offset || index >= offset + count).map(square),
+        ...Array.from({ length: 6 }, (_, column) => ({
+          x: column * (width + gap) + width,
+          y: 0,
+          width: gap,
+          height: down,
+        })),
+        ...Array.from({ length: (rows - 1) * 7 }, (_, index) => ({
+          x: (index % 7) * (width + gap),
+          y: Math.floor(index / 7) * (height + gap) + height,
+          width,
+          height: gap,
+        })),
       ],
+      lines: [],
+      margins: [],
     },
   };
-}
-
-function grid(area: Box, columns: number, rows: number): Ruling["lines"] {
-  const { x, y, width, height } = area;
-  return [
-    ...Array.from({ length: rows + 1 }, (_, row) => {
-      const at = y + (row * height) / rows;
-      return { from: { x, y: at }, to: { x: x + width, y: at } };
-    }),
-    ...Array.from({ length: columns + 1 }, (_, column) => {
-      const at = x + (column * width) / columns;
-      return { from: { x: at, y }, to: { x: at, y: y + height } };
-    }),
-  ];
 }
 
 function weekdayIndex(date: string): number {

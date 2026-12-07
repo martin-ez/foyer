@@ -1,4 +1,4 @@
-import { calendarPageOf, isId, itemPageId, showsDay } from "@foyer/shared";
+import { calendarPageOf, isId, itemPageId, showsDay, takesCalendarStickers } from "@foyer/shared";
 import {
   StickerKind,
   type StickerMove,
@@ -26,9 +26,9 @@ type PageRow = {
   height: number;
 };
 
-/** Places a sticker for an item on a page, where the member sees both. A space's page takes its
- *  top-level tasks and events, and a calendar page tasks and events, on a day the page shows. An
- *  item's page, a free page, takes any item as a reference. Its corner must be on the page. */
+/** Places a sticker for an item on a page, where the member sees both and its corner is on it. A
+ *  space's page takes its top-level tasks and events, a day's page those on its day, a week's or a
+ *  month's page none, and an item's page, a free page, any item as a reference. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,
@@ -51,6 +51,11 @@ export function placeSticker(
   const onCalendar = calendarPageOf(page.id) !== null;
   const dayProblem = occurrenceProblem(page.id, sticker.occurrence);
   if (dayProblem) return { refused: dayProblem };
+  if (onCalendar && !takesCalendarStickers(page.id)) {
+    return {
+      refused: "A week's or a month's page takes no stickers: they go on their day's page.",
+    };
+  }
   if (onCalendar && sticker.occurrence === "") return { refused: calendarNeedsDay };
   const item = findItem(sql, sticker.itemId);
   if (!item || !canSee(sql, memberId, item.spaceId)) return { refused: "There's no such item." };

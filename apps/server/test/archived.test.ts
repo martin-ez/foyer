@@ -92,7 +92,7 @@ async function spaceWithThingsInIt(device: Device) {
   });
   const group = textGroupCreate({ pageId: bodyId });
   const block = textBlockCreate({ groupId: idOf(group) });
-  await device.push(task, body, spacePage, group, block);
+  await device.push(task, itemSetTime(taskId, "09:00"), body, spacePage, group, block);
   const otherSpaceId = await newSharedSpace(device, "Garden");
   const otherTask = itemCreate({ spaceId: otherSpaceId, title: "Weed the beds" });
   await device.push(otherTask);

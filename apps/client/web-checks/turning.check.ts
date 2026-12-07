@@ -46,6 +46,7 @@ test(
     const title = await addTask(page, `Gift ideas ${Date.now()}`);
     await stickerOf(page, title).click();
     await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
+    await page.getByLabel("Time", { exact: true }).fill("09:00");
     await page.getByRole("button", { name: "Save" }).click();
     await saved(page);
 
@@ -57,7 +58,9 @@ test(
     await expect(page.getByRole("button", { name: "Turn it into a note" })).toBeHidden();
 
     await page.getByRole("button", { name: "Turn into a note" }).click();
-    await expect(whatChanges(page)).toContainText("Its date is cleared, since notes have no date.");
+    await expect(whatChanges(page)).toContainText(
+      "Its date and time are cleared, since notes have no date.",
+    );
     await expect(whatChanges(page)).toContainText("It comes off the calendar.");
     await expect(whatChanges(page)).toContainText("It comes off the Inbox's page.");
     await page.getByRole("button", { name: "Turn it into a note" }).scrollIntoViewIfNeeded();

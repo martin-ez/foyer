@@ -1,4 +1,11 @@
-import { a2Landscape, a4Portrait, dayLayout, monthLayout, weekLayout } from "@foyer/shared";
+import {
+  a4Portrait,
+  dayLayout,
+  monthLayout,
+  monthPageSize,
+  weekLayout,
+  weekPageSize,
+} from "@foyer/shared";
 import { describe, it } from "vitest";
 import { DeskDrawing } from "../src/page/desk-drawing";
 import { PageDrawing } from "../src/page/page-drawing";
@@ -18,18 +25,22 @@ describe("PageDrawing", () => {
     await expectToMatchGoldenImage("day-page-timeline", drawing, size);
   });
 
-  const a2 = { width: Math.ceil(a2Landscape.width), height: Math.ceil(a2Landscape.height) };
-
-  it("draws a blank month page's grid, with the days of other months shaded", async () => {
-    const { ruling } = monthLayout("2026-11", a2Landscape);
-    const drawing = <PageDrawing size={a2Landscape} ruling={ruling} />;
-    await expectToMatchGoldenImage("blank-month-page", drawing, a2);
+  const whole = (page: { width: number; height: number }) => ({
+    width: Math.ceil(page.width),
+    height: Math.ceil(page.height),
   });
 
-  it("draws a blank week page's columns", async () => {
-    const { ruling } = weekLayout("2026-11-16", a2Landscape);
-    const drawing = <PageDrawing size={a2Landscape} ruling={ruling} />;
-    await expectToMatchGoldenImage("blank-week-page", drawing, a2);
+  it("draws a blank month page's squares, with the days of other months shaded", async () => {
+    const size = monthPageSize("2026-11");
+    const { ruling } = monthLayout("2026-11", size);
+    const drawing = <PageDrawing size={size} ruling={ruling} />;
+    await expectToMatchGoldenImage("blank-month-page", drawing, whole(size));
+  });
+
+  it("draws a blank week page's columns, ruled as its days' pages, and its band", async () => {
+    const { ruling } = weekLayout("2026-11-16", weekPageSize);
+    const drawing = <PageDrawing size={weekPageSize} ruling={ruling} />;
+    await expectToMatchGoldenImage("blank-week-page", drawing, whole(weekPageSize));
   });
 });
 

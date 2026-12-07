@@ -54,10 +54,10 @@ On the household's Worker, with A's Google account.
   - **Passes when** Foyer shows it on its day, with its new title, within a minute of each.
 - **Repeating events:** in Google Calendar, add a weekly event to the space's calendar.
   - **Passes when** Foyer shows each week's occurrence on its own day, within a minute.
-- **Moving a sticker to another day:** on the week page, drag an event's sticker to another day, and choose Change the date when Foyer asks.
-  - **Passes when** Google Calendar shows the event on the new day, at the same times, within a minute.
 - **Moving a sticker to another time:** on the day page, drag an event's sticker up or down.
-  - **Passes when** Google Calendar shows it at the new time, within a minute.
+  - **Passes when** Google Calendar shows it at the new time, for as long as before, within a minute.
+- **Making an event all day:** on the day page, drag an event's sticker into the head, above the hours.
+  - **Passes when** Google Calendar shows it as all day, within a minute, and Foyer shows it in the day's square on the month page.
 - **A week later:** at least 7 days after A connected, rename the space in Foyer.
   - **Passes when** Google Calendar shows the calendar renamed within a minute, and Foyer doesn't show the space as paused.
 

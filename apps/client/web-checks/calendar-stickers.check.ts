@@ -66,7 +66,7 @@ async function deleteTask(page: Page, title: string) {
   await expect(stickerOf(page, title)).toBeHidden();
 }
 
-test("adds a task to a day where it was tapped, which shows on its month, week and day pages on another device", async ({
+test("adds a task to a day where it was tapped, at the time tapped, which shows on its week and day pages and in its month's count on another device", async ({
   page,
 }, testInfo) => {
   const weeks = weeksAhead(testInfo);
@@ -75,7 +75,7 @@ test("adds a task to a day where it was tapped, which shows on its month, week a
   const wednesday = await describeWeekday(page, weeks, 2);
 
   await tapInDay(page, wednesday, 4);
-  await expect(page.getByText(`Add to ${wednesday}`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Add to ${wednesday} at `))).toBeVisible();
   await saveScreenshot(page, testInfo, "add-to-day");
   await page.getByRole("button", { name: "Close" }).click();
   const title = await addTaskToDay(page, wednesday, 4, space);
@@ -91,84 +91,31 @@ test("adds a task to a day where it was tapped, which shows on its month, week a
   await expect(dayPage(other, wednesday)).toBeVisible();
   await expect(stickerOf(other, title)).toBeVisible();
   await show(other, "Month");
-  await expect(stickerOf(other, title)).toBeVisible();
+  await expect(dayLabel(other, wednesday)).toHaveAccessibleName(/, \d+ tasks?\b/);
   await saveScreenshot(other, testInfo, "added-to-day-month");
 
   await deleteTask(page, title);
+  await show(other, "Week");
   await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
 });
 
-test("asks before moving a sticker to another day, puts it back on no, and moves the task on yes", async ({
+test("keeps a sticker on a week page where it is when dragged, since it moves on its day's page", async ({
   page,
 }, testInfo) => {
   const weeks = weeksAhead(testInfo);
   const space = await openCalendarWithSpaceOfItsOwn(page);
   await openWeek(page, weeks);
   const wednesday = await describeWeekday(page, weeks, 2);
-  const thursday = await describeWeekday(page, weeks, 3);
   const title = await addTaskToDay(page, wednesday, 6, space);
   const sticker = stickerOf(page, title);
+  const before = await boxOf(sticker);
   const column = (await boxOf(dayLabel(page, wednesday))).width;
 
-  await drag(page, sticker, { x: column, y: 0 });
-  await expect(page.getByText(`Did you mean to change the date to ${thursday}?`)).toBeVisible();
-  await saveScreenshot(page, testInfo, "change-the-date");
-  await page.getByRole("button", { name: "Put it back" }).click();
-  expect(await isInColumn(page, sticker, wednesday)).toBe(true);
-
-  const other = await page.context().newPage();
-  await openCalendar(other);
-  await openWeek(other, weeks);
-  await expect(stickerOf(other, title)).toBeVisible();
-
-  await drag(page, sticker, { x: column, y: 0 });
-  await page.getByRole("button", { name: "Change the date" }).click();
-  await saved(page);
-  expect(await isInColumn(page, sticker, thursday)).toBe(true);
-  await expectOnAnotherDevice
-    .poll(() => isInColumn(other, stickerOf(other, title), thursday))
-    .toBe(true);
-  await saveScreenshot(other, testInfo, "moved-to-another-day");
-  await dayLabel(other, thursday).click();
-  await expect(dayPage(other, thursday)).toBeVisible();
-  await expect(stickerOf(other, title)).toBeVisible();
-
-  await deleteTask(page, title);
-});
-
-test("moves a sticker within its day without asking", async ({ page }, testInfo) => {
-  const weeks = weeksAhead(testInfo);
-  const space = await openCalendarWithSpaceOfItsOwn(page);
-  await openWeek(page, weeks);
-  const wednesday = await describeWeekday(page, weeks, 2);
-  const title = await addTaskToDay(page, wednesday, 8, space);
-  const sticker = stickerOf(page, title);
-  const before = await boxOf(sticker);
-
-  await drag(page, sticker, { x: 0, y: before.height * 3 });
+  await drag(page, sticker, { x: column, y: before.height * 3 });
 
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect.poll(async () => (await boxOf(sticker)).y).toBeGreaterThan(before.y + before.height);
+  expect(await boxOf(sticker)).toMatchObject({ x: before.x, y: before.y });
   expect(await isInColumn(page, sticker, wednesday)).toBe(true);
-
-  await deleteTask(page, title);
-});
-
-test("puts a sticker dropped outside any day back without asking", async ({ page }, testInfo) => {
-  const weeks = weeksAhead(testInfo);
-  const space = await openCalendarWithSpaceOfItsOwn(page);
-  await openWeek(page, weeks);
-  const wednesday = await describeWeekday(page, weeks, 2);
-  const title = await addTaskToDay(page, wednesday, 12, space);
-  const sticker = stickerOf(page, title);
-  const before = await boxOf(sticker);
-  const label = await boxOf(dayLabel(page, wednesday));
-
-  const middle = before.y + before.height / 2;
-  await drag(page, sticker, { x: 0, y: label.y + label.height / 2 - middle });
-
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await expect.poll(async () => (await boxOf(sticker)).y).toBeCloseTo(before.y, 0);
 
   await deleteTask(page, title);
 });
@@ -189,7 +136,6 @@ test("ticks a task on the calendar, which shows as done on its other pages and d
   const other = await page.context().newPage();
   await openCalendar(other);
   await openDayInWeek(other, weeks, 2);
-  await show(other, "Month");
   await expectOnAnotherDevice(done(other)).toBeChecked();
   await done(other).click();
   await expectOnAnotherDevice(done(page)).not.toBeChecked();
