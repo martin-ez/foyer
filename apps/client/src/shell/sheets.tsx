@@ -46,6 +46,7 @@ type Shown = {
   asking: boolean;
   close: () => void;
   content: ReactNode;
+  inView: boolean;
   away: boolean;
   leaving: boolean;
 };
@@ -102,7 +103,7 @@ class SheetsStore {
 }
 
 const SheetsContext = createContext<SheetsStore | null>(null);
-const AwayContext = createContext(false);
+const AwayContext = createContext<boolean | null>(null);
 
 /** Lets the views inside it open sheets with `Sheet`, which `SheetLayer` draws over them. */
 export function SheetsProvider({ children }: { children: ReactNode }) {
@@ -110,8 +111,8 @@ export function SheetsProvider({ children }: { children: ReactNode }) {
   return <SheetsContext value={store}>{children}</SheetsContext>;
 }
 
-/** Sends the sheets opened inside it down while `away`, such as a view's while all the cards show,
- *  and brings them back once it's not. */
+/** Holds a view: the sheets opened inside it lie over its list, and go down while `away`, such as
+ *  while all the cards show, coming back once it's not. */
 export function SheetsAway({ away, children }: { away: boolean; children: ReactNode }) {
   return <AwayContext value={away}>{children}</AwayContext>;
 }
@@ -156,7 +157,8 @@ export function Sheet({
         asking,
         close: () => latestClose.current(),
         content: children,
-        away,
+        inView: away !== null,
+        away: away === true,
       });
   });
   useLayoutEffect(() => {
@@ -219,7 +221,7 @@ export function SheetLayer() {
   const layerRef = useRef<HostInstance>(null);
   const [layer, setLayer] = useState<Size>({ width: 0, height: 0 });
   const [listBox, setListBox] = useState<Box | null>(null);
-  const showing = sheets.length;
+  const overList = sheets.filter((shown) => shown.inView && !shown.away && !shown.leaving).length;
 
   const measureList = useCallback(() => {
     const over = layerRef.current;
@@ -235,8 +237,8 @@ export function SheetLayer() {
     );
   }, [layout.wide, list]);
   useEffect(() => {
-    if (showing) measureList();
-  }, [showing, measureList]);
+    if (overList) measureList();
+  }, [overList, measureList]);
 
   return (
     <View
@@ -244,7 +246,7 @@ export function SheetLayer() {
       style={styles.layer}
       onLayout={({ nativeEvent }) => {
         setLayer({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
-        if (showing) measureList();
+        if (overList) measureList();
       }}
     >
       {sheets.map((shown) => (
@@ -257,7 +259,7 @@ export function SheetLayer() {
             width: shown.width,
             keyboard,
             insets,
-            list: listBox,
+            list: shown.inView ? listBox : null,
           })}
           dimmed={!layout.wide || shown.asking}
           pullable={!layout.wide}
