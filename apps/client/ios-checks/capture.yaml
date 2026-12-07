@@ -1,0 +1,17 @@
+appId: io.github.martin-ez.foyer
+name: Captures a task with one tap on Add while the keyboard is up, and closes the capture
+---
+- runFlow: steps/open-and-sign-in.yaml
+- evalScript: ${output.task = 'Buy light bulbs ' + Date.now()}
+- tapOn: Capture a task
+- inputText: ${output.task}
+- tapOn: Add
+- assertVisible: Added “${output.task}” to Inbox
+- takeScreenshot: capture-ipad
+- tapOn: Close
+- assertNotVisible: Added “${output.task}” to Inbox
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Inbox
+- assertVisible: ${output.task}

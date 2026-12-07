@@ -4,7 +4,7 @@ import { closeAllCards, openCard, showAllCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout } from "./tasks";
+import { boxOf, bundleBuildTimeout } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -15,8 +15,25 @@ async function open(page: Page, email?: string) {
   await upToDate(page);
 }
 
+function captureSheet(page: Page) {
+  return page.getByRole("dialog", { name: "Capture" });
+}
+
+function captureField(page: Page) {
+  return captureSheet(page).getByRole("textbox", { name: "Title" });
+}
+
+function addButton(page: Page) {
+  return captureSheet(page).getByRole("button", { name: "Add", exact: true });
+}
+
+async function closeCapture(page: Page) {
+  await captureSheet(page).getByRole("button", { name: "Close" }).click();
+  await expect(captureSheet(page)).toBeHidden();
+}
+
 async function capture(page: Page, title: string) {
-  const field = page.getByRole("textbox", { name: "Capture" });
+  const field = captureField(page);
   await field.fill(title);
   await field.press("Enter");
   await expect(page.getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
@@ -64,7 +81,7 @@ test("captures a task into the Inbox from each card's view", async ({ page }, te
     await capture(page, title);
     titles.push(title);
     if (destination === "Calendar") await saveScreenshot(page, testInfo, "capture");
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeCapture(page);
     await expect(
       page.getByRole("button", { name: "Capture a task", expanded: false }),
     ).toBeVisible();
@@ -91,7 +108,8 @@ test("captures several tasks in a row without leaving the field", { tag: oneView
   await page.keyboard.type(second);
   await page.keyboard.press("Enter");
 
-  await expect(page.getByRole("textbox", { name: "Capture" })).toHaveValue("");
+  await expect(captureField(page)).toHaveValue("");
+  await closeCapture(page);
   const list = await openInboxList(page);
   for (const title of [first, second]) {
     await expect(list.getByRole("button", { name: title })).toBeVisible();
@@ -107,9 +125,9 @@ test("says which task it added until the next is typed, even when it's the same"
   await capture(page, title);
   const status = page.getByRole("status");
 
-  await page.getByRole("textbox", { name: "Capture" }).pressSequentially(title.slice(0, 3));
+  await captureField(page).pressSequentially(title.slice(0, 3));
   await expect(status).toHaveText("");
-  await page.getByRole("textbox", { name: "Capture" }).fill(title);
+  await captureField(page).fill(title);
   await page.keyboard.press("Enter");
 
   await expect(status).toHaveText(`Added “${title}” to Inbox`);
@@ -119,9 +137,9 @@ test("won't capture a blank title", { tag: oneViewport }, async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Capture a task" }).click();
 
-  await page.getByRole("textbox", { name: "Capture" }).fill("   ");
+  await captureField(page).fill("   ");
 
-  await expect(page.getByRole("button", { name: "Add to Inbox" })).toBeDisabled();
+  await expect(addButton(page)).toBeDisabled();
 });
 
 test(
@@ -178,17 +196,43 @@ test(
   },
 );
 
-test("adds a task with the Add to Inbox button", async ({ page }) => {
+test("adds a task with the Add button", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Capture a task" }).click();
   const title = `Call the plumber ${Date.now()}`;
 
-  await page.getByRole("textbox", { name: "Capture" }).fill(title);
-  await page.getByRole("button", { name: "Add to Inbox" }).click();
+  await captureField(page).fill(title);
+  await addButton(page).click();
 
   await expect(page.getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
+  await closeCapture(page);
   const list = await openInboxList(page);
   await expect(list.getByRole("button", { name: title })).toBeVisible();
+});
+
+test("closes the capture when it's pulled down or the view beside it is tapped, on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone's sheets are pulled down.");
+  await open(page);
+  const captureButton = page.getByRole("button", { name: "Capture a task" });
+
+  await captureButton.click();
+  await expect(captureField(page)).toBeFocused();
+  const sheet = await boxOf(captureSheet(page));
+  const grab = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  for (let step = 1; step <= 6; step++) await page.mouse.move(grab.x, grab.y + step * 10);
+  await page.mouse.up();
+  await expect(captureSheet(page)).toBeHidden();
+
+  await captureButton.click();
+  await expect(captureField(page)).toBeFocused();
+  const width = page.viewportSize()?.width ?? 0;
+  await page.mouse.click(width / 2, 100);
+  await expect(captureSheet(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Capture a task", expanded: false })).toBeVisible();
 });
 
 test("sends a capture made offline once the device connects again", { tag: oneViewport }, async ({
@@ -229,10 +273,10 @@ test("can't capture until the household's spaces arrive", { tag: oneViewport }, 
   await page.getByRole("button", { name: "Capture a task" }).click({
     timeout: bundleBuildTimeout,
   });
-  await page.getByRole("textbox", { name: "Capture" }).fill("Call the plumber");
+  await captureField(page).fill("Call the plumber");
 
   await expect(page.getByText("Waiting for the household's spaces…")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add to Inbox" })).toBeDisabled();
+  await expect(addButton(page)).toBeDisabled();
   await context.close();
 });
 

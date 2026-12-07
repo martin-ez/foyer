@@ -31,6 +31,7 @@ import {
   type SharpLayer,
 } from "./sharp-layers";
 import {
+  type Desk,
   deskMargin,
   openingCamera,
   openingScale,
@@ -42,9 +43,9 @@ import {
 } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
-/** A page lying on the desk, fitted whole or by its width as its layout asks, in a view that iOS
- *  zooms and moves as one sheet, so everything on the page moves with it in every frame of a pinch,
- *  drawn again sharp once it rests. A touch that moves or zooms the page isn't a tap. */
+/** A page lying on the desk, fitted as its layout asks, in a view that iOS zooms and moves as one
+ *  sheet, so everything on the page moves with it in every frame of a pinch, drawn again sharp once
+ *  it rests. A touch that moves or zooms the page isn't a tap. */
 export function PageSheet({
   size,
   ruling,
@@ -84,10 +85,12 @@ export function PageSheet({
    *  `useSheetScale` as the page last came to rest. They take no touches. */
   around?: ReactNode;
 }) {
-  const [view, setView] = useState<Size | null>(null);
+  const { fit: fitBy, aside, onFitted } = usePageFitting();
+  const [laidOut, setLaidOut] = useState<Size | null>(null);
+  const view = useMemo<Desk | null>(() => laidOut && { ...laidOut, aside }, [laidOut, aside]);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    setView({ width, height });
+    setLaidOut({ width, height });
   };
   const limits = view && zoomLimits(view, size);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -99,15 +102,17 @@ export function PageSheet({
       zoomWhenAsked(scroll.current, shownView.current, params),
     );
   }, []);
-  const { fit: fitBy, onFitted } = usePageFitting();
   const fit = view ? openingScale(view, size, fitBy) : 0;
   useEffect(() => {
     const shown = shownView.current;
     if (!(fit > 0) || !shown) return;
+    const top = shown.height / fit / 2 - deskMargin / fit;
     const middle =
       fitBy === "width"
-        ? { x: size.width / 2, y: shown.height / fit / 2 - deskMargin / fit }
-        : { x: size.width / 2, y: size.height / 2 };
+        ? { x: size.width / 2, y: top }
+        : fitBy === "height"
+          ? { x: (shown.width / 2 - Math.max(deskMargin, shown.aside ?? 0)) / fit, y: top }
+          : { x: size.width / 2, y: size.height / 2 };
     zoomTo(scroll.current, partShown(shown, fit, middle), false);
   }, [fit, fitBy, size.width, size.height]);
   const top = view ? openingCamera(view, size, fitBy).y : 0;
@@ -178,6 +183,7 @@ export function PageSheet({
           contentContainerStyle={sheet}
           minimumZoomScale={limits.smallest}
           maximumZoomScale={limits.largest}
+          contentInset={aside ? { left: aside } : undefined}
           centerContent
           bouncesZoom
           onScroll={followZoom}

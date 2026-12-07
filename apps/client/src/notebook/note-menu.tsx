@@ -10,7 +10,7 @@ import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
-import { DeleteTask, NoteNesting } from "../tasks/task-nesting";
+import { DeleteQuestion, NoteNesting } from "../tasks/task-nesting";
 import type { Notebook } from "./use-notebook";
 
 type Opened = "closed" | "open" | "renaming" | "moving" | "nesting" | "deleting-page" | "deleting";
@@ -37,98 +37,103 @@ export function NoteMenu({
   const label = `This note: ${withAddPage ? "add a page, " : ""}rename, move, put under another item or delete`;
 
   return (
-    <TitleMenu
-      label={label}
-      open={opened !== "closed"}
-      disabled={!shown}
-      onToggle={() => setOpened(opened === "closed" ? "open" : "closed")}
-    >
-      {!shown ? null : opened === "open" ? (
-        <MenuItems>
-          {withAddPage ? (
-            <MenuItem
-              title="Add a page"
-              onPress={() => {
-                close();
-                notebook.addPage();
-              }}
-            />
-          ) : null}
-          <MenuItem title="Rename" onPress={() => setOpened("renaming")} />
-          {otherSpaces(shown.note, state).length > 0 ? (
-            <MenuItem title="Move to another space" onPress={() => setOpened("moving")} />
-          ) : null}
-          <MenuItem title="Put under another item" onPress={() => setOpened("nesting")} />
-          {shown.page.number > 1 ? (
-            <MenuItem
-              title="Delete this page"
-              onPress={() => {
-                if (hasSomethingOn(shown.page.pageId, state)) setOpened("deleting-page");
-                else {
-                  close();
-                  notebook.deletePage();
-                }
-              }}
-            />
-          ) : null}
-          <MenuItem title="Delete note" onPress={() => setOpened("deleting")} />
-        </MenuItems>
-      ) : opened === "renaming" ? (
-        <MenuPanel>
-          <RenameNote note={shown.note} sync={sync} onDone={close} />
-        </MenuPanel>
-      ) : opened === "moving" ? (
-        <MenuPanel heading="Move to another space">
-          <View style={styles.row}>
-            {otherSpaces(shown.note, state).map((space) => (
-              <Button
-                key={space.id}
-                title={space.name}
-                accessibilityLabel={`Move to ${space.name}`}
+    <>
+      <TitleMenu
+        label={label}
+        open={opened !== "closed" && opened !== "deleting"}
+        disabled={!shown}
+        onToggle={() => setOpened(opened === "closed" ? "open" : "closed")}
+      >
+        {!shown ? null : opened === "open" ? (
+          <MenuItems>
+            {withAddPage ? (
+              <MenuItem
+                title="Add a page"
                 onPress={() => {
-                  sync.moveNote(shown.note.id, space.id);
                   close();
-                  notebook.leaveNote();
+                  notebook.addPage();
                 }}
               />
-            ))}
-          </View>
-        </MenuPanel>
-      ) : opened === "nesting" ? (
-        <MenuPanel heading="Put under another item">
-          <NoteNesting note={shown.note} state={state} sync={sync} onOpenItem={notebook.openItem} />
-        </MenuPanel>
-      ) : opened === "deleting-page" ? (
-        <MenuPanel>
-          <Text style={text.message}>Delete this page and what's on it?</Text>
-          <View style={styles.row}>
-            <Button
-              title="Delete it"
-              look="ink"
-              onPress={() => {
-                close();
-                notebook.deletePage();
-              }}
+            ) : null}
+            <MenuItem title="Rename" onPress={() => setOpened("renaming")} />
+            {otherSpaces(shown.note, state).length > 0 ? (
+              <MenuItem title="Move to another space" onPress={() => setOpened("moving")} />
+            ) : null}
+            <MenuItem title="Put under another item" onPress={() => setOpened("nesting")} />
+            {shown.page.number > 1 ? (
+              <MenuItem
+                title="Delete this page"
+                onPress={() => {
+                  if (hasSomethingOn(shown.page.pageId, state)) setOpened("deleting-page");
+                  else {
+                    close();
+                    notebook.deletePage();
+                  }
+                }}
+              />
+            ) : null}
+            <MenuItem title="Delete note" onPress={() => setOpened("deleting")} />
+          </MenuItems>
+        ) : opened === "renaming" ? (
+          <MenuPanel>
+            <RenameNote note={shown.note} sync={sync} onDone={close} />
+          </MenuPanel>
+        ) : opened === "moving" ? (
+          <MenuPanel heading="Move to another space">
+            <View style={styles.row}>
+              {otherSpaces(shown.note, state).map((space) => (
+                <Button
+                  key={space.id}
+                  title={space.name}
+                  accessibilityLabel={`Move to ${space.name}`}
+                  onPress={() => {
+                    sync.moveNote(shown.note.id, space.id);
+                    close();
+                    notebook.leaveNote();
+                  }}
+                />
+              ))}
+            </View>
+          </MenuPanel>
+        ) : opened === "nesting" ? (
+          <MenuPanel heading="Put under another item">
+            <NoteNesting
+              note={shown.note}
+              state={state}
+              sync={sync}
+              onOpenItem={notebook.openItem}
             />
-            <Button title="Keep it" onPress={close} />
-          </View>
-        </MenuPanel>
-      ) : opened === "deleting" ? (
-        <MenuPanel>
-          <DeleteTask
-            task={shown.note}
-            state={state}
-            sync={sync}
-            asked
-            onDeleted={() => {
-              close();
-              notebook.leaveNote();
-            }}
-            onKept={close}
-          />
-        </MenuPanel>
+          </MenuPanel>
+        ) : opened === "deleting-page" ? (
+          <MenuPanel>
+            <Text style={text.message}>Delete this page and what's on it?</Text>
+            <View style={styles.row}>
+              <Button
+                title="Delete it"
+                look="ink"
+                onPress={() => {
+                  close();
+                  notebook.deletePage();
+                }}
+              />
+              <Button title="Keep it" onPress={close} />
+            </View>
+          </MenuPanel>
+        ) : null}
+      </TitleMenu>
+      {shown && opened === "deleting" ? (
+        <DeleteQuestion
+          task={shown.note}
+          state={state}
+          sync={sync}
+          onDeleted={() => {
+            close();
+            notebook.leaveNote();
+          }}
+          onKept={close}
+        />
       ) : null}
-    </TitleMenu>
+    </>
   );
 }
 

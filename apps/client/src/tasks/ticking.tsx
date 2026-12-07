@@ -1,9 +1,6 @@
 import { createContext, type ReactNode, use, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { Button } from "../design/buttons";
-import { sheet, text } from "../design/styles";
-import { colours, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
+import { Question } from "../shell/question";
 import { doneTasks, openTasksUnder } from "./task-lists";
 
 type Tick = (itemId: string, done: boolean, occurrence?: string) => void;
@@ -11,7 +8,8 @@ type Tick = (itemId: string, done: boolean, occurrence?: string) => void;
 const TickContext = createContext<Tick | null>(null);
 
 /** Lets the views inside it tick and untick tasks with `useTick`. Ticking a task with open tasks
- *  under it first asks whether to tick them too, or only the task itself. */
+ *  under it first asks, on a sheet, whether to tick them too, or only the task itself. Needs a
+ *  `SheetsProvider` around it. */
 export function TickingProvider({ children }: { children: ReactNode }) {
   const { sync } = useHousehold();
   const [asking, setAsking] = useState<{ itemId: string; under: string[] } | null>(null);
@@ -34,28 +32,23 @@ export function TickingProvider({ children }: { children: ReactNode }) {
 
   return (
     <TickContext value={tick}>
-      <View style={styles.fill}>
-        {children}
-        {asking ? (
-          <View style={styles.cover}>
-            <View style={styles.dialog} role="dialog" aria-label="Tick the tasks under it?">
-              <Text style={styles.question}>
-                “{title}” has {count === 1 ? "an open task" : `${count} open tasks`} under it. Tick{" "}
-                {count === 1 ? "it" : "them"} too?
-              </Text>
-              <View style={styles.row}>
-                <Button
-                  title={count === 1 ? "Tick it too" : "Tick them too"}
-                  look="ink"
-                  onPress={() => answer([asking.itemId, ...asking.under])}
-                />
-                <Button title="Only this task" onPress={() => answer([asking.itemId])} />
-                <Button title="Cancel" onPress={() => answer([])} />
-              </View>
-            </View>
-          </View>
-        ) : null}
-      </View>
+      {children}
+      {asking ? (
+        <Question
+          question={`Tick “${title}”?`}
+          detail={
+            count === 1
+              ? "It has an open task under it. Tick it too, or only this task?"
+              : `It has ${count} open tasks under it. Tick them too, or only this task?`
+          }
+          keep={{ title: "Cancel", onPress: () => answer([]) }}
+          others={[{ title: "Only this task", onPress: () => answer([asking.itemId]) }]}
+          go={{
+            title: count === 1 ? "Tick it too" : "Tick them too",
+            onPress: () => answer([asking.itemId, ...asking.under]),
+          }}
+        />
+      ) : null}
     </TickContext>
   );
 }
@@ -67,26 +60,3 @@ export function useTick(): Tick {
   if (!tick) throw new Error("useTick needs a TickingProvider around it.");
   return tick;
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  cover: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.dimmed,
-  },
-  dialog: {
-    ...sheet,
-    maxWidth: sizes.panel,
-    margin: spacing.large,
-    padding: spacing.large,
-    gap: spacing.medium,
-  },
-  question: text.message,
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
-});

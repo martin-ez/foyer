@@ -159,6 +159,8 @@ test(
     await expect(
       page.getByText("1 change isn't saved yet. Signing out now loses it.", { exact: true }),
     ).toBeVisible();
+    for (const answer of ["Stay signed in", "Sign out anyway"])
+      await expect(page.getByRole("button", { name: answer })).toBeInViewport({ ratio: 1 });
     await saveScreenshot(page, testInfo, "sign-out-with-unsent-changes");
     await page.getByRole("button", { name: "Stay signed in" }).click();
     await expect(page.getByText(/^Signed in as /)).toBeVisible();

@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { memberOfItsOwn } from "./google-calendar";
-import { openCard } from "./moving";
+import { closeAllCards, openCard, showAllCards } from "./moving";
 import { newNote, notePage, openNotebookOf, openSpaceOfItsOwnAsNotebookMember } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { housemate, notebookMembers, signIn } from "./sign-in";
@@ -27,16 +27,22 @@ function noteStickerOf(page: Page, title: string) {
   return page.getByRole("button", { name: `Note: ${title}` });
 }
 
+function stickingSheet(page: Page) {
+  return page.getByRole("dialog", { name: "Stick on this page" });
+}
+
 function stuckHere(page: Page) {
-  return page.getByRole("list", { name: "Stuck on this page" });
+  return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
 }
 
 async function stickHere(page: Page, kind: "task" | "note", title: string, elsewhere = "") {
   await page.getByRole("button", { name: "Stick something here" }).click();
-  await page.getByLabel("Find something to stick here").fill(title);
-  await page.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
+  const sheet = stickingSheet(page);
+  await sheet.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
+  await sheet.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
   await expect(stuckHere(page).getByRole("button", { name: `Take off “${title}”` })).toBeVisible();
-  await page.getByRole("button", { name: "Done sticking" }).click();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
 }
 
 test("sticks a task on a fresh page, which makes its note, and a note on it and on a task's body page, which another device sees, opens them, and takes one off without changing it", async ({
@@ -85,14 +91,22 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await expect(notePage(page, ideas, 1)).toBeVisible();
   await expect(stickerOf(page, task)).toBeVisible();
   await page.getByRole("button", { name: "Stick something here" }).click();
-  await page.getByLabel("Find something to stick here").fill("o");
+  await stickingSheet(page)
+    .getByRole("textbox", { name: "Find something to stick here" })
+    .fill("o");
   await saveScreenshot(page, testInfo, "references-panel");
+  if (testInfo.project.name === "ipad") {
+    await showAllCards(page);
+    await expect(stickingSheet(page)).toBeHidden();
+    await closeAllCards(page);
+    await expect(stickingSheet(page)).toBeVisible();
+  }
   await stuckHere(page)
     .getByRole("button", { name: `Take off “${recipes}”` })
     .click();
   await expect(noteStickerOf(page, recipes)).toBeHidden();
   await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeVisible();
-  await page.getByRole("button", { name: "Done sticking" }).click();
+  await stickingSheet(page).getByRole("button", { name: "Close" }).click();
   await saved(page);
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, recipes, 1)).toBeVisible();
@@ -130,7 +144,10 @@ test(
     await expect(theirs.getByText("Nothing is stuck on this page.")).toBeVisible();
     await theirs.getByLabel("Find something to stick here").fill(note);
     await expect(theirs.getByText(`Nothing else to stick matches “${note}”.`)).toBeVisible();
-    await theirs.getByRole("button", { name: "Done sticking" }).click();
+    await theirs
+      .getByRole("dialog", { name: "Stick on this page" })
+      .getByRole("button", { name: "Close" })
+      .click();
     await saveScreenshot(theirs, testInfo, "references-hidden");
   },
 );

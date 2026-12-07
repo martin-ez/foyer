@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
+import { showUpcomingEvents } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
-import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { eventNestingMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -23,7 +23,7 @@ function eventSticker(page: Page, title: string) {
 }
 
 async function addEventTomorrow(page: Page, title: string, space: string) {
-  await openCard(page, "Calendar");
+  await showUpcomingEvents(page);
   await page.getByRole("button", { name: "New event" }).click();
   await page.getByLabel("Title").fill(title);
   await page.getByRole("checkbox", { name: "All day" }).click();
@@ -119,7 +119,7 @@ test(
     await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
     await saved(page);
     await page.getByRole("button", { name: "Close" }).click();
-    await openCard(page, "Calendar");
+    await showUpcomingEvents(page);
     await expect(
       page.getByRole("list", { name: "Upcoming events" }).getByLabel(`Event: ${dinner}`),
     ).toBeVisible();

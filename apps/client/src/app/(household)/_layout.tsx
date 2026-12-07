@@ -3,6 +3,7 @@ import { CheckingSession, SessionUnreachable, SignIn } from "../../session/sessi
 import { useSession } from "../../session/use-session";
 import { AppShell } from "../../shell/app-shell";
 import { HouseholdProvider } from "../../shell/household";
+import { SheetsProvider } from "../../shell/sheets";
 import { TickingProvider } from "../../tasks/ticking";
 
 /** The household's views for the signed-in member, or the way to sign in. */
@@ -33,9 +34,11 @@ export default function HouseholdLayout() {
           onAnotherMember={anotherMember}
         >
           <GoogleCalendarProvider>
-            <TickingProvider>
-              <AppShell />
-            </TickingProvider>
+            <SheetsProvider>
+              <TickingProvider>
+                <AppShell />
+              </TickingProvider>
+            </SheetsProvider>
           </GoogleCalendarProvider>
         </HouseholdProvider>
       );
