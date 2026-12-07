@@ -124,8 +124,8 @@ export function describeTimeInBrowser(page: Page, minutes: number): Promise<stri
   }, minutes);
 }
 
-/** Where a whole hour, in minutes after midnight, is printed beside a day page's timeline, rather
- *  than on a sticker at that time. */
+/** Where a whole hour, in minutes after midnight, is printed on a day page's timeline, just above
+ *  its line, rather than on a sticker at that time. */
 export async function hourOnTimeline(page: Page, day: string, minutes: number) {
   const name = await describeTimeInBrowser(page, minutes);
   const offStickers = page.locator(":not([role=button] *)");
@@ -136,14 +136,14 @@ export async function hourOnTimeline(page: Page, day: string, minutes: number) {
  *  hour's name. */
 export async function tapOnTimeline(page: Page, day: string, minutes: number) {
   const hour = await hourOnTimeline(page, day, minutes);
-  await page.mouse.click(hour.x - hour.width, hour.y + hour.height / 2);
+  await page.mouse.click(hour.x - hour.width, hour.y + hour.height);
 }
 
 /** How far down the screen a sticker has to move for its top to reach a whole hour's line on a day
  *  page's timeline. */
 export async function toHour(page: Page, day: string, sticker: Locator, minutes: number) {
   const hour = await hourOnTimeline(page, day, minutes);
-  return hour.y + hour.height / 2 - (await boxOf(sticker)).y;
+  return hour.y + hour.height - (await boxOf(sticker)).y;
 }
 
 /** How far down the screen a sticker has to move to sit in a day page's head, above its timeline,
