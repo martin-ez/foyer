@@ -179,10 +179,14 @@ export const sizes = {
   /** The edge of the next page that peeks in at the right of a page with the whole width, on the
    *  iPad and on a desktop, the shade along it, and the round button in it that turns to it. */
   nextPage: { edge: { iPad: 80, desktop: 96 }, shade: 48, button: 40 },
-  /** What a view prints around a calendar page rather than on it: the hours beside a day, in a
-   *  column `width` wide that ends `gap` before the page; the weekdays over a month's days, `above`
-   *  its top and `inset` into each day; and the dot that starts the line of now. */
-  aroundPage: { hours: { width: 40, gap: 4 }, weekdays: { above: 22, inset: 4 }, now: 8 },
+  /** What a view prints around a calendar page: the hours beside a day, in a column `width` wide,
+   *  `gap` before the page, when they're at least `apart` on the screen; the weekdays over a month,
+   *  `above` it and `inset` into each day; and the dot that starts the line of now. */
+  aroundPage: {
+    hours: { width: 40, gap: 4, apart: 14 },
+    weekdays: { above: 22, inset: 4 },
+    now: 8,
+  },
 } as const;
 
 /** How each kind of text looks, by what it is. Printed text is what Foyer says; typed text is

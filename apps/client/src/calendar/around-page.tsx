@@ -12,9 +12,9 @@ import { describeHour, describeTime, minutesIntoLocalDay, weekdayOf } from "../p
 import { useSheetScale } from "../page/page-scale";
 import { useMinute } from "./use-minute";
 
-/** What the Calendar prints around its page rather than on it, in the page's points, at their size
- *  on the screen: the hours beside a day's page and a week's columns, the weekdays over a month's
- *  days, and on today the line of now across its day, between the first and last hours. */
+/** What the Calendar prints around its page, in the page's points at their size on the screen:
+ *  the hours beside a day or a week, where they have room, the weekdays over a month, and the line
+ *  of now across today, between its first and last hours. */
 export function AroundCalendarPage({ layout, today }: { layout: CalendarLayout; today: string }) {
   const scale = useSheetScale();
   const now = useMinute();
@@ -25,7 +25,9 @@ export function AroundCalendarPage({ layout, today }: { layout: CalendarLayout; 
     timeline && todayOnPage && minutes >= timeline.from && minutes <= timeline.to
       ? { box: todayOnPage.box, y: heightOfTime(timeline, minutes) }
       : null;
-  const { width: hourWidth, gap } = sizes.aroundPage.hours;
+  const { width: hourWidth, gap, apart } = sizes.aroundPage.hours;
+  const [first, second] = timeline?.hours ?? [];
+  const hoursFit = first && second ? (second.y - first.y) * scale >= apart : false;
   const { above, inset } = sizes.aroundPage.weekdays;
   const firstWeek = timeline ? [] : layout.days.slice(0, 7);
   const dot = sizes.aroundPage.now / scale;
@@ -33,7 +35,7 @@ export function AroundCalendarPage({ layout, today }: { layout: CalendarLayout; 
 
   return (
     <>
-      {timeline?.hours.map(({ time, y }) => (
+      {(hoursFit ? (timeline?.hours ?? []) : []).map(({ time, y }) => (
         <View
           key={time}
           style={[

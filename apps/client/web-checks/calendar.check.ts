@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dayPage } from "./calendar-pages";
+import { dayPage, describeHourInBrowser } from "./calendar-pages";
 import { openCard } from "./moving";
 import { describeDayInBrowser, describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -104,4 +104,19 @@ test("shows the last days of the month before in a month's first week, which ope
 
   await page.getByRole("button", { name: `Open ${dayBefore}` }).click();
   await expect(dayPage(page, dayBefore)).toBeVisible();
+});
+
+test("prints the hours beside a day, and beside a week where they have room", async ({
+  page,
+}, testInfo) => {
+  const seven = await describeHourInBrowser(page, 7 * 60);
+  const day = dayPage(page, await describeDayInBrowser(page, 0));
+  await expect(day.getByText(seven, { exact: true })).toBeVisible();
+
+  await show(page, "Week");
+  const week = shownPage(page, await describeWeekInBrowser(page, 0));
+  await expect(week).toBeVisible();
+  const hours = week.getByText(seven, { exact: true });
+  if (testInfo.project.name === "ipad") await expect(hours).toBeVisible();
+  else await expect(hours).toBeHidden();
 });
