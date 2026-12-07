@@ -1,7 +1,9 @@
 import {
+  guidesNamed,
   isId,
   isIsoDate,
   isIsoMonth,
+  isPageGuides,
   isWeekStart,
   itemPageId,
   type PageKindName,
@@ -12,9 +14,10 @@ import {
   type PageCreate,
   type PageDelete,
   PageKind,
+  type PageSetGuides,
 } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
-import type { Applied, Setter } from "./changes";
+import { type Applied, isLater, type Setter } from "./changes";
 import { type Buried, bury, inJson, joinPageSpace, nextSeq, type RowKey } from "./rows";
 import { canSee } from "./spaces";
 import { buryGroups } from "./text";
@@ -27,8 +30,10 @@ const pageKinds: Partial<Record<PageKind, PageKindName>> = {
 };
 
 /** Creates a page the member can see: a calendar page, a task's body page, or a note's first page
- *  or a page added to it. Creating one that exists, or was deleted, or whose item was deleted, has
- *  no effect, so devices that create the same page offline write on one page. */
+ *  or a page added to it, an item's page with the guides it names, or blank ones if it names none
+ *  the household knows. Creating one that exists, or was deleted, or whose item was deleted, has
+ *  no effect, so devices that create the same page offline write on one page, with the guides of
+ *  the first to arrive. */
 export function createPage(
   sql: SqlStorage,
   memberId: string,
@@ -62,8 +67,9 @@ export function createPage(
   }
   const seq = nextSeq(sql);
   sql.exec(
-    `INSERT INTO pages (id, kind, item_id, width, height, created_by, created_at, seq)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO pages (id, kind, item_id, width, height, created_by, created_at, seq, guides,
+       guides_at, guides_change_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     page.pageId,
     kind,
     kind === "item" ? page.itemId : null,
@@ -72,6 +78,44 @@ export function createPage(
     memberId,
     setter.at,
     seq,
+    kind === "item" ? guidesNamed(page.guides) : "blank",
+    setter.at,
+    setter.changeId,
+  );
+  return { seq, changed: [key], unchanged: [] };
+}
+
+/** Changes the guides printed on an item's page the member sees, unless a later change set them.
+ *  Calendar pages print their own layouts, so theirs can't be changed. */
+export function setPageGuides(
+  sql: SqlStorage,
+  memberId: string,
+  setter: Setter,
+  change: PageSetGuides,
+): Applied {
+  const [page] = sql
+    .exec<{ kind: string; guides_at: number; guides_change_id: string }>(
+      "SELECT kind, guides_at, guides_change_id FROM pages WHERE id = ?",
+      change.pageId,
+    )
+    .toArray();
+  if (!page || !canSeePage(sql, memberId, change.pageId))
+    return { refused: "There's no such page." };
+  if (page.kind !== "item") return { refused: "A calendar page's guides can't be changed." };
+  if (!isPageGuides(change.guides)) return { refused: "There are no such guides." };
+
+  const key: RowKey = { kind: "page", id: change.pageId };
+  if (!isLater(setter, { at: page.guides_at, changeId: page.guides_change_id })) {
+    return { seq: nextSeq(sql), changed: [], unchanged: [key] };
+  }
+  const seq = nextSeq(sql);
+  sql.exec(
+    "UPDATE pages SET guides = ?, guides_at = ?, guides_change_id = ?, seq = ? WHERE id = ?",
+    change.guides,
+    setter.at,
+    setter.changeId,
+    seq,
+    change.pageId,
   );
   return { seq, changed: [key], unchanged: [] };
 }

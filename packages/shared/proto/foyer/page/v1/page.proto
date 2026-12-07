@@ -28,6 +28,10 @@ message Page {
   // has been put on it. The household moves it on at most once every five minutes, so it's late by
   // up to five minutes, which is enough to tell which page changed last and on which day.
   google.protobuf.Timestamp changed_at = 8;
+  // The guides printed on an item's page, under its ink: "blank", "dots", "grid" or "lines". A
+  // value the app doesn't know, or none, is drawn blank. Calendar pages print their own layouts,
+  // so theirs is always "blank".
+  string guides = 9;
 }
 
 // What a page belongs to, which decides who sees it.
@@ -68,6 +72,11 @@ message PageCreate {
   // The page's width and height in points, each a positive number. A page never changes size.
   double width = 6;
   double height = 7;
+  // The guides an item's page starts with, as Page.guides names them: the guides of the page
+  // before it in its notebook, or "blank" for a body page or the first page of an empty notebook.
+  // A value the household doesn't know, or none, is stored as "blank", and calendar pages' are
+  // ignored. When two devices create the same page, the first to reach the household sets them.
+  string guides = 8;
 }
 
 // Deletes a page added to a note, with its ink, text and stickers, leaving tombstones as any
@@ -75,4 +84,13 @@ message PageCreate {
 // first page and on every other kind of page. Deleting it again has no effect.
 message PageDelete {
   string page_id = 1;
+}
+
+// Changes the guides printed on an item's page, under its ink, which moves nothing on it. Anyone
+// who sees the page can, except in an archived space; the change made last wins, by the device's
+// clock. Refused on calendar pages, which print their own layouts, and for any value Page.guides
+// doesn't name.
+message PageSetGuides {
+  string page_id = 1;
+  string guides = 2;
 }

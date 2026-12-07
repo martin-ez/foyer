@@ -560,6 +560,9 @@ export const householdMigrations: readonly Migration[] = [
       seq,
     );
   },
+  `ALTER TABLE pages ADD COLUMN guides TEXT NOT NULL DEFAULT 'blank';
+  ALTER TABLE pages ADD COLUMN guides_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE pages ADD COLUMN guides_change_id TEXT NOT NULL DEFAULT ''`,
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

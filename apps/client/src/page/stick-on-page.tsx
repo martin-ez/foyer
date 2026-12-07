@@ -12,14 +12,17 @@ import { referencesOn, stickable } from "./references";
 
 /** A button above a free page, `children`, that opens a panel over it, to find a task, event or
  *  note the member sees and stick it there as a reference, and to take off the references on the
- *  page, which never changes their items. */
+ *  page, which never changes their items. `beside` are other controls for the page, in the same
+ *  row. */
 export function StickOnPage({
   pageId,
   itemId,
+  beside,
   children,
 }: {
   pageId: string;
   itemId: string;
+  beside?: ReactNode;
   children: ReactNode;
 }) {
   const { state, sync } = useHousehold();
@@ -33,11 +36,12 @@ export function StickOnPage({
 
   return (
     <>
-      <Bar>
+      <Bar oneLine>
         <Button
           title={open ? "Done sticking" : "Stick something here"}
           onPress={() => setOpen(!open)}
         />
+        {beside}
       </Bar>
       <View style={styles.fill}>
         {children}

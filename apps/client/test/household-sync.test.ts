@@ -176,6 +176,7 @@ function pageRow(
     itemId?: string;
     width?: number;
     height?: number;
+    guides?: string;
   },
 ): RowInit {
   const value = { kind: PageKind.DAY, ...a4Portrait, ...page };
@@ -2428,6 +2429,148 @@ describe("notes", () => {
 
     expect(sync.getState().problems).toEqual(["Couldn't save sticking “Party” on a page: No."]);
     expect(stickersOn(added, sync.getState().stickers.values())).toEqual([]);
+  });
+});
+
+describe("page guides", () => {
+  const party = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: home.id, title: "Party" };
+  const ideas = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: home.id, title: "Ideas" };
+  const later = { id: "019a8f4e-5c00-7000-8000-0000000000c3", spaceId: home.id, title: "Later" };
+  const added = "019a8f4e-5c00-7000-8000-0000000000d1";
+
+  function noteRow(seq: number, note: typeof ideas): RowInit {
+    return { seq: BigInt(seq), row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } };
+  }
+
+  function changesIn(push: Push) {
+    return push.changes.map(({ change }) => ({ case: change.case, value: change.value }));
+  }
+
+  const withNotebook = (guides: string) => [
+    spaceRow(1, inbox),
+    spaceRow(2, home),
+    itemRow(3, party),
+    noteRow(4, ideas),
+    pageRow(5, { id: itemPageId(ideas.id), kind: PageKind.ITEM, itemId: ideas.id }),
+    pageRow(6, { id: added, kind: PageKind.ITEM, itemId: ideas.id, guides }),
+  ];
+
+  it("draws a page with the guides it was made with, and blank with guides it doesn't know", () => {
+    startUpToDate(
+      [
+        ...withNotebook("grid"),
+        pageRow(7, {
+          id: itemPageId(party.id),
+          kind: PageKind.ITEM,
+          itemId: party.id,
+          guides: "x",
+        }),
+      ],
+      7,
+    );
+
+    expect(sync.guidesOf(added)).toBe("grid");
+    expect(sync.guidesOf(itemPageId(ideas.id))).toBe("blank");
+    expect(sync.guidesOf(itemPageId(party.id))).toBe("blank");
+  });
+
+  it("adds a page to a note with the guides of the note's last page", () => {
+    startUpToDate(withNotebook("lines"), 6);
+
+    const pageId = sync.addNotePage(ideas.id);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "pageCreate", value: expect.objectContaining({ pageId, guides: "lines" }) },
+    ]);
+    expect(sync.guidesOf(pageId)).toBe("lines");
+  });
+
+  it("starts a fresh page with the guides of the notebook's last page, and makes it with them", () => {
+    startUpToDate(withNotebook("dots"), 6);
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+
+    expect(sync.guidesOf(itemPageId(noteId))).toBe("dots");
+    sync.addText(itemPageId(noteId), { x: 40, y: 120 }, 300, "Seeds to swap");
+
+    const created = changesIn(household().lastPush()).find(
+      ({ case: kind }) => kind === "pageCreate",
+    );
+    expect(created?.value).toMatchObject({ pageId: itemPageId(noteId), guides: "dots" });
+    expect(sync.guidesOf(itemPageId(noteId))).toBe("dots");
+  });
+
+  it("starts a note's page that isn't made yet with the guides of the nearest page before it that is", () => {
+    startUpToDate([...withNotebook("grid"), noteRow(7, later)], 7);
+
+    expect(sync.guidesOf(itemPageId(later.id))).toBe("grid");
+  });
+
+  it("starts the first page of an empty notebook, and a task's body page, blank", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, home), itemRow(3, party)], 3);
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+
+    expect(sync.guidesOf(itemPageId(noteId))).toBe("blank");
+    expect(sync.guidesOf(itemPageId(party.id))).toBe("blank");
+  });
+
+  it("changes a page's guides at once, and sends the change", () => {
+    startUpToDate(withNotebook("dots"), 6);
+
+    sync.setPageGuides(added, "grid");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "pageSetGuides", value: expect.objectContaining({ pageId: added, guides: "grid" }) },
+    ]);
+    expect(sync.guidesOf(added)).toBe("grid");
+  });
+
+  it("makes a task's body page with the guides chosen for it, when nothing is on it yet", () => {
+    startUpToDate(withNotebook("dots"), 6);
+
+    sync.setPageGuides(itemPageId(party.id), "lines");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "pageCreate",
+        value: expect.objectContaining({
+          pageId: itemPageId(party.id),
+          kind: PageKind.ITEM,
+          itemId: party.id,
+          guides: "lines",
+        }),
+      },
+    ]);
+    expect(sync.guidesOf(itemPageId(party.id))).toBe("lines");
+  });
+
+  it("keeps the guides chosen for a fresh page, making nothing until something is put on it", () => {
+    startUpToDate(withNotebook("dots"), 6);
+    const pushed = household().pushes().length;
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+
+    sync.setPageGuides(itemPageId(noteId), "grid");
+
+    expect(household().pushes().length).toBe(pushed);
+    expect(sync.getState().items.has(noteId)).toBe(false);
+    expect(sync.guidesOf(itemPageId(noteId))).toBe("grid");
+    sync.addText(itemPageId(noteId), { x: 40, y: 120 }, 300, "Seeds to swap");
+    const created = changesIn(household().lastPush()).find(
+      ({ case: kind }) => kind === "pageCreate",
+    );
+    expect(created?.value).toMatchObject({ pageId: itemPageId(noteId), guides: "grid" });
+  });
+
+  it("follows the guides another device changed a page to", () => {
+    startUpToDate(withNotebook("dots"), 6);
+
+    household().update(
+      pageRow(7, { id: added, kind: PageKind.ITEM, itemId: ideas.id, guides: "lines" }),
+    );
+
+    expect(sync.guidesOf(added)).toBe("lines");
   });
 });
 

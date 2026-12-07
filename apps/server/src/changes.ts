@@ -33,7 +33,7 @@ import {
   setItemRepeat,
 } from "./items";
 import { setItemParent } from "./nesting";
-import { createPage, deletePage, markWrittenOn, pagesWrittenOn } from "./pages";
+import { createPage, deletePage, markWrittenOn, pagesWrittenOn, setPageGuides } from "./pages";
 import { inJson, nextSeq, type RowKey } from "./rows";
 import { coloursSeenBy, namesSeenBy, spacesSeenBy } from "./spaces";
 import { moveSticker, placeSticker, removeSticker } from "./stickers";
@@ -261,6 +261,8 @@ function applyChange(
       return createPage(sql, memberId, setter, change.change.value);
     case "pageDelete":
       return deletePage(sql, memberId, change.change.value);
+    case "pageSetGuides":
+      return setPageGuides(sql, memberId, setter, change.change.value);
     case "itemCreate":
       return createItem(sql, memberId, setter, change.change.value);
     case "stickerPlace":

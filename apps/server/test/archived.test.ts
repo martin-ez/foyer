@@ -20,6 +20,7 @@ import {
   itemSetTitle,
   madeAt,
   pageCreate,
+  pageSetGuides,
   signIn,
   spaceCreate,
   spaceRename,
@@ -177,6 +178,7 @@ describe("changes inside an archived space", () => {
     ["adding a task to it", ({ spaceId }) => [itemCreate({ spaceId })]],
     ["renaming it", ({ spaceId }) => [spaceRename(spaceId, "Our home")]],
     ["changing its colour", ({ spaceId }) => [spaceSetColour(spaceId, "plum")]],
+    ["changing the guides on a task's page", ({ bodyId }) => [pageSetGuides(bodyId, "grid")]],
     [
       "changing a task's fields",
       ({ taskId }) => [

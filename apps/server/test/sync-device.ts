@@ -278,6 +278,11 @@ export function pageDelete(pageId: string, made: Made = {}): ChangeInit {
   return { ...madeNow(made), change: { case: "pageDelete", value: { pageId } } };
 }
 
+/** Changes the guides printed on a page, made by the device now unless `made` says otherwise. */
+export function pageSetGuides(pageId: string, guides: string, made: Made = {}): ChangeInit {
+  return { ...madeNow(made), change: { case: "pageSetGuides", value: { pageId, guides } } };
+}
+
 /** Creates a task, made by the device now unless `made` says otherwise. */
 export function itemCreate(
   item: Omit<MessageInitShape<typeof ItemCreateSchema>, "$typeName"> & { spaceId: string },
@@ -417,6 +422,7 @@ export function idOf({ change }: ChangeInit): string {
       return change.value.spaceId ?? "";
     case "pageCreate":
     case "pageDelete":
+    case "pageSetGuides":
       return change.value.pageId ?? "";
     case "itemCreate":
     case "itemSetTitle":

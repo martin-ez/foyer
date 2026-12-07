@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 
 export type { Box, Ruling } from "@foyer/shared";
 
-import { BlurMask, Line, Path, Rect } from "react-native-skia";
-import { colours, depth, lines } from "../design/tokens";
+import { BlurMask, Line, Path, Points, Rect } from "react-native-skia";
+import { colours, depth, lines, notebookPrint } from "../design/tokens";
 
 /** The Skia elements of a page, in points from its top-left corner, the same on every device: its
  *  paper, or its sheets with their shadows, what's printed on it, and above that `children`, Skia
@@ -40,6 +40,16 @@ export function PageDrawing({
         color={sheets ? colours.surface : colours.page}
       />
       {sheets ? <SheetsOnDesk sheets={sheets} /> : null}
+      {ruling?.dots && ruling.dots.length > 0 ? (
+        <Points
+          points={[...ruling.dots]}
+          mode="points"
+          color={colours.dot}
+          strokeWidth={notebookPrint.dot}
+          strokeCap="round"
+          style="stroke"
+        />
+      ) : null}
       {ruled(ruling?.guides, colours.guide)}
       {ruled(ruling?.lines, colours.rule)}
       {ruled(ruling?.margins, colours.margin)}
