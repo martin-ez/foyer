@@ -15,9 +15,12 @@ import {
   longestShown,
   monthPageSize,
   type OnDayPage,
+  onDayPageFrom,
+  onDayPageOf,
   type PlacedSticker,
   planCalendarStickers,
   showsDay,
+  sitsAt,
   stickerSizeOn,
   takesCalendarStickers,
   tapOnCalendar,
@@ -514,6 +517,97 @@ describe("planCalendarStickers", () => {
 
     expect(plan.move).toEqual([]);
     expect(plan.remove).toEqual([second.id]);
+  });
+});
+
+describe("onDayPageOf", () => {
+  const head = (date: string): DayShowing => ({ date, place: "head" });
+
+  it("puts an all-day event in the head, as lasting several days, from its first", () => {
+    const days = [head("2026-12-01"), head("2026-12-02")];
+
+    expect(onDayPageOf("away", "event", head("2026-12-02"), days, timeline)).toEqual({
+      key: "away",
+      place: "head",
+      severalDays: true,
+      firstDay: "2026-12-01",
+    });
+    expect(
+      onDayPageOf("party", "event", head("2026-12-02"), [head("2026-12-02")], timeline),
+    ).toEqual({ key: "party", place: "head", severalDays: false, firstDay: "2026-12-02" });
+  });
+
+  it("puts an event on the timeline from the height of its start to that of its end, and a task at its time", () => {
+    const evening: DayShowing = {
+      date: "2026-12-02",
+      place: "timeline",
+      from: 19 * 60,
+      to: 21 * 60,
+    };
+
+    expect(onDayPageOf("dinner", "event", evening, [evening], timeline)).toEqual({
+      key: "dinner",
+      place: "timeline",
+      kind: "event",
+      top: heightOfTime(timeline, 19 * 60),
+      bottom: heightOfTime(timeline, 21 * 60),
+    });
+    expect(onDayPageOf("bins", "task", evening, [evening], timeline)).toMatchObject({
+      kind: "task",
+      bottom: heightOfTime(timeline, 19 * 60),
+    });
+  });
+});
+
+describe("onDayPageFrom", () => {
+  it("reads a sticker on the timeline as running from its top down its height", () => {
+    const hidden = sticker({ itemId: "hidden", y: at(9 * 60), height: 90.4 });
+
+    expect(onDayPageFrom(hidden, [hidden], timeline)).toEqual({
+      key: "hidden",
+      place: "timeline",
+      kind: "event",
+      top: at(9 * 60),
+      bottom: at(9 * 60) + 90.4,
+    });
+    expect(onDayPageFrom({ ...hidden, kind: "task" }, [hidden], timeline)).toMatchObject({
+      kind: "task",
+    });
+  });
+
+  it("reads a sticker in the head as lasting several days when its item is on other days' pages", () => {
+    const first = sticker({
+      itemId: "away",
+      pageId: "day:2026-12-01",
+      occurrence: "2026-12-01",
+      y: 58,
+    });
+    const second = sticker({ itemId: "away", y: 58 });
+    const onAWeek = sticker({ itemId: "party", pageId: week, occurrence: "2026-12-01", y: 58 });
+    const party = sticker({ itemId: "party", y: 92 });
+
+    expect(onDayPageFrom(second, [first, second], timeline)).toEqual({
+      key: "away",
+      place: "head",
+      severalDays: true,
+      firstDay: "2026-12-01",
+    });
+    expect(onDayPageFrom(party, [onAWeek, party], timeline)).toEqual({
+      key: "party",
+      place: "head",
+      severalDays: false,
+      firstDay: "2026-12-02",
+    });
+  });
+});
+
+describe("sitsAt", () => {
+  it("says a sticker sits at a spot to within a hundredth of a point, its height too", () => {
+    const placed = { x: 20, y: 280.6, height: 45.2 };
+
+    expect(sitsAt(placed, { x: 20.004, y: 280.6, height: 45.2 })).toBe(true);
+    expect(sitsAt(placed, { x: 20.02, y: 280.6, height: 45.2 })).toBe(false);
+    expect(sitsAt(placed, { x: 20, y: 280.6, height: 90.4 })).toBe(false);
   });
 });
 
