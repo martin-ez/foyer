@@ -49,11 +49,12 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   await expect(notebookBar.getByText("Page 1 of 1", { exact: true })).toBeVisible();
   await expect(taskRow(page, task)).toBeVisible();
   await saveScreenshot(page, testInfo, "space");
-  const field = page.getByRole("textbox", { name: "Capture" });
+  const captureSheet = page.getByRole("dialog", { name: "Capture" });
   await capture.click();
-  await expect(field).toBeVisible();
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(field).toBeHidden();
+  await expect(captureSheet.getByRole("textbox", { name: "Title" })).toBeFocused();
+  await saveScreenshot(page, testInfo, "space-capturing");
+  await captureSheet.getByRole("button", { name: "Close" }).click();
+  await expect(captureSheet).toBeHidden();
 
   await typeOn(page, freshPage(page), "Tulips by the gate");
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
