@@ -1,9 +1,8 @@
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Picture } from "../design/pictures";
-import { choice, sheet, text } from "../design/styles";
-import { colours, radii, sizes, spacing } from "../design/tokens";
+import { StyleSheet, View } from "react-native";
+import { MenuItem, MenuItems, MenuPanel, TitleMenu } from "../design/menu";
+import { sizes } from "../design/tokens";
 import { Chip } from "../people/chip";
 import type { HouseholdSync } from "../sync/household-sync";
 import { RenameSpace } from "./rename-space";
@@ -47,18 +46,13 @@ export function SpaceMenu({
   if (space.kind === SpaceKind.INBOX) return null;
 
   return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="This space: rename or archive"
-        aria-expanded={menu !== "closed"}
-        onPress={() => setMenu(menu === "closed" ? "open" : "closed")}
-        style={styles.more}
-      >
-        <Picture picture="more" size={sizes.icon.large} colour={colours.strong} />
-      </Pressable>
+    <TitleMenu
+      label="This space: rename or archive"
+      open={menu !== "closed"}
+      onToggle={() => setMenu(menu === "closed" ? "open" : "closed")}
+    >
       {menu === "open" ? (
-        <View accessibilityRole="menu" style={[styles.menu, styles.items]}>
+        <MenuItems>
           <MenuItem title="Rename" onPress={() => setMenu("renaming")} />
           <MenuItem
             title="Archive"
@@ -67,46 +61,22 @@ export function SpaceMenu({
               sync.archiveSpace(space.id);
             }}
           />
-        </View>
-      ) : menu === "renaming" ? (
-        <View style={[styles.menu, styles.renaming]}>
+        </MenuItems>
+      ) : (
+        <MenuPanel>
           <RenameSpace
             name={space.name}
             problemWith={(name) => sync.nameProblem(name, space.id)}
             onRename={(name) => sync.renameSpace(space.id, name)}
             onDone={() => setMenu("closed")}
           />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function MenuItem({ title, onPress }: { title: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="menuitem"
-      onPress={onPress}
-      style={({ pressed }) => [styles.item, pressed ? styles.pressed : null]}
-    >
-      <Text style={text.message}>{title}</Text>
-    </Pressable>
+        </MenuPanel>
+      )}
+    </TitleMenu>
   );
 }
 
 const styles = StyleSheet.create({
   chips: { flexDirection: "row" },
   over: { marginLeft: -sizes.person.titleChip.overlap },
-  more: {
-    width: sizes.touchTarget,
-    height: sizes.touchTarget,
-    marginRight: -(sizes.touchTarget - sizes.icon.large) / 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  menu: { ...sheet, position: "absolute", top: "100%", right: 0 },
-  items: { minWidth: sizes.panel / 2, paddingVertical: spacing.extraSmall },
-  renaming: { width: sizes.panel, padding: spacing.small },
-  item: { ...choice, borderRadius: radii.sticker },
-  pressed: { backgroundColor: colours.shade },
 });

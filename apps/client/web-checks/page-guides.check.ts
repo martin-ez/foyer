@@ -1,5 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
-import { newNote, notePage, openNotebookOf, openSpaceOfItsOwnAsNotebookMember } from "./notes";
+import {
+  addNotePage,
+  newNote,
+  notePage,
+  openNotebookOf,
+  openSpaceOfItsOwnAsNotebookMember,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import { bundleBuildTimeout } from "./tasks";
@@ -20,7 +26,7 @@ test("chooses a note page's guides, which stay after a reload, and a page added 
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   await openNotebookOf(page, space);
   const title = `Garden plans ${Date.now()}`;
-  await newNote(page, space, title, "East bed");
+  await newNote(page, title, "East bed");
   await expect(guides(page, "Blank", true)).toBeVisible();
 
   for (const name of ["Dotted", "Lined", "Grid"]) {
@@ -36,7 +42,7 @@ test("chooses a note page's guides, which stay after a reload, and a page added 
   await expect(notePage(page, title, 1)).toBeVisible();
   await expect(guides(page, "Grid", true)).toBeVisible();
 
-  await page.getByRole("button", { name: "Add a page" }).click();
+  await addNotePage(page);
   await expect(notePage(page, title, 2)).toBeVisible();
   await expect(guides(page, "Grid", true)).toBeVisible();
   await saved(page);

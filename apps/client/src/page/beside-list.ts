@@ -51,13 +51,18 @@ export function besideList(view: Size, page: PageSize, layout: Layout): BesideLi
   };
 }
 
-/** How wide the next page's edge is beside a page with the whole width, laid out as `layout`. */
+/** How wide the next page's edge is beside a page with the whole width, or a notebook's page on a
+ *  phone, laid out as `layout`. */
 export function nextPageEdge(layout: Layout): number {
-  return sizes.nextPage.edge[layout.device === "desktop" ? "desktop" : "iPad"];
+  return sizes.nextPage.edge[layout.device];
 }
 
-/** How wide the edge of a notebook's back cover is beside its last page with the whole width, laid
- *  out as `layout`. */
+/** How wide the edge of a notebook's back cover is beside its last page with the whole width, or
+ *  on a phone, laid out as `layout`. */
 export function backCoverEdge(layout: Layout): number {
-  return sizes.nextPage.cover[layout.device === "desktop" ? "desktop" : "iPad"];
+  return sizes.nextPage.cover[layout.device];
 }
+
+/** How far in from a phone's left edge a notebook's page lies, with the next page's edge at its
+ *  right. */
+export const phonePageInset = spacing.medium;

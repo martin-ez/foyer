@@ -19,41 +19,79 @@ export async function openSpaceOfItsOwnAsNotebookMember(
 }
 
 /** Opens the notebook of the space `space` on its own, unless its view was left on it: on a wide
- *  screen by giving it the whole width, and on a phone from the line above the list. */
+ *  screen by giving it the whole width, and on a phone from the line above the list, over which it
+ *  rises. */
 export async function openNotebookOf(page: Page, space: string) {
   await openCard(page, space);
   const wholeWidth = page.getByRole("button", { name: "Give the notebook the whole width" });
   const line = page.getByRole("button", { name: `Open the ${space} notebook`, exact: true });
-  const title = page
-    .getByRole("heading")
-    .filter({ hasText: new RegExp(`^${escaped(`${space} notebook`)}$`) });
-  await expect(wholeWidth.or(line).or(title).first()).toBeVisible();
+  const onItsOwn = notebookOnItsOwn(page, space);
+  await expect(wholeWidth.or(line).or(onItsOwn).first()).toBeVisible();
   if (await wholeWidth.isVisible()) await wholeWidth.click();
   else if (await line.isVisible()) await line.click();
-  await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+  await expect(onItsOwn).toBeVisible();
+  await expect(viewTitle(page)).toHaveText(space);
 }
 
-/** Puts the notebook opened on its own back: beside its space's list on a wide screen, and behind
- *  the list on a phone. */
+/** What puts the notebook of the space `space` back while it's open on its own: the button that
+ *  brings the list back on a wide screen, and the way back to the space on a phone. */
+export function notebookOnItsOwn(page: Page, space: string): Locator {
+  return page
+    .getByRole("button", { name: "Bring the list back beside the notebook" })
+    .or(page.getByRole("button", { name: `Back to ${space}`, exact: true }));
+}
+
+/** Puts the notebook opened on its own back: beside its space's list on a wide screen, and on a
+ *  phone, back down off the list. */
 export async function putNotebookBack(page: Page) {
   const back = page.getByRole("button", { name: "Bring the list back beside the notebook" });
   if (await back.isVisible()) await back.click();
-  else await page.getByRole("button", { name: "Hide notebook" }).click();
+  else await page.getByRole("button", { name: /^Back to / }).click();
 }
 
 /** Expects the notebook of the space `space` to be open on a note opened from elsewhere: on its
- *  own on a phone, and on a wide screen beside its list, under the space's name, unless it was
- *  left with the whole width. */
+ *  own over the space on a phone, and on a wide screen beside its list, unless it was left with
+ *  the whole width. */
 export async function expectNotebookOpened(page: Page, testInfo: TestInfo, space: string) {
-  const onItsOwn = `${space} notebook`;
-  const phone = testInfo.project.name === "phone";
-  await expect(viewTitle(page)).toHaveText(
-    phone ? onItsOwn : new RegExp(`^(${escaped(space)}|${escaped(onItsOwn)})$`),
-  );
+  await expect(viewTitle(page)).toHaveText(space);
+  if (testInfo.project.name === "phone") {
+    await expect(page.getByRole("button", { name: `Back to ${space}`, exact: true })).toBeVisible();
+  }
 }
 
-function escaped(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** The menu of the note the open notebook shows, which is off on a fresh page. */
+export function noteMenu(page: Page): Locator {
+  return page.getByRole("button", { name: /^This note: / });
+}
+
+/** Chooses `item` from the menu of the note the open notebook shows, closing what the menu has
+ *  open first. */
+export async function chooseFromNoteMenu(page: Page, item: string) {
+  const menu = noteMenu(page);
+  if ((await menu.getAttribute("aria-expanded")) === "true") await menu.click();
+  await menu.click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+
+/** Adds a page to the note the open notebook shows: with Add page on a wide screen, and from the
+ *  note's menu on a phone. */
+export async function addNotePage(page: Page) {
+  const button = page.getByRole("button", { name: "Add page", exact: true });
+  if (await button.isVisible()) await button.click();
+  else await chooseFromNoteMenu(page, "Add a page");
+}
+
+/** Renames the note the open notebook shows to `title`, from its menu. */
+export async function renameNote(page: Page, title: string) {
+  await chooseFromNoteMenu(page, "Rename");
+  await page.getByRole("textbox", { name: "Note title" }).fill(title);
+  await page.getByRole("button", { name: "Save" }).click();
+}
+
+/** Expects the open notebook to show its fresh page, which isn't a note yet. */
+export async function expectOnFreshPage(page: Page) {
+  await expect(freshPage(page)).toBeVisible();
+  await expect(noteMenu(page)).toBeDisabled();
 }
 
 /** The page of the note `title` at `number`, from 1. */
@@ -64,13 +102,6 @@ export function notePage(page: Page, title: string, number: number): Locator {
 /** The open notebook's fresh page, which becomes a note once something is put on it. */
 export function freshPage(page: Page): Locator {
   return page.getByLabel(/^Note, .+, page 1$/).last();
-}
-
-/** What the open notebook says above a fresh page. */
-export function aboutFreshPage(page: Page, space: string): Locator {
-  return page.getByText(`A new page in ${space}. It's kept once something is put on it.`, {
-    exact: true,
-  });
 }
 
 /** Types `text` on the open page, `sheet`, near its top-left corner, and waits until it's saved. */
@@ -86,22 +117,18 @@ export async function typeOn(page: Page, sheet: Locator, text: string) {
   await saved(page);
 }
 
-/** Makes a note in the open notebook of the space `space` on its fresh page, by typing `first` on
- *  it or by doing what `first` does there, names it `title`, and waits until it's saved. */
+/** Makes a note in the open notebook on its fresh page, by typing `first` on it or by doing what
+ *  `first` does there, names it `title`, and waits until it's saved. */
 export async function newNote(
   page: Page,
-  space: string,
   title: string,
   first: string | (() => Promise<void>) = "First line",
 ) {
-  const newOne = page.getByRole("button", { name: "New note" });
-  if (await newOne.isEnabled()) await newOne.click();
-  await expect(aboutFreshPage(page, space)).toBeVisible();
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
   await (typeof first === "string" ? typeOn(page, freshPage(page), first) : first());
-  const titleField = page.getByRole("textbox", { name: "Note title" });
-  await expect(titleField).toHaveValue(/^Note, /);
-  await titleField.fill(title);
-  await page.getByRole("button", { name: "Rename" }).click();
+  await expect(noteMenu(page)).toBeEnabled();
+  await renameNote(page, title);
   await expect(notePage(page, title, 1)).toBeVisible();
   await saved(page);
 }

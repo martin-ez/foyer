@@ -39,9 +39,9 @@ export async function createSpaceOfItsOwn(page: Page): Promise<string> {
 export async function openSpace(page: Page, name: string) {
   await openCard(page, name);
   const back = page.getByRole("button", { name: "Bring the list back beside the notebook" });
-  const hide = page.getByRole("button", { name: "Hide notebook" });
+  const down = page.getByRole("button", { name: `Back to ${name}`, exact: true });
   if (await back.isVisible()) await back.click();
-  else if (await hide.isVisible()) await hide.click();
+  else if (await down.isVisible()) await down.click();
   await expect(viewTitle(page)).toHaveText(name);
 }
 

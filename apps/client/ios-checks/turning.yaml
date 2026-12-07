@@ -24,5 +24,4 @@ name: Turns an Inbox task into a note, which opens in the Inbox's notebook
       text: Up to date
     timeout: 10000
 - takeScreenshot: turned-into-note-ipad
-- tapOn: Hide notebook
 - assertNotVisible: "Done: ${output.task}"

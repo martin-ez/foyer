@@ -23,7 +23,7 @@ import { ViewBoundary } from "./view-boundary";
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "today" };
-  const { atFoot, ...capture } = useCapturePlace();
+  const { cornerHeld, ...capture } = useCapturePlace();
   const { wide } = useLayout();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
@@ -82,7 +82,7 @@ export function AppShell() {
                 <TabSlot style={styles.fill} />
                 {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
               </ViewBoundary>
-              {atFoot ? null : (
+              {cornerHeld ? null : (
                 <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
                   <CaptureInCorner capture={capture} />
                 </View>

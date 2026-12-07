@@ -207,20 +207,25 @@ function PutUnderTask({
   );
 }
 
-/** Deletes a task or a note after asking. One with items under it asks what becomes of them:
- *  deleted too, moved up to its own parent, or moved to the top of its space. */
+/** Deletes a task or a note after asking, at once when it's `asked` already, as from a menu. One
+ *  with items under it asks what becomes of them: deleted too, moved up to its own parent, or
+ *  moved to the top of its space. Keeping it goes back to its button, or calls `onKept`. */
 export function DeleteTask({
   task,
   state,
   sync,
+  asked = false,
   onDeleted,
+  onKept,
 }: {
   task: Item;
   state: SyncState;
   sync: HouseholdSync;
+  asked?: boolean;
   onDeleted: () => void;
+  onKept?: () => void;
 }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(asked);
   const under = [...state.items.values()].filter(({ parentId }) => parentId === task.id).length;
   const parent = task.parentId ? state.items.get(task.parentId) : undefined;
   const remove = (what: ItemsUnderDeleted) => {
@@ -256,7 +261,7 @@ export function DeleteTask({
           />
         </>
       )}
-      <Button title="Keep it" onPress={() => setAsking(false)} />
+      <Button title="Keep it" onPress={onKept ?? (() => setAsking(false))} />
     </View>
   );
 }

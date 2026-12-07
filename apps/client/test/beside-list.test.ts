@@ -6,6 +6,7 @@ import { deskMargin } from "../src/page/sheet-camera";
 
 const iPad = layoutFor(1194, "iPad");
 const desktop = layoutFor(1440, "web");
+const phone = layoutFor(390, "web");
 const pageTop = pageBarHeight + spacing.small;
 
 describe("a page beside a list", () => {
@@ -54,15 +55,17 @@ describe("a page beside a list", () => {
 });
 
 describe("the next page's edge", () => {
-  it("is the iPad's on the iPad and the desktop's on the web", () => {
+  it("is the iPad's on the iPad, the desktop's on the web, and the phone's on a phone", () => {
     expect(nextPageEdge(iPad)).toBe(sizes.nextPage.edge.iPad);
     expect(nextPageEdge(desktop)).toBe(sizes.nextPage.edge.desktop);
+    expect(nextPageEdge(phone)).toBe(sizes.nextPage.edge.phone);
   });
 });
 
 describe("a notebook's back cover's edge", () => {
-  it("is the iPad's on the iPad and the desktop's on the web", () => {
+  it("is the iPad's on the iPad, the desktop's on the web, and the phone's on a phone", () => {
     expect(backCoverEdge(iPad)).toBe(sizes.nextPage.cover.iPad);
     expect(backCoverEdge(desktop)).toBe(sizes.nextPage.cover.desktop);
+    expect(backCoverEdge(phone)).toBe(sizes.nextPage.cover.phone);
   });
 });

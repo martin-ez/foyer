@@ -8,8 +8,10 @@ import { type Frame, goesOnIntoTheCard, middleFrame, pulledShare, shrunkInto } f
 import type { CardsHandle } from "./cards-handle";
 import { placeHref } from "./places";
 
-const moveMilliseconds = 320;
-const easing = Easing.out(Easing.cubic);
+/** How long a change of place takes, such as a view shrinking into its card or a layer rising
+ *  over a view, and how it eases in. */
+export const moveMilliseconds = 320;
+export const moveEasing = Easing.out(Easing.cubic);
 
 /** Where the views stand with all the cards: the view in front alone; `pulled` toward its card by a
  *  finger; `leaving` into its card, or `entering` out of a card into its view, on their own; or
@@ -36,7 +38,7 @@ export function useCardsMove(inFront: Place) {
       Animated.timing(progress, {
         toValue: to,
         duration: moveMilliseconds,
-        easing,
+        easing: moveEasing,
         useNativeDriver: false,
       }).start(({ finished }) => {
         if (finished) then();

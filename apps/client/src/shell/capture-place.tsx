@@ -1,31 +1,32 @@
-import { createContext, use, useLayoutEffect, useState } from "react";
+import { createContext, type ReactNode, use, useLayoutEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { CaptureButton } from "../design/buttons";
 import { useLayout } from "../design/styles";
+import { sizes } from "../design/tokens";
 import { useInFront } from "./in-front";
 
 /** The capture, which the frame opens and closes, and where its button is: in the frame's corner,
- *  unless the view in front puts it at the foot of its list. */
+ *  unless the view in front puts it at the foot of its list, or puts a button of its own there. */
 export type CapturePlace = {
   shown: boolean;
   toggle: () => void;
-  /** Takes the button out of the corner while a view holds it at its list's foot, until the
-   *  returned function lets it go. */
-  holdAtFoot: () => () => void;
+  /** Takes the capture button out of the corner while a view holds it elsewhere, or holds the
+   *  corner for a button of its own, until the returned function lets it go. */
+  holdCorner: () => () => void;
 };
 
 export const CapturePlaceContext = createContext<CapturePlace | null>(null);
 
-/** The frame's capture, opened with `shown`, and how many views in front hold its button at the
- *  foot of their list. */
-export function useCapturePlace(): CapturePlace & { atFoot: boolean } {
+/** The frame's capture, opened with `shown`, and whether a view in front holds its button out of
+ *  the corner. */
+export function useCapturePlace(): CapturePlace & { cornerHeld: boolean } {
   const [shown, setShown] = useState(false);
   const [holders, setHolders] = useState(0);
-  const [holdAtFoot] = useState(() => () => {
+  const [holdCorner] = useState(() => () => {
     setHolders((count) => count + 1);
     return () => setHolders((count) => count - 1);
   });
-  return { shown, toggle: () => setShown((was) => !was), holdAtFoot, atFoot: holders > 0 };
+  return { shown, toggle: () => setShown((was) => !was), holdCorner, cornerHeld: holders > 0 };
 }
 
 /** The capture button, in the corner of the frame. */
@@ -33,24 +34,42 @@ export function CaptureInCorner({ capture }: { capture: CapturePlace }) {
   return <CaptureButton label="Capture a task" expanded={capture.shown} onPress={capture.toggle} />;
 }
 
+function useHoldCorner(holding: boolean): boolean {
+  const capture = use(CapturePlaceContext);
+  const inFront = useInFront();
+  const held = capture !== null && inFront && holding;
+  const hold = capture?.holdCorner;
+  useLayoutEffect(() => (held && hold ? hold() : undefined), [held, hold]);
+  return held;
+}
+
 /** The capture button at the foot of a view's list, on a wide screen, `inset` points in from the
  *  list's right edge and its foot, in place of the frame's corner while the view is in front. On a
  *  phone, it stays in the corner. */
 export function CaptureAtFoot({ inset }: { inset: number }) {
   const capture = use(CapturePlaceContext);
-  const inFront = useInFront();
   const { wide } = useLayout();
-  const holding = capture !== null && inFront && wide;
-  const hold = capture?.holdAtFoot;
-  useLayoutEffect(() => (holding && hold ? hold() : undefined), [holding, hold]);
-  if (!holding) return null;
+  const holding = useHoldCorner(wide);
+  if (!holding || !capture) return null;
   return (
-    <View style={[styles.foot, { right: inset, bottom: inset }]}>
+    <View style={[styles.placed, { right: inset, bottom: inset }]}>
       <CaptureButton label="Capture a task" expanded={capture.shown} onPress={capture.toggle} />
     </View>
   );
 }
 
+/** A view's own button, `children`, where the capture button sits in the corner, in its place
+ *  while the view is in front, such as a notebook's New note. It lies in the corner of the view
+ *  that holds it, which fills the frame. */
+export function InCaptureCorner({ children }: { children: ReactNode }) {
+  const { wide } = useLayout();
+  const holding = useHoldCorner(true);
+  if (!holding) return null;
+  return (
+    <View style={[styles.placed, sizes.captureCorner[wide ? "wide" : "phone"]]}>{children}</View>
+  );
+}
+
 const styles = StyleSheet.create({
-  foot: { position: "absolute" },
+  placed: { position: "absolute" },
 });

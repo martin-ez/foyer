@@ -8,7 +8,7 @@ import { Button } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { NotebookLine } from "../notebook/notebook-line";
-import { NotebookOnItsOwn, NotebookTitle } from "../notebook/notebook-screen";
+import { NewNote, NotebookOnPhone, SpreadNotebookTitle } from "../notebook/notebook-screen";
 import { openNote } from "../notebook/open-note";
 import { useNotebook } from "../notebook/use-notebook";
 import { describePage } from "../page/open-page";
@@ -18,6 +18,7 @@ import { CaptureAtFoot } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { KeptWhileHidden } from "../shell/in-front";
 import { placeHref, placeOfSpace } from "../shell/places";
+import { RisingLayer } from "../shell/rising-layer";
 import { TitleRow } from "../shell/title-row";
 import { SpacesPanel } from "../sync/spaces-panel";
 import { TaskEditor } from "../tasks/task-editor";
@@ -95,7 +96,7 @@ function SpaceScreen({ spaceId, note }: { spaceId: string; note?: string }) {
   const notebook = useNotebook(spaceId, {
     openNoteId: note,
     onOpened: () => router.setParams({ note: undefined }),
-    onOpenItem: wide && !spread ? open : undefined,
+    onOpenItem: wide ? open : undefined,
   });
 
   const shownSpace =
@@ -222,65 +223,67 @@ function SpaceScreen({ spaceId, note }: { spaceId: string; note?: string }) {
 
   if (wide) {
     return (
-      <PageBesideList
-        kind="notebook"
-        title={
-          spreadNow ? (
+      <View style={styles.fill}>
+        <PageBesideList
+          kind="notebook"
+          title={
+            spreadNow ? (
+              <SpreadNotebookTitle notebook={notebook} onBringListBack={() => setSpread(false)} />
+            ) : (
+              title
+            )
+          }
+          list={
             <>
-              <NotebookTitle notebook={notebook} onBringListBack={() => setSpread(false)} />
-              {notebook.tools}
+              {editor ?? listTools}
+              {editor ? null : list()}
+              {spreadNow ? null : <CaptureAtFoot inset={margin} />}
             </>
-          ) : (
-            title
-          )
-        }
-        list={
-          <>
-            {editor ?? listTools}
-            {editor ? null : list()}
-            {spreadNow ? null : <CaptureAtFoot inset={margin} />}
-          </>
-        }
-        page={bodyPageOf ? undefined : notebook.size}
-        where={notebook.where}
-        turning={notebook.turning}
-        spread={spreadNow}
-        onSpread={setSpread}
-        onTurn={notebook.onTurn}
-        next={notebook.next}
-        cover={notebook.cover}
-      >
-        {bodyPage ?? notebook.page}
-      </PageBesideList>
+          }
+          page={bodyPageOf ? undefined : notebook.size}
+          where={notebook.where}
+          turning={notebook.turning}
+          spread={spreadNow}
+          onSpread={setSpread}
+          onTurn={notebook.onTurn}
+          next={notebook.next}
+          cover={notebook.cover}
+        >
+          {bodyPage ?? notebook.page}
+        </PageBesideList>
+        {spreadNow && notebook.writable ? <NewNote notebook={notebook} /> : null}
+      </View>
     );
   }
 
   return (
-    <>
-      <KeptWhileHidden shown={!notebookShown}>
-        {title}
-        {editor ?? listTools}
-        {bodyPage ? (
-          <View style={styles.fill}>{bodyPage}</View>
-        ) : (
-          list(
-            <View style={styles.above}>
-              <NotebookLine
-                name={name}
-                cover={spaceCoverColour(shownSpace.colour)}
-                summary={notebook.summary}
-                onOpen={showNotebook}
-              />
-            </View>,
-          )
-        )}
-      </KeptWhileHidden>
+    <RisingLayer
+      open={notebookShown}
+      under={
+        <>
+          {title}
+          {editor ?? listTools}
+          {bodyPage ? (
+            <View style={styles.fill}>{bodyPage}</View>
+          ) : (
+            list(
+              <View style={styles.above}>
+                <NotebookLine
+                  name={name}
+                  cover={spaceCoverColour(shownSpace.colour)}
+                  summary={notebook.summary}
+                  onOpen={showNotebook}
+                />
+              </View>,
+            )
+          )}
+        </>
+      }
+    >
       {notebookOpened ? (
-        <KeptWhileHidden shown={notebookShown}>
-          <NotebookOnItsOwn notebook={notebook} onHide={() => setNotebookShown(false)} />
-        </KeptWhileHidden>
+        <NotebookOnPhone notebook={notebook} onBack={() => setNotebookShown(false)} />
       ) : null}
-    </>
+    </RisingLayer>
   );
 }
 

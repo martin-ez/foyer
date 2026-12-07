@@ -1,52 +1,140 @@
-import { Text } from "react-native";
-import { Button } from "../design/buttons";
+import { useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { Button, CaptureButton, PictureButton } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
-import { BringListBack } from "../page/page-bar";
-import { PageBesideList } from "../page/page-beside-list";
+import { sizes, spacing } from "../design/tokens";
+import { backCoverEdge, nextPageEdge, phonePageInset } from "../page/beside-list";
+import { BackCover, BringListBack, TurningEdge } from "../page/page-bar";
+import { type FittedPage, PageFitContext, type PageFitting } from "../page/page-fit";
+import { deskMargin } from "../page/sheet-camera";
+import { InCaptureCorner } from "../shell/capture-place";
 import { Arrows, TitleRow } from "../shell/title-row";
+import { NoteMenu } from "./note-menu";
 import type { Notebook } from "./use-notebook";
 
-/** A space's `notebook` on its own, as a phone opens it from its space: its title, its tools and
- *  the page it's open on. `onHide` goes back to the space. */
-export function NotebookOnItsOwn({ notebook, onHide }: { notebook: Notebook; onHide: () => void }) {
+const nextPageEdgeOnPhone = sizes.nextPage.edge.phone;
+
+/** A space's `notebook` on a phone, laid over its space: its title row, with the way back to it,
+ *  `onBack`; the page as wide as the screen, with the next page's edge or the back cover at its
+ *  right; where the page is under it; and New note in the corner. */
+export function NotebookOnPhone({ notebook, onBack }: { notebook: Notebook; onBack: () => void }) {
+  const layout = useLayout();
+  const [fitted, setFitted] = useState<FittedPage | null>(null);
+  const [edgeHeight, setEdgeHeight] = useState(0);
+  const fitting = useMemo<PageFitting>(() => ({ fit: "width", onFitted: setFitted }), []);
+  const size = notebook.size;
+  const scale = fitted && size && size.width > 0 ? fitted.width / size.width : 0;
+  const edge =
+    fitted && size
+      ? {
+          top: Math.max(0, edgeHeight - fitted.deskHeight + fitted.top),
+          height: size.height * scale,
+        }
+      : null;
+
   return (
-    <PageBesideList
-      kind="notebook"
-      beside={false}
-      title={<NotebookTitle notebook={notebook} onHide={onHide} />}
-      list={notebook.tools}
-      page={notebook.size}
-      spread={false}
-      onSpread={() => {}}
-    >
-      {notebook.page}
-    </PageBesideList>
+    <View style={styles.fill}>
+      <TitleRow
+        title={notebook.name}
+        subtitle="Notebook"
+        handle={false}
+        before={
+          <PictureButton label={`Back to ${notebook.name}`} picture="previous" onPress={onBack} />
+        }
+      >
+        <Arrows unit="page" {...notebook.turning} />
+        {notebook.writable ? <NoteMenu notebook={notebook} withAddPage /> : null}
+      </TitleRow>
+      {notebook.opened}
+      <View style={styles.pages}>
+        <View style={[styles.fill, size ? styles.desk : null]}>
+          <PageFitContext value={fitting}>{notebook.page}</PageFitContext>
+        </View>
+        {size ? (
+          <View
+            style={[styles.edge, { width: nextPageEdge(layout) }]}
+            onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
+          >
+            {edge ? (
+              <View style={[styles.nextPage, edge]}>
+                {notebook.onTurn ? (
+                  <TurningEdge
+                    kind="notebook"
+                    top={0}
+                    next={notebook.next}
+                    scale={scale}
+                    button={false}
+                    onTurn={notebook.onTurn}
+                  />
+                ) : notebook.cover ? (
+                  <BackCover colour={notebook.cover} top={0} width={backCoverEdge(layout)} />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+      {notebook.where ? <Text style={styles.where}>{notebook.where}</Text> : null}
+      {notebook.writable ? <NewNote notebook={notebook} /> : null}
+    </View>
   );
 }
 
-/** The title row of a space's `notebook` shown on its own: its name, where the page is and the
- *  arrows that turn it, with the button that brings the list back while the notebook has the
- *  whole width, `onBringListBack`, or else `onHide`'s, which hides it. */
-export function NotebookTitle({
+/** The title row of a space's `notebook` with the whole width: the button that brings the list
+ *  back, `onBringListBack`, the space's name over Notebook, where the page is, the arrows that turn
+ *  it, Add page and the note's menu. */
+export function SpreadNotebookTitle({
   notebook,
   onBringListBack,
-  onHide,
 }: {
   notebook: Notebook;
-  onBringListBack?: () => void;
-  onHide?: () => void;
+  onBringListBack: () => void;
 }) {
-  const { wide } = useLayout();
   return (
     <TitleRow
-      title={`${notebook.name} notebook`}
-      before={
-        onBringListBack ? <BringListBack kind="notebook" onPress={onBringListBack} /> : undefined
-      }
+      title={notebook.name}
+      subtitle="Notebook"
+      before={<BringListBack kind="notebook" onPress={onBringListBack} />}
     >
-      {wide && notebook.where ? <Text style={text.subtitle}>{notebook.where}</Text> : null}
+      {notebook.where ? <Text style={text.subtitle}>{notebook.where}</Text> : null}
       <Arrows unit="page" {...notebook.turning} />
-      {onHide ? <Button title="Hide notebook" onPress={onHide} /> : null}
+      {notebook.writable ? (
+        <>
+          <Button
+            title="Add page"
+            small
+            picture="addPage"
+            disabled={!notebook.shown}
+            onPress={notebook.addPage}
+          />
+          <NoteMenu notebook={notebook} />
+        </>
+      ) : null}
     </TitleRow>
   );
 }
+
+/** New note, in the corner of the view that holds it in the capture button's place, which turns
+ *  the `notebook` to its fresh page. */
+export function NewNote({ notebook }: { notebook: Notebook }) {
+  return (
+    <InCaptureCorner>
+      <CaptureButton label="New note" onPress={notebook.newNote} />
+    </InCaptureCorner>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  pages: { flex: 1, flexDirection: "row" },
+  desk: { marginLeft: phonePageInset - deskMargin, marginRight: -deskMargin },
+  edge: { overflow: "hidden" },
+  nextPage: { position: "absolute", left: 0, right: 0 },
+  where: {
+    ...text.detail,
+    textAlign: "center",
+    marginLeft: phonePageInset,
+    marginRight: nextPageEdgeOnPhone,
+    marginBottom: spacing.small,
+  },
+});
