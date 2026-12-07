@@ -180,11 +180,9 @@ function ShownPage({
         }}
         isFixed={(sticker) => {
           const item = state.items.get(sticker.itemId);
-          return (
-            shown.has(sticker.id) ||
-            (item !== undefined && archivedSpaceOf(state, item) !== undefined)
-          );
+          return item !== undefined && archivedSpaceOf(state, item) !== undefined;
         }}
+        isPinned={(sticker) => shown.has(sticker.id)}
         page={size}
         placeOf={(sticker) => drawn(sticker).at}
         reachOf={(sticker) => drawn(sticker).reach}
