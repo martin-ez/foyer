@@ -116,7 +116,12 @@ test(
 
     await expect(page.getByText(`Under “${party}”`)).toBeHidden();
     await expect(viewTitle(page)).toHaveText("Personal");
-    await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
+    await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
     await saved(page);
+    await page.getByRole("button", { name: "Close" }).click();
+    await openCard(page, "Calendar");
+    await expect(
+      page.getByRole("list", { name: "Upcoming events" }).getByLabel(`Event: ${dinner}`),
+    ).toBeVisible();
   },
 );

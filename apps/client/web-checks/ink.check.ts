@@ -6,7 +6,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { framesSentBy, handwriting, inkDevice, inkFollowed, inkPixels, line } from "./ink";
 import { saveScreenshot } from "./screenshot";
-import { upToDate } from "./sync-status";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -71,6 +71,11 @@ test(
     await openSpaceOfItsOwn(page);
     const title = await addTask(page);
     await taskRow(page, title).click();
+    const under = `Write it up ${Date.now()}`;
+    await page.getByLabel("New task under it").fill(under);
+    await page.getByRole("button", { name: "Add under it" }).click();
+    await expect(stickerOf(page, under)).toBeVisible();
+    await saved(page);
     const sheet = sheetOf(page, title);
     const pageId = await inkFollowed(sent);
     const iPad = await inkDevice(page);
