@@ -59,10 +59,9 @@ export type Notebook = {
   reopen: () => void;
 };
 
-/** The notebook of the space `spaceId`, which opens on the page anyone changed last today, else on
- *  a fresh page at its end that becomes a note once something is put on it, or on `openNoteId`,
- *  reported with `onOpened`, and then stays there until it's reopened. A task or an event opened
- *  from the page opens with `onOpenItem`, when given, or among the notebook's tools. */
+/** The notebook of the space `spaceId`, open on the page changed last today, else a fresh page at
+ *  its end, or on `openNoteId`, reported with `onOpened`, until it's reopened. A task or an event
+ *  opened from the page opens with `onOpenItem`, when given, or among the notebook's tools. */
 export function useNotebook(
   spaceId: string,
   {

@@ -9,8 +9,8 @@ import type { HouseholdSync } from "../sync/household-sync";
 /** Which panel a space's view shows over its list: the spaces, or all the lists. */
 export type SpacePanel = "spaces" | "lists";
 
-/** A band under a space's title with what its boards don't hold yet: a field that adds a task to
- *  the space, and the buttons that show the spaces and all the lists over the list. */
+/** A band under a space's title: a field that adds a task to the space, and the buttons that show
+ *  the spaces and all the lists over the list. */
 export function SpaceListTools({
   spaceId,
   sync,

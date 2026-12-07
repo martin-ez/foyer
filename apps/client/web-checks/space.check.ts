@@ -7,13 +7,13 @@ import {
   typeOn,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { addTask, boxOf, bundleBuildTimeout, taskRow, viewTitle } from "./tasks";
+import { addTask, bundleBuildTimeout, taskRow, viewTitle } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-test("shows a space's name with whoever sees it, its list, and its notebook beside the list with Capture at the list's foot, or on a phone from a line above the list that says what's in it", async ({
+test("shows a space's name with whoever sees it, its list and its notebook beside it, and captures from the list, or on a phone opens the notebook from a line above the list that says what's in it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
@@ -48,17 +48,19 @@ test("shows a space's name with whoever sees it, its list, and its notebook besi
   await expect(freshPage(page)).toBeVisible();
   await expect(notebookBar.getByText("Page 1 of 1", { exact: true })).toBeVisible();
   await expect(taskRow(page, task)).toBeVisible();
-  const bar = await boxOf(notebookBar);
-  const atFoot = await boxOf(capture);
-  expect(atFoot.x + atFoot.width).toBeLessThanOrEqual(bar.x);
   await saveScreenshot(page, testInfo, "space");
+  const field = page.getByRole("textbox", { name: "Capture" });
+  await capture.click();
+  await expect(field).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(field).toBeHidden();
 
   await typeOn(page, freshPage(page), "Tulips by the gate");
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
   await expect(viewTitle(page)).toHaveText(`${space} notebook`);
   await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
   await expect(taskRow(page, task)).toBeHidden();
-  expect((await boxOf(capture)).x).toBeGreaterThan(bar.x);
+  await expect(capture).toBeVisible();
   await saveScreenshot(page, testInfo, "space-notebook-whole-width");
 
   await putNotebookBack(page);

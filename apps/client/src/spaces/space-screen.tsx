@@ -62,11 +62,6 @@ export function InboxKeptOpen({ inboxId }: { inboxId: string | undefined }) {
   return <SpaceScreen spaceId={inboxId} {...asked} />;
 }
 
-/** A space's view, the Inbox's too: its title, with the chips of whoever sees it and its menu, its
- *  tasks as a list in people's order, to tick, move and open, and its notebook, open beside the
- *  list on a wide screen, or on a phone on its own from a line above the list, on `note` when
- *  asked. A task opened shows its editor in the list's place, and its body page. An archived
- *  space's view is only looked at, and restored. */
 function SpaceScreen({ spaceId, note }: { spaceId: string; note?: string }) {
   const { member, state, sync } = useHousehold();
   const layout = useLayout();

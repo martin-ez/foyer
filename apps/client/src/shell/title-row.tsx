@@ -7,10 +7,9 @@ import { type CardsHandle, useCardsHandle } from "./cards-handle";
 
 const pullAfterPoints = 8;
 
-/** A view's title row: a control before the title, if any, the title, the line under it, what
- *  lies `beside` the title, such as the chips of whoever sees a space, and the view's controls,
- *  which wrap when they don't fit. Inside the frame, tapping the title or pulling it down shrinks
- *  the view into its card. */
+/** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
+ *  line under it, and the view's controls, which wrap when they don't fit. Inside the frame,
+ *  tapping the title or pulling it down shrinks the view into its card. */
 export function TitleRow({
   title,
   subtitle,
