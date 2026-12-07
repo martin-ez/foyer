@@ -56,15 +56,21 @@ export async function typeOn(page: Page, sheet: Locator, text: string) {
   await saved(page);
 }
 
-/** Makes a note in the open notebook of the space `space` on its fresh page, by typing `text` on
- *  it, names it `title`, and waits until it's saved. */
-export async function newNote(page: Page, space: string, title: string, text = "First line") {
+/** Makes a note in the open notebook of the space `space` on its fresh page, by typing `first` on
+ *  it or by doing what `first` does there, names it `title`, and waits until it's saved. */
+export async function newNote(
+  page: Page,
+  space: string,
+  title: string,
+  first: string | (() => Promise<void>) = "First line",
+) {
   const newOne = page.getByRole("button", { name: "New note" });
   if (await newOne.isEnabled()) await newOne.click();
   await expect(aboutFreshPage(page, space)).toBeVisible();
-  await typeOn(page, freshPage(page), text);
-  await expect(page.getByLabel("Note title")).toHaveValue(/^Note, /);
-  await page.getByLabel("Note title").fill(title);
+  await (typeof first === "string" ? typeOn(page, freshPage(page), first) : first());
+  const titleField = page.getByRole("textbox", { name: "Note title" });
+  await expect(titleField).toHaveValue(/^Note, /);
+  await titleField.fill(title);
   await page.getByRole("button", { name: "Rename" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
   await saved(page);

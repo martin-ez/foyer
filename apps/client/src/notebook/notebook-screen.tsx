@@ -198,7 +198,6 @@ export function NotebookScreen({
   );
 }
 
-/** A fresh page's note, before anything is put on its page: its id and the title it's made with. */
 type FreshNote = { noteId: string; title: string };
 
 function freshPageOf(fresh: FreshNote): NotePage {

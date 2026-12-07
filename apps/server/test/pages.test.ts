@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { theHousehold } from "../src/household";
 import { householdMigrations, migrate } from "../src/migrations";
 import {
+  type ChangeInit,
   Device,
   idOf,
   itemCreate,
@@ -24,7 +25,9 @@ import {
   pageCreate,
   signIn,
   spaceCreate,
+  stickerMove,
   stickerPlace,
+  stickerRemove,
   strokeAdd,
   strokeErase,
   textBlockCreate,
@@ -393,26 +396,79 @@ describe("when a page last changed", () => {
     expect(caughtUp && changedAtIn([caughtUp], pageId)).toBe(start + 6 * minute);
   });
 
-  it.each([
-    ["erasing ink", (strokeId: string) => strokeErase([strokeId])],
+  type Written = {
+    pageId: string;
+    strokeId: string;
+    groupId: string;
+    otherGroupId: string;
+    blockId: string;
+    stickerId: string;
+    taskId: string;
+  };
+
+  it.each<[string, (written: Written) => ChangeInit]>([
+    ["erasing ink", ({ strokeId }) => strokeErase([strokeId])],
+    ["sticking a task on it", ({ pageId, taskId }) => stickerPlace({ pageId, itemId: taskId })],
+    ["moving a sticker", ({ stickerId }) => stickerMove(stickerId, 120, 140)],
+    ["taking a sticker off", ({ stickerId }) => stickerRemove(stickerId)],
+    ["writing text", ({ pageId }) => textGroupCreate({ pageId })],
     [
-      "sticking a task on it",
-      (_: string, pageId: string, taskId: string) => stickerPlace({ pageId, itemId: taskId }),
+      "moving text",
+      ({ groupId }) => textChange({ case: "textGroupMove", value: { groupId, x: 80, y: 90 } }),
     ],
-  ] as const)("counts %s as a change", async (_, change) => {
+    [
+      "resizing text",
+      ({ groupId }) => textChange({ case: "textGroupResize", value: { groupId, width: 200 } }),
+    ],
+    ["deleting text", ({ groupId }) => textChange({ case: "textGroupDelete", value: { groupId } })],
+    ["adding a paragraph", ({ groupId }) => textBlockCreate({ groupId, order: "W" })],
+    [
+      "editing a paragraph",
+      ({ blockId }) =>
+        textChange({ case: "textBlockEdit", value: { blockId, markdown: "Buy bread" } }),
+    ],
+    [
+      "deleting a paragraph",
+      ({ blockId }) => textChange({ case: "textBlockDelete", value: { blockId } }),
+    ],
+    [
+      "moving a paragraph to other text",
+      ({ blockId, otherGroupId }) =>
+        textChange({
+          case: "textBlockMove",
+          value: { blockId, groupId: otherGroupId, order: "V" },
+        }),
+    ],
+  ])("counts %s as a change", async (_, change) => {
     const start = Date.now();
     clockAt(start);
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const taskId = await newTask(device, inbox);
     const note = itemCreate({ spaceId: inbox, kind: ItemKind.NOTE, title: "Ideas" });
     const pageId = itemPageId(idOf(note));
     const stroke = strokeAdd({ pageId });
-    await device.push(...together([note, pageCreate(bodyPage(idOf(note))), stroke]));
-    const taskId = await newTask(device, inbox);
+    const group = textGroupCreate({ pageId });
+    const block = textBlockCreate({ groupId: idOf(group) });
+    const otherGroup = textGroupCreate({ pageId, y: 400 });
+    const sticker = stickerPlace({ pageId, itemId: taskId });
+    await device.push(
+      ...together([note, pageCreate(bodyPage(idOf(note))), stroke, group, block, otherGroup]),
+      sticker,
+    );
     await device.updates();
+    const written: Written = {
+      pageId,
+      strokeId: idOf(stroke),
+      groupId: idOf(group),
+      otherGroupId: idOf(otherGroup),
+      blockId: idOf(block),
+      stickerId: idOf(sticker),
+      taskId,
+    };
 
     clockAt(start + 10 * minute);
-    await device.push(change(idOf(stroke), pageId, taskId));
+    await device.push(change(written));
 
     expect(changedAtIn(await device.updates(), pageId)).toBe(start + 10 * minute);
   });

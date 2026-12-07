@@ -84,4 +84,11 @@ describe("describePage", () => {
       "Gift ideas, page 2",
     );
   });
+
+  it("names a fresh page by the title its note will have, until the note is made", () => {
+    const fresh = { kind: "item", itemId: task.id, number: 1, title: "Note, 7 December" } as const;
+
+    expect(describePage(fresh, known())).toBe("Note, 7 December, page 1");
+    expect(describePage(fresh, known([task]))).toBe("Buy milk, page 1");
+  });
 });

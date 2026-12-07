@@ -39,7 +39,7 @@ async function stickHere(page: Page, kind: "task" | "note", title: string, elsew
   await page.getByRole("button", { name: "Done sticking" }).click();
 }
 
-test("sticks a task and a note on a note's page and on a task's body page, which another device sees, opens them, and takes one off without changing it", async ({
+test("sticks a task on a fresh page, which makes its note, and a note on it and on a task's body page, which another device sees, opens them, and takes one off without changing it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
@@ -49,9 +49,8 @@ test("sticks a task and a note on a note's page and on a task's body page, which
   const recipes = `Recipes ${Date.now()}`;
   await newNote(page, space, recipes);
   const ideas = `Gift ideas ${Date.now()}`;
-  await newNote(page, space, ideas);
+  await newNote(page, space, ideas, () => stickHere(page, "task", task));
 
-  await stickHere(page, "task", task);
   await stickHere(page, "note", recipes);
   await expect(stickerOf(page, task)).toBeVisible();
   await expect(noteStickerOf(page, recipes)).toBeVisible();

@@ -1896,8 +1896,6 @@ export class HouseholdSync {
   }
 }
 
-/** The pages whose ink, text or stickers a change changes, from what's known before it's made,
- *  or none for any other kind of change, as the household works them out. */
 function pagesWrittenOn(
   change: Change["change"],
   known: Pick<SyncState, "stickers" | "textGroups" | "textBlocks" | "strokes">,

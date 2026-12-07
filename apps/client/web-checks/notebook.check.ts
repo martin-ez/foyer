@@ -93,6 +93,30 @@ test(
 );
 
 test(
+  "opens a note stuck on a page in another space's notebook in its own space's notebook",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+    await openNotebookOf(page, space);
+    const recipes = `Recipes ${Date.now()}`;
+    await newNote(page, space, recipes);
+    const elsewhere = await createSpaceOfItsOwn(page);
+    await openNotebookOf(page, elsewhere);
+    const menu = `Menu ${Date.now()}`;
+    await newNote(page, elsewhere, menu);
+
+    await page.getByRole("button", { name: "Stick something here" }).click();
+    await page.getByLabel("Find something to stick here").fill(recipes);
+    await page.getByRole("button", { name: `Stick note “${recipes}” in ${space}` }).click();
+    await page.getByRole("button", { name: "Done sticking" }).click();
+    await page.getByRole("button", { name: `Note: ${recipes}` }).click();
+
+    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+    await expect(notePage(page, recipes, 1)).toBeVisible();
+  },
+);
+
+test(
   "opens the task under a note from the note's first page",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
