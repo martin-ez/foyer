@@ -2,17 +2,10 @@ import { limitItemTitle, timeOfDay } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useEffect, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Button, RoundButton } from "../design/buttons";
-import { band, field, text, textState } from "../design/styles";
+import { Field } from "../design/field";
+import { band, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { describeDay, describeTime } from "../page/calendar-date";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
@@ -68,10 +61,11 @@ export function AddToDay({
   const time = allDay
     ? ({ allDay: true, startsOn: date, endsOn: date } as const)
     : timeFromDraft({ allDay: false, startsOn: date, endsOn: date, ...times });
-  const problem =
-    sync.titleProblem(title) ??
+  const titleProblem = sync.titleProblem(title);
+  const otherProblem =
     ("problem" in time ? time.problem : null) ??
     (spaceId === null ? "Events go in spaces with a Google calendar." : null);
+  const problem = titleProblem ?? otherProblem;
   const done = doneTasks(state.items, state.completions.values());
   const undated = [...state.items.values()].filter(
     (item) => item.kind === ItemKind.TASK && item.date === "" && !done.has(item.id),
@@ -104,13 +98,12 @@ export function AddToDay({
             </Checkbox>
           ))}
         </View>
-        <TextInput
-          style={styles.input}
+        <Field
+          label="Title"
           value={title}
           onChangeText={(text) => setTitle(limitItemTitle(text))}
           onSubmitEditing={add}
-          placeholder="Title"
-          accessibilityLabel="Title"
+          problem={title === "" ? null : titleProblem}
         />
         {adding === "event" ? (
           <View style={styles.row}>
@@ -119,19 +112,19 @@ export function AddToDay({
             </Checkbox>
             {allDay ? null : (
               <>
-                <TextInput
-                  style={styles.input}
+                <Field
+                  label="Starts at"
+                  style={styles.time}
                   value={times.startTime}
                   onChangeText={(startTime) => setTimes({ ...times, startTime })}
-                  placeholder="Starts at, as in 19:00"
-                  accessibilityLabel="Starts at"
+                  placeholder="As in 19:00"
                 />
-                <TextInput
-                  style={styles.input}
+                <Field
+                  label="Ends at"
+                  style={styles.time}
                   value={times.endTime}
                   onChangeText={(endTime) => setTimes({ ...times, endTime })}
-                  placeholder="Ends at, as in 20:00"
-                  accessibilityLabel="Ends at"
+                  placeholder="As in 20:00"
                 />
               </>
             )}
@@ -149,7 +142,7 @@ export function AddToDay({
             </Checkbox>
           ))}
         </View>
-        {problem && title !== "" ? <Text style={styles.problem}>{problem}</Text> : null}
+        {otherProblem && title !== "" ? <Text style={styles.problem}>{otherProblem}</Text> : null}
         <View style={styles.row}>
           <Button
             title={adding === "task" ? "Add task" : "Add event"}
@@ -201,6 +194,6 @@ const styles = StyleSheet.create({
   line: text.detail,
   title: text.entry,
   task: { paddingVertical: spacing.extraSmall },
-  input: field,
+  time: { flex: 1, minWidth: 120 },
   problem: { ...text.detail, ...textState.alert },
 });

@@ -330,10 +330,12 @@ export const radii = {
 } as const;
 
 /** How wide lines are, in points: hairline borders, and the strokes of the rules printed on pages,
- *  of fields and boxes, and of the rings around markers and the chosen ink. */
+ *  of fields and boxes, and of the rings around markers and the chosen ink, and the line of a
+ *  field while someone writes on it or once what's written is refused. */
 export const lines = {
   hairline: 1,
   stroke: 1.5,
+  writing: 2,
 } as const;
 
 /** How typed text is laid out on pages, in the page's own points: its colour, how far apart its

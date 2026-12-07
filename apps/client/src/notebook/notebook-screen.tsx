@@ -2,10 +2,11 @@ import { itemPageId, limitItemTitle, newId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { Button, RoundButton } from "../design/buttons";
-import { band, field, text, useLayout } from "../design/styles";
+import { Field } from "../design/field";
+import { band, text, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { NotebookHead } from "../page/notebook-head";
@@ -276,12 +277,13 @@ function NoteBar({
 
   return (
     <Bar oneLine>
-      <TextInput
-        style={[styles.input, styles.grow]}
+      <Field
+        label="Note title"
+        labelHidden
+        style={styles.grow}
         value={shownTitle}
         onChangeText={(text) => setTitle(limitItemTitle(text))}
         onSubmitEditing={rename}
-        accessibilityLabel="Note title"
       />
       <Button title="Rename" disabled={!changed || problem !== null} onPress={rename} />
       <Text style={styles.line}>{describePage(openPageOf(page), state)}</Text>
@@ -363,7 +365,6 @@ const styles = StyleSheet.create({
   line: text.detail,
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   grow: { flex: 1, minWidth: 120 },
-  input: field,
   details: band,
   form: { gap: spacing.small, padding: spacing.medium },
 });

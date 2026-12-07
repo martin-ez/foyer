@@ -1,8 +1,8 @@
 import { limitSpaceName } from "@foyer/shared";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Button } from "../design/buttons";
-import { field, text, textState } from "../design/styles";
+import { Field } from "../design/field";
 import { spacing } from "../design/tokens";
 
 /** A field to rename the space called `name`, with Save and Cancel, and why the household would
@@ -28,33 +28,24 @@ export function RenameSpace({
   };
 
   return (
-    <View>
+    <View style={styles.rename}>
+      <Field
+        label={`New name for ${name}`}
+        value={draft}
+        onChangeText={(text) => setDraft(limitSpaceName(text))}
+        onSubmitEditing={save}
+        problem={problem}
+        autoFocus
+      />
       <View style={styles.row}>
-        <TextInput
-          style={[styles.input, styles.grow]}
-          value={draft}
-          onChangeText={(text) => setDraft(limitSpaceName(text))}
-          onSubmitEditing={save}
-          accessibilityLabel={`New name for ${name}`}
-          autoFocus
-        />
         <Button title="Save" look="ink" disabled={problem !== null} onPress={save} />
         <Button title="Cancel" onPress={onDone} />
       </View>
-      {problem ? <Text style={styles.problem}>{problem}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: spacing.small,
-    paddingVertical: spacing.extraSmall,
-  },
-  grow: { flex: 1 },
-  input: field,
-  problem: { ...text.detail, ...textState.alert },
+  rename: { gap: spacing.small, paddingVertical: spacing.extraSmall },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
 });
