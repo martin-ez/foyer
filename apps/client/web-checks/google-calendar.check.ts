@@ -158,6 +158,9 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await openCard(page, "Calendar");
 
   await page.getByRole("button", { name: "New event" }).click();
+  const blank = page.getByText("A title can't be blank.");
+  await expect(page.getByRole("button", { name: "Add event" })).toBeDisabled();
+  await expect(blank).toBeHidden();
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("First day").fill(tomorrow);
   await page.getByLabel("Starts at").fill("7pm");
@@ -177,6 +180,9 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await listed.click();
   await page.getByRole("button", { name: "Move to Personal" }).click();
   await expect(page.getByText("In Personal")).toBeVisible();
+  await page.getByLabel("Title").fill("");
+  await expect(blank).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByLabel("Title").fill(`${title} with Sam`);
   await page.getByRole("checkbox", { name: "All day" }).click();
   await page.getByRole("button", { name: "Save" }).click();

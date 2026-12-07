@@ -207,7 +207,7 @@ test("makes a space from the cards, and its card comes forward", async ({ page }
   await showAllCards(page);
 
   await page.getByRole("button", { name: "New space" }).click();
-  const field = page.getByLabel("New space's name");
+  const field = page.getByLabel("Space name");
   await expect(field).toBeFocused();
   await expect(page.getByRole("button", { name: "Create shared" })).toBeDisabled();
   const name = `Space ${Date.now()}`;
@@ -230,7 +230,7 @@ test("cancels a new space without making it", async ({ page }, testInfo) => {
   const name = `Space ${Date.now()}`;
 
   await page.getByRole("button", { name: "New space" }).click();
-  await page.getByLabel("New space's name").fill(name);
+  await page.getByLabel("Space name").fill(name);
   await page.getByRole("button", { name: "Cancel" }).click();
 
   await expect(page.getByRole("dialog", { name: "New space" })).toBeHidden();

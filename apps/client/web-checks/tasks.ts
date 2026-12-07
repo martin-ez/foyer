@@ -18,7 +18,7 @@ export async function openApp(page: Page) {
 export async function createSpace(page: Page, name: string, kind: "shared" | "personal") {
   await showAllCards(page);
   await page.getByRole("button", { name: "New space" }).click();
-  await page.getByLabel("New space's name").fill(name);
+  await page.getByLabel("Space name").fill(name);
   await page.getByRole("button", { name: `Create ${kind}` }).click();
   await expect(card(page, name)).toBeAttached();
   await saved(page);

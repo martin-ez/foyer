@@ -1,6 +1,7 @@
 import { formatRepeat, type MonthlyOn, weekdays } from "@foyer/shared";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { choice, field, text, textState } from "../design/styles";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Field } from "../design/field";
+import { choice, text, textState } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { Checkbox } from "./checkbox";
 import {
@@ -56,7 +57,9 @@ export function RepeatPicker({
         <>
           <View style={styles.row}>
             <Text style={styles.line}>Every</Text>
-            <TextInput
+            <Field
+              label={`Repeat every how many ${unit}`}
+              labelHidden
               style={styles.input}
               value={rule.interval > 0 ? String(rule.interval) : ""}
               onChangeText={(text) => {
@@ -64,7 +67,6 @@ export function RepeatPicker({
                 setRule({ ...rule, interval: digits === "" ? 0 : Number(digits) });
               }}
               inputMode="numeric"
-              accessibilityLabel={`Repeat every how many ${unit}`}
             />
             <Text style={styles.line}>{unit}</Text>
           </View>
@@ -158,7 +160,7 @@ const styles = StyleSheet.create({
   picker: { gap: spacing.small },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   line: text.detail,
-  input: { ...field, width: 48 },
+  input: { width: 48 },
   choice: {
     ...choice,
     borderColor: colours.rule,

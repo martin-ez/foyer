@@ -1,9 +1,10 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { field, sheet, text } from "../design/styles";
+import { Field } from "../design/field";
+import { sheet, text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
@@ -47,12 +48,12 @@ export function StickOnPage({
         {children}
         {open ? (
           <ScrollView style={styles.panel} contentContainerStyle={styles.form}>
-            <TextInput
-              style={styles.input}
+            <Field
+              label="Find something to stick here"
+              labelHidden
               value={search}
               onChangeText={setSearch}
               placeholder="Find a task, event or note"
-              accessibilityLabel="Find something to stick here"
             />
             {matches.map((item) => (
               <Button
@@ -121,7 +122,6 @@ const styles = StyleSheet.create({
     maxHeight: "80%",
   },
   form: { gap: spacing.small, padding: spacing.medium },
-  input: field,
   list: { gap: spacing.extraSmall },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   line: text.detail,

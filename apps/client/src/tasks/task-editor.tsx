@@ -2,9 +2,10 @@ import { isIsoDate, isTimeOfDay, limitItemDescription, limitItemTitle } from "@f
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Button, RoundButton } from "../design/buttons";
-import { band, field, text, textState, useLayout } from "../design/styles";
+import { Field } from "../design/field";
+import { band, text, textState, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { Chip } from "../people/chip";
@@ -50,11 +51,13 @@ export function TaskEditor({
   const changes = changedFields(task, edits);
   const today = localToday();
   const datedOrToday = isIsoDate(date) ? date : today;
-  const problem =
-    sync.titleProblem(title) ??
-    (date !== "" && !isIsoDate(date) ? "A date is a day, as in 2026-11-17." : null) ??
-    (time !== "" && !isTimeOfDay(time) ? "A time is hours and minutes, as in 19:00." : null) ??
-    repeatProblem(repeat, date, today);
+  const problems = {
+    title: sync.titleProblem(title),
+    date: date !== "" && !isIsoDate(date) ? "A date is a day, as in 2026-11-17." : null,
+    time: time !== "" && !isTimeOfDay(time) ? "A time is hours and minutes, as in 19:00." : null,
+    repeat: repeatProblem(repeat, date, today),
+  };
+  const problem = problems.title ?? problems.date ?? problems.time ?? problems.repeat;
   const edit = (field: keyof TaskFieldsAsText, value: string) =>
     setEdits((before) => ({ ...before, [field]: value }));
   const chooseRepeat = (choice: RepeatChoice) =>
@@ -93,38 +96,36 @@ export function TaskEditor({
         <Checkbox checked={done} label="Done" onChange={(ticked) => tick(task.id, ticked)}>
           <Text style={styles.line}>{task.repeat ? `Done for ${task.date}` : "Done"}</Text>
         </Checkbox>
-        <TextInput
-          style={styles.input}
+        <Field
+          label="Title"
           value={title}
           onChangeText={(text) => edit("title", limitItemTitle(text))}
-          accessibilityLabel="Title"
+          problem={problems.title}
         />
-        <TextInput
-          style={[styles.input, styles.description]}
+        <Field
+          label="Description"
           value={description}
           onChangeText={(text) => edit("description", limitItemDescription(text))}
-          placeholder="Description"
-          accessibilityLabel="Description"
           multiline
         />
-        <TextInput
-          style={styles.input}
+        <Field
+          label="Date"
           value={date}
           onChangeText={(text) => edit("date", text)}
-          placeholder="Date, as in 2026-11-17"
-          accessibilityLabel="Date"
+          placeholder="As in 2026-11-17"
+          problem={problems.date}
         />
         {date === "" ? null : (
-          <TextInput
-            style={styles.input}
+          <Field
+            label="Time"
             value={time}
             onChangeText={(text) => edit("time", text)}
-            placeholder="Time, as in 19:00, or none"
-            accessibilityLabel="Time"
+            placeholder="As in 19:00, or none"
+            problem={problems.time}
           />
         )}
         <RepeatPicker choice={repeat} date={datedOrToday} onChange={chooseRepeat} />
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+        {problems.repeat ? <Text style={styles.problem}>{problems.repeat}</Text> : null}
         <View style={styles.row}>
           <Button
             title="Save"
@@ -181,8 +182,6 @@ export function TaskEditor({
 const styles = StyleSheet.create({
   panel: band,
   form: { gap: spacing.small, padding: spacing.medium },
-  input: field,
-  description: { minHeight: 80, textAlignVertical: "top" },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   line: text.detail,
   history: { gap: spacing.extraSmall },

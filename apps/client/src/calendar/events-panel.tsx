@@ -2,17 +2,10 @@ import { limitItemDescription, limitItemTitle, sameEventTime } from "@foyer/shar
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Button, RoundButton } from "../design/buttons";
-import { band, field, text, textState } from "../design/styles";
+import { Field } from "../design/field";
+import { band, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { SpaceName } from "../spaces/space-tab";
@@ -137,7 +130,9 @@ export function EventEditor({
   const description = edits.description ?? event?.description ?? "";
   const draft = edits.time ?? (time ? draftOf(time) : newEventDraft());
   const chosen = timeFromDraft(draft);
-  const problem = sync.titleProblem(title) ?? ("problem" in chosen ? chosen.problem : null);
+  const titleProblem = sync.titleProblem(title);
+  const timeProblem = "problem" in chosen ? chosen.problem : null;
+  const problem = titleProblem ?? timeProblem;
   const edit = (more: EventEdits) => setEdits((before) => ({ ...before, ...more }));
   const editTime = (more: Partial<EventTimeDraft>) => edit({ time: { ...draft, ...more } });
 
@@ -175,19 +170,16 @@ export function EventEditor({
             Calendar.
           </Text>
         ) : null}
-        <TextInput
-          style={styles.input}
+        <Field
+          label="Title"
           value={title}
           onChangeText={(text) => edit({ title: limitItemTitle(text) })}
-          placeholder="Title"
-          accessibilityLabel="Title"
+          problem={event || title !== "" ? titleProblem : null}
         />
-        <TextInput
-          style={[styles.input, styles.description]}
+        <Field
+          label="Description"
           value={description}
           onChangeText={(text) => edit({ description: limitItemDescription(text) })}
-          placeholder="Description"
-          accessibilityLabel="Description"
           multiline
         />
         <EventTimeFields draft={draft} onChange={editTime} />
@@ -207,7 +199,7 @@ export function EventEditor({
             ))}
           </View>
         )}
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+        {timeProblem ? <Text style={styles.problem}>{timeProblem}</Text> : null}
         <View style={styles.row}>
           <Button
             title={event ? "Save" : "Add event"}
@@ -269,38 +261,38 @@ export function EventTimeFields({
         <Text style={styles.line}>All day</Text>
       </Checkbox>
       <View style={styles.row}>
-        <TextInput
-          style={styles.input}
+        <Field
+          label="First day"
+          style={styles.half}
           value={draft.startsOn}
           onChangeText={(startsOn) => onChange({ startsOn })}
-          placeholder="First day, as in 2026-11-17"
-          accessibilityLabel="First day"
+          placeholder="As in 2026-11-17"
         />
         {draft.allDay ? null : (
-          <TextInput
-            style={styles.input}
+          <Field
+            label="Starts at"
+            style={styles.half}
             value={draft.startTime}
             onChangeText={(startTime) => onChange({ startTime })}
-            placeholder="Starts at, as in 19:00"
-            accessibilityLabel="Starts at"
+            placeholder="As in 19:00"
           />
         )}
       </View>
       <View style={styles.row}>
-        <TextInput
-          style={styles.input}
+        <Field
+          label="Last day"
+          style={styles.half}
           value={draft.endsOn}
           onChangeText={(endsOn) => onChange({ endsOn })}
-          placeholder="Last day, as in 2026-11-17"
-          accessibilityLabel="Last day"
+          placeholder="As in 2026-11-17"
         />
         {draft.allDay ? null : (
-          <TextInput
-            style={styles.input}
+          <Field
+            label="Ends at"
+            style={styles.half}
             value={draft.endTime}
             onChangeText={(endTime) => onChange({ endTime })}
-            placeholder="Ends at, as in 20:00"
-            accessibilityLabel="Ends at"
+            placeholder="As in 20:00"
           />
         )}
       </View>
@@ -321,7 +313,6 @@ const styles = StyleSheet.create({
   event: { paddingVertical: spacing.extraSmall },
   title: text.entry,
   line: text.detail,
-  input: field,
-  description: { minHeight: 60, textAlignVertical: "top" },
+  half: { flex: 1, minWidth: 140 },
   problem: { ...text.detail, ...textState.alert },
 });

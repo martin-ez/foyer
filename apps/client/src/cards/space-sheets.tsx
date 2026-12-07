@@ -1,9 +1,10 @@
 import { limitSpaceName } from "@foyer/shared";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { field, sheet, text, textState } from "../design/styles";
+import { Field } from "../design/field";
+import { sheet, text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { SpaceName } from "../spaces/space-tab";
 
@@ -27,15 +28,14 @@ export function NewSpaceSheet({
         <Text style={styles.heading} accessibilityRole="header">
           New space
         </Text>
-        <TextInput
-          style={styles.input}
+        <Field
+          label="Space name"
           value={name}
           autoFocus
           onChangeText={(typed) => setName(limitSpaceName(typed))}
-          placeholder="New space's name"
-          accessibilityLabel="New space's name"
+          placeholder="Name this space"
+          problem={problem}
         />
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
         <View style={styles.row}>
           <Button
             title="Create shared"
@@ -99,8 +99,6 @@ const styles = StyleSheet.create({
   sheet: { ...sheet, width: sizes.panel, maxWidth: "100%", maxHeight: "100%", flexShrink: 1 },
   entries: { gap: spacing.small, padding: spacing.medium },
   heading: text.heading,
-  input: field,
-  problem: { ...text.detail, ...textState.alert },
   line: text.detail,
   row: {
     flexDirection: "row",

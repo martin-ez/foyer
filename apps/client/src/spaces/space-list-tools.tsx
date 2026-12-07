@@ -1,8 +1,8 @@
 import { limitItemTitle } from "@foyer/shared";
 import { useState } from "react";
-import { StyleSheet, TextInput } from "react-native";
+import { StyleSheet } from "react-native";
 import { Button } from "../design/buttons";
-import { field } from "../design/styles";
+import { Field } from "../design/field";
 import { Bar } from "../shell/bars";
 import type { HouseholdSync } from "../sync/household-sync";
 
@@ -33,13 +33,14 @@ export function SpaceListTools({
 
   return (
     <Bar oneLine>
-      <TextInput
-        style={[styles.input, styles.grow]}
+      <Field
+        label="New task"
+        labelHidden
+        style={styles.grow}
         value={title}
         onChangeText={(text) => setTitle(limitItemTitle(text))}
         onSubmitEditing={add}
         placeholder="New task"
-        accessibilityLabel="New task"
       />
       <Button title="Add task" look="ink" disabled={blocked} onPress={add} />
       <Button
@@ -56,5 +57,4 @@ export function SpaceListTools({
 
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 120 },
-  input: field,
 });
