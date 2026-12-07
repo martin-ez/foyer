@@ -9,7 +9,7 @@ import {
   showAllCards,
   titleHandle,
 } from "./moving";
-import { openNotebookOf } from "./notes";
+import { notebookOnItsOwn, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { allCardsMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -175,7 +175,8 @@ test("keeps each view as it was left while another is in front", async ({ page }
   await expect(viewTitle(page)).toHaveText(second);
   await openCard(page, "Today");
   await openCard(page, first);
-  await expect(viewTitle(page)).toHaveText(`${first} notebook`);
+  await expect(viewTitle(page)).toHaveText(first);
+  await expect(notebookOnItsOwn(page, first)).toBeVisible();
 });
 
 test("swipes along the cards on a phone, and jumps to one by its name", async ({

@@ -53,9 +53,9 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   const otherTask = await addTask(page, `Order the cake ${Date.now()}`);
   await openNotebookOf(page, space);
   const recipes = `Recipes ${Date.now()}`;
-  await newNote(page, space, recipes);
+  await newNote(page, recipes);
   const ideas = `Gift ideas ${Date.now()}`;
-  await newNote(page, space, ideas, () => stickHere(page, "task", task));
+  await newNote(page, ideas, () => stickHere(page, "task", task));
 
   await stickHere(page, "note", recipes);
   await expect(stickerOf(page, task)).toBeVisible();
@@ -123,7 +123,7 @@ test(
     const own = await createSpaceOfItsOwn(page);
     await openNotebookOf(page, own);
     const note = `Surprise party plans ${Date.now()}`;
-    await newNote(page, own, note);
+    await newNote(page, note);
     await openSpace(page, shared);
     const task = await addTask(page, `Book the hall ${Date.now()}`);
 
@@ -162,7 +162,7 @@ test(
     const task = await addTask(page, `Fix the fence ${Date.now()}`);
     await openNotebookOf(page, space);
     const note = `Garden ${Date.now()}`;
-    await newNote(page, space, note);
+    await newNote(page, note);
     await stickHere(page, "task", task, ` in ${elsewhere}`);
     await saved(page);
 

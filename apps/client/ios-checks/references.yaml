@@ -12,7 +12,7 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - inputText: ${output.task}
 - tapOn: Add task
 - assertVisible: "Done: ${output.task}"
-- tapOn: Notebook
+- tapOn: Give the notebook the whole width
 - tapOn: New note
 - assertVisible: Note, .*, page 1
 - tapOn: Stick something here
@@ -21,16 +21,18 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: Stick task “${output.task}”
 - tapOn: Close
 - assertVisible: "Task: ${output.task}"
+- tapOn: "This note: rename, move, put under another item or delete"
+- tapOn: Rename
 - tapOn: Note title
 - eraseText
 - inputText: ${output.note}
-- tapOn: Rename
+- tapOn: Save
 - assertVisible: ${output.note}, page 1
 - takeScreenshot: references-on-note-page-ipad
 - tapOn: "Task: ${output.task}"
 - assertVisible: Close
 - tapOn: Close
-- tapOn: Hide notebook
+- tapOn: Bring the list back beside the notebook
 - tapOn: ${output.task}
 - tapOn: Stick something here
 - tapOn: Find something to stick here

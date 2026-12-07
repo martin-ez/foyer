@@ -33,10 +33,24 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
     await saveScreenshot(page, testInfo, "space");
 
     await line.click();
-    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+    const back = page.getByRole("button", { name: `Back to ${space}`, exact: true });
+    await expect(back).toBeVisible();
+    await expect(viewTitle(page)).toHaveText(space);
+    await expect(page.getByText("Notebook", { exact: true }).filter({ visible: true })).toHaveCount(
+      1,
+    );
+    await expect(line).toBeHidden();
+    await expect(capture).toBeHidden();
+    await expect(
+      page.getByText("Page 1 of 1", { exact: true }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Turn to the next page" })).toHaveCount(0);
+    await saveScreenshot(page, testInfo, "space-notebook-phone");
     const title = `Spring planting ${Date.now()}`;
-    await newNote(page, space, title, "Tulips by the gate");
-    await putNotebookBack(page);
+    await newNote(page, title, "Tulips by the gate");
+    await back.click();
+    await expect(back).toBeHidden();
+    await expect(capture).toBeVisible();
     await expect(viewTitle(page)).toHaveText(space);
     await expect(line).toContainText(`1 note · changed today: ${title}`);
     await expect(taskRow(page, task)).toBeVisible();
@@ -58,10 +72,13 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
 
   await typeOn(page, freshPage(page), "Tulips by the gate");
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
-  await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+  await expect(viewTitle(page)).toHaveText(space);
+  await expect(page.getByText("Notebook", { exact: true }).filter({ visible: true })).toHaveCount(
+    1,
+  );
   await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
   await expect(taskRow(page, task)).toBeHidden();
-  await expect(capture).toBeVisible();
+  await expect(capture).toBeHidden();
   await saveScreenshot(page, testInfo, "space-notebook-whole-width");
 
   await putNotebookBack(page);

@@ -91,43 +91,49 @@ export function BringListBack({ kind, onPress }: { kind: PageKind; onPress: () =
  *  its guides, and views printed on it, laid out in its points, such as a note's head. */
 export type NextPage = { size: PageSize; ruling?: Ruling; printed?: ReactNode };
 
-/** The edge of the next page, or the next day's, peeking in at the right of a page with the whole
- *  width, from `top` points down, with a round button in it. Tapping either turns to it. It shows
+/** The edge of the next page, or the next day's, peeking in at the right of a page from `top`
+ *  points down, which turns to it, as its round `button` does where there's room for one. It shows
  *  what's printed on the `next` page, `scale` times its size, as the page beside it is. */
 export function TurningEdge({
   kind,
   top,
   next,
   scale = 0,
+  button = true,
   onTurn,
 }: {
   kind: PageKind;
   top: number;
   next?: NextPage;
   scale?: number;
+  button?: boolean;
   onTurn: () => void;
 }) {
   return (
     <View style={styles.edge}>
       <Pressable
-        accessible={false}
-        focusable={false}
+        accessible={!button}
+        accessibilityRole={button ? undefined : "button"}
+        accessibilityLabel={button ? undefined : `Turn to ${words[kind].next}`}
+        focusable={!button}
         onPress={onTurn}
         style={[styles.nextPage, { top }]}
       >
         {next && scale > 0 ? <PrintedOnNext next={next} scale={scale} /> : null}
       </Pressable>
-      <View style={styles.middle}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Turn to ${words[kind].next}`}
-          hitSlop={(sizes.touchTarget - sizes.nextPage.button) / 2}
-          onPress={onTurn}
-          style={({ pressed }) => [styles.turn, pressed ? styles.pressed : null]}
-        >
-          <Picture picture="next" size={sizes.icon.small} colour={colours.strong} />
-        </Pressable>
-      </View>
+      {button ? (
+        <View style={styles.middle}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Turn to ${words[kind].next}`}
+            hitSlop={(sizes.touchTarget - sizes.nextPage.button) / 2}
+            onPress={onTurn}
+            style={({ pressed }) => [styles.turn, pressed ? styles.pressed : null]}
+          >
+            <Picture picture="next" size={sizes.icon.small} colour={colours.strong} />
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }

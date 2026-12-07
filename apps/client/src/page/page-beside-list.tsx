@@ -82,7 +82,7 @@ export function PageBesideList({
 
   return (
     <View style={styles.fill} onLayout={measure}>
-      <View ref={listRef} style={lies === "beside" ? placed(at?.list) : null}>
+      <View ref={listRef} style={[styles.above, lies === "beside" ? placed(at?.list) : null]}>
         {title}
         <View
           style={lies === "spread" ? styles.away : lies === "beside" ? styles.fill : styles.natural}
@@ -137,6 +137,7 @@ function placed(box: Box | undefined): ViewStyle {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  above: { zIndex: 1 },
   natural: { flexShrink: 0 },
   away: { display: "none" },
   spread: { flex: 1, flexDirection: "row" },

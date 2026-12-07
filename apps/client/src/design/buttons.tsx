@@ -10,6 +10,9 @@ export type ButtonLook = "ink" | "pencil";
 /** What a round button shows in place of words. */
 export type ButtonPicture = "add" | "close";
 
+/** What a button shows before its words: a plus or a cross, or a page with a plus, to add one. */
+export type WordsPicture = ButtonPicture | "addPage";
+
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
  *  and pencil, the default, for every other choice. A `small` one, such as Today among a view's
  *  arrows, is drawn lower but tapped as any other. A `picture` goes before the title. */
@@ -25,12 +28,14 @@ export function Button({
   title: string;
   look?: ButtonLook;
   small?: boolean;
-  picture?: ButtonPicture;
+  picture?: WordsPicture;
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
 }) {
   const ink = disabled ? colours.faint : look === "ink" ? colours.sticker : colours.strong;
+  const pictureSize =
+    picture === "add" || picture === "close" ? sizes.icon.round : sizes.icon.button;
   return (
     <Pressable
       accessibilityRole="button"
@@ -47,7 +52,7 @@ export function Button({
         ...looksFor(look, pressed, disabled),
       ]}
     >
-      {picture ? <Picture picture={picture} size={sizes.icon.round} colour={ink} /> : null}
+      {picture ? <Picture picture={picture} size={pictureSize} colour={ink} /> : null}
       <Text
         style={[
           text.message,
@@ -141,14 +146,15 @@ export function Tab({
 }
 
 /** The capture button: dark and round with a plus, larger on a wide screen, and raised off the
- *  view it sits on. `expanded` says whether what it opens is open. */
+ *  view it sits on, as is a notebook's New note in its place. `expanded` says whether what it
+ *  opens is open, when it opens something. */
 export function CaptureButton({
   label,
   expanded,
   onPress,
 }: {
   label: string;
-  expanded: boolean;
+  expanded?: boolean;
   onPress: () => void;
 }) {
   const { wide } = useLayout();

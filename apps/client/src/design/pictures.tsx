@@ -2,11 +2,12 @@ import { StyleSheet, View } from "react-native";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
-/** What a picture shows: a plus to add, a cross to close on a round button and a larger one to
- *  close on its own, the chevron beside a view's title, the arrows back and on, a menu's dots, a
- *  day, a week and a month, corners pointing out and in, a pen's tick and an event's ticket. */
+/** What a picture shows: a plus to add, crosses to close, the chevron beside a view's title, the
+ *  arrows back and on, a menu's dots, a day, a week and a month, corners pointing out and in, a
+ *  pen's tick, an event's ticket and a page with a plus, to add one. */
 export type PictureName =
   | "add"
+  | "addPage"
   | "close"
   | "cross"
   | "down"
@@ -89,6 +90,18 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { line: [20, 10, 14, 10] },
       { line: [14, 10, 14, 4] },
       { line: [14, 10, 21, 3] },
+    ],
+  },
+  addPage: {
+    stroke: marks.outline,
+    marks: [
+      { line: [7, 3, 14, 3] },
+      { line: [14, 3, 18, 7] },
+      { line: [18, 7, 18, 21] },
+      { line: [18, 21, 7, 21] },
+      { line: [7, 21, 7, 3] },
+      { line: [12, 10, 12, 17] },
+      { line: [8.5, 13.5, 15.5, 13.5] },
     ],
   },
   tick: {

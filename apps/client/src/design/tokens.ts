@@ -178,9 +178,9 @@ export const sizes = {
    *  and how many sheets' edges show under it. */
   notebookCover: { width: 40, height: 52, spine: 3, sheets: 3 },
   /** How long the strokes of a button's picture are, on a round button and the capture button,
-   *  and the boxes other pictures are drawn in: small beside a view's title and in the Calendar's
-   *  switch, large on arrows and menus. */
-  icon: { round: 12, capture: 18, small: 20, large: 22 },
+   *  and the boxes other pictures are drawn in: before a button's words, small beside a view's
+   *  title and in the Calendar's switch, large on arrows and menus. */
+  icon: { round: 12, capture: 18, button: 18, small: 20, large: 22 },
   /** A panel or a question laid over a view. */
   panel: 320,
   /** A sheet's widest on a wide screen: the capture's, and a question's or a search's. On a phone,
@@ -192,13 +192,14 @@ export const sizes = {
    *  the space between the list and the page. */
   besideList: { list: { iPad: 500, desktop: 580 }, gap: { iPad: 40, desktop: 56 } },
   /** The edge of the next page that peeks in at the right of a page with the whole width, on the
-   *  iPad and on a desktop, the shade along it, and the round button in it that turns to it. */
+   *  iPad and on a desktop, or of a notebook's page on a phone, the shade along it, and the round
+   *  button in it that turns to it on a wide screen. */
   nextPage: {
-    edge: { iPad: 80, desktop: 96 },
+    edge: { phone: 18, iPad: 80, desktop: 96 },
     shade: 48,
     button: 40,
     /** The edge of a notebook's back cover, which lies in the next page's place after its last. */
-    cover: { iPad: 50, desktop: 60 },
+    cover: { phone: 12, iPad: 50, desktop: 60 },
     /** The shade along the back cover where it's bound. */
     coverShade: 14,
   },
