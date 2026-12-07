@@ -14,7 +14,6 @@ import {
   signedOutCloseCode,
   spacePageId,
   stickerGap,
-  strokeBounds,
   weekPageSize,
 } from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
@@ -2571,7 +2570,13 @@ describe("calendar stickers", () => {
   const timeline = dayTimeline(a4Portrait);
   const heightAt = (minutes: number) => Math.round(heightOfTime(timeline, minutes) * 100) / 100;
   const at = (day: string, hours: number, minutes = 0) =>
-    new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8)), hours, minutes).getTime();
+    new Date(
+      Number(day.slice(0, 4)),
+      Number(day.slice(5, 7)) - 1,
+      Number(day.slice(8)),
+      hours,
+      minutes,
+    ).getTime();
 
   beforeEach(() => {
     sync = new HouseholdSync({ memberId: me, connect, today: () => today });
@@ -2723,7 +2728,12 @@ describe("calendar stickers", () => {
       height: 90.4,
     };
     startUpToDate(
-      [spaceRow(1, inbox), spaceRow(2, personal), pageRow(3, { id: dayPage }), stickerRow(4, hidden)],
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, personal),
+        pageRow(3, { id: dayPage }),
+        stickerRow(4, hidden),
+      ],
       4,
     );
 
