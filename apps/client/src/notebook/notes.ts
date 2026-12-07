@@ -102,3 +102,17 @@ export function headOf(
   const made = note.createdAt && localToday(new Date(timestampMs(note.createdAt)));
   return { title: note.title, ...(made ? { day: describeDate(made, locale) } : null) };
 }
+
+/** What the line that opens a notebook says about it: how many `notes` it holds, and the title of
+ *  the one whose page anyone changed last today, if any, such as "12 notes · changed today:
+ *  Spring planting". */
+export function describeNotebook({
+  notes,
+  changedToday,
+}: {
+  notes: number;
+  changedToday: string | null;
+}): string {
+  const count = notes === 0 ? "No notes yet" : notes === 1 ? "1 note" : `${notes} notes`;
+  return changedToday === null ? count : `${count} · changed today: ${changedToday}`;
+}
