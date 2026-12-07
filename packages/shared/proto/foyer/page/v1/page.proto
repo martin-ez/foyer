@@ -65,9 +65,9 @@ message PageCreate {
   // a note is named by a new UUID version 7.
   string page_id = 1;
   PageKind kind = 2;
-  // For item pages: the task, event or note, which the member must see. A task's body page, a
-  // note's first page and the pages added to a note can be created, and an event's body page can't
-  // for now. Only a note has added pages.
+  // For item pages: the task, event or note, which the member must see. A task's or an event's
+  // body page, a note's first page and the pages added to a note can be created. Only a note has
+  // added pages.
   string item_id = 5;
   // The page's width and height in points, each a positive number. A page never changes size.
   double width = 6;
