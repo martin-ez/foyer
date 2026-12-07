@@ -30,6 +30,8 @@ export const colours = {
   black: "#1F1D1A",
   /** The binding across the top of a pad and of a wall calendar. */
   binding: "#4A443B",
+  /** The shade along the edge where a notebook's pages are bound. */
+  fold: "rgba(60, 48, 30, 0.16)",
   /** The Pencil's blue, which also shows how far an event reaches through its day. */
   blue: "#2255AA",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
@@ -180,8 +182,16 @@ export const sizes = {
    *  the space between the list and the page. */
   besideList: { list: { iPad: 500, desktop: 580 }, gap: { iPad: 40, desktop: 56 } },
   /** The edge of the next page that peeks in at the right of a page with the whole width, on the
-   *  iPad and on a desktop, the shade along it, and the round button in it that turns to it. */
-  nextPage: { edge: { iPad: 80, desktop: 96 }, shade: 48, button: 40 },
+   *  iPad and on a desktop, the shade along it, and the round button in it that turns to it; and
+   *  the edge of a notebook's back cover, in its place after the last page, and the shade along
+   *  the cover where it's bound. */
+  nextPage: {
+    edge: { iPad: 80, desktop: 96 },
+    shade: 48,
+    button: 40,
+    cover: { iPad: 50, desktop: 60 },
+    coverShade: 14,
+  },
   /** What a view prints around a calendar page: the hours beside a day, in a column `width` wide,
    *  `gap` before the page, when they're at least `apart` on the screen; the weekdays over a month,
    *  `above` it and `inset` into each day; and the dot that starts the line of now. */
@@ -279,6 +289,23 @@ export const calendarPrint = {
 export const notebookPrint = {
   guides: { top: 96, sides: 36, bottom: 30, apart: 18 },
   dot: 1.8,
+  /** The head printed on a note's first page, from the guides' side: the note's title, its top
+   *  `top` points down, and the line under it, with the space's tab, as large as beside a detail
+   *  in a list, then the space and the day the note was made. */
+  head: {
+    title: {
+      top: 30,
+      look: { family: "typed", weight: "semiBold", size: 24, colour: "black", lineHeight: 1.2 },
+    },
+    line: {
+      top: 66,
+      look: { family: "printed", weight: "regular", size: 12, colour: "label", lineHeight: 1.2 },
+    },
+  },
+  /** A page open in its notebook: how deep the shade is along its right edge, where it's bound to
+   *  the next, and how many edges of the pages turned before it show at its left at most, one
+   *  point apart. */
+  bound: { shade: { depth: 18, from: colours.fold, to: "rgba(60, 48, 30, 0)" }, edges: 7 },
 } as const;
 
 /** The spaces between and around things, in points, on a grid of 4, smallest first. */
@@ -298,6 +325,8 @@ export const radii = {
   round: 999,
   tabSpine: 1.5,
   tabEdge: 2.5,
+  /** The outer corners of a notebook's back cover. */
+  cover: 6,
 } as const;
 
 /** How wide lines are, in points: hairline borders, and the strokes of the rules printed on pages,
@@ -373,7 +402,18 @@ export const depth = {
       y: 0,
       blur: sizes.nextPage.shade,
       spread: -sizes.nextPage.shade,
-      colour: "rgba(60, 48, 30, 0.16)",
+      colour: colours.fold,
+      inset: true,
+    },
+  ] as readonly Shadow[],
+  /** The shade along a notebook's back cover where it's bound, `sizes.nextPage.coverShade` deep. */
+  cover: [
+    {
+      x: sizes.nextPage.coverShade,
+      y: 0,
+      blur: sizes.nextPage.coverShade,
+      spread: -sizes.nextPage.coverShade,
+      colour: "rgba(0, 0, 0, 0.22)",
       inset: true,
     },
   ] as readonly Shadow[],
@@ -567,18 +607,26 @@ export function cardTextStyle(look: CardTextLook, scale: number): TextStyle {
 }
 
 /** A card's shadows: the edges of the `sheets` under it, one point apart below and to its right,
- *  in the colours of a page's rules and of paper in shade by turns, and its shadow on the surface. */
+ *  and its shadow on the surface. */
 export function cardShadow(sheets: number): string {
-  const edges = Array.from(
-    { length: sheets },
-    (_, sheet): Shadow => ({
-      x: sheet + 1,
-      y: sheet + 1,
-      blur: 0,
-      colour: sheet % 2 === 0 ? colours.rule : colours.shade,
-    }),
-  );
-  return boxShadow([...edges, ...cards.shadow]);
+  return boxShadow([...sheetEdges(sheets, { x: 1, y: 1 }), ...cards.shadow]);
+}
+
+/** The edges of `sheets` sheets lying under another, each `step` further from it than the one
+ *  above, nearest first, in the colours of a page's rules and of paper in shade by turns. */
+export function sheetEdges(sheets: number, step: { x: number; y: number }): Shadow[] {
+  return Array.from({ length: Math.max(0, sheets) }, (_, sheet) => ({
+    x: step.x * (sheet + 1),
+    y: step.y * (sheet + 1),
+    blur: 0,
+    colour: sheet % 2 === 0 ? colours.rule : colours.shade,
+  }));
+}
+
+/** The edges of a notebook's pages turned before the page open in it, `turned` of them, showing at
+ *  its left one point apart, as many as `notebookPrint.bound` shows at most. */
+export function turnedPages(turned: number): Shadow[] {
+  return sheetEdges(Math.min(turned, notebookPrint.bound.edges), { x: -1, y: 0 });
 }
 
 /** The device a view is laid out for: a phone below `sizes.wideFrom` points wide; otherwise the

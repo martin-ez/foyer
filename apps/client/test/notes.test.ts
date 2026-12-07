@@ -3,9 +3,10 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { a4Portrait, itemPageId } from "@foyer/shared";
 import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Page, PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   guidesBefore,
+  headOf,
   newNoteTitle,
   notebookPages,
   notesInOrder,
@@ -177,5 +178,40 @@ describe("newNoteTitle", () => {
   it("names a new note by the day it was made, in the device's language", () => {
     expect(newNoteTitle("2026-11-29", "en-GB")).toBe("Note, 29 November 2026");
     expect(newNoteTitle("2026-11-29", "en-US")).toBe("Note, November 29, 2026");
+  });
+});
+
+describe("headOf", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = zone;
+  });
+  const seeds = { ...note("019a8f4e-5c00-7000-8000-0000000000f1", garden, "2026-11-29T23:30:00Z") };
+  const first = { noteId: seeds.id, pageId: itemPageId(seeds.id), number: 1 };
+
+  it("heads a note's first page with its title and the day it was made, on the device's own clock", () => {
+    process.env.TZ = "Europe/London";
+    expect(headOf(first, seeds, false, "en-GB")).toEqual({
+      title: seeds.title,
+      day: "29 November 2026",
+    });
+    process.env.TZ = "Pacific/Auckland";
+    expect(headOf(first, seeds, false, "en-GB")?.day).toBe("30 November 2026");
+  });
+
+  it("heads a fresh page with today only, and its weekday, since its note has no title yet", () => {
+    const now = new Date(2026, 11, 2, 9, 0);
+    expect(headOf(first, undefined, true, "en-GB", now)).toEqual({
+      day: "Wednesday 2 December 2026",
+    });
+  });
+
+  it("heads none of the pages added to a note", () => {
+    const added = { noteId: seeds.id, pageId: "019a8f4e-5c00-7000-8000-0000000000f2", number: 2 };
+    expect(headOf(added, seeds, false, "en-GB")).toBeNull();
+  });
+
+  it("heads nothing for a note this device doesn't know", () => {
+    expect(headOf(first, undefined, false, "en-GB")).toBeNull();
   });
 });

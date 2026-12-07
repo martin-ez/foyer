@@ -246,3 +246,47 @@ test("opens a space's notebook on the page changed today, and New note on a fres
   await openNotebookOf(other, space);
   await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
 });
+
+test("prints a note's head on its first page and a fresh page's, and with the whole width, the next page's edge, or the back cover after the last page", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  await openNotebookOf(page, space);
+  const headLine = page.getByText(new RegExp(`^${space} · `));
+  await expect(aboutFreshPage(page, space)).toBeVisible();
+  await expect(headLine).toBeVisible();
+  await saveScreenshot(page, testInfo, "notebook-head-fresh-page");
+
+  const first = `Garden plans ${Date.now()}`;
+  await newNote(page, space, first, "East bed");
+  await expect(page.getByText(first, { exact: true })).toBeVisible();
+  await expect(headLine).toBeVisible();
+  await page
+    .getByRole("radiogroup", { name: "Guides" })
+    .getByRole("radio", { name: "Dotted", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Add a page" }).click();
+  await expect(notePage(page, first, 2)).toBeVisible();
+  await expect(headLine).toBeHidden();
+  const second = `Seed swap ${Date.now()}`;
+  await newNote(page, space, second, "Saturday");
+  await expect(page.getByText(second, { exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "notebook-head");
+
+  if (testInfo.project.name === "phone") return;
+  const previous = page.getByRole("toolbar", { name: "The notebook" }).getByRole("button", {
+    name: "Previous page",
+  });
+  await previous.click();
+  await expect(notePage(page, first, 2)).toBeVisible();
+  await page.getByRole("button", { name: "Give the notebook the whole width" }).click();
+  const turn = page.getByRole("button", { name: "Turn to the next page" });
+  await expect(turn).toBeVisible();
+  await expect(page.getByText(second, { exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "notebook-next-page-edge");
+
+  await turn.click();
+  await expect(notePage(page, second, 1)).toBeVisible();
+  await expect(turn).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "notebook-back-cover");
+});

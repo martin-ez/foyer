@@ -2,8 +2,15 @@ import { a4Portrait, type PageSize } from "@foyer/shared";
 import { type ReactNode, useMemo, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { useLayout } from "../design/styles";
-import { type Box, besideList, nextPageEdge } from "./beside-list";
-import { PageBar, type PageKind, type Turning, TurningEdge } from "./page-bar";
+import { type Box, backCoverEdge, besideList, nextPageEdge } from "./beside-list";
+import {
+  BackCover,
+  type NextPage,
+  PageBar,
+  type PageKind,
+  type Turning,
+  TurningEdge,
+} from "./page-bar";
 import { type FittedPage, PageFitContext, type PageFitting } from "./page-fit";
 import { deskMargin, type Size } from "./sheet-camera";
 
@@ -21,6 +28,8 @@ export function PageBesideList({
   spread,
   onSpread,
   onTurn,
+  next,
+  cover,
   children,
 }: {
   /** What the page is: a notebook's or a day's. */
@@ -39,6 +48,11 @@ export function PageBesideList({
   onSpread: (spread: boolean) => void;
   /** Turns to the next page, from its edge peeking in at the right while it has the whole width. */
   onTurn?: () => void;
+  /** What's printed on the next page, which its edge shows. */
+  next?: NextPage;
+  /** The colour of the notebook's back cover, which lies in the next page's place after its last
+   *  page. */
+  cover?: string;
   children: ReactNode;
 }) {
   const layout = useLayout();
@@ -54,6 +68,8 @@ export function PageBesideList({
   const measure = ({ nativeEvent }: LayoutChangeEvent) =>
     setView({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
   const edge = nextPageEdge(layout);
+  const edgeTop = fitted ? Math.max(0, edgeHeight - fitted.deskHeight + fitted.top) : 0;
+  const scale = fitted && page && page.width > 0 ? fitted.width / page.width : 0;
 
   return (
     <View style={styles.fill} onLayout={measure}>
@@ -88,19 +104,17 @@ export function PageBesideList({
         >
           <PageFitContext value={fitting}>{children}</PageFitContext>
         </View>
-        {lies === "spread" && onTurn ? (
+        {lies === "spread" ? (
           <View
             style={{ width: edge }}
             onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
           >
-            <TurningEdge
-              kind={kind}
-              top={fitted ? Math.max(0, edgeHeight - fitted.deskHeight + fitted.top) : 0}
-              onTurn={onTurn}
-            />
+            {onTurn ? (
+              <TurningEdge kind={kind} top={edgeTop} next={next} scale={scale} onTurn={onTurn} />
+            ) : cover ? (
+              <BackCover colour={cover} top={edgeTop} width={backCoverEdge(layout)} />
+            ) : null}
           </View>
-        ) : lies === "spread" ? (
-          <View style={{ width: edge }} />
         ) : null}
       </View>
     </View>

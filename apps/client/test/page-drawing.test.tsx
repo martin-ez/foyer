@@ -52,6 +52,12 @@ describe("PageDrawing", () => {
     const drawing = <PageDrawing size={a4Portrait} ruling={notebookRuling(guides, a4Portrait)} />;
     await expectToMatchGoldenImage(`notebook-page-${name}`, drawing, whole(a4Portrait));
   });
+
+  it("draws a notebook page open in its notebook with the shade along its right edge, where it's bound, under its guides", async () => {
+    const ruling = notebookRuling("dots", a4Portrait);
+    const drawing = <PageDrawing size={a4Portrait} ruling={ruling} bound={{ turned: 3 }} />;
+    await expectToMatchGoldenImage("notebook-page-bound", drawing, whole(a4Portrait));
+  });
 });
 
 describe("DeskDrawing", () => {
@@ -68,6 +74,21 @@ describe("DeskDrawing", () => {
     const drawing = <DeskDrawing page={a4Portrait} camera={camera} />;
     await expectToMatchGoldenImage("blank-day-page-zoomed", drawing, view);
   });
+
+  it.each([
+    [1, "one-turned"],
+    [12, "many-turned"],
+  ] as const)(
+    "draws a notebook page fitted to the desk with the edges of the pages turned before it, %i of them, at most seven, at its left",
+    async (turned, name) => {
+      const camera = fittedCamera(view, a4Portrait);
+      const ruling = notebookRuling("lines", a4Portrait);
+      const drawing = (
+        <DeskDrawing page={a4Portrait} ruling={ruling} bound={{ turned }} camera={camera} />
+      );
+      await expectToMatchGoldenImage(`notebook-page-fitted-${name}`, drawing, view);
+    },
+  );
 
   it("draws a week page fitted to the desk, each of its columns with its own shadow", async () => {
     const camera = fittedCamera(view, weekPageSize);

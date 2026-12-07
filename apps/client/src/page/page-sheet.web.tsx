@@ -4,7 +4,7 @@ import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { Canvas } from "react-native-skia";
 import { DeskDrawing } from "./desk-drawing";
 import { InkSnapshots } from "./ink-snapshots";
-import type { Ruling } from "./page-drawing";
+import type { Bound, Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetScale } from "./page-scale";
 import {
@@ -26,6 +26,7 @@ import { tapSlop } from "./sticker-drag";
 export function PageSheet({
   size,
   ruling,
+  bound,
   drawn,
   label,
   onPoint,
@@ -37,6 +38,8 @@ export function PageSheet({
   size: PageSize;
   /** What's printed on the page, such as a calendar's grid. */
   ruling?: Ruling;
+  /** How the page lies open in its notebook, when it's a notebook's. */
+  bound?: Bound;
   /** Skia elements drawn on the page above what's printed on it, in its own points, such as its
    *  text. */
   drawn?: ReactNode;
@@ -142,7 +145,7 @@ export function PageSheet({
   return (
     <View ref={keepHost} style={styles.desk} onLayout={onLayout} accessibilityLabel={label}>
       <Canvas style={styles.fill}>
-        <DeskDrawing page={size} ruling={ruling} camera={camera}>
+        <DeskDrawing page={size} ruling={ruling} bound={bound} camera={camera}>
           {drawn}
         </DeskDrawing>
       </Canvas>

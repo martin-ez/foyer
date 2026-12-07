@@ -26,7 +26,7 @@ import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "../text/
 import { GuidesPicker } from "./guides-picker";
 import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
-import type { Ruling } from "./page-drawing";
+import type { Bound, Ruling } from "./page-drawing";
 import { PageSheet } from "./page-sheet";
 import { PageStickers } from "./page-stickers";
 import { markersOn } from "./presence";
@@ -43,6 +43,8 @@ type PageViewProps = {
   page: OpenPage;
   /** What's printed on the page, such as a calendar's grid. An item's page prints its guides. */
   ruling?: Ruling;
+  /** How the page lies open in its notebook, when it's a notebook's. */
+  bound?: Bound;
   /** Called with the item of a sticker that's tapped. */
   onOpenItem?: (itemId: string) => void;
   /** Called when the page itself is tapped, rather than something on it, in its own points. */
@@ -85,6 +87,7 @@ function PageNotOnDevice({ page }: PageViewProps) {
 function ShownPage({
   page,
   ruling,
+  bound,
   onOpenItem,
   onTapPage,
   borrowed = [],
@@ -104,6 +107,8 @@ function ShownPage({
     () => ruling ?? (guides ? notebookRuling(guides, { width, height }) : undefined),
     [ruling, guides, width, height],
   );
+  const turned = bound?.turned;
+  const open = useMemo(() => (turned === undefined ? undefined : { turned }), [turned]);
   const text = useLaidOutText(pageId, state.textGroups, state.textBlocks);
   const editing = useTextEditing(pageId, size, state, sync);
   const ink = usePageInk(pageId, state.strokes, sync);
@@ -160,6 +165,7 @@ function ShownPage({
       key={pageId}
       size={size}
       ruling={printed}
+      bound={open}
       drawn={
         <TextDrawing
           groups={text.filter(({ group }) => group.id !== editing.groupId)}
