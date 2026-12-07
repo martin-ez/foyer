@@ -241,7 +241,6 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   if (testInfo.project.name === "ipad") {
     await expect(month.getByRole("button", { name: `Event: ${fromDay}` })).toBeVisible();
   } else {
-    // A phone's month is too small for stickers: its days say how many events they have.
     const itsDay = month.getByRole("button", { name: `Open ${wednesday},` });
     await expect(itsDay).toHaveAccessibleName(/\d+ events?$/);
   }

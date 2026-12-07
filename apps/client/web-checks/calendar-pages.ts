@@ -166,11 +166,10 @@ export async function hourOnTimeline(page: Page, day: string, minutes: number) {
  *  right of the page's edge. */
 export async function tapOnTimeline(page: Page, day: string, minutes: number) {
   const hour = await hourOnTimeline(page, day, minutes);
-  await page.mouse.click(hour.x + intoPage, hour.y);
+  await page.mouse.click(hour.x + tapIntoLeftColumn, hour.y);
 }
 
-/** How far right of an hour beside a day page a tap lands on the page, in its left column. */
-const intoPage = 40;
+const tapIntoLeftColumn = 40;
 
 /** How far down the screen a sticker has to move for its top to reach a whole hour's line on a day
  *  page's timeline. */

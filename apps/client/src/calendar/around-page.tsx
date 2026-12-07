@@ -71,9 +71,9 @@ export function AroundCalendarPage({ layout, today }: { layout: CalendarLayout; 
           style={[
             styles.now,
             {
-              left: nowShown.box.x + nowStart,
+              left: nowShown.box.x + nowLineIndent,
               top: nowShown.y - stroke / 2,
-              width: nowShown.box.width - nowStart,
+              width: nowShown.box.width - nowLineIndent,
               height: stroke,
             },
           ]}
@@ -92,8 +92,7 @@ export function AroundCalendarPage({ layout, today }: { layout: CalendarLayout; 
 
 const weekTimeline = dayTimeline(a4Portrait);
 
-/** How far right of its day's left edge the line of now starts, in the page's points. */
-const nowStart = 8;
+const nowLineIndent = 8;
 
 const styles = StyleSheet.create({
   hour: {

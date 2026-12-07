@@ -238,12 +238,9 @@ export const textLooks = {
   weekday: { family: "printed", weight: "medium", size: 12, colour: "faint" },
 } as const satisfies Record<string, TextLook>;
 
-/** What calendar pages print, in the page's own points: in a day's head, on its page and in a
- *  week's column, its date, today's on a red disc, its weekday, and in a week how many tasks it
- *  has; and in a month's square its date and how many tasks and events it has, apart by
- *  `countGap`. On a phone a month's squares are too small to read, so each prints its date larger
- *  and its counts as numbers beside a small box for tasks and bar for events, `markGap` from them,
- *  and shows only the shape of its first all-day event. */
+/** What calendar pages print, in the page's own points, in a day's head and a month's square, and
+ *  in the month's smaller squares on a phone: a larger date, and its counts beside a box for tasks
+ *  and a bar for events, with the shape of its first all-day event. */
 export const calendarPrint = {
   head: {
     date: { family: "printed", weight: "medium", size: 32, colour: "strong", lineHeight: 1 },

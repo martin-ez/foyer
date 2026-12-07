@@ -85,8 +85,6 @@ function beside(day: Box, inSquare: boolean): Box {
   return { x: day.x + x, y: day.y + slot.y, width: right - x, height: calendarStickerSize.height };
 }
 
-/** A day's head, on its page or in its week's column: its date, its weekday, and in a week how
- *  many tasks it has, which opens the day. */
 function DayHead({
   date,
   label,
@@ -103,29 +101,26 @@ function DayHead({
   const counts = tasks === null ? [] : describeCounts({ tasks, events: 0 });
   const { head } = calendarPrint;
   return (
-    <Opens date={date} counts={counts} box={label} onOpen={onOpen}>
+    <OpensDay date={date} counts={counts} box={label} onOpen={onOpen}>
       <DayNumber
         date={date}
         today={today}
         look={head.date}
         disc={head.today}
-        at={{ number: places.head.number, disc: places.head.disc }}
+        at={{ number: printedAt.head.number, disc: printedAt.head.disc }}
       />
-      <Text style={[styles.label, places.head.weekday, textStyle(head.weekday)]}>
+      <Text style={[styles.label, printedAt.head.weekday, textStyle(head.weekday)]}>
         {weekdayOf(date)}
       </Text>
       {counts.map((count) => (
-        <Text key={count} style={[styles.label, places.head.count, textStyle(head.count)]}>
+        <Text key={count} style={[styles.label, printedAt.head.count, textStyle(head.count)]}>
           {count}
         </Text>
       ))}
-    </Opens>
+    </OpensDay>
   );
 }
 
-/** A day's square on a month's page: its date, muted on a day of another month, and at its foot
- *  how many tasks and events it has; on a phone, these as numbers beside small marks, and the
- *  shape of its first all-day event. It opens the day. */
 function MonthDay({
   date,
   label,
@@ -148,7 +143,7 @@ function MonthDay({
   onOpen: () => void;
 }) {
   const prints = small ? calendarPrint.smallSquare : calendarPrint.square;
-  const place = small ? places.smallSquare : places.square;
+  const place = small ? printedAt.smallSquare : printedAt.square;
   const within = { x: square.x - label.x, y: square.y - label.y };
   const marked = [
     { kind: "tasks", mark: styles.taskMark, count: counts.tasks },
@@ -162,15 +157,15 @@ function MonthDay({
           style={[
             styles.allDay,
             {
-              left: square.x + places.smallSquare.allDay.x,
-              top: square.y + places.smallSquare.allDay.y,
-              width: places.smallSquare.allDay.width,
+              left: square.x + printedAt.smallSquare.allDay.x,
+              top: square.y + printedAt.smallSquare.allDay.y,
+              width: printedAt.smallSquare.allDay.width,
               height: calendarPrint.smallSquare.allDay.height,
             },
           ]}
         />
       ) : null}
-      <Opens date={date} counts={describeCounts(counts)} box={label} onOpen={onOpen}>
+      <OpensDay date={date} counts={describeCounts(counts)} box={label} onOpen={onOpen}>
         <DayNumber
           date={date}
           today={today}
@@ -182,7 +177,7 @@ function MonthDay({
             disc: { left: within.x + place.disc.left, top: within.y + place.disc.top },
           }}
         />
-      </Opens>
+      </OpensDay>
       {described.length === 0 ? null : (
         <View
           style={[
@@ -217,7 +212,6 @@ function MonthDay({
   );
 }
 
-/** A day's date: its number, muted on a day of another month, or today's reversed on a red disc. */
 function DayNumber({
   date,
   today,
@@ -255,9 +249,7 @@ function DayNumber({
   );
 }
 
-/** A day's label, which opens the day when there's somewhere to open it from, named by the day and
- *  what it holds. */
-function Opens({
+function OpensDay({
   date,
   counts,
   box,
@@ -288,9 +280,7 @@ function Opens({
   );
 }
 
-/** Where what's printed lies, in the page's points: in a day's head from the top-left of its label,
- *  and in a month's square from the top-left of the square, the counts from its left and bottom. */
-const places = {
+const printedAt = {
   head: {
     number: { left: 6, top: 4 },
     disc: { left: 0, top: 0 },

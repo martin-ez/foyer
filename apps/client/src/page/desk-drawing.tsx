@@ -5,10 +5,9 @@ import { colours, depth } from "../design/tokens";
 import { PageDrawing, type Ruling } from "./page-drawing";
 import type { Camera } from "./sheet-camera";
 
-/** The Skia elements of a page lying on the desk, where `camera` puts it, with its shadow, what's
- *  printed on it and `children`, Skia elements in its own points. Everything on the page is drawn
- *  in one group, so it all moves and zooms together. A page made of sheets draws their shadows
- *  itself. */
+/** The Skia elements of a page lying on the desk, where `camera` puts it, with its shadow, or its
+ *  sheets' own, what's printed on it and `children`, Skia elements in its own points, all in one
+ *  group, so everything on the page moves and zooms together. */
 export function DeskDrawing({
   page,
   ruling,

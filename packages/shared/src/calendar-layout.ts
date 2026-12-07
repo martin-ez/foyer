@@ -228,9 +228,9 @@ export function weekLayout(monday: string, page: PageSize): CalendarLayout {
     to: { x: x + width, y },
   });
   const bandRules = Array.from(
-    { length: Math.floor((band.height - bandRule.first) / bandRule.step) + 1 },
+    { length: Math.floor((band.height - bandRuling.firstBelowTop) / bandRuling.apart) + 1 },
     (_, row) => {
-      const y = band.y + bandRule.first + row * bandRule.step;
+      const y = band.y + bandRuling.firstBelowTop + row * bandRuling.apart;
       return { from: { x: 0, y }, to: { x: page.width, y } };
     },
   );
@@ -248,9 +248,7 @@ export function weekLayout(monday: string, page: PageSize): CalendarLayout {
   };
 }
 
-/** The rules of a week's band, to write along: the first this far below its top, then each this
- *  far below the last. */
-const bandRule = { first: 40, step: 48 };
+const bandRuling = { firstBelowTop: 40, apart: 48 };
 
 /** A month's page, from the month as "2026-11": a square for each day, in a column for each
  *  weekday and a row for each week the month touches, each a sheet of its own with the desk

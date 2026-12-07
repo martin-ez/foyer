@@ -6,10 +6,9 @@ export type { Box, Ruling } from "@foyer/shared";
 import { BlurMask, Line, Path, Rect } from "react-native-skia";
 import { colours, depth, lines } from "../design/tokens";
 
-/** The Skia elements of a page, in the page's own coordinates: points from its top-left corner.
- *  The same on every device, at every zoom. A page made of sheets, such as a week's columns, lies
- *  on the desk, each sheet with its shadow. `children` are Skia elements drawn on the page above
- *  what's printed on it, such as its text. */
+/** The Skia elements of a page, in points from its top-left corner, the same on every device: its
+ *  paper, or its sheets with their shadows, what's printed on it, and above that `children`, Skia
+ *  elements such as its text. */
 export function PageDrawing({
   size,
   ruling,
@@ -40,7 +39,7 @@ export function PageDrawing({
         height={size.height}
         color={sheets ? colours.surface : colours.page}
       />
-      {sheets ? <Sheets sheets={sheets} /> : null}
+      {sheets ? <SheetsOnDesk sheets={sheets} /> : null}
       {ruled(ruling?.guides, colours.guide)}
       {ruled(ruling?.lines, colours.rule)}
       {ruled(ruling?.margins, colours.margin)}
@@ -49,8 +48,7 @@ export function PageDrawing({
   );
 }
 
-/** Sheets of paper lying on the desk, each with a page's shadow, those in shade a little darker. */
-function Sheets({ sheets }: { sheets: readonly Sheet[] }) {
+function SheetsOnDesk({ sheets }: { sheets: readonly Sheet[] }) {
   const outlines = (by: { x: number; y: number }) =>
     sheets
       .map(({ x, y, width, height }) => `M${x + by.x} ${y + by.y}h${width}v${height}h${-width}Z`)
