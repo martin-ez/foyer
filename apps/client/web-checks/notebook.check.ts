@@ -44,6 +44,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
   const rename = page.getByRole("menuitem", { name: "Rename" });
   await noteMenu(page).click();
   await expect(rename).toBeVisible();
+  await saveScreenshot(page, testInfo, "notebook-note-menu");
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
   await expect(rename).toBeHidden();
