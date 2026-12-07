@@ -60,8 +60,8 @@ export function takesCalendarStickers(pageId: string): boolean {
 }
 
 /** The day whose space on a calendar page holds a point, or null when the point is in no day's,
- *  such as on a month page's days of other months or between a week's columns, or on a page that
- *  isn't a calendar page. A day page belongs to its day, all of it. */
+ *  such as between a week's columns or a month's squares, or on a page that isn't a calendar page.
+ *  A day page belongs to its day, all of it. */
 export function dayAt(pageId: string, page: PageSize, at: PagePoint): string | null {
   const day = calendarLayout(pageId, page)?.days.find(({ box }) => contains(box, at));
   return day?.date ?? null;

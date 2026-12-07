@@ -1,5 +1,6 @@
 import {
   a4Portrait,
+  addDays,
   type Box,
   type CalendarLayout,
   calendarLayout,
@@ -12,6 +13,7 @@ import {
   monthLayout,
   monthPageSize,
   monthSquare,
+  type RuledLine,
   timeAtHeight,
   timelineStep,
   timeOfDay,
@@ -68,9 +70,14 @@ describe("monthLayout", () => {
   const size = monthPageSize("2026-11");
   const november = monthLayout("2026-11", size);
 
-  it("puts every day of the month on the page, once, in order", () => {
-    expect(november.days.map(({ date }) => date)).toEqual(
+  it("puts every day of the month on the page, once, in order, between the days of the months around it that share its weeks", () => {
+    const own = november.days.filter(({ otherMonth }) => !otherMonth);
+
+    expect(own.map(({ date }) => date)).toEqual(
       Array.from({ length: 30 }, (_, day) => `2026-11-${String(day + 1).padStart(2, "0")}`),
+    );
+    expect(november.days.map(({ date }) => date)).toEqual(
+      Array.from({ length: 42 }, (_, day) => addDays("2026-10-26", day)),
     );
     for (const { box, label } of november.days) {
       expect(within(box, size)).toBe(true);
@@ -87,20 +94,28 @@ describe("monthLayout", () => {
   });
 
   it("gives each week the month touches a row, and shades the days of other months", () => {
-    const otherMonths = november.ruling.shaded.filter(
-      ({ width, height }) => width === 240 && height === 150,
-    );
+    const otherMonths = november.days.filter(({ otherMonth }) => otherMonth);
+    const shaded = november.ruling.sheets?.filter(({ shaded }) => shaded);
 
     expect(rowsOf(november)).toBe(6);
-    expect(otherMonths).toHaveLength(6 * 7 - 30);
+    expect(otherMonths.map(({ date }) => date)).toEqual([
+      ...["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31"],
+      ...["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"],
+    ]);
+    expect(shaded).toEqual(
+      otherMonths.map(({ box }) => box).map((box) => ({ ...box, shaded: true })),
+    );
     expect(rowsOf(monthLayout("2027-02", monthPageSize("2027-02")))).toBe(4);
   });
 
-  it("keeps days and shaded boxes apart, and every one on the page", () => {
-    const boxes = [...november.days.map(({ box }) => box), ...november.ruling.shaded];
+  it("makes each day a sheet of its own, apart from the others, and every one on the page", () => {
+    const sheets = november.ruling.sheets ?? [];
 
-    expect(boxes.every((box) => within(box, size))).toBe(true);
-    expect(boxes.some((a, i) => boxes.some((b, j) => i < j && overlaps(a, b)))).toBe(false);
+    expect(sheets.map(({ x, y, width, height }) => ({ x, y, width, height }))).toEqual(
+      november.days.map(({ box }) => box),
+    );
+    expect(sheets.every((box) => within(box, size))).toBe(true);
+    expect(sheets.some((a, i) => sheets.some((b, j) => i < j && overlaps(a, b)))).toBe(false);
   });
 
   it("fits two all-day events and the counts in a square, below its date", () => {
@@ -163,12 +178,28 @@ describe("weekLayout", () => {
 
   it("rules each column as its day page is ruled", () => {
     const day = dayLayout("2026-12-28", a4Portrait);
-    for (const { y } of day.ruling.lines.map(({ from }) => from)) {
-      expect(week.ruling.lines).toContainEqual({
-        from: { x: dayColumn.inset, y },
-        to: { x: dayColumn.width, y },
-      });
-    }
+    const along = ({ from }: RuledLine) => ({
+      from: { x: dayColumn.inset, y: from.y },
+      to: { x: dayColumn.width, y: from.y },
+    });
+    for (const line of day.ruling.lines) expect(week.ruling.lines).toContainEqual(along(line));
+    for (const guide of day.ruling.guides) expect(week.ruling.guides).toContainEqual(along(guide));
+    expect(week.ruling.margins).toEqual([]);
+  });
+
+  it("makes each day's column a sheet of its own, with the desk between them", () => {
+    expect(week.ruling.sheets).toEqual(week.days.map(({ box }) => box));
+  });
+
+  it("rules its band across the page, 40 points below the columns and then every 48", () => {
+    const band = week.ruling.lines.filter(({ from }) => from.y > a4Portrait.height);
+
+    expect(band).toHaveLength(4);
+    band.forEach(({ from, to }, row) => {
+      expect(from.y - a4Portrait.height).toBeCloseTo(40 + row * 48);
+      expect(from.x).toBe(0);
+      expect(to.x).toBe(weekPageSize.width);
+    });
   });
 });
 
@@ -193,13 +224,19 @@ describe("dayLayout", () => {
     expect((second?.y ?? 0) + calendarStickerSize.height).toBeLessThanOrEqual(128);
   });
 
-  it("rules its head and each hour across the page", () => {
-    const ys = day?.ruling.lines.map(({ from }) => from.y);
-    expect(ys).toEqual([128, ...(day?.timeline?.hours.map(({ y }) => y) ?? [])]);
-    for (const { from, to } of day?.ruling.lines ?? []) {
+  it("rules its head across the page, and each hour fainter", () => {
+    expect(day?.ruling.lines.map(({ from }) => from.y)).toEqual([128]);
+    expect(day?.ruling.guides.map(({ from }) => from.y)).toEqual(
+      day?.timeline?.hours.map(({ y }) => y),
+    );
+    for (const { from, to } of [...(day?.ruling.lines ?? []), ...(day?.ruling.guides ?? [])]) {
       expect(from.x).toBe(12);
       expect(to.x).toBeCloseTo(a4Portrait.width - 12);
     }
+  });
+
+  it("is one sheet", () => {
+    expect(day?.ruling.sheets).toBeUndefined();
   });
 
   it("marks its left column with a margin line down the page", () => {
@@ -228,13 +265,12 @@ describe("a day page's timeline", () => {
     expect(timeline.box).toEqual({ x: 0, y: 128, width: 270, height: a4Portrait.height - 128 });
   });
 
-  it("names each hour in its left column, just above its rule", () => {
+  it("has each whole hour it shows at its height", () => {
     const hours = timeline.hours.map(({ time }) => time);
 
     expect(hours).toEqual(Array.from({ length: 16 }, (_, index) => timeOfDay((7 + index) * 60)));
-    for (const { label, y } of timeline.hours) {
-      expect(label.x + label.width).toBeLessThanOrEqual(270);
-      expect(label.y + label.height).toBe(y);
+    for (const { time, y } of timeline.hours) {
+      expect(y).toBe(heightOfTime(timeline, Number(time.slice(0, 2)) * 60));
     }
   });
 

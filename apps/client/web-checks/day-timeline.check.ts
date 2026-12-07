@@ -1,14 +1,17 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import {
   dayPage,
   describeTimeInBrowser,
   openDayInWeek,
+  show,
   tapOnTimeline,
   toHead,
   toHour,
 } from "./calendar-pages";
 import { openCard } from "./moving";
+import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -99,4 +102,42 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(stickerOf(page, title)).toBeHidden();
+});
+
+test("draws the line of now across today as the minutes pass, between its first and last hours alone", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const real = new Date();
+  const monday = real.getDate() - ((real.getDay() + 6) % 7);
+  const at = (hours: number, minutes: number, daysLater = 0) =>
+    new Date(real.getFullYear(), real.getMonth(), monday + daysLater, hours, minutes);
+  await page.clock.install({ time: at(16, 55) });
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  const day = await describeDayInBrowser(page, 0);
+  const now = (on: string) => dayPage(page, on).getByRole("img", { name: /^Now, / });
+
+  const fiveToFive = await describeTimeInBrowser(page, 16 * 60 + 55);
+  await expect(now(day)).toHaveAccessibleName(`Now, ${fiveToFive}`);
+  await page.clock.fastForward("01:00");
+  const fourToFive = await describeTimeInBrowser(page, 16 * 60 + 56);
+  await expect(now(day)).toHaveAccessibleName(`Now, ${fourToFive}`);
+
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
+  await expect(now(await describeDayInBrowser(page, 1))).toBeHidden();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(now(day)).toBeVisible();
+
+  await page.clock.setSystemTime(at(22, 30));
+  await page.clock.fastForward("01:00");
+  await expect(now(day)).toBeHidden();
+
+  await show(page, "Week");
+  await page.clock.setSystemTime(at(7, 0, 1));
+  await page.clock.fastForward("01:00");
+  const week = page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true });
+  const oneMinutePastSeven = await describeTimeInBrowser(page, 7 * 60 + 1);
+  await expect(week.getByRole("img", { name: `Now, ${oneMinutePastSeven}` })).toBeVisible();
 });

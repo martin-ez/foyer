@@ -94,11 +94,11 @@ describe("calendarPageId, showsDay and takesCalendarStickers", () => {
 });
 
 describe("dayAt", () => {
-  it("finds the day of a month's square, and none on other months' days or between squares", () => {
+  it("finds the day of a month's square, other months' days too, and none between squares", () => {
     const size = monthPageSize("2026-12");
 
     expect(dayAt(month, size, { x: 2 * 248 + 100, y: 70 })).toBe("2026-12-02");
-    expect(dayAt(month, size, { x: 10, y: 10 })).toBeNull();
+    expect(dayAt(month, size, { x: 10, y: 10 })).toBe("2026-11-30");
     expect(dayAt(month, size, { x: 244, y: 200 })).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe("tapOnCalendar and dropOnDayPage", () => {
 
   it("means nothing outside every day, or on a page that isn't a calendar page", () => {
     expect(tapOnCalendar(week, weekPageSize, { x: 100, y: 950 })).toBeNull();
-    expect(tapOnCalendar(month, monthPageSize("2026-12"), { x: 10, y: 10 })).toBeNull();
+    expect(tapOnCalendar(month, monthPageSize("2026-12"), { x: 244, y: 200 })).toBeNull();
     expect(
       tapOnCalendar("space:0190c6c4-6c2b-7d4e-8a1b-1234567890ab:1", a4Portrait, { x: 1, y: 1 }),
     ).toBeNull();

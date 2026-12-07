@@ -15,10 +15,11 @@ import { Arrows, TitleRow } from "../shell/title-row";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks } from "../tasks/task-lists";
 import { AddToDay } from "./add-to-day";
+import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import { calendarTitle, showsToday } from "./calendar-title";
 import { type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
-import { countOnDay, monthStickers, moreInHead, weekStickers } from "./day-stickers";
+import { allDayOn, countOnDay, monthStickers, moreInHead, weekStickers } from "./day-stickers";
 import { EventsPanel } from "./events-panel";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { SpanSwitch } from "./span-switch";
@@ -55,7 +56,7 @@ export function CalendarScreen() {
   const borrowed =
     page.kind === "week"
       ? weekStickers(page.monday, state.stickers.values(), state.items)
-      : page.kind === "month"
+      : page.kind === "month" && wide
         ? monthStickers(page.month, state.stickers.values())
         : [];
 
@@ -123,12 +124,14 @@ export function CalendarScreen() {
         onOpenItem={open}
         onTapPage={tapDay}
         borrowed={borrowed}
+        around={layout ? <AroundCalendarPage layout={layout} /> : null}
       >
         {layout ? (
           <CalendarLabels
             layout={layout}
-            today={localToday()}
+            today={today}
             countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
+            allDayOn={(date) => allDayOn(date, state.stickers.values())}
             moreOn={(date) => moreInHead(date, state.stickers.values())}
             onOpenDay={(date) => setView({ span: "day", date })}
           />
