@@ -531,9 +531,7 @@ export const householdMigrations: readonly Migration[] = [
       `SELECT text_blocks.id, groups.space_id FROM text_blocks
        JOIN (${groups}) AS groups ON groups.id = text_blocks.group_id`,
     );
-    sql.exec(
-      `DELETE FROM text_blocks WHERE group_id IN (SELECT id FROM (${groups}))`,
-    );
+    sql.exec(`DELETE FROM text_blocks WHERE group_id IN (SELECT id FROM (${groups}))`);
     bury("text_group", groups);
     sql.exec(`DELETE FROM text_groups WHERE id IN (SELECT id FROM (${groups}))`);
     sql.exec(`DELETE FROM strokes WHERE page_id IN (${pages})`);

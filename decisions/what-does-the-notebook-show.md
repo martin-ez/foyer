@@ -15,4 +15,4 @@ Decided in #29
 **Why:** Notes should feel like a journal, written one after another, rather than a list of documents to search. A notebook per space keeps a project's or a person's notes together, and the whole Notebook shows everything without choosing first. Building it from what's already stored means it needs no syncing of its own, and the order follows when notes were made on any device, offline too.
 
 **Rejected:**
-- A sticker for each note on its space's page, as tasks have: space pages stay the Tasks' lists.
+- A sticker for each note on its space's page, as tasks had then: space pages were the tasks' lists.

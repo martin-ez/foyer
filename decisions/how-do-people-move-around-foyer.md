@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #336 and #359
+Decided in #336, #359 and #334
 
 **Applies when:** building a view, a way into or out of one, or anything that used to sit on the bar, such as the account menu, the sync status, making a space or the archived spaces.
 
@@ -8,7 +8,7 @@ Decided in #336 and #359
 - **Out:** every view's title is the handle back to the row. Tapping it, or pulling it down, shrinks the view into its card while the other cards come in around it. A pull follows the finger, goes on once it's pulled far enough and springs back if let go early (`when-does-what-people-see-change.md`).
 - **In:** tapping a card, or spreading two fingers on it, grows it into its view while the others move away. Close goes back into the view the cards were opened from.
 - **Along:** on a phone the cards are one row to swipe through, with their names under it to jump to one. On a wider screen they're all in view at once.
-- **Each view keeps its state** while another is in front: the Calendar's day, a space's page or notebook, an open item.
+- **Each view keeps its state** while another is in front: the Calendar's day, a space's list or notebook, an open item.
 - **Where Foyer opens:** on Today whenever it starts, and where it was left when coming back while it's still running. The Calendar opens on this week. Nothing is stored for either. On the web each card's view has its own address, `/today`, `/calendar`, `/inbox` or `/spaces/<id>`, so reloading keeps the place, `/` opens Today, and an address Foyer doesn't know opens Today too. Coming back from connecting Google Calendar returns to the view it left from.
 - **What was on the bar:**
   - The Capture button is in a corner of every view.

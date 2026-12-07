@@ -8,7 +8,7 @@ import {
   createSpaceOfItsOwn,
   openApp,
   openSpaceOfItsOwn,
-  stickerOf,
+  taskRow,
   todayInBrowser,
 } from "./tasks";
 
@@ -54,7 +54,7 @@ test("gives a new space a colour, and changes it on each of the member's devices
 test("names each task's space in Today, beside its colour", async ({ page }, testInfo) => {
   const space = await openSpaceOfItsOwn(page);
   const title = await addTask(page);
-  await stickerOf(page, title).click();
+  await taskRow(page, title).click();
   await page.getByLabel("Date").fill(await todayInBrowser(page));
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Close" }).click();

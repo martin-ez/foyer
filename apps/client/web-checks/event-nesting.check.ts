@@ -10,8 +10,8 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   openSpace,
-  pageTitle,
-  stickerOf,
+  taskRow,
+  viewTitle,
 } from "./tasks";
 
 function titleField(page: Page) {
@@ -51,7 +51,7 @@ test(
     const stamp = Date.now();
     await openSpace(page, "Personal");
     const party = await addTask(page, `Party ${stamp}`);
-    await stickerOf(page, party).click();
+    await taskRow(page, party).click();
     await expect(page.getByRole("button", { name: "Move to Inbox" })).toBeVisible();
     await page.getByRole("button", { name: "Close" }).click();
     const dinner = `Dinner ${Date.now()}`;
@@ -77,7 +77,7 @@ test(
     await openSpace(page, "Inbox");
     const errand = await addTask(page, `Errand ${stamp}`);
     await openSpace(page, "Personal");
-    await stickerOf(page, party).click();
+    await taskRow(page, party).click();
     await expect(page.getByRole("button", { name: "Delete task" })).toBeVisible();
     await expect(page.getByRole("button", { name: `Move to ${garden}` })).toBeVisible();
     await expect(page.getByRole("button", { name: "Move to Inbox" })).toBeHidden();
@@ -94,13 +94,12 @@ test(
     await page.getByRole("button", { name: "Close" }).click();
 
     await openSpace(page, "Personal");
-    await stickerOf(page, party).click();
-    await expect(pageTitle(page)).toHaveText(party);
+    await taskRow(page, party).click();
+    await expect(viewTitle(page)).toHaveText(party);
     await expect(eventSticker(page, dinner)).toBeVisible();
     await saveScreenshot(page, testInfo, "event-on-task-page");
     await page.getByRole("button", { name: "Close" }).click();
 
-    await page.getByRole("button", { name: "List", exact: true }).click();
     const list = page.getByRole("list", { name: "Personal" });
     const names = await list.getByRole("listitem").allTextContents();
     const at = names.findIndex((name) => name.startsWith(party));
@@ -109,16 +108,15 @@ test(
     await list.getByRole("button", { name: `Event: ${dinner}` }).click();
     await expect(titleField(page)).toHaveValue(dinner);
     await page.getByRole("button", { name: "Close" }).click();
-    await page.getByRole("button", { name: "Hide list" }).click();
 
-    await stickerOf(page, party).click();
+    await taskRow(page, party).click();
     await eventSticker(page, dinner).click();
     await expect(titleField(page)).toHaveValue(dinner);
     await page.getByRole("button", { name: `Take it out of “${party}”` }).click();
 
     await expect(page.getByText(`Under “${party}”`)).toBeHidden();
-    await expect(pageTitle(page)).toHaveText(/^Personal, page \d+$/);
-    await expect(eventSticker(page, dinner)).toBeVisible();
+    await expect(viewTitle(page)).toHaveText("Personal");
+    await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
     await saved(page);
   },
 );

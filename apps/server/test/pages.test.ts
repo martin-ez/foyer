@@ -138,7 +138,6 @@ describe("creating pages", () => {
     expect(await alexDevice.updates()).toEqual([]);
     expect(await pagesCaughtUpBy(samDevice)).toEqual([asItIs]);
   });
-
 });
 
 describe("body pages", () => {

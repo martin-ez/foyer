@@ -1,15 +1,9 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import { spacePageId } from "@foyer/shared";
 import { type Item, ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { MemberSchema } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import {
-  type Sticker,
-  StickerKind,
-  StickerSchema,
-} from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { type Completion, CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -75,30 +69,16 @@ function event(
   });
 }
 
-function sticker(itemId: string, spaceId: string, y: number) {
-  const pageId = spacePageId(spaceId, 1);
-  return create(StickerSchema, {
-    id: `s${itemId}`,
-    pageId,
-    itemId,
-    x: 36,
-    y,
-    kind: StickerKind.TASK,
-  });
-}
-
 function ticked(itemId: string) {
   return create(CompletionSchema, { id: `c${itemId}`, itemId });
 }
 
 function source({
   items = [],
-  stickers = [],
   completions = [],
   spaces = [inbox, garden, home],
 }: {
   items?: Item[];
-  stickers?: Sticker[];
   completions?: Completion[];
   spaces?: Space[];
 }): CardSource {
@@ -107,7 +87,6 @@ function source({
     members: [alex, sam],
     spaces,
     items: new Map(items.map((item) => [item.id, item])),
-    stickers: new Map(stickers.map((stuck) => [stuck.id, stuck])),
     completions: new Map(completions.map((completion) => [completion.id, completion])),
   };
 }
@@ -251,15 +230,14 @@ describe("the Calendar's card", () => {
 describe("the Inbox's card", () => {
   it("counts and lists what waits in the member's Inbox: its open tasks in order, then its notes", () => {
     const items = [
-      task("a", inbox.id),
-      task("b", inbox.id),
+      task("a", inbox.id, { position: "W" }),
+      task("b", inbox.id, { position: "V" }),
       task("done", inbox.id),
       task("under", inbox.id, { parentId: "a" }),
       note("n", inbox.id),
       task("sams", samsInbox.id),
       task("home", home.id),
     ];
-    const stickers = [sticker("a", inbox.id, 200), sticker("b", inbox.id, 100)];
 
     const card = contentsOf(
       "inbox",
@@ -267,7 +245,6 @@ describe("the Inbox's card", () => {
         { kind: "inbox" },
         source({
           items,
-          stickers,
           completions: [ticked("done")],
           spaces: [inbox, samsInbox, home],
         }),

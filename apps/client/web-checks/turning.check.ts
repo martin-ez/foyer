@@ -7,7 +7,14 @@ import { notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { signIn, turningMembers } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { addTask, bundleBuildTimeout, openSpace, stickerOf, todayInBrowser } from "./tasks";
+import {
+  addTask,
+  bundleBuildTimeout,
+  openSpace,
+  stickerOf,
+  taskRow,
+  todayInBrowser,
+} from "./tasks";
 
 function whatChanges(page: Page) {
   return page.getByRole("list", { name: "What changes" });
@@ -44,7 +51,7 @@ test(
     await upToDate(page);
     await openSpace(page, "Inbox");
     const title = await addTask(page, `Gift ideas ${Date.now()}`);
-    await stickerOf(page, title).click();
+    await taskRow(page, title).click();
     await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
     await page.getByLabel("Time", { exact: true }).fill("09:00");
     await page.getByRole("button", { name: "Save" }).click();
@@ -62,7 +69,6 @@ test(
       "Its date and time are cleared, since notes have no date.",
     );
     await expect(whatChanges(page)).toContainText("It comes off the calendar.");
-    await expect(whatChanges(page)).toContainText("It comes off the Inbox's page.");
     await page.getByRole("button", { name: "Turn it into a note" }).scrollIntoViewIfNeeded();
     await saveScreenshot(page, testInfo, "turn-into-note");
     await page.getByRole("button", { name: "Turn it into a note" }).click();
@@ -72,7 +78,7 @@ test(
     await saveScreenshot(page, testInfo, "turned-into-note");
     const other = await anotherDevice(page);
     await openSpace(other, "Inbox");
-    await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
+    await expectOnAnotherDevice(taskRow(other, title)).toBeHidden();
     await openNotebookOf(other, "Inbox");
     await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
   },
@@ -92,7 +98,7 @@ test(
 
     await openSpace(page, "Personal");
     const dentist = await addTask(page, `Dentist ${stamp}`);
-    await stickerOf(page, dentist).click();
+    await taskRow(page, dentist).click();
     await page.getByLabel("Date", { exact: true }).fill(tomorrow);
     await page.getByLabel("Time", { exact: true }).fill("19:00");
     await page.getByRole("button", { name: "Save" }).click();
@@ -109,10 +115,10 @@ test(
     await expect(page.getByText("In Personal")).toBeVisible();
     await saved(page);
     await page.getByRole("button", { name: "Close" }).click();
-    await expect(stickerOf(page, dentist)).toBeHidden();
+    await expect(taskRow(page, dentist)).toBeHidden();
 
     const bins = await addTask(page, `Bins ${stamp}`);
-    await stickerOf(page, bins).click();
+    await taskRow(page, bins).click();
     await page.getByLabel("Date", { exact: true }).fill(tomorrow);
     await page.getByRole("radio", { name: "Weekly" }).click();
     await page.getByRole("button", { name: "Save" }).click();
@@ -128,7 +134,7 @@ test(
     const trip = await addTask(page, `Trip ${stamp}`);
     const packing = `Packing ${stamp}`;
     const socks = `Socks ${stamp}`;
-    await stickerOf(page, trip).click();
+    await taskRow(page, trip).click();
     await page.getByLabel("New task under it").fill(packing);
     await page.getByRole("button", { name: "Add under it" }).click();
     await stickerOf(page, packing).click();
@@ -157,7 +163,7 @@ test(
     await openSpace(page, "Inbox");
     const party = await addTask(page, `Party ${stamp}`);
     const cake = `Cake ${stamp}`;
-    await stickerOf(page, party).click();
+    await taskRow(page, party).click();
     await page.getByLabel("New task under it").fill(cake);
     await page.getByRole("button", { name: "Add under it" }).click();
     await expect(stickerOf(page, cake)).toBeVisible();
@@ -174,8 +180,8 @@ test(
     await expect(page.getByText("In Personal")).toBeVisible();
     await saved(page);
     await page.getByRole("button", { name: "Close" }).click();
-    await expect(stickerOf(page, cake)).toBeVisible();
-    await expect(stickerOf(page, party)).toBeHidden();
+    await expect(taskRow(page, cake)).toBeVisible();
+    await expect(taskRow(page, party)).toBeHidden();
 
     await openCard(page, "Calendar");
     for (const title of [dentist, bins, party]) await expect(upcoming(page, title)).toBeVisible();
@@ -198,7 +204,7 @@ test(
       await expectOnAnotherDevice(upcoming(other, title)).toBeVisible();
     }
     await openSpace(other, "Inbox");
-    await expectOnAnotherDevice(stickerOf(other, cake)).toBeVisible();
-    await expect(stickerOf(other, party)).toBeHidden();
+    await expectOnAnotherDevice(taskRow(other, cake)).toBeVisible();
+    await expect(taskRow(other, party)).toBeHidden();
   },
 );

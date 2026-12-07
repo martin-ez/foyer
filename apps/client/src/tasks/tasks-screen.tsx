@@ -3,14 +3,14 @@ import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { Button } from "../design/buttons";
 import { field, text, useLayout } from "../design/styles";
+import { sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
-import { describePage, type OpenPage } from "../page/open-page";
+import { describePage } from "../page/open-page";
 import { PageView } from "../page/page-view";
-import { newestSpacePage } from "../page/sticker-layout";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { placeHref, placeOfSpace } from "../shell/places";
@@ -20,39 +20,29 @@ import { describeWhoSees } from "../spaces/who-sees";
 import type { HouseholdSync } from "../sync/household-sync";
 import { SpacesPanel } from "../sync/spaces-panel";
 import { TaskEditor } from "./task-editor";
-import { doneTasks } from "./task-lists";
-import { TasksPanel } from "./tasks-panel";
+import { doneTasks, spaceTree, whoTicked } from "./task-lists";
+import { TaskList, TasksPanel } from "./tasks-panel";
 import { useTick } from "./ticking";
 
-type SpacePage = { spaceId: string; number: number };
-
-/** A space's page, the Inbox's too, on its newest page or page `page`, with its tasks as stickers
- *  and ways to turn pages, add and open tasks and events, and show the spaces, the lists or, with
- *  `onShowNotebook`, its notebook. An archived space's page is only looked at, and restored. */
+/** A space's view, the Inbox's too: its tasks as a list, in the order people put them in, with
+ *  ways to add, open, tick and move tasks, and show the spaces, all the lists or, with
+ *  `onShowNotebook`, its notebook. An open task or event shows its editor over its body page. An
+ *  archived space's list is only looked at, and restored. */
 export function TasksScreen({
   spaceId,
-  page,
   onShowNotebook,
 }: {
   spaceId: string;
-  page?: number;
   onShowNotebook: () => void;
 }) {
   const { member, state, sync } = useHousehold();
-  const [chosen, setChosen] = useState<number | null>(page ?? null);
-  const [panel, setPanel] = useState<"spaces" | "lists" | "list" | null>(null);
+  const [panel, setPanel] = useState<"spaces" | "lists" | null>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const [asked, setAsked] = useState(page);
-  if (page !== asked) {
-    setAsked(page);
-    if (page !== undefined) setChosen(page);
-  }
+  const [holding, setHolding] = useState(false);
   const shownSpace =
     state.spaces.find(({ id }) => id === spaceId) ??
     state.archivedSpaces.find(({ id }) => id === spaceId);
-  const newest = newestSpacePage(spaceId, state.pages);
-  const space = { spaceId, number: chosen === null ? newest : Math.min(chosen, newest) };
   const openItem = openTaskId === null ? undefined : state.items.get(openTaskId);
   const openTask = openItem?.kind === ItemKind.TASK ? openItem : undefined;
   const openEvent = openItem?.kind === ItemKind.EVENT ? openItem : undefined;
@@ -81,24 +71,20 @@ export function TasksScreen({
     );
   }
   const archived = shownSpace.archived;
+  const name = shownSpace.kind === SpaceKind.INBOX ? "Inbox" : shownSpace.name;
   const bodyPageOf = openTask?.id ?? openEvent?.parentId;
-  const shown: OpenPage = bodyPageOf
-    ? { kind: "item", itemId: bodyPageOf }
-    : { kind: "space", ...space };
   const saysWhoSees = !bodyPageOf && (!wide || shownSpace.kind === SpaceKind.INBOX);
   const subtitle = archived
     ? "Archived · restore it to change it"
     : saysWhoSees
       ? describeWhoSees(shownSpace)
       : undefined;
+  const ticked = whoTicked(state.items, state.completions.values());
 
   return (
     <View style={styles.fill}>
       <TitleRow
-        title={describePage(shown, {
-          spaces: [...state.spaces, ...state.archivedSpaces],
-          items: state.items,
-        })}
+        title={bodyPageOf ? describePage({ kind: "item", itemId: bodyPageOf }, state) : name}
         subtitle={subtitle}
       >
         {archived ? (
@@ -127,11 +113,6 @@ export function TasksScreen({
           done={doneTasks(state.items, state.completions.values()).has(openTask.id)}
           state={state}
           sync={sync}
-          onShowOnPage={(taskSpaceId, number) => {
-            setOpenTaskId(null);
-            if (taskSpaceId === spaceId) setChosen(number);
-            else showSpacePage(taskSpaceId, number, state.spaces);
-          }}
           onOpenTask={open}
           onClose={() => setOpenTaskId(null)}
         />
@@ -144,17 +125,26 @@ export function TasksScreen({
           onClose={() => setOpenTaskId(null)}
         />
       ) : archived ? null : (
-        <SpacePageBar
-          page={space}
-          newest={newest}
-          sync={sync}
-          showingList={panel === "list"}
-          onToggleList={() => toggle("list")}
-          onOpen={({ number }) => setChosen(number)}
-        />
+        <AddTask spaceId={spaceId} sync={sync} />
       )}
       <View style={styles.fill}>
-        <PageView page={shown} onOpenItem={open} />
+        {bodyPageOf ? (
+          <PageView page={{ kind: "item", itemId: bodyPageOf }} onOpenItem={open} />
+        ) : (
+          <ScrollView contentContainerStyle={styles.list} scrollEnabled={!holding}>
+            <TaskList
+              heading={name}
+              headingShown={false}
+              tasks={spaceTree(spaceId, state.items.values())}
+              ticked={ticked}
+              members={state.members}
+              onOpenTask={open}
+              onTick={tick}
+              onMove={archived ? undefined : (itemId, after) => sync.moveInList(itemId, after)}
+              onHolding={setHolding}
+            />
+          </ScrollView>
+        )}
         {openItem || archived ? null : panel === "spaces" ? (
           <SpacesPanel
             state={state}
@@ -162,14 +152,12 @@ export function TasksScreen({
             memberId={member.id}
             onOpen={(id) => {
               setPanel(null);
-              if (id === spaceId) setChosen(null);
-              else showSpacePage(id, undefined, state.spaces);
+              if (id !== spaceId) showSpace(id, state.spaces);
             }}
           />
-        ) : panel === "lists" || panel === "list" ? (
+        ) : panel === "lists" ? (
           <TasksPanel
             state={state}
-            only={panel === "list" ? { spaceId } : undefined}
             showDone={showDone}
             onShowDone={setShowDone}
             onOpenTask={open}
@@ -181,49 +169,21 @@ export function TasksScreen({
   );
 }
 
-function showSpacePage(spaceId: string, number: number | undefined, spaces: readonly Space[]) {
-  const href = placeHref(placeOfSpace(spaceId, spaces));
-  router.navigate(number === undefined ? href : { pathname: href, params: { page: number } });
+function showSpace(spaceId: string, spaces: readonly Space[]) {
+  router.navigate(placeHref(placeOfSpace(spaceId, spaces)));
 }
 
-function SpacePageBar({
-  page,
-  newest,
-  sync,
-  showingList,
-  onToggleList,
-  onOpen,
-}: {
-  page: SpacePage;
-  newest: number;
-  sync: HouseholdSync;
-  showingList: boolean;
-  onToggleList: () => void;
-  onOpen: (page: SpacePage) => void;
-}) {
+function AddTask({ spaceId, sync }: { spaceId: string; sync: HouseholdSync }) {
   const [title, setTitle] = useState("");
   const blocked = sync.titleProblem(title) !== null;
-  const open = (number: number) => onOpen({ spaceId: page.spaceId, number });
   const add = () => {
     if (blocked) return;
-    const { pageNumber } = sync.addTask(page.spaceId, title);
+    sync.addTask(spaceId, title);
     setTitle("");
-    open(pageNumber);
   };
 
   return (
     <Bar>
-      <Button
-        title="Previous page"
-        disabled={page.number <= 1}
-        onPress={() => open(page.number - 1)}
-      />
-      <Button
-        title="Next page"
-        disabled={page.number >= newest}
-        onPress={() => open(page.number + 1)}
-      />
-      <Button title={showingList ? "Hide list" : "List"} onPress={onToggleList} />
       <TextInput
         style={[styles.input, styles.grow]}
         value={title}
@@ -241,6 +201,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   line: text.message,
+  list: { padding: spacing.medium, maxWidth: sizes.column },
   grow: { flex: 1, minWidth: 120 },
   input: field,
 });

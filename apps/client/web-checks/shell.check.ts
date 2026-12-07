@@ -5,7 +5,7 @@ import { dayTitleInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { bundleBuildTimeout, pageTitle } from "./tasks";
+import { bundleBuildTimeout, viewTitle } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
@@ -15,15 +15,15 @@ test.beforeEach(async ({ page }) => {
 
 test("opens on Today, and each card's view at its own address", async ({ page }, testInfo) => {
   await expect(page).toHaveURL(/\/today$/);
-  await expect(pageTitle(page)).toHaveText("Today");
+  await expect(viewTitle(page)).toHaveText("Today");
   await saveScreenshot(page, testInfo, "today");
 
   await openCard(page, "Calendar");
   await expect(page).toHaveURL(/\/calendar$/);
-  await expect(pageTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
+  await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
   await openCard(page, "Inbox");
   await expect(page).toHaveURL(/\/inbox$/);
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await expect(viewTitle(page)).toHaveText("Inbox");
 });
 
 test("opens each card's view from its address, and goes back through them", {
@@ -32,15 +32,15 @@ test("opens each card's view from its address, and goes back through them", {
   const today = await dayTitleInBrowser(page, 0);
 
   await page.goto("/inbox");
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await expect(viewTitle(page)).toHaveText("Inbox");
   await page.reload();
   await upToDate(page);
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await expect(viewTitle(page)).toHaveText("Inbox");
   await page.goto("/calendar");
-  await expect(pageTitle(page)).toHaveText(today);
+  await expect(viewTitle(page)).toHaveText(today);
   await page.goto("/");
   await expect(page).toHaveURL(/\/today$/);
-  await expect(pageTitle(page)).toHaveText("Today");
+  await expect(viewTitle(page)).toHaveText("Today");
   await page.goto("/somewhere-foyer-never-was");
   await expect(page).toHaveURL(/\/today$/);
 
@@ -48,7 +48,7 @@ test("opens each card's view from its address, and goes back through them", {
   await openCard(page, "Inbox");
   await page.goBack();
   await expect(page).toHaveURL(/\/calendar$/);
-  await expect(pageTitle(page)).toHaveText(today);
+  await expect(viewTitle(page)).toHaveText(today);
 });
 
 test("says so when a space's address names no space it has", { tag: oneViewport }, async ({
@@ -56,7 +56,7 @@ test("says so when a space's address names no space it has", { tag: oneViewport 
 }) => {
   await page.goto("/spaces/no-such-space");
 
-  await expect(pageTitle(page)).toHaveText("Space");
+  await expect(viewTitle(page)).toHaveText("Space");
   await expect(
     page.getByText("This space isn't here. It may no longer be shared with you."),
   ).toBeVisible();
@@ -68,7 +68,7 @@ test("opens another space from the spaces, at its own address", async ({ page })
   await page.getByRole("button", { name: /^Open Personal/ }).click();
 
   await expect(page).toHaveURL(/\/spaces\/[^/]+$/);
-  await expect(pageTitle(page)).toHaveText(/^Personal.*, page \d+$/);
+  await expect(viewTitle(page)).toHaveText(/^Personal/);
   await page.goBack();
   await expect(page).toHaveURL(/\/inbox$/);
 });
@@ -79,13 +79,13 @@ test("keeps the day the Calendar showed while another view is in front", {
   await openCard(page, "Calendar");
   await page.getByRole("button", { name: "Next day" }).click();
   const tomorrow = await dayTitleInBrowser(page, 1);
-  await expect(pageTitle(page)).toHaveText(tomorrow);
+  await expect(viewTitle(page)).toHaveText(tomorrow);
 
   await openCard(page, "Inbox");
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await expect(viewTitle(page)).toHaveText("Inbox");
   await openCard(page, "Calendar");
 
-  await expect(pageTitle(page)).toHaveText(tomorrow);
+  await expect(viewTitle(page)).toHaveText(tomorrow);
 });
 
 test("shows and hides the account menu among the cards, and signs out from it", async ({

@@ -1,5 +1,5 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { calendarPageId, itemPageId, spacePageId } from "@foyer/shared";
+import { calendarPageId, itemPageId } from "@foyer/shared";
 import { type Item, ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
@@ -90,7 +90,6 @@ describe("changesIntoNote", () => {
   it("says what a dated, repeating task loses, and the stickers that come off", () => {
     const dentist = task({ date: "2026-11-20", time: "19:00", repeat: "FREQ=WEEKLY" });
     const stickers = [
-      { itemId: dentist.id, pageId: spacePageId(inbox.id, 1) },
       { itemId: dentist.id, pageId: calendarPageId("day", "2026-11-20"), occurrence: "2026-11-20" },
     ];
     const under = task({ id: "card", title: "Find the card", parentId: dentist.id });
@@ -103,7 +102,6 @@ describe("changesIntoNote", () => {
     expect(changes).toEqual([
       "Its date, time and repeat rule are cleared, since notes have no date.",
       "It comes off the calendar.",
-      "It comes off the Inbox's page.",
       "The item under it stays.",
       "Its ticks are kept, but not shown.",
     ]);
@@ -149,7 +147,6 @@ describe("changesIntoEvent", () => {
   it("says a repeating task becomes one event, with its stickers staying on the calendar", () => {
     const bins = task({ spaceId: personal.id, date: "2026-11-20", repeat: "FREQ=WEEKLY" });
     const stickers = [
-      { itemId: bins.id, pageId: spacePageId(personal.id, 1) },
       { itemId: bins.id, pageId: calendarPageId("day", "2026-11-20"), occurrence: "2026-11-20" },
     ];
     const under = task({ id: "bags", title: "Bags", spaceId: personal.id, parentId: bins.id });
@@ -163,7 +160,6 @@ describe("changesIntoEvent", () => {
     expect(changes).toEqual([
       "Events hold no items, so the item under it moves to the top of Personal.",
       "It stops repeating, and becomes one event.",
-      "It comes off Personal's page.",
       "Its stickers on the calendar stay, on the event's first day.",
       "It's added to the Google calendar of Personal.",
     ]);

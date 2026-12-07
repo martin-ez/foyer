@@ -1,7 +1,7 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { sheet, text } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
@@ -9,23 +9,22 @@ import { localToday } from "../page/calendar-date";
 import { memberColour } from "../people/members";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
-import { ListRow } from "./list-row";
+import { dropAfter, type LaidOutRow, stepAfter } from "./list-moves";
+import { ListRow, type RowMoving } from "./list-row";
 import { rowDetails } from "./row-details";
 import { shownTree, spaceTree, todayList, whoTicked } from "./task-lists";
 
-/** The member's tasks, and the events under them, as lists: the Inbox, Today, then each other space,
- *  or only one space's, or Today, when `only` says so. Tasks can be ticked, and tapping a title
- *  opens it. Done tasks are left out unless `showDone` is on, and always from Today. */
+/** The member's tasks, and the events under them, as lists: the Inbox, Today, then each other
+ *  space. Tasks can be ticked, and tapping a title opens it. Done tasks are left out unless
+ *  `showDone` is on, and always from Today. */
 export function TasksPanel({
   state,
-  only,
   showDone,
   onShowDone,
   onOpenTask,
   onTick,
 }: {
   state: SyncState;
-  only?: { spaceId: string } | "today";
   showDone: boolean;
   onShowDone: (showDone: boolean) => void;
   onOpenTask: (itemId: string) => void;
@@ -33,41 +32,30 @@ export function TasksPanel({
   onTick: (itemId: string, done: boolean) => void;
 }) {
   const items = [...state.items.values()];
-  const stickers = [...state.stickers.values()];
   const ticked = whoTicked(state.items, state.completions.values());
   const done = new Set(ticked.keys());
-  const spaces =
-    only === undefined
-      ? state.spaces
-      : only === "today"
-        ? []
-        : state.spaces.filter(({ id }) => id === only.spaceId);
-  const today = todayList(localToday(), state.spaces, items, stickers, done);
+  const today = todayList(localToday(), state.spaces, items, done);
   const listOf = (spaceId: string) =>
-    spaceTree(spaceId, items, stickers).filter(({ item }) => showDone || !done.has(item.id));
-  const [inbox, ...others] = spaces;
+    spaceTree(spaceId, items).filter(({ item }) => showDone || !done.has(item.id));
+  const [inbox, ...others] = state.spaces;
   const list = { ticked, members: state.members, onOpenTask, onTick };
 
   return (
     <View style={styles.panel}>
       <ScrollView>
-        {only === "today" ? null : (
-          <View style={styles.list}>
-            <Checkbox checked={showDone} label="Show done" onChange={onShowDone}>
-              <Text style={styles.line}>Show done</Text>
-            </Checkbox>
-          </View>
-        )}
+        <View style={styles.list}>
+          <Checkbox checked={showDone} label="Show done" onChange={onShowDone}>
+            <Text style={styles.line}>Show done</Text>
+          </Checkbox>
+        </View>
         {inbox ? <TaskList heading={nameOf(inbox)} tasks={listOf(inbox.id)} {...list} /> : null}
-        {only === undefined || only === "today" ? (
-          <TaskList
-            heading="Today"
-            tasks={today.map((item) => ({ item, depth: 0 }))}
-            spaces={state.spaces}
-            inToday
-            {...list}
-          />
-        ) : null}
+        <TaskList
+          heading="Today"
+          tasks={today.map((item) => ({ item, depth: 0 }))}
+          spaces={state.spaces}
+          inToday
+          {...list}
+        />
         {others.map((space) => (
           <TaskList key={space.id} heading={nameOf(space)} tasks={listOf(space.id)} {...list} />
         ))}
@@ -78,9 +66,11 @@ export function TasksPanel({
 
 /** A list named by its heading, of tasks and the items under them as rows, with what it says when
  *  it's `empty`. Items under an item fold away. Given their `spaces`, rows name their space, and
- *  `inToday` they leave today's date out. */
+ *  `inToday` they leave today's date out. Given `onMove`, a row held and dragged up or down, or
+ *  moved by a screen reader, moves among the rows beside it, under the same item. */
 export function TaskList({
   heading,
+  headingShown = true,
   tasks,
   empty = "No tasks",
   spaces,
@@ -89,8 +79,12 @@ export function TaskList({
   members,
   onOpenTask,
   onTick,
+  onMove,
+  onHolding,
 }: {
   heading: string;
+  /** Whether the heading is shown, or only names the list for screen readers. */
+  headingShown?: boolean;
   tasks: { item: Item; depth: number }[];
   empty?: string;
   spaces?: readonly Space[];
@@ -100,8 +94,14 @@ export function TaskList({
   members: readonly Member[];
   onOpenTask: (itemId: string) => void;
   onTick: (itemId: string, done: boolean) => void;
+  /** Moves an item to just after `after`, one of the items beside it, or first when null. */
+  onMove?: (itemId: string, after: string | null) => void;
+  /** Called when a row is picked up, and again when it's let go. */
+  onHolding?: (holding: boolean) => void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [held, setHeld] = useState<{ id: string; by: number } | null>(null);
+  const laidOut = useRef(new Map<string, { y: number; height: number }>());
   const today = localToday();
   const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
   const tickedIn = (itemId: string) => {
@@ -115,13 +115,65 @@ export function TaskList({
       if (!now.delete(itemId)) now.add(itemId);
       return now;
     });
+  const rows = shownTree(tasks, folded);
+  const heldAt = held ? rows.findIndex(({ item }) => item.id === held.id) : -1;
+  const heldDepth = rows[heldAt]?.depth ?? 0;
+  const underHeld = (index: number) =>
+    heldAt >= 0 &&
+    index > heldAt &&
+    rows.slice(heldAt + 1, index + 1).every(({ depth }) => depth > heldDepth);
+  const placed = (): LaidOutRow[] =>
+    rows.map(({ item, depth }) => ({
+      id: item.id,
+      depth,
+      ...(laidOut.current.get(item.id) ?? { y: 0, height: 0 }),
+    }));
+  const letGo = () => {
+    setHeld(null);
+    onHolding?.(false);
+  };
+  const moving = (
+    id: string,
+    index: number,
+    move: (itemId: string, after: string | null) => void,
+  ): RowMoving => {
+    const stepped = (step: "up" | "down") => {
+      const after = stepAfter(
+        rows.map(({ item, depth }) => ({ id: item.id, depth })),
+        id,
+        step,
+      );
+      return after === undefined ? undefined : () => move(id, after);
+    };
+    return {
+      held: held?.id === id,
+      by: held && (held.id === id || underHeld(index)) ? held.by : 0,
+      gestures: {
+        lifted: () => {
+          setHeld({ id, by: 0 });
+          onHolding?.(true);
+        },
+        dragged: (by) => setHeld({ id, by }),
+        dropped: (by) => {
+          const after = dropAfter(placed(), id, by);
+          letGo();
+          if (after !== undefined) move(id, after);
+        },
+        cancelled: letGo,
+      },
+      onMoveUp: stepped("up"),
+      onMoveDown: stepped("down"),
+    };
+  };
   return (
     <View style={styles.list} accessibilityRole="list" accessibilityLabel={heading}>
-      <Text style={styles.heading} accessibilityRole="header">
-        {heading}
-      </Text>
+      {headingShown ? (
+        <Text style={styles.heading} accessibilityRole="header">
+          {heading}
+        </Text>
+      ) : null}
       {tasks.length === 0 ? <Text style={styles.line}>{empty}</Text> : null}
-      {shownTree(tasks, folded).map(({ item, depth, under }) => (
+      {rows.map(({ item, depth, under }, index) => (
         <ListRow
           key={item.id}
           item={item}
@@ -134,6 +186,8 @@ export function TaskList({
               ? undefined
               : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
           }
+          moving={onMove ? moving(item.id, index, onMove) : undefined}
+          onLayout={({ nativeEvent: { layout } }) => laidOut.current.set(item.id, layout)}
           onTick={(done) => onTick(item.id, done)}
           onOpen={() => onOpenTask(item.id)}
         />

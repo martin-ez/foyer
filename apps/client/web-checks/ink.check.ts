@@ -14,6 +14,7 @@ import {
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
+  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -25,8 +26,14 @@ test("draws the ink another device writes above the page's stickers, moving with
 }, testInfo) => {
   const sent = framesSentBy(page);
   const space = await openSpaceOfItsOwn(page);
-  const sticker = stickerOf(page, await addTask(page));
-  const sheet = sheetOf(page, space);
+  const party = await addTask(page, `Party ${Date.now()}`);
+  await taskRow(page, party).click();
+  const cake = `Cake ${Date.now()}`;
+  await page.getByLabel("New task under it").fill(cake);
+  await page.getByRole("button", { name: "Add under it" }).click();
+  const sticker = stickerOf(page, cake);
+  await expect(sticker).toBeVisible();
+  const sheet = sheetOf(page, party);
   const pageId = await inkFollowed(sent);
   const iPad = await inkDevice(page);
   expect(await inkPixels(page, sheet)).toBe(0);
@@ -52,6 +59,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   await page.reload();
   await upToDate(page);
   await openSpace(page, space);
+  await taskRow(page, party).click();
   await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
 });
 
@@ -60,9 +68,10 @@ test(
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     const sent = framesSentBy(page);
-    const space = await openSpaceOfItsOwn(page);
-    await addTask(page);
-    const sheet = sheetOf(page, space);
+    await openSpaceOfItsOwn(page);
+    const title = await addTask(page);
+    await taskRow(page, title).click();
+    const sheet = sheetOf(page, title);
     const pageId = await inkFollowed(sent);
     const iPad = await inkDevice(page);
 
@@ -80,8 +89,8 @@ test(
   },
 );
 
-function sheetOf(page: Page, name: string): Locator {
-  return page.getByLabel(`${name}, page 1`, { exact: true });
+function sheetOf(page: Page, title: string): Locator {
+  return page.getByLabel(title, { exact: true });
 }
 
 async function middleOnPage(sheet: Locator, of: Locator): Promise<Point> {

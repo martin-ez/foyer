@@ -10,6 +10,7 @@ import {
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
+  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -57,16 +58,21 @@ test("draws a task's sticker with its tick, its title and its date under it, tic
 }, testInfo) => {
   await openSpaceOfItsOwn(page);
   const later = await dayInBrowser(page, 3);
-  const plumber = await addTask(page, `Call the plumber ${Date.now()}`);
-  const bins = await addTask(page, `Bins out ${Date.now()}`);
-  const boiler = await addTask(
-    page,
-    `Book the boiler service before the cold weather comes ${Date.now()}`,
-  );
+  const house = await addTask(page, `House jobs ${Date.now()}`);
+  const plumber = `Call the plumber ${Date.now()}`;
+  const bins = `Bins out ${Date.now()}`;
+  const boiler = `Book the boiler service before the cold weather comes ${Date.now()}`;
+  await taskRow(page, house).click();
+  for (const title of [plumber, bins, boiler]) {
+    await page.getByLabel("New task under it").fill(title);
+    await page.getByRole("button", { name: "Add under it" }).click();
+    await expect(stickerOf(page, title)).toBeVisible();
+  }
   await stickerOf(page, plumber).click();
   await page.getByLabel("Date").fill(later.date);
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Close" }).click();
+  await taskRow(page, house).click();
 
   await page.getByRole("checkbox", { name: `Done: ${bins}` }).click();
 
@@ -109,7 +115,7 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   await readGoogleNow(page);
   await openSpace(page, "Personal");
   const plan = await addTask(page, `Plan the week ${Date.now()}`);
-  await stickerOf(page, plan).click();
+  await taskRow(page, plan).click();
 
   await page.getByRole("button", { name: "Stick something here" }).click();
   await page.getByLabel("Find something to stick here").fill(away);

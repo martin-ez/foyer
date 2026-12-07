@@ -22,6 +22,7 @@ import {
   openApp,
   openSpace,
   stickerOf,
+  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -98,10 +99,10 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await saveScreenshot(page, testInfo, "task-off-the-day");
 
   await openSpace(page, space);
-  await stickerOf(page, title).click();
+  await taskRow(page, title).click();
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(stickerOf(page, title)).toBeHidden();
+  await expect(taskRow(page, title)).toBeHidden();
 });
 
 test("draws the line of now across today as the minutes pass, between its first and last hours alone", {

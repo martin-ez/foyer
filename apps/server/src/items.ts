@@ -195,9 +195,7 @@ export function putAtEnd(
       ids,
     )
     .toArray()
-    .filter((item) =>
-      isLater(setter, { at: item.position_at, changeId: item.position_change_id }),
-    )
+    .filter((item) => isLater(setter, { at: item.position_at, changeId: item.position_change_id }))
     .sort((a, b) => itemIds.indexOf(a.id) - itemIds.indexOf(b.id));
   const lists = new Map<string, typeof items>();
   for (const item of items) {

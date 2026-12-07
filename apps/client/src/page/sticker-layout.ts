@@ -3,12 +3,10 @@ import {
   type PageSize,
   type StickerKindName,
   type StickerOnPage,
-  spacePageId,
   stickerSizeOn,
-  stickerSpotInSpace,
   stickerSpotOnPage,
 } from "@foyer/shared";
-import { type Page, PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
+import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { Point } from "./sheet-camera";
 
@@ -30,33 +28,6 @@ export function stickersOn(pageId: string, stickers: Iterable<Sticker>): Sticker
   return [...stickers]
     .filter((sticker) => sticker.pageId === pageId)
     .sort((a, b) => placedAt(a) - placedAt(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-/** The number of a space's newest page the device knows, or 1 when none has been made. */
-export function newestSpacePage(spaceId: string, pages: ReadonlyMap<string, Page>): number {
-  let newest = 1;
-  for (const page of pages.values()) {
-    if (page.kind === PageKind.SPACE && page.spaceId === spaceId && page.number > newest) {
-      newest = page.number;
-    }
-  }
-  return newest;
-}
-
-/** Where a new sticker of `kind` goes in a space: the next free spot on its newest page, or the top
- *  of the page after it when it's full. Says whether that page still has to be created. */
-export function spotInSpace(
-  spaceId: string,
-  kind: StickerKind,
-  pages: ReadonlyMap<string, Page>,
-  stickers: Iterable<Sticker>,
-  newPageSize: PageSize,
-): { number: number; pageId: string; at: Point; isNewPage: boolean } {
-  const number = newestSpacePage(spaceId, pages);
-  const page = pages.get(spacePageId(spaceId, number));
-  const newest = page ? { number, size: page, stickers: onPage(page.id, stickers) } : null;
-  const spot = stickerSpotInSpace(newest, kindNames[kind] ?? null, newPageSize);
-  return { ...spot, pageId: spacePageId(spaceId, spot.number) };
 }
 
 /** Where a new sticker of `kind` goes on a page such as a task's body page: the next free spot

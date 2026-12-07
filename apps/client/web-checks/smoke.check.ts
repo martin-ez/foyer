@@ -6,7 +6,7 @@ import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { pageTitle } from "./tasks";
+import { viewTitle } from "./tasks";
 
 const bundleBuildTimeout = 120_000;
 
@@ -24,7 +24,7 @@ test("the app opens, signs in and shows today, then today's day page", async ({
   await signIn(page);
   await upToDate(page);
   await expect(page.getByRole("button", { name: "Eraser" })).toHaveCount(0);
-  await expect(pageTitle(page)).toHaveText("Today");
+  await expect(viewTitle(page)).toHaveText("Today");
   await saveScreenshot(page, testInfo, "first-page");
   await openCard(page, "Calendar");
   await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();

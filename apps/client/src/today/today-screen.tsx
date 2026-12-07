@@ -26,7 +26,7 @@ export function TodayScreen() {
   const ticked = whoTicked(state.items, state.completions.values());
   const done = new Set(ticked.keys());
   const event = eventTodayShows(items);
-  const tasks = todayList(today, state.spaces, items, state.stickers.values(), done);
+  const tasks = todayList(today, state.spaces, items, done);
   const open = openId === null ? undefined : state.items.get(openId);
   const openItem = (itemId: string) => {
     const item = state.items.get(itemId);

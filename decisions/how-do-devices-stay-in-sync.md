@@ -1,5 +1,5 @@
 # How do devices stay in sync with the household?
-Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220 and #291
+Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291 and #334
 
 **Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or of row to sync, making something people do send several changes, deciding which devices receive something, or changing how devices connect, catch up or send their changes.
 
@@ -48,7 +48,7 @@ Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220 and #291
   - At launch, the iPad reads it, then catches up from its cursor instead of downloading everything again.
   - It's only a copy: if an app update changes its layout, the app rebuilds it from the household. Unsent changes are kept as encoded changes, so a rebuild never loses them.
   - Signing out deletes it. The household ending the session, or another member opening on the iPad, as when someone signs in over the member, deletes all of it but the member's unsent changes, which the iPad keeps until that member signs in again, whoever signs in meanwhile, and sends then (`how-do-people-sign-in.md`).
-- **Which pages' ink the iPad keeps:** this month's month page; this week's and next week's week pages and their day pages; each space's newest page; and the 30 pages opened most recently on this iPad.
+- **Which pages' ink the iPad keeps:** this month's month page; this week's and next week's week pages and their day pages; and the 30 pages opened most recently on this iPad.
   - When a page drops out of the set, its strokes are deleted from the iPad, except those still waiting to be sent.
   - When a page was last opened is kept only on the iPad, and never synced.
   - While online, the iPad pulls each kept page's ink on catching up, from that page's cursor.
@@ -70,7 +70,7 @@ The iPad receiving new strokes on every kept page as they're committed, not only
 - Applying changes costs far more CPU than sending them: on the preview, a push of 100 changes took 30 to 230 ms, and one of 10 changes 5 to 26 ms (#107). Cloudflare only tolerates going over 10 ms now and then, and a device back from a long time offline sends its pushes one after another, so pushes are small.
 - A device whose session has ended can't send changes again, so remembering changes for longer than a session lasts unused is useless.
 - A change made on a phone while offline, such as a captured task, would be lost if the tab closed before the connection came back (#147). Only unsent changes exist nowhere else: what a device received comes back when it catches up.
-- An action applied in part leaves things half done, such as a task under another with its sticker still on its space's page (#151). Refusing it whole leaves things as they were before, on every device.
+- An action applied in part leaves things half done, such as a task taken out of another with its sticker still on the other's body page (#151). Refusing it whole leaves things as they were before, on every device.
 - The iPad is where people write, and it has to work without a connection (#20). The current calendar and the pages in use are where people write next, and a fixed set of pages keeps the ink it holds from growing with use.
 - SQLite writes only the rows that change, where a file is written whole and gets slow once a page holds thousands of strokes.
 - Writing on a page whose ink the iPad doesn't hold would put new ink over ink nobody there can see.
@@ -85,5 +85,5 @@ The iPad receiving new strokes on every kept page as they're committed, not only
 - Applying each change of an action on its own, and having devices notice and fix what a refused change left half done. Every action would need its own repair.
 - Having the household move a task's sticker itself when it moves the task. It fixes stickers only, and not other actions made of several changes.
 - Keeping the iPad's copy in files of JSON, which are written whole and get slow once a page holds thousands of strokes.
-- Keeping the ink of every page opened in the last 30 days, which grows with use; and of calendar pages only, which leaves notes and space pages needing a connection.
+- Keeping the ink of every page opened in the last 30 days, which grows with use; and of calendar pages only, which leaves notes and body pages needing a connection.
 - Opening a page the iPad doesn't keep blank while offline and letting people write on it, with others' ink appearing later.

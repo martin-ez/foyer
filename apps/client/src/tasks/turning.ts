@@ -42,10 +42,7 @@ export function changesIntoNote(task: Item, household: Household): string[] {
     const are = cleared.length > 1 ? "are" : "is";
     changes.push(`Its ${listed(cleared)} ${are} cleared, since notes have no date.`);
   }
-  if (stickersOf(task, household).onCalendar > 0) changes.push("It comes off the calendar.");
-  if (stickersOf(task, household).onSpace > 0) {
-    changes.push(`It comes off ${pageOf(task.spaceId, household.spaces)}.`);
-  }
+  if (calendarStickersOf(task, household) > 0) changes.push("It comes off the calendar.");
   const under = itemsDirectlyUnder(task, household).length;
   if (under > 0) changes.push(`${itemsCount(under, true)} under it stay${under > 1 ? "" : "s"}.`);
   if (ticked(task, household)) changes.push("Its ticks are kept, but not shown.");
@@ -76,10 +73,8 @@ export function changesIntoEvent(
   if (moving && parent) changes.push(`It comes out of “${parent.title}”.`);
   if (task.repeat !== "") changes.push("It stops repeating, and becomes one event.");
   if (task.time !== "") changes.push("Its time of day gives way to the event's time.");
-  const { onSpace, onCalendar } = stickersOf(task, household);
-  if (onSpace > 0) changes.push(`It comes off ${pageOf(task.spaceId, spaces)}.`);
   changes.push(
-    onCalendar > 0
+    calendarStickersOf(task, household) > 0
       ? "Its stickers on the calendar stay, on the event's first day."
       : "It goes on the calendar, on its first day.",
   );
@@ -105,15 +100,10 @@ export function itemsDirectlyUnder(item: Item, household: Pick<Household, "items
   return [...household.items.values()].filter(({ parentId }) => parentId === item.id);
 }
 
-function stickersOf(task: Item, { stickers }: Household) {
-  let onSpace = 0;
-  let onCalendar = 0;
-  for (const { itemId, pageId, occurrence } of stickers.values()) {
-    if (itemId !== task.id) continue;
-    if (occurrence !== "") onCalendar += 1;
-    else if (pageId.startsWith(`space:${task.spaceId}:`)) onSpace += 1;
-  }
-  return { onSpace, onCalendar };
+function calendarStickersOf(task: Item, { stickers }: Household): number {
+  return [...stickers.values()].filter(
+    ({ itemId, occurrence }) => itemId === task.id && occurrence !== "",
+  ).length;
 }
 
 function ticked(task: Item, { completions }: Household): boolean {
@@ -124,11 +114,6 @@ function nameOf(spaceId: string, spaces: readonly Space[]): string {
   const space = spaces.find(({ id }) => id === spaceId);
   if (!space) return "its space";
   return space.kind === SpaceKind.INBOX ? "the Inbox" : space.name;
-}
-
-function pageOf(spaceId: string, spaces: readonly Space[]): string {
-  const name = nameOf(spaceId, spaces);
-  return name === "its space" ? "its space's page" : `${name}'s page`;
 }
 
 function itemsCount(count: number, capital: boolean): string {

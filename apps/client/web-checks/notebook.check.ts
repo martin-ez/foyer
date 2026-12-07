@@ -16,8 +16,9 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   openSpace,
-  pageTitle,
   stickerOf,
+  taskRow,
+  viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -99,12 +100,12 @@ test(
     await saveScreenshot(page, testInfo, "notebook-note-under-task");
 
     await openSpace(page, space);
-    await stickerOf(page, task).click();
+    await taskRow(page, task).click();
     const onBody = page.getByRole("button", { name: `Note: ${title}` });
     await expect(onBody).toBeVisible();
     await saveScreenshot(page, testInfo, "notebook-note-on-task-page");
     await onBody.click();
-    await expect(pageTitle(page)).toHaveText("Notebook");
+    await expect(viewTitle(page)).toHaveText("Notebook");
     await expect(notePage(page, title, 1)).toBeVisible();
   },
 );
@@ -120,14 +121,14 @@ test(
     await newNote(page, title);
 
     await openSpace(page, space);
-    await stickerOf(page, task).click();
+    await taskRow(page, task).click();
     await page.getByLabel("Put it under another task").fill(title);
     await page.getByRole("button", { name: `Put under “${title}”` }).click();
     await expect(page.getByText(`Under “${title}”`)).toBeVisible();
     await saved(page);
     await page.getByRole("button", { name: `Open “${title}”` }).click();
 
-    await expect(pageTitle(page)).toHaveText(`${space} notebook`);
+    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
     await expect(notePage(page, title, 1)).toBeVisible();
     await stickerOf(page, task).click();
     await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(task);

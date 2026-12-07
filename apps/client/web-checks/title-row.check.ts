@@ -4,7 +4,7 @@ import { openCard } from "./moving";
 import { dayTitleInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { bundleBuildTimeout, openApp, openSpaceOfItsOwn, pageTitle } from "./tasks";
+import { bundleBuildTimeout, openApp, openSpaceOfItsOwn, viewTitle } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -107,22 +107,22 @@ test("says who sees a space, renames and archives it from its menu, and restores
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(field).toBeHidden();
-  await expect(pageTitle(page)).toHaveText(`${name}, page 1`);
+  await expect(viewTitle(page)).toHaveText(name);
 
   field = await rename(name);
   const renamed = `${name} renamed`;
   await field.fill(renamed);
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(pageTitle(page)).toHaveText(`${renamed}, page 1`);
+  await expect(viewTitle(page)).toHaveText(renamed);
   field = await rename(renamed);
   await field.fill(`${name} again`);
   await field.press("Enter");
-  await expect(pageTitle(page)).toHaveText(`${name} again, page 1`);
+  await expect(viewTitle(page)).toHaveText(`${name} again`);
   await saved(page);
 
   await menu.click();
   await archive.click();
-  await expect(pageTitle(page)).toHaveText(`${name} again, page 1`);
+  await expect(viewTitle(page)).toHaveText(`${name} again`);
   await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "New task", exact: true })).toHaveCount(0);

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { text } from "../design/styles";
 import { NotebookScreen } from "../notebook/notebook-screen";
@@ -40,8 +40,8 @@ export function InboxKeptOpen({ inboxId }: { inboxId: string | undefined }) {
   return <SpaceScreen spaceId={inboxId} {...asked} />;
 }
 
-function SpaceScreen({ spaceId, note, page }: { spaceId: string; note?: string; page?: number }) {
-  const [showing, setShowing] = useState<"page" | "notebook">(note ? "notebook" : "page");
+function SpaceScreen({ spaceId, note }: { spaceId: string; note?: string }) {
+  const [showing, setShowing] = useState<"list" | "notebook">(note ? "notebook" : "list");
   const [notebookOpened, setNotebookOpened] = useState(showing === "notebook");
   const [askedNote, setAskedNote] = useState(note);
   if (note !== askedNote) {
@@ -52,8 +52,8 @@ function SpaceScreen({ spaceId, note, page }: { spaceId: string; note?: string; 
 
   return (
     <>
-      <KeptWhileHidden shown={showing === "page"}>
-        <TasksScreen spaceId={spaceId} page={page} onShowNotebook={() => setShowing("notebook")} />
+      <KeptWhileHidden shown={showing === "list"}>
+        <TasksScreen spaceId={spaceId} onShowNotebook={() => setShowing("notebook")} />
       </KeptWhileHidden>
       {notebookOpened || showing === "notebook" ? (
         <KeptWhileHidden shown={showing === "notebook"}>
@@ -61,7 +61,7 @@ function SpaceScreen({ spaceId, note, page }: { spaceId: string; note?: string; 
             spaceId={spaceId}
             openNoteId={note}
             onOpened={() => router.setParams({ note: undefined })}
-            onHide={() => setShowing("page")}
+            onHide={() => setShowing("list")}
           />
         </KeptWhileHidden>
       ) : null}
@@ -69,16 +69,9 @@ function SpaceScreen({ spaceId, note, page }: { spaceId: string; note?: string; 
   );
 }
 
-function useAskedFor(): { note?: string; page?: number } {
-  const { note, page } = useLocalSearchParams<{ note?: string; page?: string }>();
-  const number = page === undefined ? undefined : Number(page);
-  useEffect(() => {
-    if (page !== undefined) router.setParams({ page: undefined });
-  }, [page]);
-  return {
-    ...(note ? { note } : {}),
-    ...(number !== undefined && Number.isInteger(number) && number > 0 ? { page: number } : {}),
-  };
+function useAskedFor(): { note?: string } {
+  const { note } = useLocalSearchParams<{ note?: string }>();
+  return note ? { note } : {};
 }
 
 const styles = StyleSheet.create({

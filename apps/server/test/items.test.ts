@@ -870,7 +870,7 @@ describe("storage from before lists", () => {
       sql.exec(`ALTER TABLE items DROP COLUMN position;
         ALTER TABLE items DROP COLUMN position_at;
         ALTER TABLE items DROP COLUMN position_change_id`);
-      spacePages.forEach((pageId, index) =>
+      for (const [index, pageId] of spacePages.entries()) {
         sql.exec(
           `INSERT INTO pages (id, kind, space_id, number, width, height, created_by, created_at,
              seq)
@@ -879,15 +879,15 @@ describe("storage from before lists", () => {
           home,
           index + 1,
           memberId,
-        ),
-      );
+        );
+      }
       const placed: [string, string, number, number][] = [
         [spacePages[1] ?? "", milkId, 36, 36],
         [spacePages[0] ?? "", plumberId, 36, 94],
         [spacePages[0] ?? "", plantsId, 300, 36],
         [spacePages[0] ?? "", partyId, 36, 36],
       ];
-      placed.forEach(([pageId, itemId, x, y], index) =>
+      for (const [index, [pageId, itemId, x, y]] of placed.entries()) {
         sql.exec(
           `INSERT INTO stickers (id, page_id, x, y, kind, item_id, placed_at, placed_change_id,
              placed_by, seq)
@@ -898,8 +898,8 @@ describe("storage from before lists", () => {
           y,
           itemId,
           memberId,
-        ),
-      );
+        );
+      }
       sql.exec(
         `INSERT INTO text_groups (id, page_id, x, y, width, placed_at, placed_change_id, placed_by,
            width_at, width_change_id, created_by, created_at, seq)

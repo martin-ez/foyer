@@ -250,7 +250,7 @@ describe("keeping a task's sticker on its day's page", () => {
       placedBy: alexs.memberId,
     });
     const { pages } = await knownBy(sams.device);
-    expect([...pages].filter((pageId) => !pageId.startsWith("space:"))).toEqual([`day:${date}`]);
+    expect([...pages]).toEqual([`day:${date}`]);
   });
 
   it("places no sticker for a task without a time, and takes it off when its time is cleared", async () => {

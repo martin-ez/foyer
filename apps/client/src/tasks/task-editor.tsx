@@ -23,14 +23,13 @@ type TaskFieldsAsText = Pick<TaskEdits, "title" | "description" | "date" | "time
 
 /** A task's fields and how it repeats, to edit and save without undoing changes made elsewhere,
  *  with ways to tick it, untick occurrences already done, nest it, move it, turn it into a note or
- *  an event, delete it after asking and show it on its page. Choosing how it repeats moves its date
- *  to the rule's first day. */
+ *  an event, and delete it after asking. Choosing how it repeats moves its date to the rule's first
+ *  day. */
 export function TaskEditor({
   task,
   done,
   state,
   sync,
-  onShowOnPage,
   onOpenTask,
   onClose,
 }: {
@@ -38,9 +37,6 @@ export function TaskEditor({
   done: boolean;
   state: SyncState;
   sync: HouseholdSync;
-  /** Opens the page of the space the task is in, numbered from 1. Without it, the editor doesn't
-   *  offer to show the task on its page. */
-  onShowOnPage?: (spaceId: string, pageNumber: number) => void;
   onOpenTask: (itemId: string) => void;
   onClose: () => void;
 }) {
@@ -157,19 +153,6 @@ export function TaskEditor({
             ))}
           </View>
         ) : null}
-        {task.parentId || !onShowOnPage ? null : (
-          <Button
-            title="Show on its page"
-            onPress={() => {
-              const sticker = [...state.stickers.values()].find(
-                ({ itemId, pageId }) =>
-                  itemId === task.id && pageId.startsWith(`space:${task.spaceId}:`),
-              );
-              const number = Number(sticker?.pageId.split(":").at(-1) ?? 1);
-              onShowOnPage(task.spaceId, number);
-            }}
-          />
-        )}
         <TaskNesting task={task} state={state} sync={sync} onOpenTask={onOpenTask} />
         {others.length > 0 ? (
           <>

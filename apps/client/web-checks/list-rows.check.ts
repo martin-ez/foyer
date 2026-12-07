@@ -3,7 +3,7 @@ import { openCard } from "./moving";
 import { newNote, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { addTask, bundleBuildTimeout, openSpace, openSpaceOfItsOwn, stickerOf } from "./tasks";
+import { addTask, bundleBuildTimeout, openSpace, openSpaceOfItsOwn, taskRow } from "./tasks";
 
 let space = "";
 
@@ -27,7 +27,7 @@ function dayInBrowser(page: Page, days: number): Promise<{ date: string; said: s
 
 async function addDatedTask(page: Page, date: string, time = ""): Promise<string> {
   const title = await addTask(page, `Renew the car tax ${Date.now()}`);
-  await stickerOf(page, title).click();
+  await taskRow(page, title).click();
   await page.getByLabel("Date").fill(date);
   if (time) await page.getByLabel("Time").fill(time);
   await page.getByRole("button", { name: "Save" }).click();
@@ -49,10 +49,8 @@ test("says each task's date, or since when it's overdue, under its title", async
   const dated = await addDatedTask(page, later.date);
   const ticked = await addTask(page, `Call the plumber ${Date.now()}`);
 
-  await page.getByRole("button", { name: "List", exact: true }).click();
   const list = page.getByRole("list", { name: space });
   await list.getByRole("checkbox", { name: `Done: ${ticked}` }).click();
-  await page.getByRole("checkbox", { name: "Show done" }).click();
 
   await expect(rowOf(page, space, overdue)).toContainText(`since ${yesterday.said}`);
   await expect(rowOf(page, space, dated)).toContainText(later.said);
@@ -79,7 +77,6 @@ test("lists a note under its task, and opens it", async ({ page }, testInfo) => 
   await saved(page);
 
   await openSpace(page, space);
-  await page.getByRole("button", { name: "List", exact: true }).click();
   const names = await page
     .getByRole("list", { name: space })
     .getByRole("listitem")

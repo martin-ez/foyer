@@ -95,7 +95,6 @@ export function CalendarScreen() {
               done={doneTasks(state.items, state.completions.values()).has(openedItem.id)}
               state={state}
               sync={sync}
-              onShowOnPage={() => open(null)}
               onOpenTask={open}
               onClose={() => open(null)}
             />

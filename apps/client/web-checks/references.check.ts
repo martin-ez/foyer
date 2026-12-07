@@ -14,8 +14,9 @@ import {
   createSpace,
   createSpaceOfItsOwn,
   openSpace,
-  pageTitle,
   stickerOf,
+  taskRow,
+  viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -72,8 +73,8 @@ test("sticks a task and a note on a note's page and on a task's body page, which
   await expect(notePage(page, recipes, 1)).toBeVisible();
 
   await openSpace(page, space);
-  await stickerOf(page, task).click();
-  await expect(pageTitle(page)).toHaveText(task);
+  await taskRow(page, task).click();
+  await expect(viewTitle(page)).toHaveText(task);
   await stickHere(page, "note", ideas);
   await stickHere(page, "task", otherTask);
   await expect(noteStickerOf(page, ideas)).toBeVisible();
@@ -113,7 +114,7 @@ test(
     await openSpace(page, shared);
     const task = await addTask(page, `Book the hall ${Date.now()}`);
 
-    await stickerOf(page, task).click();
+    await taskRow(page, task).click();
     await stickHere(page, "note", note, ` in ${own}`);
     await expect(noteStickerOf(page, note)).toBeVisible();
     await saved(page);
@@ -122,8 +123,8 @@ test(
     await signIn(theirs, housemate);
     await upToDate(theirs);
     await openSpace(theirs, shared);
-    await stickerOf(theirs, task).click();
-    await expect(pageTitle(theirs)).toHaveText(task);
+    await taskRow(theirs, task).click();
+    await expect(viewTitle(theirs)).toHaveText(task);
     await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
     await expect(noteStickerOf(theirs, note)).toBeHidden();
     await theirs.getByRole("button", { name: "Stick something here" }).click();

@@ -20,7 +20,7 @@ import {
   drag,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
-  stickerOf,
+  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -206,7 +206,7 @@ test(
   async ({ page }, testInfo) => {
     const space = await openSpaceOfItsOwn(page);
     const task = await addTask(page, `Trip ${Date.now()}`);
-    await stickerOf(page, task).click();
+    await taskRow(page, task).click();
     await addTextAt(page, openPage(page, task), 0.1, 0.4);
     await page.keyboard.type("## Pack");
     await page.keyboard.press("Enter");
@@ -216,7 +216,7 @@ test(
     await saveScreenshot(page, testInfo, "text-on-body-page");
 
     const other = await sameMemberOnAnotherDevice(page, space);
-    await stickerOf(other, task).click();
+    await taskRow(other, task).click();
     await expectOnAnotherDevice(textGroupNamed(other, "Pack\n1. Passports")).toBeVisible();
   },
 );

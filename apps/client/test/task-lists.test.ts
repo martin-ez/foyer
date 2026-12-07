@@ -1,8 +1,8 @@
 import { create } from "@bufbuild/protobuf";
-import { itemPageId, spacePageId } from "@foyer/shared";
+import { itemPageId } from "@foyer/shared";
 import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { StickerKind, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import { StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { describe, expect, it } from "vitest";
 import {
@@ -27,57 +27,62 @@ const home = create(SpaceSchema, {
   kind: SpaceKind.SHARED,
 });
 
-function task(id: string, spaceId: string, date = "") {
-  return create(ItemSchema, { id, kind: ItemKind.TASK, spaceId, title: `Task ${id}`, date });
+const mine = create(SpaceSchema, {
+  id: "019a8f4e-5c00-7000-8000-0000000000a3",
+  kind: SpaceKind.PERSONAL,
+});
+
+function task(id: string, spaceId: string, date = "", position = "V") {
+  const title = `Task ${id}`;
+  return create(ItemSchema, { id, kind: ItemKind.TASK, spaceId, title, date, position });
 }
 
-function sticker(itemId: string, spaceId: string, page: number, y: number, x = 36) {
-  const pageId = spacePageId(spaceId, page);
-  return create(StickerSchema, { id: `s${itemId}`, pageId, itemId, x, y, kind: StickerKind.TASK });
+function onPage(itemId: string) {
+  const pageId = itemPageId("019a8f4e-5c00-7000-8000-0000000000c9");
+  return create(StickerSchema, { id: `s${itemId}`, pageId, itemId, x: 36, y: 36 });
 }
 
 describe("spaceList", () => {
-  it("lists a space's tasks page by page, top to bottom, then left to right", () => {
-    const items = ["a", "b", "c", "d"].map((id) => task(id, inbox.id));
-    const stickers = [
-      sticker("a", inbox.id, 2, 36),
-      sticker("b", inbox.id, 1, 300),
-      sticker("c", inbox.id, 1, 100, 300),
-      sticker("d", inbox.id, 1, 100, 36),
+  it("lists a space's tasks by their positions, and those with the same position by id", () => {
+    const items = [
+      task("a", inbox.id, "", "X"),
+      task("b", inbox.id, "", "W"),
+      task("d", inbox.id, "", "V"),
+      task("c", inbox.id, "", "V"),
     ];
 
-    expect(spaceList(inbox.id, items, stickers).map(({ id }) => id)).toEqual(["d", "c", "b", "a"]);
+    expect(spaceList(inbox.id, items).map(({ id }) => id)).toEqual(["c", "d", "b", "a"]);
   });
 
-  it("leaves out other spaces' tasks, and lists a task without a sticker on its space's pages last", () => {
-    const items = [task("a", inbox.id), task("b", inbox.id), task("c", home.id)];
-    const stickers = [sticker("b", inbox.id, 1, 36), sticker("a", home.id, 1, 36)];
+  it("leaves out other spaces' tasks", () => {
+    const items = [task("a", inbox.id, "", "W"), task("b", inbox.id), task("c", home.id)];
 
-    expect(spaceList(inbox.id, items, stickers).map(({ id }) => id)).toEqual(["b", "a"]);
+    expect(spaceList(inbox.id, items).map(({ id }) => id)).toEqual(["b", "a"]);
   });
 });
 
 describe("todayList", () => {
-  it("lists tasks dated today or earlier, overdue first, each group in space and list order", () => {
+  it("lists tasks dated today or earlier, overdue first, each group by space in the order of the cards, then in list order", () => {
     const items = [
-      task("a", home.id, "2026-11-17"),
+      task("a", home.id, "2026-11-17", "W"),
       task("b", inbox.id, "2026-11-17"),
       task("c", home.id, "2026-11-10"),
       task("d", inbox.id, "2026-11-18"),
       task("e", inbox.id),
-      task("f", inbox.id, "2026-11-16"),
+      task("f", mine.id, "2026-11-16"),
+      task("g", mine.id, "2026-11-17"),
+      task("h", home.id, "2026-11-17", "V"),
     ];
-    const stickers = ["a", "c"].map((id, index) => sticker(id, home.id, 1, 36 + index * 60));
 
-    const listed = todayList("2026-11-17", [inbox, home], items, stickers, new Set());
+    const listed = todayList("2026-11-17", [inbox, mine, home], items, new Set());
 
-    expect(listed.map(({ id }) => id)).toEqual(["f", "c", "b", "a"]);
+    expect(listed.map(({ id }) => id)).toEqual(["c", "f", "b", "h", "a", "g"]);
   });
 
   it("leaves out tasks that are done", () => {
     const items = [task("a", inbox.id, "2026-11-17"), task("b", inbox.id, "2026-11-16")];
 
-    const listed = todayList("2026-11-17", [inbox], items, [], new Set(["b"]));
+    const listed = todayList("2026-11-17", [inbox], items, new Set(["b"]));
 
     expect(listed.map(({ id }) => id)).toEqual(["a"]);
   });
@@ -92,7 +97,7 @@ describe("todayList", () => {
     });
     const items = [task("a", inbox.id, "2026-11-17"), event];
 
-    const listed = todayList("2026-11-17", [inbox], items, [], new Set());
+    const listed = todayList("2026-11-17", [inbox], items, new Set());
 
     expect(listed.map(({ id }) => id)).toEqual(["a"]);
   });
@@ -193,11 +198,11 @@ describe("stickerTickedBy", () => {
     expect(stickerTickedBy(onDay("a", "2026-11-24"), bins, completions)).toBeNull();
   });
 
-  it("gives who ticked a repeating task's next date for its sticker on a space's page", () => {
-    const onSpace = sticker("a", inbox.id, 1, 36);
+  it("gives who ticked a repeating task's next date for its sticker on a page that isn't the calendar's", () => {
+    const sticker = onPage("a");
 
-    expect(stickerTickedBy(onSpace, bins, [completion("a", "2026-11-17")])).toBeNull();
-    expect(stickerTickedBy(onSpace, bins, [completion("a", "2026-11-24")])).toBe("alex");
+    expect(stickerTickedBy(sticker, bins, [completion("a", "2026-11-17")])).toBeNull();
+    expect(stickerTickedBy(sticker, bins, [completion("a", "2026-11-24")])).toBe("alex");
   });
 
   it("gives who ticked a task that doesn't repeat for every sticker of it", () => {
@@ -206,7 +211,7 @@ describe("stickerTickedBy", () => {
     const bySam = [completion("b", "", "sam")];
 
     expect(stickerTickedBy(onDay("b", "2026-11-20"), once, bySam)).toBe("sam");
-    expect(stickerTickedBy(sticker("b", inbox.id, 1, 36), once, bySam)).toBe("sam");
+    expect(stickerTickedBy(onPage("b"), once, bySam)).toBe("sam");
     expect(stickerTickedBy(onDay("b", "2026-11-20"), once, [])).toBeNull();
   });
 
@@ -221,35 +226,19 @@ describe("stickerTickedBy", () => {
 });
 
 describe("spaceTree", () => {
-  const under = (id: string, parentId: string, spaceId = inbox.id) =>
-    create(ItemSchema, { ...task(id, spaceId), parentId });
-  const onBody = (itemId: string, parentId: string, y: number) =>
-    create(StickerSchema, {
-      id: `s${itemId}`,
-      pageId: itemPageId(parentId),
-      itemId,
-      x: 36,
-      y,
-      kind: StickerKind.TASK,
-    });
+  const under = (id: string, parentId: string, position = "V") =>
+    create(ItemSchema, { ...task(id, inbox.id, "", position), parentId });
 
-  it("lists each task's children after it, in the order of their stickers on its body page", () => {
+  it("lists each task's children after it, in their list order", () => {
     const items = [
-      task("a", inbox.id),
-      task("b", inbox.id),
-      under("c", "a"),
-      under("d", "a"),
+      task("a", inbox.id, "", "V"),
+      task("b", inbox.id, "", "W"),
+      under("c", "a", "X"),
+      under("d", "a", "V"),
       under("e", "d"),
     ];
-    const stickers = [
-      sticker("a", inbox.id, 1, 36),
-      sticker("b", inbox.id, 1, 100),
-      onBody("c", "a", 200),
-      onBody("d", "a", 36),
-      onBody("e", "d", 36),
-    ];
 
-    const tree = spaceTree(inbox.id, items, stickers);
+    const tree = spaceTree(inbox.id, items);
 
     expect(tree.map(({ item, depth }) => [item.id, depth])).toEqual([
       ["a", 0],
@@ -258,84 +247,51 @@ describe("spaceTree", () => {
       ["c", 1],
       ["b", 0],
     ]);
-    expect(spaceList(inbox.id, items, stickers).map(({ id }) => id)).toEqual([
-      "a",
-      "d",
-      "e",
-      "c",
-      "b",
-    ]);
-  });
-
-  it("ignores a child's sticker on another task's body page, listing it last among its siblings", () => {
-    const items = [task("a", inbox.id), under("b", "a"), under("c", "a"), task("d", inbox.id)];
-    const stickers = [onBody("b", "d", 36), onBody("c", "a", 100)];
-
-    expect(spaceTree(inbox.id, items, stickers).map(({ item }) => item.id)).toEqual([
-      "a",
-      "c",
-      "b",
-      "d",
-    ]);
+    expect(spaceList(inbox.id, items).map(({ id }) => id)).toEqual(["a", "d", "e", "c", "b"]);
   });
 
   it("lists the events under a task among its children, and leaves out events at the top", () => {
-    const event = (id: string, parentId = "") =>
+    const event = (id: string, parentId = "", position = "V") =>
       create(ItemSchema, {
         id,
         kind: ItemKind.EVENT,
         spaceId: inbox.id,
         title: `Event ${id}`,
         parentId,
+        position,
       });
-    const items = [task("a", inbox.id), under("b", "a"), event("c", "a"), event("d")];
-    const stickers = [
-      sticker("a", inbox.id, 1, 36),
-      onBody("b", "a", 100),
-      { ...onBody("c", "a", 36), kind: StickerKind.EVENT },
-      { ...sticker("d", inbox.id, 1, 100), kind: StickerKind.EVENT },
-    ];
+    const items = [task("a", inbox.id), under("b", "a", "W"), event("c", "a"), event("d")];
 
-    expect(spaceTree(inbox.id, items, stickers).map(({ item, depth }) => [item.id, depth])).toEqual(
-      [
-        ["a", 0],
-        ["c", 1],
-        ["b", 1],
-      ],
-    );
+    expect(spaceTree(inbox.id, items).map(({ item, depth }) => [item.id, depth])).toEqual([
+      ["a", 0],
+      ["c", 1],
+      ["b", 1],
+    ]);
   });
 
   it("lists the notes under a task, and what's under them, and leaves out notes at the top", () => {
     const note = (id: string, parentId = "") =>
-      create(ItemSchema, { id, kind: ItemKind.NOTE, spaceId: inbox.id, parentId });
+      create(ItemSchema, { id, kind: ItemKind.NOTE, spaceId: inbox.id, parentId, position: "V" });
     const items = [
       task("a", inbox.id),
       note("b", "a"),
       under("c", "b"),
       note("d"),
-      under("e", "d"),
-    ];
-    const stickers = [
-      sticker("a", inbox.id, 1, 36),
-      { ...onBody("b", "a", 36), kind: StickerKind.NOTE },
-      onBody("c", "b", 36),
-      sticker("e", inbox.id, 1, 100),
+      under("e", "d", "W"),
     ];
 
-    expect(spaceTree(inbox.id, items, stickers).map(({ item, depth }) => [item.id, depth])).toEqual(
-      [
-        ["a", 0],
-        ["b", 1],
-        ["c", 2],
-        ["e", 0],
-      ],
-    );
+    expect(spaceTree(inbox.id, items).map(({ item, depth }) => [item.id, depth])).toEqual([
+      ["a", 0],
+      ["b", 1],
+      ["c", 2],
+      ["e", 0],
+    ]);
   });
 
   it("lists a task whose parent isn't in the space at the top", () => {
     const items = [under("a", "z")];
 
-    expect(spaceTree(inbox.id, items, [])).toEqual([{ item: items[0], depth: 0 }]);
+    expect(spaceTree(inbox.id, items)).toEqual([{ item: items[0], depth: 0 }]);
   });
 });
 

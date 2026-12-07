@@ -8,9 +8,9 @@ import {
   bundleBuildTimeout,
   openApp,
   openSpaceOfItsOwn,
-  pageTitle,
   sameMemberOnAnotherDevice,
-  stickerOf,
+  taskRow,
+  viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -85,9 +85,9 @@ test(
     connection.comeBack();
     await reloaded;
     await upToDate(page);
-    await expect(pageTitle(page)).toHaveText(new RegExp(`^${space}, page \\d+$`));
+    await expect(viewTitle(page)).toHaveText(space);
     const other = await sameMemberOnAnotherDevice(page, space);
-    await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
+    await expectOnAnotherDevice(taskRow(other, title)).toBeVisible();
   },
 );
 
@@ -107,7 +107,7 @@ test("opens a view again after it failed, when another card is opened", {
   await openCardAmongTheCards(page, "Inbox");
 
   await expect(page.getByText("This view couldn't be shown.")).toBeHidden();
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/);
+  await expect(viewTitle(page)).toHaveText("Inbox");
   await openCard(page, "Calendar");
   await expect(page.getByRole("button", { name: "Next day" })).toBeVisible();
 });
@@ -123,6 +123,6 @@ test("reloads at once when the open view fails with nothing unsaved", { tag: one
   await page.getByRole("button", { name: "Reload" }).click();
   await reloaded;
 
-  await expect(pageTitle(page)).toHaveText(/^Inbox, page \d+$/, { timeout: bundleBuildTimeout });
+  await expect(viewTitle(page)).toHaveText("Inbox", { timeout: bundleBuildTimeout });
   await expect(page.getByText("This view couldn't be shown.")).toBeHidden();
 });

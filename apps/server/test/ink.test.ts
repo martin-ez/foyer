@@ -1,12 +1,6 @@
 import { reset } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import {
-  a4Portrait,
-  dayPageId,
-  encodeSamples,
-  itemPageId,
-  readStrokeFixture,
-} from "@foyer/shared";
+import { a4Portrait, dayPageId, encodeSamples, itemPageId, readStrokeFixture } from "@foyer/shared";
 import { Input, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";

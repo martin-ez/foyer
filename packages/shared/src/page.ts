@@ -71,7 +71,6 @@ export function dayPageId(date: string): string {
   return `day:${date}`;
 }
 
-
 /** The id of a task's or an event's body page, such as "item:<item id>", named by its item. */
 export function itemPageId(itemId: string): string {
   return `item:${itemId}`;
