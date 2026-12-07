@@ -1,10 +1,9 @@
-import { itemPageId, limitItemTitle } from "@foyer/shared";
+import { itemPageId, limitItemTitle, newId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
-import { keepLastSpace, readLastSpace } from "../calendar/last-space";
 import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
@@ -16,51 +15,73 @@ import { PageView } from "../page/page-view";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { Arrows, TitleRow } from "../shell/title-row";
-import type { HouseholdSync, SyncState } from "../sync/household-sync";
-import { Checkbox } from "../tasks/checkbox";
+import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks } from "../tasks/task-lists";
 import { DeleteTask, NoteNesting } from "../tasks/task-nesting";
-import { type NotePage, newNoteTitle, notebookPages } from "./notes";
+import { type NotePage, newNoteTitle, notebookPages, pageChangedToday } from "./notes";
+import { openNote } from "./open-note";
 
-/** The Notebook: every note the member sees, or one space's, flipped through page by page from the
- *  notebook of `spaceId`, on the newest note or `openNoteId`, reported with `onOpened`. Notes are
- *  made, renamed, given pages, nested, moved and deleted here; `onHide` adds a button to hide it. */
+/** The notebook of the space `spaceId`, which opens on the page anyone changed last today, else on
+ *  a fresh page at its end that becomes a note once something is put on it, or on `openNoteId`,
+ *  reported with `onOpened`, and then stays there. `onHide` adds a button to hide it. */
 export function NotebookScreen({
   spaceId,
   openNoteId,
   onOpened,
   onHide,
 }: {
-  spaceId?: string;
+  spaceId: string;
   openNoteId?: string;
   onOpened?: () => void;
   onHide?: () => void;
 }) {
   const { state, sync } = useHousehold();
-  const [notebook, setNotebook] = useState<string | null>(spaceId ?? null);
   const [shownPageId, setShownPageId] = useState<string | null>(null);
-  const [panel, setPanel] = useState<"notebooks" | "note" | null>(null);
+  const [fresh, setFresh] = useState<FreshNote | null>(null);
+  const [detailsShown, setDetailsShown] = useState(false);
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [spread, setSpread] = useState(false);
   const { wide } = useLayout();
-  const space = state.spaces.find(({ id }) => id === notebook);
-  const spaceIds = new Set(space ? [space.id] : state.spaces.map(({ id }) => id));
-  const pages = notebookPages(state, spaceIds);
-  const newestNote = [...pages].reverse().find(({ number }) => number === 1);
-  const shown = pages.find(({ pageId }) => pageId === shownPageId) ?? newestNote;
+  const space = [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === spaceId);
+  const writable = space !== undefined && archivedSpaceOf(state, { spaceId }) === undefined;
+  const notePages = notebookPages(state, spaceId);
+  if (fresh !== null && state.items.has(fresh.noteId)) setFresh(null);
+  const freshShown = fresh !== null && !state.items.has(fresh.noteId);
+  const pages = freshShown ? [...notePages, freshPageOf(fresh)] : notePages;
+
+  const startFresh = () => {
+    const started = fresh ?? { noteId: newId(), title: newNoteTitle(localToday()) };
+    setFresh(started);
+    setShownPageId(itemPageId(started.noteId));
+  };
+  const settled = state.status !== "connecting" && state.status !== "catching-up";
+  if (shownPageId === null && settled && openNoteId === undefined) {
+    const changed = pageChangedToday(notePages, state.pages, localToday());
+    if (changed) setShownPageId(changed.pageId);
+    else if (writable) startFresh();
+  }
+  useEffect(() => {
+    if (fresh) sync.startFreshNote({ noteId: fresh.noteId, spaceId, title: fresh.title });
+  }, [fresh, spaceId, sync]);
+
+  const shown =
+    pages.find(({ pageId }) => pageId === shownPageId) ??
+    (shownPageId === null ? pageChangedToday(notePages, state.pages, localToday()) : null) ??
+    pages.at(-1);
   const note = shown && state.items.get(shown.noteId);
+  const isFresh = shown !== undefined && freshShown && shown.noteId === fresh.noteId;
   const at = shown ? pages.indexOf(shown) : -1;
   const openItem = openItemId === null ? undefined : state.items.get(openItemId);
 
   const showNote = (noteId: string) => {
-    const opened = state.items.get(noteId);
-    if (opened && space && opened.spaceId !== space.id) setNotebook(null);
     setShownPageId(itemPageId(noteId));
     setOpenItemId(null);
   };
   const open = (itemId: string) => {
-    if (state.items.get(itemId)?.kind === ItemKind.NOTE) showNote(itemId);
+    const item = state.items.get(itemId);
+    if (item?.kind === ItemKind.NOTE && item.spaceId === spaceId) showNote(itemId);
+    else if (item?.kind === ItemKind.NOTE) openNote(item, state.spaces);
     else setOpenItemId(itemId);
   };
   const opened = useRef<string | undefined>(undefined);
@@ -72,17 +93,21 @@ export function NotebookScreen({
     onOpened?.();
   });
 
-  const step = (steps: -1 | 1) => setShownPageId(pages[at + steps]?.pageId ?? null);
+  const step = (steps: -1 | 1) => {
+    const to = pages[at + steps];
+    if (to) setShownPageId(to.pageId);
+  };
   const turning = { canGoBack: at > 0, canGoOn: at >= 0 && at < pages.length - 1, onStep: step };
   const where = shown ? `Page ${at + 1} of ${pages.length}` : undefined;
-  const spreadNow = wide && spread && shown !== undefined && note !== undefined;
+  const spreadNow = wide && spread && shown !== undefined && (note !== undefined || isFresh);
+  const name = space ? nameOf(space) : "This space";
 
   return (
     <PageBesideList
       kind="notebook"
       title={
         <TitleRow
-          title={space ? `${nameOf(space)} notebook` : "Notebook"}
+          title={`${name} notebook`}
           before={
             spreadNow ? (
               <BringListBack kind="notebook" onPress={() => setSpread(false)} />
@@ -91,33 +116,16 @@ export function NotebookScreen({
         >
           {spreadNow ? <Text style={text.subtitle}>{where}</Text> : null}
           {!wide || spreadNow ? <Arrows unit="page" {...turning} /> : null}
-          <Button
-            title={panel === "notebooks" ? "Hide notebooks" : "Notebooks"}
-            onPress={() => setPanel(panel === "notebooks" ? null : "notebooks")}
-          />
           {onHide ? <Button title="Hide notebook" onPress={onHide} /> : null}
         </TitleRow>
       }
       list={
         <>
-          {panel === "notebooks" ? (
-            <NotebookPicker
-              spaces={state.spaces}
-              chosen={space?.id ?? null}
-              onChoose={(spaceId) => {
-                setNotebook(spaceId);
-                setShownPageId(null);
-                setPanel(null);
-              }}
-            />
+          {writable ? (
+            <Bar oneLine>
+              <Button title="New note" disabled={isFresh} onPress={startFresh} />
+            </Bar>
           ) : null}
-          <NewNoteBar
-            key={space?.id ?? "all"}
-            space={space}
-            spaces={state.spaces}
-            sync={sync}
-            onAdded={showNote}
-          />
           {openItem?.kind === ItemKind.TASK ? (
             <TaskEditor
               key={openItem.id}
@@ -137,7 +145,13 @@ export function NotebookScreen({
               onClose={() => setOpenItemId(null)}
             />
           ) : null}
-          {shown && note ? (
+          {isFresh ? (
+            <Bar oneLine>
+              <Text style={styles.line}>
+                A new page in {name}. It's kept once something is put on it.
+              </Text>
+            </Bar>
+          ) : shown && note ? (
             <>
               <NoteBar
                 key={note.id}
@@ -145,20 +159,20 @@ export function NotebookScreen({
                 page={shown}
                 state={state}
                 sync={sync}
-                detailsShown={panel === "note"}
-                onToggleDetails={() => setPanel(panel === "note" ? null : "note")}
+                detailsShown={detailsShown}
+                onToggleDetails={() => setDetailsShown(!detailsShown)}
                 onShowPage={setShownPageId}
                 onPageDeleted={() => setShownPageId(pages[at - 1]?.pageId ?? null)}
               />
-              {panel === "note" ? (
+              {detailsShown ? (
                 <NoteDetails
                   note={note}
                   state={state}
                   sync={sync}
                   onOpenItem={open}
                   onDeleted={() => {
-                    setShownPageId(null);
-                    setPanel(null);
+                    setShownPageId(pages[at - 1]?.pageId ?? pages[at + 1]?.pageId ?? null);
+                    setDetailsShown(false);
                   }}
                 />
               ) : null}
@@ -166,128 +180,36 @@ export function NotebookScreen({
           ) : null}
         </>
       }
-      page={shown ? sizeOf(openPageOf(shown), state.pages) : undefined}
+      page={shown ? sizeOf(openPageOf(shown, fresh), state.pages) : undefined}
       where={where}
       turning={turning}
       spread={spread}
       onSpread={setSpread}
       onTurn={turning.canGoOn ? () => step(1) : undefined}
     >
-      {shown && note ? (
-        <PageView page={openPageOf(shown)} onOpenItem={open} />
+      {shown && (note || isFresh) ? (
+        <PageView page={openPageOf(shown, fresh)} onOpenItem={open} />
       ) : (
         <View style={styles.empty}>
-          <Text style={styles.line}>
-            {space ? `No notes in ${nameOf(space)} yet.` : "No notes yet."}
-          </Text>
+          <Text style={styles.line}>No notes in {name} yet.</Text>
         </View>
       )}
     </PageBesideList>
   );
 }
 
-function openPageOf({ noteId, pageId, number }: NotePage): OpenPage {
+/** A fresh page's note, before anything is put on its page: its id and the title it's made with. */
+type FreshNote = { noteId: string; title: string };
+
+function freshPageOf(fresh: FreshNote): NotePage {
+  return { noteId: fresh.noteId, pageId: itemPageId(fresh.noteId), number: 1 };
+}
+
+function openPageOf({ noteId, pageId, number }: NotePage, fresh?: FreshNote | null): OpenPage {
+  const title = fresh?.noteId === noteId ? { title: fresh.title } : {};
   return pageId === itemPageId(noteId)
-    ? { kind: "item", itemId: noteId, number }
+    ? { kind: "item", itemId: noteId, number, ...title }
     : { kind: "item", itemId: noteId, pageId, number };
-}
-
-function NotebookPicker({
-  spaces,
-  chosen,
-  onChoose,
-}: {
-  spaces: readonly Space[];
-  chosen: string | null;
-  onChoose: (spaceId: string | null) => void;
-}) {
-  const { wide } = useLayout();
-  return (
-    <Bar oneLine>
-      <View
-        style={[styles.choices, wide ? styles.ownRow : null]}
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Notebook"
-      >
-        <Checkbox checked={chosen === null} label="All notes" onChange={() => onChoose(null)}>
-          <Text style={styles.line}>All notes</Text>
-        </Checkbox>
-        {spaces.map((space) => (
-          <Checkbox
-            key={space.id}
-            checked={chosen === space.id}
-            label={`${nameOf(space)} notebook`}
-            onChange={() => onChoose(space.id)}
-          >
-            <Text style={styles.line}>{nameOf(space)}</Text>
-          </Checkbox>
-        ))}
-      </View>
-    </Bar>
-  );
-}
-
-function NewNoteBar({
-  space,
-  spaces,
-  sync,
-  onAdded,
-}: {
-  space: Space | undefined;
-  spaces: readonly Space[];
-  sync: HouseholdSync;
-  onAdded: (noteId: string) => void;
-}) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const [last, setLast] = useState<string | null>(null);
-  useEffect(() => {
-    let current = true;
-    readLastSpace("notebook").then((spaceId) => {
-      if (current) setLast(spaceId);
-    });
-    return () => {
-      current = false;
-    };
-  }, []);
-  const spaceId =
-    space?.id ??
-    [picked, last].find((id) => spaces.some((each) => each.id === id)) ??
-    spaces[0]?.id ??
-    null;
-  const pick = (id: string) => {
-    setPicked(id);
-    void keepLastSpace("notebook", id);
-  };
-  const add = () => {
-    if (spaceId === null) return;
-    onAdded(sync.addNote(spaceId, newNoteTitle(localToday())));
-  };
-
-  const { wide } = useLayout();
-  return (
-    <Bar oneLine>
-      <Button title="New note" disabled={spaceId === null} onPress={add} />
-      {space ? null : (
-        <View
-          style={[styles.choices, wide ? styles.ownRow : null]}
-          accessibilityRole="radiogroup"
-          accessibilityLabel="New notes go in"
-        >
-          <Text style={styles.line}>New notes go in</Text>
-          {spaces.map((each) => (
-            <Checkbox
-              key={each.id}
-              checked={each.id === spaceId}
-              label={`New notes in ${nameOf(each)}`}
-              onChange={() => pick(each.id)}
-            >
-              <Text style={styles.line}>{nameOf(each)}</Text>
-            </Checkbox>
-          ))}
-        </View>
-      )}
-    </Bar>
-  );
 }
 
 function NoteBar({
@@ -411,18 +333,9 @@ function nameOf(space: Space): string {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   line: text.detail,
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
-  choices: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: spacing.small,
-    minWidth: 0,
-  },
-  ownRow: { flexBasis: "100%" },
   grow: { flex: 1, minWidth: 120 },
   input: field,
   details: band,

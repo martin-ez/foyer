@@ -538,6 +538,28 @@ export const householdMigrations: readonly Migration[] = [
     bury("page", "SELECT id, space_id FROM pages WHERE kind = 'space'");
     sql.exec(`DELETE FROM pages WHERE kind = 'space'`);
   },
+  (sql) => {
+    sql.exec("ALTER TABLE pages ADD COLUMN changed_at INTEGER");
+    const times = `SELECT page_id, drawn_at AS at FROM strokes
+      UNION ALL SELECT page_id, placed_at FROM stickers
+      UNION ALL SELECT page_id, max(placed_at, width_at, created_at) FROM text_groups
+      UNION ALL SELECT text_groups.page_id,
+        max(text_blocks.order_at, text_blocks.markdown_at, text_blocks.created_at)
+      FROM text_blocks JOIN text_groups ON text_groups.id = text_blocks.group_id`;
+    const written = sql
+      .exec<{ written: number }>(`SELECT EXISTS (${times}) AS written`)
+      .one().written;
+    if (!written) return;
+    const seq = sql
+      .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+      .one().seq;
+    sql.exec(
+      `UPDATE pages SET seq = ?,
+         changed_at = (SELECT max(at) FROM (${times}) AS written WHERE page_id = pages.id)
+       WHERE id IN (SELECT page_id FROM (${times}))`,
+      seq,
+    );
+  },
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

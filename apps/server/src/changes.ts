@@ -33,7 +33,7 @@ import {
   setItemRepeat,
 } from "./items";
 import { setItemParent } from "./nesting";
-import { createPage, deletePage } from "./pages";
+import { createPage, deletePage, markWrittenOn, pagesWrittenOn } from "./pages";
 import { inJson, nextSeq, type RowKey } from "./rows";
 import { coloursSeenBy, namesSeenBy, spacesSeenBy } from "./spaces";
 import { moveSticker, placeSticker, removeSticker } from "./stickers";
@@ -234,7 +234,20 @@ function apply(sql: SqlStorage, memberId: string, change: Change, now: number): 
   const setter = setterOf(change, now);
   if (!setter) return { refused: "A change must say when it was made." };
   if (touchesArchivedSpace(sql, memberId, change.change)) return { refused: spaceIsArchived };
+  const writtenOn = pagesWrittenOn(sql, change.change);
+  const applied = applyChange(sql, memberId, setter, change, now);
+  if (!("seq" in applied) || applied.changed.length === 0) return applied;
+  const marked = markWrittenOn(sql, writtenOn, applied.seq, now);
+  return { ...applied, changed: [...applied.changed, ...marked] };
+}
 
+function applyChange(
+  sql: SqlStorage,
+  memberId: string,
+  setter: Setter,
+  change: Change,
+  now: number,
+): Applied {
   switch (change.change.case) {
     case "spaceCreate":
       return createSpace(sql, memberId, setter, change.change.value);

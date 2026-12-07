@@ -3,7 +3,7 @@ import { memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import { notebookMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { createSpaceOfItsOwn, openSpace, viewTitle } from "./tasks";
+import { boxOf, createSpaceOfItsOwn, openSpace, viewTitle } from "./tasks";
 
 /** Signs in as the Notebook's checks' member for this viewport, creates a space of the check's
  *  own and opens its list, and returns its name. */
@@ -26,22 +26,43 @@ export async function openNotebookOf(page: Page, space: string) {
   await expect(viewTitle(page)).toHaveText(`${space} notebook`);
 }
 
-/** Opens every space's notes together, from the notebook of the space `space`. */
-export async function openAllNotes(page: Page, space: string) {
-  await openNotebookOf(page, space);
-  await page.getByRole("button", { name: "Notebooks" }).click();
-  await page.getByRole("checkbox", { name: "All notes" }).click();
-  await expect(viewTitle(page)).toHaveText("Notebook");
-}
-
 /** The page of the note `title` at `number`, from 1. */
 export function notePage(page: Page, title: string, number: number): Locator {
   return page.getByLabel(`${title}, page ${number}`, { exact: true }).last();
 }
 
-/** Makes a note in the open notebook, named `title`, and waits until it's saved. */
-export async function newNote(page: Page, title: string) {
-  await page.getByRole("button", { name: "New note" }).click();
+/** The open notebook's fresh page, which becomes a note once something is put on it. */
+export function freshPage(page: Page): Locator {
+  return page.getByLabel(/^Note, .+, page 1$/).last();
+}
+
+/** What the open notebook says above a fresh page. */
+export function aboutFreshPage(page: Page, space: string): Locator {
+  return page.getByText(`A new page in ${space}. It's kept once something is put on it.`, {
+    exact: true,
+  });
+}
+
+/** Types `text` on the open page, `sheet`, near its top-left corner, and waits until it's saved. */
+export async function typeOn(page: Page, sheet: Locator, text: string) {
+  await page.getByRole("button", { name: "Add text" }).click();
+  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+  const box = await boxOf(sheet);
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await page.keyboard.type(text);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: text, exact: true })).toBeVisible();
+  await saved(page);
+}
+
+/** Makes a note in the open notebook of the space `space` on its fresh page, by typing `text` on
+ *  it, names it `title`, and waits until it's saved. */
+export async function newNote(page: Page, space: string, title: string, text = "First line") {
+  const newOne = page.getByRole("button", { name: "New note" });
+  if (await newOne.isEnabled()) await newOne.click();
+  await expect(aboutFreshPage(page, space)).toBeVisible();
+  await typeOn(page, freshPage(page), text);
   await expect(page.getByLabel("Note title")).toHaveValue(/^Note, /);
   await page.getByLabel("Note title").fill(title);
   await page.getByRole("button", { name: "Rename" }).click();

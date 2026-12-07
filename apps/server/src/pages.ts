@@ -13,6 +13,7 @@ import {
   type PageDelete,
   PageKind,
 } from "@foyer/shared/gen/foyer/page/v1/page_pb";
+import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import type { Applied, Setter } from "./changes";
 import { type Buried, bury, inJson, joinPageSpace, nextSeq, type RowKey } from "./rows";
 import { canSee } from "./spaces";
@@ -150,6 +151,76 @@ export function buryPages(sql: SqlStorage, pageIds: readonly string[], seq: numb
   ];
   bury(sql, buried);
   return [...buried.map(({ kind, id }): RowKey => ({ kind, id })), ...text];
+}
+
+/** How long a page's `changed_at` stays put after it moves on, so that someone writing on a page
+ *  doesn't send it with every stroke. */
+export const changedAtEvery = 5 * 60 * 1000;
+
+/** The pages whose ink, text or stickers a change changes, read before it's applied, or none for
+ *  any other kind of change. */
+export function pagesWrittenOn(sql: SqlStorage, change: Change["change"]): string[] {
+  const pagesOf = (query: string, ...bindings: string[]) =>
+    sql
+      .exec<{ page_id: string }>(query, ...bindings)
+      .toArray()
+      .map(({ page_id }) => page_id);
+  const ofGroups = `SELECT DISTINCT page_id FROM text_groups WHERE id IN ${inJson}`;
+  const groupOfBlock = "(SELECT group_id FROM text_blocks WHERE id = ?)";
+  switch (change.case) {
+    case "strokeAdd":
+    case "stickerPlace":
+    case "textGroupCreate":
+      return [change.value.pageId];
+    case "strokeErase": {
+      const ids = JSON.stringify(change.value.strokeIds);
+      return pagesOf(`SELECT DISTINCT page_id FROM strokes WHERE id IN ${inJson}`, ids);
+    }
+    case "stickerMove":
+    case "stickerRemove":
+      return pagesOf("SELECT page_id FROM stickers WHERE id = ?", change.value.stickerId);
+    case "textGroupMove":
+    case "textGroupResize":
+    case "textGroupDelete":
+    case "textBlockCreate":
+      return pagesOf(ofGroups, JSON.stringify([change.value.groupId]));
+    case "textBlockEdit":
+    case "textBlockDelete":
+      return pagesOf(
+        `SELECT page_id FROM text_groups WHERE id = ${groupOfBlock}`,
+        change.value.blockId,
+      );
+    case "textBlockMove":
+      return pagesOf(
+        `SELECT DISTINCT page_id FROM text_groups WHERE id = ? OR id = ${groupOfBlock}`,
+        change.value.groupId,
+        change.value.blockId,
+      );
+    default:
+      return [];
+  }
+}
+
+/** Moves on the `changed_at` of the pages a change wrote on to `now`, as part of change `seq`,
+ *  unless it moved on less than `changedAtEvery` ago. Returns the pages it moved on. */
+export function markWrittenOn(
+  sql: SqlStorage,
+  pageIds: readonly string[],
+  seq: number,
+  now: number,
+): RowKey[] {
+  if (pageIds.length === 0) return [];
+  return sql
+    .exec<{ id: string }>(
+      `UPDATE pages SET changed_at = ?, seq = ?
+       WHERE id IN ${inJson} AND (changed_at IS NULL OR changed_at <= ?) RETURNING id`,
+      now,
+      seq,
+      JSON.stringify(pageIds),
+      now - changedAtEvery,
+    )
+    .toArray()
+    .map(({ id }): RowKey => ({ kind: "page", id }));
 }
 
 /** The stickers on a page, as placing the next one needs them. */

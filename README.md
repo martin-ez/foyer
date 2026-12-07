@@ -22,7 +22,7 @@ This gives us the building blocks of Foyer:
 Using these building blocks, Foyer can build a couple of useful views:
 
 - **Calendar**. Month, week and day pages, displayed as a bulletin board for the whole household to write on and collaborate.
-- **Notebook**. A collection of all your notes, as a journal you flip through.
+- **Notebooks**. One for each space and the Inbox: its notes, as a journal you flip through, opening where today's writing is.
 - **Tasks**. Quickly capture what needs to get done, as a simple To-Do list.
 - **Budget** *(later)*. A monthly view of income, bills and budgets.
 

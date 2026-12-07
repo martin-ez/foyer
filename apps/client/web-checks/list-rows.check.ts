@@ -70,7 +70,7 @@ test("lists a note under its task, and opens it", async ({ page }, testInfo) => 
   const party = await addTask(page, `Party ${Date.now()}`);
   await openNotebookOf(page, space);
   const ideas = `Guest ideas ${Date.now()}`;
-  await newNote(page, ideas);
+  await newNote(page, space, ideas);
   await page.getByRole("button", { name: "About this note" }).click();
   await page.getByLabel("Put it under a task or note").fill(party);
   await page.getByRole("button", { name: `Put under “${party}”` }).click();

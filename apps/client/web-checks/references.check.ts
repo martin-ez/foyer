@@ -47,9 +47,9 @@ test("sticks a task and a note on a note's page and on a task's body page, which
   const otherTask = await addTask(page, `Order the cake ${Date.now()}`);
   await openNotebookOf(page, space);
   const recipes = `Recipes ${Date.now()}`;
-  await newNote(page, recipes);
+  await newNote(page, space, recipes);
   const ideas = `Gift ideas ${Date.now()}`;
-  await newNote(page, ideas);
+  await newNote(page, space, ideas);
 
   await stickHere(page, "task", task);
   await stickHere(page, "note", recipes);
@@ -110,7 +110,7 @@ test(
     const own = await createSpaceOfItsOwn(page);
     await openNotebookOf(page, own);
     const note = `Surprise party plans ${Date.now()}`;
-    await newNote(page, note);
+    await newNote(page, own, note);
     await openSpace(page, shared);
     const task = await addTask(page, `Book the hall ${Date.now()}`);
 
@@ -146,7 +146,7 @@ test(
     const task = await addTask(page, `Fix the fence ${Date.now()}`);
     await openNotebookOf(page, space);
     const note = `Garden ${Date.now()}`;
-    await newNote(page, note);
+    await newNote(page, space, note);
     await stickHere(page, "task", task, ` in ${elsewhere}`);
     await saved(page);
 

@@ -1,5 +1,5 @@
 # What is a page?
-Decided in #10, #16, #17, #23, #24, #30, #64, #80, #29, #333 and #334
+Decided in #10, #16, #17, #23, #24, #30, #64, #80, #29, #333, #334 and #335
 
 **Applies when:** building any view people write on, laying things out on a page, storing or syncing pages, positioning anything on a page, or deciding how people move around pages.
 
@@ -28,7 +28,8 @@ Pinch zooms within a page so people can write in detail. Moving between month, w
   - A task's or an event's body page, and a note's first page, are named by their item: `item:<item id>`.
   - Each page added to a note has its own id, a UUID version 7 made by the device, with `kind` `item` and the note as `item_id`.
 - **Storing and syncing:**
-  - The household stores each page in its `pages` table: `id`, `kind` (`month`, `week`, `day` or `item`), `item_id` for item pages, `width`, `height`, `created_by` and `created_at`. `Page`'s `space_id` and `number`, and its `PAGE_KIND_SPACE`, are reserved, from when spaces had pages.
+  - The household stores each page in its `pages` table: `id`, `kind` (`month`, `week`, `day` or `item`), `item_id` for item pages, `width`, `height`, `created_by`, `created_at` and `changed_at`. `Page`'s `space_id` and `number`, and its `PAGE_KIND_SPACE`, are reserved, from when spaces had pages.
+  - **`changed_at`** is when the page's ink, text or stickers last changed, by the household's clock, empty until something is put on it, and sent in `Page` to everyone who sees the page. Any change to them counts, by anyone: a stroke added or erased, text added, edited, moved, resized or deleted, and a sticker placed, moved or taken off on the page. Creating the page doesn't, nor what the household changes on it by itself, such as calendar stickers it lays out or takes off a deleted item. To keep the connection quiet while someone writes, the household moves it on only when five minutes have passed since it last did, so it's late by up to five minutes, which is enough to tell today from yesterday and which page changed last. A notebook opens on the page changed last today (`what-does-the-notebook-show.md`). Pages from before it was stored took the latest time on what was on them.
   - A device creates a page with `PageCreate` when it first puts something on it, so looking at an empty page creates nothing, and a page added to a note when someone adds it. Creating a page that already exists has no effect, so two devices that create the same calendar or body page offline write on one page. `PageCreate` accepts a note's first page, named by the note, and its added pages, named by a new id. The household refuses an added page for a task or an event, and one named by the id of another note's page. Making a deleted page again has no effect.
   - `PageDelete {page_id}` deletes one of a note's added pages, with its ink, text and stickers, leaving tombstones as any deletion does. Anyone who sees the note can, except in an archived space. The household refuses it on a note's first page and on every other kind of page. The app asks first when the page has something on it.
   - Devices receive the pages they can see as `Page` (`how-do-devices-stay-in-sync.md`), and each page's ink when they open it.

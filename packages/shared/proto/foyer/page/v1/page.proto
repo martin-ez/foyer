@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package foyer.page.v1;
 
+import "google/protobuf/timestamp.proto";
+
 // A paper-like sheet of a fixed size, which ink and stickers are placed on, at positions in points
 // (1/72 of an inch) from its top-left corner, with y growing downwards. Devices receive the pages
 // they can see: who sees a page follows the household or the item it belongs to.
@@ -22,6 +24,10 @@ message Page {
   // month and week pages, A4 portrait for every other page, for now.
   double width = 6;
   double height = 7;
+  // When its ink, text or stickers last changed, by the household's clock, or unset when nothing
+  // has been put on it. The household moves it on at most once every five minutes, so it's late by
+  // up to five minutes, which is enough to tell which page changed last and on which day.
+  google.protobuf.Timestamp changed_at = 8;
 }
 
 // What a page belongs to, which decides who sees it.

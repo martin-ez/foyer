@@ -3,7 +3,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
-import { notePage, openNotebookOf } from "./notes";
+import { aboutFreshPage, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { signIn, turningMembers } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -80,7 +80,9 @@ test(
     await openSpace(other, "Inbox");
     await expectOnAnotherDevice(taskRow(other, title)).toBeHidden();
     await openNotebookOf(other, "Inbox");
-    await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
+    await expectOnAnotherDevice(aboutFreshPage(other, "Inbox")).toBeVisible();
+    await other.getByRole("button", { name: "Previous page" }).first().click();
+    await expect(notePage(other, title, 1)).toBeVisible();
   },
 );
 

@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 /** The views that remember the space last picked in them on each device. */
-export type PickedIn = "calendar" | "notebook";
+export type PickedIn = "calendar";
 
 /** The space last picked for something added from a view, which the iPad keeps for itself, in the
  *  Keychain, the one place the app stores anything; or null when none was picked. */

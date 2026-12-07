@@ -1,4 +1,5 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   a4Portrait,
   dayPageId,
@@ -7,10 +8,13 @@ import {
   newId,
   weekPageSize,
 } from "@foyer/shared";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { ChangeResult, Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { theHousehold } from "../src/household";
+import { householdMigrations, migrate } from "../src/migrations";
 import {
   Device,
   idOf,
@@ -20,6 +24,13 @@ import {
   pageCreate,
   signIn,
   spaceCreate,
+  stickerPlace,
+  strokeAdd,
+  strokeErase,
+  textBlockCreate,
+  textChange,
+  textGroupCreate,
+  together,
 } from "./sync-device";
 
 const alex = "member@example.com";
@@ -35,6 +46,7 @@ async function connect(email: string): Promise<Device> {
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const device of devices.splice(0)) device.close();
   await reset();
 });
@@ -321,5 +333,142 @@ describe("refused pages", () => {
 
     expect(resultOf(committed.results[0])).toEqual({ refused: reason });
     expect(await device.updates()).toEqual([]);
+  });
+});
+
+describe("when a page last changed", () => {
+  const minute = 60 * 1000;
+
+  function clockAt(at: number) {
+    vi.useFakeTimers({ toFake: ["Date"], now: at });
+  }
+
+  function changedAtIn(rows: Row[], pageId: string): number | null | undefined {
+    for (const { row } of rows) {
+      if (row.case === "page" && row.value.id === pageId) {
+        return row.value.changedAt ? timestampMs(row.value.changedAt) : null;
+      }
+    }
+    return undefined;
+  }
+
+  it("stamps a page when something is first put on it, and sends it to everyone who sees it", async () => {
+    const start = Date.now();
+    clockAt(start);
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    await alexDevice.updates();
+    const pageId = dayPageId("2026-11-17");
+
+    await alexDevice.push(...together([pageCreate(dayPage("2026-11-17")), strokeAdd({ pageId })]));
+
+    for (const device of [alexDevice, samDevice]) {
+      expect(changedAtIn(await device.updates(), pageId)).toBe(start);
+    }
+  });
+
+  it("moves it on at most once every five minutes while someone writes", async () => {
+    const start = Date.now();
+    clockAt(start);
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    await alexDevice.updates();
+    const pageId = dayPageId("2026-11-18");
+    await alexDevice.push(...together([pageCreate(dayPage("2026-11-18")), strokeAdd({ pageId })]));
+    await samDevice.updates();
+
+    clockAt(start + 4 * minute);
+    const group = textGroupCreate({ pageId });
+    await alexDevice.push(...together([group, textBlockCreate({ groupId: idOf(group) })]));
+    expect(changedAtIn(await samDevice.updates(), pageId)).toBeUndefined();
+
+    clockAt(start + 6 * minute);
+    await alexDevice.push(
+      textChange({ case: "textGroupMove", value: { groupId: idOf(group), x: 80, y: 90 } }),
+    );
+    expect(changedAtIn(await samDevice.updates(), pageId)).toBe(start + 6 * minute);
+    const [caughtUp] = (await samDevice.catchUp())
+      .flatMap(({ rows }) => rows)
+      .filter(({ row }) => row.case === "page" && row.value.id === pageId);
+    expect(caughtUp && changedAtIn([caughtUp], pageId)).toBe(start + 6 * minute);
+  });
+
+  it.each([
+    ["erasing ink", (strokeId: string) => strokeErase([strokeId])],
+    [
+      "sticking a task on it",
+      (_: string, pageId: string, taskId: string) => stickerPlace({ pageId, itemId: taskId }),
+    ],
+  ] as const)("counts %s as a change", async (_, change) => {
+    const start = Date.now();
+    clockAt(start);
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const note = itemCreate({ spaceId: inbox, kind: ItemKind.NOTE, title: "Ideas" });
+    const pageId = itemPageId(idOf(note));
+    const stroke = strokeAdd({ pageId });
+    await device.push(...together([note, pageCreate(bodyPage(idOf(note))), stroke]));
+    const taskId = await newTask(device, inbox);
+    await device.updates();
+
+    clockAt(start + 10 * minute);
+    await device.push(change(idOf(stroke), pageId, taskId));
+
+    expect(changedAtIn(await device.updates(), pageId)).toBe(start + 10 * minute);
+  });
+
+  it("leaves a page with nothing on it unstamped, as a page added to a note", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const create = itemCreate({ spaceId: inbox, kind: ItemKind.NOTE, title: "Ideas" });
+    await device.push(create);
+    await device.updates();
+    const added = { pageId: newId(), kind: PageKind.ITEM, itemId: idOf(create), ...a4Portrait };
+
+    await device.push(pageCreate(added));
+
+    expect(changedAtIn(await device.updates(), added.pageId)).toBeNull();
+  });
+});
+
+describe("storage from before pages said when they changed", () => {
+  it("stamps each page with the latest time on what's on it, and sends it again", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const note = itemCreate({ spaceId: inbox, kind: ItemKind.NOTE, title: "Ideas" });
+    const written = itemPageId(idOf(note));
+    const empty = { pageId: newId(), kind: PageKind.ITEM, itemId: idOf(note), ...a4Portrait };
+    const group = textGroupCreate(
+      { pageId: written },
+      { at: madeAt(Date.parse("2026-11-20T10:00:00Z")) },
+    );
+    await device.push(
+      ...together([
+        note,
+        pageCreate(bodyPage(idOf(note))),
+        strokeAdd({ pageId: written, drawnAt: madeAt(Date.parse("2026-11-20T09:00:00Z")) }),
+        group,
+        textBlockCreate(
+          { groupId: idOf(group) },
+          { at: madeAt(Date.parse("2026-11-20T09:30:00Z")) },
+        ),
+      ]),
+      pageCreate(empty),
+    );
+    await device.updates();
+    const before = await runInDurableObject(theHousehold(), async (_, { storage }) => {
+      const { sql } = storage;
+      const last = householdMigrations.length;
+      sql.exec("ALTER TABLE pages DROP COLUMN changed_at");
+      sql.exec("DELETE FROM migrations WHERE number = ?", last);
+      migrate(storage, householdMigrations);
+      return sql.exec<{ seq: number }>("SELECT seq FROM household").one().seq - 1;
+    });
+
+    const rows = (await device.catchUp(before)).flatMap(({ rows }) => rows);
+    const pages = rows.flatMap(({ row }) => (row.case === "page" ? [row.value] : []));
+    expect(pages.map(({ id, changedAt }) => [id, changedAt && timestampMs(changedAt)])).toEqual([
+      [written, Date.parse("2026-11-20T10:00:00Z")],
+    ]);
   });
 });

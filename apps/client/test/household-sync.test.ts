@@ -2099,29 +2099,69 @@ describe("notes", () => {
     { seq: 7n, row: { case: "textGroup", value: { ...group, width: 300 } } } satisfies RowInit,
   ];
 
-  it("adds a note to a space, with no sticker on its pages, and shows it at once", () => {
+  it("makes nothing for a fresh page until something is put on it", () => {
     startUpToDate();
+    const pushed = household().pushes().length;
 
-    const noteId = sync.addNote(home.id, " Gift ideas ");
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: " Note, 7 December 2026 " });
 
-    expect(changesIn(household().lastPush())).toEqual([
-      {
-        case: "itemCreate",
-        value: expect.objectContaining({
-          itemId: noteId,
-          kind: ItemKind.NOTE,
-          spaceId: home.id,
-          title: "Gift ideas",
-          date: "",
-        }),
-      },
+    expect(household().pushes().length).toBe(pushed);
+    expect(sync.getState().items.has(noteId)).toBe(false);
+    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id, title: "Note, 7 December 2026" });
+  });
+
+  it("makes a fresh page's note, its first page and what's first put on it in one action", () => {
+    startUpToDate();
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+
+    sync.addText(itemPageId(noteId), { x: 40, y: 40 }, 300, "Seeds to swap");
+
+    const push = household().lastPush();
+    expect(changesIn(push).map(({ case: kind }) => kind)).toEqual([
+      "itemCreate",
+      "pageCreate",
+      "textGroupCreate",
+      "textBlockCreate",
     ]);
+    expect(changesIn(push)[0]?.value).toMatchObject({
+      itemId: noteId,
+      kind: ItemKind.NOTE,
+      spaceId: home.id,
+      title: "Note, 7 December 2026",
+    });
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
     expect(sync.getState().items.get(noteId)).toMatchObject({
       kind: ItemKind.NOTE,
       spaceId: home.id,
-      title: "Gift ideas",
       createdBy: me,
     });
+    expect(sync.getState().pages.get(itemPageId(noteId))?.changedAt).toBeDefined();
+  });
+
+  it("puts the next thing on a fresh page's note without making it again", () => {
+    startUpToDate();
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+    sync.addText(itemPageId(noteId), { x: 40, y: 40 }, 300, "Seeds to swap");
+
+    sync.addText(itemPageId(noteId), { x: 40, y: 200 }, 300, "Bulbs");
+
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "textGroupCreate",
+      "textBlockCreate",
+    ]);
+  });
+
+  it("shows a page as changed when this device writes on it, before the household says so", () => {
+    startUpToDate(withNote(), 8);
+    const before = Date.now();
+
+    sync.editBlock(sync.addBlock(group.id, null, "Plant garlic"), "Plant garlic and onions");
+
+    const changedAt = sync.getState().pages.get(added)?.changedAt;
+    expect(changedAt && timestampMs(changedAt)).toBeGreaterThanOrEqual(before);
   });
 
   it("adds a page to a note, with an id of its own, and shows it at once", () => {

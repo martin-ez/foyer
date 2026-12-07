@@ -1,18 +1,22 @@
 # What does the Notebook show?
-Decided in #29
+Decided in #29 and #335
 
-**Applies when:** building the Notebook or a space's notebook, listing notes anywhere, or deciding where a new note goes and which note opens first.
+**Applies when:** building a space's or the Inbox's notebook, listing notes anywhere, or deciding where a new note goes and which page a notebook opens on.
 
-**Answer:** The Notebook is a journal of note pages, flipped through page by page.
+**Answer:** Each space has a notebook, and so does the Inbox, for quick notes that have no space yet: a journal of the space's note pages, flipped through page by page. There's no notebook of every space's notes.
 
-- **The whole Notebook** flips through every note the member sees, in every space, notes under other items included. Notes in archived spaces are left out.
-- **Order:** notes in the order they were made (`created_at`, then id), and each note's pages in order: its first page, then the pages added to it (`what-is-a-page.md`).
-- **Where it opens:** on the newest note.
-- **A space's notebook:** each space has a notebook of its own, the same but limited to that space.
-- **A new note** goes in the space the member picks: the space whose notebook they're in, or, from the whole Notebook, the last space they picked there, which each device keeps for itself, unsynced, as the Calendar does. It opens on its first page (`what-is-an-item.md`).
-- **Nothing new is stored:** the notebooks are views of the notes, their pages and their spaces.
+- **What's in it:** the space's notes, notes under other items included, in the order they were made (`created_at`, then id), and each note's pages in order: its first page, then the pages added to it (`what-is-a-page.md`). An archived space's notebook is only looked at.
+- **Where it opens:** on the page anyone last changed today, by the device's own day, as Today uses the device's date: among the notebook's pages, the one whose `changed_at` is latest within that day (`what-is-a-page.md`). When nobody has changed one today, it opens on a fresh page at its end, headed with the space and today's date. A change by anyone counts.
+- **When that's worked out:** only when the notebook is opened. A notebook that's already open stays on its page, whatever anyone changes meanwhile (`when-does-what-people-see-change.md`).
+- **A fresh page** is a new note that isn't made until something is put on it: its `ItemCreate`, its first page's `PageCreate`, and the first stroke, text or sticker go in one action. Leaving it empty makes nothing. It's titled with the day, as any new note is (`what-is-an-item.md`). New note opens the same fresh page, at the notebook's end.
+- **Two people writing offline on the same day** make two notes, rather than one note with a page for each day.
+- **Filing a note** from the Inbox moves it to another space's notebook, as moving any item does.
 
-**Why:** Notes should feel like a journal, written one after another, rather than a list of documents to search. A notebook per space keeps a project's or a person's notes together, and the whole Notebook shows everything without choosing first. Building it from what's already stored means it needs no syncing of its own, and the order follows when notes were made on any device, offline too.
+**Why:** Notes should feel like a journal, written one after another, rather than a list of documents to search. A notebook per space keeps a project's or a person's notes together, and the Inbox's catches what has no space yet. Opening where the day's writing is takes people back to what they were doing, and a fresh page on a new day is where a paper notebook would be open. Making a note only once something is on its page keeps notebooks free of empty notes. A note a day, rather than a page a day added to the newest note, keeps each note's title saying which day it's from.
 
 **Rejected:**
 - A sticker for each note on its space's page, as tasks had then: space pages were the tasks' lists.
+- A whole Notebook of every space's notes, with new notes going in the last space picked there, kept on each device: the design gives each space and the Inbox a notebook of its own (#335).
+- Opening on the newest note: it isn't where the day's writing is when an older note was written in today.
+- A page a day added to the newest note: two people writing offline the same day would add two pages, and the note's title would no longer say which day each page is from.
+- The time of a page's newest stroke to know what changed today, which misses typed text and stickers.

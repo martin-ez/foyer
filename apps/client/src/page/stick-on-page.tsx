@@ -25,11 +25,11 @@ export function StickOnPage({
   const { state, sync } = useHousehold();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const pageItem = state.items.get(itemId);
+  const spaceId = state.items.get(itemId)?.spaceId ?? sync.freshNoteOf(itemId)?.spaceId;
   const matches = stickable(search, { pageId, itemId }, state);
   const references = referencesOn(pageId, state.stickers.values(), state.items);
   const elsewhere = (item: Item) =>
-    item.spaceId === pageItem?.spaceId ? "" : ` in ${spaceName(state, item.spaceId)}`;
+    item.spaceId === spaceId ? "" : ` in ${spaceName(state, item.spaceId)}`;
 
   return (
     <>

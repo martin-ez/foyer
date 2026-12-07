@@ -2,9 +2,15 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { a4Portrait, itemPageId } from "@foyer/shared";
 import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
+import { type Page, PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { describe, expect, it } from "vitest";
-import { newNoteTitle, notebookPages, notesInOrder, pagesOfNote } from "../src/notebook/notes";
+import {
+  newNoteTitle,
+  notebookPages,
+  notesInOrder,
+  pageChangedToday,
+  pagesOfNote,
+} from "../src/notebook/notes";
 
 function item(id: string, kind: ItemKind, writtenAt: string) {
   return create(ItemSchema, {
@@ -81,16 +87,56 @@ describe("notebookPages", () => {
     pages: new Map([[added.id, added]]),
   };
 
-  it("flips through every page of the notes in the spaces given, oldest note first", () => {
-    expect(notebookPages(known, new Set([inbox, garden]))).toEqual([
+  it("flips through every page of a space's notes, oldest note first, leaving out other spaces'", () => {
+    const older = note("019a8f4e-0003-7000-8000-000000000003", inbox, "2026-10-01T10:00:00Z");
+    const withOlder = { ...known, items: new Map([...known.items, [older.id, older]]) };
+
+    expect(notebookPages(withOlder, inbox)).toEqual([
+      { noteId: older.id, pageId: itemPageId(older.id), number: 1 },
       { noteId: recipes.id, pageId: itemPageId(recipes.id), number: 1 },
       { noteId: recipes.id, pageId: added.id, number: 2 },
-      { noteId: ideas.id, pageId: itemPageId(ideas.id), number: 1 },
     ]);
+    expect(notebookPages(known, garden).map(({ noteId }) => noteId)).toEqual([ideas.id]);
+  });
+});
+
+describe("pageChangedToday", () => {
+  const noteId = "019a8f4e-0001-7000-8000-000000000001";
+  const first = itemPageId(noteId);
+  const second = "019a8f4e-0300-7000-8000-000000000000";
+  const third = "019a8f4e-0400-7000-8000-000000000000";
+  const pages = pagesOfNote(noteId, [page(second, noteId), page(third, noteId)]);
+
+  function changed(at: Record<string, string>): Map<string, Page> {
+    return new Map(
+      Object.entries(at).map(([id, when]) => [
+        id,
+        { ...page(id, noteId), changedAt: timestampFromMs(Date.parse(when)) },
+      ]),
+    );
+  }
+
+  it("finds the page changed last on the device's day", () => {
+    const made = changed({
+      [first]: "2026-12-02T08:00:00",
+      [second]: "2026-12-02T18:30:00",
+      [third]: "2026-12-01T21:00:00",
+    });
+
+    expect(pageChangedToday(pages, made, "2026-12-02")?.pageId).toBe(second);
   });
 
-  it("leaves out the notes of the spaces not given", () => {
-    expect(notebookPages(known, new Set([garden])).map(({ noteId }) => noteId)).toEqual([ideas.id]);
+  it("finds none when nobody changed a page that day, or a page has nothing on it", () => {
+    const made = changed({ [first]: "2026-12-01T23:59:00" });
+    made.set(second, page(second, noteId));
+
+    expect(pageChangedToday(pages, made, "2026-12-02")).toBeNull();
+  });
+
+  it("takes the later page when two changed at the same moment", () => {
+    const made = changed({ [first]: "2026-12-02T09:00:00", [third]: "2026-12-02T09:00:00" });
+
+    expect(pageChangedToday(pages, made, "2026-12-02")?.pageId).toBe(third);
   });
 });
 
