@@ -1,5 +1,5 @@
 # What is a page?
-Decided in #10, #16, #17, #23, #24, #30, #64, #80 and #29
+Decided in #10, #16, #17, #23, #24, #30, #64, #80, #29 and #333
 
 **Applies when:** building any view people write on, laying things out on a page, storing or syncing pages, positioning anything on a page, or deciding how people move around pages.
 
@@ -12,7 +12,9 @@ Things on a page stack in the order they were added, as on paper: a scribble mad
 Pinch zooms within a page so people can write in detail. Moving between month, week and day pages has its own control. While zooming, everything on a page moves with it as one sheet, in every frame of a pinch, including while the view settles or bounces after it. On the iPad, the page and its ink are one zoomable sheet that iOS moves.
 
 - **Size and unit:**
-  - Pages follow paper sizes. Month and week pages are A2 landscape, 1683.78 × 1190.55 points, like a wall planner. Every other page is A4 portrait, 595.28 × 841.89 points.
+  - Pages follow paper sizes: A4 portrait, 595.28 × 841.89 points. Week and month pages are the exception, sized at the day page's scale so their ink lines up with the days their views draw under it (`what-does-a-stickers-position-mean.md`):
+    - **A week page:** seven columns of 270 points, a day page's left column, with 10 between them, and a band of 200 points below to write in: 1950 × 1041.89 points.
+    - **A month page:** seven squares of 240 × 150 points across, 8 apart, and a row for each week the month touches, from four to six: 1728 points wide, and 782 tall for five rows.
   - Each page stores its own width and height, set when it's made and never changed. Another size, or landscape, can be offered later without converting anything (#77).
   - Positions are in points (1/72 of an inch) from the page's top-left corner, with y growing downwards. They are decimal numbers, and stored positions keep at least a hundredth of a point.
 - **What a page belongs to,** which decides who sees it and its ink:
@@ -36,7 +38,7 @@ Pinch zooms within a page so people can write in detail. Moving between month, w
 
 **Why:**
 - Foyer should feel tangible, like a planner and a notebook. A fixed shape keeps scribbles in the same place on every device and at every zoom level, and the messy, layered look is part of the fun. Pinch belongs to writing, because writing on pages is central.
-- Paper sizes and points keep handwriting at its real size on every device. Text is already sized in points, and PDF uses them, so exporting a page (#56) needs no conversion.
+- Paper sizes and points keep handwriting at its real size on every device. Week and month pages show the day pages' columns and the days' squares under their own ink, so they take the size of what they show rather than a paper size. Text is already sized in points, and PDF uses them, so exporting a page (#56) needs no conversion.
 - A size stored with each page travels with it, so an older app still draws a page of a size added after it was built.
 - Each page has one owner, so who sees it follows one rule, as for ink.
 - Stacking by the device's clock follows the order things were put down in real life, even on a device that was offline, and it's the time sync already keeps to settle conflicts.
@@ -47,7 +49,7 @@ Pinch zooms within a page so people can write in detail. Moving between month, w
 
 **Rejected:**
 - An infinite canvas, where people get lost. Pages that grow to fit their content, which would move ink out of place. Pinching to move between month, week and day, which clashes with zooming in to write.
-- A3 for month and week pages, where a month's day is about 60 × 45 mm. A2 for month pages and A3 for week pages.
+- A3 for month and week pages, where a month's day is about 60 × 45 mm. A2 for month pages and A3 for week pages. A2 landscape for both, like a wall planner, whose ink wouldn't line up with the days drawn under it.
 - Millimetres, which need converting for text sizes and PDF. A range from 0 to 1 across the page, which would stretch ink on pages of another shape. Screen pixels, which differ between devices.
 - Storing a size's name, such as `A4`, which an older app couldn't draw once a new size is added.
 - Loose pages in a space, attached to no item, which would be another kind of thing with rules of their own.
