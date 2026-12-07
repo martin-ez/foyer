@@ -6,7 +6,6 @@ import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
   addTask,
-  boxOf,
   bundleBuildTimeout,
   openSpaceOfItsOwn,
   taskRow,
@@ -89,8 +88,7 @@ test("shows a day's page alone on a phone, as tall as the room, with its hours b
   await expect(dayTasks(page, "today")).toBeHidden();
   await expect(page.getByRole("toolbar", { name: "The day's page" })).toHaveCount(0);
   const seven = day.getByText(await describeHourInBrowser(page, 7 * 60), { exact: true });
-  await expect(seven).toBeVisible();
-  expect((await boxOf(seven)).x).toBeGreaterThanOrEqual(0);
+  await expect(seven).toBeInViewport();
   const sticker = day.getByRole("button", { name: new RegExp(`^Task: ${title}`) });
   await expect(sticker).toBeVisible();
   await saveScreenshot(page, testInfo, "calendar-day");
