@@ -5,6 +5,7 @@ import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Page, PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { describe, expect, it } from "vitest";
 import {
+  guidesBefore,
   newNoteTitle,
   notebookPages,
   notesInOrder,
@@ -97,6 +98,38 @@ describe("notebookPages", () => {
       { noteId: recipes.id, pageId: added.id, number: 2 },
     ]);
     expect(notebookPages(known, garden).map(({ noteId }) => noteId)).toEqual([ideas.id]);
+  });
+});
+
+describe("guidesBefore", () => {
+  const noteId = "019a8f4e-0001-7000-8000-000000000001";
+  const ids = [
+    itemPageId(noteId),
+    "019a8f4e-0100-7000-8000-000000000000",
+    "019a8f4e-0200-7000-8000-000000000000",
+  ];
+  const pages = ids.map((pageId, index) => ({ noteId, pageId, number: index + 1 }));
+  const made = (guides: (string | null)[]) =>
+    new Map(
+      ids.flatMap((id, index) => {
+        const chosen = guides[index];
+        return chosen == null ? [] : [[id, { ...page(id, noteId), guides: chosen }] as const];
+      }),
+    );
+
+  it("gives the guides of the page before", () => {
+    expect(guidesBefore(pages, 2, made(["dots", "grid", null]))).toBe("grid");
+    expect(guidesBefore(pages, 3, made(["dots", "grid", "lines"]))).toBe("lines");
+  });
+
+  it("skips pages not made yet, back to the nearest made one", () => {
+    expect(guidesBefore(pages, 3, made(["lines", null, null]))).toBe("lines");
+  });
+
+  it("gives blank at the notebook's start, with no made page before, or with unknown guides", () => {
+    expect(guidesBefore(pages, 0, made(["grid", "grid", "grid"]))).toBe("blank");
+    expect(guidesBefore(pages, 2, made([null, null, "grid"]))).toBe("blank");
+    expect(guidesBefore(pages, 1, made(["wavy", null, null]))).toBe("blank");
   });
 });
 
