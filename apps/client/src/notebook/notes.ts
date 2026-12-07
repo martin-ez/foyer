@@ -1,5 +1,5 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { itemPageId } from "@foyer/shared";
+import { guidesNamed, itemPageId, type PageGuides } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { describeDate, localToday } from "../page/calendar-date";
@@ -68,4 +68,19 @@ export function pageChangedToday(
  *  `locale` says otherwise, such as "Note, November 30, 2026". */
 export function newNoteTitle(date: string, locale?: string): string {
   return `Note, ${describeDate(date, locale)}`;
+}
+
+/** The guides a page made at `at` among a notebook's `pages` starts with: those of the page before
+ *  it, or of the nearest page before that one that has been made, since a page not made yet would
+ *  start with them too; or blank at the start of the notebook. */
+export function guidesBefore(
+  pages: readonly NotePage[],
+  at: number,
+  made: ReadonlyMap<string, Page>,
+): PageGuides {
+  for (let index = at - 1; index >= 0; index--) {
+    const page = made.get(pages[index]?.pageId ?? "");
+    if (page) return guidesNamed(page.guides);
+  }
+  return "blank";
 }

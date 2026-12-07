@@ -8,6 +8,7 @@ import {
 } from "@foyer/shared";
 import { describe, it } from "vitest";
 import { DeskDrawing } from "../src/page/desk-drawing";
+import { notebookRuling } from "../src/page/notebook-ruling";
 import { PageDrawing } from "../src/page/page-drawing";
 import { fittedCamera, zoomCamera } from "../src/page/sheet-camera";
 import { expectToMatchGoldenImage } from "./golden-image";
@@ -41,6 +42,15 @@ describe("PageDrawing", () => {
     const { ruling } = weekLayout("2026-11-16", weekPageSize);
     const drawing = <PageDrawing size={weekPageSize} ruling={ruling} />;
     await expectToMatchGoldenImage("blank-week-page", drawing, whole(weekPageSize));
+  });
+
+  it.each([
+    ["dotted", "dots"],
+    ["grid", "grid"],
+    ["lined", "lines"],
+  ] as const)("draws a %s notebook page's guides under its ink", async (name, guides) => {
+    const drawing = <PageDrawing size={a4Portrait} ruling={notebookRuling(guides, a4Portrait)} />;
+    await expectToMatchGoldenImage(`notebook-page-${name}`, drawing, whole(a4Portrait));
   });
 });
 

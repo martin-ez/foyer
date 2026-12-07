@@ -6,8 +6,8 @@ import { inJson, joinPageSpace } from "./rows";
 export const spaceIsArchived = "This space is archived. Restore it to change it.";
 
 /** Whether a change would change something inside an archived space the member sees: its name or
- *  colour, its items, their stickers on any page, or what's on its pages and its items' pages, or would
- *  move an item into it or out of it. Spaces the member doesn't see never count. */
+ *  colour, its items, their stickers on any page, or what's on its items' pages or their guides,
+ *  or would move an item into it or out of it. Spaces the member doesn't see never count. */
 export function touchesArchivedSpace(
   sql: SqlStorage,
   memberId: string,
@@ -101,6 +101,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
       return [...ofBlock(change.value.blockId), ...ofGroup(change.value.groupId)];
     case "strokeAdd":
     case "pageDelete":
+    case "pageSetGuides":
       return ofPage(change.value.pageId);
     case "strokeErase":
       return change.value.strokeIds.length === 0

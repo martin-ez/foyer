@@ -103,6 +103,7 @@ export {
   weekPageSize,
   weeksIn,
 } from "./page";
+export { guidesNamed, isPageGuides, type PageGuides, pageGuides } from "./page-guides";
 export {
   firstOccurrence,
   formatRepeat,

@@ -13,8 +13,11 @@ export const colours = {
   shade: "#F4F0E8",
   /** Rules and lines Foyer prints, and the edges of stickers. */
   rule: "#DDD5C7",
-  /** Fainter rules printed to write along, such as the hours across a day. */
+  /** Fainter rules printed to write along, such as the hours across a day, or the lines and grid
+   *  of a notebook page. */
   guide: "#ECE5D8",
+  /** The dots printed on a dotted notebook page, darker than a rule, since they're small. */
+  dot: "#CFC6B6",
   /** The outline of a button that isn't filled. */
   outline: "#B9B1A3",
   /** Faint marks, such as an unticked box or a task that's done. */
@@ -269,6 +272,14 @@ export const calendarPrint = {
     allDay: { height: 24, corner: 5 },
   },
 } as const satisfies Record<string, Record<string, TextLook | number | Record<string, number>>>;
+
+/** What a notebook page prints under its ink, in the page's own points: its guides, `apart` from
+ *  each other, stopping short of its sides and foot and leaving room for a heading at its top, and
+ *  how wide a dot is. */
+export const notebookPrint = {
+  guides: { top: 96, sides: 36, bottom: 30, apart: 18 },
+  dot: 1.8,
+} as const;
 
 /** The spaces between and around things, in points, on a grid of 4, smallest first. */
 export const spacing = {

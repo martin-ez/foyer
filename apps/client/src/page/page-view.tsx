@@ -23,6 +23,8 @@ import { useTextEditing } from "../text/text-editing";
 import { useTextFonts } from "../text/text-fonts";
 import { blocksIn, groupsOn } from "../text/text-groups";
 import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "../text/text-layout";
+import { GuidesPicker } from "./guides-picker";
+import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
 import type { Ruling } from "./page-drawing";
 import { PageSheet } from "./page-sheet";
@@ -39,7 +41,7 @@ const SceneHooks: typeof import("./scene-hooks").SceneHooks | null = __DEV__
 
 type PageViewProps = {
   page: OpenPage;
-  /** What's printed on the page, such as a calendar's grid. */
+  /** What's printed on the page, such as a calendar's grid. An item's page prints its guides. */
   ruling?: Ruling;
   /** Called with the item of a sticker that's tapped. */
   onOpenItem?: (itemId: string) => void;
@@ -96,6 +98,12 @@ function ShownPage({
   const live = useSyncExternalStore(sync.live.subscribe, sync.live.getState);
   const markers = live.pageId === pageId ? markersOn(live.here, state.members) : [];
   const size = sizeOf(page, state.pages);
+  const guides = page.kind === "item" ? sync.guidesOf(pageId) : null;
+  const { width, height } = size;
+  const printed = useMemo(
+    () => ruling ?? (guides ? notebookRuling(guides, { width, height }) : undefined),
+    [ruling, guides, width, height],
+  );
   const text = useLaidOutText(pageId, state.textGroups, state.textBlocks);
   const editing = useTextEditing(pageId, size, state, sync);
   const ink = usePageInk(pageId, state.strokes, sync);
@@ -151,7 +159,7 @@ function ShownPage({
     <PageSheet
       key={pageId}
       size={size}
-      ruling={ruling}
+      ruling={printed}
       drawn={
         <TextDrawing
           groups={text.filter(({ group }) => group.id !== editing.groupId)}
@@ -212,7 +220,12 @@ function ShownPage({
       />
       <InkBar />
       {takesReferences && page.kind === "item" ? (
-        <StickOnPage key={`sticking on ${pageId}`} pageId={pageId} itemId={page.itemId}>
+        <StickOnPage
+          key={`sticking on ${pageId}`}
+          pageId={pageId}
+          itemId={page.itemId}
+          beside={<GuidesPicker pageId={pageId} />}
+        >
           {sheet}
         </StickOnPage>
       ) : (

@@ -14,7 +14,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { ChangeResult, Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { theHousehold } from "../src/household";
-import { householdMigrations, migrate } from "../src/migrations";
+import { householdMigrations } from "../src/migrations";
 import {
   type ChangeInit,
   Device,
@@ -512,12 +512,14 @@ describe("storage from before pages said when they changed", () => {
       pageCreate(empty),
     );
     await device.updates();
+    const stampsPages = householdMigrations.find(
+      (change) => typeof change === "function" && String(change).includes("ADD COLUMN changed_at"),
+    );
+    if (typeof stampsPages !== "function") throw new Error("No storage change adds changed_at.");
     const before = await runInDurableObject(theHousehold(), async (_, { storage }) => {
       const { sql } = storage;
-      const last = householdMigrations.length;
       sql.exec("ALTER TABLE pages DROP COLUMN changed_at");
-      sql.exec("DELETE FROM migrations WHERE number = ?", last);
-      migrate(storage, householdMigrations);
+      stampsPages(sql);
       return sql.exec<{ seq: number }>("SELECT seq FROM household").one().seq - 1;
     });
 

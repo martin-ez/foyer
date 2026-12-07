@@ -14,6 +14,7 @@ import {
   eventTimeFields,
   formatRepeat,
   freeSpaceName,
+  guidesNamed,
   isSpaceColour,
   itemPageId,
   itemTitleProblem,
@@ -24,6 +25,7 @@ import {
   newId,
   type OnCalendar,
   orderBetween,
+  type PageGuides,
   type PageSize,
   type PlacedSticker,
   pageSizeFor,
@@ -79,6 +81,7 @@ import {
   type TextGroup,
   TextGroupSchema,
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { guidesBefore, notebookPages, pagesOfNote } from "../notebook/notes";
 import { localToday, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
 import type { Point } from "../page/sheet-camera";
 import { spotOnPage } from "../page/sticker-layout";
@@ -297,6 +300,7 @@ export class HouseholdSync {
   };
   readonly #deleted = new Map<string, bigint>();
   readonly #freshNotes = new Map<string, { spaceId: string; title: string }>();
+  readonly #freshGuides = new Map<string, PageGuides>();
   #pending: Pending[] = [];
   #problems: string[] = [];
   #cursor = 0n;
@@ -513,13 +517,56 @@ export class HouseholdSync {
     return this.#freshNotes.get(noteId);
   }
 
-  /** Adds a page to a note, after its last page, and returns the page's id. */
+  /** Adds a page to a note, after its last page, with the last page's guides, and returns the
+   *  page's id. */
   addNotePage(noteId: string): string {
     const pageId = newId();
-    const value = { pageId, kind: PageKind.ITEM, itemId: noteId, ...pageSizeFor("item") };
+    const last = pagesOfNote(noteId, this.#state.pages.values()).at(-1)?.pageId;
+    const guides = this.guidesOf(last ?? itemPageId(noteId));
+    const value = { pageId, kind: PageKind.ITEM, itemId: noteId, ...pageSizeFor("item"), guides };
     const title = this.#state.items.get(noteId)?.title ?? "a note";
     this.#make(`adding a page to “${title}”`, { case: "pageCreate", value });
     return pageId;
+  }
+
+  /** The guides an item's page is drawn with, or, before it's made, would be made with: a note's
+   *  page starts with those of the page before it in its notebook, and any other page, or the first
+   *  of an empty notebook, blank. A calendar page's are always blank. */
+  guidesOf(pageId: string): PageGuides {
+    const made = this.#state.pages.get(pageId);
+    if (made) return guidesNamed(made.guides);
+    const chosen = this.#freshGuides.get(pageId);
+    if (chosen) return chosen;
+    const [kind = "", itemId = ""] = pageId.split(":");
+    if (kind !== "item" || pageId !== itemPageId(itemId)) return "blank";
+    const note = this.#state.items.get(itemId);
+    const spaceId = note
+      ? note.kind === ItemKind.NOTE
+        ? note.spaceId
+        : undefined
+      : this.#freshNotes.get(itemId)?.spaceId;
+    if (spaceId === undefined) return "blank";
+    const pages = notebookPages(this.#state, spaceId);
+    const at = pages.findIndex((page) => page.pageId === pageId);
+    return guidesBefore(pages, at === -1 ? pages.length : at, this.#state.pages);
+  }
+
+  /** Changes the guides printed on an item's page, making the page with them if nothing has been
+   *  put on it yet. A fresh page keeps them until something is put on it, and its note is made. */
+  setPageGuides(pageId: string, guides: PageGuides): void {
+    const describe = `changing a page's guides to ${guides}`;
+    if (this.#state.pages.has(pageId)) {
+      this.#make(describe, { case: "pageSetGuides", value: { pageId, guides } });
+      return;
+    }
+    const [, itemId = ""] = pageId.split(":");
+    if (!this.#state.items.has(itemId) && this.#freshNotes.has(itemId)) {
+      this.#freshGuides.set(pageId, guides);
+      this.#changed();
+      return;
+    }
+    const creating = this.#creatingPage(pageId, guides);
+    if (creating.length > 0) this.#make(describe, ...creating);
   }
 
   /** Deletes a page added to a note, with its ink, text and stickers. */
@@ -1098,7 +1145,7 @@ export class HouseholdSync {
     return orderBetween(before, next?.order ?? null);
   }
 
-  #creatingPage(pageId: string): ChangeInit[] {
+  #creatingPage(pageId: string, guides = this.guidesOf(pageId)): ChangeInit[] {
     if (this.#state.pages.has(pageId)) return [];
     const calendar = calendarPageOf(pageId);
     if (calendar) {
@@ -1109,7 +1156,7 @@ export class HouseholdSync {
     }
     const [kind = "", id = ""] = pageId.split(":");
     if (kind === "item" && pageId === itemPageId(id)) {
-      const value = { pageId, kind: PageKind.ITEM, itemId: id, ...pageSizeFor("item") };
+      const value = { pageId, kind: PageKind.ITEM, itemId: id, ...pageSizeFor("item"), guides };
       const fresh = this.#state.items.has(id) ? undefined : this.#freshNotes.get(id);
       const note: ChangeInit[] = fresh
         ? [{ case: "itemCreate", value: { itemId: id, kind: ItemKind.NOTE, ...fresh } }]
@@ -1268,7 +1315,8 @@ export class HouseholdSync {
     const spot = spotOnPage(pageId, kind, pages, stickers, size);
     const changes: ChangeInit[] = [];
     if (spot.isNewPage) {
-      const value = { pageId, kind: PageKind.ITEM, itemId: parentId, ...size };
+      const guides = this.guidesOf(pageId);
+      const value = { pageId, kind: PageKind.ITEM, itemId: parentId, ...size, guides };
       changes.push({ case: "pageCreate", value });
       layout?.pages.set(pageId, create(PageSchema, { id: pageId, ...value }));
     }
@@ -1633,9 +1681,17 @@ export class HouseholdSync {
         case "pageCreate": {
           const { pageId, kind, itemId, width, height } = change.change.value;
           if (!pages.has(pageId)) {
-            const page = { id: pageId, kind, itemId, width, height };
+            const guides =
+              kind === PageKind.ITEM ? guidesNamed(change.change.value.guides) : "blank";
+            const page = { id: pageId, kind, itemId, width, height, guides };
             pages.set(pageId, create(PageSchema, page));
           }
+          break;
+        }
+        case "pageSetGuides": {
+          const { pageId, guides } = change.change.value;
+          const page = pages.get(pageId);
+          if (page?.kind === PageKind.ITEM) pages.set(pageId, { ...page, guides });
           break;
         }
         case "itemCreate": {

@@ -38,6 +38,8 @@ export type Ruling = {
   guides: readonly RuledLine[];
   /** Margin lines printed in red, as on ruled paper. */
   margins: readonly RuledLine[];
+  /** Dots to write along, such as a dotted notebook page's. */
+  dots?: readonly { x: number; y: number }[];
 };
 
 /** How a day page's left column is laid out, in its points: everything Foyer places on the day
