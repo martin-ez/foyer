@@ -78,3 +78,30 @@ test("opens a day's page from the month and the week pages", async ({ page }) =>
   await page.getByRole("button", { name: `Open ${inAWeek}` }).click();
   await expect(dayPage(page, inAWeek)).toBeVisible();
 });
+
+test("shows the last days of the month before in a month's first week, which open their pages", async ({
+  page,
+}) => {
+  await show(page, "Month");
+  const { monthsBack, dayBefore } = await page.evaluate(() => {
+    const now = new Date();
+    const format = { weekday: "long", day: "numeric", month: "long", year: "numeric" } as const;
+    for (let back = 0; ; back += 1) {
+      const first = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      const before = new Date(first.getFullYear(), first.getMonth(), 0);
+      const monday = 1;
+      if (first.getDay() !== monday) {
+        return {
+          monthsBack: back,
+          dayBefore: new Intl.DateTimeFormat(undefined, format).format(before),
+        };
+      }
+    }
+  });
+  for (let step = 0; step < monthsBack; step += 1) {
+    await page.getByRole("button", { name: "Previous month" }).click();
+  }
+
+  await page.getByRole("button", { name: `Open ${dayBefore}` }).click();
+  await expect(dayPage(page, dayBefore)).toBeVisible();
+});

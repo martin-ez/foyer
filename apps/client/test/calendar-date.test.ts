@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   describeDate,
   describeDay,
+  describeHour,
   describeMonth,
   describeTime,
   describeWeek,
@@ -63,6 +64,10 @@ describe("weekdayOf", () => {
     expect(weekdayOf("2026-11-16", "en-US")).toBe("Monday");
     expect(weekdayOf("2026-11-22", "en-US")).toBe("Sunday");
   });
+
+  it("names it short, as over a month's days", () => {
+    expect(weekdayOf("2026-11-16", "en-US", true)).toBe("Mon");
+  });
 });
 
 describe("minutesIntoLocalDay", () => {
@@ -99,5 +104,15 @@ describe("describeTime", () => {
     expect(describeTime(19 * 60 + 30, "en-US")).toBe("7:30 PM");
     expect(describeTime(19 * 60 + 30, "en-GB")).toBe("19:30");
     expect(describeTime(6 * 60, "en-US")).toBe("6:00 AM");
+  });
+});
+
+describe("describeHour", () => {
+  it("says a whole hour by its number, with its half of the day on a twelve-hour clock", () => {
+    expect(describeHour(7 * 60, "en-GB")).toBe("7");
+    expect(describeHour(19 * 60, "en-GB")).toBe("19");
+    expect(describeHour(7 * 60, "en-US")).toBe("7 AM");
+    expect(describeHour(12 * 60, "en-US")).toBe("12 PM");
+    expect(describeHour(22 * 60, "en-US")).toBe("10 PM");
   });
 });

@@ -9,6 +9,7 @@ import {
 } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { describe, expect, it } from "vitest";
 import {
+  allDayOn,
   countOnDay,
   describeCounts,
   drawnOnPage,
@@ -149,6 +150,17 @@ describe("moreInHead", () => {
 
     expect(moreInHead(date, [...heads, timed, otherDay])).toBe(2);
     expect(moreInHead(date, heads.slice(0, 2))).toBe(0);
+  });
+});
+
+describe("allDayOn", () => {
+  it("counts the all-day events in its head, and nothing on its timeline or on other days", () => {
+    const heads = ["a", "b", "c"].map((itemId) => sticker({ itemId, y: 92 }));
+    const timed = sticker({ itemId: "timed", y: heightAt(9 * 60) });
+    const otherDay = sticker({ itemId: "other", pageId: dayPageId("2026-11-19"), y: 58 });
+
+    expect(allDayOn(date, [...heads, timed, otherDay])).toBe(3);
+    expect(allDayOn("2026-11-20", heads)).toBe(0);
   });
 });
 
