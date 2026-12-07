@@ -2,6 +2,8 @@ import {
   a4Portrait,
   type Box,
   type CalendarLayout,
+  calendarStickerSize,
+  dayColumn,
   dayTimeline,
   minutesOf,
   monthSquare,
@@ -14,17 +16,19 @@ import { useStickerDrag } from "../page/sticker-drag";
 import { describeCounts } from "./day-stickers";
 
 /** What a calendar page prints in words, in its points: each date, today's marked, which opens its
- *  day from a week or a month; on a month, each weekday's name on its first date and each day's
- *  counts, by `countOn`; and the hours, on a day's timeline and a week's first column. */
+ *  day from a week or a month; beside a day's last slot, its all-day events past it, by `moreOn`;
+ *  on a month, weekdays on their first dates and counts, by `countOn`; and the hours. */
 export function CalendarLabels({
   layout,
   today,
   countOn,
+  moreOn,
   onOpenDay,
 }: {
   layout: CalendarLayout;
   today: string;
   countOn?: (date: string) => { tasks: number; events: number };
+  moreOn?: (date: string) => number;
   onOpenDay: (date: string) => void;
 }) {
   const onDayPage = layout.head !== null;
@@ -68,6 +72,16 @@ export function CalendarLabels({
             );
           })
         : null}
+      {moreOn
+        ? layout.days.map(({ date, box }) => {
+            const more = moreOn(date);
+            return more === 0 ? null : (
+              <View key={date} style={[styles.label, styles.more, at(beside(box, onMonthPage))]}>
+                <Text style={styles.count}>+{more}</Text>
+              </View>
+            );
+          })
+        : null}
       {hours?.map(({ time, label }) => (
         <View key={time} style={[styles.label, styles.hour, at(label)]}>
           <Text style={styles.hourName}>{describeTime(minutesOf(time))}</Text>
@@ -78,6 +92,17 @@ export function CalendarLabels({
 }
 
 const weekHours = dayTimeline(a4Portrait).hours;
+
+/** The room right of a day's last slot for all-day events, to its right edge: in a month's square,
+ *  or in a day page's left column, which a week's page shows as its day's column. */
+function beside(day: Box, inSquare: boolean): Box {
+  const slot = inSquare
+    ? (monthSquare.slots.at(-1) ?? monthSquare.slots[0])
+    : { x: dayColumn.left, y: dayColumn.slots.at(-1) ?? dayColumn.slots[0] };
+  const right = inSquare ? day.width : dayColumn.width;
+  const x = slot.x + calendarStickerSize.width;
+  return { x: day.x + x, y: day.y + slot.y, width: right - x, height: calendarStickerSize.height };
+}
 
 function DayLabel({
   date,
@@ -144,6 +169,7 @@ const styles = StyleSheet.create({
     pointerEvents: "none",
   },
   count: text.detail,
+  more: { justifyContent: "center", alignItems: "center", pointerEvents: "none" },
   hour: {
     flexDirection: "row",
     justifyContent: "flex-end",

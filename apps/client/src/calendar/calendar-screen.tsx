@@ -18,7 +18,7 @@ import { AddToDay } from "./add-to-day";
 import { CalendarLabels } from "./calendar-labels";
 import { calendarTitle, showsToday } from "./calendar-title";
 import { type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
-import { countOnDay, monthStickers, weekStickers } from "./day-stickers";
+import { countOnDay, monthStickers, moreInHead, weekStickers } from "./day-stickers";
 import { EventsPanel } from "./events-panel";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { SpanSwitch } from "./span-switch";
@@ -130,6 +130,7 @@ export function CalendarScreen() {
             layout={layout}
             today={localToday()}
             countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
+            moreOn={(date) => moreInHead(date, state.stickers.values())}
             onOpenDay={(date) => setView({ span: "day", date })}
           />
         ) : null}

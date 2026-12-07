@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import {
   a4Portrait,
+  dayColumn,
   dayPageId,
   dayTimeline,
   heightOfTime,
@@ -14,11 +15,7 @@ import {
   weekPageSize,
 } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import {
-  type Sticker,
-  StickerKind,
-  StickerSchema,
-} from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import { type Sticker, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { minutesIntoLocalDay } from "../page/calendar-date";
 import type { Point } from "../page/sheet-camera";
 import { timeOf } from "./events";
@@ -98,24 +95,38 @@ export function monthStickers(month: string, stickers: Iterable<Sticker>): Borro
   });
 }
 
-/** How many tasks and events a day has: the tasks this device sees dated that day, with or without
- *  a time, and those whose stickers are on its page, such as a repeating task's on a day it was
- *  ticked; and the events whose stickers are on its page. */
+/** How many of a day's all-day events its page's head can't show: those past its slots, which pile
+ *  on the last. Hidden ones count, as they're on the page for everyone. */
+export function moreInHead(date: string, stickers: Iterable<Sticker>): number {
+  const pageId = dayPageId(date);
+  const timeline = dayTimeline(a4Portrait);
+  let inHeadOf = 0;
+  for (const sticker of stickers) {
+    if (sticker.pageId === pageId && inHead(timeline, sticker.y)) inHeadOf += 1;
+  }
+  return Math.max(inHeadOf - dayColumn.slots.length, 0);
+}
+
+/** How many tasks and events this device sees on a day, so hidden ones aren't counted: the tasks
+ *  dated that day, with a time or not, and those with stickers on its page, such as a repeating
+ *  task's on a day it was ticked; and the events with stickers on its page. */
 export function countOnDay(
   date: string,
   items: Iterable<Item>,
   stickers: Iterable<Sticker>,
 ): { tasks: number; events: number } {
+  const seen = new Map<string, Item>();
   const tasks = new Set<string>();
   const events = new Set<string>();
   for (const item of items) {
+    seen.set(item.id, item);
     if (item.kind === ItemKind.TASK && item.date === date) tasks.add(item.id);
   }
   const pageId = dayPageId(date);
   for (const sticker of stickers) {
-    if (sticker.pageId !== pageId) continue;
-    if (sticker.kind === StickerKind.EVENT) events.add(sticker.itemId);
-    else if (sticker.kind === StickerKind.TASK) tasks.add(sticker.itemId);
+    const kind = sticker.pageId === pageId ? seen.get(sticker.itemId)?.kind : undefined;
+    if (kind === ItemKind.EVENT) events.add(sticker.itemId);
+    else if (kind === ItemKind.TASK) tasks.add(sticker.itemId);
   }
   return { tasks: tasks.size, events: events.size };
 }
