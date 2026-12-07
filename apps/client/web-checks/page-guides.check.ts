@@ -44,7 +44,7 @@ test("chooses a note page's guides, which stay after a reload, and a page added 
   await page.reload();
   await upToDate(page);
   await openNotebookOf(page, space);
-  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await expect(guides(page, "Grid", true)).toBeVisible();
 });

@@ -9,6 +9,7 @@ import {
   showAllCards,
   titleHandle,
 } from "./moving";
+import { openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { allCardsMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -168,9 +169,7 @@ async function spreadTwoFingers(
 
 test("keeps each view as it was left while another is in front", async ({ page }, testInfo) => {
   const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
-  await openCard(page, first);
-  await page.getByRole("button", { name: "Notebook", exact: true }).click();
-  await expect(viewTitle(page)).toHaveText(`${first} notebook`);
+  await openNotebookOf(page, first);
 
   await openCard(page, second);
   await expect(viewTitle(page)).toHaveText(second);

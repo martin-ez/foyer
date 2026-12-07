@@ -1,0 +1,72 @@
+import { expect, test } from "@playwright/test";
+import {
+  freshPage,
+  newNote,
+  openSpaceOfItsOwnAsNotebookMember,
+  putNotebookBack,
+  typeOn,
+} from "./notes";
+import { saveScreenshot } from "./screenshot";
+import { addTask, bundleBuildTimeout, taskRow, viewTitle } from "./tasks";
+
+test.beforeEach(() => {
+  test.setTimeout(bundleBuildTimeout + 90_000);
+});
+
+test("shows a space's name with whoever sees it, its list and its notebook beside it, and captures from the list, or on a phone opens the notebook from a line above the list that says what's in it", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const task = await addTask(page, `Plant the bulbs ${Date.now()}`);
+  const capture = page.getByRole("button", { name: "Capture a task" });
+  await expect(viewTitle(page)).toHaveText(space);
+  await expect(page.getByRole("img", { name: /^Seen by / })).toBeVisible();
+  await expect(page.getByRole("button", { name: "This space: rename or archive" })).toBeVisible();
+
+  if (testInfo.project.name === "phone") {
+    await expect(page.getByText("Personal", { exact: true }).filter({ visible: true })).toHaveCount(
+      1,
+    );
+    const line = page.getByRole("button", { name: `Open the ${space} notebook`, exact: true });
+    await expect(line).toContainText("No notes yet");
+    await expect(capture).toBeVisible();
+    await saveScreenshot(page, testInfo, "space");
+
+    await line.click();
+    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+    const title = `Spring planting ${Date.now()}`;
+    await newNote(page, space, title, "Tulips by the gate");
+    await putNotebookBack(page);
+    await expect(viewTitle(page)).toHaveText(space);
+    await expect(line).toContainText(`1 note · changed today: ${title}`);
+    await expect(taskRow(page, task)).toBeVisible();
+    await saveScreenshot(page, testInfo, "space-notebook-line");
+    return;
+  }
+
+  const notebookBar = page.getByRole("toolbar", { name: "The notebook" });
+  await expect(freshPage(page)).toBeVisible();
+  await expect(notebookBar.getByText("Page 1 of 1", { exact: true })).toBeVisible();
+  await expect(taskRow(page, task)).toBeVisible();
+  await saveScreenshot(page, testInfo, "space");
+  const field = page.getByRole("textbox", { name: "Capture" });
+  await capture.click();
+  await expect(field).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(field).toBeHidden();
+
+  await typeOn(page, freshPage(page), "Tulips by the gate");
+  await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
+  await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+  await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
+  await expect(taskRow(page, task)).toBeHidden();
+  await expect(capture).toBeVisible();
+  await saveScreenshot(page, testInfo, "space-notebook-whole-width");
+
+  await putNotebookBack(page);
+  await taskRow(page, task).click();
+  await expect(viewTitle(page)).toHaveText(task);
+  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(task);
+  await expect(page.getByRole("button", { name: "Tulips by the gate", exact: true })).toBeHidden();
+  await saveScreenshot(page, testInfo, "space-task-open");
+});

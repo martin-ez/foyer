@@ -5,6 +5,7 @@ import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Page, PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  describeNotebook,
   guidesBefore,
   headOf,
   newNoteTitle,
@@ -218,5 +219,15 @@ describe("headOf", () => {
 
   it("heads nothing for a note this device doesn't know", () => {
     expect(headOf(first, undefined, false, "en-GB")).toBeNull();
+  });
+});
+
+describe("describeNotebook", () => {
+  it("says how many notes a notebook holds, and which one's page changed today", () => {
+    expect(describeNotebook({ notes: 12, changedToday: "Spring planting" })).toBe(
+      "12 notes · changed today: Spring planting",
+    );
+    expect(describeNotebook({ notes: 1, changedToday: null })).toBe("1 note");
+    expect(describeNotebook({ notes: 0, changedToday: null })).toBe("No notes yet");
   });
 });
