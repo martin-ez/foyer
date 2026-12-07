@@ -2,9 +2,10 @@ import { limitItemTitle } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { field, text } from "../design/styles";
+import { Field } from "../design/field";
+import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
 import type { HouseholdSync, ItemsUnderDeleted, SyncState } from "../sync/household-sync";
 import { canMoveTo, itemsUnder } from "./task-lists";
@@ -35,13 +36,14 @@ export function TaskNesting({
     <View style={styles.section}>
       <ParentOf item={task} state={state} sync={sync} onOpenTask={onOpenTask} />
       <View style={styles.row}>
-        <TextInput
-          style={[styles.input, styles.grow]}
+        <Field
+          label="New task under it"
+          labelHidden
+          style={styles.grow}
           value={newTitle}
           onChangeText={(text) => setNewTitle(limitItemTitle(text))}
           onSubmitEditing={add}
           placeholder="New task under it"
-          accessibilityLabel="New task under it"
         />
         <Button title="Add under it" disabled={blocked} onPress={add} />
       </View>
@@ -180,12 +182,12 @@ function PutUnderTask({
 
   return (
     <>
-      <TextInput
-        style={styles.input}
+      <Field
+        label={label}
+        labelHidden
         value={search}
         onChangeText={setSearch}
         placeholder={label}
-        accessibilityLabel={label}
       />
       {matches.map((task) => {
         const elsewhere =
@@ -270,5 +272,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   line: text.detail,
   grow: { flex: 1, minWidth: 120 },
-  input: field,
 });

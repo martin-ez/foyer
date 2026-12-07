@@ -1,0 +1,90 @@
+import { useState } from "react";
+import {
+  type StyleProp,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputProps,
+  View,
+  type ViewStyle,
+} from "react-native";
+import { text, textState } from "./styles";
+import { colours, lines, sizes, spacing } from "./tokens";
+
+/** A line to write on under its `label`, which also names it for screen readers, who alone hear it
+ *  when it's `labelHidden`. The line is black while written on, and red with the reason under it
+ *  given a `problem`. `style` lays the field out, such as its width in a row. */
+export function Field({
+  label,
+  labelHidden = false,
+  problem = null,
+  style,
+  multiline = false,
+  onFocus,
+  onBlur,
+  ...input
+}: Omit<TextInputProps, "style" | "accessibilityLabel" | "aria-label"> & {
+  label: string;
+  labelHidden?: boolean;
+  problem?: string | null;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [writing, setWriting] = useState(false);
+  return (
+    <View style={[styles.field, style]}>
+      {labelHidden ? null : (
+        <Text style={text.label} aria-hidden>
+          {label}
+        </Text>
+      )}
+      <TextInput
+        {...input}
+        multiline={multiline}
+        accessibilityLabel={label}
+        accessibilityHint={problem ?? undefined}
+        placeholderTextColor={colours.faint}
+        selectionColor={colours.black}
+        onFocus={(event) => {
+          setWriting(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setWriting(false);
+          onBlur?.(event);
+        }}
+        style={[
+          styles.line,
+          multiline ? styles.lines : null,
+          problem ? styles.refused : writing ? styles.writing : null,
+        ]}
+      />
+      {problem ? (
+        <Text style={styles.problem} accessibilityLiveRegion="polite">
+          {problem}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { gap: spacing.extraSmall },
+  line: {
+    ...text.entry,
+    height: sizes.touchTarget,
+    padding: 0,
+    borderBottomColor: colours.outline,
+    borderBottomWidth: lines.stroke,
+    outlineStyle: "solid",
+    outlineWidth: 0,
+  },
+  lines: {
+    height: undefined,
+    minHeight: sizes.touchTarget * 2,
+    paddingVertical: spacing.small,
+    textAlignVertical: "top",
+  },
+  writing: { borderBottomColor: colours.black, borderBottomWidth: lines.writing },
+  refused: { borderBottomColor: colours.red, borderBottomWidth: lines.writing },
+  problem: { ...text.detail, ...textState.alert },
+});

@@ -1,9 +1,10 @@
 import { limitItemTitle } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Button, RoundButton } from "../design/buttons";
-import { field, text } from "../design/styles";
+import { Field } from "../design/field";
+import { text } from "../design/styles";
 import { colours, lines, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 
@@ -24,7 +25,9 @@ export function CapturePanel({ onClose }: { onClose: () => void }) {
 
   return (
     <View style={styles.panel}>
-      <TextInput
+      <Field
+        label="Capture"
+        labelHidden
         style={styles.input}
         value={title}
         onChangeText={(text) => {
@@ -36,7 +39,6 @@ export function CapturePanel({ onClose }: { onClose: () => void }) {
         blurOnSubmit={false}
         autoFocus
         placeholder="Capture a task"
-        accessibilityLabel="Capture"
       />
       <Button title="Add to Inbox" look="ink" disabled={blocked} onPress={add} />
       <RoundButton label="Close" picture="close" onPress={onClose} />
@@ -62,6 +64,6 @@ const styles = StyleSheet.create({
     borderBottomColor: colours.rule,
     borderBottomWidth: lines.hairline,
   },
-  input: { ...field, flex: 1, minWidth: 160 },
+  input: { flex: 1, minWidth: 160 },
   line: text.detail,
 });

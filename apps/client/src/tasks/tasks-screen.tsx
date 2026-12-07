@@ -3,10 +3,11 @@ import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { Button } from "../design/buttons";
-import { field, text, useLayout } from "../design/styles";
+import { Field } from "../design/field";
+import { text, useLayout } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { openNote } from "../notebook/open-note";
 import { describePage } from "../page/open-page";
@@ -183,13 +184,14 @@ function AddTask({ spaceId, sync }: { spaceId: string; sync: HouseholdSync }) {
 
   return (
     <Bar>
-      <TextInput
-        style={[styles.input, styles.grow]}
+      <Field
+        label="New task"
+        labelHidden
+        style={styles.grow}
         value={title}
         onChangeText={(text) => setTitle(limitItemTitle(text))}
         onSubmitEditing={add}
         placeholder="New task"
-        accessibilityLabel="New task"
       />
       <Button title="Add task" look="ink" disabled={blocked} onPress={add} />
     </Bar>
@@ -202,5 +204,4 @@ const styles = StyleSheet.create({
   line: text.message,
   list: { padding: spacing.medium, maxWidth: sizes.column },
   grow: { flex: 1, minWidth: 120 },
-  input: field,
 });

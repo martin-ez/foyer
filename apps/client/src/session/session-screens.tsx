@@ -1,8 +1,9 @@
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { field, text, textState } from "../design/styles";
+import { Field } from "../design/field";
+import { text, textState } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 
 /** Shown while the app checks who is signed in. */
@@ -49,8 +50,9 @@ function SignInWithoutGoogle({ onSignIn }: { onSignIn: (email: string) => void }
   const [email, setEmail] = useState("you@example.com");
   return (
     <View style={styles.withoutGoogle}>
-      <TextInput
-        accessibilityLabel="Email"
+      <Field
+        label="Email"
+        labelHidden
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -111,7 +113,7 @@ const styles = StyleSheet.create({
   message: text.message,
   problem: { ...text.detail, ...textState.alert, textAlign: "center" },
   withoutGoogle: { flexDirection: "row", alignItems: "center", gap: spacing.small },
-  email: { ...field, minWidth: 220 },
+  email: { minWidth: 220 },
   signedInAs: { flexDirection: "row", alignItems: "center", gap: spacing.small },
   asking: { gap: spacing.small, maxWidth: sizes.panel },
   line: text.detail,

@@ -32,15 +32,6 @@ export const textState = {
   reversed: { color: colours.sticker },
 } as const satisfies Record<string, TextStyle>;
 
-/** A field people type in: a box with a ruled border, and what they type in the Pencil's black. */
-export const field: TextStyle = {
-  ...text.entry,
-  borderColor: colours.rule,
-  borderWidth: lines.hairline,
-  paddingHorizontal: spacing.small,
-  paddingVertical: spacing.extraSmall,
-};
-
 /** One of a set of choices, such as the views or the kinds of text, at least a touch target high. */
 export const choice: ViewStyle = {
   minHeight: sizes.touchTarget,
