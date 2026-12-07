@@ -9,20 +9,20 @@ import { usePageFitting } from "./page-fit";
 import { PageScale, SheetScale } from "./page-scale";
 import {
   type Camera,
+  type Desk,
   type Fit,
   openingCamera,
   type Point,
   panCamera,
   pointOnPage,
   resizeCamera,
-  type Size,
   zoomCamera,
 } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
-/** A page lying on the desk, drawn by Skia in a canvas the size of the view, fitted whole or by its
- *  width as its layout asks. Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling
- *  moves it. A click that doesn't move is a tap. */
+/** A page lying on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout
+ *  asks. Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling moves it. A click
+ *  that doesn't move is a tap. */
 export function PageSheet({
   size,
   ruling,
@@ -70,34 +70,34 @@ export function PageSheet({
   const pointing = useRef<((at: Point) => void) | undefined>(undefined);
   const tapping = useRef<((at: Point) => void) | undefined>(undefined);
   const [held, setHeld] = useState(false);
-  const { fit, onFitted } = usePageFitting();
-  const fitting = useRef(fit);
-  fitting.current = fit;
-  const [desk, setDesk] = useState<{ view: Size; camera: Camera; fit: Fit }>({
-    view: { width: 0, height: 0 },
+  const { fit, aside, onFitted } = usePageFitting();
+  const fitting = useRef({ fit, aside });
+  fitting.current = { fit, aside };
+  const [desk, setDesk] = useState<{ view: Desk; camera: Camera; fit: Fit }>({
+    view: { width: 0, height: 0, aside },
     camera: { x: 0, y: 0, scale: 0 },
     fit,
   });
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
+    const view = { width, height, aside: fitting.current.aside };
     setDesk((before) => ({
-      view: { width, height },
-      camera:
-        before.fit === fitting.current
-          ? resizeCamera(before.camera, before.view, { width, height }, page.current, before.fit)
-          : openingCamera({ width, height }, page.current, fitting.current),
-      fit: fitting.current,
+      view,
+      camera: fitsAs(before, fitting.current)
+        ? resizeCamera(before.camera, before.view, view, page.current, before.fit)
+        : openingCamera(view, page.current, fitting.current.fit),
+      fit: fitting.current.fit,
     }));
   };
   useEffect(() => {
-    setDesk((before) =>
-      before.fit === fit
-        ? before
-        : { ...before, camera: openingCamera(before.view, page.current, fit), fit },
-    );
-  }, [fit]);
-  const opening = openingCamera(desk.view, size, fit);
+    setDesk((before) => {
+      if (fitsAs(before, { fit, aside })) return before;
+      const view = { ...before.view, aside };
+      return { view, camera: openingCamera(view, page.current, fit), fit };
+    });
+  }, [fit, aside]);
+  const opening = openingCamera({ ...desk.view, aside }, size, fit);
   const fittedWidth = size.width * opening.scale;
   useEffect(() => {
     if (fittedWidth > 0) {
@@ -124,7 +124,7 @@ export function PageSheet({
     });
   }, [host]);
 
-  const camera = desk.camera.scale > 0 && desk.fit === fit ? desk.camera : opening;
+  const camera = desk.camera.scale > 0 && fitsAs(desk, { fit, aside }) ? desk.camera : opening;
   const shown = useRef(camera);
   shown.current = camera;
   const scale = useCallback(() => shown.current.scale || 1, []);
@@ -164,6 +164,10 @@ export function PageSheet({
       ) : null}
     </View>
   );
+}
+
+function fitsAs(desk: { view: Desk; fit: Fit }, fitting: { fit: Fit; aside?: number }): boolean {
+  return desk.fit === fitting.fit && desk.view.aside === fitting.aside;
 }
 
 type Gestures = {

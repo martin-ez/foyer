@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
+import { showUpcomingEvents } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
-import { openCard } from "./moving";
 import { aboutFreshPage, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { signIn, turningMembers } from "./sign-in";
@@ -185,7 +185,7 @@ test(
     await expect(taskRow(page, cake)).toBeVisible();
     await expect(taskRow(page, party)).toBeHidden();
 
-    await openCard(page, "Calendar");
+    await showUpcomingEvents(page);
     for (const title of [dentist, bins, party]) await expect(upcoming(page, title)).toBeVisible();
     await saveScreenshot(page, testInfo, "turned-into-events");
 
@@ -201,7 +201,7 @@ test(
     await google.close();
 
     const other = await anotherDevice(page);
-    await openCard(other, "Calendar");
+    await showUpcomingEvents(other);
     for (const title of [dentist, bins, party]) {
       await expectOnAnotherDevice(upcoming(other, title)).toBeVisible();
     }

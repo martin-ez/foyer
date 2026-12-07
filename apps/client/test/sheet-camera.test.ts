@@ -78,6 +78,39 @@ describe("opening a page by its width", () => {
   });
 });
 
+describe("opening a page by its height, with room beside it", () => {
+  const phone = { width: 400, height: 848, aside: 64 };
+
+  it("makes the page as tall as the desk inside its margin, with the room at its left", () => {
+    expect(openingCamera(phone, page, "height")).toEqual({ x: 64, y: deskMargin, scale: 1 });
+  });
+
+  it("opens the page at least as wide as the desk, with its top showing, on a low desk", () => {
+    const low = { width: 1000, height: 400, aside: 64 };
+    const camera = openingCamera(low, page, "height");
+
+    expect(page.width * camera.scale).toBeCloseTo(1000 - 64 - deskMargin);
+    expect(camera).toMatchObject({ x: 64, y: deskMargin });
+  });
+
+  it("keeps the room at the page's left as it moves, and lets its right edge in", () => {
+    const camera = openingCamera(phone, page, "height");
+
+    expect(panCamera(camera, phone, page, { x: 200, y: 0 }).x).toBe(64);
+    expect(panCamera(camera, phone, page, { x: -1000, y: 0 }).x).toBe(400 - deskMargin - 600);
+  });
+
+  it("fits a whole page in the room beside it", () => {
+    const camera = fittedCamera({ width: 1000, height: 848, aside: 200 }, page);
+
+    expect(camera).toEqual({
+      x: 200 + (1000 - 200 - deskMargin - 600) / 2,
+      y: deskMargin,
+      scale: 1,
+    });
+  });
+});
+
 describe("the part of the page shown", () => {
   it("is the view's size divided by the zoom, around the point in its middle", () => {
     expect(partShown({ width: 800, height: 600 }, 4, { x: 300, y: 420 })).toEqual({

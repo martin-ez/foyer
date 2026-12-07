@@ -26,11 +26,12 @@ test("lays a day's page beside the Calendar's list under its bar, but not a week
   await openApp(page);
   await openCard(page, "Calendar");
   const title = page.getByRole("heading");
-  const list = page.getByText("Upcoming events", { exact: true });
+  const list = page.getByRole("list", { name: /^Tasks for / });
+  const upcoming = page.getByText("Upcoming events", { exact: true });
   await expect(title).toHaveText(await dayTitleInBrowser(page, 0));
 
   if (testInfo.project.name === "phone") {
-    await expect(list).toBeVisible();
+    await expect(list).toBeHidden();
     await expect(bar(page, "The day's page")).toHaveCount(0);
     return;
   }
@@ -44,7 +45,7 @@ test("lays a day's page beside the Calendar's list under its bar, but not a week
 
   await page.getByRole("radio", { name: "Week" }).click();
   await expect(dayBar).toHaveCount(0);
-  await expect(list).toBeVisible();
+  await expect(upcoming).toBeVisible();
   await page.getByRole("radio", { name: "Day" }).click();
   await expect(dayBar).toBeVisible();
 
