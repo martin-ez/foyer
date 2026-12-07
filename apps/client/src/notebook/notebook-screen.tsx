@@ -37,7 +37,6 @@ export function NotebookOnPhone({ notebook, onBack }: { notebook: Notebook; onBa
       <TitleRow
         title={notebook.name}
         subtitle="Notebook"
-        handle={false}
         before={
           <PictureButton label={`Back to ${notebook.name}`} picture="previous" onPress={onBack} />
         }

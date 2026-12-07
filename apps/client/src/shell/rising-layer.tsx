@@ -42,6 +42,7 @@ export function RisingLayer({
     });
     return () => move.stop();
   }, [stage, progress]);
+  const rising = stage === "rising" || stage === "up";
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
 
   return (
@@ -49,7 +50,7 @@ export function RisingLayer({
       <KeptWhileHidden shown={stage !== "up"}>
         <View
           style={styles.fill}
-          aria-hidden={stage !== "down"}
+          aria-hidden={rising}
           pointerEvents={stage === "down" ? undefined : "none"}
         >
           {under}
@@ -57,7 +58,11 @@ export function RisingLayer({
       </KeptWhileHidden>
       <View style={[styles.over, stage === "down" ? styles.away : null]}>
         <KeptWhileHidden shown={stage !== "down"}>
-          <Animated.View style={[styles.fill, styles.paper, { transform: [{ translateY }] }]}>
+          <Animated.View
+            style={[styles.fill, styles.paper, { transform: [{ translateY }] }]}
+            aria-hidden={!rising}
+            pointerEvents={stage === "up" ? undefined : "none"}
+          >
             {children}
           </Animated.View>
         </KeptWhileHidden>

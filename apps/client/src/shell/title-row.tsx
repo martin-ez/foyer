@@ -8,26 +8,23 @@ import { type CardsHandle, useCardsHandle } from "./cards-handle";
 const pullAfterPoints = 8;
 
 /** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
- *  line under it, and the view's controls, which wrap when they don't fit. Inside the frame, the
- *  title is a `handle`, shrunk into its card by a tap or a pull, but for a layer's over a view. */
+ *  line under it, and the view's controls, which wrap when they don't fit. Inside the frame,
+ *  tapping the title or pulling it down shrinks the view into its card. */
 export function TitleRow({
   title,
   subtitle,
   before,
   beside,
-  handle = true,
   children,
 }: {
   title: string;
   subtitle?: string;
   before?: ReactNode;
   beside?: ReactNode;
-  handle?: boolean;
   children?: ReactNode;
 }) {
   const layout = useLayout();
-  const frame = useCardsHandle();
-  const cards = handle ? frame : null;
+  const cards = useCardsHandle();
   const words = <Text style={[titleStyle(layout), styles.words]}>{title}</Text>;
   return (
     <View style={[styles.row, { paddingHorizontal: layout.margin }]}>
