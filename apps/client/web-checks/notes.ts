@@ -24,7 +24,9 @@ export async function openNotebookOf(page: Page, space: string) {
   await openCard(page, space);
   const wholeWidth = page.getByRole("button", { name: "Give the notebook the whole width" });
   const line = page.getByRole("button", { name: `Open the ${space} notebook`, exact: true });
-  const title = page.getByRole("heading", { name: `${space} notebook`, exact: true });
+  const title = page
+    .getByRole("heading")
+    .filter({ hasText: new RegExp(`^${escaped(`${space} notebook`)}$`) });
   await expect(wholeWidth.or(line).or(title).first()).toBeVisible();
   if (await wholeWidth.isVisible()) await wholeWidth.click();
   else if (await line.isVisible()) await line.click();
