@@ -11,9 +11,8 @@ import { colours, depth, lines, notebookPrint } from "../design/tokens";
 export type Bound = { turned: number };
 
 /** The Skia elements of a page, in points from its top-left corner, the same on every device: its
- *  paper, or its sheets with their shadows, the shade along its right edge when it's `bound` there
- *  in a notebook, what's printed on it, and above that `children`, Skia elements such as its
- *  text. */
+ *  paper, or its sheets with their shadows, what's printed on it, and above that `children`, Skia
+ *  elements such as its text. */
 export function PageDrawing({
   size,
   ruling,
@@ -22,6 +21,7 @@ export function PageDrawing({
 }: {
   size: PageSize;
   ruling?: Ruling;
+  /** How the page lies open in its notebook, which shades its right edge, where it's bound. */
   bound?: Bound;
   children?: ReactNode;
 }) {

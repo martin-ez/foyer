@@ -182,14 +182,14 @@ export const sizes = {
    *  the space between the list and the page. */
   besideList: { list: { iPad: 500, desktop: 580 }, gap: { iPad: 40, desktop: 56 } },
   /** The edge of the next page that peeks in at the right of a page with the whole width, on the
-   *  iPad and on a desktop, the shade along it, and the round button in it that turns to it; and
-   *  the edge of a notebook's back cover, in its place after the last page, and the shade along
-   *  the cover where it's bound. */
+   *  iPad and on a desktop, the shade along it, and the round button in it that turns to it. */
   nextPage: {
     edge: { iPad: 80, desktop: 96 },
     shade: 48,
     button: 40,
+    /** The edge of a notebook's back cover, which lies in the next page's place after its last. */
     cover: { iPad: 50, desktop: 60 },
+    /** The shade along the back cover where it's bound. */
     coverShade: 14,
   },
   /** What a view prints around a calendar page: the hours beside a day, in a column `width` wide,

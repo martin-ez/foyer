@@ -1,7 +1,7 @@
 import { a4Portrait, weekPageSize } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import { layoutFor, sizes, spacing } from "../src/design/tokens";
-import { besideList, nextPageEdge, pageBarHeight } from "../src/page/beside-list";
+import { backCoverEdge, besideList, nextPageEdge, pageBarHeight } from "../src/page/beside-list";
 import { deskMargin } from "../src/page/sheet-camera";
 
 const iPad = layoutFor(1194, "iPad");
@@ -57,5 +57,12 @@ describe("the next page's edge", () => {
   it("is the iPad's on the iPad and the desktop's on the web", () => {
     expect(nextPageEdge(iPad)).toBe(sizes.nextPage.edge.iPad);
     expect(nextPageEdge(desktop)).toBe(sizes.nextPage.edge.desktop);
+  });
+});
+
+describe("a notebook's back cover's edge", () => {
+  it("is the iPad's on the iPad and the desktop's on the web", () => {
+    expect(backCoverEdge(iPad)).toBe(sizes.nextPage.cover.iPad);
+    expect(backCoverEdge(desktop)).toBe(sizes.nextPage.cover.desktop);
   });
 });

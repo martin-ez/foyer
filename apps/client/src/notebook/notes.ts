@@ -85,10 +85,9 @@ export function guidesBefore(
   return "blank";
 }
 
-/** What a notebook's page prints at its head: on a note's first page, its `note`'s title and the
- *  day it was made; on a `fresh` page, no title yet, and today, with its weekday, such as
- *  "Wednesday 2 December 2026"; and nothing on the pages added to a note. Days are the device's
- *  own, in its language unless `locale` says otherwise. */
+/** What a notebook's page prints at its head, in the device's days and language unless `locale`
+ *  says otherwise: a note's first page, its `note`'s title and the day it was made; a `fresh` page,
+ *  today with its weekday, such as "Wednesday 2 December 2026"; an added page, nothing. */
 export function headOf(
   page: NotePage,
   note: Item | undefined,

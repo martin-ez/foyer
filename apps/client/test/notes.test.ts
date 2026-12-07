@@ -206,6 +206,11 @@ describe("headOf", () => {
     });
   });
 
+  it("heads a note with no time it was made with its title alone", () => {
+    const undated = { ...seeds, createdAt: undefined };
+    expect(headOf(first, undated, false, "en-GB")).toEqual({ title: seeds.title });
+  });
+
   it("heads none of the pages added to a note", () => {
     const added = { noteId: seeds.id, pageId: "019a8f4e-5c00-7000-8000-0000000000f2", number: 2 };
     expect(headOf(added, seeds, false, "en-GB")).toBeNull();

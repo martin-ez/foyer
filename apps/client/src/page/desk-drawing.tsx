@@ -6,9 +6,8 @@ import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import type { Camera } from "./sheet-camera";
 
 /** The Skia elements of a page lying on the desk, where `camera` puts it, with its shadow, or its
- *  sheets' own, the edges of the pages turned before it when it's `bound` in a notebook, what's
- *  printed on it and `children`, Skia elements in its own points, all in one group, so everything
- *  on the page moves and zooms together. */
+ *  sheets' own, what's printed on it and `children`, Skia elements in its own points, all in one
+ *  group, so everything on the page moves and zooms together. */
 export function DeskDrawing({
   page,
   ruling,
@@ -18,6 +17,7 @@ export function DeskDrawing({
 }: {
   page: PageSize;
   ruling?: Ruling;
+  /** How the page lies open in its notebook, with the edges of the pages turned before it. */
   bound?: Bound;
   camera: Camera;
   children?: ReactNode;

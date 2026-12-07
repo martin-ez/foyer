@@ -10,6 +10,7 @@ import {
   memberColours,
   notebookPrint,
   shaded,
+  sheetEdges,
   textLooks,
   textStyle,
   turnedPages,
@@ -143,6 +144,20 @@ describe("cardShadow", () => {
 
   it("draws only its shadow under a card with no sheets", () => {
     expect(cardShadow(0)).toBe(boxShadow(cards.shadow));
+  });
+});
+
+describe("sheetEdges", () => {
+  it("draws the edge of each sheet a step further than the one above it, nearest first", () => {
+    expect(sheetEdges(2, { x: 0, y: 2 })).toEqual([
+      { x: 0, y: 2, blur: 0, colour: colours.rule },
+      { x: 0, y: 4, blur: 0, colour: colours.shade },
+    ]);
+  });
+
+  it("draws no edges for no sheets", () => {
+    expect(sheetEdges(0, { x: 1, y: 1 })).toEqual([]);
+    expect(sheetEdges(-2, { x: 1, y: 1 })).toEqual([]);
   });
 });
 
