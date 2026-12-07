@@ -1,6 +1,6 @@
 import { reset } from "cloudflare:test";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import { a4Portrait, dayPageId, itemPageId, newId, spacePageId } from "@foyer/shared";
+import { a4Portrait, dayPageId, itemPageId, newId } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -155,26 +155,6 @@ describe("making notes", () => {
     const committed = await device.push(itemSetDate(note, "2026-11-30"));
 
     expect(resultOf(committed.results[0])).toEqual({ refused: "A note has no date." });
-    expect(await device.updates()).toEqual([]);
-  });
-
-  it("refuses a note's sticker on its space's page", async () => {
-    const device = await connect(alex);
-    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const note = await newItem(device, inbox);
-    const pageId = spacePageId(inbox, 1);
-    await device.push(
-      pageCreate({ pageId, kind: PageKind.SPACE, spaceId: inbox, number: 1, ...a4Portrait }),
-    );
-    await device.updates();
-
-    const committed = await device.push(
-      stickerPlace({ pageId, itemId: note, kind: StickerKind.NOTE }),
-    );
-
-    expect(resultOf(committed.results[0])).toEqual({
-      refused: "A note never goes on a space's page.",
-    });
     expect(await device.updates()).toEqual([]);
   });
 
@@ -412,7 +392,6 @@ describe("deleting a page added to a note", () => {
 
   it.each([
     ["a day page", async () => dayPageId("2026-11-30")],
-    ["a space page", async (_: Device, inbox: string) => spacePageId(inbox, 1)],
     [
       "a task's body page",
       async (device: Device, inbox: string) =>
@@ -423,12 +402,7 @@ describe("deleting a page added to a note", () => {
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const pageId = await pageOf(device, inbox);
     const [kind = "", id = ""] = pageId.split(":");
-    const page =
-      kind === "day"
-        ? { pageId, kind: PageKind.DAY, ...a4Portrait }
-        : kind === "space"
-          ? { pageId, kind: PageKind.SPACE, spaceId: inbox, number: 1, ...a4Portrait }
-          : firstPage(id);
+    const page = kind === "day" ? { pageId, kind: PageKind.DAY, ...a4Portrait } : firstPage(id);
     await device.push(pageCreate(page));
     await device.updates();
 

@@ -1,12 +1,12 @@
 # How is typed text stored and laid out?
-Decided in #10 and #30
+Decided in #10, #30 and #334
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page.
 
 **Answer:** Typed text is made of Notion-style blocks (paragraphs, headings, lists), stored as Markdown. Blocks belong to text groups, which are positioned on the page with their own margins; within a group, blocks flow from the top down. A page can hold several groups, and groups can be moved, split and joined. Text starts top-left with normal margins, like a document. There are no columns, databases or other complex layouts.
 
 - **Where text goes, and who sees it:**
-  - Every page can hold text: notes' pages, task and event body pages, space pages and calendar pages.
+  - Every page can hold text: notes' pages, task and event body pages and calendar pages.
   - Text belongs to its page, as ink does. Everyone who sees a page sees its text and can change it; on calendar pages, that's the whole household.
   - Devices hold all the text they can see, as they hold items, not page by page as for ink.
   - Deleting an item deletes the text on its pages with it, and moving an item to another space takes that text with it.

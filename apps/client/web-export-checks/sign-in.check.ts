@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { upToDateAmongTheCards } from "../web-checks/moving";
 import { saveScreenshot } from "../web-checks/screenshot";
 import { signIn } from "../web-checks/sign-in";
-import { pageTitle } from "../web-checks/tasks";
+import { viewTitle } from "../web-checks/tasks";
 import { current, deploy } from "./versions";
 
 test("the exported app opens, signs in on Today and gets up to date", async ({
@@ -15,7 +15,7 @@ test("the exported app opens, signs in on Today and gets up to date", async ({
 
   await signIn(page);
   await expect(page).toHaveURL(/\/today$/);
-  await expect(pageTitle(page)).toHaveText("Today");
+  await expect(viewTitle(page)).toHaveText("Today");
   await upToDateAmongTheCards(page);
   await saveScreenshot(page, testInfo, "first-page");
 });

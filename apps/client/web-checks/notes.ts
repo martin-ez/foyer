@@ -3,10 +3,10 @@ import { memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import { notebookMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { createSpaceOfItsOwn, openSpace, pageTitle } from "./tasks";
+import { createSpaceOfItsOwn, openSpace, viewTitle } from "./tasks";
 
 /** Signs in as the Notebook's checks' member for this viewport, creates a space of the check's
- *  own and opens its page, and returns its name. */
+ *  own and opens its list, and returns its name. */
 export async function openSpaceOfItsOwnAsNotebookMember(
   page: Page,
   testInfo: TestInfo,
@@ -23,7 +23,7 @@ export async function openNotebookOf(page: Page, space: string) {
   await openCard(page, space);
   const show = page.getByRole("button", { name: "Notebook", exact: true });
   if (await show.isVisible()) await show.click();
-  await expect(pageTitle(page)).toHaveText(`${space} notebook`);
+  await expect(viewTitle(page)).toHaveText(`${space} notebook`);
 }
 
 /** Opens every space's notes together, from the notebook of the space `space`. */
@@ -31,7 +31,7 @@ export async function openAllNotes(page: Page, space: string) {
   await openNotebookOf(page, space);
   await page.getByRole("button", { name: "Notebooks" }).click();
   await page.getByRole("checkbox", { name: "All notes" }).click();
-  await expect(pageTitle(page)).toHaveText("Notebook");
+  await expect(viewTitle(page)).toHaveText("Notebook");
 }
 
 /** The page of the note `title` at `number`, from 1. */

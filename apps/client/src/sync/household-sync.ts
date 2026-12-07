@@ -2,6 +2,7 @@ import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/p
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   afterPlan,
+  byPosition,
   calendarPageOf,
   type DayClock,
   type DayShowing,
@@ -27,13 +28,14 @@ import {
   type PlacedSticker,
   pageSizeFor,
   planCalendarStickers,
+  positionAtEnd,
+  positionsInOrder,
   type RepeatFrom,
   type RepeatRule,
   type SpaceColour,
   type StrokeSamples,
   signedOutCloseCode,
   spaceNameProblem,
-  spacePageId,
   takesCalendarStickers,
   timeOfDay,
   weekPageSize,
@@ -79,7 +81,7 @@ import {
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { localToday, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
 import type { Point } from "../page/sheet-camera";
-import { spotInSpace, spotOnPage } from "../page/sticker-layout";
+import { spotOnPage } from "../page/sticker-layout";
 import { currentOccurrence, firstDateOf, repeatFromKind, tickOf } from "../tasks/repeats";
 import { itemsUnder } from "../tasks/task-lists";
 import { blocksIn } from "../text/text-groups";
@@ -461,14 +463,10 @@ export class HouseholdSync {
     return nameClashProblem(trimmed, others);
   }
 
-  /** Adds a task to a space, with its sticker in the next free spot on the space's newest page, and
-   *  given a date, and a time in minutes after midnight, on that day's page at that time. Spaces at
-   *  the title's ends are dropped. Returns the number of the space's page its sticker went on. */
-  addTask(
-    spaceId: string,
-    title: string,
-    dated?: { date: string; time?: number | null },
-  ): { itemId: string; pageNumber: number } {
+  /** Adds a task at the end of a space's list, and given a date, and a time in minutes after
+   *  midnight, on that day's page at that time. Spaces at the title's ends are dropped. Returns the
+   *  task's id. */
+  addTask(spaceId: string, title: string, dated?: { date: string; time?: number | null }): string {
     const itemId = newId();
     const trimmed = title.trim();
     const date = dated?.date ?? "";
@@ -476,7 +474,6 @@ export class HouseholdSync {
       case: "itemCreate",
       value: { itemId, kind: ItemKind.TASK, spaceId, title: trimmed, date },
     };
-    const { changes, pageNumber } = this.#stickOn(spaceId, itemId, StickerKind.TASK);
     const time = dated?.time ?? null;
     const timed: ChangeInit[] =
       dated && time !== null
@@ -485,8 +482,8 @@ export class HouseholdSync {
     const calendar = dated
       ? this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time })
       : [];
-    this.#make(`adding “${trimmed}”`, create, ...timed, ...changes, ...calendar);
-    return { itemId, pageNumber };
+    this.#make(`adding “${trimmed}”`, create, ...timed, ...calendar);
+    return itemId;
   }
 
   /** Why the household would refuse this title for a task, or null if it wouldn't: one that's
@@ -502,9 +499,8 @@ export class HouseholdSync {
     this.#make(`renaming a ${kind} to “${value.title}”`, { case: "itemSetTitle", value });
   }
 
-  /** Adds a note to a space, with no sticker, since notes never go on a space's page, and returns
-   *  its id. Spaces at the title's ends are dropped. Its first page is made when something is first
-   *  put on it. */
+  /** Adds a note at the end of a space's list and returns its id. Spaces at the title's ends are
+   *  dropped. Its first page is made when something is first put on it. */
   addNote(spaceId: string, title: string): string {
     const itemId = newId();
     const value = { itemId, kind: ItemKind.NOTE, spaceId, title: title.trim() };
@@ -551,19 +547,10 @@ export class HouseholdSync {
     this.#make(`taking “${title}” off a page`, { case: "stickerRemove", value: { stickerId } });
   }
 
-  /** Moves a note, with everything under it, to another space, taking it out of its parent first,
-   *  which takes its sticker off the parent's first page. A note gets no sticker in the new space. */
+  /** Moves a note, with everything under it, to the end of another space's list, taking it out of
+   *  its parent first, which takes its sticker off the parent's first page. */
   moveNote(itemId: string, spaceId: string): void {
-    const item = this.#state.items.get(itemId);
-    if (!item || item.spaceId === spaceId) return;
-    const takeOut: ChangeInit[] = item.parentId
-      ? [{ case: "itemSetParent", value: { itemId, parentId: "" } }]
-      : [];
-    const removals = this.#placedStickers(item).map(
-      ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
-    );
-    const move: ChangeInit = { case: "itemMove", value: { itemId, spaceId } };
-    this.#make(`moving “${item.title}”`, ...takeOut, move, ...removals);
+    this.#moveToSpace(itemId, spaceId);
   }
 
   /** Changes a task's description. */
@@ -632,27 +619,37 @@ export class HouseholdSync {
     this.#make(`making “${title}” repeat`, ...changes);
   }
 
-  /** Moves a task, with everything under it, to another space, taking it out of its parent first,
-   *  with its sticker going to the new space's newest page. Returns the number of that page, or
-   *  null if nothing moved. */
-  moveTask(itemId: string, spaceId: string): { pageNumber: number } | null {
-    const item = this.#state.items.get(itemId);
-    if (!item || item.spaceId === spaceId) return null;
-    const takeOut: ChangeInit[] = item.parentId
-      ? [{ case: "itemSetParent", value: { itemId, parentId: "" } }]
-      : [];
-    const removals = this.#placedStickers(item).map(
-      ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
-    );
-    const { changes, pageNumber } = this.#stickOn(spaceId, itemId, StickerKind.TASK);
-    const move: ChangeInit = { case: "itemMove", value: { itemId, spaceId } };
-    this.#make(`moving “${item.title}”`, ...takeOut, move, ...removals, ...changes);
-    return { pageNumber };
+  /** Moves a task, with everything under it, to the end of another space's list, taking it out of
+   *  its parent first, which takes its sticker off the parent's first page. */
+  moveTask(itemId: string, spaceId: string): void {
+    this.#moveToSpace(itemId, spaceId);
   }
 
-  /** Puts an item under a task or a note, with its sticker going to that item's first page, or back
-   *  at the top of its space when `parentId` is null, with its sticker on the space's newest page
-   *  unless it's a note. Under an item in another space, it moves there with what's under it. */
+  /** Moves an item within its list, to just after `after`, one of the items beside it, or to the
+   *  start when null, giving new positions to as few of them as it can. */
+  moveInList(itemId: string, after: string | null): void {
+    const item = this.#state.items.get(itemId);
+    if (!item) return;
+    const siblings = [...this.#state.items.values()]
+      .filter(({ spaceId, parentId }) => spaceId === item.spaceId && parentId === item.parentId)
+      .sort(byPosition);
+    const others = siblings.filter(({ id }) => id !== itemId);
+    const index = after === null ? 0 : others.findIndex(({ id }) => id === after) + 1;
+    if (index < 0 || (after !== null && index === 0)) return;
+    const ordered = [...others.slice(0, index), item, ...others.slice(index)];
+    if (ordered.every((each, at) => each === siblings[at])) return;
+    const changes = [...positionsInOrder(ordered, itemId)].map(
+      ([id, position]): ChangeInit => ({
+        case: "itemSetPosition",
+        value: { itemId: id, position },
+      }),
+    );
+    this.#make(`moving “${item.title}” in its list`, ...changes);
+  }
+
+  /** Puts an item at the end of the items under a task or a note, with its sticker going to that
+   *  item's first page, or back at the end of its space's list when `parentId` is null. Under an
+   *  item in another space, it moves there with what's under it. */
   putUnder(itemId: string, parentId: string | null): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.parentId === (parentId ?? "")) return;
@@ -665,21 +662,20 @@ export class HouseholdSync {
   }
 
   /** Turns a task into a note, which clears its date, time and repeat rule, and takes its stickers
-   *  off its space's pages and the calendar's, where notes don't go. The items under it stay. */
+   *  off the calendar's pages, where notes don't go. The items under it stay. */
   turnIntoNote(itemId: string): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.kind !== ItemKind.TASK) return;
     const value = { itemId, kind: ItemKind.NOTE };
     const removals = [...this.#state.stickers.values()]
-      .filter((sticker) => sticker.itemId === itemId)
-      .filter(({ pageId, occurrence }) => occurrence !== "" || pageId.startsWith(spacePages(item)))
+      .filter((sticker) => sticker.itemId === itemId && sticker.occurrence !== "")
       .map(({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }));
     this.#make(`turning “${item.title}” into a note`, { case: "itemSetKind", value }, ...removals);
   }
 
   /** Turns a task into an event at `time` in `spaceId`, which has a Google calendar, moving it
-   *  there and the items under it up first, as `under` says. Its sticker comes off its space's
-   *  page, and its calendar stickers go to the day it starts on this device. */
+   *  there and the items under it up first, as `under` says, and its calendar stickers to the day
+   *  it starts on this device. */
   turnIntoEvent(
     itemId: string,
     event: { time: EventTime; spaceId: string; under: Exclude<ItemsUnderDeleted, "delete"> },
@@ -697,12 +693,7 @@ export class HouseholdSync {
       moving && item.parentId ? [{ case: "itemSetParent", value: { itemId, parentId: "" } }] : [];
     const move: ChangeInit[] = moving ? [{ case: "itemMove", value: { itemId, spaceId } }] : [];
     const value = { itemId, kind: ItemKind.EVENT, ...timeChange(time) };
-    const peeled = moving
-      ? this.#placedStickers(item)
-      : [...this.#state.stickers.values()].filter(
-          (sticker) => sticker.itemId === itemId && sticker.pageId.startsWith(spacePages(item)),
-        );
-    const removals = peeled.map(
+    const removals = (moving ? this.#placedStickers(item) : []).map(
       ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
     );
     const calendar = this.#calendarPlanner().plan(
@@ -858,22 +849,11 @@ export class HouseholdSync {
     );
   }
 
-  /** Moves an event to another space that has a Google calendar, and so to that calendar, taking
-   *  it out of its parent first. A sticker it had on its space's pages or its parent's body page
-   *  goes to the new space's newest page; its stickers on the calendar's pages stay. */
+  /** Moves an event to the end of the list of another space that has a Google calendar, and so to
+   *  that calendar, taking it out of its parent first, which takes its sticker off the parent's
+   *  body page. Its stickers on the calendar's pages stay. */
   moveEvent(itemId: string, spaceId: string): void {
-    const item = this.#state.items.get(itemId);
-    if (!item || item.spaceId === spaceId) return;
-    const takeOut: ChangeInit[] = item.parentId
-      ? [{ case: "itemSetParent", value: { itemId, parentId: "" } }]
-      : [];
-    const removals = this.#placedStickers(item).map(
-      ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
-    );
-    const placing =
-      removals.length > 0 ? this.#stickOn(spaceId, itemId, StickerKind.EVENT).changes : [];
-    const move: ChangeInit = { case: "itemMove", value: { itemId, spaceId } };
-    this.#make(`moving “${item.title}”`, ...takeOut, move, ...removals, ...placing);
+    this.#moveToSpace(itemId, spaceId);
   }
 
   /** Deletes an event, in Google Calendar too. */
@@ -1080,12 +1060,7 @@ export class HouseholdSync {
 
   #updateKeptPages(): void {
     if (!this.#store) return;
-    const kept = keptPages({
-      today: this.#today(),
-      spaces: [...this.#spaces.values()].map(({ space }) => space),
-      pages: new Map([...this.#pages].map(([id, { page }]) => [id, page])),
-      opened: this.#opened,
-    });
+    const kept = keptPages({ today: this.#today(), opened: this.#opened });
     const dropped = new Set(
       [...this.#inkCursors.keys(), ...this.#opened.keys()].filter((pageId) => !kept.has(pageId)),
     );
@@ -1127,14 +1102,9 @@ export class HouseholdSync {
         { case: "pageCreate", value: { pageId, kind: calendarPageKinds[calendar.kind], ...size } },
       ];
     }
-    const [kind = "", id = "", number = ""] = pageId.split(":");
+    const [kind = "", id = ""] = pageId.split(":");
     if (kind === "item" && pageId === itemPageId(id)) {
       const value = { pageId, kind: PageKind.ITEM, itemId: id, ...pageSizeFor("item") };
-      return [{ case: "pageCreate", value }];
-    }
-    if (kind === "space" && pageId === spacePageId(id, Number(number))) {
-      const size = pageSizeFor("space");
-      const value = { pageId, kind: PageKind.SPACE, spaceId: id, number: Number(number), ...size };
       return [{ case: "pageCreate", value }];
     }
     return [];
@@ -1234,11 +1204,24 @@ export class HouseholdSync {
     return days;
   }
 
+  #moveToSpace(itemId: string, spaceId: string): void {
+    const item = this.#state.items.get(itemId);
+    if (!item || item.spaceId === spaceId) return;
+    const takeOut: ChangeInit[] = item.parentId
+      ? [{ case: "itemSetParent", value: { itemId, parentId: "" } }]
+      : [];
+    const removals = this.#placedStickers(item).map(
+      ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
+    );
+    const move: ChangeInit = { case: "itemMove", value: { itemId, spaceId } };
+    this.#make(`moving “${item.title}”`, ...takeOut, move, ...removals);
+  }
+
   #placedStickers(item: Item): Sticker[] {
-    const parentPage = item.parentId ? itemPageId(item.parentId) : null;
+    if (!item.parentId) return [];
+    const parentPage = itemPageId(item.parentId);
     return [...this.#state.stickers.values()].filter(
-      ({ itemId, pageId }) =>
-        itemId === item.id && (pageId.startsWith(spacePages(item)) || pageId === parentPage),
+      ({ itemId, pageId }) => itemId === item.id && pageId === parentPage,
     );
   }
 
@@ -1253,26 +1236,15 @@ export class HouseholdSync {
     const removals = peeled.map(
       ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
     );
-    const kind = stickerKindOf(item);
     const placing =
-      parentId !== null
-        ? this.#stickOnBody(parentId, itemId, kind, layout)
-        : kind === StickerKind.NOTE
-          ? []
-          : this.#stickOn(item.spaceId, itemId, kind, layout).changes;
+      parentId !== null ? this.#stickOnBody(parentId, itemId, stickerKindOf(item), layout) : [];
     return [set, ...removals, ...placing];
   }
 
   #childrenOf(item: Item): Item[] {
-    const bodyPage = itemPageId(item.id);
-    const heightOf = new Map<string, number>();
-    for (const { itemId, pageId, y } of this.#state.stickers.values()) {
-      if (pageId === bodyPage) heightOf.set(itemId, Math.min(y, heightOf.get(itemId) ?? y));
-    }
-    const height = ({ id }: Item) => heightOf.get(id) ?? Number.POSITIVE_INFINITY;
     return [...this.#state.items.values()]
       .filter(({ parentId }) => parentId === item.id)
-      .sort((a, b) => height(a) - height(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      .sort(byPosition);
   }
 
   #layout(): Layout {
@@ -1295,29 +1267,6 @@ export class HouseholdSync {
     changes.push({ case: "stickerPlace", value: sticker });
     layout?.stickers.push(create(StickerSchema, { id: sticker.stickerId, ...sticker }));
     return changes;
-  }
-
-  #stickOn(
-    spaceId: string,
-    itemId: string,
-    kind: StickerKind,
-    layout?: Layout,
-  ): { changes: ChangeInit[]; pageNumber: number } {
-    const pages = layout?.pages ?? this.#state.pages;
-    const stickers = layout?.stickers ?? this.#state.stickers.values();
-    const newPageSize = pageSizeFor("space");
-    const spot = spotInSpace(spaceId, kind, pages, stickers, newPageSize);
-    const changes: ChangeInit[] = [];
-    if (spot.isNewPage) {
-      const { pageId, number } = spot;
-      const value = { pageId, kind: PageKind.SPACE, spaceId, number, ...newPageSize };
-      changes.push({ case: "pageCreate", value });
-      layout?.pages.set(pageId, create(PageSchema, { id: pageId, ...value }));
-    }
-    const sticker = { stickerId: newId(), pageId: spot.pageId, ...spot.at, itemId, kind };
-    changes.push({ case: "stickerPlace", value: sticker });
-    layout?.stickers.push(create(StickerSchema, { id: sticker.stickerId, ...sticker }));
-    return { changes, pageNumber: spot.number };
   }
 
   #make(describe: string, ...changes: ChangeInit[]): void {
@@ -1423,10 +1372,6 @@ export class HouseholdSync {
         }
         if (this.#cursor !== cursor) this.#store?.keepCursor("", this.#cursor);
         this.#caughtUpWithInk(rows);
-        if (rows.some(({ row }) => row.case === "space" || row.case === "page")) {
-          this.#updateKeptPages();
-          this.#pullNextInk();
-        }
         break;
       }
       case "committed": {
@@ -1622,6 +1567,13 @@ export class HouseholdSync {
     const textGroups = new Map([...this.#textGroups].map(([id, { group }]) => [id, group]));
     const textBlocks = new Map([...this.#textBlocks].map(([id, { block }]) => [id, block]));
     const strokes = new Map([...this.#strokes].map(([id, { stroke }]) => [id, stroke]));
+    const atEnd = (spaceId: string, parentId: string, except: string) =>
+      positionAtEnd(
+        [...items.values()]
+          .filter((item) => item.spaceId === spaceId && item.parentId === parentId)
+          .filter(({ id }) => id !== except)
+          .map(({ position }) => position),
+      );
     const deleteGroup = (groupId: string) => {
       textGroups.delete(groupId);
       for (const [id, block] of textBlocks) if (block.groupId === groupId) textBlocks.delete(id);
@@ -1664,9 +1616,9 @@ export class HouseholdSync {
           break;
         }
         case "pageCreate": {
-          const { pageId, kind, spaceId, number, itemId, width, height } = change.change.value;
+          const { pageId, kind, itemId, width, height } = change.change.value;
           if (!pages.has(pageId)) {
-            const page = { id: pageId, kind, spaceId, number, itemId, width, height };
+            const page = { id: pageId, kind, itemId, width, height };
             pages.set(pageId, create(PageSchema, page));
           }
           break;
@@ -1678,7 +1630,8 @@ export class HouseholdSync {
             const time = { startsOn, endsOn, startsAt, endsAt };
             const item = { id: itemId, kind, spaceId, title, description, date, ...time };
             const created = { createdBy: this.#memberId, createdAt: at };
-            items.set(itemId, create(ItemSchema, { ...item, ...created }));
+            const position = atEnd(spaceId, "", itemId);
+            items.set(itemId, create(ItemSchema, { ...item, ...created, position }));
           }
           break;
         }
@@ -1764,24 +1717,36 @@ export class HouseholdSync {
         }
         case "itemMove": {
           const { itemId, spaceId } = change.change.value;
-          for (const id of [itemId, ...itemsUnder(itemId, items.values())]) {
+          const moved = items.get(itemId);
+          if (!moved || moved.spaceId === spaceId) break;
+          for (const id of itemsUnder(itemId, items.values())) {
             const item = items.get(id);
             if (item) items.set(id, { ...item, spaceId });
           }
+          const position = atEnd(spaceId, moved.parentId, itemId);
+          items.set(itemId, { ...moved, spaceId, position });
+          break;
+        }
+        case "itemSetPosition": {
+          const { itemId, position } = change.change.value;
+          const item = items.get(itemId);
+          if (item) items.set(itemId, { ...item, position });
           break;
         }
         case "itemSetParent": {
           const { itemId, parentId } = change.change.value;
           const item = items.get(itemId);
           const parent = items.get(parentId);
-          if (!item || (parentId !== "" && !parent)) break;
-          items.set(itemId, { ...item, parentId });
-          if (parent && parent.spaceId !== item.spaceId) {
-            for (const id of [itemId, ...itemsUnder(itemId, items.values())]) {
+          if (!item || (parentId !== "" && !parent) || item.parentId === parentId) break;
+          const spaceId = parent?.spaceId ?? item.spaceId;
+          if (spaceId !== item.spaceId) {
+            for (const id of itemsUnder(itemId, items.values())) {
               const moved = items.get(id);
-              if (moved) items.set(id, { ...moved, spaceId: parent.spaceId });
+              if (moved) items.set(id, { ...moved, spaceId });
             }
           }
+          const position = atEnd(spaceId, parentId, itemId);
+          items.set(itemId, { ...item, spaceId, parentId, position });
           break;
         }
         case "itemDelete": {
@@ -1971,10 +1936,6 @@ function keyOf(row: Row["row"]): { kind: RowKindName; id: string } | null {
 }
 
 type Layout = { pages: Map<string, Page>; stickers: Sticker[] };
-
-function spacePages(item: Item): string {
-  return `space:${item.spaceId}:`;
-}
 
 function stickerKindOf(item: Item): StickerKind {
   if (item.kind === ItemKind.EVENT) return StickerKind.EVENT;

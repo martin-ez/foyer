@@ -30,7 +30,7 @@ export function Card({
 }) {
   const { member, state: household } = useHousehold();
   const { device } = useLayout();
-  const { members, spaces, items, stickers, completions } = household;
+  const { members, spaces, items, completions } = household;
   const spaceId = place.kind === "space" ? place.spaceId : "";
   const contents = useMemo(
     () =>
@@ -39,10 +39,9 @@ export function Card({
         members,
         spaces,
         items,
-        stickers,
         completions,
       }),
-    [place.kind, spaceId, member.id, members, spaces, items, stickers, completions],
+    [place.kind, spaceId, member.id, members, spaces, items, completions],
   );
   if (!contents) return null;
   const inTray = state === "tray" || state === "risen";

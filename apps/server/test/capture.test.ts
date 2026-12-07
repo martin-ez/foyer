@@ -2,23 +2,14 @@ import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import {
-  a4Portrait,
-  itemStickerSize,
-  itemTitleLimit,
-  pageMargin,
-  spacePageId,
-  stickerGap,
-} from "@foyer/shared";
+import { itemTitleLimit } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { theHousehold } from "../src/household";
 import { backendUrl, captureClient, requestBackend } from "./backend";
-import { Device, idOf, itemCreate, pageCreate, signIn, stickerPlace } from "./sync-device";
+import { Device, idOf, itemCreate, signIn } from "./sync-device";
 
 const alex = "member@example.com";
 const sam = "housemate@example.com";
@@ -75,20 +66,6 @@ function ofCase<Case extends NonNullable<Row["row"]["case"]>>(rows: Row[], kind:
   );
 }
 
-async function fillInboxPage(device: Device, inbox: string, number: number, lowestY: number) {
-  const task = itemCreate({ spaceId: inbox });
-  const pageId = spacePageId(inbox, number);
-  const page = { pageId, kind: PageKind.SPACE, spaceId: inbox, number, ...a4Portrait };
-  await device.push(
-    pageCreate(page),
-    task,
-    stickerPlace({ pageId, itemId: idOf(task), y: lowestY }),
-  );
-  await device.updates();
-}
-
-const lastThatFits = a4Portrait.height - pageMargin - itemStickerSize.height;
-
 const limited = {
   code: Code.ResourceExhausted,
   message: "This key has made 100 captures today. Replace it if you didn't make them.",
@@ -114,40 +91,28 @@ describe("capturing with a key", () => {
 
     for (const each of [device, other]) {
       const rows = await each.updates();
-      const [item] = ofCase(rows, "item");
-      const [page] = ofCase(rows, "page");
-      const [sticker] = ofCase(rows, "sticker");
-      expect(item).toMatchObject({
-        kind: ItemKind.TASK,
-        spaceId: inbox,
-        title: "Call the plumber",
-        createdBy: memberId,
-      });
-      expect(page).toMatchObject({ id: spacePageId(inbox, 1), kind: PageKind.SPACE, number: 1 });
-      expect(sticker).toMatchObject({
-        pageId: spacePageId(inbox, 1),
-        x: pageMargin,
-        y: pageMargin,
-        kind: StickerKind.TASK,
-        itemId: item?.id,
-        placedBy: memberId,
-      });
+      expect(ofCase(rows, "item")).toEqual([
+        expect.objectContaining({
+          kind: ItemKind.TASK,
+          spaceId: inbox,
+          title: "Call the plumber",
+          createdBy: memberId,
+        }),
+      ]);
+      expect(rows.map(({ row }) => row.case)).toEqual(["item"]);
     }
   });
 
-  it("makes the task and its sticker at the household's time", async () => {
+  it("makes the task at the household's time", async () => {
     const { device, key } = await memberWithKey(alex);
     const before = Date.now();
 
     await capture(key, "Call the plumber");
 
-    const rows = await device.updates();
-    const [item] = ofCase(rows, "item");
-    const [sticker] = ofCase(rows, "sticker");
-    for (const at of [item?.createdAt, sticker?.placedAt]) {
-      expect(at && timestampMs(at)).toBeGreaterThanOrEqual(before);
-      expect(at && timestampMs(at)).toBeLessThanOrEqual(Date.now());
-    }
+    const [item] = ofCase(await device.updates(), "item");
+    const at = item?.createdAt;
+    expect(at && timestampMs(at)).toBeGreaterThanOrEqual(before);
+    expect(at && timestampMs(at)).toBeLessThanOrEqual(Date.now());
   });
 
   it("sends the task to no other member", async () => {
@@ -160,34 +125,23 @@ describe("capturing with a key", () => {
     expect(await samDevice.updates()).toEqual([]);
   });
 
-  it("puts the sticker below the lowest one on the Inbox's newest page", async () => {
+  it("puts the task at the end of the Inbox's list, without a sticker", async () => {
     const { device, inbox, key } = await memberWithKey(alex);
-    await fillInboxPage(device, inbox, 1, lastThatFits);
-    await fillInboxPage(device, inbox, 2, 100);
-
-    await capture(key, "Call the plumber");
-
-    const [sticker] = ofCase(await device.updates(), "sticker");
-    expect(sticker).toMatchObject({
-      pageId: spacePageId(inbox, 2),
-      x: pageMargin,
-      y: 100 + itemStickerSize.height + stickerGap,
-    });
-  });
-
-  it("starts a new Inbox page when the newest is full", async () => {
-    const { device, inbox, key } = await memberWithKey(alex);
-    await fillInboxPage(device, inbox, 1, lastThatFits);
+    const first = itemCreate({ spaceId: inbox, title: "Buy milk" });
+    const second = itemCreate({ spaceId: inbox, title: "Water the plants" });
+    await device.push(first, second);
+    const made = ofCase(await device.updates(), "item");
 
     await capture(key, "Call the plumber");
 
     const rows = await device.updates();
-    expect(ofCase(rows, "page")).toEqual([
-      expect.objectContaining({ id: spacePageId(inbox, 2), number: 2, ...a4Portrait }),
-    ]);
-    expect(ofCase(rows, "sticker")).toEqual([
-      expect.objectContaining({ pageId: spacePageId(inbox, 2), x: pageMargin, y: pageMargin }),
-    ]);
+    const [captured] = ofCase(rows, "item");
+    const positions = [...made, captured].map((item) => item?.position ?? "");
+    expect(made.map(({ id }) => id)).toEqual([idOf(first), idOf(second)]);
+    expect(positions.every((position) => position !== "")).toBe(true);
+    expect([...positions].sort()).toEqual(positions);
+    expect(new Set(positions).size).toBe(3);
+    expect(ofCase(rows, "sticker")).toEqual([]);
   });
 
   it("makes two tasks when the same capture is sent twice", async () => {

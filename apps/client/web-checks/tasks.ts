@@ -26,7 +26,7 @@ export async function createSpace(page: Page, name: string, kind: "shared" | "pe
   await expect(allCardsHeading(page)).toBeHidden();
 }
 
-/** Creates a personal space of the check's own, so that no other check adds to its pages, and
+/** Creates a personal space of the check's own, so that no other check adds to its list, and
  *  returns its name once it's saved. Leaves the view it was on in front. */
 export async function createSpaceOfItsOwn(page: Page): Promise<string> {
   const name = `Space ${randomUUID().slice(0, 8)}`;
@@ -34,15 +34,15 @@ export async function createSpaceOfItsOwn(page: Page): Promise<string> {
   return name;
 }
 
-/** Opens the space `name`'s view, on its page, hiding its notebook if it was left showing. */
+/** Opens the space `name`'s view, on its list, hiding its notebook if it was left showing. */
 export async function openSpace(page: Page, name: string) {
   await openCard(page, name);
   const hide = page.getByRole("button", { name: "Hide notebook" });
   if (await hide.isVisible()) await hide.click();
-  await expect(pageTitle(page)).toHaveText(new RegExp(`^${name}, page \\d+$`));
+  await expect(viewTitle(page)).toHaveText(name);
 }
 
-/** Signs in, creates a space of the check's own and opens its page, and returns its name. */
+/** Signs in, creates a space of the check's own and opens its list, and returns its name. */
 export async function openSpaceOfItsOwn(page: Page): Promise<string> {
   await openApp(page);
   const name = await createSpaceOfItsOwn(page);
@@ -50,14 +50,9 @@ export async function openSpaceOfItsOwn(page: Page): Promise<string> {
   return name;
 }
 
-/** The open page's title, such as "Inbox, page 2". */
-export function pageTitle(page: Page): Locator {
+/** The open view's title, such as "Inbox", or an open task's. */
+export function viewTitle(page: Page): Locator {
   return page.getByRole("heading").first();
-}
-
-/** The number of the page a title such as "Inbox, page 2" names. */
-export function pageNumberIn(title: string | null): number {
-  return Number(title?.match(/page (\d+)$/)?.[1]);
 }
 
 /** Adds a task with a title of its own to the open space, and returns the title once it's saved. */
@@ -67,18 +62,23 @@ export async function addTask(
 ): Promise<string> {
   await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
   await page.getByRole("button", { name: "Add task" }).click();
-  await expect(stickerOf(page, title)).toBeVisible();
+  await expect(taskRow(page, title)).toBeVisible();
   await saved(page);
   return title;
 }
 
-/** Another tab signed in as the same member, so another of their devices, on the newest page of
- *  the space `name`. */
+/** Another tab signed in as the same member, so another of their devices, on the list of the
+ *  space `name`. */
 export async function sameMemberOnAnotherDevice(page: Page, name: string): Promise<Page> {
   const other = await page.context().newPage();
   await openApp(other);
   await openSpace(other, name);
   return other;
+}
+
+/** A task's row in the open view's lists, which opens the task when tapped. */
+export function taskRow(page: Page, title: string): Locator {
+  return page.getByRole("listitem").filter({ hasText: title }).getByRole("button").first();
 }
 
 /** A task's sticker on the open page. */

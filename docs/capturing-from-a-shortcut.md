@@ -1,6 +1,6 @@
 # Capturing from a Shortcut
 
-An iOS Shortcut can add a task to your Inbox in a few seconds, from the Action Button or a widget, without opening Foyer. It sends the task's title straight to the household, with a capture key that belongs to you. The task reaches every one of your devices at once, with its sticker on your Inbox's newest page, as if you had added it in the app.
+An iOS Shortcut can add a task to your Inbox in a few seconds, from the Action Button or a widget, without opening Foyer. It sends the task's title straight to the household, with a capture key that belongs to you. The task reaches every one of your devices at once, at the end of your Inbox's list, as if you had added it in the app.
 
 ## Make a capture key
 

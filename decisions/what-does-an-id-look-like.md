@@ -1,12 +1,12 @@
 # What does an id look like?
-Decided in #54, #106
+Decided in #54, #106 and #334
 
 **Applies when:** giving anything that is stored or sent an id, or reading, comparing or sorting ids.
 
 **Answer:**
 - **Every id in Foyer is a UUID version 7, written as a lowercase string**, such as `019a8f4e-5c00-7a3b-8c4d-1e2f3a4b5c6d`. `newId()` in `@foyer/shared` makes one, on the Worker and in the apps.
 - **Whoever creates a thing makes its id.** The server makes members' ids. Devices make the ids of what they create, such as tasks and strokes, even offline.
-- **Calendar and space pages are the exception.** They're named by their date or their space, such as `day:2026-11-14` or `space:<space id>:1`, so every device agrees on them offline (`what-is-a-page.md`).
+- **Calendar pages are the exception.** They're named by their date, such as `day:2026-11-14`, so every device agrees on them offline (`what-is-a-page.md`).
 - Ids sort by when they were made, by the clock of whoever made them, to the millisecond.
 - **Ids from one device sort in the order they were made, even within a millisecond.** An id made in the same millisecond as the last one, or after the device's clock went back, keeps the last id's time and adds one to its random bits, as RFC 9562's monotonic random method does.
 

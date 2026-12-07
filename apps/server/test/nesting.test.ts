@@ -2,11 +2,11 @@ import { reset } from "cloudflare:test";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   a4Portrait,
+  byPosition,
   itemPageId,
   itemStickerSize,
   newId,
   pageMargin,
-  spacePageId,
   stickerGap,
 } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -25,6 +25,7 @@ import {
   itemDelete,
   itemMove,
   itemSetParent,
+  itemSetPosition,
   madeAt,
   pageCreate,
   signIn,
@@ -163,29 +164,24 @@ describe("putting an item under another", () => {
     expect(itemsIn(await samDevice.updates())).toEqual([{ ...under, parentId: "" }]);
   });
 
-  it("leaves the item where it was, with its sticker, when moving its sticker is refused", async () => {
+  it("leaves the item where it was when placing its sticker on its parent's page is refused", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const home = await newSharedSpace(alexDevice);
     const party = await newTask(alexDevice, home);
     const cake = await newTask(alexDevice, home);
-    const spacePage = spacePageId(home, 1);
-    const onSpacePage = stickerPlace({ pageId: spacePage, itemId: cake });
-    const page = { pageId: spacePage, kind: PageKind.SPACE, spaceId: home, number: 1 };
-    await alexDevice.push(pageCreate({ ...page, ...a4Portrait }), onSpacePage);
     const bodyPage = await bodyPageOf(alexDevice, party);
     await Promise.all([alexDevice.updates(), samDevice.updates()]);
 
     const committed = await alexDevice.push(
       ...together([
         itemSetParent(cake, party),
-        stickerRemove(newId()),
-        stickerPlace({ pageId: bodyPage, itemId: cake }),
+        stickerPlace({ pageId: bodyPage, itemId: cake, x: -1 }),
       ]),
     );
 
-    const refused = { refused: "There's no such sticker." };
-    expect(committed.results.map(resultOf)).toEqual([refused, refused, refused]);
+    const refused = { refused: "A sticker's top-left corner must be on its page." };
+    expect(committed.results.map(resultOf)).toEqual([refused, refused]);
     for (const device of [alexDevice, samDevice]) {
       expect(await device.updates()).toEqual([]);
       const rows = await rowsCaughtUpBy(device);
@@ -194,9 +190,7 @@ describe("putting an item under another", () => {
         spaceId: home,
         parentId: "",
       });
-      expect(stickersIn(rows).filter(({ itemId }) => itemId === cake)).toEqual([
-        expect.objectContaining({ pageId: spacePage }),
-      ]);
+      expect(stickersIn(rows).filter(({ itemId }) => itemId === cake)).toEqual([]);
     }
   });
 
@@ -493,7 +487,7 @@ describe("deleting an item with items under it", () => {
     });
   });
 
-  it("gives every device a sticker for each, below the last on its parent's body page", async () => {
+  it("gives every device a sticker for each, in their list's order, below the last on its parent's body page", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const { memberId } = await signIn(alex);
@@ -508,8 +502,9 @@ describe("deleting an item with items under it", () => {
     await alexDevice.push(
       stickerPlace({ pageId: partyPage, itemId: drinks, y: spot(0) }),
       stickerPlace({ pageId: partyPage, itemId: food, y: spot(1) }),
-      stickerPlace({ pageId: foodPage, itemId: pie, y: spot(0) }),
-      stickerPlace({ pageId: foodPage, itemId: cake, y: spot(1) }),
+      stickerPlace({ pageId: foodPage, itemId: cake, y: spot(0) }),
+      stickerPlace({ pageId: foodPage, itemId: pie, y: spot(1) }),
+      itemSetPosition(pie, "1"),
     );
     await alexDevice.updates();
     await samDevice.updates();
@@ -550,28 +545,22 @@ describe("deleting an item with items under it", () => {
     ]);
   });
 
-  it("makes their space's first page for them when the space has none yet", async () => {
+  it("moves them to the end of their space's list, with no sticker, when they reach the top", async () => {
     const device = await connect(alex);
-    const { memberId } = await signIn(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const party = await newTask(device, inbox);
     const cake = await newTask(device, inbox, party);
+    const shopping = await newTask(device, inbox);
 
     await device.push(itemDelete(party));
 
     const rows = await device.updates();
-    const firstPage = spacePageId(inbox, 1);
-    expect(pagesIn(rows)).toEqual([{ id: firstPage, kind: PageKind.SPACE, itemId: "" }]);
-    expect(stickersIn(rows)).toEqual([
-      {
-        pageId: firstPage,
-        itemId: cake,
-        x: pageMargin,
-        y: spot(0),
-        kind: StickerKind.TASK,
-        placedBy: memberId,
-      },
-    ]);
+    expect(pagesIn(rows)).toEqual([]);
+    expect(stickersIn(rows)).toEqual([]);
+    const items = (await rowsCaughtUpBy(device)).flatMap(({ row }) =>
+      row.case === "item" ? [row.value] : [],
+    );
+    expect(items.sort(byPosition).map(({ id }) => id)).toEqual([shopping, cake]);
   });
 
   it("gives an event it moves up an event's sticker", async () => {
@@ -581,24 +570,25 @@ describe("deleting an item with items under it", () => {
     await work();
     const personal = await spaceOwnedBy(device, SpaceKind.PERSONAL);
     const party = await newTask(device, personal);
+    const food = await newTask(device, personal, party);
     const dinner = itemCreate({
       spaceId: personal,
       kind: ItemKind.EVENT,
       startsAt: timestampFromMs(Date.parse("2026-11-20T19:00:00Z")),
       endsAt: timestampFromMs(Date.parse("2026-11-20T21:00:00Z")),
     });
-    await device.push(dinner, itemSetParent(idOf(dinner), party));
+    await device.push(dinner, itemSetParent(idOf(dinner), food));
     await device.updates();
 
-    await device.push(itemDelete(party));
+    await device.push(itemDelete(food));
 
-    const firstPage = spacePageId(personal, 1);
-    const onSpacePage = stickersIn(await device.updates()).filter(
-      ({ pageId }) => pageId === firstPage,
+    const partyPage = itemPageId(party);
+    const onPartyPage = stickersIn(await device.updates()).filter(
+      ({ pageId }) => pageId === partyPage,
     );
-    expect(onSpacePage).toEqual([
+    expect(onPartyPage).toEqual([
       {
-        pageId: firstPage,
+        pageId: partyPage,
         itemId: idOf(dinner),
         x: pageMargin,
         y: spot(0),
@@ -608,32 +598,27 @@ describe("deleting an item with items under it", () => {
     ]);
   });
 
-  it("gives them stickers in the next free spot of their space's newest page", async () => {
+  it("gives them stickers in the next free spot of their new parent's body page", async () => {
     const device = await connect(alex);
     const { memberId } = await signIn(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const shopping = await newTask(device, inbox);
     const party = await newTask(device, inbox);
-    const cake = await newTask(device, inbox, party);
-    const firstPage = spacePageId(inbox, 1);
+    const shopping = await newTask(device, inbox, party);
+    const food = await newTask(device, inbox, party);
+    const cake = await newTask(device, inbox, food);
+    const partyPage = itemPageId(party);
     await device.push(
-      pageCreate({
-        pageId: firstPage,
-        kind: PageKind.SPACE,
-        spaceId: inbox,
-        number: 1,
-        ...a4Portrait,
-      }),
-      stickerPlace({ pageId: firstPage, itemId: shopping, y: spot(0) }),
-      stickerPlace({ pageId: firstPage, itemId: party, y: spot(1) }),
+      bodyPage(party),
+      stickerPlace({ pageId: partyPage, itemId: shopping, y: spot(0) }),
+      stickerPlace({ pageId: partyPage, itemId: food, y: spot(1) }),
     );
     await device.updates();
 
-    await device.push(itemDelete(party));
+    await device.push(itemDelete(food));
 
     expect(stickersIn(await device.updates())).toEqual([
       {
-        pageId: firstPage,
+        pageId: partyPage,
         itemId: cake,
         x: pageMargin,
         y: spot(1),
@@ -757,34 +742,19 @@ function oneAfterAnother(seqs: (number | null)[]) {
 }
 
 describe("stickers of items under another", () => {
-  it("go on their parent's body page, on another's as a reference, and not on a space's page", async () => {
+  it("go on their parent's body page, and on another's as a reference", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const party = await newTask(device, inbox);
     const shopping = await newTask(device, inbox);
     const cake = await newTask(device, inbox, party);
-    const spacePage = spacePageId(inbox, 1);
-    await device.push(
-      pageCreate({
-        pageId: spacePage,
-        kind: PageKind.SPACE,
-        spaceId: inbox,
-        number: 1,
-        ...a4Portrait,
-      }),
-    );
 
     const committed = await device.push(
       stickerPlace({ pageId: await bodyPageOf(device, party), itemId: cake }),
       stickerPlace({ pageId: await bodyPageOf(device, shopping), itemId: cake }),
-      stickerPlace({ pageId: spacePage, itemId: cake }),
     );
 
-    expect(committed.results.map(resultOf)).toEqual([
-      { committed: true },
-      { committed: true },
-      { refused: "An item under another goes on its parent's body page." },
-    ]);
+    expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
   });
 
   it("leave a page once the item no longer belongs there, and stay while it does", async () => {
@@ -792,23 +762,10 @@ describe("stickers of items under another", () => {
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const party = await newTask(device, inbox);
     const cake = await newTask(device, inbox);
-    const spacePage = spacePageId(inbox, 1);
-    const onSpacePage = stickerPlace({ pageId: spacePage, itemId: cake });
-    await device.push(
-      pageCreate({
-        pageId: spacePage,
-        kind: PageKind.SPACE,
-        spaceId: inbox,
-        number: 1,
-        ...a4Portrait,
-      }),
-      onSpacePage,
-    );
     const onBody = stickerPlace({ pageId: await bodyPageOf(device, party), itemId: cake });
 
     const putUnder = await device.push(
       itemSetParent(cake, party),
-      stickerRemove(idOf(onSpacePage)),
       onBody,
       stickerRemove(idOf(onBody)),
     );
@@ -817,10 +774,9 @@ describe("stickers of items under another", () => {
     expect(putUnder.results.map(resultOf)).toEqual([
       { committed: true },
       { committed: true },
-      { committed: true },
       {
         refused:
-          "A task's sticker stays on its space's page, or its parent's body page, until the task is deleted or moved.",
+          "A task's sticker stays on its parent's body page until the task is deleted or moved.",
       },
     ]);
     expect(takenOut.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);

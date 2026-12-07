@@ -31,7 +31,6 @@ async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
 
 async function openInboxList(page: Page) {
   await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "List", exact: true }).click();
   return page.getByRole("list", { name: "Inbox" });
 }
 

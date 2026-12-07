@@ -2,6 +2,7 @@ import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/p
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   a4Portrait,
+  byPosition,
   dayPageId,
   dayTimeline,
   decodeSamples,
@@ -12,7 +13,6 @@ import {
   newId,
   pageMargin,
   signedOutCloseCode,
-  spacePageId,
   stickerGap,
   weekPageSize,
 } from "@foyer/shared";
@@ -173,8 +173,6 @@ function pageRow(
   page: {
     id: string;
     kind?: PageKind;
-    spaceId?: string;
-    number?: number;
     itemId?: string;
     width?: number;
     height?: number;
@@ -195,9 +193,17 @@ function itemRow(
     repeat?: string;
     repeatFrom?: RepeatFrom;
     parentId?: string;
+    position?: string;
   },
 ): RowInit {
   return { seq: BigInt(seq), row: { case: "item", value: { kind: ItemKind.TASK, ...item } } };
+}
+
+function listOf(spaceId: string, parentId = ""): string[] {
+  return [...sync.getState().items.values()]
+    .filter((item) => item.spaceId === spaceId && item.parentId === parentId)
+    .sort(byPosition)
+    .map(({ id }) => id);
 }
 
 function stickerRow(
@@ -487,8 +493,8 @@ describe("changing things", () => {
     startUpToDate();
 
     sync.renameSpace(home.id, "Our home");
-    sync.addTask(home.id, "Water the plants");
-    sync.addTask(home.id, "Feed the cat");
+    sync.addTask(home.id, "Water the plants", { date: "2026-11-20", time: 9 * 60 });
+    sync.addTask(home.id, "Feed the cat", { date: "2026-11-20", time: 9 * 60 });
 
     const [renamed, watered, fed] = household()
       .pushes()
@@ -520,8 +526,8 @@ describe("changing things", () => {
     household().closeWith(1006);
     sync.renameSpace(home.id, "Our home");
     sync.renameSpace(home.id, "Our house");
-    sync.addTask(home.id, "Water the plants");
-    sync.addTask(home.id, "Feed the cat");
+    sync.addTask(home.id, "Water the plants", { date: "2026-11-20", time: 9 * 60 });
+    sync.addTask(home.id, "Feed the cat", { date: "2026-11-20", time: 9 * 60 });
     vi.advanceTimersByTime(1000);
     household().welcome(2);
     const push = household().lastPush();
@@ -590,7 +596,7 @@ describe("changing things", () => {
     for (let index = 1; index < pushChangeLimit; index++) {
       sync.renameSpace(home.id, `Home ${index}`);
     }
-    sync.addTask(home.id, "Water the plants");
+    sync.addTask(home.id, "Water the plants", { date: "2026-11-20", time: 9 * 60 });
 
     vi.advanceTimersByTime(1000);
     household().welcome(2);
@@ -997,7 +1003,7 @@ describe("keeping unsent changes between launches", () => {
 
   it("forgets the changes the household commits", async () => {
     await startedUpToDate();
-    sync.addTask(home.id, "Water the plants");
+    sync.addTask(home.id, "Water the plants", { date: "2026-11-20", time: 9 * 60 });
     expect(unsent.kept.length).toBeGreaterThan(1);
 
     household().commit(household().lastPush());
@@ -1019,7 +1025,7 @@ describe("keeping unsent changes between launches", () => {
   it("sends the changes kept from before first, as the same changes, and shows them at once", async () => {
     await startedUpToDate();
     household().closeWith(1006);
-    sync.addTask(home.id, "Water the plants");
+    sync.addTask(home.id, "Water the plants", { date: "2026-11-20", time: 9 * 60 });
     const before = keptIds();
 
     launch();
@@ -1262,32 +1268,40 @@ describe("the live lane", () => {
 });
 
 describe("tasks and stickers", () => {
-  const inboxPage = spacePageId(inbox.id, 1);
-  const task = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: inbox.id, title: "Buy milk" };
+  const party = { id: "019a8f4e-5c00-7000-8000-0000000000c0", spaceId: inbox.id, title: "Party" };
+  const partyBody = itemPageId(party.id);
+  const task = {
+    id: "019a8f4e-5c00-7000-8000-0000000000c1",
+    spaceId: inbox.id,
+    title: "Buy milk",
+    parentId: party.id,
+  };
   const sticker = {
     id: "019a8f4e-5c00-7000-8000-0000000000d1",
-    pageId: inboxPage,
+    pageId: partyBody,
     itemId: task.id,
   };
-  const inboxPageRow = pageRow(2, {
-    id: inboxPage,
-    kind: PageKind.SPACE,
-    spaceId: inbox.id,
-    number: 1,
-  });
+  const withSticker = () => [
+    spaceRow(1, inbox),
+    spaceRow(2, home),
+    itemRow(3, party),
+    pageRow(4, { id: partyBody, kind: PageKind.ITEM, itemId: party.id }),
+    itemRow(5, task),
+    stickerRow(6, sticker),
+  ];
 
   function changesIn(push: Push) {
     return push.changes.map(({ change }) => ({ case: change.case, value: change.value }));
   }
 
   it("keeps the tasks and stickers the household sends, and drops a removed sticker", () => {
-    startUpToDate([spaceRow(1, inbox), inboxPageRow, itemRow(3, task), stickerRow(4, sticker)], 4);
+    startUpToDate(withSticker(), 6);
 
     expect(sync.getState().items.get(task.id)).toMatchObject({ title: "Buy milk" });
-    expect(sync.getState().stickers.get(sticker.id)).toMatchObject({ pageId: inboxPage, x: 36 });
+    expect(sync.getState().stickers.get(sticker.id)).toMatchObject({ pageId: partyBody, x: 36 });
 
     household().update({
-      seq: 5n,
+      seq: 7n,
       row: { case: "deleted", value: { kind: RowKind.STICKER, id: sticker.id } },
     });
 
@@ -1295,96 +1309,35 @@ describe("tasks and stickers", () => {
     expect(sync.getState().items.has(task.id)).toBe(true);
   });
 
-  it("adds a task on a space's first page, creating the task, the page and its sticker in one push", () => {
-    startUpToDate([spaceRow(1, inbox)], 1);
+  it("adds a task at the end of its space's list, on no page, at once", () => {
+    const milk = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Milk" };
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...milk, position: "V" })], 2);
 
-    const { itemId, pageNumber } = sync.addTask(inbox.id, "  Buy milk ");
+    const itemId = sync.addTask(inbox.id, "  Buy bread ");
 
-    expect(pageNumber).toBe(1);
-    const push = household().lastPush();
-    expect(changesIn(push)).toEqual([
+    expect(changesIn(household().lastPush())).toEqual([
       {
         case: "itemCreate",
         value: expect.objectContaining({
           itemId,
           kind: ItemKind.TASK,
           spaceId: inbox.id,
-          title: "Buy milk",
-        }),
-      },
-      {
-        case: "pageCreate",
-        value: expect.objectContaining({
-          pageId: inboxPage,
-          kind: PageKind.SPACE,
-          number: 1,
-          ...a4Portrait,
-        }),
-      },
-      {
-        case: "stickerPlace",
-        value: expect.objectContaining({
-          pageId: inboxPage,
-          x: pageMargin,
-          y: pageMargin,
-          kind: StickerKind.TASK,
-          itemId,
+          title: "Buy bread",
         }),
       },
     ]);
     const state = sync.getState();
-    expect(state.pages.has(inboxPage)).toBe(true);
-    expect(state.items.get(itemId)).toMatchObject({ title: "Buy milk", createdBy: me });
-    expect(stickersOn(inboxPage, state.stickers.values())).toEqual([
-      expect.objectContaining({ itemId, placedBy: me }),
-    ]);
-    expect(state.unsaved).toBe(3);
-  });
-
-  it("places each new task's sticker below the last one, on a page that already exists", () => {
-    startUpToDate([spaceRow(1, inbox), inboxPageRow, itemRow(3, task), stickerRow(4, sticker)], 4);
-
-    sync.addTask(inbox.id, "Water the plants");
-
-    const placed = changesIn(household().lastPush());
-    expect(placed.map((change) => change.case)).toEqual(["itemCreate", "stickerPlace"]);
-    expect(placed[1]?.value).toMatchObject({
-      x: pageMargin,
-      y: 48 + itemStickerSize.height + stickerGap,
-    });
-  });
-
-  it("puts a task on the space's next page when its newest page is full", () => {
-    const low = a4Portrait.height - pageMargin - itemStickerSize.height;
-    startUpToDate(
-      [spaceRow(1, inbox), inboxPageRow, itemRow(3, task), stickerRow(4, { ...sticker, y: low })],
-      4,
-    );
-
-    const { pageNumber } = sync.addTask(inbox.id, "Water the plants");
-
-    expect(pageNumber).toBe(2);
-    const placed = changesIn(household().lastPush());
-    expect(placed[1]).toEqual({
-      case: "pageCreate",
-      value: expect.objectContaining({ pageId: spacePageId(inbox.id, 2), number: 2 }),
-    });
-    expect(placed[2]?.value).toMatchObject({ pageId: spacePageId(inbox.id, 2), y: pageMargin });
+    expect(state.items.get(itemId)).toMatchObject({ title: "Buy bread", createdBy: me });
+    expect(listOf(inbox.id)).toEqual([milk.id, itemId]);
+    expect(state.pages.size).toBe(0);
+    expect(state.stickers.size).toBe(0);
+    expect(state.unsaved).toBe(1);
   });
 
   it("moves a sticker at once, bringing it to the top, until the household says otherwise", () => {
     vi.setSystemTime(Date.UTC(2026, 10, 17, 9));
     const other = { ...sticker, id: "019a8f4e-5c00-7000-8000-0000000000d2", placedAt: 1000 };
-    startUpToDate(
-      [
-        spaceRow(1, inbox),
-        inboxPageRow,
-        itemRow(3, task),
-        stickerRow(4, sticker),
-        stickerRow(5, other),
-      ],
-      5,
-    );
+    startUpToDate([...withSticker(), stickerRow(7, other)], 7);
 
     sync.moveSticker(sticker.id, 120, 200);
 
@@ -1395,7 +1348,7 @@ describe("tasks and stickers", () => {
         value: expect.objectContaining({ stickerId: sticker.id, x: 120, y: 200 }),
       },
     ]);
-    const stacked = stickersOn(inboxPage, sync.getState().stickers.values());
+    const stacked = stickersOn(partyBody, sync.getState().stickers.values());
     expect(stacked.map(({ id, x, y }) => ({ id, x, y }))).toEqual([
       { id: other.id, x: 36, y: 48 },
       { id: sticker.id, x: 120, y: 200 },
@@ -1410,7 +1363,8 @@ describe("tasks and stickers", () => {
   });
 
   it("changes a task's title, description and date at once, and undoes a refused change", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
+    const milk = { id: task.id, spaceId: inbox.id, title: "Buy milk" };
+    startUpToDate([spaceRow(1, inbox), itemRow(2, milk)], 2);
 
     sync.setTitle(task.id, " Buy oat milk ");
     sync.setDescription(task.id, "From the corner shop");
@@ -1448,71 +1402,48 @@ describe("tasks and stickers", () => {
     ]);
   });
 
-  it("moves a task to another space, with its sticker going to that space's newest page", () => {
-    startUpToDate(
-      [
-        spaceRow(1, inbox),
-        spaceRow(2, home),
-        inboxPageRow,
-        itemRow(3, task),
-        stickerRow(4, sticker),
-      ],
-      4,
-    );
+  it("moves a task to the end of another space's list, taking it out of the task it's under", () => {
+    const cat = { id: "019a8f4e-5c00-7000-8000-0000000000c3", spaceId: home.id, title: "Cat" };
+    startUpToDate([...withSticker(), itemRow(7, { ...cat, position: "z" })], 7);
 
-    const moved = sync.moveTask(task.id, home.id);
+    sync.moveTask(task.id, home.id);
 
-    expect(moved).toEqual({ pageNumber: 1 });
-    const homePage = spacePageId(home.id, 1);
     expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemSetParent", value: expect.objectContaining({ itemId: task.id, parentId: "" }) },
       { case: "itemMove", value: expect.objectContaining({ itemId: task.id, spaceId: home.id }) },
       { case: "stickerRemove", value: expect.objectContaining({ stickerId: sticker.id }) },
-      {
-        case: "pageCreate",
-        value: expect.objectContaining({ pageId: homePage, spaceId: home.id }),
-      },
-      {
-        case: "stickerPlace",
-        value: expect.objectContaining({
-          pageId: homePage,
-          itemId: task.id,
-          x: pageMargin,
-          y: pageMargin,
-        }),
-      },
     ]);
     const state = sync.getState();
-    expect(state.items.get(task.id)).toMatchObject({ spaceId: home.id });
-    expect(stickersOn(inboxPage, state.stickers.values())).toEqual([]);
-    expect(stickersOn(homePage, state.stickers.values())).toEqual([
-      expect.objectContaining({ itemId: task.id }),
-    ]);
+    expect(state.items.get(task.id)).toMatchObject({ spaceId: home.id, parentId: "" });
+    expect(listOf(home.id)).toEqual([cat.id, task.id]);
+    expect(stickersOn(partyBody, state.stickers.values())).toEqual([]);
   });
 
   it("moves nothing when a task is already in the space", () => {
-    startUpToDate([spaceRow(1, inbox), itemRow(2, task)], 2);
+    startUpToDate(withSticker(), 6);
 
-    expect(sync.moveTask(task.id, inbox.id)).toBe(null);
+    sync.moveTask(task.id, inbox.id);
+
     expect(household().pushes()).toEqual([]);
   });
 
   it("deletes a task and its stickers at once", () => {
-    startUpToDate([spaceRow(1, inbox), inboxPageRow, itemRow(3, task), stickerRow(4, sticker)], 4);
+    startUpToDate(withSticker(), 6);
 
     sync.deleteTask(task.id);
 
     expect(changesIn(household().lastPush())).toEqual([
       { case: "itemDelete", value: expect.objectContaining({ itemId: task.id }) },
     ]);
-    expect(sync.getState().items.size).toBe(0);
+    expect(sync.getState().items.has(task.id)).toBe(false);
     expect(sync.getState().stickers.size).toBe(0);
   });
 
   it("drops a task the household says the member no longer sees, keeping its stickers hidden", () => {
-    startUpToDate([spaceRow(1, inbox), inboxPageRow, itemRow(3, task), stickerRow(4, sticker)], 4);
+    startUpToDate(withSticker(), 6);
 
     household().update({
-      seq: 5n,
+      seq: 7n,
       row: { case: "deleted", value: { kind: RowKind.ITEM, id: task.id } },
     });
 
@@ -1523,6 +1454,141 @@ describe("tasks and stickers", () => {
   it("says why a task's title would be refused", () => {
     expect(sync.titleProblem("   ")).toBe("A title can't be blank.");
     expect(sync.titleProblem(" Buy milk ")).toBe(null);
+  });
+});
+
+describe("ordering a list", () => {
+  const first = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: inbox.id, title: "Milk" };
+  const second = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Bread" };
+  const third = { id: "019a8f4e-5c00-7000-8000-0000000000c3", spaceId: inbox.id, title: "Eggs" };
+  const inOrder = () => [
+    spaceRow(1, inbox),
+    spaceRow(2, home),
+    itemRow(3, { ...first, position: "V" }),
+    itemRow(4, { ...second, position: "W" }),
+    itemRow(5, { ...third, position: "X" }),
+  ];
+
+  function positionsSet() {
+    return household()
+      .lastPush()
+      .changes.map(({ change }) =>
+        change.case === "itemSetPosition" ? change.value.itemId : change.case,
+      );
+  }
+
+  it("moves a task to the start of its list at once, giving it a place before the first", () => {
+    startUpToDate(inOrder(), 5);
+
+    sync.moveInList(third.id, null);
+
+    expect(positionsSet()).toEqual([third.id]);
+    expect(listOf(inbox.id)).toEqual([third.id, first.id, second.id]);
+    expect(sync.getState().unsaved).toBe(1);
+  });
+
+  it("moves a task to just after another, between it and the next", () => {
+    startUpToDate(inOrder(), 5);
+
+    sync.moveInList(first.id, second.id);
+
+    expect(positionsSet()).toEqual([first.id]);
+    expect(listOf(inbox.id)).toEqual([second.id, first.id, third.id]);
+    const position = sync.getState().items.get(first.id)?.position ?? "";
+    expect(position > "W" && position < "X").toBe(true);
+  });
+
+  it("gives new places to the tasks beside it that share one, as few as it can", () => {
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        itemRow(3, { ...first, position: "V" }),
+        itemRow(4, { ...second, position: "V" }),
+        itemRow(5, { ...third, position: "X" }),
+      ],
+      5,
+    );
+
+    sync.moveInList(third.id, first.id);
+
+    expect(new Set(positionsSet())).toEqual(new Set([third.id, second.id]));
+    expect(listOf(inbox.id)).toEqual([first.id, third.id, second.id]);
+    expect(
+      household()
+        .lastPush()
+        .changes.every(({ actionId }) => actionId !== ""),
+    ).toBe(true);
+  });
+
+  it("gives a task with no place yet one as it moves", () => {
+    startUpToDate(
+      [spaceRow(1, inbox), itemRow(3, { ...first, position: "V" }), itemRow(4, second)],
+      4,
+    );
+
+    sync.moveInList(second.id, first.id);
+
+    expect(positionsSet()).toEqual([second.id]);
+    expect(listOf(inbox.id)).toEqual([first.id, second.id]);
+  });
+
+  it("moves nothing when the task is already there", () => {
+    startUpToDate(inOrder(), 5);
+
+    sync.moveInList(second.id, first.id);
+    sync.moveInList(first.id, null);
+    sync.moveInList(first.id, "019a8f4e-5c00-7000-8000-0000000000ff");
+
+    expect(household().pushes()).toEqual([]);
+  });
+
+  it("orders a task only among those beside it, under the same item", () => {
+    const under = { ...third, parentId: first.id, position: "V" };
+    startUpToDate([...inOrder().slice(0, 4), itemRow(5, under)], 5);
+
+    sync.moveInList(second.id, under.id);
+
+    expect(household().pushes()).toEqual([]);
+  });
+
+  it("puts a task back where it was when the household refuses the move", () => {
+    startUpToDate(inOrder(), 5);
+    sync.moveInList(third.id, null);
+    const push = household().lastPush();
+
+    household().commit(push, { [push.changes[0]?.changeId ?? ""]: "There's no such item." });
+
+    expect(listOf(inbox.id)).toEqual([first.id, second.id, third.id]);
+    expect(sync.getState().problems).toEqual([
+      "Couldn't save moving “Eggs” in its list: There's no such item.",
+    ]);
+  });
+
+  it("follows the order the household sends", () => {
+    startUpToDate(inOrder(), 5);
+
+    household().update(itemRow(6, { ...first, position: "y" }));
+
+    expect(listOf(inbox.id)).toEqual([second.id, third.id, first.id]);
+  });
+
+  it("puts a task moved to another space at the end of that space's list at once", () => {
+    const cat = { id: "019a8f4e-5c00-7000-8000-0000000000c4", spaceId: home.id, title: "Cat" };
+    startUpToDate([...inOrder(), itemRow(6, { ...cat, position: "V" })], 6);
+
+    sync.moveTask(first.id, home.id);
+
+    expect(listOf(home.id)).toEqual([cat.id, first.id]);
+    expect(listOf(inbox.id)).toEqual([second.id, third.id]);
+  });
+
+  it("puts a task put under another at the end of the items under it at once", () => {
+    const cake = { ...third, parentId: first.id, position: "z" };
+    startUpToDate([...inOrder().slice(0, 4), itemRow(5, cake)], 5);
+
+    sync.putUnder(second.id, first.id);
+
+    expect(listOf(inbox.id, first.id)).toEqual([cake.id, second.id]);
   });
 });
 
@@ -1774,13 +1840,6 @@ describe("repeating tasks", () => {
 });
 
 describe("nesting tasks", () => {
-  const inboxPage = spacePageId(inbox.id, 1);
-  const inboxPageRow = pageRow(3, {
-    id: inboxPage,
-    kind: PageKind.SPACE,
-    spaceId: inbox.id,
-    number: 1,
-  });
   const party = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: inbox.id, title: "Party" };
   const food = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Food" };
   const cake = { id: "019a8f4e-5c00-7000-8000-0000000000c3", spaceId: inbox.id, title: "Cake" };
@@ -1815,28 +1874,17 @@ describe("nesting tasks", () => {
   const nested = () => [
     spaceRow(1, inbox),
     spaceRow(2, home),
-    inboxPageRow,
     itemRow(4, party),
     itemRow(5, { ...food, parentId: party.id }),
     itemRow(6, { ...cake, parentId: food.id }),
     bodyPageRow(7, party.id),
     bodyPageRow(8, food.id),
-    stuck(10, party.id, inboxPage),
     stuck(11, food.id, partyBody),
     stuck(12, cake.id, foodBody),
   ];
 
-  it("puts a task under another, moving its sticker to that task's new body page at once", () => {
-    startUpToDate(
-      [
-        spaceRow(1, inbox),
-        inboxPageRow,
-        itemRow(4, party),
-        itemRow(6, cake),
-        stuck(10, cake.id, inboxPage),
-      ],
-      10,
-    );
+  it("puts a task under another, with its sticker on that task's new body page, at once", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(4, party), itemRow(6, cake)], 6);
 
     sync.putUnder(cake.id, party.id);
 
@@ -1845,7 +1893,6 @@ describe("nesting tasks", () => {
         case: "itemSetParent",
         value: expect.objectContaining({ itemId: cake.id, parentId: party.id }),
       },
-      { case: "stickerRemove", value: expect.objectContaining({ stickerId: stickerId(10) }) },
       {
         case: "pageCreate",
         value: expect.objectContaining({
@@ -1865,7 +1912,7 @@ describe("nesting tasks", () => {
       },
     ]);
     expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: party.id });
-    expect(itemsStuckOn(inboxPage)).toEqual([]);
+    expect(listOf(inbox.id)).toEqual([party.id]);
     expect(itemsStuckOn(partyBody)).toEqual([cake.id]);
   });
 
@@ -1882,14 +1929,14 @@ describe("nesting tasks", () => {
 
     expect(shown(food.id)).toEqual({ spaceId: inbox.id, parentId: party.id });
     expect(itemsStuckOn(partyBody)).toEqual([food.id]);
-    expect(itemsStuckOn(inboxPage)).toEqual([party.id]);
+    expect(listOf(inbox.id)).toEqual([party.id]);
     expect(sync.getState()).toMatchObject({
       unsaved: 0,
       problems: [`Couldn't save taking out “Food”: ${reason}`],
     });
   });
 
-  it("takes a task out, back on its space's newest page at once", () => {
+  it("takes a task out, back at the end of its space's list, at once", () => {
     startUpToDate(nested(), 12);
 
     sync.putUnder(food.id, null);
@@ -1897,10 +1944,9 @@ describe("nesting tasks", () => {
     expect(changesIn(household().lastPush()).map((change) => change.case)).toEqual([
       "itemSetParent",
       "stickerRemove",
-      "stickerPlace",
     ]);
     expect(shown(food.id)).toEqual({ spaceId: inbox.id, parentId: "" });
-    expect(itemsStuckOn(inboxPage)).toEqual([party.id, food.id]);
+    expect(listOf(inbox.id)).toEqual([party.id, food.id]);
     expect(itemsStuckOn(partyBody)).toEqual([]);
   });
 
@@ -2007,13 +2053,13 @@ describe("nesting tasks", () => {
     expect(itemsStuckOn(partyBody)).toEqual([cake.id]);
   });
 
-  it("moves the items under a deleted task to the top of its space, onto its newest page", () => {
+  it("moves the items under a deleted task to the end of its space's list", () => {
     startUpToDate(nested(), 12);
 
     sync.deleteTask(food.id, "to-top");
 
     expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: "" });
-    expect(itemsStuckOn(inboxPage)).toEqual([party.id, cake.id]);
+    expect(listOf(inbox.id)).toEqual([party.id, cake.id]);
   });
 
   it("ticks a task and the tasks under it in one push", () => {
@@ -2031,7 +2077,6 @@ describe("nesting tasks", () => {
 });
 
 describe("notes", () => {
-  const inboxPage = spacePageId(inbox.id, 1);
   const party = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: inbox.id, title: "Party" };
   const ideas = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Ideas" };
   const added = "019a8f4e-5c00-7000-8000-0000000000d1";
@@ -2048,16 +2093,10 @@ describe("notes", () => {
   const withNote = () => [
     spaceRow(1, inbox),
     spaceRow(2, home),
-    pageRow(3, { id: inboxPage, kind: PageKind.SPACE, spaceId: inbox.id, number: 1 }),
     itemRow(4, party),
     noteRow(5, ideas),
     pageRow(6, { id: added, kind: PageKind.ITEM, itemId: ideas.id }),
     { seq: 7n, row: { case: "textGroup", value: { ...group, width: 300 } } } satisfies RowInit,
-    stickerRow(8, {
-      id: "019a8f4e-5c00-7000-8000-0000000000f1",
-      pageId: inboxPage,
-      itemId: party.id,
-    }),
   ];
 
   it("adds a note to a space, with no sticker on its pages, and shows it at once", () => {
@@ -2132,7 +2171,7 @@ describe("notes", () => {
     });
   });
 
-  it("takes a note out of a task with no sticker on its space's page", () => {
+  it("takes a note out of a task, back at the end of its space's list, with no sticker", () => {
     const onBody = "019a8f4e-5c00-7000-8000-0000000000f2";
     startUpToDate(
       [
@@ -2155,9 +2194,8 @@ describe("notes", () => {
       "itemSetParent",
       "stickerRemove",
     ]);
-    expect(
-      stickersOn(inboxPage, sync.getState().stickers.values()).map(({ itemId }) => itemId),
-    ).toEqual([party.id]);
+    expect(sync.getState().stickers.size).toBe(0);
+    expect(listOf(inbox.id)).toEqual([party.id, ideas.id]);
   });
 
   it("says a refused rename was a note's", () => {
@@ -2404,7 +2442,6 @@ describe("events", () => {
       spaceId: personal.id,
       title: "Party",
     };
-    const personalPage = spacePageId(personal.id, 1);
     const partyBody = itemPageId(party.id);
     const dinnersDay = dayPageId("2026-11-20");
     const underParty = {
@@ -2423,14 +2460,8 @@ describe("events", () => {
       spaceRow(3, work),
       underParty,
       itemRow(5, party),
-      pageRow(6, { id: personalPage, kind: PageKind.SPACE, spaceId: personal.id, number: 1 }),
       pageRow(7, { id: partyBody, kind: PageKind.ITEM, itemId: party.id }),
       onItsDay,
-      stickerRow(9, {
-        id: "019a8f4e-5c00-7000-8000-0000000000f2",
-        pageId: personalPage,
-        itemId: party.id,
-      }),
       stickerRow(10, {
         id: "019a8f4e-5c00-7000-8000-0000000000f3",
         pageId: partyBody,
@@ -2483,7 +2514,7 @@ describe("events", () => {
       expect(stuckOn(dinnersDay)).toEqual([{ itemId: dinnerId, kind: StickerKind.EVENT }]);
     });
 
-    it("takes an event out at once, with an event's sticker on its space's newest page", () => {
+    it("takes an event out at once, back at the end of its space's list", () => {
       startUpToDate(nested(), 10);
 
       sync.putUnder(dinnerId, null);
@@ -2491,23 +2522,18 @@ describe("events", () => {
       expect(changesIn(household().lastPush()).map((change) => change.case)).toEqual([
         "itemSetParent",
         "stickerRemove",
-        "stickerPlace",
       ]);
       expect(sync.getState().items.get(dinnerId)?.parentId).toBe("");
       expect(stuckOn(partyBody)).toEqual([]);
-      expect(stuckOn(personalPage)).toEqual([
-        { itemId: party.id, kind: StickerKind.TASK },
-        { itemId: dinnerId, kind: StickerKind.EVENT },
-      ]);
+      expect(listOf(personal.id)).toEqual([party.id, dinnerId]);
       expect(stuckOn(dinnersDay)).toEqual([{ itemId: dinnerId, kind: StickerKind.EVENT }]);
     });
 
-    it("takes an event out of its task before moving it, its sticker going to the new space", () => {
+    it("takes an event out of its task before moving it to the end of another space's list", () => {
       startUpToDate(nested(), 10);
 
       sync.moveEvent(dinnerId, work.id);
 
-      const workPage = spacePageId(work.id, 1);
       expect(changesIn(household().lastPush())).toEqual([
         {
           case: "itemSetParent",
@@ -2518,17 +2544,9 @@ describe("events", () => {
           value: expect.objectContaining({ itemId: dinnerId, spaceId: work.id }),
         },
         { case: "stickerRemove", value: expect.anything() },
-        { case: "pageCreate", value: expect.objectContaining({ pageId: workPage }) },
-        {
-          case: "stickerPlace",
-          value: expect.objectContaining({
-            pageId: workPage,
-            itemId: dinnerId,
-            kind: StickerKind.EVENT,
-          }),
-        },
       ]);
       expect(sync.getState().items.get(dinnerId)).toMatchObject({ spaceId: work.id, parentId: "" });
+      expect(listOf(work.id)).toEqual([dinnerId]);
       expect(stuckOn(partyBody)).toEqual([]);
       expect(stuckOn(dinnersDay)).toEqual([{ itemId: dinnerId, kind: StickerKind.EVENT }]);
     });
@@ -2664,7 +2682,7 @@ describe("calendar stickers", () => {
   it("adds a task at the day and time tapped, in the same push", () => {
     startUpToDate([spaceRow(1, inbox)], 1);
 
-    const { itemId } = sync.addTask(inbox.id, "Call the plumber", { date, time: 14 * 60 });
+    const itemId = sync.addTask(inbox.id, "Call the plumber", { date, time: 14 * 60 });
 
     expect(sync.getState().items.get(itemId)).toMatchObject({ date, time: "14:00" });
     expect(onDayPage(itemId)).toMatchObject({ x: 20, y: heightAt(14 * 60) });
@@ -3238,7 +3256,6 @@ describe("keeping the household on the device", () => {
   const farAhead = dayPageId("2027-03-01");
   const first = "019a8f4e-5c00-7000-8000-0000000000b1";
   const second = "019a8f4e-5c00-7000-8000-0000000000b2";
-  const garden = { id: "019a8f4e-5c00-7000-8000-0000000000a3", name: "Garden" };
   const samples = { x: [40, 41.5], y: [60, 62.25], time: [0, 4] };
   const drawn = { input: Input.PENCIL, tool: Tool.PEN, colour: 0x1a1a1a, size: 1.4, samples };
 
@@ -3291,8 +3308,7 @@ describe("keeping the household on the device", () => {
   }
 
   function keptNow() {
-    const { spaces, pages } = sync.getState();
-    return keptPages({ today: date, spaces, pages, opened: store.opened });
+    return keptPages({ today: date, opened: store.opened });
   }
 
   beforeEach(() => {
@@ -3340,7 +3356,7 @@ describe("keeping the household on the device", () => {
     const pulled = answerInkPulls();
 
     const kept = keptNow();
-    expect(kept.has(spacePageId(home.id, 1))).toBe(true);
+    expect(kept.has(dayAfter)).toBe(true);
     expect(pulled[0]).toBe(day);
     expect(pulled.at(-1)).toBe(day);
     expect(pulled).toHaveLength(kept.size + 1);
@@ -3375,17 +3391,6 @@ describe("keeping the household on the device", () => {
         .inkPulls()
         .every(({ cursor }) => cursor === 9),
     ).toBe(true);
-  });
-
-  it("pulls a page that it comes to keep while connected, and follows the shown page again", async () => {
-    sync.followInk(day);
-    await caughtUp();
-    answerInkPulls();
-    const before = household().inkPulls().length;
-
-    household().update(spaceRow(5, garden));
-
-    expect(answerInkPulls().slice(before)).toEqual([spacePageId(garden.id, 1), day]);
   });
 
   it("keeps the strokes of the pages it keeps, and only those", async () => {
@@ -3496,8 +3501,6 @@ describe("turning tasks", () => {
     calendarMemberId: me,
     calendarState: CalendarState.SYNCING,
   };
-  const inboxPage = spacePageId(inbox.id, 1);
-  const personalPage = spacePageId(personal.id, 1);
   const dentist = {
     id: "019a8f4e-5c00-7000-8000-0000000000d1",
     spaceId: personal.id,
@@ -3539,13 +3542,11 @@ describe("turning tasks", () => {
   const dentistRows = () => [
     spaceRow(1, inbox),
     spaceRow(2, personal),
-    pageRow(3, { id: personalPage, kind: PageKind.SPACE, spaceId: personal.id, number: 1 }),
     itemRow(4, dentist),
-    stuck(5, dentist.id, personalPage),
     ...onDay(20, dentist.id, dentist.date),
   ];
 
-  it("turns a task into a note at once, taking its stickers off its space's page and the calendar", () => {
+  it("turns a task into a note at once, taking its stickers off the calendar", () => {
     const reference = stuck(40, dentist.id, itemPageId(party.id));
     startUpToDate(
       [...dentistRows(), itemRow(41, { ...party, spaceId: personal.id }), reference],
@@ -3560,7 +3561,9 @@ describe("turning tasks", () => {
       case: "itemSetKind",
       value: expect.objectContaining({ itemId: dentist.id, kind: ItemKind.NOTE }),
     });
-    expect(removals.map(({ case: kind }) => kind)).toEqual(Array(2).fill("stickerRemove"));
+    expect(removals).toEqual([
+      { case: "stickerRemove", value: expect.objectContaining({ stickerId: stickerId(30) }) },
+    ]);
     expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
     expect(sync.getState().items.get(dentist.id)).toMatchObject({
       kind: ItemKind.NOTE,
@@ -3593,10 +3596,6 @@ describe("turning tasks", () => {
         endsOn: "2026-11-21",
       }),
     });
-    expect(changes[1]).toEqual({
-      case: "stickerRemove",
-      value: expect.objectContaining({ stickerId: stickerId(5) }),
-    });
     expect(sync.getState().items.get(dentist.id)).toMatchObject({
       kind: ItemKind.EVENT,
       date: "2026-11-21",
@@ -3615,13 +3614,11 @@ describe("turning tasks", () => {
       [
         spaceRow(1, inbox),
         spaceRow(2, personal),
-        pageRow(3, { id: inboxPage, kind: PageKind.SPACE, spaceId: inbox.id, number: 1 }),
         itemRow(4, party),
         itemRow(5, { ...food, parentId: party.id }),
         itemRow(6, { ...cake, parentId: food.id }),
         pageRow(7, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
         pageRow(8, { id: itemPageId(food.id), kind: PageKind.ITEM, itemId: food.id }),
-        stuck(10, party.id, inboxPage),
         stuck(11, food.id, itemPageId(party.id)),
         stuck(12, cake.id, itemPageId(food.id)),
       ],
@@ -3656,17 +3653,15 @@ describe("turning tasks", () => {
     });
   });
 
-  it("gives each item moved up a spot of its own", () => {
+  it("puts the items moved up from a task with no parent at the end of its space's list", () => {
     startUpToDate(
       [
         spaceRow(1, inbox),
         spaceRow(2, personal),
-        pageRow(3, { id: personalPage, kind: PageKind.SPACE, spaceId: personal.id, number: 1 }),
-        itemRow(4, { ...party, spaceId: personal.id }),
+        itemRow(4, { ...party, spaceId: personal.id, position: "V" }),
         itemRow(5, { ...food, spaceId: personal.id, parentId: party.id }),
         itemRow(6, { ...drinks, spaceId: personal.id, parentId: party.id }),
         pageRow(7, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
-        stuck(10, party.id, personalPage),
         stuck(11, food.id, itemPageId(party.id)),
         stuck(12, drinks.id, itemPageId(party.id)),
       ],
@@ -3679,9 +3674,8 @@ describe("turning tasks", () => {
       under: "move-up",
     });
 
-    const placed = stickersOn(personalPage, sync.getState().stickers.values());
-    expect(placed.map(({ itemId }) => itemId)).toEqual([food.id, drinks.id]);
-    expect(new Set(placed.map(({ y }) => y)).size).toBe(2);
+    expect(listOf(personal.id)).toEqual([party.id, food.id, drinks.id]);
+    expect([...stickersOf(food.id), ...stickersOf(drinks.id)]).toEqual([]);
   });
 
   it("puts a task back as it was when the household refuses turning it", () => {
@@ -3695,6 +3689,6 @@ describe("turning tasks", () => {
       kind: ItemKind.TASK,
       date: dentist.date,
     });
-    expect(stickersOf(dentist.id)).toHaveLength(2);
+    expect(stickersOf(dentist.id)).toHaveLength(1);
   });
 });

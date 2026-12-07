@@ -50,6 +50,10 @@ message Item {
   // the same on all its occurrences, and empty for every other item. Only the household sets it.
   // An occurrence changes on its own, and moves only with its series, in Google Calendar.
   string series_id = 17;
+  // Where it is among the items in its space under the same parent, which sort by position, then
+  // by id. Made of 0-9, A-Z and a-z, never ending in 0, and compared character by character, so an
+  // item can always go between two others: "V" between "U" and "W", "UV" between "U" and "V".
+  string position = 18;
 }
 
 // Where a repeating task's next date comes from when it's ticked.
@@ -73,9 +77,9 @@ enum ItemKind {
   ITEM_KIND_NOTE = 3;
 }
 
-// Creates an item. A device sends a task with its sticker on its space's page, in the same push; a
-// note gets no sticker there. An event can only be created in a space with a Google calendar, whose
-// calendar_state isn't none, and the household writes it to that calendar.
+// Creates an item, at the end of its space's list: the household gives it a position after every
+// other item at the top of its space. An event can only be created in a space with a Google
+// calendar, whose calendar_state isn't none, and the household writes it to that calendar.
 message ItemCreate {
   // A new UUID version 7, made by the device.
   string item_id = 1;
@@ -142,9 +146,9 @@ message ItemSetRepeat {
   RepeatFrom repeat_from = 3;
 }
 
-// Moves an item, and everything under it, to another space, which changes who sees them; a device
-// moves a task's sticker to the new space's page in the same push. The move made last wins. An item
-// under another must be taken out first. Events go only to a space with a Google calendar.
+// Moves an item, and everything under it, to another space, which changes who sees them, at the end
+// of the new space's list. The move made last wins. An item under another must be taken out first.
+// Events go only to a space with a Google calendar.
 message ItemMove {
   // Refused for an occurrence of a repeating event, or an item with one under it: its series moves
   // in Google Calendar.
@@ -177,13 +181,23 @@ message ItemDelete {
   string item_id = 1;
 }
 
-// Puts an item under a task or note, or back at the top of its space. An item under a parent in
-// another space moves into that space, with everything under it. The change made last wins. A
-// device sends it with the item's sticker moving to the parent's body page, in the same push.
+// Puts an item at the end of the items under a task or note, or at the top of its space. An item
+// under a parent in another space moves into it, with everything under it. The change made last
+// wins. A device sends it in the same push as the item's sticker moving to the parent's body page.
 message ItemSetParent {
   string item_id = 1;
   // A task or note the member sees, other than the item or anything under it, or empty for the top
   // of the item's space. Refused in another space when it would move an occurrence of a repeating
   // event there.
   string parent_id = 2;
+}
+
+// Moves an item within its list, among the items in its space under the same parent, by giving it a
+// position between the items it goes between. The change made last wins, by the device's clock.
+// Anyone who can see the item's space can move it.
+message ItemSetPosition {
+  string item_id = 1;
+  // As Item.position describes: refused if it's empty, longer than 1,000 characters, ends in 0 or
+  // holds anything but 0-9, A-Z and a-z.
+  string position = 2;
 }

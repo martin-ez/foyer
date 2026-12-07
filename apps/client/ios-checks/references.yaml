@@ -11,7 +11,7 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: New task
 - inputText: ${output.task}
 - tapOn: Add task
-- assertVisible: "Task: ${output.task}"
+- assertVisible: "Done: ${output.task}"
 - tapOn: Notebook
 - tapOn: New note
 - assertVisible: Note, .*, page 1
@@ -31,7 +31,7 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - assertVisible: Close
 - tapOn: Close
 - tapOn: Hide notebook
-- tapOn: "Task: ${output.task}"
+- tapOn: ${output.task}
 - tapOn: Stick something here
 - tapOn: Find something to stick here
 - inputText: ${output.note}
@@ -48,7 +48,7 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: Take off “${output.note}”
 - assertNotVisible: "Note: ${output.note}"
 - tapOn: Close
-- tapOn: "Task: ${output.task}"
+- tapOn: ${output.task}
 - assertNotVisible: "Note: ${output.note}"
 - tapOn: Notebook
 - assertVisible: ${output.note}, page 1

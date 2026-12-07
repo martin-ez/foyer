@@ -12,7 +12,7 @@ import {
 import { saveScreenshot } from "./screenshot";
 import { allCardsMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, drag, pageTitle } from "./tasks";
+import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, drag, viewTitle } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -70,7 +70,7 @@ test("lays every card in the row's order, from the card of the view it came from
 
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(allCardsHeading(page)).toBeHidden();
-  await expect(pageTitle(page)).toHaveText(new RegExp(`^${second}, page \\d+$`));
+  await expect(viewTitle(page)).toHaveText(second);
 });
 
 test("shrinks a view into its card as its title is pulled down, and springs back when let go early", async ({
@@ -170,13 +170,13 @@ test("keeps each view as it was left while another is in front", async ({ page }
   const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
   await openCard(page, first);
   await page.getByRole("button", { name: "Notebook", exact: true }).click();
-  await expect(pageTitle(page)).toHaveText(`${first} notebook`);
+  await expect(viewTitle(page)).toHaveText(`${first} notebook`);
 
   await openCard(page, second);
-  await expect(pageTitle(page)).toHaveText(new RegExp(`^${second}, page \\d+$`));
+  await expect(viewTitle(page)).toHaveText(second);
   await openCard(page, "Today");
   await openCard(page, first);
-  await expect(pageTitle(page)).toHaveText(`${first} notebook`);
+  await expect(viewTitle(page)).toHaveText(`${first} notebook`);
 });
 
 test("swipes along the cards on a phone, and jumps to one by its name", async ({
@@ -221,7 +221,7 @@ test("makes a space from the cards, and its card comes forward", async ({ page }
   if (testInfo.project.name === "phone") await expectCentredAndChosen(page, name);
   await expect(card(page, name)).toBeInViewport();
   await card(page, name).click();
-  await expect(pageTitle(page)).toHaveText(new RegExp(`^${name}, page \\d+$`));
+  await expect(viewTitle(page)).toHaveText(name);
 });
 
 test("cancels a new space without making it", async ({ page }, testInfo) => {
@@ -271,7 +271,7 @@ test("lists archived spaces, to open them read-only and to restore them", async 
 
   await page.getByRole("button", { name: `Open ${space}` }).click();
   await expect(allCardsHeading(page)).toBeHidden();
-  await expect(pageTitle(page)).toHaveText(new RegExp(`^${space}, page \\d+$`));
+  await expect(viewTitle(page)).toHaveText(space);
   await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
 
   await showAllCards(page);

@@ -272,9 +272,7 @@ type GoogleConnectionRow = {
 
 type PageRow = {
   id: string;
-  kind: "month" | "week" | "day" | "space" | "item";
-  space_id: string | null;
-  number: number | null;
+  kind: "month" | "week" | "day" | "item";
   item_id: string | null;
   width: number;
   height: number;
@@ -300,6 +298,7 @@ type ItemRow = {
   starts_at: number | null;
   ends_at: number | null;
   series_id: string | null;
+  position: string;
   seq: number;
   owner_id: string | null;
 };
@@ -382,18 +381,18 @@ const selectSpaces = `SELECT spaces.id, spaces.kind, spaces.owner_id, spaces.nam
 
 const selectGoogleConnections = "SELECT member_id, state, seq FROM google_connections";
 
-/** Joins each of the `pages` to the space whose members see it, as `spaces`: a space page's own,
- *  or an item page's item's. Calendar pages have none, as every member sees them. */
+/** Joins each of the `pages` to the space whose members see it, as `spaces`: an item page's
+ *  item's. Calendar pages have none, as every member sees them. */
 export const joinPageSpace = `LEFT JOIN items AS page_items ON page_items.id = pages.item_id
-  LEFT JOIN spaces ON spaces.id = coalesce(pages.space_id, page_items.space_id)`;
+  LEFT JOIN spaces ON spaces.id = page_items.space_id`;
 
 const pagesWithOwner = `pages ${joinPageSpace}
   WHERE (pages.kind != 'item' OR page_items.id IS NOT NULL)`;
 
 const pageSeenBy = "(spaces.owner_id IS NULL OR spaces.owner_id = ?)";
 
-const selectPages = `SELECT pages.id, pages.kind, pages.space_id, pages.number, pages.item_id,
-  pages.width, pages.height, pages.seq, spaces.owner_id FROM ${pagesWithOwner}`;
+const selectPages = `SELECT pages.id, pages.kind, pages.item_id, pages.width, pages.height,
+  pages.seq, spaces.owner_id FROM ${pagesWithOwner}`;
 
 const itemsWithOwner = "items JOIN spaces ON spaces.id = items.space_id";
 
@@ -401,7 +400,8 @@ const itemSeenBy = "(spaces.owner_id IS NULL OR spaces.owner_id = ?)";
 
 const itemColumns = `items.id, items.kind, items.space_id, items.title, items.description,
   items.date, items.time, items.repeat, items.repeat_from, items.parent_id, items.created_by, items.created_at,
-  items.starts_on, items.ends_on, items.starts_at, items.ends_at, items.series_id, items.seq`;
+  items.starts_on, items.ends_on, items.starts_at, items.ends_at, items.series_id, items.position,
+  items.seq`;
 
 const selectItems = `SELECT ${itemColumns}, spaces.owner_id FROM ${itemsWithOwner}`;
 
@@ -473,7 +473,6 @@ const pageKinds = {
   month: PageKind.MONTH,
   week: PageKind.WEEK,
   day: PageKind.DAY,
-  space: PageKind.SPACE,
   item: PageKind.ITEM,
 } as const;
 
@@ -660,8 +659,6 @@ function pageRow(page: PageRow): VisibleRow {
   const value = create(PageSchema, {
     id: page.id,
     kind: pageKinds[page.kind],
-    spaceId: page.space_id ?? "",
-    number: page.number ?? 0,
     itemId: page.item_id ?? "",
     width: page.width,
     height: page.height,
@@ -691,6 +688,7 @@ function itemRow(item: ItemRow): VisibleRow {
     ...(item.starts_at === null ? {} : { startsAt: timestampFromMs(item.starts_at) }),
     ...(item.ends_at === null ? {} : { endsAt: timestampFromMs(item.ends_at) }),
     seriesId: item.series_id ?? "",
+    position: item.position,
   });
   return {
     row: create(RowSchema, { seq: BigInt(item.seq), row: { case: "item", value } }),

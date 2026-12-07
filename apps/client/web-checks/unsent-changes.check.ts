@@ -5,7 +5,7 @@ import { closeAllCards, showAllCards, titleHandle } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, openApp, openSpace, openSpaceOfItsOwn, stickerOf } from "./tasks";
+import { bundleBuildTimeout, openApp, openSpace, openSpaceOfItsOwn, taskRow } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -69,7 +69,7 @@ test(
     await upToDate(page, timeToConnectAgain);
     await saved(page);
     const other = await sameMemberInAnotherBrowser(browser, space);
-    await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
+    await expectOnAnotherDevice(taskRow(other, title)).toBeVisible();
     await other.context().close();
   },
 );
@@ -93,7 +93,7 @@ test("never sends a member's unsent changes for another member signed in on the 
   await upToDate(shared);
   await saved(shared);
   const other = await sameMemberInAnotherBrowser(browser, space);
-  await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
+  await expectOnAnotherDevice(taskRow(other, title)).toBeVisible();
   await other.context().close();
 });
 
@@ -121,12 +121,12 @@ test(
     await expect(page.getByText(/^Couldn't save/)).toBeHidden();
     await saveScreenshot(page, testInfo, "reloaded-as-another-member");
     const other = await sameMemberInAnotherBrowser(browser, space);
-    await expect(stickerOf(other, title)).toBeHidden();
+    await expect(taskRow(other, title)).toBeHidden();
 
     await signIn(shared, member);
     await upToDate(shared);
     await saved(shared);
-    await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
+    await expectOnAnotherDevice(taskRow(other, title)).toBeVisible();
     await other.context().close();
   },
 );
@@ -157,7 +157,7 @@ test(
     await page.getByRole("button", { name: "Account" }).click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(
-      page.getByText(/^\d+ changes aren't saved yet\. Signing out now loses them\.$/),
+      page.getByText("1 change isn't saved yet. Signing out now loses it.", { exact: true }),
     ).toBeVisible();
     await saveScreenshot(page, testInfo, "sign-out-with-unsent-changes");
     await page.getByRole("button", { name: "Stay signed in" }).click();
@@ -172,6 +172,6 @@ test(
 
     await saved(page);
     await openSpace(page, space);
-    await expect(stickerOf(page, title)).toBeHidden();
+    await expect(taskRow(page, title)).toBeHidden();
   },
 );

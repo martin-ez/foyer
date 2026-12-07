@@ -9,9 +9,9 @@ import {
   addTask,
   bundleBuildTimeout,
   openSpaceOfItsOwn,
-  pageTitle,
-  stickerOf,
+  taskRow,
   todayInBrowser,
+  viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -20,7 +20,7 @@ test.beforeEach(() => {
 
 async function addTaskForToday(page: Page): Promise<string> {
   const title = await addTask(page);
-  await stickerOf(page, title).click();
+  await taskRow(page, title).click();
   await page.getByLabel("Date").fill(await todayInBrowser(page));
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Close" }).click();
@@ -34,7 +34,7 @@ test("lists today's tasks, to open and to tick", async ({ page }, testInfo) => {
 
   await openCard(page, "Today");
 
-  await expect(pageTitle(page)).toHaveText("Today");
+  await expect(viewTitle(page)).toHaveText("Today");
   await expect(page.getByText(await describeDayInBrowser(page, 0), { exact: true })).toBeVisible();
   const tasks = page.getByRole("list", { name: "Tasks" });
   await expect(tasks.getByRole("button", { name: title })).toBeVisible();
@@ -42,7 +42,6 @@ test("lists today's tasks, to open and to tick", async ({ page }, testInfo) => {
 
   await tasks.getByRole("button", { name: title }).click();
   await expect(page.getByLabel("Title")).toHaveValue(title);
-  await expect(page.getByRole("button", { name: "Show on its page" })).toBeHidden();
   await page.getByRole("button", { name: "Close" }).click();
   await tasks.getByRole("checkbox", { name: `Done: ${title}` }).click();
   await expect(tasks.getByRole("button", { name: title })).toBeHidden();

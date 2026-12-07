@@ -10,11 +10,11 @@ name: Turns an Inbox task into a note, which opens in the Inbox's notebook
 - tapOn: New task
 - inputText: ${output.task}
 - tapOn: Add task
-- tapOn: "Task: ${output.task}"
+- tapOn: ${output.task}
 - scrollUntilVisible:
     element: Turn into a note
 - tapOn: Turn into a note
-- assertVisible: It comes off the Inbox's page.
+- assertVisible: Turn it into a note
 - takeScreenshot: turn-into-note-ipad
 - tapOn: Turn it into a note
 - assertVisible: ${output.task}, page 1
@@ -25,4 +25,4 @@ name: Turns an Inbox task into a note, which opens in the Inbox's notebook
     timeout: 10000
 - takeScreenshot: turned-into-note-ipad
 - tapOn: Hide notebook
-- assertNotVisible: "Task: ${output.task}"
+- assertNotVisible: "Done: ${output.task}"

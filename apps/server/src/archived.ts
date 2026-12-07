@@ -61,8 +61,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case "spaceSetColour":
       return space(change.value.spaceId);
     case "pageCreate": {
-      const { kind, spaceId, itemId } = change.value;
-      if (kind === PageKind.SPACE) return space(spaceId);
+      const { kind, itemId } = change.value;
       return kind === PageKind.ITEM ? ofItem(itemId) : [];
     }
     case "itemCreate":
@@ -77,6 +76,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case "itemSetTime":
     case "itemSetRepeat":
     case "itemSetKind":
+    case "itemSetPosition":
     case "itemDelete":
     case "taskTick":
     case "taskUntick":

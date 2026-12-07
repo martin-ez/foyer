@@ -2,7 +2,6 @@ import { firstDayOfWeek } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { Completion } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { timeOf, todayEvents } from "../calendar/events";
 import { notesInOrder } from "../notebook/notes";
@@ -60,7 +59,6 @@ export type CardSource = {
   members: readonly Member[];
   spaces: readonly Space[];
   items: ReadonlyMap<string, Item>;
-  stickers: ReadonlyMap<string, Sticker>;
   completions: ReadonlyMap<string, Completion>;
 };
 
@@ -77,7 +75,7 @@ export function cardContents(
   switch (place.kind) {
     case "today": {
       const today = localToday(now);
-      const tasks = todayList(today, source.spaces, items, source.stickers.values(), done);
+      const tasks = todayList(today, source.spaces, items, done);
       return {
         kind: "today",
         date: today,
@@ -92,7 +90,7 @@ export function cardContents(
       const inbox = source.spaces.find(
         ({ kind, ownerId }) => kind === SpaceKind.INBOX && ownerId === source.memberId,
       );
-      const waiting = inbox ? waitingIn(inbox.id, items, source.stickers, done) : [];
+      const waiting = inbox ? waitingIn(inbox.id, items, done) : [];
       return {
         kind: "inbox",
         memberId: source.memberId,
@@ -187,13 +185,8 @@ function lastMoment({ startsAt, endsAt }: { startsAt: number; endsAt: number }):
   return endsAt > startsAt ? endsAt - 1 : endsAt;
 }
 
-function waitingIn(
-  spaceId: string,
-  items: readonly Item[],
-  stickers: ReadonlyMap<string, Sticker>,
-  done: ReadonlySet<string>,
-): CardItem[] {
-  const tasks = spaceTree(spaceId, items, stickers.values()).flatMap(({ item, depth }) =>
+function waitingIn(spaceId: string, items: readonly Item[], done: ReadonlySet<string>): CardItem[] {
+  const tasks = spaceTree(spaceId, items).flatMap(({ item, depth }) =>
     depth === 0 && item.kind === ItemKind.TASK && !done.has(item.id) ? [item] : [],
   );
   const notes = notesInOrder(items).filter(

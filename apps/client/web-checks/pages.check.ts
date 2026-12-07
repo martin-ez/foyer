@@ -27,18 +27,6 @@ test("moves between days, and back to today", async ({ page }) => {
   await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
 });
 
-test("opens a space on its newest page", async ({ page }, testInfo) => {
-  await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "Spaces" }).click();
-  await page.getByRole("button", { name: "Open Inbox" }).click();
-
-  const heading = page.getByRole("heading");
-  await expect(heading).toHaveText(/^Inbox, page \d+$/);
-  await expect(page.getByLabel((await heading.textContent()) ?? "", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
-  await saveScreenshot(page, testInfo, "space-page");
-});
-
 test("shows and hides the spaces", async ({ page }) => {
   await openCard(page, "Inbox");
   await page.getByRole("button", { name: "Spaces" }).click();

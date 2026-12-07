@@ -8,7 +8,14 @@ import { oneViewport } from "./browser";
 import { line } from "./ink";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { addTask, bundleBuildTimeout, openSpaceOfItsOwn, sameMemberOnAnotherDevice } from "./tasks";
+import {
+  addTask,
+  bundleBuildTimeout,
+  openSpaceOfItsOwn,
+  sameMemberOnAnotherDevice,
+  stickerOf,
+  taskRow,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -23,12 +30,17 @@ test(
       stroke(line({ x: 300, y: 260 }, { x: 520, y: 340 }, 120), Tool.MONOLINE, 0x2255aa, 2, 1_800),
     ]);
     const space = await openSpaceOfItsOwn(page);
-    await addTask(page);
+    const party = await addTask(page, `Party ${Date.now()}`);
+    await taskRow(page, party).click();
+    const cake = `Cake ${Date.now()}`;
+    await page.getByLabel("New task under it").fill(cake);
+    await page.getByRole("button", { name: "Add under it" }).click();
+    await expect(stickerOf(page, cake)).toBeVisible();
 
     const added = await page.evaluate((json) => window.foyerTest?.addStrokes?.(json), fixture);
     const scene = await sceneOn(page);
 
-    expect(scene?.page).toMatchObject({ kind: "space", ...a4Portrait });
+    expect(scene?.page).toMatchObject({ kind: "item", ...a4Portrait });
     expect(scene?.stickers).toEqual([expect.objectContaining({ kind: "task", hidden: false })]);
     expect(scene?.strokes.map(({ id }) => id)).toEqual(added);
     expect(scene?.strokes).toEqual([
@@ -48,6 +60,7 @@ test(
     await saveScreenshot(page, testInfo, "stroke-fixture-added");
 
     const other = await sameMemberOnAnotherDevice(page, space);
+    await taskRow(other, party).click();
     await expectOnAnotherDevice
       .poll(async () => (await sceneOn(other))?.strokes.map(({ id }) => id))
       .toEqual(added);

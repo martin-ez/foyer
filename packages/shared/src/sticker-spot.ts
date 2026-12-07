@@ -53,24 +53,3 @@ export function stickerSpotOnPage(
   const lowest = Math.max(page.height - pageMargin - stickerSizeOf(kind).height, 0);
   return nextStickerSpot(page, stickers, kind) ?? { x: pageMargin, y: lowest };
 }
-
-/** A space's newest page, as placing a sticker needs it: its number, its size and what's on it. */
-export type NewestSpacePage = {
-  number: number;
-  size: PageSize;
-  stickers: readonly StickerOnPage[];
-};
-
-/** Where a new sticker of `kind` goes in a space: the next free spot on its newest page, or the
- *  top of the page after it when that one is full, or of page 1 when the space has no page yet.
- *  Says whether that page still has to be created, at `newPageSize`. */
-export function stickerSpotInSpace(
-  newest: NewestSpacePage | null,
-  kind: StickerKindName | null,
-  newPageSize: PageSize,
-): { number: number; at: PagePoint; isNewPage: boolean } {
-  const spot = newest && nextStickerSpot(newest.size, newest.stickers, kind);
-  if (newest && spot) return { number: newest.number, at: spot, isNewPage: false };
-  const top = nextStickerSpot(newPageSize, [], kind) ?? { x: 0, y: 0 };
-  return { number: (newest?.number ?? 0) + 1, at: top, isNewPage: true };
-}

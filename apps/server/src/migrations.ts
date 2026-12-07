@@ -442,6 +442,102 @@ export const householdMigrations: readonly Migration[] = [
     bury("page", pages);
     sql.exec(`DELETE FROM pages WHERE id IN (${pages})`);
   },
+  (sql) => {
+    sql.exec(`ALTER TABLE items ADD COLUMN position TEXT NOT NULL DEFAULT '';
+    ALTER TABLE items ADD COLUMN position_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE items ADD COLUMN position_change_id TEXT NOT NULL DEFAULT ''`);
+
+    type Spot = { page: number; y: number; x: number };
+    const compare = (a: Spot, b: Spot) => a.page - b.page || a.y - b.y || a.x - b.x;
+    const spots = new Map<string, Spot>();
+    const keep = (itemId: string, spot: Spot) => {
+      const known = spots.get(itemId);
+      if (!known || compare(spot, known) < 0) spots.set(itemId, spot);
+    };
+    const onSpacePages = sql.exec<{ item_id: string; number: number; y: number; x: number }>(
+      `SELECT stickers.item_id, pages.number, stickers.y, stickers.x
+       FROM stickers JOIN pages ON pages.id = stickers.page_id
+       JOIN items ON items.id = stickers.item_id
+       WHERE pages.kind = 'space' AND pages.space_id = items.space_id AND items.parent_id IS NULL`,
+    );
+    for (const { item_id, number, y, x } of onSpacePages.toArray()) {
+      keep(item_id, { page: number, y, x });
+    }
+    const onParents = sql.exec<{ item_id: string; y: number; x: number }>(
+      `SELECT stickers.item_id, stickers.y, stickers.x
+       FROM stickers JOIN items ON items.id = stickers.item_id
+       WHERE items.parent_id IS NOT NULL AND stickers.page_id = 'item:' || items.parent_id`,
+    );
+    for (const { item_id, y, x } of onParents.toArray()) keep(item_id, { page: 0, y, x });
+
+    const digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    const after = (position: string) => {
+      const last = position.charAt(position.length - 1);
+      if (last === "z") return `${position}1`;
+      return position.slice(0, -1) + digits.charAt(digits.indexOf(last) + 1);
+    };
+    const lists = new Map<string, string[]>();
+    const items = sql.exec<{ id: string; space_id: string; parent_id: string | null }>(
+      "SELECT id, space_id, parent_id FROM items ORDER BY id",
+    );
+    for (const { id, space_id, parent_id } of items.toArray()) {
+      const list = `${space_id} ${parent_id ?? ""}`;
+      lists.set(list, [...(lists.get(list) ?? []), id]);
+    }
+    for (const ids of lists.values()) {
+      const inOrder = ids.sort((a, b) => {
+        const spotA = spots.get(a);
+        const spotB = spots.get(b);
+        if (spotA && spotB) {
+          const bySpot = compare(spotA, spotB);
+          if (bySpot !== 0) return bySpot;
+        } else if (spotA || spotB) {
+          return spotA ? -1 : 1;
+        }
+        return a < b ? -1 : 1;
+      });
+      let position = "V";
+      for (const id of inOrder) {
+        const seq = sql
+          .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+          .one().seq;
+        sql.exec("UPDATE items SET position = ?, seq = ? WHERE id = ?", position, seq, id);
+        position = after(position);
+      }
+    }
+
+    const pages = "SELECT id FROM pages WHERE kind = 'space'";
+    const gone = sql.exec<{ gone: number }>(`SELECT EXISTS (${pages}) AS gone`).one().gone;
+    if (!gone) return;
+    const seq = sql
+      .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+      .one().seq;
+    const bury = (kind: string, ids: string) =>
+      sql.exec(
+        `INSERT OR REPLACE INTO tombstones (kind, id, visible_to, seq)
+         SELECT ?, id, (SELECT owner_id FROM spaces WHERE spaces.id = space_id), ?
+         FROM (${ids})`,
+        kind,
+        seq,
+      );
+    const stickers = `SELECT stickers.id, pages.space_id FROM stickers
+      JOIN pages ON pages.id = stickers.page_id WHERE pages.kind = 'space'`;
+    const groups = `SELECT text_groups.id, pages.space_id FROM text_groups
+      JOIN pages ON pages.id = text_groups.page_id WHERE pages.kind = 'space'`;
+    bury("sticker", stickers);
+    sql.exec(`DELETE FROM stickers WHERE id IN (SELECT id FROM (${stickers}))`);
+    bury(
+      "text_block",
+      `SELECT text_blocks.id, groups.space_id FROM text_blocks
+       JOIN (${groups}) AS groups ON groups.id = text_blocks.group_id`,
+    );
+    sql.exec(`DELETE FROM text_blocks WHERE group_id IN (SELECT id FROM (${groups}))`);
+    bury("text_group", groups);
+    sql.exec(`DELETE FROM text_groups WHERE id IN (SELECT id FROM (${groups}))`);
+    sql.exec(`DELETE FROM strokes WHERE page_id IN (${pages})`);
+    bury("page", "SELECT id, space_id FROM pages WHERE kind = 'space'");
+    sql.exec(`DELETE FROM pages WHERE kind = 'space'`);
+  },
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

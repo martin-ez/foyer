@@ -1,19 +1,40 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  type AccessibilityActionEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type ViewProps,
+} from "react-native";
 import { NotePicture, Picture } from "../design/pictures";
-import { text, textState } from "../design/styles";
-import { colours, lines, radii, sizes, spacing } from "../design/tokens";
+import { lifted, text, textState } from "../design/styles";
+import { colours, liftedHold, lines, radii, sizes, spacing } from "../design/tokens";
 import { SpaceName } from "../spaces/space-tab";
 import type { RowDetail } from "./row-details";
+import { useRowDrag } from "./row-drag";
+import { holdToLift, type RowGestures } from "./row-gestures";
 
 /** The items under an item in a list: how many there are, whether they're folded away, and what
  *  folds or unfolds them. */
 export type RowUnder = { count: number; folded: boolean; onFold: () => void };
 
+/** How a row moves within its list: what it hears as it's held and dragged, whether it's the row
+ *  held, how far down it's dragged, with the row held when it's under it, and what moves it one
+ *  place up or down, when it can. */
+export type RowMoving = {
+  gestures: RowGestures;
+  held: boolean;
+  by: number;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+};
+
 /** An item as a row in a list, indented by its depth: its tick, ticket or page, its title and its
  *  second line, after its `space` where spaces meet. A ticked task is crossed out in `ticked`, the
- *  colour of whoever ticked it. Tapping the row opens the item. */
+ *  colour of whoever ticked it. Tapping the row opens it, and `moving` lets it move up or down. */
 export function ListRow({
   item,
   depth,
@@ -21,6 +42,8 @@ export function ListRow({
   space,
   ticked,
   under,
+  moving,
+  onLayout,
   onTick,
   onOpen,
 }: {
@@ -31,9 +54,34 @@ export function ListRow({
   /** The colour of whoever ticked the task, or null while it's open. */
   ticked: string | null;
   under?: RowUnder;
+  moving?: RowMoving;
+  onLayout?: ViewProps["onLayout"];
   onTick: (done: boolean) => void;
   onOpen: () => void;
 }) {
+  const drag = useRowDrag(moving?.gestures ?? stays, moving !== undefined);
+  const actions = [
+    ...(moving?.onMoveUp ? [{ name: "moveUp", label: "Move up" }] : []),
+    ...(moving?.onMoveDown ? [{ name: "moveDown", label: "Move down" }] : []),
+  ];
+  const act = ({ nativeEvent }: AccessibilityActionEvent) => {
+    if (nativeEvent.actionName === "moveUp") moving?.onMoveUp?.();
+    if (nativeEvent.actionName === "moveDown") moving?.onMoveDown?.();
+  };
+  const shifted = moving?.held
+    ? [
+        styles.held,
+        {
+          transform: [
+            { translateY: moving.by - liftedHold.raise },
+            { rotate: `${liftedHold.turn}deg` },
+            { scale: liftedHold.scale },
+          ],
+        },
+      ]
+    : moving?.by
+      ? { transform: [{ translateY: moving.by }] }
+      : null;
   const label =
     item.kind === ItemKind.EVENT
       ? `Event: ${item.title}`
@@ -42,7 +90,12 @@ export function ListRow({
         : undefined;
   const strike = ticked === null ? null : [textState.done, { textDecorationColor: ticked }];
   return (
-    <View role="listitem" style={[styles.row, { paddingLeft: depth * sizes.row.indent }]}>
+    <View
+      role="listitem"
+      {...drag}
+      onLayout={onLayout}
+      style={[styles.row, { paddingLeft: depth * sizes.row.indent }, shifted]}
+    >
       {item.kind === ItemKind.TASK ? (
         <RoundTick title={item.title} ticked={ticked} onTick={onTick} />
       ) : (
@@ -57,7 +110,11 @@ export function ListRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label === undefined ? undefined : withDetails(label, space, details)}
+        accessibilityActions={actions.length > 0 ? actions : undefined}
+        onAccessibilityAction={act}
         onPress={onOpen}
+        onLongPress={moving && Platform.OS !== "web" ? () => {} : undefined}
+        delayLongPress={holdToLift}
         style={styles.lines}
       >
         <Text style={[text.entry, strike]}>{item.title}</Text>
@@ -154,6 +211,13 @@ function withDetails(
   return [label, ...named, ...details.map(({ text: said }) => said)].join(", ");
 }
 
+const stays: RowGestures = {
+  lifted: () => {},
+  dragged: () => {},
+  dropped: () => {},
+  cancelled: () => {},
+};
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
@@ -161,6 +225,7 @@ const styles = StyleSheet.create({
     gap: spacing.medium,
     paddingVertical: spacing.small,
   },
+  held: { ...lifted, backgroundColor: colours.surface, zIndex: 1 },
   tick: {
     width: sizes.row.tick,
     height: sizes.row.tick,

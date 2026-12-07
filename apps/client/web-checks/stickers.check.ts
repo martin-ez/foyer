@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
@@ -9,10 +9,10 @@ import {
   bundleBuildTimeout,
   drag,
   openSpaceOfItsOwn,
-  pageNumberIn,
-  pageTitle,
   sameMemberOnAnotherDevice,
   stickerOf,
+  taskRow,
+  viewTitle,
 } from "./tasks";
 
 let space = "";
@@ -22,21 +22,21 @@ test.beforeEach(async ({ page }) => {
   space = await openSpaceOfItsOwn(page);
 });
 
-test("adds a task to a space's page, as a sticker", async ({ page }, testInfo) => {
-  await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
-  await page.getByRole("textbox", { name: "New task", exact: true }).fill("   ");
-  await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
-
-  const title = await addTask(page);
-
-  await expect(pageTitle(page)).toHaveText(`${space}, page 1`);
+async function taskOnABodyPage(page: Page): Promise<{ parent: string; title: string }> {
+  const parent = await addTask(page, `Party ${Date.now()}`);
+  await taskRow(page, parent).click();
+  const title = `Cake ${Date.now()}`;
+  await page.getByLabel("New task under it").fill(title);
+  await page.getByRole("button", { name: "Add under it" }).click();
   await expect(stickerOf(page, title)).toBeVisible();
-  await saveScreenshot(page, testInfo, "task-sticker");
-});
+  await saved(page);
+  return { parent, title };
+}
 
 test("moves a sticker by dragging it, on this device and another", async ({ page }, testInfo) => {
-  const title = await addTask(page);
+  const { parent, title } = await taskOnABodyPage(page);
   const other = await sameMemberOnAnotherDevice(page, space);
+  await taskRow(other, parent).click();
   const before = await boxOf(stickerOf(other, title));
 
   await drag(page, stickerOf(page, title), { x: 60, y: 0 });
@@ -49,7 +49,7 @@ test("moves a sticker by dragging it, on this device and another", async ({ page
 });
 
 test("keeps a dragged sticker under the pointer on a zoomed page", async ({ page }) => {
-  const title = await addTask(page);
+  const { title } = await taskOnABodyPage(page);
   const sticker = stickerOf(page, title);
   const box = await boxOf(sticker);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -66,52 +66,29 @@ test("keeps a dragged sticker under the pointer on a zoomed page", async ({ page
 test("opens a sticker's task by tapping it, with its body page below", async ({
   page,
 }, testInfo) => {
-  const title = await addTask(page);
+  const { title } = await taskOnABodyPage(page);
 
   await stickerOf(page, title).click();
 
-  await expect(pageTitle(page)).toHaveText(title);
+  await expect(viewTitle(page)).toHaveText(title);
   await expect(page.getByLabel("Title")).toHaveValue(title);
   await expect(page.getByLabel(title, { exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "open-task");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByLabel("Title")).toBeHidden();
-  await expect(stickerOf(page, title)).toBeVisible();
+  await expect(taskRow(page, title)).toBeVisible();
 });
 
 test("keeps a task open while the Calendar is shown", async ({ page }) => {
   const title = await addTask(page);
-  await stickerOf(page, title).click();
-  await expect(pageTitle(page)).toHaveText(title);
+  await taskRow(page, title).click();
+  await expect(viewTitle(page)).toHaveText(title);
 
   await openCard(page, "Calendar");
   await expect(page.getByLabel("Title")).toBeHidden();
-  await expect(pageTitle(page)).not.toHaveText(title);
+  await expect(viewTitle(page)).not.toHaveText(title);
   await openCard(page, space);
 
-  await expect(pageTitle(page)).toHaveText(title);
+  await expect(viewTitle(page)).toHaveText(title);
   await expect(page.getByLabel("Title")).toHaveValue(title);
-});
-
-test("puts a task on the space's next page once its newest page is full", async ({
-  page,
-}, testInfo) => {
-  const heading = pageTitle(page);
-  const first = pageNumberIn(await heading.textContent());
-  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
-
-  let title = "";
-  for (let added = 0; added < 20 && pageNumberIn(await heading.textContent()) === first; added++) {
-    title = await addTask(page);
-  }
-
-  await expect(heading).toHaveText(`${space}, page ${first + 1}`);
-  await expect(stickerOf(page, title)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
-  await page.getByRole("button", { name: "Previous page" }).click();
-  await expect(heading).toHaveText(`${space}, page ${first}`);
-  await expect(stickerOf(page, title)).toBeHidden();
-  await saveScreenshot(page, testInfo, "full-page");
-  await page.getByRole("button", { name: "Next page" }).click();
-  await expect(heading).toHaveText(`${space}, page ${first + 1}`);
 });

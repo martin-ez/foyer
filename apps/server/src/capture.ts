@@ -1,15 +1,10 @@
 import { create } from "@bufbuild/protobuf";
-import { newId, pageSizeFor, spacePageId, stickerSpotInSpace } from "@foyer/shared";
+import { newId } from "@foyer/shared";
 import { ItemCreateSchema, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { PageCreateSchema, PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
-import { StickerKind, StickerPlaceSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import type { Applied } from "./changes";
 import { utcDay } from "./days";
 import { createItem } from "./items";
-import { createPage, newestPageOf } from "./pages";
 import type { RowKey } from "./rows";
 import { hashSecret, newSecret } from "./secrets";
-import { placeSticker } from "./stickers";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -103,9 +98,9 @@ export async function useCaptureKey(
   };
 }
 
-/** Adds a task with a checked title to a key's member's Inbox, as if their device had pushed it,
- *  with its sticker in the next free spot, each a change made at `now`. Counts it among the key's
- *  captures that day, by UTC. Returns the rows it changed. */
+/** Adds a task with a checked title at the end of a key's member's Inbox, as if their device had
+ *  pushed it, as a change made at `now`. Counts it among the key's captures that day, by UTC.
+ *  Returns the rows it changed. */
 export function captureTask(
   storage: DurableObjectStorage,
   { keyId, memberId }: Pick<UsedCaptureKey, "keyId" | "memberId">,
@@ -126,25 +121,12 @@ export function captureTask(
     const inbox = sql
       .exec<{ id: string }>("SELECT id FROM spaces WHERE kind = 'inbox' AND owner_id = ?", memberId)
       .one().id;
-    const size = pageSizeFor("space");
-    const spot = stickerSpotInSpace(newestPageOf(sql, inbox), "task", size);
-    const pageId = spacePageId(inbox, spot.number);
-    const itemId = newId();
-    const made = () => ({ at: now, changeId: newId() });
-
-    const steps: Applied[] = [];
-    if (spot.isNewPage) {
-      const page = { pageId, kind: PageKind.SPACE, spaceId: inbox, number: spot.number, ...size };
-      steps.push(createPage(sql, memberId, made(), create(PageCreateSchema, page)));
+    const item = { itemId: newId(), kind: ItemKind.TASK, spaceId: inbox, title };
+    const made = { at: now, changeId: newId() };
+    const applied = createItem(sql, memberId, made, create(ItemCreateSchema, item));
+    if ("refused" in applied) {
+      throw new Error(`The household refused a capture: ${applied.refused}`);
     }
-    const item = { itemId, kind: ItemKind.TASK, spaceId: inbox, title };
-    steps.push(createItem(sql, memberId, made(), create(ItemCreateSchema, item)));
-    const sticker = { stickerId: newId(), pageId, ...spot.at, kind: StickerKind.TASK, itemId };
-    steps.push(placeSticker(sql, memberId, made(), create(StickerPlaceSchema, sticker)));
-
-    return steps.flatMap((step) => {
-      if ("refused" in step) throw new Error(`The household refused a capture: ${step.refused}`);
-      return step.changed;
-    });
+    return applied.changed;
   });
 }

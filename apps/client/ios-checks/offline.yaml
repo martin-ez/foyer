@@ -111,7 +111,7 @@ onFlowComplete:
 - repeat:
     label: Open the task to delete it, tapping its sticker again if a tap is lost
     while:
-      notVisible: Show on its page
+      notVisible: Delete task
     times: 3
     commands:
       - tapOn: "Task: ${output.task}.*"

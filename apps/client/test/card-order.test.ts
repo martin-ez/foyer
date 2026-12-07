@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describe, expect, it } from "vitest";
-import { cardPlaces, placeName, samePlace } from "../src/cards/card-order";
+import { byCardOrder, cardPlaces, placeName, samePlace } from "../src/cards/card-order";
 
 const alex = "019a8f4e-5c00-7000-8000-000000000001";
 const sam = "019a8f4e-5c00-7000-8000-000000000002";
@@ -56,6 +56,20 @@ describe("cardPlaces", () => {
     const places = cardPlaces(alex, [archived, samsOwn, work]);
 
     expect(places.slice(3)).toEqual([{ kind: "space", spaceId: work.id }]);
+  });
+});
+
+describe("byCardOrder", () => {
+  it("sorts the Inbox first, then the shared spaces, then personal ones, each as they were made", () => {
+    const sorted = [garden, christmas, work, home, inbox].sort(byCardOrder);
+
+    expect(sorted.map(({ id }) => id)).toEqual([
+      inbox.id,
+      home.id,
+      christmas.id,
+      work.id,
+      garden.id,
+    ]);
   });
 });
 

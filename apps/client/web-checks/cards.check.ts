@@ -10,7 +10,7 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   openSpace,
-  stickerOf,
+  taskRow,
   todayInBrowser,
 } from "./tasks";
 
@@ -20,7 +20,7 @@ test.beforeEach(() => {
 
 async function addTaskForToday(page: Page, title: string) {
   await addTask(page, title);
-  await stickerOf(page, title).click();
+  await taskRow(page, title).click();
   await page.getByLabel("Date").fill(await todayInBrowser(page));
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Close" }).click();

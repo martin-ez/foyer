@@ -4,17 +4,18 @@ package foyer.page.v1;
 
 // A paper-like sheet of a fixed size, which ink and stickers are placed on, at positions in points
 // (1/72 of an inch) from its top-left corner, with y growing downwards. Devices receive the pages
-// they can see: who sees a page follows the household, space or item it belongs to.
+// they can see: who sees a page follows the household or the item it belongs to.
 message Page {
-  // A calendar page is named by its kind and date, as "day:2026-11-14", and a space page by its space
-  // and number, as "space:<space id>:1". An item's first page, its body page, is named by its item,
-  // as "item:<item id>". A page added to a note has an id of its own, a UUID version 7.
+  // Spaces had pages of their own, named by their space and number. They're gone: a space shows its
+  // items as a list.
+  reserved 3, 4;
+  reserved "space_id", "number";
+
+  // A calendar page is named by its kind and date, as "day:2026-11-14". An item's first page, its
+  // body page, is named by its item, as "item:<item id>". A page added to a note has an id of its
+  // own, a UUID version 7.
   string id = 1;
   PageKind kind = 2;
-  // The space whose page it is. Only for space pages.
-  string space_id = 3;
-  // Which of its space's pages it is, from 1. Only for space pages.
-  uint32 number = 4;
   // The task, event or note whose page it is. Only for item pages.
   string item_id = 5;
   // The page's width and height in points, set when it's made and never changed: A2 landscape for
@@ -25,6 +26,10 @@ message Page {
 
 // What a page belongs to, which decides who sees it.
 enum PageKind {
+  // A space's page, which the household no longer makes.
+  reserved 4;
+  reserved "PAGE_KIND_SPACE";
+
   PAGE_KIND_UNSPECIFIED = 0;
   // A month of the household's calendar. Every member sees it, and its ink.
   PAGE_KIND_MONTH = 1;
@@ -32,9 +37,6 @@ enum PageKind {
   PAGE_KIND_WEEK = 2;
   // A day of the household's calendar. Every member sees it, and its ink.
   PAGE_KIND_DAY = 3;
-  // One of a space's pages, which holds its tasks as stickers. Seen by the members who see the
-  // space.
-  PAGE_KIND_SPACE = 4;
   // One of a task's, an event's or a note's pages. Seen by the members who see the item's space,
   // and deleted with the item. A note's pages are in order: its first page, then the pages added
   // to it, by id.
@@ -45,14 +47,14 @@ enum PageKind {
 // nothing, or when someone adds a page to a note. Creating a page that already exists has no
 // effect, so two devices creating the same page offline write on one page.
 message PageCreate {
-  // The page's id, as Page.id describes, which must match its kind, space, number, date and item:
-  // a page added to a note is named by a new UUID version 7.
+  // Spaces had pages of their own, which the household no longer makes.
+  reserved 3, 4;
+  reserved "space_id", "number";
+
+  // The page's id, as Page.id describes, which must match its kind, date and item: a page added to
+  // a note is named by a new UUID version 7.
   string page_id = 1;
   PageKind kind = 2;
-  // For space pages: the space, which the member must see.
-  string space_id = 3;
-  // For space pages: which of its space's pages it is, from 1.
-  uint32 number = 4;
   // For item pages: the task, event or note, which the member must see. A task's body page, a
   // note's first page and the pages added to a note can be created, and an event's body page can't
   // for now. Only a note has added pages.

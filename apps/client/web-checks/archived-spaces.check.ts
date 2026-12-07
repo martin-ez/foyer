@@ -18,6 +18,7 @@ import {
   openApp,
   openSpace,
   stickerOf,
+  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -90,7 +91,7 @@ test(
     await expect(page.getByRole("list", { name: space })).toHaveCount(0);
     await page.getByRole("button", { name: "Hide all lists" }).click();
     await openSpace(page, own);
-    await stickerOf(page, ownTask).click();
+    await taskRow(page, ownTask).click();
     await page.getByLabel("Put it under another task").fill(title);
     await expect(page.getByRole("button", { name: /^Put under/ })).toHaveCount(0);
     await page.getByRole("button", { name: "Close" }).click();

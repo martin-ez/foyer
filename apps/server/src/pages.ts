@@ -4,11 +4,9 @@ import {
   isIsoMonth,
   isWeekStart,
   itemPageId,
-  type NewestSpacePage,
   type PageKindName,
   type StickerKindName,
   type StickerOnPage,
-  spacePageId,
 } from "@foyer/shared";
 import {
   type PageCreate,
@@ -24,13 +22,12 @@ const pageKinds: Partial<Record<PageKind, PageKindName>> = {
   [PageKind.MONTH]: "month",
   [PageKind.WEEK]: "week",
   [PageKind.DAY]: "day",
-  [PageKind.SPACE]: "space",
   [PageKind.ITEM]: "item",
 };
 
-/** Creates a page the member can see: a calendar or space page, a task's body page, or a note's
- *  first page or a page added to it. Creating one that exists, or was deleted, or whose item was
- *  deleted, has no effect, so devices that create the same page offline write on one page. */
+/** Creates a page the member can see: a calendar page, a task's body page, or a note's first page
+ *  or a page added to it. Creating one that exists, or was deleted, or whose item was deleted, has
+ *  no effect, so devices that create the same page offline write on one page. */
 export function createPage(
   sql: SqlStorage,
   memberId: string,
@@ -38,14 +35,11 @@ export function createPage(
   page: PageCreate,
 ): Applied {
   const kind = pageKinds[page.kind];
-  if (!kind) return { refused: "A page must be a month, week, day, space or item page." };
+  if (!kind) return { refused: "A page must be a month, week, day or item page." };
   const problem = idProblem(kind, page);
   if (problem) return { refused: problem };
   if (!isSize(page.width) || !isSize(page.height)) {
     return { refused: "A page's width and height must be positive numbers of points." };
-  }
-  if (kind === "space" && !canSee(sql, memberId, page.spaceId)) {
-    return { refused: "There's no such space." };
   }
   const key: RowKey = { kind: "page", id: page.pageId };
   const added = kind === "item" && page.pageId !== itemPageId(page.itemId);
@@ -67,13 +61,10 @@ export function createPage(
   }
   const seq = nextSeq(sql);
   sql.exec(
-    `INSERT INTO pages (id, kind, space_id, number, item_id, width, height, created_by, created_at,
-       seq)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO pages (id, kind, item_id, width, height, created_by, created_at, seq)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     page.pageId,
     kind,
-    kind === "space" ? page.spaceId : null,
-    kind === "space" ? page.number : null,
     kind === "item" ? page.itemId : null,
     page.width,
     page.height,
@@ -161,19 +152,6 @@ export function buryPages(sql: SqlStorage, pageIds: readonly string[], seq: numb
   return [...buried.map(({ kind, id }): RowKey => ({ kind, id })), ...text];
 }
 
-/** A space's newest page, with the stickers on it, or null when the space has no page yet. */
-export function newestPageOf(sql: SqlStorage, spaceId: string): NewestSpacePage | null {
-  const [page] = sql
-    .exec<{ id: string; number: number; width: number; height: number }>(
-      `SELECT id, number, width, height FROM pages WHERE kind = 'space' AND space_id = ?
-       ORDER BY number DESC LIMIT 1`,
-      spaceId,
-    )
-    .toArray();
-  if (!page) return null;
-  return { number: page.number, size: page, stickers: stickersOnPage(sql, page.id) };
-}
-
 /** The stickers on a page, as placing the next one needs them. */
 export function stickersOnPage(sql: SqlStorage, pageId: string): StickerOnPage[] {
   return sql
@@ -185,7 +163,7 @@ export function stickersOnPage(sql: SqlStorage, pageId: string): StickerOnPage[]
 }
 
 /** Whether a member can see a page, from its id, even before it's made: every member sees calendar
- *  pages, and only the members who see a space or an item see its pages. A page added to a note is
+ *  pages, and only the members who see an item's space see its pages. A page added to a note is
  *  seen once it's made. */
 export function canSeePage(sql: SqlStorage, memberId: string, pageId: string): boolean {
   if (isId(pageId)) {
@@ -206,17 +184,6 @@ export function canSeePage(sql: SqlStorage, memberId: string, pageId: string): b
       return isWeekStart(named);
     case "day":
       return isIsoDate(named);
-    case "space": {
-      const [spaceId = "", number = ""] = rest;
-      const numbered = Number(number);
-      return (
-        Number.isInteger(numbered) &&
-        numbered >= 1 &&
-        pageId === spacePageId(spaceId, numbered) &&
-        isId(spaceId) &&
-        canSee(sql, memberId, spaceId)
-      );
-    }
     case "item": {
       const item = isId(named) && pageId === itemPageId(named) ? itemOf(sql, named) : null;
       return typeof item === "object" && item !== null && canSee(sql, memberId, item.space_id);
@@ -250,10 +217,7 @@ function pageWasDeleted(sql: SqlStorage, pageId: string): boolean {
 }
 
 function idProblem(kind: PageKindName, page: PageCreate): string | null {
-  const hasSpace = page.spaceId !== "" || page.number !== 0;
-  if ((kind !== "space" && hasSpace) || (kind !== "item" && page.itemId !== "")) {
-    return "Only space pages have a space and a number, and only item pages have an item.";
-  }
+  if (kind !== "item" && page.itemId !== "") return "Only item pages have an item.";
   const namedBy = (isDate: (value: string) => boolean) =>
     page.pageId.startsWith(`${kind}:`) && isDate(page.pageId.slice(kind.length + 1));
   switch (kind) {
@@ -269,12 +233,6 @@ function idProblem(kind: PageKindName, page: PageCreate): string | null {
       return namedBy(isIsoDate)
         ? null
         : "A day's page must be named by its date, as in “day:2026-11-14”.";
-    case "space":
-      return isId(page.spaceId) &&
-        page.number >= 1 &&
-        page.pageId === spacePageId(page.spaceId, page.number)
-        ? null
-        : "A space's page must be named by its space and its number from 1, as in “space:<space id>:1”.";
     case "item":
       return isId(page.itemId) && (page.pageId === itemPageId(page.itemId) || isId(page.pageId))
         ? null

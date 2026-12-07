@@ -2,7 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { addTask, bundleBuildTimeout, openSpaceOfItsOwn, pageTitle, stickerOf } from "./tasks";
+import {
+  addTask,
+  bundleBuildTimeout,
+  openSpaceOfItsOwn,
+  stickerOf,
+  taskRow,
+  viewTitle,
+} from "./tasks";
 
 let space = "";
 
@@ -12,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function addTaskUnder(page: Page, parent: string, title: string) {
-  await stickerOf(page, parent).click();
+  await taskRow(page, parent).click();
   await page.getByLabel("New task under it").fill(title);
   await page.getByRole("button", { name: "Add under it" }).click();
   await expect(stickerOf(page, title)).toBeVisible();
@@ -28,28 +35,28 @@ test("puts a task under another and takes it out again, moving its sticker", asy
 }, testInfo) => {
   const party = await addTask(page, `Party ${Date.now()}`);
   const cake = await addTask(page, `Cake ${Date.now()}`);
-  await stickerOf(page, cake).click();
+  await taskRow(page, cake).click();
 
   await page.getByLabel("Put it under another task").fill(party);
   await page.getByRole("button", { name: `Put under “${party}”` }).click();
 
   await expect(page.getByText(`Under “${party}”`)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Show on its page" })).toBeHidden();
   await page.getByRole("button", { name: `Open “${party}”` }).click();
-  await expect(pageTitle(page)).toHaveText(party);
+  await expect(viewTitle(page)).toHaveText(party);
   await expect(stickerOf(page, cake)).toBeVisible();
   await saveScreenshot(page, testInfo, "task-under-another");
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(stickerOf(page, party)).toBeVisible();
-  await expect(stickerOf(page, cake)).toBeHidden();
-  await stickerOf(page, party).click();
+  await expect(taskRow(page, cake)).toBeVisible();
+  await taskRow(page, party).click();
 
   await stickerOf(page, cake).click();
   await page.getByRole("button", { name: `Take it out of “${party}”` }).click();
 
   await expect(page.getByText(`Under “${party}”`)).toBeHidden();
-  await page.getByRole("button", { name: "Show on its page" }).click();
-  await expect(stickerOf(page, cake)).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect.poll(() => spaceListNames(page)).toEqual([party, cake]);
+  await taskRow(page, party).click();
+  await expect(stickerOf(page, cake)).toBeHidden();
   await saved(page);
 });
 
@@ -60,8 +67,6 @@ test(
     const party = await addTask(page, `Party ${Date.now()}`);
     const cake = `Cake ${Date.now()}`;
     await addTaskUnder(page, party, cake);
-
-    await page.getByRole("button", { name: "List", exact: true }).click();
 
     const names = await spaceListNames(page);
     const at = names.findIndex((name) => name.startsWith(party));
@@ -82,7 +87,6 @@ test("folds the items under a task in a list away, and unfolds them", async ({
   const balloons = `Balloons ${Date.now()}`;
   await addTaskUnder(page, party, cake);
   await addTaskUnder(page, party, balloons);
-  await page.getByRole("button", { name: "List", exact: true }).click();
   const list = page.getByRole("list", { name: space });
   await expect(list.getByRole("button", { name: cake })).toBeVisible();
 
@@ -122,7 +126,7 @@ test(
     await question.getByRole("button", { name: "Only this task" }).click();
 
     await expect(partyBox).toBeChecked();
-    await stickerOf(page, party).click();
+    await taskRow(page, party).click();
     const cakeBox = page.getByRole("checkbox", { name: `Done: ${cake}` });
     await expect(cakeBox).not.toBeChecked();
     await page.getByRole("button", { name: "Close" }).click();
@@ -133,7 +137,7 @@ test(
     await question.getByRole("button", { name: "Tick it too" }).click();
 
     await expect(partyBox).toBeChecked();
-    await stickerOf(page, party).click();
+    await taskRow(page, party).click();
     await expect(cakeBox).toBeChecked();
     await page.getByRole("button", { name: "Close" }).click();
 
@@ -149,7 +153,7 @@ async function deleteTaskWithItemsUnder(page: Page, title: string, answer: strin
   await page.getByRole("button", { name: "Delete task" }).click();
   await expect(page.getByText("It has an item under it.")).toBeVisible();
   await page.getByRole("button", { name: answer }).click();
-  await expect(pageTitle(page)).not.toHaveText(title);
+  await expect(viewTitle(page)).not.toHaveText(title);
 }
 
 test("moves the tasks under a deleted task to the top of its space", { tag: oneViewport }, async ({
@@ -158,11 +162,10 @@ test("moves the tasks under a deleted task to the top of its space", { tag: oneV
   const party = await addTask(page, `Party ${Date.now()}`);
   const cake = `Cake ${Date.now()}`;
   await addTaskUnder(page, party, cake);
-  await stickerOf(page, party).click();
+  await taskRow(page, party).click();
 
   await deleteTaskWithItemsUnder(page, party, `Move them to the top of ${space}`);
 
-  await page.getByRole("button", { name: "List", exact: true }).click();
   const names = await spaceListNames(page);
   expect(names.some((name) => name.startsWith(cake))).toBe(true);
   expect(names.some((name) => name.startsWith(party))).toBe(false);
@@ -176,14 +179,12 @@ test("moves the tasks under a deleted task up to its own parent", { tag: oneView
   const food = `Food ${Date.now()}`;
   const cake = `Cake ${Date.now()}`;
   await addTaskUnder(page, party, food);
-  await stickerOf(page, party).click();
   await addTaskUnder(page, food, cake);
-  await stickerOf(page, party).click();
-  await stickerOf(page, food).click();
+  await taskRow(page, food).click();
 
   await deleteTaskWithItemsUnder(page, food, `Move them up to “${party}”`);
 
-  await stickerOf(page, party).click();
+  await taskRow(page, party).click();
   await expect(stickerOf(page, cake)).toBeVisible();
   await expect(stickerOf(page, food)).toBeHidden();
   await saved(page);
@@ -193,11 +194,10 @@ test("deletes the tasks under a deleted task too", { tag: oneViewport }, async (
   const party = await addTask(page, `Party ${Date.now()}`);
   const cake = `Cake ${Date.now()}`;
   await addTaskUnder(page, party, cake);
-  await stickerOf(page, party).click();
+  await taskRow(page, party).click();
 
   await deleteTaskWithItemsUnder(page, party, "Delete them too");
 
-  await page.getByRole("button", { name: "List", exact: true }).click();
   const names = await spaceListNames(page);
   expect(names.some((name) => name.startsWith(cake) || name.startsWith(party))).toBe(false);
   await saved(page);

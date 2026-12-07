@@ -7,7 +7,9 @@ import {
   isTimeOfDay,
   itemDescriptionProblem,
   itemPageId,
+  itemPositionProblem,
   itemTitleProblem,
+  orderBetween,
   parseRepeat,
   type RepeatFrom as RepeatFromName,
 } from "@foyer/shared";
@@ -17,6 +19,7 @@ import {
   ItemKind,
   type ItemMove,
   type ItemSetKind,
+  type ItemSetPosition,
   type ItemSetRepeat,
   RepeatFrom,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -96,9 +99,9 @@ export function createItem(
   return { seq, changed: [{ kind: "item", id: item.itemId }], unchanged: [] };
 }
 
-/** Adds an item to the household's storage, as change `seq` made by `setter`, which every field it
- *  sets keeps. An event's date is the day it starts in its space's calendar's time zone, and an
- *  occurrence of a repeating event has its series' id. */
+/** Adds an item to the household's storage, at the end of its space's list, as change `seq` made
+ *  by `setter`, which every field it sets keeps. An event's date is the day it starts in its
+ *  space's calendar's time zone, and an occurrence of a repeating event has its series' id. */
 export function insertItem(
   sql: SqlStorage,
   item: {
@@ -118,12 +121,13 @@ export function insertItem(
 ): void {
   const { at, changeId } = item.setter;
   const time = item.time ? eventTimeFields(item.time) : null;
+  const [position = ""] = positionsAtEnd(sql, item.spaceId, null, 1);
   sql.exec(
     `INSERT INTO items (id, kind, space_id, title, description, date, created_by, created_at, seq,
        space_at, space_change_id, title_at, title_change_id, description_at, description_change_id,
        date_at, date_change_id, starts_on, ends_on, starts_at, ends_at, time_at, time_change_id,
-       series_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       series_id, position, position_at, position_change_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     item.itemId,
     item.kind,
     item.spaceId,
@@ -141,8 +145,111 @@ export function insertItem(
     time ? at : 0,
     time ? changeId : "",
     item.seriesId ?? null,
+    position,
+    at,
+    changeId,
   );
   if (time) redateEvents(sql, [item.itemId], item.setter, item.seq);
+}
+
+/** Positions for `count` items put at the end of a space's list, at its top or under `parentId`,
+ *  in order, after every item there but those in `except`. */
+export function positionsAtEnd(
+  sql: SqlStorage,
+  spaceId: string,
+  parentId: string | null,
+  count: number,
+  except: readonly string[] = [],
+): string[] {
+  const { last } = sql
+    .exec<{ last: string | null }>(
+      `SELECT max(position) AS last FROM items
+       WHERE space_id = ? AND parent_id IS ? AND position != '' AND id NOT IN ${inJson}`,
+      spaceId,
+      parentId,
+      JSON.stringify(except),
+    )
+    .one();
+  const positions: string[] = [];
+  let previous = last !== null && itemPositionProblem(last) === null ? last : null;
+  for (let made = 0; made < count; made++) {
+    previous = orderBetween(previous, null);
+    positions.push(previous);
+  }
+  return positions;
+}
+
+/** Puts items at the end of the list they're in now, in order, as change `seq` made by `setter`,
+ *  except any whose position a later change set. */
+export function putAtEnd(
+  sql: SqlStorage,
+  itemIds: readonly string[],
+  setter: Setter,
+  seq: number,
+): void {
+  const ids = JSON.stringify(itemIds);
+  const items = sql
+    .exec<{ id: string; space_id: string; parent_id: string | null } & PositionSet>(
+      `SELECT id, space_id, parent_id, position_at, position_change_id FROM items
+       WHERE id IN ${inJson}`,
+      ids,
+    )
+    .toArray()
+    .filter((item) => isLater(setter, { at: item.position_at, changeId: item.position_change_id }))
+    .sort((a, b) => itemIds.indexOf(a.id) - itemIds.indexOf(b.id));
+  const lists = new Map<string, typeof items>();
+  for (const item of items) {
+    const list = `${item.space_id} ${item.parent_id ?? ""}`;
+    lists.set(list, [...(lists.get(list) ?? []), item]);
+  }
+  for (const listed of lists.values()) {
+    const [first] = listed;
+    if (!first) continue;
+    const moving = listed.map(({ id }) => id);
+    const positions = positionsAtEnd(sql, first.space_id, first.parent_id, moving.length, moving);
+    listed.forEach(({ id }, index) => {
+      sql.exec(
+        `UPDATE items SET position = ?, position_at = ?, position_change_id = ?, seq = ?
+         WHERE id = ?`,
+        positions[index] ?? "",
+        setter.at,
+        setter.changeId,
+        seq,
+        id,
+      );
+    });
+  }
+}
+
+type PositionSet = { position_at: number; position_change_id: string };
+
+/** Moves an item the member sees within its list, to a position that sorts it among the items
+ *  beside it, unless a later change to its position won. Moving a deleted item has no effect. */
+export function setItemPosition(
+  sql: SqlStorage,
+  memberId: string,
+  setter: Setter,
+  change: ItemSetPosition,
+): Applied {
+  const problem = itemPositionProblem(change.position);
+  if (problem) return { refused: problem };
+  const found = itemFor(sql, memberId, change.itemId);
+  if (!("item" in found)) return found.applied;
+
+  const key: RowKey = { kind: "item", id: change.itemId };
+  const last = { at: found.item.position_at, changeId: found.item.position_change_id };
+  if (!isLater(setter, last)) return { seq: nextSeq(sql), changed: [], unchanged: [key] };
+  const seq = nextSeq(sql);
+  sql.exec(
+    `UPDATE items SET position = ?, position_at = ?, position_change_id = ?, seq = ?
+     WHERE id = ?`,
+    change.position,
+    setter.at,
+    setter.changeId,
+    seq,
+    change.itemId,
+  );
+  return { seq, changed: [key], unchanged: [] };
 }
 
 const eventDateIsSet = "An event's date is the day it starts, which the household sets.";
@@ -218,7 +325,7 @@ type ItemRow = {
   date_change_id: string;
   time_at: number;
   time_change_id: string;
-};
+} & PositionSet;
 
 type Field = "title" | "description" | "date" | "time";
 
@@ -386,9 +493,9 @@ export function setItemKind(
   return { seq, changed: [{ kind: "item", id: change.itemId }, ...stickers], unchanged: [] };
 }
 
-/** Moves an item at the top of its space to another space the member sees, unless a later move
- *  won, with everything under it. An item under another moves with it, so it's refused. Moving a
- *  deleted item has no effect. */
+/** Moves an item at the top of its space to another space the member sees, at the end of its list,
+ *  unless a later move won, with everything under it. An item under another moves with it, so it's
+ *  refused. Moving a deleted item has no effect. */
 export function moveItem(
   sql: SqlStorage,
   memberId: string,
@@ -412,12 +519,13 @@ export function moveItem(
   if (!isLater(setter, last)) return { seq: nextSeq(sql), changed: [], unchanged: [key] };
   const seq = nextSeq(sql);
   const moved = moveIntoSpace(sql, move.itemId, found.item.owner_id, move.spaceId, setter, seq);
+  if (found.item.space_id !== move.spaceId) putAtEnd(sql, [move.itemId], setter, seq);
   return { seq, changed: moved, unchanged: [] };
 }
 
-/** Moves an item into another space for the household itself, as when it was moved in Google
- *  Calendar, unless a later move or change to its parent won, taking it out of its parent first.
- *  Returns the rows it changed, or null when a later change won. */
+/** Moves an item into another space for the household itself, as when it moved in Google Calendar,
+ *  to the end of its list, taking it out of its parent first, unless a later move or change to its
+ *  parent won. Returns the rows it changed, or null when a later change won. */
 export function moveItemForHousehold(
   sql: SqlStorage,
   itemId: string,
@@ -451,7 +559,9 @@ export function moveItemForHousehold(
   }
   const seq = nextSeq(sql);
   const peeled = item.parent_id === null ? [] : takeOut(sql, itemId, item.parent_id, setter, seq);
-  return [...peeled, ...moveIntoSpace(sql, itemId, item.owner_id, spaceId, setter, seq)];
+  const moved = moveIntoSpace(sql, itemId, item.owner_id, spaceId, setter, seq);
+  putAtEnd(sql, [itemId], setter, seq);
+  return [...peeled, ...moved];
 }
 
 function takeOut(
@@ -609,12 +719,7 @@ function deleteFound(
   const seq = nextSeq(sql);
   const children = sql
     .exec<MovedUp>(
-      `SELECT items.id, items.kind, items.created_by FROM items
-       LEFT JOIN (SELECT item_id, min(y) AS y FROM stickers WHERE page_id = ? GROUP BY item_id)
-         AS on_body ON on_body.item_id = items.id
-       WHERE items.parent_id = ?
-       ORDER BY on_body.y IS NULL, on_body.y, items.id`,
-      itemPageId(itemId),
+      `SELECT id, kind, created_by FROM items WHERE parent_id = ? ORDER BY position, id`,
       itemId,
     )
     .toArray();
@@ -627,6 +732,12 @@ function deleteFound(
       setter.changeId,
       seq,
       JSON.stringify(children.map(({ id }) => id)),
+    );
+    putAtEnd(
+      sql,
+      children.map(({ id }) => id),
+      setter,
+      seq,
     );
   }
   const [deleted = []] = deleteLeaves(sql, [{ itemId, owner: item.owner_id, seq }]);
@@ -849,7 +960,8 @@ export function itemFor(
          items.repeat, items.repeat_at, items.repeat_change_id,
          items.space_at, items.space_change_id,
          items.title_at, items.title_change_id, items.description_at, items.description_change_id,
-         items.date_at, items.date_change_id, items.time_at, items.time_change_id
+         items.date_at, items.date_change_id, items.time_at, items.time_change_id,
+         items.position_at, items.position_change_id
        FROM items JOIN spaces ON spaces.id = items.space_id WHERE items.id = ?`,
       itemId,
     )

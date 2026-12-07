@@ -356,6 +356,12 @@ export function itemSetKind(
   return { ...madeNow(made), change: { case: "itemSetKind", value: { itemId, kind, ...time } } };
 }
 
+/** Moves an item within its list, made by the device now unless `made` says otherwise. */
+export function itemSetPosition(itemId: string, position: string, made: Made = {}): ChangeInit {
+  const value = { itemId, position };
+  return { ...madeNow(made), change: { case: "itemSetPosition", value } };
+}
+
 /** Moves a task to another space, made by the device now unless `made` says otherwise. */
 export function itemMove(itemId: string, spaceId: string, made: Made = {}): ChangeInit {
   return { ...madeNow(made), change: { case: "itemMove", value: { itemId, spaceId } } };
@@ -422,6 +428,7 @@ export function idOf({ change }: ChangeInit): string {
     case "itemSetRepeat":
     case "itemSetParent":
     case "itemSetKind":
+    case "itemSetPosition":
     case "taskUntick":
       return change.value.itemId ?? "";
     case "taskTick":

@@ -6,12 +6,11 @@ export type PageSize = { width: number; height: number };
 /** An A4 sheet held upright: 210 × 297 mm. */
 export const a4Portrait: PageSize = { width: 595.28, height: 841.89 };
 
-/** What a page belongs to: a month, week or day of the household's calendar, a space, or an item. */
-export type PageKindName = "month" | "week" | "day" | "space" | "item";
+/** What a page belongs to: a month, week or day of the household's calendar, or an item. */
+export type PageKindName = "month" | "week" | "day" | "item";
 
-/** The size a new day, space or item page gets: A4 portrait. A page keeps the size it was made
- *  with. */
-export function pageSizeFor(_kind: "day" | "space" | "item"): PageSize {
+/** The size a new day or item page gets: A4 portrait. A page keeps the size it was made with. */
+export function pageSizeFor(_kind: "day" | "item"): PageSize {
   return a4Portrait;
 }
 
@@ -70,11 +69,6 @@ export function isWeekStart(value: string): boolean {
 /** The id of a day's page, such as "day:2026-11-14", from the day as an ISO 8601 date. */
 export function dayPageId(date: string): string {
   return `day:${date}`;
-}
-
-/** The id of one of a space's pages, such as "space:<space id>:1", numbered from 1. */
-export function spacePageId(spaceId: string, number: number): string {
-  return `space:${spaceId}:${number}`;
 }
 
 /** The id of a task's or an event's body page, such as "item:<item id>", named by its item. */
