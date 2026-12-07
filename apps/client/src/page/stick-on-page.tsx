@@ -1,20 +1,23 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
 import { Field } from "../design/field";
-import { sheet, text } from "../design/styles";
+import { text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
+import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
+import { KindMark, SecondLine } from "../tasks/list-row";
+import { rowDetails } from "../tasks/row-details";
+import { localToday } from "./calendar-date";
 import { referencesOn, stickable } from "./references";
 
-/** A button above a free page, `children`, that opens a panel over it, to find a task, event or
- *  note the member sees and stick it there as a reference, and to take off the references on the
- *  page, which never changes their items. `beside` are other controls for the page, in the same
- *  row. */
+/** A button above a free page, `children`, that opens a sheet to find a task, event or note the
+ *  member sees and stick it there as a reference, and to take off the references on the page,
+ *  which never changes their items. `beside` are other controls for the page, in the same row. */
 export function StickOnPage({
   pageId,
   itemId,
@@ -32,22 +35,21 @@ export function StickOnPage({
   const spaceId = state.items.get(itemId)?.spaceId ?? sync.freshNoteOf(itemId)?.spaceId;
   const matches = stickable(search, { pageId, itemId }, state);
   const references = referencesOn(pageId, state.stickers.values(), state.items);
-  const elsewhere = (item: Item) =>
-    item.spaceId === spaceId ? "" : ` in ${spaceName(state, item.spaceId)}`;
+  const today = localToday();
+  const elsewhere = (item: Item) => (item.spaceId === spaceId ? undefined : spaceOf(state, item));
+  const close = () => setOpen(false);
 
   return (
     <>
       <Bar oneLine>
-        <Button
-          title={open ? "Done sticking" : "Stick something here"}
-          onPress={() => setOpen(!open)}
-        />
+        <Button title="Stick something here" onPress={() => setOpen(true)} />
         {beside}
       </Bar>
-      <View style={styles.fill}>
-        {children}
-        {open ? (
-          <ScrollView style={styles.panel} contentContainerStyle={styles.form}>
+      <View style={styles.fill}>{children}</View>
+      {open ? (
+        <Sheet label="Stick on this page" onClose={close}>
+          <SheetHeading title="Stick on this page" label onClose={close} />
+          <SheetBody>
             <Field
               label="Find something to stick here"
               labelHidden
@@ -55,30 +57,33 @@ export function StickOnPage({
               onChangeText={setSearch}
               placeholder="Find a task, event or note"
             />
-            {matches.map((item) => (
-              <Button
-                key={item.id}
-                title={`Stick ${kindName(item)} “${item.title}”${elsewhere(item)}`}
-                onPress={() => sync.stickOnPage(pageId, item.id)}
-              />
-            ))}
-            {search.trim() !== "" && matches.length === 0 ? (
-              <Text style={styles.line}>Nothing else to stick matches “{search.trim()}”.</Text>
+            {matches.length > 0 ? (
+              <View>
+                {matches.map((item) => {
+                  const space = elsewhere(item);
+                  return (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Stick ${kindName(item)} “${item.title}”${space ? ` in ${spaceName(space)}` : ""}`}
+                      onPress={() => sync.stickOnPage(pageId, item.id)}
+                      style={styles.item}
+                    >
+                      <ItemLines item={item} space={space} today={today} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : search.trim() !== "" ? (
+              <Text style={text.detail}>Nothing else to stick matches “{search.trim()}”.</Text>
             ) : null}
-            <Text style={styles.line}>
+            <Text style={text.label}>
               {references.length === 0 ? "Nothing is stuck on this page." : "Stuck on this page"}
             </Text>
-            <View
-              style={styles.list}
-              accessibilityRole="list"
-              accessibilityLabel="Stuck on this page"
-            >
+            <View accessibilityRole="list" accessibilityLabel="Stuck on this page">
               {references.map(({ sticker, item }) => (
-                <View key={sticker.id} style={styles.row}>
-                  <Text style={styles.line}>
-                    {capitalized(kindName(item))}: {item.title}
-                    {elsewhere(item)}
-                  </Text>
+                <View key={sticker.id} role="listitem" style={styles.item}>
+                  <ItemLines item={item} space={elsewhere(item)} today={today} />
                   <Button
                     title="Take off"
                     accessibilityLabel={`Take off “${item.title}”`}
@@ -88,8 +93,20 @@ export function StickOnPage({
                 </View>
               ))}
             </View>
-          </ScrollView>
-        ) : null}
+          </SheetBody>
+        </Sheet>
+      ) : null}
+    </>
+  );
+}
+
+function ItemLines({ item, space, today }: { item: Item; space?: Space; today: string }) {
+  return (
+    <>
+      <KindMark kind={item.kind} />
+      <View style={styles.lines}>
+        <Text style={text.entry}>{item.title}</Text>
+        <SecondLine space={space} details={rowDetails(item, { today })} />
       </View>
     </>
   );
@@ -100,29 +117,22 @@ function kindName(item: Item): string {
   return item.kind === ItemKind.NOTE ? "note" : "task";
 }
 
-function capitalized(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
+function spaceOf(state: SyncState, item: Item): Space | undefined {
+  return [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === item.spaceId);
 }
 
-function spaceName(state: SyncState, spaceId: string): string {
-  const space = [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === spaceId);
-  if (!space) return "another space";
+function spaceName(space: Space): string {
   return space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  panel: {
-    ...sheet,
-    position: "absolute",
-    top: spacing.small,
-    left: spacing.medium,
-    width: sizes.panel,
-    maxWidth: "90%",
-    maxHeight: "80%",
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.medium,
+    minHeight: sizes.touchTarget,
+    paddingVertical: spacing.extraSmall,
   },
-  form: { gap: spacing.small, padding: spacing.medium },
-  list: { gap: spacing.extraSmall },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
-  line: text.detail,
+  lines: { flex: 1 },
 });

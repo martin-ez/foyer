@@ -1,7 +1,14 @@
 import { a4Portrait, type PageSize } from "@foyer/shared";
-import { type ReactNode, useMemo, useState } from "react";
-import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
+import { type ReactNode, useMemo, useRef, useState } from "react";
+import {
+  type HostInstance,
+  type LayoutChangeEvent,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { useLayout } from "../design/styles";
+import { useSheetsOverList } from "../shell/sheets";
 import { type Box, backCoverEdge, besideList, nextPageEdge } from "./beside-list";
 import {
   BackCover,
@@ -14,9 +21,9 @@ import {
 import { type FittedPage, PageFitContext, type PageFitting } from "./page-fit";
 import { deskMargin, type Size } from "./sheet-camera";
 
-/** A view's page, `children`, beside its list on a wide screen, under its bar. With the whole
- *  width, the list goes and the page is fitted by its width. On a phone, or unless it's `beside`
- *  its list, the title, the list and the page lie in a column. */
+/** A view's page, `children`, beside its list on a wide screen, under its bar, with sheets over
+ *  the list. With the whole width, the list goes and the page is fitted by its width. On a phone,
+ *  or unless it's `beside` its list, the title, the list and the page lie in a column. */
 export function PageBesideList({
   kind,
   beside = true,
@@ -60,6 +67,8 @@ export function PageBesideList({
   const [fitted, setFitted] = useState<FittedPage | null>(null);
   const [edgeHeight, setEdgeHeight] = useState(0);
   const lies = !layout.wide || !beside ? "stacked" : spread && page ? "spread" : "beside";
+  const listRef = useRef<HostInstance>(null);
+  useSheetsOverList(listRef, lies === "beside");
   const at = lies === "beside" && view ? besideList(view, page ?? a4Portrait, layout) : null;
   const fitting = useMemo<PageFitting>(
     () => ({ fit: lies === "spread" ? "width" : "page", onFitted: setFitted }),
@@ -73,7 +82,7 @@ export function PageBesideList({
 
   return (
     <View style={styles.fill} onLayout={measure}>
-      <View style={lies === "beside" ? placed(at?.list) : null}>
+      <View ref={listRef} style={lies === "beside" ? placed(at?.list) : null}>
         {title}
         <View
           style={lies === "spread" ? styles.away : lies === "beside" ? styles.fill : styles.natural}

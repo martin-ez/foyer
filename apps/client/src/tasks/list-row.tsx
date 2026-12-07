@@ -99,13 +99,7 @@ export function ListRow({
       {item.kind === ItemKind.TASK ? (
         <RoundTick title={item.title} ticked={ticked} onTick={onTick} />
       ) : (
-        <View style={styles.mark}>
-          {item.kind === ItemKind.EVENT ? (
-            <Picture picture="ticket" size={sizes.icon.small} colour={colours.faint} />
-          ) : (
-            <NotePicture size={sizes.mark.medium} />
-          )}
-        </View>
+        <KindMark kind={item.kind} />
       )}
       <Pressable
         accessibilityRole="button"
@@ -149,6 +143,21 @@ export function SecondLine({
       {parts}
     </Text>
   ) : null;
+}
+
+/** What kind an item is, drawn before its title where it can't be ticked: a task's round box,
+ *  empty, an event's ticket, or a note's page. */
+export function KindMark({ kind }: { kind: ItemKind }) {
+  if (kind === ItemKind.TASK) return <View style={styles.tick} />;
+  return (
+    <View style={styles.mark}>
+      {kind === ItemKind.EVENT ? (
+        <Picture picture="ticket" size={sizes.icon.small} colour={colours.faint} />
+      ) : (
+        <NotePicture size={sizes.mark.medium} />
+      )}
+    </View>
+  );
 }
 
 function RoundTick({

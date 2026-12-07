@@ -108,7 +108,10 @@ test(
     await page.getByRole("button", { name: "Stick something here" }).click();
     await page.getByLabel("Find something to stick here").fill(recipes);
     await page.getByRole("button", { name: `Stick note “${recipes}” in ${space}` }).click();
-    await page.getByRole("button", { name: "Done sticking" }).click();
+    await page
+      .getByRole("dialog", { name: "Stick on this page" })
+      .getByRole("button", { name: "Close" })
+      .click();
     await page.getByRole("button", { name: `Note: ${recipes}` }).click();
 
     await expect(viewTitle(page)).toHaveText(`${space} notebook`);
@@ -175,8 +178,9 @@ test(
     await page.getByRole("button", { name: "About this note" }).click();
     await expect(page.getByText(`In ${elsewhere}`, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Delete note" }).click();
-    await expect(page.getByText("Delete this note and its pages?")).toBeVisible();
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const question = page.getByRole("dialog", { name: `Delete “${title}”?` });
+    await expect(question).toContainText("Its pages go with it.");
+    await question.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(notePage(page, title, 1)).toBeHidden();
     await expect(aboutFreshPage(page, elsewhere)).toBeVisible();
     await saved(page);

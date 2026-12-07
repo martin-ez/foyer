@@ -112,11 +112,14 @@ test(
     const cake = `Cake ${Date.now()}`;
     await addTaskUnder(page, party, cake);
     const partyBox = page.getByRole("checkbox", { name: `Done: ${party}` });
-    const question = page.getByRole("dialog", { name: "Tick the tasks under it?" });
+    const question = page.getByRole("dialog", { name: `Tick “${party}”?` });
 
     await partyBox.click();
-    await expect(question).toContainText(`“${party}” has an open task under it.`);
+    await expect(question).toContainText("It has an open task under it.");
     await saveScreenshot(page, testInfo, "tick-question");
+    await page.mouse.click(1, 1);
+    await expect(question).toBeVisible();
+    await expect(partyBox).not.toBeChecked();
     await question.getByRole("button", { name: "Cancel" }).click();
 
     await expect(question).toBeHidden();

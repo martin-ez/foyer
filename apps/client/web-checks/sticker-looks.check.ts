@@ -120,7 +120,10 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   await page.getByRole("button", { name: "Stick something here" }).click();
   await page.getByLabel("Find something to stick here").fill(away);
   await page.getByRole("button", { name: `Stick event “${away}”` }).click();
-  await page.getByRole("button", { name: "Done sticking" }).click();
+  await page
+    .getByRole("dialog", { name: "Stick on this page" })
+    .getByRole("button", { name: "Close" })
+    .click();
 
   const ticket = page.getByRole("button", { name: `Event: ${away}` });
   await expect(ticket).toContainText(`All day · ${first.dayAndMonth} – ${last.dayAndMonth}`);
