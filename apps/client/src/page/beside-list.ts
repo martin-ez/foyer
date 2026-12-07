@@ -55,3 +55,9 @@ export function besideList(view: Size, page: PageSize, layout: Layout): BesideLi
 export function nextPageEdge(layout: Layout): number {
   return sizes.nextPage.edge[layout.device === "desktop" ? "desktop" : "iPad"];
 }
+
+/** How wide the edge of a notebook's back cover is beside its last page with the whole width, laid
+ *  out as `layout`. */
+export function backCoverEdge(layout: Layout): number {
+  return sizes.nextPage.cover[layout.device === "desktop" ? "desktop" : "iPad"];
+}

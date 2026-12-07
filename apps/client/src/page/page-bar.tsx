@@ -1,9 +1,14 @@
+import type { PageSize } from "@foyer/shared";
+import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Canvas, Group } from "react-native-skia";
 import { PictureButton } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text } from "../design/styles";
 import { boxShadow, colours, depth, pressedSink, radii, sizes, spacing } from "../design/tokens";
 import { Arrows } from "../shell/title-row";
+import { Printed, type Ruling } from "./page-drawing";
+import type { Size } from "./sheet-camera";
 
 /** The kind of page that lies beside a list: a notebook's, or a day's. */
 export type PageKind = "notebook" | "day";
@@ -82,15 +87,24 @@ export function BringListBack({ kind, onPress }: { kind: PageKind; onPress: () =
   );
 }
 
+/** What's printed on the next page, for its edge to show: its size, what's printed on it, such as
+ *  its guides, and views printed on it, laid out in its points, such as a note's head. */
+export type NextPage = { size: PageSize; ruling?: Ruling; printed?: ReactNode };
+
 /** The edge of the next page, or the next day's, peeking in at the right of a page with the whole
- *  width, from `top` points down, with a round button in it. Tapping either turns to it. */
+ *  width, from `top` points down, with a round button in it. Tapping either turns to it. It shows
+ *  what's printed on the `next` page, `scale` times its size, as the page beside it is. */
 export function TurningEdge({
   kind,
   top,
+  next,
+  scale = 0,
   onTurn,
 }: {
   kind: PageKind;
   top: number;
+  next?: NextPage;
+  scale?: number;
   onTurn: () => void;
 }) {
   return (
@@ -100,7 +114,9 @@ export function TurningEdge({
         focusable={false}
         onPress={onTurn}
         style={[styles.nextPage, { top }]}
-      />
+      >
+        {next && scale > 0 ? <PrintedOnNext next={next} scale={scale} /> : null}
+      </Pressable>
       <View style={styles.middle}>
         <Pressable
           accessibilityRole="button"
@@ -114,6 +130,44 @@ export function TurningEdge({
       </View>
     </View>
   );
+}
+
+function PrintedOnNext({ next, scale }: { next: NextPage; scale: number }) {
+  const [shown, setShown] = useState<Size | null>(null);
+  const { ruling, printed, size } = next;
+  return (
+    <View
+      style={styles.printed}
+      onLayout={({ nativeEvent }) =>
+        setShown({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
+      }
+    >
+      {ruling && shown ? (
+        <Canvas style={shown}>
+          <Group transform={[{ scale }]}>
+            <Printed ruling={ruling} />
+          </Group>
+        </Canvas>
+      ) : null}
+      {printed ? (
+        <View
+          style={[
+            styles.onNext,
+            { width: size.width, height: size.height },
+            { transform: [{ scale }] },
+          ]}
+        >
+          {printed}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The edge of a notebook's back cover, `width` points of it, in its `colour`, lying at the right
+ *  of its last page with the whole width, from `top` points down, as the next page would. */
+export function BackCover({ colour, top, width }: { colour: string; top: number; width: number }) {
+  return <View aria-hidden style={[styles.cover, { top, width, backgroundColor: colour }]} />;
 }
 
 const styles = StyleSheet.create({
@@ -139,6 +193,24 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: colours.page,
     boxShadow: boxShadow([...depth.binding, ...depth.page]),
+  },
+  printed: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    overflow: "hidden",
+    pointerEvents: "none",
+  },
+  onNext: { position: "absolute", left: 0, top: 0, transformOrigin: "top left" },
+  cover: {
+    position: "absolute",
+    left: 0,
+    bottom: 0,
+    borderTopRightRadius: radii.cover,
+    borderBottomRightRadius: radii.cover,
+    boxShadow: boxShadow([...depth.cover, ...depth.page]),
   },
   middle: {
     flex: 1,

@@ -1,8 +1,8 @@
 import type { PageSize } from "@foyer/shared";
 import type { ReactNode } from "react";
 import { BlurMask, Fill, Group, Rect } from "react-native-skia";
-import { colours, depth } from "../design/tokens";
-import { PageDrawing, type Ruling } from "./page-drawing";
+import { colours, depth, turnedPages } from "../design/tokens";
+import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import type { Camera } from "./sheet-camera";
 
 /** The Skia elements of a page lying on the desk, where `camera` puts it, with its shadow, or its
@@ -11,11 +11,14 @@ import type { Camera } from "./sheet-camera";
 export function DeskDrawing({
   page,
   ruling,
+  bound,
   camera,
   children,
 }: {
   page: PageSize;
   ruling?: Ruling;
+  /** How the page lies open in its notebook, with the edges of the pages turned before it. */
+  bound?: Bound;
   camera: Camera;
   children?: ReactNode;
 }) {
@@ -38,7 +41,19 @@ export function DeskDrawing({
         </Rect>
       ))}
       <Group transform={[{ translateX: x }, { translateY: y }, { scale }]}>
-        <PageDrawing size={page} ruling={ruling}>
+        {turnedPages(bound?.turned ?? 0)
+          .reverse()
+          .map((edge) => (
+            <Rect
+              key={edge.x}
+              x={edge.x}
+              y={edge.y}
+              width={page.width}
+              height={page.height}
+              color={edge.colour}
+            />
+          ))}
+        <PageDrawing size={page} ruling={ruling} bound={bound}>
           {children}
         </PageDrawing>
       </Group>

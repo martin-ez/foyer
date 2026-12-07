@@ -15,9 +15,9 @@ import {
 import { Canvas, Group } from "react-native-skia";
 import { type PageRest, SharpZoomView } from "../../modules/foyer-ink";
 import { onSurface, unseen } from "../design/styles";
-import { colours } from "../design/tokens";
+import { boxShadow, colours, depth, turnedPages } from "../design/tokens";
 import { handleDevLink } from "../shell/dev-links";
-import { PageDrawing, type Ruling } from "./page-drawing";
+import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetScale } from "./page-scale";
 import {
@@ -48,6 +48,7 @@ import { tapSlop } from "./sticker-drag";
 export function PageSheet({
   size,
   ruling,
+  bound,
   drawn,
   label,
   onPoint,
@@ -60,6 +61,8 @@ export function PageSheet({
   size: PageSize;
   /** What's printed on the page, such as a calendar's grid. */
   ruling?: Ruling;
+  /** How the page lies open in its notebook, when it's a notebook's. */
+  bound?: Bound;
   /** Skia elements drawn on the page above what's printed on it, in its own points, such as its
    *  text. */
   drawn?: ReactNode;
@@ -121,6 +124,8 @@ export function PageSheet({
     if (zoomScale !== undefined && zoomScale > 0) zoomed.current = zoomScale;
   };
   const sheet = { width: size.width, height: size.height };
+  const turned = bound?.turned;
+  const paper = useMemo(() => paperOnDesk(turned), [turned]);
   const [sharp, setSharp] = useState(noSharpLayers);
   const rested = useCallback(({ nativeEvent }: { nativeEvent: PageRest }) => {
     setSharp((before) => restedAt(before, nativeEvent));
@@ -134,11 +139,11 @@ export function PageSheet({
   }, [sharp]);
   const page = useMemo(
     () => (
-      <PageDrawing size={size} ruling={ruling}>
+      <PageDrawing size={size} ruling={ruling} bound={bound}>
         {drawn}
       </PageDrawing>
     ),
-    [size, ruling, drawn],
+    [size, ruling, bound, drawn],
   );
   const hidden = sharp.inkHiddenIn;
   const softInk = useMemo(() => {
@@ -181,7 +186,7 @@ export function PageSheet({
           showsVerticalScrollIndicator={false}
         >
           <View
-            style={[sheet, ruling?.sheets ? null : styles.paper]}
+            style={[sheet, ruling?.sheets ? null : paper]}
             onTouchStart={touched}
             onTouchMove={touched}
           >
@@ -227,6 +232,11 @@ export function PageSheet({
       {__DEV__ && sharp.rest ? <RestForChecks page={size} rest={sharp.rest} /> : null}
     </View>
   );
+}
+
+function paperOnDesk(turned: number | undefined): ViewStyle {
+  if (turned === undefined) return onSurface;
+  return { boxShadow: boxShadow([...turnedPages(turned), ...depth.page]) };
 }
 
 function RestForChecks({ page, rest }: { page: PageSize; rest: Rest }) {
@@ -299,7 +309,6 @@ function zoomTo(scroll: ScrollViewInstance | null, part: PagePart, animated: boo
 
 const styles = StyleSheet.create({
   desk: { flex: 1, backgroundColor: colours.surface },
-  paper: onSurface,
   above: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   untouched: { pointerEvents: "none" },

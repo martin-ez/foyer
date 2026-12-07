@@ -1,25 +1,28 @@
 import { itemPageId, limitItemTitle, newId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { Button, RoundButton } from "../design/buttons";
 import { band, field, text, useLayout } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
+import { NotebookHead } from "../page/notebook-head";
+import { notebookRuling } from "../page/notebook-ruling";
 import { describePage, type OpenPage, sizeOf } from "../page/open-page";
-import { BringListBack } from "../page/page-bar";
+import { BringListBack, type NextPage } from "../page/page-bar";
 import { PageBesideList } from "../page/page-beside-list";
 import { PageView } from "../page/page-view";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { Arrows, TitleRow } from "../shell/title-row";
+import { spaceCoverColour } from "../spaces/space-colours";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks } from "../tasks/task-lists";
 import { DeleteTask, NoteNesting } from "../tasks/task-nesting";
-import { type NotePage, newNoteTitle, notebookPages, pageChangedToday } from "./notes";
+import { headOf, type NotePage, newNoteTitle, notebookPages, pageChangedToday } from "./notes";
 import { openNote } from "./open-note";
 
 /** The notebook of the space `spaceId`, which opens on the page anyone changed last today, else on
@@ -101,6 +104,26 @@ export function NotebookScreen({
   const where = shown ? `Page ${at + 1} of ${pages.length}` : undefined;
   const spreadNow = wide && spread && shown !== undefined && (note !== undefined || isFresh);
   const name = space ? nameOf(space) : "This space";
+  const headOn = (page: NotePage): ReactNode => {
+    const head =
+      space &&
+      headOf(page, state.items.get(page.noteId), freshShown && page.noteId === fresh.noteId);
+    if (!head) return null;
+    const size = sizeOf(openPageOf(page, fresh), state.pages);
+    return <NotebookHead page={size} space={space} {...head} />;
+  };
+  const after = at >= 0 ? pages[at + 1] : undefined;
+  const nextGuides = after ? sync.guidesOf(after.pageId) : null;
+  const nextSize = after ? sizeOf(openPageOf(after, fresh), state.pages) : null;
+  const nextWidth = nextSize?.width ?? 0;
+  const nextHeight = nextSize?.height ?? 0;
+  const nextRuling = useMemo(
+    () =>
+      nextGuides ? notebookRuling(nextGuides, { width: nextWidth, height: nextHeight }) : undefined,
+    [nextGuides, nextWidth, nextHeight],
+  );
+  const next: NextPage | undefined =
+    after && nextSize ? { size: nextSize, ruling: nextRuling, printed: headOn(after) } : undefined;
 
   return (
     <PageBesideList
@@ -186,9 +209,13 @@ export function NotebookScreen({
       spread={spread}
       onSpread={setSpread}
       onTurn={turning.canGoOn ? () => step(1) : undefined}
+      next={next}
+      cover={space && shown && !after ? spaceCoverColour(space.colour) : undefined}
     >
       {shown && (note || isFresh) ? (
-        <PageView page={openPageOf(shown, fresh)} onOpenItem={open} />
+        <PageView page={openPageOf(shown, fresh)} bound={{ turned: at }} onOpenItem={open}>
+          {headOn(shown)}
+        </PageView>
       ) : (
         <View style={styles.empty}>
           <Text style={styles.line}>No notes in {name} yet.</Text>

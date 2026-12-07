@@ -3,8 +3,12 @@ import type { ReactNode } from "react";
 
 export type { Box, Ruling } from "@foyer/shared";
 
-import { BlurMask, Line, Path, Points, Rect } from "react-native-skia";
+import { BlurMask, Line, LinearGradient, Path, Points, Rect } from "react-native-skia";
 import { colours, depth, lines, notebookPrint } from "../design/tokens";
+
+/** A page open in its notebook: bound along its right edge to the next page, with `turned` pages
+ *  turned before it. */
+export type Bound = { turned: number };
 
 /** The Skia elements of a page, in points from its top-left corner, the same on every device: its
  *  paper, or its sheets with their shadows, what's printed on it, and above that `children`, Skia
@@ -12,15 +16,38 @@ import { colours, depth, lines, notebookPrint } from "../design/tokens";
 export function PageDrawing({
   size,
   ruling,
+  bound,
   children,
 }: {
   size: PageSize;
   ruling?: Ruling;
+  /** How the page lies open in its notebook, which shades its right edge, where it's bound. */
+  bound?: Bound;
   children?: ReactNode;
 }) {
   const sheets = ruling?.sheets;
-  const ruled = (rules: Ruling["lines"] | undefined, colour: string) =>
-    rules?.map(({ from, to }) => (
+  return (
+    <>
+      <Rect
+        x={0}
+        y={0}
+        width={size.width}
+        height={size.height}
+        color={sheets ? colours.surface : colours.page}
+      />
+      {sheets ? <SheetsOnDesk sheets={sheets} /> : null}
+      {bound ? <BoundEdge size={size} /> : null}
+      {ruling ? <Printed ruling={ruling} /> : null}
+      {children}
+    </>
+  );
+}
+
+/** The Skia elements of what's printed on a page, in its points, without its paper: its dots, its
+ *  guides, its rules and its margins. */
+export function Printed({ ruling }: { ruling: Ruling }) {
+  const ruled = (rules: Ruling["lines"], colour: string) =>
+    rules.map(({ from, to }) => (
       <Line
         key={`${from.x},${from.y},${to.x},${to.y}`}
         p1={from}
@@ -32,15 +59,7 @@ export function PageDrawing({
     ));
   return (
     <>
-      <Rect
-        x={0}
-        y={0}
-        width={size.width}
-        height={size.height}
-        color={sheets ? colours.surface : colours.page}
-      />
-      {sheets ? <SheetsOnDesk sheets={sheets} /> : null}
-      {ruling?.dots && ruling.dots.length > 0 ? (
+      {ruling.dots && ruling.dots.length > 0 ? (
         <Points
           points={[...ruling.dots]}
           mode="points"
@@ -50,11 +69,20 @@ export function PageDrawing({
           style="stroke"
         />
       ) : null}
-      {ruled(ruling?.guides, colours.guide)}
-      {ruled(ruling?.lines, colours.rule)}
-      {ruled(ruling?.margins, colours.margin)}
-      {children}
+      {ruled(ruling.guides, colours.guide)}
+      {ruled(ruling.lines, colours.rule)}
+      {ruled(ruling.margins, colours.margin)}
     </>
+  );
+}
+
+function BoundEdge({ size }: { size: PageSize }) {
+  const { depth: deep, from, to } = notebookPrint.bound.shade;
+  const left = size.width - deep;
+  return (
+    <Rect x={left} y={0} width={deep} height={size.height}>
+      <LinearGradient start={{ x: size.width, y: 0 }} end={{ x: left, y: 0 }} colors={[from, to]} />
+    </Rect>
   );
 }
 

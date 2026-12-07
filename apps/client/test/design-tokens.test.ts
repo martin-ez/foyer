@@ -8,9 +8,12 @@ import {
   depth,
   layoutFor,
   memberColours,
+  notebookPrint,
   shaded,
+  sheetEdges,
   textLooks,
   textStyle,
+  turnedPages,
 } from "../src/design/tokens";
 
 describe("layoutFor", () => {
@@ -141,6 +144,34 @@ describe("cardShadow", () => {
 
   it("draws only its shadow under a card with no sheets", () => {
     expect(cardShadow(0)).toBe(boxShadow(cards.shadow));
+  });
+});
+
+describe("sheetEdges", () => {
+  it("draws the edge of each sheet a step further than the one above it, nearest first", () => {
+    expect(sheetEdges(2, { x: 0, y: 2 })).toEqual([
+      { x: 0, y: 2, blur: 0, colour: colours.rule },
+      { x: 0, y: 4, blur: 0, colour: colours.shade },
+    ]);
+  });
+
+  it("draws no edges for no sheets", () => {
+    expect(sheetEdges(0, { x: 1, y: 1 })).toEqual([]);
+    expect(sheetEdges(-2, { x: 1, y: 1 })).toEqual([]);
+  });
+});
+
+describe("turnedPages", () => {
+  it("draws the edge of each page turned before a notebook's page a point further left, the rule's colour and the shade's by turns", () => {
+    expect(turnedPages(2)).toEqual([
+      { x: -1, y: 0, blur: 0, colour: colours.rule },
+      { x: -2, y: 0, blur: 0, colour: colours.shade },
+    ]);
+  });
+
+  it("draws the edges of seven pages at most, however many are turned", () => {
+    expect(turnedPages(30)).toHaveLength(notebookPrint.bound.edges);
+    expect(turnedPages(0)).toEqual([]);
   });
 });
 

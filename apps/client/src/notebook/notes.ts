@@ -2,7 +2,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { guidesNamed, itemPageId, type PageGuides } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
-import { describeDate, localToday } from "../page/calendar-date";
+import { describeDate, localToday, weekdayOf } from "../page/calendar-date";
 
 /** The notes among some items, in the order they were made, with notes made at the same moment
  *  in the order of their ids. */
@@ -83,4 +83,22 @@ export function guidesBefore(
     if (page) return guidesNamed(page.guides);
   }
   return "blank";
+}
+
+/** What a notebook's page prints at its head, in the device's days and language unless `locale`
+ *  says otherwise: a note's first page, its `note`'s title and the day it was made; a `fresh` page,
+ *  today with its weekday, such as "Wednesday 2 December 2026"; an added page, nothing. */
+export function headOf(
+  page: NotePage,
+  note: Item | undefined,
+  fresh: boolean,
+  locale?: string,
+  now = new Date(),
+): { title?: string; day?: string } | null {
+  if (page.pageId !== itemPageId(page.noteId)) return null;
+  const today = localToday(now);
+  if (fresh) return { day: `${weekdayOf(today, locale)} ${describeDate(today, locale)}` };
+  if (!note) return null;
+  const made = note.createdAt && localToday(new Date(timestampMs(note.createdAt)));
+  return { title: note.title, ...(made ? { day: describeDate(made, locale) } : null) };
 }
