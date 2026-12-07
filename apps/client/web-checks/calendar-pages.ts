@@ -1,9 +1,19 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openCard } from "./moving";
 import { boxOf } from "./tasks";
 
 /** Shows the Calendar's day, week or month page. */
 export function show(page: Page, span: "Day" | "Week" | "Month") {
   return page.getByRole("radio", { name: span }).click();
+}
+
+/** Shows the Calendar's upcoming events, where its New event is: above its week's and month's
+ *  pages, not beside its day's. Opens the Calendar on its week, unless it's in front already. */
+export async function showUpcomingEvents(page: Page) {
+  const week = page.getByRole("radio", { name: "Week" });
+  if (!(await week.isVisible())) await openCard(page, "Calendar");
+  await week.click();
+  await expect(page.getByText("Upcoming events", { exact: true })).toBeVisible();
 }
 
 /** Brings the Calendar back to today's day, week or month, through its Today button, which it

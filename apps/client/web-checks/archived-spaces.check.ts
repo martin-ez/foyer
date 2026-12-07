@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { describeWeekday, isInColumn, openWeek, tapInDay } from "./calendar-pages";
+import {
+  describeWeekday,
+  isInColumn,
+  openWeek,
+  show,
+  showUpcomingEvents,
+  tapInDay,
+} from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { card, closeAllCards, openCard, showArchivedSpaces } from "./moving";
 import { saveScreenshot } from "./screenshot";
@@ -137,7 +144,7 @@ test(
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
     const dinner = `Dinner ${Date.now()}`;
-    await openCard(page, "Calendar");
+    await showUpcomingEvents(page);
     await page.getByRole("button", { name: "New event" }).click();
     await page.getByLabel("Title").fill(dinner);
     await page.getByRole("checkbox", { name: "All day" }).click();
@@ -160,6 +167,7 @@ test(
     await openCard(page, "Calendar");
 
     await expect(upcoming.getByLabel(`Event: ${dinner}`)).toHaveCount(0);
+    await show(page, "Day");
     await page.getByRole("button", { name: "Next day" }).click();
     await page.getByRole("button", { name: `Event: ${dinner}, archived` }).click();
     await expect(page.getByText("In Personal, which is archived.", { exact: false })).toBeVisible();
@@ -170,6 +178,7 @@ test(
     const archived = await showArchivedSpaces(page);
     await archived.getByRole("button", { name: "Restore Personal" }).click();
     await closeAllCards(page);
+    await showUpcomingEvents(page);
     await expect(upcoming.getByLabel(`Event: ${dinner}`)).toBeVisible();
   },
 );

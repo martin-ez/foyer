@@ -4,6 +4,11 @@ import { spacing } from "../design/tokens";
 /** A width and a height, in screen points. */
 export type Size = { width: number; height: number };
 
+/** The desk a page lies on: its size, in screen points, and the room it leaves at the page's left
+ *  for what a view prints beside the page, such as a day's hours, where that's wider than the
+ *  desk's margin. */
+export type Desk = Size & { aside?: number };
+
 /** A point on the screen, in screen points from the sheet's top-left corner. */
 export type Point = { x: number; y: number };
 
@@ -18,8 +23,11 @@ export const deskMargin = spacing.extraLarge;
 export const largestScale = 4;
 
 /** How far a page can be zoomed: from fitting the desk with a margin around it, to `largestScale`. */
-export function zoomLimits(view: Size, page: PageSize): { smallest: number; largest: number } {
-  const room = { width: view.width - deskMargin * 2, height: view.height - deskMargin * 2 };
+export function zoomLimits(view: Desk, page: PageSize): { smallest: number; largest: number } {
+  const room = {
+    width: view.width - leftMargin(view) - deskMargin,
+    height: view.height - deskMargin * 2,
+  };
   const fit = Math.max(0, Math.min(room.width / page.width, room.height / page.height));
   return { smallest: fit, largest: Math.max(largestScale, fit) };
 }
@@ -36,26 +44,31 @@ export function partShown(view: Size, scale: number, middle: Point): PagePart {
 }
 
 /** The whole page, as large as fits the desk, in its middle. */
-export function fittedCamera(view: Size, page: PageSize): Camera {
+export function fittedCamera(view: Desk, page: PageSize): Camera {
   return keepOnDesk({ x: 0, y: 0, scale: zoomLimits(view, page).smallest }, view, page);
 }
 
-/** How a page is fitted to the desk when it opens: whole, or as wide as the desk with its top
- *  showing, as when it has the whole width beside no list. */
-export type Fit = "page" | "width";
+/** How a page is fitted to the desk when it opens: whole; as wide as the desk with its top
+ *  showing, as when it has the whole width beside no list; or as tall as the desk, and at least as
+ *  wide, with its top-left corner showing, as a day's page on a phone. */
+export type Fit = "page" | "width" | "height";
 
-/** The zoom a page opens at on the desk, fitted whole or by its width, within its limits. */
-export function openingScale(view: Size, page: PageSize, fit: Fit): number {
+/** The zoom a page opens at on the desk, fitted as `fit` says, within its limits. */
+export function openingScale(view: Desk, page: PageSize, fit: Fit): number {
   const { smallest, largest } = zoomLimits(view, page);
-  if (fit === "page" || !(page.width > 0)) return smallest;
-  return Math.min(largest, Math.max(smallest, (view.width - deskMargin * 2) / page.width));
+  if (fit === "page" || !(page.width > 0) || !(page.height > 0)) return smallest;
+  const byWidth = (view.width - leftMargin(view) - deskMargin) / page.width;
+  const byHeight = (view.height - deskMargin * 2) / page.height;
+  const wanted = fit === "width" ? byWidth : Math.max(byWidth, byHeight);
+  return Math.min(largest, Math.max(smallest, wanted));
 }
 
-/** Where a page lies when it opens on the desk: fitted whole in its middle, or by its width with
- *  its top showing. */
-export function openingCamera(view: Size, page: PageSize, fit: Fit): Camera {
+/** Where a page lies when it opens on the desk: fitted whole in its middle, or by its width or its
+ *  height with its top-left corner showing. */
+export function openingCamera(view: Desk, page: PageSize, fit: Fit): Camera {
   if (fit === "page") return fittedCamera(view, page);
-  return keepOnDesk({ x: 0, y: deskMargin, scale: openingScale(view, page, fit) }, view, page);
+  const scale = openingScale(view, page, fit);
+  return keepOnDesk({ x: leftMargin(view), y: deskMargin, scale }, view, page);
 }
 
 /** How to move and scale a picture of the desk taken through the camera `from` so that it lies
@@ -69,7 +82,7 @@ export function snapshotMove(from: Camera, to: Camera): Camera {
  *  page by `pan`, as two fingers pinching and moving together do. */
 export function zoomCamera(
   camera: Camera,
-  view: Size,
+  view: Desk,
   page: PageSize,
   factor: number,
   focus: Point,
@@ -85,7 +98,7 @@ export function zoomCamera(
 }
 
 /** Moves the page by `by`, as far as it can go. */
-export function panCamera(camera: Camera, view: Size, page: PageSize, by: Point): Camera {
+export function panCamera(camera: Camera, view: Desk, page: PageSize, by: Point): Camera {
   return keepOnDesk({ ...camera, x: camera.x + by.x, y: camera.y + by.y }, view, page);
 }
 
@@ -98,8 +111,8 @@ export function pointOnPage(camera: Camera, at: Point): Point {
  *  opens again on the new desk, and a zoomed page keeps its zoom, within the new limits. */
 export function resizeCamera(
   camera: Camera,
-  from: Size,
-  to: Size,
+  from: Desk,
+  to: Desk,
   page: PageSize,
   fit: Fit = "page",
 ): Camera {
@@ -110,15 +123,20 @@ export function resizeCamera(
   return keepOnDesk({ ...camera, scale }, to, page);
 }
 
-function keepOnDesk(camera: Camera, view: Size, page: PageSize): Camera {
-  const along = (position: number, viewLength: number, pageLength: number) => {
+function keepOnDesk(camera: Camera, view: Desk, page: PageSize): Camera {
+  const along = (position: number, viewLength: number, pageLength: number, before: number) => {
     const length = pageLength * camera.scale;
-    if (length + deskMargin * 2 <= viewLength) return (viewLength - length) / 2;
-    return Math.min(deskMargin, Math.max(viewLength - deskMargin - length, position));
+    const room = viewLength - before - deskMargin;
+    if (length <= room) return before + (room - length) / 2;
+    return Math.min(before, Math.max(viewLength - deskMargin - length, position));
   };
   return {
-    x: along(camera.x, view.width, page.width),
-    y: along(camera.y, view.height, page.height),
+    x: along(camera.x, view.width, page.width, leftMargin(view)),
+    y: along(camera.y, view.height, page.height, deskMargin),
     scale: camera.scale,
   };
+}
+
+function leftMargin(view: Desk): number {
+  return Math.max(deskMargin, view.aside ?? 0);
 }
