@@ -15,17 +15,17 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: Notebook
 - tapOn: New note
 - assertVisible: Note, .*, page 1
-- tapOn: Note title
-- eraseText
-- inputText: ${output.note}
-- tapOn: Rename
-- assertVisible: ${output.note}, page 1
 - tapOn: Stick something here
 - tapOn: Find something to stick here
 - inputText: ${output.task}
 - tapOn: Stick task “${output.task}”
 - tapOn: Done sticking
 - assertVisible: "Task: ${output.task}"
+- tapOn: Note title
+- eraseText
+- inputText: ${output.note}
+- tapOn: Rename
+- assertVisible: ${output.note}, page 1
 - takeScreenshot: references-on-note-page-ipad
 - tapOn: "Task: ${output.task}"
 - assertVisible: Close

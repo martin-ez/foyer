@@ -276,6 +276,7 @@ type PageRow = {
   item_id: string | null;
   width: number;
   height: number;
+  changed_at: number | null;
   seq: number;
   owner_id: string | null;
 };
@@ -392,7 +393,7 @@ const pagesWithOwner = `pages ${joinPageSpace}
 const pageSeenBy = "(spaces.owner_id IS NULL OR spaces.owner_id = ?)";
 
 const selectPages = `SELECT pages.id, pages.kind, pages.item_id, pages.width, pages.height,
-  pages.seq, spaces.owner_id FROM ${pagesWithOwner}`;
+  pages.changed_at, pages.seq, spaces.owner_id FROM ${pagesWithOwner}`;
 
 const itemsWithOwner = "items JOIN spaces ON spaces.id = items.space_id";
 
@@ -662,6 +663,7 @@ function pageRow(page: PageRow): VisibleRow {
     itemId: page.item_id ?? "",
     width: page.width,
     height: page.height,
+    ...(page.changed_at === null ? {} : { changedAt: timestampFromMs(page.changed_at) }),
   });
   return {
     row: create(RowSchema, { seq: BigInt(page.seq), row: { case: "page", value } }),

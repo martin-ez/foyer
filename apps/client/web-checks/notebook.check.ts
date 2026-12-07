@@ -1,18 +1,19 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
+  aboutFreshPage,
+  freshPage,
   newNote,
   notePage,
-  openAllNotes,
   openNotebookOf,
   openSpaceOfItsOwnAsNotebookMember,
+  typeOn,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
-  boxOf,
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   openSpace,
@@ -25,28 +26,14 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-async function typeOn(page: Page, sheet: Locator, text: string) {
-  await page.getByRole("button", { name: "Add text" }).click();
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
-  const box = await boxOf(sheet);
-  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);
-  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
-  await page.keyboard.type(text);
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: text, exact: true })).toBeVisible();
-  await saved(page);
-}
-
 test("makes a note in a space's notebook, writes on it, adds and deletes pages, and another device sees it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   await openNotebookOf(page, space);
-  await expect(page.getByText(`No notes in ${space} yet.`)).toBeVisible();
 
   const title = `Gift ideas ${Date.now()}`;
-  await newNote(page, title);
-  await typeOn(page, notePage(page, title, 1), "Scarf for Sam");
+  await newNote(page, space, title, "Scarf for Sam");
 
   await page.getByRole("button", { name: "Add a page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
@@ -77,20 +64,15 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
 });
 
 test(
-  "makes a note from the whole Notebook in the space last picked there, and puts it under a task",
+  "puts a note under a task, and opens it from its sticker on the task's page",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
     const task = await addTask(page, `Party ${Date.now()}`);
 
-    await openAllNotes(page, space);
-    await page.getByRole("checkbox", { name: `New notes in ${space}` }).click();
-    await page.reload();
-    await upToDate(page);
-    await openAllNotes(page, space);
-    await expect(page.getByRole("checkbox", { name: `New notes in ${space}` })).toBeChecked();
+    await openNotebookOf(page, space);
     const title = `Ideas ${Date.now()}`;
-    await newNote(page, title);
+    await newNote(page, space, title);
     await page.getByRole("button", { name: "About this note" }).click();
     await expect(page.getByText(`In ${space}`, { exact: true })).toBeVisible();
     await page.getByLabel("Put it under a task or note").fill(task);
@@ -105,8 +87,32 @@ test(
     await expect(onBody).toBeVisible();
     await saveScreenshot(page, testInfo, "notebook-note-on-task-page");
     await onBody.click();
-    await expect(viewTitle(page)).toHaveText("Notebook");
+    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
     await expect(notePage(page, title, 1)).toBeVisible();
+  },
+);
+
+test(
+  "opens a note stuck on a page in another space's notebook in its own space's notebook",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+    await openNotebookOf(page, space);
+    const recipes = `Recipes ${Date.now()}`;
+    await newNote(page, space, recipes);
+    const elsewhere = await createSpaceOfItsOwn(page);
+    await openNotebookOf(page, elsewhere);
+    const menu = `Menu ${Date.now()}`;
+    await newNote(page, elsewhere, menu);
+
+    await page.getByRole("button", { name: "Stick something here" }).click();
+    await page.getByLabel("Find something to stick here").fill(recipes);
+    await page.getByRole("button", { name: `Stick note “${recipes}” in ${space}` }).click();
+    await page.getByRole("button", { name: "Done sticking" }).click();
+    await page.getByRole("button", { name: `Note: ${recipes}` }).click();
+
+    await expect(viewTitle(page)).toHaveText(`${space} notebook`);
+    await expect(notePage(page, recipes, 1)).toBeVisible();
   },
 );
 
@@ -118,7 +124,7 @@ test(
     const task = await addTask(page, `Wrap presents ${Date.now()}`);
     await openNotebookOf(page, space);
     const title = `Birthday ${Date.now()}`;
-    await newNote(page, title);
+    await newNote(page, space, title);
 
     await openSpace(page, space);
     await taskRow(page, task).click();
@@ -145,7 +151,7 @@ test(
     const elsewhere = await createSpaceOfItsOwn(page);
     await openNotebookOf(page, space);
     const title = `Seeds ${Date.now()}`;
-    await newNote(page, title);
+    await newNote(page, space, title);
 
     await page.getByRole("button", { name: "Add a page" }).click();
     await expect(notePage(page, title, 2)).toBeVisible();
@@ -160,7 +166,7 @@ test(
     await page.getByRole("button", { name: `Take it out of “${task}”` }).click();
     await expect(page.getByText(`Under “${task}”`)).toBeHidden();
     await page.getByRole("button", { name: `Move to ${elsewhere}` }).click();
-    await expect(page.getByText(`No notes in ${space} yet.`)).toBeVisible();
+    await expect(notePage(page, title, 1)).toBeHidden();
     await saved(page);
 
     await openNotebookOf(page, elsewhere);
@@ -172,7 +178,71 @@ test(
     await expect(page.getByText("Delete this note and its pages?")).toBeVisible();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(notePage(page, title, 1)).toBeHidden();
-    await expect(page.getByText(`No notes in ${elsewhere} yet.`)).toBeVisible();
+    await expect(aboutFreshPage(page, elsewhere)).toBeVisible();
     await saved(page);
   },
 );
+
+test("opens a space's notebook on a fresh page, which makes nothing until something is put on it", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  await openNotebookOf(page, space);
+  await expect(aboutFreshPage(page, space)).toBeVisible();
+  await expect(freshPage(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "New note" })).toBeDisabled();
+  await saveScreenshot(page, testInfo, "notebook-fresh-page");
+
+  await page.reload();
+  await upToDate(page);
+  await openNotebookOf(page, space);
+  await expect(aboutFreshPage(page, space)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Previous page" }).first()).toBeDisabled();
+
+  await typeOn(page, freshPage(page), "Seed swap on Saturday");
+  await expect(aboutFreshPage(page, space)).toBeHidden();
+  await expect(page.getByLabel("Note title")).toHaveValue(/^Note, /);
+  const title = await page.getByLabel("Note title").inputValue();
+  await expect(page.getByRole("button", { name: "New note" })).toBeEnabled();
+  await page.getByRole("button", { name: "Hide notebook" }).click();
+  await openNotebookOf(page, space);
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next page" }).first()).toBeDisabled();
+
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await upToDate(other);
+  await openNotebookOf(other, space);
+  await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
+  await expect(
+    other.getByRole("button", { name: "Seed swap on Saturday", exact: true }),
+  ).toBeVisible();
+});
+
+test("opens a space's notebook on the page changed today, and New note on a fresh page after it", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  await openNotebookOf(page, space);
+  const title = `Garden plans ${Date.now()}`;
+  await newNote(page, space, title, "East bed: tomatoes");
+  await page.getByRole("button", { name: "Hide notebook" }).click();
+
+  await openNotebookOf(page, space);
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(aboutFreshPage(page, space)).toBeHidden();
+  await saveScreenshot(page, testInfo, "notebook-changed-today");
+
+  await page.getByRole("button", { name: "New note" }).click();
+  await expect(aboutFreshPage(page, space)).toBeVisible();
+  await page.getByRole("button", { name: "Previous page" }).first().click();
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).first().click();
+  await expect(aboutFreshPage(page, space)).toBeVisible();
+
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await upToDate(other);
+  await openNotebookOf(other, space);
+  await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
+});

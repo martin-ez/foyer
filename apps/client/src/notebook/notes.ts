@@ -2,7 +2,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { itemPageId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
-import { describeDate } from "../page/calendar-date";
+import { describeDate, localToday } from "../page/calendar-date";
 
 /** The notes among some items, in the order they were made, with notes made at the same moment
  *  in the order of their ids. */
@@ -30,19 +30,38 @@ export function pagesOfNote(noteId: string, pages: Iterable<Page>): NotePage[] {
   return [first, ...added].map((pageId, index) => ({ noteId, pageId, number: index + 1 }));
 }
 
-/** The pages a notebook flips through: every page of the notes in the spaces given, the notes in
- *  the order they were made and each note's pages in order. */
+/** The pages a space's notebook flips through: every page of the space's notes, the notes in the
+ *  order they were made and each note's pages in order. */
 export function notebookPages(
   known: { items: ReadonlyMap<string, Item>; pages: ReadonlyMap<string, Page> },
-  spaceIds: ReadonlySet<string>,
+  spaceId: string,
 ): NotePage[] {
-  const notes = notesInOrder(known.items.values()).filter(({ spaceId }) => spaceIds.has(spaceId));
+  const notes = notesInOrder(known.items.values()).filter((note) => note.spaceId === spaceId);
   const pagesOf = new Map<string, Page[]>();
   for (const page of known.pages.values()) {
     if (page.itemId === "") continue;
     pagesOf.set(page.itemId, [...(pagesOf.get(page.itemId) ?? []), page]);
   }
   return notes.flatMap(({ id }) => pagesOfNote(id, pagesOf.get(id) ?? []));
+}
+
+/** The page a notebook opens on: among its `pages`, the one anyone changed last within `today`,
+ *  the device's own day, by when the household says each changed; or null when nobody changed
+ *  one that day. Of pages that changed at the same moment, the later one. */
+export function pageChangedToday(
+  pages: readonly NotePage[],
+  made: ReadonlyMap<string, Page>,
+  today: string,
+): NotePage | null {
+  let latest: { page: NotePage; at: number } | null = null;
+  for (const page of pages) {
+    const changedAt = made.get(page.pageId)?.changedAt;
+    if (!changedAt) continue;
+    const at = timestampMs(changedAt);
+    if (localToday(new Date(at)) !== today) continue;
+    if (latest === null || at >= latest.at) latest = { page, at };
+  }
+  return latest?.page ?? null;
 }
 
 /** The title a new note starts with: the day it was made, in the device's language unless

@@ -136,7 +136,11 @@ function ShownPage({
     if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
   };
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
-  const takesReferences = pageItem !== undefined && archivedSpaceOf(state, pageItem) === undefined;
+  const freshNote = page.kind === "item" ? sync.freshNoteOf(page.itemId) : undefined;
+  const takesReferences =
+    pageItem !== undefined
+      ? archivedSpaceOf(state, pageItem) === undefined
+      : freshNote !== undefined;
   const tickSticker = (sticker: Sticker, done: boolean) => {
     const item = state.items.get(sticker.itemId);
     const onDay = item?.repeat && sticker.occurrence !== "" ? sticker.occurrence : undefined;
@@ -207,8 +211,8 @@ function ShownPage({
         onSplit={split}
       />
       <InkBar />
-      {takesReferences ? (
-        <StickOnPage key={`sticking on ${pageId}`} pageId={pageId} itemId={pageItem.id}>
+      {takesReferences && page.kind === "item" ? (
+        <StickOnPage key={`sticking on ${pageId}`} pageId={pageId} itemId={page.itemId}>
           {sheet}
         </StickOnPage>
       ) : (

@@ -272,7 +272,7 @@ describe("a page's ink", () => {
 
     expect(strokesIn(await samDevice.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
     expect(strokesIn(await alexDevice.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
-    expect(await robinDevice.updates()).toEqual([]);
+    expect(strokesIn(await robinDevice.updates())).toEqual([]);
   });
 
   it("is sent to each of a member's devices whose last ink pull was the page, and not to their others", async () => {
@@ -292,7 +292,7 @@ describe("a page's ink", () => {
     for (const device of [onDay, alsoOnDay]) {
       expect(strokesIn(await device.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
     }
-    expect(await onNextDay.updates()).toEqual([]);
+    expect(strokesIn(await onNextDay.updates())).toEqual([]);
   });
 
   it("stops coming once the device pulls another page's ink", async () => {
@@ -305,7 +305,7 @@ describe("a page's ink", () => {
 
     await alexDevice.push(strokeAdd({ pageId: day }));
 
-    expect(await samDevice.updates()).toEqual([]);
+    expect(strokesIn(await samDevice.updates())).toEqual([]);
   });
 
   it("goes only to the members who see the page", async () => {

@@ -43,21 +43,27 @@ export function InboxKeptOpen({ inboxId }: { inboxId: string | undefined }) {
 function SpaceScreen({ spaceId, note }: { spaceId: string; note?: string }) {
   const [showing, setShowing] = useState<"list" | "notebook">(note ? "notebook" : "list");
   const [notebookOpened, setNotebookOpened] = useState(showing === "notebook");
+  const [openings, setOpenings] = useState(0);
   const [askedNote, setAskedNote] = useState(note);
   if (note !== askedNote) {
     setAskedNote(note);
     if (note) setShowing("notebook");
   }
   if (showing === "notebook" && !notebookOpened) setNotebookOpened(true);
+  const showNotebook = () => {
+    setOpenings(openings + 1);
+    setShowing("notebook");
+  };
 
   return (
     <>
       <KeptWhileHidden shown={showing === "list"}>
-        <TasksScreen spaceId={spaceId} onShowNotebook={() => setShowing("notebook")} />
+        <TasksScreen spaceId={spaceId} onShowNotebook={showNotebook} />
       </KeptWhileHidden>
       {notebookOpened || showing === "notebook" ? (
         <KeptWhileHidden shown={showing === "notebook"}>
           <NotebookScreen
+            key={openings}
             spaceId={spaceId}
             openNoteId={note}
             onOpened={() => router.setParams({ note: undefined })}

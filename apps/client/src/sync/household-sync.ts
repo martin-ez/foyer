@@ -296,6 +296,7 @@ export class HouseholdSync {
     stroke: this.#strokes,
   };
   readonly #deleted = new Map<string, bigint>();
+  readonly #freshNotes = new Map<string, { spaceId: string; title: string }>();
   #pending: Pending[] = [];
   #problems: string[] = [];
   #cursor = 0n;
@@ -499,13 +500,17 @@ export class HouseholdSync {
     this.#make(`renaming a ${kind} to “${value.title}”`, { case: "itemSetTitle", value });
   }
 
-  /** Adds a note at the end of a space's list and returns its id. Spaces at the title's ends are
-   *  dropped. Its first page is made when something is first put on it. */
-  addNote(spaceId: string, title: string): string {
-    const itemId = newId();
-    const value = { itemId, kind: ItemKind.NOTE, spaceId, title: title.trim() };
-    this.#make(`adding “${value.title}”`, { case: "itemCreate", value });
-    return itemId;
+  /** Keeps a fresh page of a space's notebook, as the first page of the note `noteId`, titled
+   *  `title`: the note is made with that page only once something is first put on it, in the same
+   *  action, so a fresh page left empty makes nothing. */
+  startFreshNote(note: { noteId: string; spaceId: string; title: string }): void {
+    this.#freshNotes.set(note.noteId, { spaceId: note.spaceId, title: note.title.trim() });
+  }
+
+  /** The space and title of a fresh page's note that `startFreshNote` started, whether or not it
+   *  has been made since. */
+  freshNoteOf(noteId: string): { spaceId: string; title: string } | undefined {
+    return this.#freshNotes.get(noteId);
   }
 
   /** Adds a page to a note, after its last page, and returns the page's id. */
@@ -1105,7 +1110,11 @@ export class HouseholdSync {
     const [kind = "", id = ""] = pageId.split(":");
     if (kind === "item" && pageId === itemPageId(id)) {
       const value = { pageId, kind: PageKind.ITEM, itemId: id, ...pageSizeFor("item") };
-      return [{ case: "pageCreate", value }];
+      const fresh = this.#state.items.has(id) ? undefined : this.#freshNotes.get(id);
+      const note: ChangeInit[] = fresh
+        ? [{ case: "itemCreate", value: { itemId: id, kind: ItemKind.NOTE, ...fresh } }]
+        : [];
+      return [...note, { case: "pageCreate", value }];
     }
     return [];
   }
@@ -1580,6 +1589,12 @@ export class HouseholdSync {
     };
     for (const { change } of this.#pending) {
       const { at } = change;
+      const writtenOn = pagesWrittenOn(change.change, {
+        stickers,
+        textGroups,
+        textBlocks,
+        strokes,
+      });
       switch (change.change.case) {
         case "spaceCreate": {
           const { spaceId, kind, name, colour } = change.change.value;
@@ -1850,6 +1865,10 @@ export class HouseholdSync {
           for (const id of change.change.value.strokeIds) strokes.delete(id);
           break;
       }
+      for (const pageId of writtenOn) {
+        const page = pages.get(pageId);
+        if (page) pages.set(pageId, { ...page, changedAt: at });
+      }
     }
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
@@ -1875,6 +1894,43 @@ export class HouseholdSync {
       problems: [...this.#problems],
     };
   }
+}
+
+function pagesWrittenOn(
+  change: Change["change"],
+  known: Pick<SyncState, "stickers" | "textGroups" | "textBlocks" | "strokes">,
+): string[] {
+  const pageOfGroup = (groupId: string) => known.textGroups.get(groupId)?.pageId;
+  const pageOfBlock = (blockId: string) => {
+    const block = known.textBlocks.get(blockId);
+    return block && pageOfGroup(block.groupId);
+  };
+  const pages = (() => {
+    switch (change.case) {
+      case "strokeAdd":
+      case "stickerPlace":
+      case "textGroupCreate":
+        return [change.value.pageId];
+      case "strokeErase":
+        return change.value.strokeIds.map((id) => known.strokes.get(id)?.pageId);
+      case "stickerMove":
+      case "stickerRemove":
+        return [known.stickers.get(change.value.stickerId)?.pageId];
+      case "textGroupMove":
+      case "textGroupResize":
+      case "textGroupDelete":
+      case "textBlockCreate":
+        return [pageOfGroup(change.value.groupId)];
+      case "textBlockEdit":
+      case "textBlockDelete":
+        return [pageOfBlock(change.value.blockId)];
+      case "textBlockMove":
+        return [pageOfBlock(change.value.blockId), pageOfGroup(change.value.groupId)];
+      default:
+        return [];
+    }
+  })();
+  return [...new Set(pages.filter((pageId) => pageId !== undefined))];
 }
 
 const calendarPageKinds = {

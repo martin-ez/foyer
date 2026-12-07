@@ -1,5 +1,5 @@
 # What is an item?
-Decided in #21, #129, #59, #80, #26, #28, #60, #29, #52 and #334
+Decided in #21, #129, #59, #80, #26, #28, #60, #29, #52, #334 and #335
 
 **Applies when:** storing, syncing or changing tasks, events or notes, adding a field or a kind of item, or turning an item into another kind.
 
@@ -23,7 +23,7 @@ Decided in #21, #129, #59, #80, #26, #28, #60, #29, #52 and #334
 - **Changes to each field never conflict with changes to another:** each field that can change keeps the time and the id of the change that last set it, and the change made last wins for each field (`how-do-devices-stay-in-sync.md`).
 - **Changes,** each by anyone who can see the item's space:
   - `ItemCreate {item_id, kind, space_id, title, description, date, starts_on, ends_on, starts_at, ends_at}`, in a space the member sees, at the end of its space's list. The time fields are required for an event and refused for any other kind, and an event's date must be empty. An event can only be created in a space with a Google calendar (`calendar_state` not `none`), so never in the Inbox.
-    - **A note** is created as `ItemCreate {kind: note, space_id, title}`, in a space the member picks: the space whose notebook they're in, or, from the whole Notebook, the last space they picked there, which each device keeps for itself, unsynced (`what-does-the-notebook-show.md`). A note shows on a page only as a sticker on its parent's first page, when it's under another item (`can-items-hold-other-items.md`). A new note is titled with the day it was made, in the device's language, such as "Note, 29 November 2026", and opens on its first page, ready to write. People rename it with `ItemSetTitle`.
+    - **A note** is created as `ItemCreate {kind: note, space_id, title}`, in the space whose notebook it's made in, the Inbox's included, only once something is first put on a fresh page there: the `ItemCreate`, the first page's `PageCreate` and that first stroke, text or sticker go in one action, so a fresh page left empty makes nothing (`what-does-the-notebook-show.md`). A note shows on a page only as a sticker on its parent's first page, when it's under another item (`can-items-hold-other-items.md`). A new note is titled with the day its fresh page was started, in the device's language, such as "Note, 29 November 2026". People rename it with `ItemSetTitle`.
   - `ItemSetTitle {item_id, title}`, `ItemSetDescription {item_id, description}` and `ItemSetDate {item_id, date}`, where an empty date clears it, except a repeating task's. `ItemSetDate` is refused on an event.
   - `EventSetTime {item_id, starts_on, ends_on, starts_at, ends_at}` changes when an event happens, as one value, and its date with it.
   - `ItemSetRepeat {item_id, repeat, repeat_from}`, on a task, where an empty rule stops it repeating.

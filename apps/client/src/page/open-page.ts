@@ -14,12 +14,12 @@ import { describeDay, describeMonth, describeWeek } from "./calendar-date";
 
 /** A page someone can open: a month, week (named by its Monday) or day of the calendar, an item's
  *  first page, or the page added to a note that `pageId` names. `number` is its place among a
- *  note's pages, from 1. */
+ *  note's pages, from 1, and `title` names a fresh page's note until the note is made. */
 export type OpenPage =
   | { kind: "month"; month: string }
   | { kind: "week"; monday: string }
   | { kind: "day"; date: string }
-  | { kind: "item"; itemId: string; pageId?: string; number?: number };
+  | { kind: "item"; itemId: string; pageId?: string; number?: number; title?: string };
 
 /** The id the household knows the page by. */
 export function pageIdOf(page: OpenPage): string {
@@ -54,6 +54,6 @@ export function describePage(
   if (page.kind === "month") return describeMonth(page.month, locale);
   if (page.kind === "week") return describeWeek(page.monday, locale);
   if (page.kind === "day") return describeDay(page.date, locale);
-  const title = known.items.get(page.itemId)?.title ?? "Task";
+  const title = known.items.get(page.itemId)?.title ?? page.title ?? "Task";
   return page.number === undefined ? title : `${title}, page ${page.number}`;
 }

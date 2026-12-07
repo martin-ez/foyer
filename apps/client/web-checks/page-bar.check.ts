@@ -1,6 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openCard } from "./moving";
-import { newNote, notePage, openNotebookOf, openSpaceOfItsOwnAsNotebookMember } from "./notes";
+import {
+  aboutFreshPage,
+  newNote,
+  notePage,
+  openNotebookOf,
+  openSpaceOfItsOwnAsNotebookMember,
+} from "./notes";
 import { dayTitleInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
@@ -65,10 +71,9 @@ test("lays a notebook's page beside its list under a bar that says where it is a
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   await openNotebookOf(page, space);
-  await expect(page.getByText(`No notes in ${space} yet.`, { exact: true })).toBeVisible();
-  await expect(bar(page, "The notebook")).toHaveCount(0);
+  await expect(aboutFreshPage(page, space)).toBeVisible();
   const title = `Bar ${Date.now()}`;
-  await newNote(page, title);
+  await newNote(page, space, title);
   await page.getByRole("button", { name: "Add a page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await saved(page);

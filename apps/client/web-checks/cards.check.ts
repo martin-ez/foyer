@@ -63,7 +63,7 @@ test("shows each place's card with what's there now, and each state a card takes
   await addTask(page, "Light bulbs");
   await addTask(page, "Book flights");
   await openNotebookOf(page, space);
-  await newNote(page, "Garden ideas");
+  await newNote(page, space, "Garden ideas");
   await addEventOnNow(page, space, "Dentist");
 
   await showCards(page);

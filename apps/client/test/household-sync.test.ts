@@ -2081,6 +2081,8 @@ describe("notes", () => {
   const ideas = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Ideas" };
   const added = "019a8f4e-5c00-7000-8000-0000000000d1";
   const group = { id: "019a8f4e-5c00-7000-8000-0000000000e1", pageId: added, x: 48, y: 60 };
+  const onAdded = "019a8f4e-5c00-7000-8000-0000000000f1";
+  const inkOnAdded = "019a8f4e-5c00-7000-8000-0000000000f2";
 
   function noteRow(seq: number, note: typeof ideas & { parentId?: string }): RowInit {
     return { seq: BigInt(seq), row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } };
@@ -2099,30 +2101,131 @@ describe("notes", () => {
     { seq: 7n, row: { case: "textGroup", value: { ...group, width: 300 } } } satisfies RowInit,
   ];
 
-  it("adds a note to a space, with no sticker on its pages, and shows it at once", () => {
+  it("makes nothing for a fresh page until something is put on it", () => {
     startUpToDate();
+    const pushed = household().pushes().length;
 
-    const noteId = sync.addNote(home.id, " Gift ideas ");
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: " Note, 7 December 2026 " });
 
-    expect(changesIn(household().lastPush())).toEqual([
-      {
-        case: "itemCreate",
-        value: expect.objectContaining({
-          itemId: noteId,
-          kind: ItemKind.NOTE,
-          spaceId: home.id,
-          title: "Gift ideas",
-          date: "",
-        }),
-      },
-    ]);
-    expect(sync.getState().items.get(noteId)).toMatchObject({
-      kind: ItemKind.NOTE,
-      spaceId: home.id,
-      title: "Gift ideas",
-      createdBy: me,
-    });
+    expect(household().pushes().length).toBe(pushed);
+    expect(sync.getState().items.has(noteId)).toBe(false);
+    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id, title: "Note, 7 December 2026" });
   });
+
+  it.each<[string, (pageId: string) => void, string[]]>([
+    [
+      "text",
+      (pageId) => sync.addText(pageId, { x: 40, y: 40 }, 300, "Seeds to swap"),
+      ["textGroupCreate", "textBlockCreate"],
+    ],
+    [
+      "a stroke",
+      (pageId) =>
+        sync.addStroke(pageId, {
+          drawnAt: Date.now(),
+          input: Input.PENCIL,
+          tool: Tool.PEN,
+          colour: 0x1a1a1a,
+          size: 2,
+          samples: { x: [40, 41.5], y: [60, 62.25], time: [0, 4] },
+        }),
+      ["strokeAdd"],
+    ],
+    ["a task's sticker", (pageId) => sync.stickOnPage(pageId, party.id), ["stickerPlace"]],
+  ])(
+    "makes a fresh page's note, its first page and %s first put on it in one action",
+    (_, put, kinds) => {
+      startUpToDate(withNote(), 8);
+      const noteId = newId();
+      sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+
+      put(itemPageId(noteId));
+
+      const push = household().lastPush();
+      expect(changesIn(push).map(({ case: kind }) => kind)).toEqual([
+        "itemCreate",
+        "pageCreate",
+        ...kinds,
+      ]);
+      expect(changesIn(push)[0]?.value).toMatchObject({
+        itemId: noteId,
+        kind: ItemKind.NOTE,
+        spaceId: home.id,
+        title: "Note, 7 December 2026",
+      });
+      expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+      expect(sync.getState().items.get(noteId)).toMatchObject({
+        kind: ItemKind.NOTE,
+        spaceId: home.id,
+        createdBy: me,
+      });
+      expect(sync.getState().pages.get(itemPageId(noteId))?.changedAt).toBeDefined();
+    },
+  );
+
+  it("puts the next thing on a fresh page's note without making it again", () => {
+    startUpToDate();
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+    sync.addText(itemPageId(noteId), { x: 40, y: 40 }, 300, "Seeds to swap");
+
+    sync.addText(itemPageId(noteId), { x: 40, y: 200 }, 300, "Bulbs");
+
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "textGroupCreate",
+      "textBlockCreate",
+    ]);
+  });
+
+  it.each<[string, () => void]>([
+    [
+      "adding and editing a paragraph",
+      () => {
+        sync.editBlock(sync.addBlock(group.id, null, "Plant garlic"), "Plant garlic and onions");
+      },
+    ],
+    ["moving text", () => sync.moveTextGroup(group.id, 80, 90)],
+    ["resizing text", () => sync.resizeTextGroup(group.id, 200)],
+    ["deleting text", () => sync.deleteTextGroup(group.id)],
+    ["moving a sticker", () => sync.moveSticker(onAdded, 120, 140)],
+    ["taking a sticker off", () => sync.takeOffPage(onAdded)],
+    ["erasing ink", () => sync.eraseStrokes([inkOnAdded])],
+  ])(
+    "shows a page as changed when this device is %s on it, before the household says so",
+    (_, write) => {
+      startUpToDate(
+        [
+          ...withNote(),
+          stickerRow(8, {
+            id: onAdded,
+            pageId: added,
+            itemId: party.id,
+            kind: StickerKind.TASK,
+          }),
+        ],
+        8,
+      );
+      sync.followInk(added);
+      const ink = {
+        id: inkOnAdded,
+        pageId: added,
+        drawnBy: me,
+        input: Input.PENCIL,
+        tool: Tool.PEN,
+        colour: 0x1a1a1a,
+        size: 2,
+        samples: encodeSamples({ x: [40, 41.5], y: [60, 62.25], time: [0, 4] }),
+      };
+      household().inkReply(added, [{ seq: 9n, row: { case: "stroke", value: ink } }], 9);
+      const before = Date.now();
+
+      write();
+
+      const changedAt = sync.getState().pages.get(added)?.changedAt;
+      expect(changedAt && timestampMs(changedAt)).toBeGreaterThanOrEqual(before);
+    },
+  );
 
   it("adds a page to a note, with an id of its own, and shows it at once", () => {
     startUpToDate(withNote(), 8);
