@@ -163,9 +163,9 @@ export function openTasksUnder(
   });
 }
 
-/** The open tasks dated `today` or earlier, a plain ISO 8601 date from the device's clock and zone,
- *  overdue first, each group by space in card order, then in list order. `done` holds the ids of
- *  the tasks that are done. Events under tasks aren't listed. */
+/** The open tasks dated `today`, an ISO 8601 date, or earlier: overdue first, then those with a
+ *  time, earliest first, then the rest, each by space in card order, then in list order. `done`
+ *  holds the ids of the tasks that are done. Events under tasks aren't listed. */
 export function todayList(
   today: string,
   spaces: readonly Space[],
@@ -173,6 +173,7 @@ export function todayList(
   done: ReadonlySet<string>,
 ): Item[] {
   const all = [...items];
+  const group = ({ date, time }: Item) => (date < today ? 0 : time !== "" ? 1 : 2);
   return [...spaces]
     .sort(byCardOrder)
     .flatMap((space) => spaceList(space.id, all))
@@ -180,5 +181,26 @@ export function todayList(
       ({ id, kind, date }) =>
         kind === ItemKind.TASK && date !== "" && date <= today && !done.has(id),
     )
-    .sort((a, b) => Number(a.date === today) - Number(b.date === today));
+    .sort((a, b) => group(a) - group(b) || (group(a) === 1 ? a.time.localeCompare(b.time) : 0));
+}
+
+/** The tasks a list showed open, in `shown`, that have been ticked since: each still a task in
+ *  `items`, with a completion for the occurrence it was shown at. Each is given as it is now but on
+ *  the date it was shown at, as a repeating task's tick moves it on, with who ticked it. */
+export function tickedSinceShown(
+  shown: ReadonlyMap<string, Item>,
+  items: ReadonlyMap<string, Item>,
+  completions: Iterable<Completion>,
+): Map<string, { item: Item; doneBy: string }> {
+  const ticked = new Map<string, { item: Item; doneBy: string }>();
+  const all = [...completions];
+  for (const [id, was] of shown) {
+    const item = items.get(id);
+    if (item?.kind !== ItemKind.TASK) continue;
+    const occurrence = currentOccurrence(was);
+    const completion = all.find((done) => done.itemId === id && done.occurrence === occurrence);
+    if (completion)
+      ticked.set(id, { item: { ...item, date: was.date }, doneBy: completion.doneBy });
+  }
+  return ticked;
 }

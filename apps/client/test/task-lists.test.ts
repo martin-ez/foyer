@@ -14,6 +14,7 @@ import {
   spaceList,
   spaceTree,
   stickerTickedBy,
+  tickedSinceShown,
   todayList,
   whoTicked,
 } from "../src/tasks/task-lists";
@@ -79,6 +80,23 @@ describe("todayList", () => {
     expect(listed.map(({ id }) => id)).toEqual(["c", "f", "b", "h", "a", "g"]);
   });
 
+  it("puts the tasks with a time after the overdue ones, earliest first, and before the rest", () => {
+    const at = (id: string, spaceId: string, date: string, time: string) =>
+      create(ItemSchema, { ...task(id, spaceId, date), time });
+    const items = [
+      task("a", inbox.id, "2026-11-17"),
+      at("b", home.id, "2026-11-17", "19:00"),
+      at("c", inbox.id, "2026-11-16", "21:00"),
+      at("d", home.id, "2026-11-17", "08:30"),
+      at("e", inbox.id, "2026-11-17", "19:00"),
+      task("f", home.id, "2026-11-15"),
+    ];
+
+    const listed = todayList("2026-11-17", [inbox, home], items, new Set());
+
+    expect(listed.map(({ id }) => id)).toEqual(["c", "f", "d", "e", "b", "a"]);
+  });
+
   it("leaves out tasks that are done", () => {
     const items = [task("a", inbox.id, "2026-11-17"), task("b", inbox.id, "2026-11-16")];
 
@@ -100,6 +118,66 @@ describe("todayList", () => {
     const listed = todayList("2026-11-17", [inbox], items, new Set());
 
     expect(listed.map(({ id }) => id)).toEqual(["a"]);
+  });
+});
+
+describe("tickedSinceShown", () => {
+  const ticked = (itemId: string, occurrence: string, doneBy: string) =>
+    create(CompletionSchema, { id: `c${itemId}${occurrence}`, itemId, occurrence, doneBy });
+  const byId = (...items: ReturnType<typeof task>[]) =>
+    new Map(items.map((item) => [item.id, item]));
+
+  it("gives each task shown that has been ticked since, with who ticked it", () => {
+    const shown = byId(task("a", inbox.id, "2026-11-17"), task("b", inbox.id, "2026-11-17"));
+    const renamed = create(ItemSchema, { ...task("a", inbox.id, "2026-11-17"), title: "Bins" });
+
+    const since = tickedSinceShown(shown, byId(renamed, task("b", inbox.id, "2026-11-17")), [
+      ticked("a", "", "sam"),
+    ]);
+
+    expect([...since.keys()]).toEqual(["a"]);
+    expect(since.get("a")?.item.title).toBe("Bins");
+    expect(since.get("a")?.doneBy).toBe("sam");
+  });
+
+  it("gives a repeating task on the date it was shown at, though ticking moved it on", () => {
+    const shownAt = create(ItemSchema, {
+      ...task("a", inbox.id, "2026-11-17"),
+      repeat: "FREQ=WEEKLY;BYDAY=TU",
+    });
+    const movedOn = create(ItemSchema, { ...shownAt, date: "2026-11-24" });
+
+    const since = tickedSinceShown(byId(shownAt), byId(movedOn), [
+      ticked("a", "2026-11-17", "alex"),
+    ]);
+
+    expect(since.get("a")?.item.date).toBe("2026-11-17");
+    expect(since.get("a")?.doneBy).toBe("alex");
+  });
+
+  it("leaves out a repeating task ticked for another occurrence than the one shown", () => {
+    const shownAt = create(ItemSchema, {
+      ...task("a", inbox.id, "2026-11-17"),
+      repeat: "FREQ=WEEKLY;BYDAY=TU",
+    });
+
+    const since = tickedSinceShown(byId(shownAt), byId(shownAt), [
+      ticked("a", "2026-11-10", "alex"),
+    ]);
+
+    expect(since.size).toBe(0);
+  });
+
+  it("leaves out tasks gone since, or turned into another kind", () => {
+    const shown = byId(task("a", inbox.id, "2026-11-17"), task("b", inbox.id, "2026-11-17"));
+    const note = create(ItemSchema, { ...task("b", inbox.id), kind: ItemKind.NOTE });
+
+    const since = tickedSinceShown(shown, byId(note), [
+      ticked("a", "", "sam"),
+      ticked("b", "", "sam"),
+    ]);
+
+    expect(since.size).toBe(0);
   });
 });
 
