@@ -3,7 +3,14 @@ import { openCard } from "./moving";
 import { chooseFromNoteMenu, newNote, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { addTask, bundleBuildTimeout, openSpace, openSpaceOfItsOwn, taskRow } from "./tasks";
+import {
+  addDatedTask,
+  addTask,
+  bundleBuildTimeout,
+  dayInBrowser,
+  openSpace,
+  openSpaceOfItsOwn,
+} from "./tasks";
 
 let space = "";
 
@@ -11,30 +18,6 @@ test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 90_000);
   space = await openSpaceOfItsOwn(page);
 });
-
-function dayInBrowser(page: Page, days: number): Promise<{ date: string; said: string }> {
-  return page.evaluate((offset) => {
-    const now = new Date();
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-    const two = (value: number) => String(value).padStart(2, "0");
-    const format = { weekday: "short", day: "numeric", month: "short" } as const;
-    return {
-      date: `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
-      said: new Intl.DateTimeFormat(undefined, format).format(day),
-    };
-  }, days);
-}
-
-async function addDatedTask(page: Page, date: string, time = ""): Promise<string> {
-  const title = await addTask(page, `Renew the car tax ${Date.now()}`);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(date);
-  if (time) await page.getByLabel("Time").fill(time);
-  await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
-  await saved(page);
-  return title;
-}
 
 function rowOf(page: Page, list: string, title: string) {
   return page.getByRole("list", { name: list }).getByRole("listitem").filter({ hasText: title });
