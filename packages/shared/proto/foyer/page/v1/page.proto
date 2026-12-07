@@ -72,10 +72,9 @@ message PageCreate {
   // The page's width and height in points, each a positive number. A page never changes size.
   double width = 6;
   double height = 7;
-  // The guides an item's page starts with, as Page.guides names them: the guides of the page
-  // before it in its notebook, or "blank" for a body page or the first page of an empty notebook.
-  // A value the household doesn't know, or none, is stored as "blank", and calendar pages' are
-  // ignored. When two devices create the same page, the first to reach the household sets them.
+  // The guides an item's page starts with, as Page.guides names them: those of the page before it
+  // in its notebook, or "blank". The first device to create the page sets them; an unknown value,
+  // or none, is stored as "blank", and a calendar page's are ignored.
   string guides = 8;
 }
 
@@ -86,10 +85,9 @@ message PageDelete {
   string page_id = 1;
 }
 
-// Changes the guides printed on an item's page, under its ink, which moves nothing on it. Anyone
-// who sees the page can, except in an archived space; the change made last wins, by the device's
-// clock. Refused on calendar pages, which print their own layouts, and for any value Page.guides
-// doesn't name.
+// Changes the guides printed on an item's page, moving nothing on it. Anyone who sees the page
+// can, except in an archived space, and the last change wins, by the device's clock. Refused on
+// calendar pages and for values Page.guides doesn't name.
 message PageSetGuides {
   string page_id = 1;
   string guides = 2;

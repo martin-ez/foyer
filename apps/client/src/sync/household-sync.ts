@@ -300,7 +300,6 @@ export class HouseholdSync {
   };
   readonly #deleted = new Map<string, bigint>();
   readonly #freshNotes = new Map<string, { spaceId: string; title: string }>();
-  /** The guides chosen for fresh pages, by page, until their notes are made. */
   readonly #freshGuides = new Map<string, PageGuides>();
   #pending: Pending[] = [];
   #problems: string[] = [];
@@ -530,10 +529,9 @@ export class HouseholdSync {
     return pageId;
   }
 
-  /** The guides an item's page is drawn with: those it was made with or last changed to, or, for a
-   *  page that hasn't been made, those it would be made with. A note's page starts with the guides
-   *  of the page before it in its notebook, and every other page, or the first page of an empty
-   *  notebook, blank. Calendar pages print their own layouts, so theirs are blank. */
+  /** The guides an item's page is drawn with, or, before it's made, would be made with: a note's
+   *  page starts with those of the page before it in its notebook, and any other page, or the first
+   *  of an empty notebook, blank. A calendar page's are always blank. */
   guidesOf(pageId: string): PageGuides {
     const made = this.#state.pages.get(pageId);
     if (made) return guidesNamed(made.guides);

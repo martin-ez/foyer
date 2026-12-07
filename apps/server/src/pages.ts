@@ -30,10 +30,8 @@ const pageKinds: Partial<Record<PageKind, PageKindName>> = {
 };
 
 /** Creates a page the member can see: a calendar page, a task's body page, or a note's first page
- *  or a page added to it, an item's page with the guides it names, or blank ones if it names none
- *  the household knows. Creating one that exists, or was deleted, or whose item was deleted, has
- *  no effect, so devices that create the same page offline write on one page, with the guides of
- *  the first to arrive. */
+ *  or a page added to it, with the guides it names. Creating one that exists, or was deleted, or
+ *  whose item was deleted, has no effect, so devices creating it offline write on the first one. */
 export function createPage(
   sql: SqlStorage,
   memberId: string,
