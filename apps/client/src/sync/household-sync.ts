@@ -510,9 +510,8 @@ export class HouseholdSync {
     this.#make(`renaming a ${kind} to “${value.title}”`, { case: "itemSetTitle", value });
   }
 
-  /** Makes a note titled `title` in a space, at the end of its notebook and its list, and returns
-   *  its id. Its first page is made once something is first put on it. Spaces at the title's ends
-   *  are dropped. */
+  /** Makes a note titled `title` in a space, at the end of its notebook, and returns its id. Its
+   *  first page is made once something is first put on it. Spaces at the title's ends are dropped. */
   addNote(spaceId: string, title: string): string {
     const itemId = newId();
     const trimmed = title.trim();

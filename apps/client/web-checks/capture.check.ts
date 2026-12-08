@@ -1,6 +1,13 @@
 import { expect, type Page, type TestInfo, test, type WebSocketRoute } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { openToday, show, showUpcomingEvents } from "./calendar-pages";
+import {
+  describeWeekday,
+  openToday,
+  openWeek,
+  show,
+  showUpcomingEvents,
+  tapInDay,
+} from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { closeAllCards, openCard, showAllCards } from "./moving";
 import { notebookLayer, notePage } from "./notes";
@@ -252,6 +259,37 @@ test("captures an event in its editor, from the next whole hour, in the space it
   await chooseKind(page, "Task");
   await expect(captureField(page)).toHaveValue(haircut);
   await closeCapture(page);
+
+  await openWeek(page, 1);
+  const wednesday = await describeWeekday(page, 1, 2);
+  await tapInDay(page, wednesday, 4);
+  await page.getByRole("checkbox", { name: "New event" }).click();
+  await page.getByLabel("Title").fill(`Swimming ${Date.now()}`);
+  await page.getByRole("checkbox", { name: "In Personal" }).click();
+  await page.getByRole("button", { name: "Add event" }).click();
+  await openCapture(page);
+  await chooseKind(page, "Event");
+  await expect(sheet.getByRole("checkbox", { name: "In Personal" })).toBeChecked();
+  await closeCapture(page);
+});
+
+test("won't capture an event while no space has a Google calendar", { tag: oneViewport }, async ({
+  browser,
+}) => {
+  const context = await browser.newContext(test.info().project.use);
+  const page = await context.newPage();
+  await page.routeWebSocket(/\/sync$/, () => {});
+  await signIn(page);
+  await captureButton(page, false).click({ timeout: bundleBuildTimeout });
+
+  await chooseKind(page, "Event");
+  await captureSheet(page).getByRole("textbox", { name: "Title" }).fill("Dentist");
+
+  await expect(
+    captureSheet(page).getByText("Events go in spaces with a Google calendar.", { exact: true }),
+  ).toBeVisible();
+  await expect(captureSheet(page).getByRole("button", { name: "Add event" })).toBeDisabled();
+  await context.close();
 });
 
 test("drops the capture's space or date, until it opens again", { tag: oneViewport }, async ({
