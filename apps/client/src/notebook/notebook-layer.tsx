@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
+import { useLayout } from "../design/styles";
 import { PageFitContext, type PageFitting } from "../page/page-fit";
 import { deskMargin } from "../page/sheet-camera";
+import { BarInsetContext } from "../shell/bars";
 import { useOpenItem } from "../shell/layers";
 import { useNotebook } from "./use-notebook";
 
@@ -14,10 +16,13 @@ export function NotebookLayer({ spaceId, noteId }: { spaceId: string; noteId: st
     swipes: true,
     onOpenItem: useOpenItem(),
   });
+  const { margin } = useLayout();
   const fitting = useMemo<PageFitting>(() => ({ fit: "width" }), []);
   return (
     <View style={styles.desk}>
-      <PageFitContext value={fitting}>{notebook.page}</PageFitContext>
+      <BarInsetContext value={deskMargin + margin}>
+        <PageFitContext value={fitting}>{notebook.page}</PageFitContext>
+      </BarInsetContext>
     </View>
   );
 }

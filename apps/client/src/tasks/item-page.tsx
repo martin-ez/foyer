@@ -12,6 +12,7 @@ import { PageFitContext, type PageFitting } from "../page/page-fit";
 import { PageView } from "../page/page-view";
 import { deskMargin } from "../page/sheet-camera";
 import { memberColour } from "../people/members";
+import { BarInsetContext } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { type Opened, useCloseLayer, useLayerHandle, useOpenItem } from "../shell/layers";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
@@ -122,9 +123,11 @@ function ItemOnPage({ item }: { item: Item }) {
         </View>
       ) : null}
       <View style={styles.desk}>
-        <PageFitContext value={fitting}>
-          <PageView page={{ kind: "item", itemId: item.id }} onOpenItem={open} />
-        </PageFitContext>
+        <BarInsetContext value={deskMargin + head.inset * scale}>
+          <PageFitContext value={fitting}>
+            <PageView page={{ kind: "item", itemId: item.id }} onOpenItem={open} />
+          </PageFitContext>
+        </BarInsetContext>
       </View>
       {changing === "details" ? (
         <Sheet label={`${kindName(item)}: ${item.title}`} onClose={stopChanging}>

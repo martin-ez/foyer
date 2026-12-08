@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { notePage } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
@@ -40,7 +40,25 @@ async function tapAround(page: Page) {
   await page.mouse.click(4, 4);
 }
 
-test("opens a task from its row as its page in front of the view, and closes back to the view", async ({
+async function toolsLieInside(layer: Locator): Promise<boolean> {
+  const outer = await boxOf(layer);
+  const tools = [
+    layer.getByRole("button", { name: "Add text" }),
+    layer.getByRole("button", { name: "Stick something here" }),
+  ];
+  for (const tool of tools) {
+    const inner = await boxOf(tool);
+    const inside =
+      inner.x >= outer.x &&
+      inner.y >= outer.y &&
+      inner.x + inner.width <= outer.x + outer.width &&
+      inner.y + inner.height <= outer.y + outer.height;
+    if (!inside) return false;
+  }
+  return true;
+}
+
+test("opens a task from its row as its page in front of the view, with its tools inside it, and closes back to the view", async ({
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
@@ -53,6 +71,7 @@ test("opens a task from its row as its page in front of the view, and closes bac
   await expect(layer.getByRole("button", { name: `${parent}, No date` })).toBeVisible();
   await expect(layer.getByRole("button", { name: `In ${space}` })).toBeVisible();
   await expect(stickerOf(page, title)).toBeVisible();
+  await expect.poll(() => toolsLieInside(layer)).toBe(true);
   await saveScreenshot(page, testInfo, "item-layer");
 
   await tapAround(page);
@@ -114,7 +133,7 @@ test("moves a task to another space from its head", async ({ page }) => {
   await saved(page);
 });
 
-test("opens a note's sticker as its space's notebook, at the note's first page", async ({
+test("opens a note's sticker as its space's notebook, at the note's first page, with its tools inside it", async ({
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
@@ -133,6 +152,7 @@ test("opens a note's sticker as its space's notebook, at the note's first page",
 
   await expect(notebook).toBeVisible();
   await expect(notePage(page, title, 1)).toBeVisible();
+  await expect.poll(() => toolsLieInside(notebook)).toBe(true);
   await saveScreenshot(page, testInfo, "notebook-layer");
 });
 
