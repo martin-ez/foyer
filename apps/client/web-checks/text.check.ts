@@ -21,6 +21,7 @@ import {
   boxOf,
   bundleBuildTimeout,
   drag,
+  itemPage,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
   taskRow,
@@ -206,7 +207,7 @@ test(
     const space = await openSpaceOfItsOwn(page);
     const task = await addTask(page, `Trip ${Date.now()}`);
     await taskRow(page, task).click();
-    await addTextAt(page, openPage(page, task), 0.1, 0.4);
+    await addTextAt(page, itemPage(page, task), 0.1, 0.4);
     await page.keyboard.type("## Pack");
     await page.keyboard.press("Enter");
     await page.keyboard.type("1. Passports");

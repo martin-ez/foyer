@@ -10,7 +10,11 @@ import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeItem,
+  detailsOf,
+  openDetails,
   openSpace,
+  openTaskDetails,
   stickerOf,
   taskRow,
   todayInBrowser,
@@ -43,7 +47,7 @@ async function anotherDevice(page: Page): Promise<Page> {
 }
 
 test(
-  "turns an Inbox task into a note, which opens in the Notebook, and another device sees it",
+  "turns an Inbox task into a note, which opens in its notebook, and another device sees it",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 90_000);
@@ -51,7 +55,7 @@ test(
     await upToDate(page);
     await openSpace(page, "Inbox");
     const title = await addTask(page, `Gift ideas ${Date.now()}`);
-    await taskRow(page, title).click();
+    await openTaskDetails(page, title);
     await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
     await page.getByLabel("Time", { exact: true }).fill("09:00");
     await page.getByRole("button", { name: "Save" }).click();
@@ -101,7 +105,7 @@ test(
 
     await openSpace(page, "Personal");
     const dentist = await addTask(page, `Dentist ${stamp}`);
-    await taskRow(page, dentist).click();
+    await openTaskDetails(page, dentist);
     await page.getByLabel("Date", { exact: true }).fill(tomorrow);
     await page.getByLabel("Time", { exact: true }).fill("19:00");
     await page.getByRole("button", { name: "Save" }).click();
@@ -117,11 +121,11 @@ test(
     await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(dentist);
     await expect(page.getByText("In Personal")).toBeVisible();
     await saved(page);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, dentist);
     await expect(taskRow(page, dentist)).toBeHidden();
 
     const bins = await addTask(page, `Bins ${stamp}`);
-    await taskRow(page, bins).click();
+    await openTaskDetails(page, bins);
     await page.getByLabel("Date", { exact: true }).fill(tomorrow);
     await page.getByRole("radio", { name: "Weekly" }).click();
     await page.getByRole("button", { name: "Save" }).click();
@@ -132,18 +136,20 @@ test(
     await page.getByRole("button", { name: "Turn it into an event" }).click();
     await expect(page.getByText("In Personal")).toBeVisible();
     await saved(page);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, bins);
 
     const trip = await addTask(page, `Trip ${stamp}`);
     const packing = `Packing ${stamp}`;
     const socks = `Socks ${stamp}`;
-    await taskRow(page, trip).click();
+    await openTaskDetails(page, trip);
     await page.getByLabel("New task under it").fill(packing);
     await page.getByRole("button", { name: "Add under it" }).click();
+    await detailsOf(page, trip).getByRole("button", { name: "Close", exact: true }).click();
     await stickerOf(page, packing).click();
+    await openDetails(page, packing);
     await page.getByLabel("New task under it").fill(socks);
     await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, socks)).toBeVisible();
+    await expect(stickerOf(page, socks)).toBeAttached();
     await page.getByRole("button", { name: "Turn into an event" }).click();
     await page.getByLabel("First day").fill("someday");
     await expect(page.getByText("Days are dates, as in 2026-11-17.")).toBeVisible();
@@ -158,18 +164,19 @@ test(
     await expect(whatChanges(page)).toContainText(`the item under it moves up to “${trip}”.`);
     await page.getByRole("button", { name: "Turn it into an event" }).click();
     await expect(page.getByText(`Under “${trip}”`)).toBeVisible();
+    await saved(page);
+    await closeItem(page, packing);
     await expect(page.getByRole("button", { name: `Event: ${packing}` })).toBeVisible();
     await expect(stickerOf(page, socks)).toBeVisible();
-    await saved(page);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, trip);
 
     await openSpace(page, "Inbox");
     const party = await addTask(page, `Party ${stamp}`);
     const cake = `Cake ${stamp}`;
-    await taskRow(page, party).click();
+    await openTaskDetails(page, party);
     await page.getByLabel("New task under it").fill(cake);
     await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, cake)).toBeVisible();
+    await expect(stickerOf(page, cake)).toBeAttached();
     await page.getByRole("button", { name: "Turn into an event" }).click();
     await expect(page.getByText(/the Inbox has none/)).toBeVisible();
     await page.getByRole("checkbox", { name: "In Personal" }).click();
@@ -182,7 +189,7 @@ test(
     await page.getByRole("button", { name: "Turn it into an event" }).click();
     await expect(page.getByText("In Personal")).toBeVisible();
     await saved(page);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, party);
     await expect(taskRow(page, cake)).toBeVisible();
     await expect(taskRow(page, party)).toBeHidden();
 

@@ -3,20 +3,28 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { memberOfItsOwn } from "./google-calendar";
-import { closeAllCards, openCard, showAllCards } from "./moving";
-import { newNote, notePage, openNotebookOf, openSpaceOfItsOwnAsNotebookMember } from "./notes";
+import { openCard } from "./moving";
+import {
+  newNote,
+  notebookLayer,
+  notePage,
+  openNotebookOf,
+  openSpaceOfItsOwnAsNotebookMember,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { housemate, notebookMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeItem,
   createSpace,
   createSpaceOfItsOwn,
+  itemLayer,
+  openDetails,
   openSpace,
   stickerOf,
   taskRow,
-  viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -72,14 +80,15 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await expect(noteStickerOf(other, recipes)).toBeVisible();
 
   await stickerOf(page, task).click();
+  await openDetails(page, task);
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(task);
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, task);
   await noteStickerOf(page, recipes).click();
   await expect(notePage(page, recipes, 1)).toBeVisible();
 
   await openSpace(page, space);
   await taskRow(page, task).click();
-  await expect(viewTitle(page)).toHaveText(task);
+  await expect(itemLayer(page, task)).toBeVisible();
   await stickHere(page, "note", ideas);
   await stickHere(page, "task", otherTask);
   await expect(noteStickerOf(page, ideas)).toBeVisible();
@@ -88,6 +97,7 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await saveScreenshot(page, testInfo, "references-on-task-page");
 
   await noteStickerOf(page, ideas).click();
+  await expect(notebookLayer(page, space)).toBeVisible();
   await expect(notePage(page, ideas, 1)).toBeVisible();
   await expect(stickerOf(page, task)).toBeVisible();
   await page.getByRole("button", { name: "Stick something here" }).click();
@@ -95,12 +105,6 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
     .getByRole("textbox", { name: "Find something to stick here" })
     .fill("o");
   await saveScreenshot(page, testInfo, "references-panel");
-  if (testInfo.project.name === "ipad") {
-    await showAllCards(page);
-    await expect(stickingSheet(page)).toBeHidden();
-    await closeAllCards(page);
-    await expect(stickingSheet(page)).toBeVisible();
-  }
   await stuckHere(page)
     .getByRole("button", { name: `Take off “${recipes}”` })
     .click();
@@ -108,7 +112,12 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeVisible();
   await stickingSheet(page).getByRole("button", { name: "Close" }).click();
   await saved(page);
-  await page.getByRole("button", { name: "Previous page" }).click();
+  await closeItem(page, `${space} notebook`);
+  await closeItem(page, task);
+  await openNotebookOf(page, space);
+  if (testInfo.project.name === "phone") {
+    await page.getByRole("button", { name: "Previous page" }).click();
+  }
   await expect(notePage(page, recipes, 1)).toBeVisible();
 });
 
@@ -137,7 +146,7 @@ test(
     await upToDate(theirs);
     await openSpace(theirs, shared);
     await taskRow(theirs, task).click();
-    await expect(viewTitle(theirs)).toHaveText(task);
+    await expect(itemLayer(theirs, task)).toBeVisible();
     await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
     await expect(noteStickerOf(theirs, note)).toBeHidden();
     await theirs.getByRole("button", { name: "Stick something here" }).click();

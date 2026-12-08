@@ -53,7 +53,7 @@ export async function openSpaceOfItsOwn(page: Page): Promise<string> {
   return name;
 }
 
-/** The open view's title, such as "Inbox", or an open task's. */
+/** The open view's title, such as "Inbox". */
 export function viewTitle(page: Page): Locator {
   return page.getByRole("heading").first();
 }
@@ -87,6 +87,89 @@ export function taskRow(page: Page, title: string): Locator {
 /** A task's sticker on the open page. */
 export function stickerOf(page: Page, title: string): Locator {
   return page.getByRole("button", { name: `Task: ${title}` });
+}
+
+/** The layer of the item `title`, opened in front of the view by its row or its sticker. */
+export function itemLayer(page: Page, title: string): Locator {
+  return page.getByRole("dialog", { name: title, exact: true });
+}
+
+/** The details of the item `title` opened from its layer, on a sheet. */
+export function detailsOf(page: Page, title: string): Locator {
+  return page.getByRole("dialog", { name: new RegExp(`^(Task|Event): ${escaped(title)}$`) });
+}
+
+/** Opens the details of the item `title`, open in front of the view, on a sheet: its fields, and
+ *  ways to tick, nest, move, turn and delete it. */
+export async function openDetails(page: Page, title: string) {
+  await itemLayer(page, title)
+    .getByRole("button", { name: `${title}, ` })
+    .click();
+  await expect(detailsOf(page, title)).toBeVisible();
+}
+
+/** Opens the task `title` from its row in the open view's lists, and its details. */
+export async function openTaskDetails(page: Page, title: string) {
+  await taskRow(page, title).click();
+  await openDetails(page, title);
+}
+
+/** Closes the details of the item `title`, back to its page, if they're open. */
+export async function closeDetails(page: Page, title: string) {
+  const details = detailsOf(page, title);
+  if (!(await details.isVisible())) return;
+  await details.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(details).toBeHidden();
+}
+
+/** Closes the item `title` open in front of the view, and its details if they're open, back to
+ *  what's under it. */
+export async function closeItem(page: Page, title: string) {
+  await closeDetails(page, title);
+  await page.getByRole("button", { name: `Close ${title}`, exact: true }).click();
+  await itemGone(page, title);
+}
+
+/** Waits until the item `title` has gone from in front of the view, once it's closed, deleted or
+ *  moved, so that the view under it is uncovered. */
+export async function itemGone(page: Page, title: string) {
+  const layer = page.getByRole("dialog", { name: title, exact: true, includeHidden: true });
+  await expect(layer).toHaveCount(0);
+}
+
+/** The page of the item `title`, open in front of the view. */
+export function itemPage(page: Page, title: string): Locator {
+  return itemLayer(page, title).getByLabel(title, { exact: true });
+}
+
+/** Adds a task titled `title` under the task `parent`, open in front of the view, from its
+ *  details, and leaves its page in front with the new task's sticker on it. */
+export async function addUnderOpenTask(page: Page, parent: string, title: string) {
+  await openDetails(page, parent);
+  await page.getByLabel("New task under it").fill(title);
+  await page.getByRole("button", { name: "Add under it" }).click();
+  await closeDetails(page, parent);
+  await expect(stickerOf(page, title)).toBeVisible();
+}
+
+/** Asks which space the item `title`, open in front of the view, can move to, from its head, and
+ *  returns the sheet that asks. */
+export async function askWhereToMove(page: Page, title: string): Promise<Locator> {
+  await itemLayer(page, title).getByRole("button", { name: /^In / }).click();
+  const sheet = page.getByRole("dialog", { name: `Move “${title}”` });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Moves the item `title`, open in front of the view, to the space `space`, from its head. */
+export async function moveItem(page: Page, title: string, space: string) {
+  const sheet = await askWhereToMove(page, title);
+  await sheet.getByRole("button", { name: `Move to ${space}`, exact: true }).click();
+  await expect(itemLayer(page, title).getByRole("button", { name: `In ${space}` })).toBeVisible();
+}
+
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** Where something is on the screen. */
@@ -140,11 +223,11 @@ export async function addDatedTask(
   { title = `Renew the car tax ${Date.now()}`, time = "" } = {},
 ): Promise<string> {
   await addTask(page, title);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(date);
-  if (time) await page.getByLabel("Time").fill(time);
+  await openTaskDetails(page, title);
+  await page.getByLabel("Date", { exact: true }).fill(date);
+  if (time) await page.getByLabel("Time", { exact: true }).fill(time);
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
   await saved(page);
   return title;
 }

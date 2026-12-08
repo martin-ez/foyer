@@ -6,7 +6,9 @@ import { saved } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeItem,
   openSpaceOfItsOwn,
+  openTaskDetails,
   sameMemberOnAnotherDevice,
   taskRow,
   todayInBrowser,
@@ -39,8 +41,8 @@ function shortDayInBrowser(page: Page, date: string): Promise<string> {
 
 async function openNewTask(page: Page, date: string): Promise<string> {
   const title = await addTask(page);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(date);
+  await openTaskDetails(page, title);
+  await page.getByLabel("Date", { exact: true }).fill(date);
   return title;
 }
 
@@ -62,7 +64,7 @@ test(
     const done = page.getByRole("checkbox", { name: "Done", exact: true });
     await done.click();
 
-    await expect(page.getByLabel("Date")).toHaveValue(nextWeek);
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(nextWeek);
     await expect(done).not.toBeChecked();
     const doneBefore = page.getByRole("list", { name: "Done before" });
     await expect(doneBefore.getByText(`${today}, ticked by`)).toBeVisible();
@@ -72,14 +74,14 @@ test(
     const other = await sameMemberOnAnotherDevice(page, space);
     const nextWeekSaid = `${await shortDayInBrowser(page, nextWeek)} · every week`;
     await expectOnAnotherDevice(taskRow(other, title)).toContainText(nextWeekSaid);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, title);
     await expect(taskRow(page, title)).toContainText(nextWeekSaid);
     await saveScreenshot(page, testInfo, "repeating-row");
-    await taskRow(page, title).click();
+    await openTaskDetails(page, title);
 
     await doneBefore.getByRole("button", { name: `Untick ${today}` }).click();
 
-    await expect(page.getByLabel("Date")).toHaveValue(today);
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(today);
     await expect(doneBefore).toBeHidden();
     await expectOnAnotherDevice(taskRow(other, title)).toContainText("Today · every week");
   },
@@ -102,7 +104,7 @@ test(
 
     await page.getByRole("checkbox", { name: "Done", exact: true }).click();
 
-    await expect(page.getByLabel("Date")).toHaveValue(addDays(today, 3));
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(addDays(today, 3));
     await saved(page);
   },
 );
@@ -120,7 +122,7 @@ test("chooses the days a task repeats on, moving its date to the first of them",
   await page.getByRole("checkbox", { name: weekdayOf(today) }).click();
 
   await expect(page.getByText(`Every week on ${weekdayOf(tomorrow)}`)).toBeVisible();
-  await expect(page.getByLabel("Date")).toHaveValue(tomorrow);
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(tomorrow);
 
   await page.getByRole("checkbox", { name: weekdayOf(tomorrow) }).click();
 
@@ -144,7 +146,7 @@ test("chooses the days a task repeats on, moving its date to the first of them",
 
   await expect(page.getByText(`Every month on day ${day}`)).toBeVisible();
   await save.click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
   await expect(taskRow(page, title)).toContainText(
     `${await shortDayInBrowser(page, tomorrow)} · every month`,
   );
@@ -155,16 +157,16 @@ test("stops a task repeating, keeping its date", { tag: oneViewport }, async ({ 
   const title = await openNewTask(page, today);
   await page.getByRole("radio", { name: "Monthly" }).click();
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
   await expect(taskRow(page, title)).toContainText("Today · every month");
-  await taskRow(page, title).click();
+  await openTaskDetails(page, title);
 
   await page.getByRole("radio", { name: "Never" }).click();
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByRole("radio", { name: "Never" })).toBeChecked();
-  await expect(page.getByLabel("Date")).toHaveValue(today);
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue(today);
+  await closeItem(page, title);
   await expect(taskRow(page, title)).toContainText("Today");
   await expect(taskRow(page, title)).not.toContainText("every");
   await saved(page);

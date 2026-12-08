@@ -9,7 +9,7 @@ import {
   openApp,
   openSpace,
   openSpaceOfItsOwn,
-  taskRow,
+  openTaskDetails,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -53,7 +53,7 @@ test(
   async ({ page }, testInfo) => {
     await openSpaceOfItsOwn(page);
     const title = await addTask(page);
-    await taskRow(page, title).click();
+    await openTaskDetails(page, title);
     const blank = page.getByText("A title can't be blank.");
     const notADay = page.getByText("A date is a day, as in 2026-11-17.");
 

@@ -5,12 +5,17 @@ import { saveScreenshot } from "./screenshot";
 import {
   addTask,
   bundleBuildTimeout,
+  closeItem,
+  detailsOf,
+  itemGone,
+  itemLayer,
+  moveItem,
   openSpace,
   openSpaceOfItsOwn,
+  openTaskDetails,
   sameMemberOnAnotherDevice,
   taskRow,
   todayInBrowser,
-  viewTitle,
 } from "./tasks";
 
 let space = "";
@@ -40,19 +45,19 @@ test("edits a task's title, description and date, on this device and another", {
   const other = await sameMemberOnAnotherDevice(page, space);
   const renamed = `${title} renamed`;
 
-  await taskRow(page, title).click();
+  await openTaskDetails(page, title);
   await page.getByLabel("Title").fill(renamed);
   await page.getByLabel("Description").fill("From the corner shop");
-  await page.getByLabel("Date").fill("2026-11-20");
+  await page.getByLabel("Date", { exact: true }).fill("2026-11-20");
   await page.getByRole("button", { name: "Save" }).click();
 
-  await expect(viewTitle(page)).toHaveText(renamed);
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(itemLayer(page, renamed)).toBeVisible();
+  await closeItem(page, renamed);
   await expect(taskRow(page, renamed)).toBeVisible();
   await expectOnAnotherDevice(taskRow(other, renamed)).toBeVisible();
-  await taskRow(other, renamed).click();
+  await openTaskDetails(other, renamed);
   await expectOnAnotherDevice(other.getByLabel("Description")).toHaveValue("From the corner shop");
-  await expectOnAnotherDevice(other.getByLabel("Date")).toHaveValue("2026-11-20");
+  await expectOnAnotherDevice(other.getByLabel("Date", { exact: true })).toHaveValue("2026-11-20");
 });
 
 test("keeps a rename made on another device while the task is open here", {
@@ -61,20 +66,20 @@ test("keeps a rename made on another device while the task is open here", {
   const title = await addTask(page);
   const other = await sameMemberOnAnotherDevice(page, space);
   const renamed = `${title} renamed`;
-  await taskRow(page, title).click();
-  await taskRow(other, title).click();
+  await openTaskDetails(page, title);
+  await openTaskDetails(other, title);
 
   await other.getByLabel("Title").fill(renamed);
   await other.getByRole("button", { name: "Save" }).click();
   await expectOnAnotherDevice(page.getByLabel("Title")).toHaveValue(renamed);
-  await page.getByLabel("Date").fill("2026-11-20");
+  await page.getByLabel("Date", { exact: true }).fill("2026-11-20");
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByLabel("Title")).toHaveValue(renamed);
-  await expect(page.getByLabel("Date")).toHaveValue("2026-11-20");
+  await expect(page.getByLabel("Date", { exact: true })).toHaveValue("2026-11-20");
   await expectOnAnotherDevice(other.getByLabel("Title")).toHaveValue(renamed);
-  await expectOnAnotherDevice(other.getByLabel("Date")).toHaveValue("2026-11-20");
-  await page.getByRole("button", { name: "Close" }).click();
+  await expectOnAnotherDevice(other.getByLabel("Date", { exact: true })).toHaveValue("2026-11-20");
+  await closeItem(page, renamed);
   await expect(taskRow(page, renamed)).toBeVisible();
 });
 
@@ -82,12 +87,12 @@ test("won't save a blank title or a date that isn't a day", { tag: oneViewport }
   page,
 }) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openTaskDetails(page, title);
 
   await page.getByLabel("Title").fill("  ");
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByLabel("Title").fill(title);
-  await page.getByLabel("Date").fill("tomorrow");
+  await page.getByLabel("Date", { exact: true }).fill("tomorrow");
 
   await expect(page.getByText("A date is a day, as in 2026-11-17.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -95,10 +100,10 @@ test("won't save a blank title or a date that isn't a day", { tag: oneViewport }
 
 test("lists tasks dated today under Today", { tag: oneViewport }, async ({ page }, testInfo) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(await todayInBrowser(page));
+  await openTaskDetails(page, title);
+  await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
 
   await page.getByRole("button", { name: "All lists" }).click();
 
@@ -109,7 +114,7 @@ test("lists tasks dated today under Today", { tag: oneViewport }, async ({ page 
   await expect(today).toBeHidden();
   await page.getByRole("button", { name: "All lists" }).click();
   await today.getByRole("button", { name: title }).click();
-  await expect(page.getByLabel("Title")).toHaveValue(title);
+  await expect(itemLayer(page, title)).toBeVisible();
 });
 
 test(
@@ -119,11 +124,8 @@ test(
     const title = await addTask(page);
     await taskRow(page, title).click();
 
-    await page
-      .getByRole("button", { name: /^Move to Personal/ })
-      .first()
-      .click();
-    await page.getByRole("button", { name: "Close" }).click();
+    await moveItem(page, title, "Personal");
+    await closeItem(page, title);
 
     await expect(taskRow(page, title)).toBeHidden();
     await openSpace(page, "Personal");
@@ -138,14 +140,15 @@ test("deletes a task after asking, on this device and another", { tag: oneViewpo
   const title = await addTask(page);
   const other = await sameMemberOnAnotherDevice(page, space);
   await expect(taskRow(other, title)).toBeVisible();
-  await taskRow(page, title).click();
+  await openTaskDetails(page, title);
 
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Keep it" }).click();
-  await expect(page.getByLabel("Title")).toHaveValue(title);
+  await expect(detailsOf(page, title).getByLabel("Title")).toHaveValue(title);
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
 
+  await itemGone(page, title);
   await expect(taskRow(page, title)).toBeHidden();
   await expectOnAnotherDevice(taskRow(other, title)).toBeHidden();
 });

@@ -30,7 +30,7 @@ import { sheet, text, useLayout } from "../design/styles";
 import { colours, lines, spacing } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
-import { useInFront } from "./in-front";
+import { useCovered, useInFront } from "./in-front";
 import { useKeyboardHeight } from "./keyboard-height";
 import { pulledAway, type SheetPlace, type SheetWidth, sheetPlace } from "./sheet-place";
 
@@ -144,7 +144,8 @@ export function Sheet({
 }) {
   const store = useSheets();
   const id = useId();
-  const inFront = useInFront();
+  const covered = useCovered();
+  const inFront = useInFront() && !covered;
   const away = use(AwayContext);
   const latestClose = useRef(onClose);
   latestClose.current = onClose;
@@ -172,7 +173,8 @@ export function Sheet({
  *  view. */
 export function useSheetsOverList(list: RefObject<HostInstance | null>, holding: boolean) {
   const store = useSheets();
-  const inFront = useInFront();
+  const covered = useCovered();
+  const inFront = useInFront() && !covered;
   useLayoutEffect(
     () => (holding && inFront ? store.holdList(list) : undefined),
     [holding, inFront, store, list],

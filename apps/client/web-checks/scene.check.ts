@@ -10,10 +10,10 @@ import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
   addTask,
+  addUnderOpenTask,
   bundleBuildTimeout,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
-  stickerOf,
   taskRow,
 } from "./tasks";
 
@@ -33,9 +33,7 @@ test(
     const party = await addTask(page, `Party ${Date.now()}`);
     await taskRow(page, party).click();
     const cake = `Cake ${Date.now()}`;
-    await page.getByLabel("New task under it").fill(cake);
-    await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, cake)).toBeVisible();
+    await addUnderOpenTask(page, party, cake);
 
     const added = await page.evaluate((json) => window.foyerTest?.addStrokes?.(json), fixture);
     const scene = await sceneOn(page);

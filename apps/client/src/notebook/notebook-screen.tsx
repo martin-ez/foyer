@@ -44,7 +44,6 @@ export function NotebookOnPhone({ notebook, onBack }: { notebook: Notebook; onBa
         <Arrows unit="page" {...notebook.turning} />
         {notebook.writable ? <NoteMenu notebook={notebook} withAddPage /> : null}
       </TitleRow>
-      {notebook.opened}
       <View style={styles.pages}>
         <View style={[styles.fill, size ? styles.desk : null]}>
           <PageFitContext value={fitting}>{notebook.page}</PageFitContext>

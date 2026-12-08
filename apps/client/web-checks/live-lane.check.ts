@@ -13,7 +13,8 @@ import { dayPage, describeDayOfMonth, openDayInMonth } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
-import { upToDate } from "./sync-status";
+import { saved, upToDate } from "./sync-status";
+import { addTask, closeItem, itemLayer, openTaskDetails, taskRow } from "./tasks";
 
 const bundleBuildTimeout = 120_000;
 
@@ -29,6 +30,8 @@ type Box = { x: number; y: number; width: number; height: number };
 type Sheet = { box: Box; camera: Camera };
 
 const dayNoOtherCheckOpens = { months: 12, dayOfMonth: 15 };
+
+const dayOnlyTheLayersCheckDates = { months: 12, dayOfMonth: 20 };
 
 test("shows who else is on the page and where they point, through the household", async ({
   browser,
@@ -124,21 +127,60 @@ test("shows who else is on the page and where they point, through the household"
   await alex.page.context().close();
 });
 
-async function openDayNoOtherCheckOpens(device: Member) {
-  const { months, dayOfMonth } = dayNoOtherCheckOpens;
-  const name = await openDayInMonth(device.page, months, dayOfMonth);
+test("leaves the view's page while an item is open in front of it, and comes back once it closes", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  test.skip(
+    testInfo.project.name !== "ipad",
+    "Checked in one viewport, so that two runs don't date a task on the same day at once.",
+  );
+  const alex = await openAs(browser, testInfo.project.use.baseURL, member);
+  await openCard(alex.page, "Inbox");
+  const title = await addTask(alex.page, `Shoes ${Date.now()}`);
+  await openTaskDetails(alex.page, title);
+  await alex.page
+    .getByLabel("Date", { exact: true })
+    .fill(await dateOf(alex.page, dayOnlyTheLayersCheckDates));
+  await alex.page.getByRole("button", { name: "Save" }).click();
+  await closeItem(alex.page, title);
+  await saved(alex.page);
+  await openCard(alex.page, "Calendar");
+  const { pageId } = await openDayNoOtherCheckOpens(alex, dayOnlyTheLayersCheckDates);
+
+  await taskRow(alex.page, title).click();
+
+  await expect(itemLayer(alex.page, title)).toBeVisible();
+  await expect.poll(() => lastPlace(alex)).not.toBe(pageId);
+  await closeItem(alex.page, title);
+  await expect.poll(() => lastPlace(alex)).toBe(pageId);
+
+  await openTaskDetails(alex.page, title);
+  await alex.page.getByRole("button", { name: "Delete task" }).click();
+  await alex.page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(taskRow(alex.page, title)).toBeHidden();
+  await saved(alex.page);
+  await alex.page.context().close();
+});
+
+async function openDayNoOtherCheckOpens(device: Member, day = dayNoOtherCheckOpens) {
+  const name = await openDayInMonth(device.page, day.months, day.dayOfMonth);
   await expect(dayPage(device.page, name)).toBeVisible();
-  const pageId = await device.page.evaluate(
+  const pageId = `day:${await dateOf(device.page, day)}`;
+  await expect.poll(() => entered(device).at(-1)).toBe(pageId);
+  return { pageId, name };
+}
+
+async function dateOf(page: Page, day: typeof dayNoOtherCheckOpens): Promise<string> {
+  return page.evaluate(
     ([ahead, of]) => {
       const now = new Date();
       const date = new Date(now.getFullYear(), now.getMonth() + ahead, of);
       const pad = (value: number) => String(value).padStart(2, "0");
-      return `day:${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     },
-    [months, dayOfMonth] as const,
+    [day.months, day.dayOfMonth] as const,
   );
-  await expect.poll(() => entered(device).at(-1)).toBe(pageId);
-  return { pageId, name };
 }
 
 async function openAs(browser: Browser, baseURL: string | undefined, email: string) {
@@ -167,6 +209,11 @@ function kinds(messages: (Sent | Received)[]) {
 
 function entered({ sent }: Member) {
   return sent.flatMap((message) => (message.case === "enter" ? [message.value.pageId] : []));
+}
+
+function lastPlace({ sent }: Member) {
+  const last = sent.findLast(({ case: kind }) => kind === "enter" || kind === "leave");
+  return last?.case === "enter" ? last.value.pageId : null;
 }
 
 function lastHere({ received }: Member) {

@@ -6,11 +6,14 @@ import { saved } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeDetails,
+  closeItem,
+  itemLayer,
   openSpaceOfItsOwn,
+  openTaskDetails,
   sameMemberOnAnotherDevice,
   taskRow,
   todayInBrowser,
-  viewTitle,
 } from "./tasks";
 
 let space = "";
@@ -35,7 +38,7 @@ test("ticks a task in its space's list, and unticks it, on this device and anoth
 
   await expect(tickBox(page, title)).toBeChecked();
   await expectOnAnotherDevice(tickBox(other, title)).toBeChecked();
-  await expect(page.getByLabel("Title")).toBeHidden();
+  await expect(itemLayer(page, title)).toBeHidden();
   await saved(page);
   await saveScreenshot(page, testInfo, "ticked-row");
 
@@ -70,25 +73,25 @@ test(
 );
 
 test(
-  "ticks a task from its full view, which leaves Today",
+  "ticks a task from its own page, which leaves Today",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     const title = await addTask(page);
-    await taskRow(page, title).click();
-    await page.getByLabel("Date").fill(await todayInBrowser(page));
+    await openTaskDetails(page, title);
+    await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
     await page.getByRole("button", { name: "Save" }).click();
+    await closeDetails(page, title);
 
-    await page.getByRole("checkbox", { name: "Done", exact: true }).click();
+    const doneBox = itemLayer(page, title).getByRole("checkbox", { name: `Done: ${title}` });
+    await doneBox.click();
 
-    const doneBox = page.getByRole("checkbox", { name: "Done", exact: true });
     await expect(doneBox).toBeChecked();
-    await expect(viewTitle(page)).toHaveText(title);
     await saveScreenshot(page, testInfo, "ticked-task-view");
     await doneBox.click();
     await expect(doneBox).not.toBeChecked();
     await doneBox.click();
     await expect(doneBox).toBeChecked();
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, title);
     await expect(tickBox(page, title)).toBeChecked();
     await page.getByRole("button", { name: "All lists" }).click();
     const today = page.getByRole("list", { name: "Today" });

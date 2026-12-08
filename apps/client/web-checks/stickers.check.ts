@@ -1,18 +1,20 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
-import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  closeItem,
   drag,
+  itemLayer,
+  itemPage,
   openSpaceOfItsOwn,
+  openTaskDetails,
   sameMemberOnAnotherDevice,
   stickerOf,
   taskRow,
-  viewTitle,
 } from "./tasks";
 
 let space = "";
@@ -24,12 +26,14 @@ test.beforeEach(async ({ page }) => {
 
 async function taskOnABodyPage(page: Page): Promise<{ parent: string; title: string }> {
   const parent = await addTask(page, `Party ${Date.now()}`);
-  await taskRow(page, parent).click();
+  await openTaskDetails(page, parent);
   const title = `Cake ${Date.now()}`;
   await page.getByLabel("New task under it").fill(title);
   await page.getByRole("button", { name: "Add under it" }).click();
-  await expect(stickerOf(page, title)).toBeVisible();
   await saved(page);
+  await closeItem(page, parent);
+  await taskRow(page, parent).click();
+  await expect(stickerOf(page, title)).toBeVisible();
   return { parent, title };
 }
 
@@ -63,32 +67,15 @@ test("keeps a dragged sticker under the pointer on a zoomed page", async ({ page
   await expect.poll(async () => (await boxOf(sticker)).x - zoomed.x).toBeCloseTo(50, 0);
 });
 
-test("opens a sticker's task by tapping it, with its body page below", async ({
-  page,
-}, testInfo) => {
-  const { title } = await taskOnABodyPage(page);
+test("opens a sticker's task by tapping it, on its own page", async ({ page }, testInfo) => {
+  const { parent, title } = await taskOnABodyPage(page);
 
   await stickerOf(page, title).click();
 
-  await expect(viewTitle(page)).toHaveText(title);
-  await expect(page.getByLabel("Title")).toHaveValue(title);
-  await expect(page.getByLabel(title, { exact: true })).toBeVisible();
+  await expect(itemLayer(page, title)).toBeVisible();
+  await expect(itemPage(page, title)).toBeVisible();
   await saveScreenshot(page, testInfo, "open-task");
-  await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByLabel("Title")).toBeHidden();
+  await closeItem(page, title);
+  await closeItem(page, parent);
   await expect(taskRow(page, title)).toBeVisible();
-});
-
-test("keeps a task open while the Calendar is shown", async ({ page }) => {
-  const title = await addTask(page);
-  await taskRow(page, title).click();
-  await expect(viewTitle(page)).toHaveText(title);
-
-  await openCard(page, "Calendar");
-  await expect(page.getByLabel("Title")).toBeHidden();
-  await expect(viewTitle(page)).not.toHaveText(title);
-  await openCard(page, space);
-
-  await expect(viewTitle(page)).toHaveText(title);
-  await expect(page.getByLabel("Title")).toHaveValue(title);
 });

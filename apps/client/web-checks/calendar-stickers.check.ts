@@ -23,7 +23,9 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   drag,
+  itemGone,
   openApp,
+  openDetails,
   openSpaceOfItsOwn,
   stickerOf,
 } from "./tasks";
@@ -63,8 +65,10 @@ async function addTaskToDay(page: Page, day: string, down: number, space: string
 
 async function deleteTask(page: Page, title: string) {
   await stickerOf(page, title).click();
+  await openDetails(page, title);
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await itemGone(page, title);
   await expect(stickerOf(page, title)).toBeHidden();
 }
 

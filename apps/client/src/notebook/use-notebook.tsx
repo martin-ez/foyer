@@ -1,9 +1,8 @@
 import { itemPageId, newId, type PageGuides, type PageSize } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
 import { text, useLayout } from "../design/styles";
 import { localToday } from "../page/calendar-date";
 import { NotebookHead } from "../page/notebook-head";
@@ -16,8 +15,6 @@ import { PageView } from "../page/page-view";
 import { useHousehold } from "../shell/household";
 import { spaceCoverColour } from "../spaces/space-colours";
 import { archivedSpaceOf } from "../sync/household-sync";
-import { TaskEditor } from "../tasks/task-editor";
-import { doneTasks } from "../tasks/task-lists";
 import {
   headOf,
   type NotePage,
@@ -26,7 +23,6 @@ import {
   notesInOrder,
   pageChangedToday,
 } from "./notes";
-import { openNote } from "./open-note";
 import { usePageTurn } from "./use-page-turn";
 
 /** A space's notebook, open on one of its pages, as a view shows it. */
@@ -61,11 +57,9 @@ export type Notebook = {
   deletePage: () => void;
   /** Turns to the page before the shown note, as it's deleted or moved out of the notebook. */
   leaveNote: () => void;
-  /** Opens an item from the notebook: a note of its space on its first page, a note elsewhere in
-   *  its own space's notebook, and a task or an event as the notebook was told to. */
+  /** Opens an item from the notebook: a note of its space on its first page, and anything else
+   *  as the notebook was told to. */
   openItem: (itemId: string) => void;
-  /** The editor of a task or an event opened from the page, when the notebook opens them itself. */
-  opened: ReactNode;
   /** How many notes the notebook holds, and the title of the one whose page anyone changed last
    *  today, if any. */
   summary: { notes: number; changedToday: string | null };
@@ -73,26 +67,27 @@ export type Notebook = {
   reopen: () => void;
 };
 
-/** The notebook of the space `spaceId`, open on the page changed last today, else a fresh page at
- *  its end, or on `openNoteId`, reported with `onOpened`, until it's reopened. A task or an event
- *  opened from the page opens with `onOpenItem`, when given, or else in the notebook's editor. */
+/** The notebook of the space `spaceId`, open on the note `openNoteId`'s first page, else the page
+ *  changed last today, else a fresh page at its end. Items opened from it that aren't its notes
+ *  open with `onOpenItem`. A swipe turns its pages while `swipes`, by default on a phone. */
 export function useNotebook(
   spaceId: string,
   {
     openNoteId,
-    onOpened,
+    swipes,
     onOpenItem,
   }: {
     openNoteId?: string;
-    onOpened?: () => void;
-    onOpenItem?: (itemId: string) => void;
-  } = {},
+    swipes?: boolean;
+    onOpenItem: (itemId: string) => void;
+  },
 ): Notebook {
   const { state, sync } = useHousehold();
   const layout = useLayout();
-  const [shownPageId, setShownPageId] = useState<string | null>(null);
+  const [shownPageId, setShownPageId] = useState<string | null>(
+    openNoteId === undefined ? null : itemPageId(openNoteId),
+  );
   const [fresh, setFresh] = useState<FreshNote | null>(null);
-  const [openItemId, setOpenItemId] = useState<string | null>(null);
   const space = [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === spaceId);
   const writable = space !== undefined && archivedSpaceOf(state, { spaceId }) === undefined;
   const notePages = notebookPages(state, spaceId);
@@ -112,7 +107,7 @@ export function useNotebook(
   const pages = freshAtEnd ? [...notePages, freshPageOf(freshAtEnd)] : notePages;
   const isFresh = (page: NotePage) => page.noteId === freshAtEnd?.noteId;
 
-  if (shownPageId === null && settled && openNoteId === undefined) {
+  if (shownPageId === null && settled) {
     const changed = pageChangedToday(notePages, state.pages, today);
     if (changed) setShownPageId(changed.pageId);
     else if (freshAtEnd) setShownPageId(itemPageId(freshAtEnd.noteId));
@@ -126,27 +121,13 @@ export function useNotebook(
   const note = shown && state.items.get(shown.noteId);
   const shownFresh = shown !== undefined && isFresh(shown);
   const at = shown ? pages.indexOf(shown) : -1;
-  const openItem = openItemId === null ? undefined : state.items.get(openItemId);
 
-  const showNote = (noteId: string) => {
-    setShownPageId(itemPageId(noteId));
-    setOpenItemId(null);
-  };
+  const showNote = (noteId: string) => setShownPageId(itemPageId(noteId));
   const open = (itemId: string) => {
     const item = state.items.get(itemId);
     if (item?.kind === ItemKind.NOTE && item.spaceId === spaceId) showNote(itemId);
-    else if (item?.kind === ItemKind.NOTE) openNote(item, state.spaces);
-    else if (onOpenItem) onOpenItem(itemId);
-    else setOpenItemId(itemId);
+    else onOpenItem(itemId);
   };
-  const askedNote = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (askedNote.current === openNoteId) return;
-    askedNote.current = openNoteId;
-    if (!openNoteId) return;
-    showNote(openNoteId);
-    onOpened?.();
-  });
 
   const step = (steps: -1 | 1) => {
     const to = pages[at + steps];
@@ -203,7 +184,7 @@ export function useNotebook(
             next,
             canGoBack,
             canGoOn,
-            swipes: !layout.wide,
+            swipes: swipes ?? !layout.wide,
             drag: turn.drag,
             letGo: turn.letGo,
           }}
@@ -233,34 +214,11 @@ export function useNotebook(
     },
     leaveNote,
     openItem: open,
-    opened:
-      openItem?.kind === ItemKind.TASK ? (
-        <TaskEditor
-          key={openItem.id}
-          task={openItem}
-          done={doneTasks(state.items, state.completions.values()).has(openItem.id)}
-          state={state}
-          sync={sync}
-          onOpenTask={open}
-          onClose={() => setOpenItemId(null)}
-        />
-      ) : openItem?.kind === ItemKind.EVENT ? (
-        <EventEditor
-          key={openItem.id}
-          event={openItem}
-          spaces={spacesWithCalendar(state.spaces)}
-          onOpenTask={open}
-          onClose={() => setOpenItemId(null)}
-        />
-      ) : null,
     summary: {
       notes: notesInOrder(state.items.values()).filter((item) => item.spaceId === spaceId).length,
       changedToday: changedToday ? (state.items.get(changedToday.noteId)?.title ?? null) : null,
     },
-    reopen: () => {
-      setShownPageId(null);
-      setOpenItemId(null);
-    },
+    reopen: () => setShownPageId(null),
   };
 }
 

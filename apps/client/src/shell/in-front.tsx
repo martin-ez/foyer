@@ -4,13 +4,27 @@ import { StyleSheet, View } from "react-native";
 
 const ShownContext = createContext(true);
 
+/** Whether layers lie in front of what's inside, so that its page isn't the one the device is on
+ *  and its sheets wait until they're closed. */
+export const CoveredContext = createContext(false);
+
 /** Keeps `children` and their state while hidden, as views do when another is in front, and shows
- *  them only while `shown` is on. */
-export function KeptWhileHidden({ shown, children }: { shown: boolean; children: ReactNode }) {
+ *  them only while `shown` is on. With `passing`, taps that miss them go to what's behind. */
+export function KeptWhileHidden({
+  shown,
+  passing = false,
+  children,
+}: {
+  shown: boolean;
+  passing?: boolean;
+  children: ReactNode;
+}) {
   const parent = use(ShownContext);
   return (
     <ShownContext value={parent && shown}>
-      <View style={shown ? styles.fill : styles.hidden}>{children}</View>
+      <View style={shown ? (passing ? styles.passing : styles.fill) : styles.hidden}>
+        {children}
+      </View>
     </ShownContext>
   );
 }
@@ -20,7 +34,13 @@ export function useInFront(): boolean {
   return useIsFocused() && use(ShownContext);
 }
 
+/** Whether layers lie in front of what calls this, as `CoveredContext` says. */
+export function useCovered(): boolean {
+  return use(CoveredContext);
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  passing: { flex: 1, pointerEvents: "box-none" },
   hidden: { display: "none" },
 });

@@ -39,8 +39,11 @@ export const colours = {
   /** The faint red of a margin line, such as the one down a day page's left column, or under a
    *  sheet's heading, as on an index card. */
   margin: "rgba(176, 48, 42, 0.35)",
-  /** The dimming behind a question that waits for an answer. */
+  /** The dimming behind a question that waits for an answer, and behind an item opened in front of
+   *  a view. */
   dimmed: "rgba(43, 40, 35, 0.3)",
+  /** The lighter dimming over an item's page with another opened on top of it. */
+  dimmedUnder: "rgba(31, 29, 26, 0.16)",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
@@ -451,6 +454,46 @@ export const pageTurn = { perspective: 4, shade: 0.6 } as const;
 /** How far a button sinks while it's pressed. */
 export const pressedSink = 1;
 
+/** An item opened as a layer in front of a view: `edge` from the view's top and foot on a wide
+ *  screen, Close `close.beside` its top-right corner or `close.above` it on a phone, each layer on
+ *  top a `step` further, and its page's head measured on a page `head.width` points wide. */
+export const layers = {
+  edge: 36,
+  step: { x: 30, y: 14 },
+  close: { beside: 14, above: 10 },
+  /** A layer's shadow on the view behind it. */
+  shadow: [
+    { x: 0, y: 2, blur: 4, colour: "rgba(60, 48, 30, 0.18)" },
+    { x: 0, y: 18, blur: 44, colour: "rgba(31, 29, 26, 0.34)" },
+  ] as readonly Shadow[],
+  /** The head across the top of an item's page: `inset` from its top and sides, a task's round tick
+   *  before its title, the title over its second line `lines` apart, and its space in a pill at the
+   *  end, `gap` between them; the page's stickers and writing start `below` it. */
+  head: {
+    width: 369,
+    inset: 26,
+    gap: 12,
+    lines: 2,
+    below: 16,
+    tick: { size: 26, top: 2, line: 1.5 },
+    title: { family: "typed", weight: "semiBold", size: 22, colour: "black", lineHeight: 1.3 },
+    line: { family: "printed", weight: "light", size: 14, colour: "label", lineHeight: 1.3 },
+    space: {
+      top: 6,
+      across: 9,
+      down: 3,
+      look: {
+        family: "printed",
+        weight: "semiBold",
+        size: 10,
+        colour: "label",
+        letterSpacing: 0.1,
+        capitals: true,
+      },
+    },
+  },
+} as const;
+
 /** How a kind of text on a card looks on a card `cards.width` points wide, and the least size it
  *  shrinks to on a smaller card. */
 export type CardTextLook = TextLook & { least?: number };
@@ -682,6 +725,12 @@ export function boxShadow(shadows: readonly Shadow[]): string {
         `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${spread === undefined ? "" : `${spread}px `}${colour}`,
     )
     .join(", ");
+}
+
+/** A kind of text drawn `scale` times its size, as on an item's page, whose head grows and shrinks
+ *  with the layer it's opened in. */
+export function scaledTextStyle(look: TextLook, scale: number): TextStyle {
+  return textStyle({ ...look, size: look.size * scale });
 }
 
 /** A kind of text on a card `scale` times as wide as `cards.width`, never smaller than its least
