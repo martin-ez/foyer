@@ -189,7 +189,7 @@ export const sizes = {
   /** A sheet's widest on a wide screen: the capture's, and a question's or a search's. On a phone,
    *  a sheet takes the width, `spacing.small` in from each side. */
   sheet: { capture: 420, question: 340 },
-  /** The message at the foot of a view that offers Undo: its widest, and its height with one line. */
+  /** The message that offers Undo at the foot of a view: its widest, and its height with a line. */
   message: { width: 360, height: 52 },
   /** A column of lists, such as Today's. */
   column: 560,
