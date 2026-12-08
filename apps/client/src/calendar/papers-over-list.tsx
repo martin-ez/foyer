@@ -171,7 +171,7 @@ export function PapersOverList({
       <View
         style={styles.fill}
         aria-hidden={listCovered}
-        pointerEvents={listCovered ? "none" : "auto"}
+        pointerEvents={listCovered ? "none" : undefined}
       >
         {list}
       </View>
@@ -200,7 +200,7 @@ export function PapersOverList({
         <View style={styles.dimmed} pointerEvents="none" />
       ) : null}
       {inPile.length > 0 ? (
-        <View style={styles.pile} pointerEvents="box-none" {...hold.panHandlers}>
+        <View style={[styles.pile, pileArea(places)]} {...hold.panHandlers}>
           {inPile
             .map((paper, index) => ({ paper, index }))
             .sort((a, b) =>
@@ -226,7 +226,7 @@ export function PapersOverList({
               accessibilityRole="button"
               accessibilityLabel={pileLabel}
               accessibilityHint="Spreads them out to lay one over the list"
-              style={[styles.hit, closedArea(places)]}
+              style={[styles.hit, pileArea(places)]}
               delayLongPress={holdToLift}
               onPress={() => setFan({ at: "open" })}
               onLongPress={holdAt}
@@ -265,7 +265,7 @@ function PaperLayer({
     <Animated.View
       style={[styles.paper, { transform: [{ translateY: layer.y }] }]}
       aria-hidden={!lying}
-      pointerEvents={lying ? "auto" : "none"}
+      pointerEvents={lying ? undefined : "none"}
       onAccessibilityEscape={lying ? onPutBack : undefined}
     >
       <PaperPullContext value={lying ? pull : null}>{children}</PaperPullContext>
@@ -361,7 +361,8 @@ function hitArea(place: CardPlace | undefined) {
   return { left: place.left, width: place.width, bottom: 0, height: place.shows };
 }
 
-function closedArea(places: readonly CardPlace[]) {
+/** The room the pile's cards take from the view's bottom-left corner, which takes their touches. */
+function pileArea(places: readonly CardPlace[]) {
   const right = Math.max(...places.map(({ left, width }) => left + width));
   const top = Math.max(...places.map(({ shows }) => shows));
   return { left: 0, width: right, bottom: 0, height: top };
@@ -434,7 +435,7 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: colours.dimmed,
   },
-  pile: { position: "absolute", left: 0, right: 0, bottom: 0, top: 0 },
+  pile: { position: "absolute" },
   card: { position: "absolute", height: pile.card.height, transformOrigin: "50% 100%" },
   hit: { position: "absolute" },
 });
