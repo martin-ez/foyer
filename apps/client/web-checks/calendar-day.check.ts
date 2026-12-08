@@ -49,7 +49,7 @@ test("lists the day's tasks beside its page on a wide screen, a day at a time, a
   await expect(dayTasks(page, "today").getByRole("button", { name: today })).toBeVisible();
   await expect(dayTasks(page, "today").getByRole("button", { name: tomorrow })).toBeHidden();
   await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
-  await expect(page.getByRole("button", { name: "Capture a task" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Capture", exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "calendar-day");
 
   await page.getByRole("button", { name: "Next day" }).click();

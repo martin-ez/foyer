@@ -54,7 +54,7 @@ test("offers Undo at the foot of the view, leaving the capture button to press, 
 
   await expect(message(page, "Light bulbs is in Home")).toBeVisible();
   await settled(undoButton(page));
-  await page.getByRole("button", { name: "Capture a task" }).click({ trial: true });
+  await page.getByRole("button", { name: "Capture", exact: true }).click({ trial: true });
   await saveScreenshot(page, testInfo, "undo");
 
   await undoButton(page).click();

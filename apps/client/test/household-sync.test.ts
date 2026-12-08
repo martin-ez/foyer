@@ -2169,6 +2169,40 @@ describe("notes", () => {
     { seq: 7n, row: { case: "textGroup", value: { ...group, width: 300 } } } satisfies RowInit,
   ];
 
+  it("makes a note with its title at once, whose first page waits for what's put on it", () => {
+    startUpToDate(withNote(), 8);
+
+    const noteId = sync.addNote(home.id, " Garden plans ");
+
+    const push = household().lastPush();
+    expect(changesIn(push)).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({
+          itemId: noteId,
+          kind: ItemKind.NOTE,
+          spaceId: home.id,
+          title: "Garden plans",
+          date: "",
+        }),
+      },
+    ]);
+    expect(sync.getState().items.get(noteId)).toMatchObject({
+      kind: ItemKind.NOTE,
+      spaceId: home.id,
+      title: "Garden plans",
+      createdBy: me,
+    });
+
+    sync.addText(itemPageId(noteId), { x: 40, y: 40 }, 300, "Tulips");
+
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "pageCreate",
+      "textGroupCreate",
+      "textBlockCreate",
+    ]);
+  });
+
   it("makes nothing for a fresh page until something is put on it", () => {
     startUpToDate();
     const pushed = household().pushes().length;

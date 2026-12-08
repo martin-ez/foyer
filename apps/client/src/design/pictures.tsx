@@ -20,6 +20,7 @@ export type PictureName =
   | "outward"
   | "inward"
   | "tick"
+  | "task"
   | "ticket";
 
 type Mark =
@@ -107,6 +108,10 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
   tick: {
     stroke: marks.tick,
     marks: [{ line: [4, 7.7, 11.3, 16.1] }, { line: [11.3, 16.1, 26.9, -4.3] }],
+  },
+  task: {
+    stroke: marks.outline,
+    marks: [{ box: [3, 3, 18, 18, 9] }],
   },
   ticket: {
     stroke: marks.outline,

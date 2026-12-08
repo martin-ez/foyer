@@ -27,7 +27,7 @@ function card(page: Page, paper: "Day page" | "Week" | "Month") {
   return page.getByRole("button", { name: new RegExp(`^${paper}, `) });
 }
 
-const capture = (page: Page) => page.getByRole("button", { name: "Capture a task" });
+const capture = (page: Page) => page.getByRole("button", { name: "Capture", exact: true });
 
 test("fans the pile out, lays the week over the list, swaps it for the day's page, and pulls that off", async ({
   page,

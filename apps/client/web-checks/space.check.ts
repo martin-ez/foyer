@@ -20,7 +20,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   const task = await addTask(page, `Plant the bulbs ${Date.now()}`);
-  const capture = page.getByRole("button", { name: "Capture a task" });
+  const capture = page.getByRole("button", { name: "Capture", exact: true });
   await expect(viewTitle(page)).toHaveText(space);
   await expect(page.getByRole("img", { name: /^Seen by / })).toBeVisible();
   await expect(page.getByRole("button", { name: "This space: rename or archive" })).toBeVisible();

@@ -1,7 +1,7 @@
 import { limitItemDescription, limitItemTitle, sameEventTime } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Button, RoundButton } from "../design/buttons";
 import { Field } from "../design/field";
@@ -22,6 +22,7 @@ import {
   timeOf,
   upcomingEvents,
 } from "./events";
+import { keepLastSpace, readLastSpace } from "./last-space";
 
 /** The upcoming events in spaces that aren't archived, a series once, each opened with `onOpen`,
  *  and New event, which shows the fields of a new one while `adding`. Events go only in spaces that
@@ -104,44 +105,68 @@ export function spacesWithCalendar(spaces: readonly Space[]): Space[] {
 
 type EventEdits = { title?: string; description?: string; time?: EventTimeDraft };
 
-/** A new event's fields, to add it to one of `spaces`, or an event's, to save, put under a task or
- *  delete, then `onClose`. An occurrence of a repeating series changes on its own. `onSheet`, it
- *  lies on a sheet, which closes it, rather than in a panel with Close. */
+/** Where a new event starts, as far as it's given: its title, its time, and its space, which it
+ *  starts in only when the space has a Google calendar. */
+export type NewEventStart = { title?: string; time?: EventTimeDraft; spaceId?: string };
+
+/** A new event's fields, from `start`, else in the space last picked for events on this device,
+ *  to add it to one of `spaces`; or an event's, to save, put under a task or delete; then
+ *  `onClose`. An occurrence changes on its own. `onSheet`, it lies on a sheet, not in a panel. */
 export function EventEditor({
   event,
   spaces,
+  start,
   onSheet = false,
+  onTitle,
+  onAdded,
   onOpenTask,
   onClose,
 }: {
   event: Item | undefined;
   /** The spaces it can go in, which have a Google calendar. */
   spaces: Space[];
+  start?: NewEventStart;
   onSheet?: boolean;
+  /** Hears each change to a new event's title. */
+  onTitle?: (title: string) => void;
+  /** Hears that a new event was added, before `onClose`, with its title and space. */
+  onAdded?: (added: { title: string; spaceId: string }) => void;
   onOpenTask: (itemId: string) => void;
   onClose: () => void;
 }) {
   const { state, sync } = useHousehold();
   const { height } = useWindowDimensions();
   const [edits, setEdits] = useState<EventEdits>({});
-  const [spaceId, setSpaceId] = useState(spaces[0]?.id ?? "");
+  const [picked, setPicked] = useState<string | null>(null);
+  const last = useLastEventSpace(event === undefined);
   const archived = event && archivedSpaceOf(state, event);
   if (event && archived) return <ArchivedItem item={event} space={archived} />;
+  const spaceId =
+    [picked, start?.spaceId, last].find((id) => spaces.some((space) => space.id === id)) ??
+    spaces[0]?.id ??
+    "";
   const time = event ? timeOf(event) : null;
-  const title = edits.title ?? event?.title ?? "";
+  const title = edits.title ?? event?.title ?? start?.title ?? "";
   const description = edits.description ?? event?.description ?? "";
-  const draft = edits.time ?? (time ? draftOf(time) : newEventDraft());
+  const draft = edits.time ?? (time ? draftOf(time) : (start?.time ?? newEventDraft()));
   const chosen = timeFromDraft(draft);
   const titleProblem = sync.titleProblem(title);
   const timeProblem = "problem" in chosen ? chosen.problem : null;
-  const problem = titleProblem ?? timeProblem;
-  const edit = (more: EventEdits) => setEdits((before) => ({ ...before, ...more }));
+  const spaceProblem =
+    !event && spaceId === "" ? "Events go in spaces with a Google calendar." : null;
+  const problem = titleProblem ?? timeProblem ?? spaceProblem;
+  const edit = (more: EventEdits) => {
+    setEdits((before) => ({ ...before, ...more }));
+    if (!event && more.title !== undefined) onTitle?.(more.title);
+  };
   const editTime = (more: Partial<EventTimeDraft>) => edit({ time: { ...draft, ...more } });
 
   const save = () => {
     if (problem || "problem" in chosen) return;
     if (!event) {
+      void keepLastSpace("event", spaceId);
       sync.addEvent(spaceId, { title, description, time: chosen });
+      onAdded?.({ title: title.trim(), spaceId });
       onClose();
       return;
     }
@@ -189,14 +214,16 @@ export function EventEditor({
               key={space.id}
               checked={space.id === spaceId}
               label={`In ${space.name}`}
-              onChange={() => setSpaceId(space.id)}
+              onChange={() => setPicked(space.id)}
             >
               <Text style={styles.line}>{space.name}</Text>
             </Checkbox>
           ))}
         </View>
       )}
-      {timeProblem ? <Text style={styles.problem}>{timeProblem}</Text> : null}
+      {timeProblem || spaceProblem ? (
+        <Text style={styles.problem}>{timeProblem ?? spaceProblem}</Text>
+      ) : null}
       <View style={styles.row}>
         <Button
           title={event ? "Save" : "Add event"}
@@ -233,6 +260,21 @@ export function EventEditor({
       <ScrollView contentContainerStyle={styles.form}>{fields}</ScrollView>
     </View>
   );
+}
+
+function useLastEventSpace(wanted: boolean): string | null {
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!wanted) return;
+    let current = true;
+    readLastSpace("event").then((spaceId) => {
+      if (current) setLast(spaceId);
+    });
+    return () => {
+      current = false;
+    };
+  }, [wanted]);
+  return last;
 }
 
 /** The fields of an event's time: whether it's all day, its first and last days, and unless it's

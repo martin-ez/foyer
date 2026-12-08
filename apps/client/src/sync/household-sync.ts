@@ -510,6 +510,19 @@ export class HouseholdSync {
     this.#make(`renaming a ${kind} to “${value.title}”`, { case: "itemSetTitle", value });
   }
 
+  /** Makes a note titled `title` in a space, at the end of its notebook and its list, and returns
+   *  its id. Its first page is made once something is first put on it. Spaces at the title's ends
+   *  are dropped. */
+  addNote(spaceId: string, title: string): string {
+    const itemId = newId();
+    const trimmed = title.trim();
+    this.#make(`adding “${trimmed}”`, {
+      case: "itemCreate",
+      value: { itemId, kind: ItemKind.NOTE, spaceId, title: trimmed },
+    });
+    return itemId;
+  }
+
   /** Keeps a fresh page of a space's notebook, as the first page of the note `noteId`, titled
    *  `title`: the note is made with that page only once something is first put on it, in the same
    *  action, so a fresh page left empty makes nothing. */
