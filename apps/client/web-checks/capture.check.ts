@@ -33,8 +33,6 @@ async function closeCapture(page: Page) {
   await expect(captureSheet(page)).toBeHidden();
 }
 
-/** Captures `title`, and waits until the capture says it added it `to` a space, such as "Inbox,
- *  dated today", Foyer opening on today. */
 async function capture(page: Page, title: string, to = onToday) {
   const field = captureField(page);
   await field.fill(title);
@@ -55,8 +53,7 @@ async function openCapture(page: Page) {
   await expect(captureField(page)).toBeFocused();
 }
 
-/** The day `days` days from today, as the capture names it in its pill, such as "Wed, Dec 9". */
-function dayInBrowser(page: Page, days: number): Promise<string> {
+function shortDayInBrowser(page: Page, days: number): Promise<string> {
   return page.evaluate((ahead) => {
     const now = new Date();
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
@@ -117,7 +114,7 @@ test("starts the capture from the view in front: a space, the Calendar's day, or
   await expect(taskRow(page, onTodayTitle)).toBeVisible();
 
   await page.getByRole("button", { name: "Next day" }).click();
-  const tomorrow = await dayInBrowser(page, 1);
+  const tomorrow = await shortDayInBrowser(page, 1);
   const onTomorrow = `Captured on tomorrow ${Date.now()}`;
   await openCapture(page);
   await expect(sheet.getByRole("button", { name: `Don't date it ${tomorrow}` })).toBeVisible();
@@ -133,6 +130,12 @@ test("starts the capture from the view in front: a space, the Calendar's day, or
   ).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^Don't / })).toHaveCount(0);
   await capture(page, onWeek, "Inbox");
+  await closeCapture(page);
+  await show(page, "Month");
+  await openCapture(page);
+  await expect(
+    sheet.getByText("Goes to your Inbox · Return adds it and clears the line", { exact: true }),
+  ).toBeVisible();
   await closeCapture(page);
   await saved(page);
 
