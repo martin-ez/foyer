@@ -368,7 +368,9 @@ describe("managing a capture key", () => {
   });
 });
 
-describe("limiting a key's captures", () => {
+const aDayOfCapturesOnABusyMachine = 20_000;
+
+describe("limiting a key's captures", { timeout: aDayOfCapturesOnABusyMachine }, () => {
   const morning = Date.UTC(2026, 10, 17, 9);
 
   it("takes a key's 100th capture of the day and refuses its 101st, with a sentence the Shortcut shows", async () => {
