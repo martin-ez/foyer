@@ -3,12 +3,12 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useToday } from "../calendar/use-today";
 import { NotePicture, Picture, Scribble } from "../design/pictures";
 import { lifted, notchShade, stuck, text, textState } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
-import { localToday } from "./calendar-date";
 import { describeSticker, stickerClock } from "./describe-sticker";
 import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
@@ -65,7 +65,7 @@ export function PageStickers({
   onTick: (sticker: Sticker, done: boolean) => void;
 }) {
   const oneLine = calendarPageOf(pageId) !== null;
-  const today = localToday();
+  const today = useToday();
   return stickers.map((sticker) => {
     const ticked = tickedBy(sticker);
     return (

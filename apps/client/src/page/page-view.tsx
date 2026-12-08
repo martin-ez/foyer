@@ -123,7 +123,9 @@ function ShownPage({
   const turned = bound?.turned;
   const open = useMemo(() => (turned === undefined ? undefined : { turned }), [turned]);
   const text = useLaidOutText(pageId, state.textGroups, state.textBlocks);
-  const editing = useTextEditing(pageId, size, state, sync);
+  const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
+  const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
+  const editing = useTextEditing(pageId, size, state, sync, archived);
   const ink = usePageInk(pageId, state.strokes, sync, on);
   const inkDrawing = useMemo(() => <InkDrawing skia={Skia} strokes={ink.shown} />, [ink.shown]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
@@ -161,12 +163,8 @@ function ShownPage({
     const dropped = dropOnDayPage(pageId, size, to.y);
     if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
   };
-  const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const freshNote = page.kind === "item" ? sync.freshNoteOf(page.itemId) : undefined;
-  const takesReferences =
-    pageItem !== undefined
-      ? archivedSpaceOf(state, pageItem) === undefined
-      : freshNote !== undefined;
+  const takesReferences = pageItem !== undefined ? !archived : freshNote !== undefined;
   const tickSticker = (sticker: Sticker, done: boolean) => {
     const item = state.items.get(sticker.itemId);
     const onDay = item?.repeat && sticker.occurrence !== "" ? sticker.occurrence : undefined;
@@ -191,7 +189,9 @@ function ShownPage({
       onTap={tapPage}
       ink={inkDrawing}
       pencil={
-        <PagePencil pageId={pageId} strokes={ink.onPage} sync={sync} onErasing={ink.setErasing} />
+        archived ? undefined : (
+          <PagePencil pageId={pageId} strokes={ink.onPage} sync={sync} onErasing={ink.setErasing} />
+        )
       }
       around={around}
     >
@@ -232,7 +232,7 @@ function ShownPage({
 
   return (
     <View style={styles.fill}>
-      {bars ? (
+      {bars && !archived ? (
         <>
           <TextBar
             editing={editing}

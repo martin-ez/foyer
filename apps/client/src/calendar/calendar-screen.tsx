@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useLayout } from "../design/styles";
-import { localToday } from "../page/calendar-date";
 import { BringListBack } from "../page/page-bar";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useInFront } from "../shell/in-front";
@@ -21,7 +20,7 @@ import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { useOpenedOnDay } from "./opened-on-day";
-import { useMinute } from "./use-minute";
+import { useToday } from "./use-today";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
  *  it runs and in its address: on a wide screen, a day's tasks beside its page, or a week's or a
@@ -31,8 +30,7 @@ export function CalendarScreen() {
   const [place, setPlace] = useState(() => calendarPlaceFrom(asked));
   const inFront = useInFront();
   const { wide } = useLayout();
-  const now = useMinute();
-  const today = localToday(new Date(now));
+  const today = useToday();
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
   const show = (next: CalendarView) => setPlace(calendarPlaceOf(next, today));
   useEffect(() => {
