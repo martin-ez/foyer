@@ -116,3 +116,35 @@ export function todayInBrowser(page: Page): Promise<string> {
     return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   });
 }
+
+/** The day `days` from today in the browser's own time zone, as a date and as a list's rows say
+ *  it, such as "Fri 4 Dec". */
+export function dayInBrowser(page: Page, days: number): Promise<{ date: string; said: string }> {
+  return page.evaluate((offset) => {
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const two = (value: number) => String(value).padStart(2, "0");
+    const format = { weekday: "short", day: "numeric", month: "short" } as const;
+    return {
+      date: `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
+      said: new Intl.DateTimeFormat(undefined, format).format(day),
+    };
+  }, days);
+}
+
+/** Adds a task titled `title` to the open space, dated `date` and at `time` if given, and returns
+ *  its title once it's saved, with the list back in front. */
+export async function addDatedTask(
+  page: Page,
+  date: string,
+  { title = `Renew the car tax ${Date.now()}`, time = "" } = {},
+): Promise<string> {
+  await addTask(page, title);
+  await taskRow(page, title).click();
+  await page.getByLabel("Date").fill(date);
+  if (time) await page.getByLabel("Time").fill(time);
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await saved(page);
+  return title;
+}

@@ -270,7 +270,9 @@ function SpaceScreen({ spaceId, note }: { spaceId: string; note?: string }) {
               <View style={styles.above}>
                 <NotebookLine
                   name={name}
-                  cover={spaceCoverColour(shownSpace.colour)}
+                  cover={
+                    shownSpace.kind === SpaceKind.INBOX ? null : spaceCoverColour(shownSpace.colour)
+                  }
                   summary={notebook.summary}
                   onOpen={showNotebook}
                 />

@@ -87,6 +87,13 @@ export const stickerMembers: Readonly<Record<string, string>> = {
   phone: "stickers.phone@example.com",
 };
 
+/** Members only the check of the Inbox signs in as, one for each viewport, so their Inbox holds
+ *  only what that check puts in it. */
+export const inboxMembers: Readonly<Record<string, string>> = {
+  ipad: "inbox.ipad@example.com",
+  phone: "inbox.phone@example.com",
+};
+
 /** Everyone the checks' backend lets in, in place of `HOUSEHOLD_MEMBERS` in `.dev.vars`. */
 export const checksHouseholdMembers = [
   member,
@@ -103,6 +110,7 @@ export const checksHouseholdMembers = [
   ...Object.values(cardsMembers),
   ...Object.values(allCardsMembers),
   ...Object.values(stickerMembers),
+  ...Object.values(inboxMembers),
 ];
 
 /** Signs in to the checks' backend without Google, as `email`, which returns to the web app. */

@@ -16,7 +16,8 @@ import {
 import { describeNotebook } from "./notes";
 
 /** The line above a space's list, on a phone, that opens its notebook, named `name`: its cover in
- *  the space's `cover` colour, and how many notes it holds and which changed today. */
+ *  the space's `cover` colour, or for the Inbox, whose `cover` is null, a pad, and how many notes
+ *  it holds and which changed today. */
 export function NotebookLine({
   name,
   cover,
@@ -24,7 +25,7 @@ export function NotebookLine({
   onOpen,
 }: {
   name: string;
-  cover: string;
+  cover: string | null;
   summary: { notes: number; changedToday: string | null };
   onOpen: () => void;
 }) {
@@ -36,7 +37,7 @@ export function NotebookLine({
       onPress={onOpen}
       style={({ pressed }) => [styles.line, pressed ? styles.pressed : null]}
     >
-      <View style={[styles.cover, { backgroundColor: cover }]} />
+      {cover === null ? <InboxPad /> : <View style={[styles.cover, { backgroundColor: cover }]} />}
       <View style={styles.words}>
         <Text style={[text.entry, textState.chosen]}>Notebook</Text>
         <Text style={text.detail}>{describeNotebook(summary)}</Text>
@@ -45,6 +46,24 @@ export function NotebookLine({
     </Pressable>
   );
 }
+
+const padLines = Math.floor(
+  (sizes.notebookCover.height - sizes.notebookPad.binding) / sizes.notebookPad.line,
+);
+
+function InboxPad() {
+  return (
+    <View style={styles.pad}>
+      <View style={styles.binding} />
+      {Array.from({ length: padLines }, (_, line) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a pad's lines never move.
+        <View key={line} style={styles.ruled} />
+      ))}
+    </View>
+  );
+}
+
+const edges = [...sheetEdges(sizes.notebookCover.sheets, { x: 1, y: 1 }), ...depth.stuck];
 
 const styles = StyleSheet.create({
   line: {
@@ -75,9 +94,26 @@ const styles = StyleSheet.create({
         colour: cards.space.spineShadow,
         inset: true,
       },
-      ...sheetEdges(sizes.notebookCover.sheets, { x: 1, y: 1 }),
-      ...depth.stuck,
+      ...edges,
     ]),
+  },
+  pad: {
+    width: sizes.notebookCover.width,
+    height: sizes.notebookCover.height,
+    borderRadius: radii.page,
+    backgroundColor: colours.sticker,
+    boxShadow: boxShadow(edges),
+  },
+  binding: {
+    height: sizes.notebookPad.binding,
+    backgroundColor: colours.binding,
+    borderTopLeftRadius: radii.page,
+    borderTopRightRadius: radii.page,
+  },
+  ruled: {
+    height: sizes.notebookPad.line,
+    borderBottomWidth: lines.hairline,
+    borderBottomColor: colours.guide,
   },
   words: { flex: 1 },
 });

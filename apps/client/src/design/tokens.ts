@@ -177,6 +177,9 @@ export const sizes = {
   /** A notebook's cover on the line that opens it from its space on a phone: its size, its spine,
    *  and how many sheets' edges show under it. */
   notebookCover: { width: 40, height: 52, spine: 3, sheets: 3 },
+  /** The Inbox's pad on that line, in place of a cover and as large: how tall its binding is, and
+   *  how far apart the lines ruled under it are. */
+  notebookPad: { binding: 10, line: 9 },
   /** How long the strokes of a button's picture are, on a round button and the capture button,
    *  and the boxes other pictures are drawn in: before a button's words, small beside a view's
    *  title and in the Calendar's switch, large on arrows and menus. */
