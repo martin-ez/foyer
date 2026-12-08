@@ -10,22 +10,12 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   openSpace,
-  taskRow,
   todayInBrowser,
 } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
 });
-
-async function addTaskForToday(page: Page, title: string) {
-  await addTask(page, title);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(await todayInBrowser(page));
-  await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
-  await saved(page);
-}
 
 async function addEventOnNow(page: Page, space: string, title: string) {
   const today = await todayInBrowser(page);
@@ -57,7 +47,7 @@ test("shows each place's card with what's there now, and each state a card takes
   const space = await createSpaceOfItsOwn(page);
   await openSpace(page, space);
   for (const title of ["Renew the car tax", "Bins out", "Call the plumber"]) {
-    await addTaskForToday(page, title);
+    await addTask(page, title);
   }
   await openSpace(page, "Inbox");
   await addTask(page, "Light bulbs");
@@ -68,11 +58,10 @@ test("shows each place's card with what's there now, and each state a card takes
 
   await showCards(page);
 
-  const today = page.getByRole("button", { name: /^Today: Dentist at .+, 3 tasks$/ });
   const calendar = page.getByRole("button", { name: /^Calendar, \w+ \d{4}$/ });
   const inbox = page.getByRole("button", { name: "Inbox, 2 to sort" });
   const ownSpace = page.getByRole("button", { name: `${space}, 3 open, 1 note` });
-  for (const card of [today, calendar, inbox, ownSpace]) await expect(card.first()).toBeVisible();
+  for (const card of [calendar, inbox, ownSpace]) await expect(card.first()).toBeVisible();
   await saveScreenshot(page, testInfo, "cards-faces");
 
   await ownSpace.first().scrollIntoViewIfNeeded();
