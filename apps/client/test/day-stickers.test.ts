@@ -16,6 +16,7 @@ import {
   eventsOnDay,
   monthStickers,
   moreInHead,
+  weekDaysInk,
   weekStickers,
 } from "../src/calendar/day-stickers";
 
@@ -112,6 +113,23 @@ describe("weekStickers", () => {
     const [drawn] = weekStickers("2026-11-16", [placed], new Map([["dentist", dentist]]));
 
     expect(drawn?.reach).toBeCloseTo(heightAt(11 * 60) - heightAt(9 * 60));
+  });
+});
+
+describe("weekDaysInk", () => {
+  it("lays each day's left column in its column of the week, as tall as the day's page", () => {
+    const days = weekDaysInk("2026-11-16");
+
+    expect(days.map(({ pageId }) => pageId)).toEqual([
+      "day:2026-11-16",
+      "day:2026-11-17",
+      "day:2026-11-18",
+      "day:2026-11-19",
+      "day:2026-11-20",
+      "day:2026-11-21",
+      "day:2026-11-22",
+    ]);
+    expect(days[2]?.box).toEqual({ x: 560, y: 0, width: 270, height: a4Portrait.height });
   });
 });
 

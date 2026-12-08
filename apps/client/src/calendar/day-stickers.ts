@@ -16,6 +16,7 @@ import {
 } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import type { InkFrom } from "../ink/ink-from";
 import { minutesIntoLocalDay } from "../page/calendar-date";
 import type { Point } from "../page/sheet-camera";
 import { timeOf } from "./events";
@@ -66,6 +67,15 @@ export function weekStickers(
     const { at, reach } = drawnOnPage(sticker, items.get(sticker.itemId));
     return [{ sticker: create(StickerSchema, { ...sticker, x: left + at.x, y: at.y }), reach }];
   });
+}
+
+/** The left columns of a week's days' pages, each in its day's column of the week's page, where
+ *  the day's ink shows, and where what's written wholly within the column goes on the day's page. */
+export function weekDaysInk(monday: string): InkFrom[] {
+  return weekLayout(monday, weekPageSize).days.map(({ date, box }) => ({
+    pageId: dayPageId(date),
+    box,
+  }));
 }
 
 /** The all-day events of a month's days, from the heads of their pages: the first two of each day,

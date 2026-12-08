@@ -5,7 +5,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
 import { spacing } from "../design/tokens";
-import { InkDrawing } from "../ink/ink-drawing";
+import { InkDrawing, InkFromPages } from "../ink/ink-drawing";
+import type { InkFrom } from "../ink/ink-from";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { InkBar, PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
@@ -51,6 +52,10 @@ type PageViewProps = {
   /** Stickers of other pages drawn on this one, such as a week's days' stickers on its page, which
    *  can be tapped and ticked, but not moved. */
   borrowed?: readonly BorrowedSticker[];
+  /** Other pages whose ink shows on this one, each within its box, under this page's own ink, such
+   *  as a week's days' in their columns. A stroke written wholly within a box goes on its page,
+   *  and the eraser erases the ink of either. Keep it the same while it doesn't change. */
+  inkFrom?: readonly InkFrom[];
   /** Views printed on the page under its stickers, laid out in its own points. */
   children?: ReactNode;
   /** Views the view draws around the page and over everything on it, rather than on it, such as
@@ -101,6 +106,7 @@ function ShownPage({
   onOpenItem,
   onTapPage,
   borrowed = [],
+  inkFrom,
   children,
   around,
   on = true,
@@ -129,8 +135,16 @@ function ShownPage({
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
   const editing = useTextEditing(pageId, size, state, sync, archived);
-  const ink = usePageInk(pageId, state.strokes, sync, on);
-  const inkDrawing = useMemo(() => <InkDrawing skia={Skia} strokes={ink.shown} />, [ink.shown]);
+  const ink = usePageInk(pageId, state.strokes, sync, on, inkFrom);
+  const inkDrawing = useMemo(
+    () => (
+      <>
+        <InkFromPages skia={Skia} shown={ink.shownFrom} />
+        <InkDrawing skia={Skia} strokes={ink.shown} />
+      </>
+    ),
+    [ink.shown, ink.shownFrom],
+  );
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
   const editedBlocks = editing.groupId ? blocksIn(editing.groupId, state.textBlocks) : [];
   const focusedBlock = editedBlocks.find(({ id }) => id === editing.focusedBlockId);
@@ -193,7 +207,13 @@ function ShownPage({
       ink={inkDrawing}
       pencil={
         archived ? undefined : (
-          <PagePencil pageId={pageId} strokes={ink.onPage} sync={sync} onErasing={ink.setErasing} />
+          <PagePencil
+            pageId={pageId}
+            strokes={ink.onPage}
+            inkFrom={ink.from}
+            sync={sync}
+            onErasing={ink.setErasing}
+          />
         )
       }
       around={around}
@@ -280,7 +300,7 @@ function ShownPage({
           onClose={() => setStickingOn(null)}
         />
       ) : null}
-      {SceneHooks && on ? <SceneHooks page={page} /> : null}
+      {SceneHooks && on ? <SceneHooks page={page} inkFrom={inkFrom} /> : null}
     </View>
   );
 }

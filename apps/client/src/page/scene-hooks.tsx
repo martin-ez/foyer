@@ -1,8 +1,9 @@
-import { readStrokeFixture, redrawnAt } from "@foyer/shared";
+import { decodeSamples, readStrokeFixture, redrawnAt } from "@foyer/shared";
 import { strokeFixtures } from "@foyer/shared/stroke-fixtures";
 import { useEffect, useMemo, useRef } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
 import { unseen } from "../design/styles";
+import { type InkFrom, writtenOn } from "../ink/ink-from";
 import { handleDevLink } from "../shell/dev-links";
 import { useHousehold } from "../shell/household";
 import { setTestHooks } from "../shell/test-hooks";
@@ -10,10 +11,16 @@ import type { OpenPage } from "./open-page";
 import { pageIdOf } from "./open-page";
 import { sceneOf } from "./scene";
 
-/** Lets checks read the open page and add stroke fixtures to it: as `window.foyerTest` on the
- *  web, and through `foyer://dev/add-strokes?fixture=<name>` and the element `scene` on the iPad.
- *  Load it only behind `__DEV__`, so production builds leave it out with the fixtures. */
-export function SceneHooks({ page }: { page: OpenPage }) {
+/** Lets checks read the open page and add stroke fixtures to it, as the Pencil writes them: as
+ *  `window.foyerTest` on the web, and through `foyer://dev/add-strokes?fixture=<name>` and the
+ *  element `scene` on the iPad. Load it only behind `__DEV__`, so production leaves it out. */
+export function SceneHooks({
+  page,
+  inkFrom = noInkFrom,
+}: {
+  page: OpenPage;
+  inkFrom?: readonly InkFrom[];
+}) {
   const { state, sync } = useHousehold();
   const { pages, items, stickers, strokes } = state;
   const shownAsText = Platform.OS !== "web";
@@ -29,9 +36,13 @@ export function SceneHooks({ page }: { page: OpenPage }) {
     const addStrokes = (fixture: unknown) => {
       const added = readStrokeFixture(fixture);
       const at = redrawnAt(added, Date.now());
-      return added.map((stroke, index) =>
-        sync.addStroke(pageId, { ...stroke, drawnAt: at[index] ?? stroke.drawnAt }),
-      );
+      return added.map((stroke, index) => {
+        const decoded = decodeSamples(stroke.samples);
+        const written = writtenOn(pageId, inkFrom, decoded);
+        const samples = written.samples === decoded ? stroke.samples : written.samples;
+        const drawnAt = at[index] ?? stroke.drawnAt;
+        return sync.addStroke(written.pageId, { ...stroke, samples, drawnAt });
+      });
     };
     const scene = () => sceneOf(shown.current, sync.getState());
     const unset = setTestHooks({ scene, addStrokes });
@@ -45,7 +56,7 @@ export function SceneHooks({ page }: { page: OpenPage }) {
       unset();
       unhandle();
     };
-  }, [sync, pageId]);
+  }, [sync, pageId, inkFrom]);
 
   if (!scene) return null;
   return (
@@ -54,6 +65,8 @@ export function SceneHooks({ page }: { page: OpenPage }) {
     </Text>
   );
 }
+
+const noInkFrom: readonly InkFrom[] = [];
 
 const styles = StyleSheet.create({
   scene: { ...unseen, position: "absolute", left: 0, right: 0, bottom: 0, height: 2 },

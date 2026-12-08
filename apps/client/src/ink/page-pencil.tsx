@@ -15,21 +15,25 @@ import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import { handleDevLink } from "../shell/dev-links";
 import type { HouseholdSync } from "../sync/household-sync";
-import { eraserReach, strokesCrossed } from "./eraser";
+import { eraserReach, strokesCrossedOn } from "./eraser";
+import { type ShownInk, writtenOn } from "./ink-from";
 import { defaultInkSize } from "./ink-width";
 import { inkColours, type PencilChoice, usePencilChoice } from "./pencil-choice";
 import { samplesInPieces } from "./stroke-pieces";
 
-/** The Apple Pencil's view over a page. It adds what the pen writes, and erases the strokes the
- *  eraser passes over, hiding them with `onErasing` until it lifts. */
+/** The Apple Pencil's view over a page. It adds what the pen writes, on the page, or on another
+ *  page the page shows in a box, `inkFrom`, that the stroke lies wholly within, and erases the
+ *  strokes the eraser passes over, of either, hiding them with `onErasing` until it lifts. */
 export function PagePencil({
   pageId,
   strokes,
+  inkFrom = [],
   sync,
   onErasing,
 }: {
   pageId: string;
   strokes: readonly Stroke[];
+  inkFrom?: readonly ShownInk[];
   sync: HouseholdSync;
   onErasing: (strokeIds: ReadonlySet<string>) => void;
 }) {
@@ -53,8 +57,9 @@ export function PagePencil({
   const pass = useRef<{ erased: Set<string>; at: Point } | null>(null);
 
   const add = ({ nativeEvent: drawn }: { nativeEvent: StrokeDrawn }) => {
-    for (const samples of samplesInPieces(drawn)) {
-      sync.addStroke(pageId, {
+    const written = writtenOn(pageId, inkFrom, drawn);
+    for (const samples of samplesInPieces(written.samples)) {
+      sync.addStroke(written.pageId, {
         drawnAt: drawn.drawnAt,
         input: drawn.input === "pencil" ? Input.PENCIL : Input.FINGER,
         tool: drawn.tool === "monoline" ? Tool.MONOLINE : Tool.PEN,
@@ -71,8 +76,12 @@ export function PagePencil({
     if (phase === "start") pass.current = { erased: new Set(), at };
     const current = pass.current;
     if (!current) return;
-    const left = strokes.filter(({ id }) => !current.erased.has(id));
-    for (const id of strokesCrossed(left, current.at, at, eraserReach / zoom)) {
+    const left = (on: readonly Stroke[]) => on.filter(({ id }) => !current.erased.has(id));
+    const page = {
+      strokes: left(strokes),
+      shown: inkFrom.map((shown) => ({ ...shown, strokes: left(shown.strokes) })),
+    };
+    for (const id of strokesCrossedOn(page, current.at, at, eraserReach / zoom)) {
       current.erased.add(id);
     }
     current.at = at;
