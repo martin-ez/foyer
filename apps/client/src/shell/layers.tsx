@@ -21,7 +21,7 @@ import {
 } from "react-native";
 import { RoundButton } from "../design/buttons";
 import { useLayout } from "../design/styles";
-import { boxShadow, colours, layers as layerLooks, radii } from "../design/tokens";
+import { boxShadow, colours, layers as layerLooks } from "../design/tokens";
 import type { Point, Size } from "../page/sheet-camera";
 import { moveEasing, moveMilliseconds } from "./cards-move";
 import { useHousehold } from "./household";
@@ -439,10 +439,6 @@ const styles = StyleSheet.create({
   at: { position: "absolute" },
   dim: { backgroundColor: colours.dimmed },
   dimUnder: { backgroundColor: colours.dimmedUnder },
-  page: {
-    backgroundColor: colours.page,
-    borderRadius: radii.page,
-    boxShadow: boxShadow(layerLooks.shadow),
-  },
-  inside: { flex: 1, overflow: "hidden", borderRadius: radii.page },
+  page: { backgroundColor: colours.page, boxShadow: boxShadow(layerLooks.shadow) },
+  inside: { flex: 1, overflow: "hidden" },
 });

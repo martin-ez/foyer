@@ -13,9 +13,10 @@ export const colours = {
   shade: "#F4F0E8",
   /** Rules and lines Foyer prints, and the edges of stickers. */
   rule: "#DDD5C7",
-  /** Fainter rules printed to write along, such as the hours across a day, or the lines and grid
-   *  of a notebook page. */
+  /** Fainter rules printed to write along, such as the hours across a day. */
   guide: "#ECE5D8",
+  /** The lines and grid printed on a notebook page, a shade darker than a day's guides. */
+  notebookGuide: "#E3DCCF",
   /** The dots printed on a dotted notebook page, darker than a rule, since they're small. */
   dot: "#CFC6B6",
   /** The outline of a button that isn't filled. */
@@ -87,7 +88,7 @@ export function shaded(colour: string, share: number): string {
 }
 
 /** The families Foyer's text is set in: IBM Plex Sans Condensed for what Foyer prints, such as
- *  dates, labels and headings, and IBM Plex Sans for what people type. */
+ *  dates, labels and headings, and IBM Plex Sans for what people type and the words on buttons. */
 export const families = {
   printed: "IBM Plex Sans Condensed",
   typed: "IBM Plex Sans",
@@ -242,6 +243,10 @@ export const textLooks = {
   entry: { family: "typed", weight: "regular", size: 16, colour: "black" },
   /** Questions, messages, and the names of choices and tools. */
   message: { family: "printed", weight: "regular", size: 14, colour: "strong" },
+  /** The words on a button, set as what people type. */
+  button: { family: "typed", weight: "medium", size: 15, colour: "strong" },
+  /** The words on a small button, such as Today among a view's arrows, and on a tab. */
+  smallButton: { family: "typed", weight: "regular", size: 14, colour: "strong" },
   /** What people wrote, set small: a sticker's title. */
   note: { family: "typed", weight: "regular", size: 14, colour: "black" },
   /** A person's initial, on their marker, and smaller on their chip. */
@@ -332,10 +337,11 @@ export const spacing = {
   extraLarge: 24,
 } as const;
 
-/** How round corners are, in points: a page's; those of stickers, sheets and controls; round, for
- *  pills, swatches and markers; and a space's tab's, rounder at its edge than at its spine. */
+/** How round corners are, in points: small paper, such as a phone's notebook in its corner, as
+ *  pages lie square; stickers, sheets and controls; round, for pills, swatches and markers; and a
+ *  space's tab, rounder at its edge than at its spine. */
 export const radii = {
-  page: 2,
+  paper: 2,
   sticker: 3,
   round: 999,
   tabSpine: 1.5,

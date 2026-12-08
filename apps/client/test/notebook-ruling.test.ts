@@ -32,24 +32,30 @@ describe("notebookRuling", () => {
     ]);
   });
 
-  it("prints a grid of whole squares over the same area, as fainter rules", () => {
+  it("prints a grid of whole squares over the same area, as a notebook's guides", () => {
     const ruling = notebookRuling("grid", page);
-    const ends = within(ruling.guides.flatMap(({ from, to }) => [from, to]));
-    const across = ruling.guides.filter(({ from, to }) => from.y === to.y);
-    const down = ruling.guides.filter(({ from, to }) => from.x === to.x);
+    const grid = ruling.notebookGuides ?? [];
+    const ends = within(grid.flatMap(({ from, to }) => [from, to]));
+    const across = grid.filter(({ from, to }) => from.y === to.y);
+    const down = grid.filter(({ from, to }) => from.x === to.x);
 
     expect(ends).toEqual({ left: 36, right: 558, top: 96, bottom: 798 });
     expect(across).toHaveLength(40);
     expect(down).toHaveLength(30);
     expect(ruling.lines).toEqual([]);
+    expect(ruling.guides).toEqual([]);
     expect(ruling.dots).toBeUndefined();
   });
 
   it("prints lines 18 points apart across the page, short of its sides, below room for a heading", () => {
-    const { guides } = notebookRuling("lines", page);
+    const { guides, notebookGuides = [] } = notebookRuling("lines", page);
 
-    expect(guides).toHaveLength(40);
-    expect(guides[0]).toEqual({ from: { x: 36, y: 96 }, to: { x: page.width - 36, y: 96 } });
-    expect(guides.at(-1)?.from.y).toBe(798);
+    expect(notebookGuides).toHaveLength(40);
+    expect(notebookGuides[0]).toEqual({
+      from: { x: 36, y: 96 },
+      to: { x: page.width - 36, y: 96 },
+    });
+    expect(notebookGuides.at(-1)?.from.y).toBe(798);
+    expect(guides).toEqual([]);
   });
 });

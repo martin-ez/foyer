@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   centred: { textAlign: "center" },
   dot: { position: "absolute", borderRadius: radii.round },
   round: { borderRadius: radii.round },
-  page: { borderRadius: radii.page },
+  page: { borderRadius: radii.paper },
   circle: { borderRadius: radii.round, alignItems: "center", justifyContent: "center" },
   band: { position: "absolute", left: 0, right: 0, top: 0 },
   day: { alignItems: "center", justifyContent: "center" },

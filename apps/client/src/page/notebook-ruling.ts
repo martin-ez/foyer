@@ -21,7 +21,7 @@ export function notebookRuling(guides: PageGuides, size: PageSize): Ruling {
     case "grid":
       return {
         ...printed,
-        guides: [
+        notebookGuides: [
           ...across.map((x) => ({ from: { x, y: top }, to: { x, y: foot } })),
           ...down.map((y) => ({ from: { x: left, y }, to: { x: right, y } })),
         ],
@@ -29,7 +29,10 @@ export function notebookRuling(guides: PageGuides, size: PageSize): Ruling {
     case "lines":
       return {
         ...printed,
-        guides: down.map((y) => ({ from: { x: sides, y }, to: { x: size.width - sides, y } })),
+        notebookGuides: down.map((y) => ({
+          from: { x: sides, y },
+          to: { x: size.width - sides, y },
+        })),
       };
   }
 }

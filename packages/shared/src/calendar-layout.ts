@@ -36,6 +36,8 @@ export type Ruling = {
   lines: readonly RuledLine[];
   /** Fainter rules to write along, such as a day's hours. */
   guides: readonly RuledLine[];
+  /** The lines or grid printed across a notebook page to write along. */
+  notebookGuides?: readonly RuledLine[];
   /** Margin lines printed in red, as on ruled paper. */
   margins: readonly RuledLine[];
   /** Dots to write along, such as a dotted notebook page's. */
