@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { layPaper } from "./calendar-pages";
 import { openCard } from "./moving";
 import {
   addNotePage,
@@ -35,6 +36,8 @@ test("lays a day's page beside the Calendar's list under its bar, but not a week
     await expect(list).toBeVisible();
     await expect(bar(page, "The day's page")).toHaveCount(0);
     await page.getByRole("button", { name: "Next day" }).click();
+    await expect(list).toBeVisible();
+    await layPaper(page, "Day page");
     await expect(list).toBeHidden();
     await expect(bar(page, "The day's page")).toHaveCount(0);
     return;

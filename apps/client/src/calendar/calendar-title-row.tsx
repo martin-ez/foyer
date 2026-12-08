@@ -8,7 +8,8 @@ import { type CalendarView, stepCalendar } from "./calendar-view";
 import { SpanSwitch } from "./span-switch";
 
 /** The Calendar's title row: what it shows, the Today button away from today, arrows that move by
- *  its span, and its switch between a day, a week and a month. */
+ *  its span, and on a wide screen its switch between a day, a week and a month, which a phone's
+ *  pile of papers stands in for. */
 export function CalendarTitleRow({
   view,
   today,
@@ -28,12 +29,8 @@ export function CalendarTitleRow({
       {showsToday(view, today) ? null : (
         <Button title="Today" small onPress={() => onView({ ...view, date: today })} />
       )}
-      <Arrows
-        unit={view.span}
-        tight={!wide}
-        onStep={(steps) => onView(stepCalendar(view, steps))}
-      />
-      <SpanSwitch span={view.span} onPick={(span) => onView({ ...view, span })} />
+      <Arrows unit={view.span} onStep={(steps) => onView(stepCalendar(view, steps))} />
+      {wide ? <SpanSwitch span={view.span} onPick={(span) => onView({ ...view, span })} /> : null}
     </TitleRow>
   );
 }

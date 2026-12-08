@@ -1,0 +1,102 @@
+import { expect, type Page, test } from "@playwright/test";
+import { dayPage, paperPile, putPaperBack } from "./calendar-pages";
+import { describeDayInBrowser } from "./pages";
+import { saveScreenshot } from "./screenshot";
+import { signIn } from "./sign-in";
+import { upToDate } from "./sync-status";
+import { boxOf, bundleBuildTimeout, viewTitle } from "./tasks";
+
+test.beforeEach(async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone lays papers over the day's list.");
+  test.setTimeout(bundleBuildTimeout + 30_000);
+  await signIn(page);
+  await upToDate(page);
+});
+
+function card(page: Page, paper: "Day page" | "Week" | "Month") {
+  return page.getByRole("button", { name: new RegExp(`^${paper}, `) });
+}
+
+const capture = (page: Page) => page.getByRole("button", { name: "Capture a task" });
+
+test("fans the pile out, lays the week over the list, swaps it for the day's page, and pulls that off", async ({
+  page,
+}, testInfo) => {
+  const pile = paperPile(page);
+  await expect(pile).toHaveAttribute("aria-label", "Day page, week and month");
+  await expect(page.getByRole("list", { name: "Tasks for today" })).toBeVisible();
+  await saveScreenshot(page, testInfo, "papers-pile");
+
+  await pile.click();
+  for (const paper of ["Day page", "Week", "Month"] as const) {
+    await expect(card(page, paper)).toBeVisible();
+  }
+  await expect(capture(page)).toBeHidden();
+  await saveScreenshot(page, testInfo, "papers-fanned");
+
+  await card(page, "Week").click();
+  await expect(viewTitle(page)).toHaveText("This week");
+  await expect(page).toHaveURL(/\/calendar\?span=week$/);
+  await expect(pile).toHaveAttribute("aria-label", "Day page and month");
+  await expect(capture(page)).toBeVisible();
+  await saveScreenshot(page, testInfo, "papers-week");
+
+  await pile.click();
+  await card(page, "Day page").click();
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(page).toHaveURL(/\/calendar\?paper=day$/);
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Week and month");
+
+  await page.reload();
+  await upToDate(page);
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+
+  await putPaperBack(page);
+  await expect(page.getByRole("list", { name: "Tasks for today" })).toBeVisible();
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toHaveCount(0);
+  await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("puts the fanned pile back when tapped beside it", async ({ page }) => {
+  await paperPile(page).click();
+  await page.getByRole("button", { name: "Put them back" }).click();
+  await expect(card(page, "Week")).toHaveCount(0);
+  await expect(paperPile(page)).toBeVisible();
+  await expect(capture(page)).toBeVisible();
+});
+
+test("lays a paper by holding the pile, sliding to its card and swiping it up", async ({
+  page,
+}) => {
+  const pile = await boxOf(paperPile(page));
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  await page.mouse.move(pile.x + 40, pile.y + pile.height - 30);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.move(width / 2, pile.y + pile.height - 30, { steps: 8 });
+  await page.mouse.move(width / 2, height * 0.2, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(viewTitle(page)).toHaveText("This week");
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page and month");
+});
+
+test("moves the list a day when it's swiped sideways", async ({ page }) => {
+  const list = await boxOf(page.getByRole("list", { name: "Tasks for today" }));
+  const { width = 0 } = page.viewportSize() ?? {};
+  const y = list.y + list.height / 2;
+  const swipe = async (from: number, to: number) => {
+    await page.mouse.move(from, y);
+    await page.mouse.down();
+    await page.mouse.move(to, y, { steps: 12 });
+    await page.mouse.up();
+  };
+
+  await swipe(width * 0.85, width * 0.15);
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  await expect(page.getByRole("list", { name: "Tasks for tomorrow" })).toBeVisible();
+
+  await swipe(width * 0.15, width * 0.85);
+  await expect(viewTitle(page)).toHaveText("Today");
+});

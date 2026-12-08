@@ -36,24 +36,27 @@ export function calendarTitle(
     };
   }
   const monday = firstDayOfWeek(date);
-  const sunday = addDays(monday, 6);
-  const [first, last] = [dateOf(monday), dateOf(sunday)];
-  const acrossYears = first.getFullYear() !== last.getFullYear();
-  const days = (withYears: boolean) => {
-    const day = new Intl.DateTimeFormat(locale, {
-      day: "numeric",
-      month: wide ? "long" : "short",
-      ...(withYears ? { year: "numeric" } : null),
-    });
-    return `${day.format(first)} – ${day.format(last)}`;
-  };
+  const acrossYears = monday.slice(0, 4) !== addDays(monday, 6).slice(0, 4);
   const name = weekNames.get(daysBetween(firstDayOfWeek(today), monday) / 7);
-  if (name) return { title: name, subtitle: days(acrossYears) };
+  if (name) return { title: name, subtitle: weekDays(date, wide, acrossYears, locale) };
   const year = new Intl.DateTimeFormat(locale, { year: "numeric" });
+  const [first, last] = [dateOf(monday), dateOf(addDays(monday, 6))];
   return {
-    title: days(false),
+    title: weekDays(date, wide, false, locale),
     subtitle: acrossYears ? `${year.format(first)} – ${year.format(last)}` : year.format(first),
   };
+}
+
+/** The days of the week `date` falls in, from its Monday to its Sunday, such as "30 Nov – 6 Dec",
+ *  with the months written out on a `wide` screen and the years `withYears`. */
+export function weekDays(date: string, wide: boolean, withYears = false, locale?: string): string {
+  const monday = firstDayOfWeek(date);
+  const day = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: wide ? "long" : "short",
+    ...(withYears ? { year: "numeric" } : null),
+  });
+  return `${day.format(dateOf(monday))} – ${day.format(dateOf(addDays(monday, 6)))}`;
 }
 
 /** Whether the Calendar shows today: today's day, this week or this month. */

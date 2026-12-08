@@ -5,6 +5,7 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  PanResponder,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -20,6 +21,7 @@ import { handleDevLink } from "../shell/dev-links";
 import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetScale } from "./page-scale";
+import { pullAfterPoints, usePaperPull } from "./paper-pull";
 import {
   cleared,
   layerDrawn,
@@ -43,9 +45,12 @@ import {
 } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
+const topSlop = 0.5;
+
 /** A page lying on the desk, fitted as its layout asks, in a view that iOS zooms and moves as one
  *  sheet, so everything on the page moves with it in every frame of a pinch, drawn again sharp once
- *  it rests. A touch that moves or zooms the page isn't a tap. */
+ *  it rests. A touch that moves or zooms the page isn't a tap. On a paper lying over a list, a drag
+ *  down that starts with the page at its top pulls the paper off. */
 export function PageSheet({
   size,
   ruling,
@@ -133,10 +138,34 @@ export function PageSheet({
   fitted.current = fit || 1;
   const zoomed = useRef<number | null>(null);
   const scale = useCallback(() => zoomed.current ?? fitted.current, []);
+  const shownFrom = useRef(0);
   const followZoom = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { zoomScale } = nativeEvent;
+    const { zoomScale, contentOffset } = nativeEvent;
     if (zoomScale !== undefined && zoomScale > 0) zoomed.current = zoomScale;
+    shownFrom.current = contentOffset.y;
   };
+  const pull = usePaperPull();
+  const pulling = useRef(pull);
+  pulling.current = pull;
+  const pullsOff = useMemo(() => {
+    let fromTop = false;
+    return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => {
+        fromTop = shownFrom.current <= topSlop;
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) =>
+        pulling.current !== null &&
+        fromTop &&
+        numberActiveTouches === 1 &&
+        dy > pullAfterPoints &&
+        dy > Math.abs(dx),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, { dy }) => pulling.current?.move(dy),
+      onPanResponderRelease: (_, { dy, vy }) => pulling.current?.letGo(dy, vy),
+      onPanResponderTerminate: () => pulling.current?.letGo(0, 0),
+    });
+  }, []);
   const sheet = { width: size.width, height: size.height };
   const turned = bound?.turned;
   const paper = useMemo(() => paperOnDesk(turned), [turned]);
@@ -184,11 +213,17 @@ export function PageSheet({
   };
 
   return (
-    <View style={styles.desk} onLayout={onLayout} accessibilityLabel={label}>
+    <View
+      style={styles.desk}
+      onLayout={onLayout}
+      accessibilityLabel={label}
+      {...(pull ? pullsOff.panHandlers : null)}
+    >
       {limits && limits.smallest > 0 ? (
         <ScrollView
           ref={scroll}
           style={styles.desk}
+          bounces={pull === null}
           contentContainerStyle={sheet}
           minimumZoomScale={limits.smallest}
           maximumZoomScale={limits.largest}

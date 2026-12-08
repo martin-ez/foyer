@@ -55,4 +55,12 @@ describe("stepCalendar", () => {
       date: "2026-12-01",
     });
   });
+
+  it("keeps the day's page over its list as it moves", () => {
+    expect(stepCalendar({ span: "day", date: "2026-11-30", page: true }, -1)).toEqual({
+      span: "day",
+      date: "2026-11-29",
+      page: true,
+    });
+  });
 });

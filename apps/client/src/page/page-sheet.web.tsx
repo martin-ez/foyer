@@ -7,7 +7,9 @@ import { InkSnapshots } from "./ink-snapshots";
 import type { Bound, Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetScale } from "./page-scale";
+import { pullAfterPoints, usePaperPull } from "./paper-pull";
 import {
+  atTop,
   type Camera,
   type Desk,
   type Fit,
@@ -22,7 +24,8 @@ import { tapSlop } from "./sticker-drag";
 
 /** A page lying on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout
  *  asks. Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling moves it. A click
- *  that doesn't move is a tap. */
+ *  that doesn't move is a tap. On a paper lying over a list, dragging down from the page's top
+ *  pulls the paper off. */
 export function PageSheet({
   size,
   ruling,
@@ -67,6 +70,9 @@ export function PageSheet({
   const keepHost = useCallback((view: unknown) => setHost(view as HTMLElement | null), []);
   const page = useRef(size);
   page.current = size;
+  const pull = usePaperPull();
+  const pulling = useRef(pull);
+  pulling.current = pull;
   const pointing = useRef<((at: Point) => void) | undefined>(undefined);
   const tapping = useRef<((at: Point) => void) | undefined>(undefined);
   const [held, setHeld] = useState(false);
@@ -121,6 +127,12 @@ export function PageSheet({
       point: (at) => pointing.current?.(at),
       tap: (at) => tapping.current?.(at),
       hold: setHeld,
+      pull: {
+        starts: () =>
+          pulling.current !== null && atTop(shown.current, shownDesk.current.view, page.current),
+        move: (dy) => pulling.current?.move(dy),
+        letGo: (dy, speed) => pulling.current?.letGo(dy, speed),
+      },
     });
   }, [host]);
 
@@ -128,6 +140,8 @@ export function PageSheet({
     desk.camera.scale > 0 && fitsAs(desk, { fit, aside, across }) ? desk.camera : opening;
   const shown = useRef(camera);
   shown.current = camera;
+  const shownDesk = useRef(desk);
+  shownDesk.current = desk;
   const scale = useCallback(() => shown.current.scale || 1, []);
   const onThePage = (at: Point, then?: (onPage: Point) => void) => {
     const onPage = pointOnPage(camera, at);
@@ -184,6 +198,16 @@ type Gestures = {
   point(at: Point): void;
   tap(at: Point): void;
   hold(held: boolean): void;
+  pull: { starts(): boolean; move(dy: number): void; letGo(dy: number, speed: number): void };
+};
+
+/** A drag that started with the page at its top, which pulls its paper off once it moves down,
+ *  measured on the screen, since the paper moves with it. */
+type Pull = {
+  pointerId: number;
+  from: Point;
+  pulling: boolean;
+  last: { y: number; time: number; speed: number };
 };
 
 type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: number };
@@ -193,7 +217,36 @@ const still: Point = { x: 0, y: 0 };
 function followGestures(element: HTMLElement, gestures: Gestures): () => void {
   const pointers = new Map<number, Point>();
   let tapFrom: { pointerId: number; at: Point } | null = null;
+  let pull: Pull | null = null;
   let gestureScale = 1;
+  const endPull = (event: PointerEvent) => {
+    if (pull?.pointerId !== event.pointerId) return;
+    if (pull.pulling) gestures.pull.letGo(onScreen(event).y - pull.from.y, pull.last.speed);
+    pull = null;
+  };
+  const pulled = (event: PointerEvent): boolean => {
+    if (pull?.pointerId !== event.pointerId) return false;
+    const now = onScreen(event);
+    const by = { x: now.x - pull.from.x, y: now.y - pull.from.y };
+    if (!pull.pulling) {
+      if (Math.hypot(by.x, by.y) < pullAfterPoints) return false;
+      if (by.y <= Math.abs(by.x)) {
+        pull = null;
+        return false;
+      }
+      pull.pulling = true;
+      tapFrom = null;
+    }
+    const time = event.timeStamp;
+    const speed = time > pull.last.time ? (now.y - pull.last.y) / (time - pull.last.time) : 0;
+    pull.last = { y: now.y, time, speed };
+    gestures.pull.move(by.y);
+    return true;
+  };
+  const onScreen = (event: { clientX: number; clientY: number }): Point => ({
+    x: event.clientX,
+    y: event.clientY,
+  });
   const at = (event: { clientX: number; clientY: number }): Point => {
     const box = element.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -209,6 +262,16 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
           pointers.size === 0 && event.button === 0
             ? { pointerId: event.pointerId, at: at(event) }
             : null;
+        if (pointers.size > 0) endPull(event);
+        pull =
+          pointers.size === 0 && gestures.pull.starts()
+            ? {
+                pointerId: event.pointerId,
+                from: onScreen(event),
+                pulling: false,
+                last: { y: event.clientY, time: event.timeStamp, speed: 0 },
+              }
+            : null;
         pointers.set(event.pointerId, at(event));
       },
     ],
@@ -218,6 +281,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         gestures.point(at(event));
         const before = pointers.get(event.pointerId);
         if (!before) return;
+        if (pulled(event)) return;
         const now = at(event);
         const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
         pointers.set(event.pointerId, now);
@@ -237,6 +301,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       (event: PointerEvent) => {
         pointers.delete(event.pointerId);
         if (pointers.size === 0) gestures.hold(false);
+        endPull(event);
         const from = tapFrom;
         if (from?.pointerId !== event.pointerId) return;
         tapFrom = null;
@@ -249,6 +314,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         pointers.delete(event.pointerId);
         if (pointers.size === 0) gestures.hold(false);
         tapFrom = null;
+        endPull(event);
       },
     ],
     [

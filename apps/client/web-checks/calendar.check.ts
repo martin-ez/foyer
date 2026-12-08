@@ -1,5 +1,12 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
-import { backToToday, dayPage, describeHourInBrowser } from "./calendar-pages";
+import {
+  backToToday,
+  dayPage,
+  describeHourInBrowser,
+  layPaper,
+  paperPile,
+  show,
+} from "./calendar-pages";
 import { openCard } from "./moving";
 import { describeDayInBrowser, describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -14,10 +21,6 @@ test.beforeEach(async ({ page }) => {
   await openCard(page, "Calendar");
 });
 
-function show(page: Page, span: "Day" | "Week" | "Month") {
-  return page.getByRole("radio", { name: span }).click();
-}
-
 function shownPage(page: Page, name: string) {
   return page.getByLabel(name, { exact: true });
 }
@@ -28,15 +31,17 @@ async function expectToday(page: Page, testInfo: TestInfo) {
   if (testInfo.project.name === "phone") {
     await expect(page.getByRole("list", { name: "Tasks for today" })).toBeVisible();
     await expect(day).toHaveCount(0);
+    await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page, week and month");
   } else {
     await expect(day).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
   }
 }
 
 test("switches between day, week and month pages around the same day", async ({
   page,
 }, testInfo) => {
-  await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  await expectToday(page, testInfo);
 
   await show(page, "Week");
   await expect(shownPage(page, await describeWeekInBrowser(page, 0))).toBeVisible();
@@ -82,17 +87,17 @@ test("opens a day's page from the month and the week pages", async ({ page }, te
   await show(page, "Month");
   await page.getByRole("button", { name: `Open ${today}` }).click();
   await expectToday(page, testInfo);
-  await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
 
   await show(page, "Week");
   await page.getByRole("button", { name: "Next week", exact: true }).click();
   await page.getByRole("button", { name: `Open ${inAWeek}` }).click();
+  if (testInfo.project.name === "phone") await layPaper(page, "Day page");
   await expect(dayPage(page, inAWeek)).toBeVisible();
 });
 
 test("shows the last days of the month before in a month's first week, which open their pages", async ({
   page,
-}) => {
+}, testInfo) => {
   await show(page, "Month");
   const { monthsBack, dayBefore } = await page.evaluate(() => {
     const now = new Date();
@@ -114,6 +119,7 @@ test("shows the last days of the month before in a month's first week, which ope
   }
 
   await page.getByRole("button", { name: `Open ${dayBefore}` }).click();
+  if (testInfo.project.name === "phone") await layPaper(page, "Day page");
   await expect(dayPage(page, dayBefore)).toBeVisible();
 });
 
@@ -121,9 +127,8 @@ test("prints the hours beside a day, and beside a week where they have room", as
   page,
 }, testInfo) => {
   const seven = await describeHourInBrowser(page, 7 * 60);
-  const onPhone = testInfo.project.name === "phone";
-  if (onPhone) await page.getByRole("button", { name: "Next day" }).click();
-  const day = dayPage(page, await describeDayInBrowser(page, onPhone ? 1 : 0));
+  if (testInfo.project.name === "phone") await layPaper(page, "Day page");
+  const day = dayPage(page, await describeDayInBrowser(page, 0));
   await expect(day.getByText(seven, { exact: true })).toBeVisible();
 
   await show(page, "Week");

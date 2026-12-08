@@ -101,22 +101,18 @@ function Handle({
 }
 
 /** Arrows to what comes before and after what a view shows, named by what they move by `unit`,
- *  such as Previous day and Next day. One that can't move is faint. A `tight` pair is narrower,
- *  for a phone's row that also holds the Calendar's switch. */
+ *  such as Previous day and Next day. One that can't move is faint. */
 export function Arrows({
   unit,
   onStep,
   canGoBack = true,
   canGoOn = true,
-  tight = false,
 }: {
   unit: string;
   onStep: (steps: -1 | 1) => void;
   canGoBack?: boolean;
   canGoOn?: boolean;
-  tight?: boolean;
 }) {
-  const width = tight ? sizes.tightArrow : sizes.touchTarget;
   const arrow = (steps: -1 | 1, can: boolean) => (
     <Pressable
       accessibilityRole="button"
@@ -125,7 +121,7 @@ export function Arrows({
       disabled={!can}
       focusable={can}
       onPress={() => onStep(steps)}
-      style={[styles.arrow, { width }]}
+      style={styles.arrow}
     >
       <Picture
         picture={steps < 0 ? "previous" : "next"}
@@ -167,5 +163,10 @@ const styles = StyleSheet.create({
     marginLeft: "auto",
   },
   arrows: { flexDirection: "row" },
-  arrow: { height: sizes.touchTarget, alignItems: "center", justifyContent: "center" },
+  arrow: {
+    width: sizes.touchTarget,
+    height: sizes.touchTarget,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

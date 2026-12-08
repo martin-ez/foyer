@@ -6,6 +6,8 @@ import {
   dayLabel,
   dayPage,
   describeDayOfMonth,
+  layPaper,
+  paperPile,
   pickDayInMonth,
   show,
 } from "./calendar-pages";
@@ -39,15 +41,22 @@ test("picks a day on the month, which shows its page with the month, and opens t
   await expect(dayPage(page, twentieth)).toBeVisible();
   await expect(dayPage(page, tenth)).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Pick ${tenth}` })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Month", checked: true })).toBeVisible();
+  if (testInfo.project.name !== "phone") {
+    await expect(page.getByRole("radio", { name: "Month", checked: true })).toBeVisible();
+  }
   await saveScreenshot(page, testInfo, "month-day-picked");
 
   await dayLabel(page, twentieth).click();
-  await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  if (testInfo.project.name === "phone") {
+    await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page, week and month");
+    await layPaper(page, "Day page");
+  } else {
+    await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  }
   await expect(dayPage(page, twentieth)).toBeVisible();
 });
 
-test("opens the day picked on a phone from its page under the month", async ({
+test("lays the day picked over its list on a phone, from its page under the month", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone shows the day under the month.");
@@ -58,7 +67,7 @@ test("opens the day picked on a phone from its page under the month", async ({
 
   await page.mouse.click(day.x + day.width / 2, day.y + day.height / 2);
 
-  await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Week and month");
   await expect(dayPage(page, tenth)).toBeVisible();
 });
 

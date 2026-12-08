@@ -104,6 +104,11 @@ export function panCamera(camera: Camera, view: Desk, page: PageSize, by: Point)
   return keepOnDesk({ ...camera, x: camera.x + by.x, y: camera.y + by.y }, view, page);
 }
 
+/** Whether the page shows its top, so that moving it down can't move it any further. */
+export function atTop(camera: Camera, view: Desk, page: PageSize): boolean {
+  return panCamera(camera, view, page, { x: 0, y: 1 }).y - camera.y < 1e-6;
+}
+
 /** The point of the page under a point on the screen, in points from the page's top-left corner. */
 export function pointOnPage(camera: Camera, at: Point): Point {
   return { x: (at.x - camera.x) / camera.scale, y: (at.y - camera.y) / camera.scale };

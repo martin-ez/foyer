@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { dayPage } from "./calendar-pages";
+import { dayPage, layPaper } from "./calendar-pages";
 import { showAllCards } from "./moving";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -24,9 +24,8 @@ test("the app opens, signs in and shows today, then a day's page", async ({ page
   await expect(page.getByRole("button", { name: "Eraser" })).toHaveCount(0);
   await expect(viewTitle(page)).toHaveText("Today");
   await saveScreenshot(page, testInfo, "first-page");
-  const onPhone = testInfo.project.name === "phone";
-  if (onPhone) await page.getByRole("button", { name: "Next day" }).click();
-  await expect(dayPage(page, await describeDayInBrowser(page, onPhone ? 1 : 0))).toBeVisible();
+  if (testInfo.project.name === "phone") await layPaper(page, "Day page");
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
 
   await showAllCards(page);
   await page.getByRole("button", { name: "Account" }).click();
