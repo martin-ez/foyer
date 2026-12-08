@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { showAllCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -64,4 +65,20 @@ test("shows each of the account's numbers against its limit, with the preview's 
   ).toBeVisible();
   await expect(menu.getByText(/aren't available here/)).toBeHidden();
   await saveScreenshot(page, testInfo, "usage");
+});
+
+test("says why when the numbers can't be read", { tag: oneViewport }, async ({ page }) => {
+  await page.route("**/foyer.usage.v1.UsageService/GetUsage", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      json: { code: "unavailable", message: "The backend is restarting" },
+    }),
+  );
+
+  const menu = await openUsage(page);
+
+  await expect(
+    menu.getByText("Couldn't read the numbers: The backend is restarting"),
+  ).toBeVisible();
 });

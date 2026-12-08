@@ -71,21 +71,18 @@ function amountOf(value: number, kind: Kind, locale?: string): string {
   return kind === "bytes" ? describeBytes(value, locale) : describeCount(value, locale);
 }
 
-/** A count as people read it, such as "1,234". */
 function describeCount(value: number, locale?: string): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
 }
 
-const byteUnits = [
+const decimalByteUnits = [
   { unit: "GB", size: 1e9 },
   { unit: "MB", size: 1e6 },
   { unit: "KB", size: 1e3 },
 ];
 
-/** A number of bytes as people read it, in the units the free plan's limits are given in, such as
- *  "352 KB" or "1.5 MB". */
 function describeBytes(bytes: number, locale?: string): string {
-  const fitting = byteUnits.find(({ size }) => bytes >= size);
+  const fitting = decimalByteUnits.find(({ size }) => bytes >= size);
   if (!fitting) return `${describeCount(bytes, locale)} bytes`;
   const amount = bytes / fitting.size;
   const digits = amount < 10 ? 1 : 0;

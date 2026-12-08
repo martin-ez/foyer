@@ -27,12 +27,8 @@ export type AccountUsage = {
 /** Where the Worker asks Cloudflare's GraphQL Analytics API. */
 export const analyticsUrl = "https://api.cloudflare.com/client/v4/graphql";
 
-/** How far back a namespace's invocations from the preview mark it as the preview's: the longest
- *  span the analytics take in one query. */
-const previewLookBack = 31 * 24 * 60 * 60 * 1000;
-
-/** How far back storage is looked up: Cloudflare measures each namespace's every hour or two. */
-const storageLookBack = 24 * 60 * 60 * 1000;
+const oneDay = 24 * 60 * 60 * 1000;
+const longestAnalyticsSpan = 31 * oneDay;
 
 const query = `query FreePlanUsage($account: String!, $today: Time!, $storageSince: Time!, $previewSince: Time!) {
   viewer {
@@ -77,8 +73,8 @@ export async function readAccountUsage(now: number): Promise<AccountUsage> {
   const variables = {
     account,
     today: today.toISOString(),
-    storageSince: new Date(now - storageLookBack).toISOString(),
-    previewSince: new Date(now - previewLookBack).toISOString(),
+    storageSince: new Date(now - oneDay).toISOString(),
+    previewSince: new Date(now - longestAnalyticsSpan).toISOString(),
   };
   let answer: unknown;
   try {
@@ -134,7 +130,6 @@ function usageFrom(datasets: unknown): AccountUsage {
   };
 }
 
-/** The newest of each namespace's measurements, from measurements newest first. */
 function latestOfEach(measurements: Row[]): Row[] {
   const seen = new Set<unknown>();
   return measurements.filter((row) => {

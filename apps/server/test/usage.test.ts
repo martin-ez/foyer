@@ -7,10 +7,11 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { UsageService } from "@foyer/shared/gen/foyer/usage/v1/usage_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { analyticsUrl } from "../src/usage";
 import { backendUrl } from "./backend";
 import { Device, idOf, itemCreate, signIn, spaceCreate } from "./sync-device";
 
-const analytics = "https://api.cloudflare.com/client/v4/graphql";
+const analytics = analyticsUrl;
 const secrets = {
   CLOUDFLARE_ANALYTICS_TOKEN: "analytics-token",
   CLOUDFLARE_ACCOUNT_ID: "account-id",
@@ -25,7 +26,6 @@ afterEach(async () => {
   await reset();
 });
 
-/** Calls the usage service, as a member signed in with `token`, while the Worker has `settings`. */
 function getUsage(token: string | null, settings: Record<string, string> = {}) {
   const client = createClient(
     UsageService,
@@ -44,7 +44,6 @@ function getUsage(token: string | null, settings: Record<string, string> = {}) {
   return client.getUsage({}, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
 }
 
-/** Makes Cloudflare's analytics answer with `answer`, and returns the requests the Worker sent. */
 function cloudflareAnswers(answer: unknown, status = 200) {
   const realFetch = globalThis.fetch;
   const requests: { authorization: string | null; variables: Record<string, string> }[] = [];
@@ -62,8 +61,6 @@ function datasets(account: Record<string, unknown>) {
   return { data: { viewer: { accounts: [account] } }, errors: null };
 }
 
-/** The account's numbers as Cloudflare gives them: the household's namespace, the preview's, and a
- *  namespace of an earlier preview that only stores data now. */
 const theAccount = {
   workers: [
     { sum: { requests: 1200 }, dimensions: { isPreview: 0 } },
@@ -187,6 +184,21 @@ describe("the free plan's usage", () => {
     expect(usage.reads).toBeUndefined();
     expect(usage.requests?.used).toBe(4500n);
     expect(usage.storage?.used).toBe(401_408n);
+  });
+
+  it("gives only the real-time updates when Cloudflare can't be reached", async () => {
+    const realFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if (new Request(input, init).url === analytics)
+        throw new TypeError("Network connection lost");
+      return realFetch(input, init);
+    });
+
+    const usage = await getUsage(await member(), secrets);
+
+    expect(usage.realtimeUpdates?.used).toBe(0n);
+    expect(usage.requests).toBeUndefined();
+    expect(usage.storage).toBeUndefined();
   });
 
   it("gives only the real-time updates when Cloudflare refuses", async () => {
