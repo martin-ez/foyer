@@ -138,7 +138,8 @@ export function TurningEdge({
   );
 }
 
-function PrintedOnNext({ next, scale }: { next: NextPage; scale: number }) {
+/** What's printed on the `next` page, `scale` times its size, filling the view that holds it. */
+export function PrintedOnNext({ next, scale }: { next: NextPage; scale: number }) {
   const [shown, setShown] = useState<Size | null>(null);
   const { ruling, printed, size } = next;
   return (

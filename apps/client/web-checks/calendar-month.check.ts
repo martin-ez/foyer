@@ -68,7 +68,7 @@ test("lays the day picked over its list on a phone, from its page under the mont
   await page.mouse.click(day.x + day.width / 2, day.y + day.height / 2);
 
   await expect(paperPile(page)).toHaveAttribute("aria-label", "Week and month");
-  await expect(dayPage(page, tenth), "once the month, with the day under it, is back").toHaveCount(1);
+  await expect(dayPage(page, tenth), "once the month is back in the pile").toHaveCount(1);
   await expect(dayPage(page, tenth)).toBeVisible();
 });
 

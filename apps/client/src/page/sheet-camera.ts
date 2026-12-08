@@ -109,6 +109,12 @@ export function atTop(camera: Camera, view: Desk, page: PageSize): boolean {
   return panCamera(camera, view, page, { x: 0, y: 1 }).y - camera.y < 1e-6;
 }
 
+/** Whether a page, `scale` times its size, lies within the room the desk has across it, so it can't
+ *  move sideways. */
+export function fitsAcross(view: Desk, page: PageSize, scale: number): boolean {
+  return page.width * scale <= view.width - leftMargin(view) - deskMargin + 0.5;
+}
+
 /** The point of the page under a point on the screen, in points from the page's top-left corner. */
 export function pointOnPage(camera: Camera, at: Point): Point {
   return { x: (at.x - camera.x) / camera.scale, y: (at.y - camera.y) / camera.scale };

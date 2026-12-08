@@ -15,8 +15,8 @@ import type { Notebook } from "./use-notebook";
 const nextPageEdgeOnPhone = sizes.nextPage.edge.phone;
 
 /** A space's `notebook` on a phone, laid over its space: its title row, with the way back to it,
- *  `onBack`; the page as wide as the screen, with the next page's edge or the back cover at its
- *  right; where the page is under it; and New note in the corner. */
+ *  `onBack`; the page as wide as the screen, which a swipe turns, with the next page's edge or the
+ *  back cover at its right; where the page is under it; and New note in the corner. */
 export function NotebookOnPhone({ notebook, onBack }: { notebook: Notebook; onBack: () => void }) {
   const layout = useLayout();
   const [fitted, setFitted] = useState<FittedPage | null>(null);
@@ -73,7 +73,13 @@ export function NotebookOnPhone({ notebook, onBack }: { notebook: Notebook; onBa
           </View>
         ) : null}
       </View>
-      {notebook.where ? <Text style={styles.where}>{notebook.where}</Text> : null}
+      {notebook.where ? (
+        <Text style={styles.where}>
+          {notebook.turning.canGoBack || notebook.turning.canGoOn
+            ? `${notebook.where} · swipe to turn`
+            : notebook.where}
+        </Text>
+      ) : null}
       {notebook.writable ? <NewNote notebook={notebook} /> : null}
     </View>
   );

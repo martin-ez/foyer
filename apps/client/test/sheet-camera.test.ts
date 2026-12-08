@@ -4,6 +4,7 @@ import {
   atTop,
   type Camera,
   deskMargin,
+  fitsAcross,
   fittedCamera,
   largestScale,
   openingCamera,
@@ -299,5 +300,22 @@ describe("moving a snapshot of the desk", () => {
     const camera = { x: 40, y: 24, scale: 0.5 };
 
     expect(snapshotMove(camera, camera)).toEqual({ x: 0, y: 0, scale: 1 });
+  });
+});
+
+describe("whether a page can move sideways", () => {
+  const view = { width: 600 + deskMargin * 2, height: 900 };
+
+  it("can't when it's no wider than the room across the desk", () => {
+    expect(fitsAcross(view, page, 1)).toBe(true);
+    expect(fitsAcross(view, page, 0.5)).toBe(true);
+  });
+
+  it("can once it's zoomed wider than that room", () => {
+    expect(fitsAcross(view, page, 1.1)).toBe(false);
+  });
+
+  it("counts the room left beside the page for what's printed there", () => {
+    expect(fitsAcross({ ...view, aside: deskMargin * 3 }, page, 1)).toBe(false);
   });
 });

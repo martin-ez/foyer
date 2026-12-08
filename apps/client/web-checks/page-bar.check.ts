@@ -4,6 +4,7 @@ import { openCard } from "./moving";
 import {
   addNotePage,
   expectOnFreshPage,
+  freshPage,
   newNote,
   notePage,
   openNotebookOf,
@@ -96,12 +97,17 @@ test("lays a notebook's page beside its space's list under a bar that says where
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the notebook" });
   await bringBack.click();
   const notebookBar = bar(page, "The notebook");
-  await expect(notebookBar.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(notebookBar.getByText("Page 2 of 3", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "New note" })).toBeHidden();
+  await notebookBar.getByRole("button", { name: "Next page" }).click();
+  await expect(freshPage(page)).toBeVisible();
+  await expect(notebookBar.getByText("Page 3 of 3", { exact: true })).toBeVisible();
   await expect(notebookBar.getByRole("button", { name: "Next page" })).toBeDisabled();
   await notebookBar.getByRole("button", { name: "Previous page" }).click();
+  await expect(notePage(page, title, 2)).toBeVisible();
+  await notebookBar.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
-  await expect(notebookBar.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(notebookBar.getByText("Page 1 of 3", { exact: true })).toBeVisible();
   await expect(notebookBar.getByRole("button", { name: "Previous page" })).toBeDisabled();
   await saveScreenshot(page, testInfo, "page-bar-notebook");
 
@@ -109,23 +115,28 @@ test("lays a notebook's page beside its space's list under a bar that says where
   await expect(bringBack).toBeVisible();
   await expect(notebookBar).toHaveCount(0);
   await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
-  await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Page 1 of 3", { exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "page-bar-notebook-whole-width");
 
   const turn = page.getByRole("button", { name: "Turn to the next page" });
   await turn.click();
   await expect(notePage(page, title, 2)).toBeVisible();
-  await expect(page.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Page 2 of 3", { exact: true })).toBeVisible();
+  await turn.click();
+  await expectOnFreshPage(page);
+  await expect(page.getByText("Page 3 of 3", { exact: true })).toBeVisible();
   await expect(turn).toHaveCount(0);
   await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(notePage(page, title, 2)).toBeVisible();
+  await page.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
-  await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("Page 1 of 3", { exact: true })).toBeVisible();
   await expect(turn).toBeVisible();
 
   await bringBack.click();
   await expect(page.getByRole("button", { name: "New note" })).toBeHidden();
-  await expect(notebookBar.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  await expect(notebookBar.getByText("Page 1 of 3", { exact: true })).toBeVisible();
   await notebookBar.getByRole("button", { name: "Next page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
-  await expect(notebookBar.getByText("Page 2 of 2", { exact: true })).toBeVisible();
+  await expect(notebookBar.getByText("Page 2 of 3", { exact: true })).toBeVisible();
 });
