@@ -32,7 +32,7 @@ export function undoPlace({
       bottom: Math.max(foot, aboveKeyboard),
     };
   }
-  const corner = layout.wide ? sizes.captureCorner.wide : sizes.captureCorner.phone;
+  const corner = sizes.captureCorner[layout.device];
   const foot = layout.wide ? corner.bottom : corner.bottom + sizes.capture.phone + spacing.medium;
   const width = Math.max(0, Math.min(sizes.message.width, frame.width - margin * 2));
   return {

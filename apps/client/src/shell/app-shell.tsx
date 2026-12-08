@@ -30,8 +30,8 @@ import { ViewBoundary } from "./view-boundary";
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
-  const { cornerHeld, ...capture } = useCapturePlace();
-  const { wide } = useLayout();
+  const { cornerHeld, start, ...capture } = useCapturePlace();
+  const { device } = useLayout();
   const { state } = useHousehold();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
@@ -87,7 +87,9 @@ export function AppShell() {
                 <SheetsAway away={moving}>
                   <OffersUndo>
                     <CarriesToSpaces>
-                      {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
+                      {capture.shown ? (
+                        <CaptureSheet start={start} onClose={capture.toggle} />
+                      ) : null}
                       <Problems />
                       <CoveredByLayers>
                         <ViewBoundary>
@@ -96,9 +98,7 @@ export function AppShell() {
                         </ViewBoundary>
                       </CoveredByLayers>
                       {cornerHeld ? null : (
-                        <View
-                          style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}
-                        >
+                        <View style={[styles.inCorner, sizes.captureCorner[device]]}>
                           <CaptureInCorner capture={capture} />
                         </View>
                       )}

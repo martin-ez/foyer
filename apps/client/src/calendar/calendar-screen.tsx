@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useLayout } from "../design/styles";
 import { localToday } from "../page/calendar-date";
 import { BringListBack } from "../page/page-bar";
-import { CaptureAtFoot } from "../shell/capture-place";
+import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useInFront } from "../shell/in-front";
 import { DayTasks } from "../today/day-tasks";
 import {
@@ -41,10 +41,20 @@ export function CalendarScreen() {
       router.setParams(params);
     }
   });
-  if (!wide) return <CalendarOnPhone view={view} today={today} onView={show} />;
-  if (view.span === "day") return <CalendarDay day={view.date} today={today} onView={show} />;
-  if (view.span === "month") return <CalendarMonth view={view} today={today} onView={show} />;
-  return <CalendarWeek view={view} today={today} onView={show} />;
+  return (
+    <>
+      <CaptureFrom date={view.span === "day" ? view.date : undefined} />
+      {!wide ? (
+        <CalendarOnPhone view={view} today={today} onView={show} />
+      ) : view.span === "day" ? (
+        <CalendarDay day={view.date} today={today} onView={show} />
+      ) : view.span === "month" ? (
+        <CalendarMonth view={view} today={today} onView={show} />
+      ) : (
+        <CalendarWeek view={view} today={today} onView={show} />
+      )}
+    </>
+  );
 }
 
 function CalendarDay({

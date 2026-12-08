@@ -176,8 +176,12 @@ export const sizes = {
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 56, wide: 60 },
   /** Where the capture button sits in the corner of a view, in from its right edge and up from its
-   *  foot, on a phone and on a wide screen. */
-  captureCorner: { phone: { right: 20, bottom: 46 }, wide: { right: 24, bottom: 24 } },
+   *  foot, on each device. */
+  captureCorner: {
+    phone: { right: 20, bottom: 46 },
+    iPad: { right: 24, bottom: 24 },
+    desktop: { right: 32, bottom: 32 },
+  },
   /** How long the strokes of a button's picture are, on a round button and the capture button,
    *  and the boxes other pictures are drawn in: before a button's words, small beside a view's
    *  title and in the Calendar's switch, large on arrows and menus. */

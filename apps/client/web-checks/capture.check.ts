@@ -1,10 +1,11 @@
 import { expect, type Page, type TestInfo, test, type WebSocketRoute } from "@playwright/test";
 import { oneViewport } from "./browser";
+import { openToday, show } from "./calendar-pages";
 import { closeAllCards, openCard, showAllCards } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout } from "./tasks";
+import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn, taskRow } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -32,12 +33,33 @@ async function closeCapture(page: Page) {
   await expect(captureSheet(page)).toBeHidden();
 }
 
-async function capture(page: Page, title: string) {
+async function capture(page: Page, title: string, to = onToday) {
   const field = captureField(page);
   await field.fill(title);
   await field.press("Enter");
-  await expect(captureSheet(page).getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
+  await expect(captureSheet(page).getByRole("status")).toHaveText(`Added “${title}” to ${to}`);
   await expect(field).toHaveValue("");
+}
+
+const onToday = "Inbox, dated today";
+
+function captureButton(page: Page, expanded?: boolean) {
+  return page.getByRole("button", { name: "Capture a task", expanded });
+}
+
+async function openCapture(page: Page) {
+  await captureButton(page, false).click();
+  await expect(captureButton(page, true)).toBeVisible();
+  await expect(captureField(page)).toBeFocused();
+}
+
+function shortDayInBrowser(page: Page, days: number): Promise<string> {
+  return page.evaluate((ahead) => {
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+    const format = { weekday: "short", day: "numeric", month: "short" } as const;
+    return new Intl.DateTimeFormat(undefined, format).format(date);
+  }, days);
 }
 
 async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
@@ -67,33 +89,103 @@ async function makeKey(page: Page) {
   return (await page.getByLabel("Capture key").textContent()) ?? "";
 }
 
-test("captures a task into the Inbox from each card's view", async ({ page }, testInfo) => {
-  await open(page);
-  const titles: string[] = [];
+test("starts the capture from the view in front: a space, the Calendar's day, or else the Inbox", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwn(page);
+  const sheet = captureSheet(page);
+  const inSpace = `Captured in a space ${Date.now()}`;
+  await openCapture(page);
+  await expect(sheet.getByText("Goes to", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: `Don't put it in ${space}` })).toBeVisible();
+  await capture(page, inSpace, space);
+  await saveScreenshot(page, testInfo, "capture-space");
+  await closeCapture(page);
+  await expect(taskRow(page, inSpace)).toBeVisible();
 
-  for (const destination of ["Calendar", "Inbox"]) {
-    await openCard(page, destination);
-    await page.getByRole("button", { name: "Capture a task", expanded: false }).click();
-    await expect(
-      page.getByRole("button", { name: "Capture a task", expanded: true }),
-    ).toBeVisible();
-    const title = `Captured from the ${destination} ${Date.now()}`;
-    await capture(page, title);
-    titles.push(title);
-    if (destination === "Calendar") await saveScreenshot(page, testInfo, "capture");
-    await closeCapture(page);
-    await expect(
-      page.getByRole("button", { name: "Capture a task", expanded: false }),
-    ).toBeVisible();
-  }
+  await openToday(page);
+  const onTodayTitle = `Captured on today ${Date.now()}`;
+  await openCapture(page);
+  await expect(sheet.getByText("Goes to your Inbox, dated", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Don't date it Today" })).toBeVisible();
+  await capture(page, onTodayTitle);
+  await saveScreenshot(page, testInfo, "capture");
+  await closeCapture(page);
+  await expect(taskRow(page, onTodayTitle)).toBeVisible();
+
+  await page.getByRole("button", { name: "Next day" }).click();
+  const tomorrow = await shortDayInBrowser(page, 1);
+  const onTomorrow = `Captured on tomorrow ${Date.now()}`;
+  await openCapture(page);
+  await expect(sheet.getByRole("button", { name: `Don't date it ${tomorrow}` })).toBeVisible();
+  await capture(page, onTomorrow, `Inbox, dated ${tomorrow}`);
+  await closeCapture(page);
+  await expect(taskRow(page, onTomorrow)).toBeVisible();
+
+  await show(page, "Week");
+  const onWeek = `Captured on a week ${Date.now()}`;
+  await openCapture(page);
+  await expect(
+    sheet.getByText("Goes to your Inbox · Return adds it and clears the line", { exact: true }),
+  ).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Don't / })).toHaveCount(0);
+  await capture(page, onWeek, "Inbox");
+  await closeCapture(page);
+  await show(page, "Month");
+  await openCapture(page);
+  await expect(
+    sheet.getByText("Goes to your Inbox · Return adds it and clears the line", { exact: true }),
+  ).toBeVisible();
+  await closeCapture(page);
   await saved(page);
 
   const other = await sameMemberOnAnotherDevice(page);
   for (const device of [page, other]) {
     const list = await openInboxList(device);
-    for (const title of titles)
+    for (const title of [onTodayTitle, onTomorrow, onWeek])
       await expect(list.getByRole("button", { name: title })).toBeVisible();
+    await expect(list.getByRole("button", { name: inSpace })).toHaveCount(0);
   }
+});
+
+test("drops the capture's space or date, until it opens again", { tag: oneViewport }, async ({
+  page,
+}) => {
+  const space = await openSpaceOfItsOwn(page);
+  const sheet = captureSheet(page);
+  const dropSpace = sheet.getByRole("button", { name: `Don't put it in ${space}` });
+  const toInbox = `Dropped its space ${Date.now()}`;
+  await openCapture(page);
+  await dropSpace.click();
+
+  await expect(dropSpace).toHaveCount(0);
+  await expect(captureField(page)).toBeFocused();
+  await expect(
+    sheet.getByText("Goes to your Inbox · Return adds it and clears the line", { exact: true }),
+  ).toBeVisible();
+  await capture(page, toInbox, "Inbox");
+  await closeCapture(page);
+  await expect(taskRow(page, toInbox)).toHaveCount(0);
+  await openCapture(page);
+  await expect(dropSpace).toBeVisible();
+  await closeCapture(page);
+
+  await openToday(page);
+  const dropDate = sheet.getByRole("button", { name: "Don't date it Today" });
+  const undated = `Dropped its date ${Date.now()}`;
+  await openCapture(page);
+  await dropDate.click();
+  await expect(dropDate).toHaveCount(0);
+  await capture(page, undated, "Inbox");
+  await closeCapture(page);
+  await expect(taskRow(page, undated)).toHaveCount(0);
+  await openCapture(page);
+  await expect(dropDate).toBeVisible();
+  await closeCapture(page);
+
+  const list = await openInboxList(page);
+  for (const title of [toInbox, undated])
+    await expect(list.getByRole("button", { name: title })).toBeVisible();
 });
 
 test("captures several tasks in a row without leaving the field", { tag: oneViewport }, async ({
@@ -130,7 +222,7 @@ test("says which task it added until the next is typed, even when it's the same"
   await captureField(page).fill(title);
   await page.keyboard.press("Enter");
 
-  await expect(status).toHaveText(`Added “${title}” to Inbox`);
+  await expect(status).toHaveText(`Added “${title}” to ${onToday}`);
 });
 
 test("won't capture a blank title", { tag: oneViewport }, async ({ page }) => {
@@ -204,7 +296,7 @@ test("adds a task with the Add button", async ({ page }) => {
   await captureField(page).fill(title);
   await addButton(page).click();
 
-  await expect(captureSheet(page).getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
+  await expect(captureSheet(page).getByRole("status")).toHaveText(`Added “${title}” to ${onToday}`);
   await closeCapture(page);
   const list = await openInboxList(page);
   await expect(list.getByRole("button", { name: title })).toBeVisible();
