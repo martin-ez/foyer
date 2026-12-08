@@ -337,10 +337,9 @@ export const spacing = {
   extraLarge: 24,
 } as const;
 
-/** How round corners are, in points: paper drawn small, such as a notebook waiting in a phone's
- *  corner or a note among a card's items, where a page itself lies square; those of stickers,
- *  sheets and controls; round, for pills, swatches and markers; and a space's tab's, rounder at
- *  its edge than at its spine. */
+/** How round corners are, in points: small paper, such as a phone's notebook in its corner, as
+ *  pages lie square; stickers, sheets and controls; round, for pills, swatches and markers; and a
+ *  space's tab, rounder at its edge than at its spine. */
 export const radii = {
   paper: 2,
   sticker: 3,
