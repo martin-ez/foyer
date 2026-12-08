@@ -51,7 +51,9 @@ onFlowComplete:
     start: 78%, 56%
     end: 78%, 70%
     duration: 1500
+- tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
+- tapOn: "The Pencil: .*"
 - swipe:
     start: 60%, 76%
     end: 90%, 77%
@@ -123,6 +125,7 @@ onFlowComplete:
 - tapOn: Delete task
 - tapOn: Delete
 - assertNotVisible: Close ${output.task}
+- tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: Eraser
 - swipe:

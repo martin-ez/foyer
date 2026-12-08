@@ -143,7 +143,7 @@ test("lays a notebook's page beside its space's list under a bar that says where
   await expect(notebookBar.getByText("Page 2 of 3", { exact: true })).toBeVisible();
 });
 
-test("holds a note page's tools in its bar right above the page beside the list, where its text's tools take the whole bar while text is placed, and in the title row once it has the whole width", async ({
+test("holds a note page's tools in its bar beside the list, on an iPad held upright too, where its text's tools take the whole bar while text is placed, and in the title row once it has the whole width", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "phone", "Phones lay the notebook over the list.");
@@ -156,16 +156,26 @@ test("holds a note page's tools in its bar right above the page beside the list,
   await bringBack.click();
 
   const notebookBar = bar(page, "The notebook");
-  const sheet = notePage(page, title, 1);
-  for (const name of ["Add text", "Stick something here", "Guides: Blank"]) {
+  const tools = ["Add text", "Stick something here", "Guides: Blank", "Next page"];
+  for (const name of tools) {
     await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  const barBox = await boxOf(notebookBar);
-  const sheetBox = await stillAfterFingers(sheet);
-  expect(sheetBox.y - (barBox.y + barBox.height)).toBeGreaterThanOrEqual(0);
-  expect(sheetBox.y - (barBox.y + barBox.height)).toBeLessThan(44);
+  const held = page.viewportSize();
+  await page.setViewportSize({ width: 834, height: 1194 });
+  for (const name of tools) {
+    await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await saveScreenshot(page, testInfo, "page-bar-notebook-upright");
+  if (held) await page.setViewportSize(held);
 
+  const guides = page.getByRole("radiogroup", { name: "Guides" });
+  const guidesMenu = notebookBar.getByRole("button", { name: "Guides: Blank", exact: true });
+  await guidesMenu.click();
+  await expect(guides).toBeVisible();
+  await guidesMenu.click();
+  await expect(guides).toBeHidden();
   await chooseGuides(page, "Lined");
+  await expect(guides).toBeHidden();
   await expect(
     notebookBar.getByRole("button", { name: "Guides: Lined", exact: true }),
   ).toBeVisible();

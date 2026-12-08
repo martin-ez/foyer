@@ -85,13 +85,18 @@ export function usePageTools(): PageTools | null {
 
 const noTools = new PageToolsStore();
 
+/** A menu among a page's tool pictures. */
+export type ToolMenu = "guides" | "pencil";
+
 /** A page's tools as pictures, in its bar: adding text and on the iPad the Pencil's, where it can
  *  be written on, and sticking something on it and its guides, where it takes them. Its guides and
- *  the Pencil open under their pictures, one at a time. */
+ *  the Pencil open under their pictures, one at a time: the one `open`, which `onOpen` changes. */
 export function PageToolPictures({
   editing,
   guidesOf,
   onStick,
+  open,
+  onOpen,
 }: {
   /** Its text's editing, where it can be written on. */
   editing?: TextEditing;
@@ -99,10 +104,10 @@ export function PageToolPictures({
   guidesOf?: string;
   /** Opens what sticks something on the page, if it takes stickers. */
   onStick?: () => void;
+  open: ToolMenu | null;
+  onOpen: (menu: ToolMenu | null) => void;
 }) {
-  const [open, setOpen] = useState<"guides" | "pencil" | null>(null);
-  const toggle = (menu: "guides" | "pencil") => () =>
-    setOpen((was) => (was === menu ? null : menu));
+  const toggle = (menu: ToolMenu) => () => onOpen(open === menu ? null : menu);
   return (
     <View style={styles.pictures}>
       {editing ? <AddText editing={editing} /> : null}

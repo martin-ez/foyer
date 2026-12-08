@@ -29,7 +29,7 @@ import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
 import type { Bound, Ruling } from "./page-drawing";
 import { PageSheet } from "./page-sheet";
 import { PageStickers } from "./page-stickers";
-import { HeldTools, PageToolPictures, useToolsHeld } from "./page-tools";
+import { HeldTools, PageToolPictures, type ToolMenu, useToolsHeld } from "./page-tools";
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
 import type { Point } from "./sheet-camera";
@@ -113,6 +113,7 @@ function ShownPage({
   const tick = useTick();
   const held = useToolsHeld();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
+  const [toolOpen, setToolOpen] = useState<ToolMenu | null>(null);
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
   const live = useSyncExternalStore(sync.live.subscribe, sync.live.getState);
@@ -254,6 +255,8 @@ function ShownPage({
                   editing={writable ? editing : undefined}
                   guidesOf={stickOn ? pageId : undefined}
                   onStick={stickOn ? stick : undefined}
+                  open={toolOpen}
+                  onOpen={setToolOpen}
                 />
               )
             }
