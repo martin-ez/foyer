@@ -2,15 +2,19 @@ import type { PageSize } from "@foyer/shared";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { Canvas } from "react-native-skia";
+import { colours } from "../design/tokens";
 import { DeskDrawing } from "./desk-drawing";
 import { InkSnapshots } from "./ink-snapshots";
 import type { Bound, Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetScale } from "./page-scale";
+import { swipeAfterPoints, swipedTurn } from "./page-turn";
+import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import {
   type Camera,
   type Desk,
   type Fit,
+  fitsAcross,
   openingCamera,
   type Point,
   panCamera,
@@ -22,7 +26,8 @@ import { tapSlop } from "./sticker-drag";
 
 /** A page lying on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout
  *  asks. Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling moves it. A click
- *  that doesn't move is a tap. */
+ *  that doesn't move is a tap. A notebook's page turns as `PageTurningContext` says, and where a
+ *  sideways swipe turns it, a swipe across a page that can't move sideways does. */
 export function PageSheet({
   size,
   ruling,
@@ -71,6 +76,9 @@ export function PageSheet({
   const tapping = useRef<((at: Point) => void) | undefined>(undefined);
   const [held, setHeld] = useState(false);
   const { fit, aside, onFitted } = usePageFitting();
+  const turning = usePageTurning();
+  const latestTurning = useRef(turning);
+  latestTurning.current = turning;
   const fitting = useRef({ fit, aside });
   fitting.current = { fit, aside };
   const [desk, setDesk] = useState<{ view: Desk; camera: Camera; fit: Fit }>({
@@ -97,6 +105,8 @@ export function PageSheet({
       return { view, camera: openingCamera(view, page.current, fit), fit };
     });
   }, [fit, aside]);
+  const shownDesk = useRef(desk.view);
+  shownDesk.current = desk.view;
   const opening = openingCamera({ ...desk.view, aside }, size, fit);
   const fittedWidth = size.width * opening.scale;
   useEffect(() => {
@@ -121,6 +131,20 @@ export function PageSheet({
       point: (at) => pointing.current?.(at),
       tap: (at) => tapping.current?.(at),
       hold: setHeld,
+      swipe: {
+        turns: () =>
+          latestTurning.current?.swipes === true &&
+          fitsAcross(shownDesk.current, page.current, shown.current.scale),
+        move: (dx) => {
+          const turning = latestTurning.current;
+          turning?.drag(swipedTurn(dx, page.current.width * shown.current.scale, turning));
+        },
+        letGo: (dx, velocity) => {
+          const turning = latestTurning.current;
+          const width = page.current.width * shown.current.scale;
+          turning?.letGo(swipedTurn(dx, width, turning), velocity);
+        },
+      },
     });
   }, [host]);
 
@@ -142,26 +166,42 @@ export function PageSheet({
     height: size.height,
     transform: [{ translateX: camera.x }, { translateY: camera.y }, { scale: camera.scale }],
   };
+  const frame = opening.scale > 0 ? { camera: opening, size } : null;
   return (
-    <View ref={keepHost} style={styles.desk} onLayout={onLayout} accessibilityLabel={label}>
-      <Canvas style={styles.fill}>
-        <DeskDrawing page={size} ruling={ruling} bound={bound} camera={camera}>
-          {drawn}
-        </DeskDrawing>
-      </Canvas>
-      <View style={[styles.above, onCamera]}>
-        <PageScale value={scale}>{children}</PageScale>
-      </View>
-      {ink ? (
-        <Canvas style={styles.over}>
-          <InkSnapshots ink={ink} page={size} view={desk.view} camera={camera} held={held} />
+    <View
+      ref={keepHost}
+      style={[styles.desk, turning ? styles.turningDesk : null]}
+      onLayout={onLayout}
+      accessibilityLabel={label}
+    >
+      <UnderTheLeaf turning={turning} frame={frame} />
+      <TurningLeaf turning={turning} frame={frame}>
+        <Canvas style={styles.fill}>
+          <DeskDrawing
+            page={size}
+            ruling={ruling}
+            bound={bound}
+            camera={camera}
+            bare={turning !== null}
+          >
+            {drawn}
+          </DeskDrawing>
         </Canvas>
-      ) : null}
-      {around ? (
-        <View style={[styles.above, styles.untouched, onCamera]}>
-          <SheetScale value={camera.scale || 1}>{around}</SheetScale>
+        <View style={[styles.above, onCamera]}>
+          <PageScale value={scale}>{children}</PageScale>
         </View>
-      ) : null}
+        {ink ? (
+          <Canvas style={styles.over}>
+            <InkSnapshots ink={ink} page={size} view={desk.view} camera={camera} held={held} />
+          </Canvas>
+        ) : null}
+        {around ? (
+          <View style={[styles.above, styles.untouched, onCamera]}>
+            <SheetScale value={camera.scale || 1}>{around}</SheetScale>
+          </View>
+        ) : null}
+      </TurningLeaf>
+      <LeafComingBack turning={turning} frame={frame} />
     </View>
   );
 }
@@ -176,7 +216,29 @@ type Gestures = {
   point(at: Point): void;
   tap(at: Point): void;
   hold(held: boolean): void;
+  swipe: {
+    turns(): boolean;
+    move(dx: number): void;
+    letGo(dx: number, velocity: number): void;
+  };
 };
+
+type Drag = {
+  pointerId: number;
+  from: Point;
+  way: "deciding" | "panning" | "swiping";
+  last: Point & { time: number };
+  recentMoves: { x: number; time: number }[];
+};
+
+const stillMovingWithinMs = 80;
+
+function sidewaysPointsPerMs(recentMoves: readonly { x: number; time: number }[]): number {
+  const first = recentMoves[0];
+  const last = recentMoves.at(-1);
+  if (!first || !last || first === last) return 0;
+  return (last.x - first.x) / Math.max(1, last.time - first.time);
+}
 
 type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: number };
 
@@ -185,10 +247,32 @@ const still: Point = { x: 0, y: 0 };
 function followGestures(element: HTMLElement, gestures: Gestures): () => void {
   const pointers = new Map<number, Point>();
   let tapFrom: { pointerId: number; at: Point } | null = null;
+  let drag: Drag | null = null;
+  const stopSwiping = () => {
+    if (drag?.way === "swiping") gestures.swipe.letGo(0, 0);
+    drag = null;
+  };
   let gestureScale = 1;
   const at = (event: { clientX: number; clientY: number }): Point => {
     const box = element.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
+  const dragged = (drag: Drag, now: Point, time: number) => {
+    const by = { x: now.x - drag.from.x, y: now.y - drag.from.y };
+    if (drag.way === "deciding") {
+      if (Math.hypot(by.x, by.y) < swipeAfterPoints) return;
+      drag.way = Math.abs(by.x) > Math.abs(by.y) ? "swiping" : "panning";
+      if (drag.way === "panning") gestures.pan(by);
+    } else if (drag.way === "panning") {
+      gestures.pan({ x: now.x - drag.last.x, y: now.y - drag.last.y });
+    }
+    const lately = drag.recentMoves.filter((then) => time - then.time <= stillMovingWithinMs);
+    drag.recentMoves = [
+      ...(lately.length > 0 ? lately : drag.recentMoves.slice(-1)),
+      { x: now.x, time },
+    ];
+    if (drag.way === "swiping") gestures.swipe.move(by.x);
+    drag.last = { x: now.x, y: now.y, time };
   };
 
   const listeners: [string, (event: never) => void, AddEventListenerOptions?][] = [
@@ -201,6 +285,17 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
           pointers.size === 0 && event.button === 0
             ? { pointerId: event.pointerId, at: at(event) }
             : null;
+        if (pointers.size === 0) {
+          drag = {
+            pointerId: event.pointerId,
+            from: at(event),
+            way: gestures.swipe.turns() ? "deciding" : "panning",
+            last: { ...at(event), time: event.timeStamp },
+            recentMoves: [{ x: at(event).x, time: event.timeStamp }],
+          };
+        } else {
+          stopSwiping();
+        }
         pointers.set(event.pointerId, at(event));
       },
     ],
@@ -214,7 +309,8 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
         pointers.set(event.pointerId, now);
         if (!other) {
-          gestures.pan({ x: now.x - before.x, y: now.y - before.y });
+          if (drag?.pointerId === event.pointerId) dragged(drag, now, event.timeStamp);
+          else gestures.pan({ x: now.x - before.x, y: now.y - before.y });
           return;
         }
         const apart = distance(before, other);
@@ -229,6 +325,14 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       (event: PointerEvent) => {
         pointers.delete(event.pointerId);
         if (pointers.size === 0) gestures.hold(false);
+        if (drag?.pointerId === event.pointerId && drag.way === "swiping") {
+          const resting = event.timeStamp - drag.last.time > stillMovingWithinMs;
+          gestures.swipe.letGo(
+            at(event).x - drag.from.x,
+            resting ? 0 : sidewaysPointsPerMs(drag.recentMoves),
+          );
+        }
+        if (drag?.pointerId === event.pointerId) drag = null;
         const from = tapFrom;
         if (from?.pointerId !== event.pointerId) return;
         tapFrom = null;
@@ -241,6 +345,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         pointers.delete(event.pointerId);
         if (pointers.size === 0) gestures.hold(false);
         tapFrom = null;
+        if (drag?.pointerId === event.pointerId) stopSwiping();
       },
     ],
     [
@@ -295,6 +400,7 @@ function midpoint(a: Point, b: Point): Point {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   desk: { flex: 1, overflow: "hidden" },
+  turningDesk: { overflow: "visible", backgroundColor: colours.surface },
   over: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, pointerEvents: "none" },
   above: {
     position: "absolute",

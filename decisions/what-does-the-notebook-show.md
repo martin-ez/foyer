@@ -1,5 +1,5 @@
 # What does the Notebook show?
-Decided in #29 and #335
+Decided in #29, #335 and #362
 
 **Applies when:** building a space's or the Inbox's notebook, listing notes anywhere, or deciding where a new note goes and which page a notebook opens on.
 
@@ -9,6 +9,7 @@ Decided in #29 and #335
 - **Where it opens:** on the page anyone last changed today, by the device's own day, as Today uses the device's date: among the notebook's pages, the one whose `changed_at` is latest within that day (`what-is-a-page.md`). When nobody has changed one today, it opens on a fresh page at its end, headed with the space and today's date. A change by anyone counts.
 - **When that's worked out:** only when the notebook is opened. A notebook that's already open stays on its page, whatever anyone changes meanwhile (`when-does-what-people-see-change.md`).
 - **A fresh page** is a new note that isn't made until something is put on it: its `ItemCreate`, its first page's `PageCreate`, and the first stroke, text or sticker go in one action. Leaving it empty makes nothing. It's titled with the day, as any new note is (`what-is-an-item.md`). New note opens the same fresh page, at the notebook's end.
+- **Turning:** the pages turn one by one in that order, and after the last note's last page, a writable notebook always has its fresh page, counted among its pages, then its back cover. An archived space's notebook ends at its last page.
 - **Two people writing offline on the same day** make two notes, rather than one note with a page for each day.
 - **Filing a note** from the Inbox moves it to another space's notebook, as moving any item does.
 

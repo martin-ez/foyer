@@ -1,0 +1,120 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  addNotePage,
+  expectOnFreshPage,
+  freshPage,
+  newNote,
+  notePage,
+  openNotebookOf,
+  openSpaceOfItsOwnAsNotebookMember,
+} from "./notes";
+import { saveScreenshot } from "./screenshot";
+import { boxOf, bundleBuildTimeout } from "./tasks";
+
+test.beforeEach(() => {
+  test.setTimeout(bundleBuildTimeout + 90_000);
+});
+
+function arrow(page: Page, way: "Previous" | "Next"): Locator {
+  return page.getByRole("button", { name: `${way} page`, exact: true }).first();
+}
+
+function saysPage(page: Page, at: number, of: number): Locator {
+  return page.getByText(new RegExp(`^Page ${at} of ${of}( · swipe to turn)?$`));
+}
+
+async function swipe(
+  page: Page,
+  sheet: Locator,
+  shareOfWidth: number,
+  { flick = false, meanwhile }: { flick?: boolean; meanwhile?: () => Promise<void> } = {},
+) {
+  const box = await boxOf(sheet);
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const touch = await page.context().newCDPSession(page);
+  const start = Date.now();
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", x: number | null, afterMs: number) =>
+    touch.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: x === null ? [] : [{ x, y: from.y, id: 1 }],
+      timestamp: (start + afterMs) / 1000,
+    });
+  const steps = flick ? 3 : 12;
+  const stepMs = 16;
+  await send("touchStart", from.x, 0);
+  for (let step = 1; step <= steps; step++) {
+    await send("touchMove", from.x + (box.width * shareOfWidth * step) / steps, step * stepMs);
+  }
+  await meanwhile?.();
+  await send("touchEnd", null, steps * stepMs + (flick ? stepMs / 2 : 200));
+  await touch.detach();
+}
+
+test("turns a notebook's pages with its arrows, through each note's pages to a fresh page at the end, then the back cover", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  await openNotebookOf(page, space);
+  await expectOnFreshPage(page);
+  await expect(saysPage(page, 1, 1)).toBeVisible();
+  await expect(arrow(page, "Previous")).toBeDisabled();
+  await expect(arrow(page, "Next")).toBeDisabled();
+
+  const title = `Garden plans ${Date.now()}`;
+  await newNote(page, title, "East bed");
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+  await addNotePage(page);
+  await expect(notePage(page, title, 2)).toBeVisible();
+  await expect(saysPage(page, 2, 3)).toBeVisible();
+
+  await arrow(page, "Next").click();
+  await expectOnFreshPage(page);
+  await expect(saysPage(page, 3, 3)).toBeVisible();
+  await expect(arrow(page, "Next")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Turn to the next page" })).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "notebook-turning-end");
+
+  await arrow(page, "Previous").click();
+  await expect(notePage(page, title, 2)).toBeVisible();
+  await arrow(page, "Previous").click();
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(saysPage(page, 1, 3)).toBeVisible();
+  await expect(arrow(page, "Previous")).toBeDisabled();
+});
+
+test("on a phone, turns a notebook's page with a swipe that it follows, and lets it fall back when let go early", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only phones turn pages with a swipe.");
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  await openNotebookOf(page, space);
+  const title = `Seed swap ${Date.now()}`;
+  await newNote(page, title, "Saturday");
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+  await expect(page.getByText("Page 1 of 2 · swipe to turn", { exact: true })).toBeVisible();
+
+  await swipe(page, notePage(page, title, 1), -0.35, {
+    meanwhile: () => saveScreenshot(page, testInfo, "notebook-turning-swipe"),
+  });
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+
+  await swipe(page, notePage(page, title, 1), -0.7);
+  await expect(freshPage(page)).toBeVisible();
+  await expect(saysPage(page, 2, 2)).toBeVisible();
+
+  await swipe(page, freshPage(page), -0.7);
+  await expect(saysPage(page, 2, 2)).toBeVisible();
+
+  await swipe(page, freshPage(page), 0.4, {
+    meanwhile: () => saveScreenshot(page, testInfo, "notebook-turning-back"),
+  });
+  await expect(saysPage(page, 2, 2)).toBeVisible();
+
+  await swipe(page, freshPage(page), 0.2, { flick: true });
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+
+  await swipe(page, notePage(page, title, 1), -0.2, { flick: true });
+  await expectOnFreshPage(page);
+});

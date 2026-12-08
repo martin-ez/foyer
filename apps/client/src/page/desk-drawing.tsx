@@ -7,12 +7,14 @@ import type { Camera } from "./sheet-camera";
 
 /** The Skia elements of a page lying on the desk, where `camera` puts it, with its shadow, or its
  *  sheets' own, what's printed on it and `children`, Skia elements in its own points, all in one
- *  group, so everything on the page moves and zooms together. */
+ *  group, so everything on the page moves and zooms together. A `bare` desk is left undrawn, for
+ *  what lies under the page to show as it turns. */
 export function DeskDrawing({
   page,
   ruling,
   bound,
   camera,
+  bare = false,
   children,
 }: {
   page: PageSize;
@@ -20,6 +22,7 @@ export function DeskDrawing({
   /** How the page lies open in its notebook, with the edges of the pages turned before it. */
   bound?: Bound;
   camera: Camera;
+  bare?: boolean;
   children?: ReactNode;
 }) {
   const { x, y, scale } = camera;
@@ -27,7 +30,7 @@ export function DeskDrawing({
   const height = page.height * scale;
   return (
     <>
-      <Fill color={colours.surface} />
+      {bare ? null : <Fill color={colours.surface} />}
       {(ruling?.sheets ? [] : depth.page).map((shadow) => (
         <Rect
           key={`${shadow.x},${shadow.y},${shadow.blur}`}
