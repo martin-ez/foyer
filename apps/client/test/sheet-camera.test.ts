@@ -87,7 +87,7 @@ describe("opening a part of a page across the desk", () => {
     expect(camera).toEqual({ x: 64, y: deskMargin, scale: 2 });
   });
 
-  it("fits the part by the desk's width alone when the page fits by its height", () => {
+  it("leaves a page fitted by its height as it would be without it", () => {
     expect(openingScale(column, page, "height")).toBe(
       openingScale({ ...column, across: 0 }, page, "height"),
     );

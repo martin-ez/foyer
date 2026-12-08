@@ -3421,6 +3421,16 @@ describe("ink on pages", () => {
     expect(household().inkPulls().slice(3)).toEqual([{ pageId: day, cursor: 0 }]);
   });
 
+  it("doesn't pull a page shown beside another while it still follows it", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [], 3);
+
+    sync.showInk(day);
+
+    expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
+  });
+
   it("pulls the pages shown beside the one it follows again on connecting again, but not those no longer shown", () => {
     startUpToDate();
     sync.followInk(day);

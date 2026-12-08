@@ -15,7 +15,7 @@ import { describeMonthInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout } from "./tasks";
+import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn } from "./tasks";
 
 type Sent = () => DeviceMessage["message"][];
 
@@ -60,6 +60,33 @@ test("opens the day picked on a phone from its page under the month", async ({
 
   await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
   await expect(dayPage(page, tenth)).toBeVisible();
+});
+
+test("adds to the day beside the month on a desktop where it's tapped, and opens what's on it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "ipad", "Only a desktop shows the day beside the month.");
+  const space = await createSpaceOfItsOwn(page);
+  await showMonth(page, 2);
+  const tenth = await describeDayOfMonth(page, 2, 10);
+  await pickDayInMonth(page, tenth);
+  const day = await boxOf(dayPage(page, tenth));
+
+  await page.mouse.click(day.x + day.width / 2, day.y + day.height / 2);
+  await expect(page.getByText(new RegExp(`^Add to ${tenth} at `))).toBeVisible();
+  const title = `Water the plants ${Date.now()}`;
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("checkbox", { name: `In ${space}` }).click();
+  await page.getByRole("button", { name: "Add task" }).click();
+  const sticker = dayPage(page, tenth).getByRole("button", { name: `Task: ${title}` });
+  await expect(sticker).toBeVisible();
+  await expect(dayLabel(page, tenth)).toHaveAccessibleName(/, 1 task$/);
+  await saveScreenshot(page, testInfo, "month-day-added-to");
+
+  await sticker.click();
+  await page.getByRole("button", { name: "Delete task" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(sticker).toBeHidden();
 });
 
 test("shows the ink on the month and on the day picked, and follows the page last pointed at", async ({
