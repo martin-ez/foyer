@@ -445,6 +445,11 @@ export const depth = {
 /** How something lifted is held: raised, turned and a little larger. */
 export const liftedHold = { raise: 8, turn: -3, scale: 1.04 } as const;
 
+/** How a notebook's page turns: lifted around its bound edge, seen from `perspective` times its
+ *  width away, and shaded by up to `shade` of the fold's colour as it rises, and so is the page
+ *  under it. */
+export const pageTurn = { perspective: 4, shade: 0.6 } as const;
+
 /** How far a button sinks while it's pressed. */
 export const pressedSink = 1;
 

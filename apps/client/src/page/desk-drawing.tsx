@@ -13,6 +13,7 @@ export function DeskDrawing({
   ruling,
   bound,
   camera,
+  bare = false,
   children,
 }: {
   page: PageSize;
@@ -20,6 +21,8 @@ export function DeskDrawing({
   /** How the page lies open in its notebook, with the edges of the pages turned before it. */
   bound?: Bound;
   camera: Camera;
+  /** Leaves the desk undrawn, so what lies under the page shows as it turns. */
+  bare?: boolean;
   children?: ReactNode;
 }) {
   const { x, y, scale } = camera;
@@ -27,7 +30,7 @@ export function DeskDrawing({
   const height = page.height * scale;
   return (
     <>
-      <Fill color={colours.surface} />
+      {bare ? null : <Fill color={colours.surface} />}
       {(ruling?.sheets ? [] : depth.page).map((shadow) => (
         <Rect
           key={`${shadow.x},${shadow.y},${shadow.blur}`}

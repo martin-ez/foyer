@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
@@ -49,6 +49,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
   await expect(notePage(page, title, 1)).toBeVisible();
   await expect(rename).toBeHidden();
   await page.getByRole("button", { name: "Next page", exact: true }).click();
+  await expect(notePage(page, title, 2)).toBeVisible();
   await typeOn(page, notePage(page, title, 2), "Book for Alex");
   await saveScreenshot(page, testInfo, "notebook-note-page");
 
@@ -61,7 +62,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
   await chooseFromNoteMenu(page, "Delete this page");
   await page.getByRole("button", { name: "Delete it" }).click();
   await expect(notePage(page, title, 1)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next page", exact: true })).toBeDisabled();
+  await expect(page.getByText(/^Page 1 of 2( · swipe to turn)?$/)).toBeVisible();
   await addNotePage(page);
   await expect(notePage(page, title, 2)).toBeVisible();
   await saved(page);
@@ -239,6 +240,9 @@ test("opens a space's notebook on a fresh page, which makes nothing until someth
   await putNotebookBack(page);
   await openNotebookOf(page, space);
   await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(page.getByText(/^Page 1 of 2( · swipe to turn)?$/)).toBeVisible();
+  await page.getByRole("button", { name: "Next page", exact: true }).first().click();
+  await expectOnFreshPage(page);
   await expect(page.getByRole("button", { name: "Next page", exact: true }).first()).toBeDisabled();
 
   const other = await page.context().newPage();
@@ -279,27 +283,27 @@ test("opens a space's notebook on the page changed today, and New note on a fres
   await expectOnAnotherDevice(notePage(other, title, 1)).toBeVisible();
 });
 
-test("prints a note's head on its first page and a fresh page's, and beside the page, the next page's edge, or the back cover after the last page", async ({
+test("prints a note's head on its first page and a fresh page's, and beside the page, the next page's edge, or the back cover after the fresh page at the end", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
   await openNotebookOf(page, space);
-  const headLine = page.getByText(new RegExp(`^${space} · `));
+  const headOn = (sheet: Locator) => sheet.getByText(new RegExp(`^${space} · `));
   await expectOnFreshPage(page);
-  await expect(headLine).toBeVisible();
+  await expect(headOn(freshPage(page))).toBeVisible();
   await saveScreenshot(page, testInfo, "notebook-head-fresh-page");
 
   const first = `Garden plans ${Date.now()}`;
   await newNote(page, first, "East bed");
   await expect(page.getByText(first, { exact: true })).toBeVisible();
-  await expect(headLine).toBeVisible();
+  await expect(headOn(notePage(page, first, 1))).toBeVisible();
   await page
     .getByRole("radiogroup", { name: "Guides" })
     .getByRole("radio", { name: "Dotted", exact: true })
     .click();
   await addNotePage(page);
   await expect(notePage(page, first, 2)).toBeVisible();
-  await expect(headLine).toBeHidden();
+  await expect(headOn(notePage(page, first, 2))).toBeHidden();
   const second = `Seed swap ${Date.now()}`;
   await newNote(page, second, "Saturday");
   await expect(page.getByText(second, { exact: true })).toBeVisible();
@@ -324,6 +328,8 @@ test("prints a note's head on its first page and a fresh page's, and beside the 
 
   await turn.click();
   await expect(notePage(page, second, 1)).toBeVisible();
+  await turn.click();
+  await expectOnFreshPage(page);
   await expect(turn).toHaveCount(0);
   await saveScreenshot(page, testInfo, "notebook-back-cover");
 });

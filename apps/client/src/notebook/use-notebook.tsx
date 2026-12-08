@@ -1,15 +1,17 @@
-import { itemPageId, newId, type PageSize } from "@foyer/shared";
+import { itemPageId, newId, type PageGuides, type PageSize } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
-import { text } from "../design/styles";
+import { text, useLayout } from "../design/styles";
 import { localToday } from "../page/calendar-date";
 import { NotebookHead } from "../page/notebook-head";
 import { notebookRuling } from "../page/notebook-ruling";
 import { type OpenPage, sizeOf } from "../page/open-page";
 import type { NextPage, Turning } from "../page/page-bar";
+import type { Ruling } from "../page/page-drawing";
+import { PageTurningContext } from "../page/page-turning";
 import { PageView } from "../page/page-view";
 import { useHousehold } from "../shell/household";
 import { spaceCoverColour } from "../spaces/space-colours";
@@ -25,6 +27,7 @@ import {
   pageChangedToday,
 } from "./notes";
 import { openNote } from "./open-note";
+import { usePageTurn } from "./use-page-turn";
 
 /** A space's notebook, open on one of its pages, as a view shows it. */
 export type Notebook = {
@@ -86,31 +89,34 @@ export function useNotebook(
   } = {},
 ): Notebook {
   const { state, sync } = useHousehold();
+  const layout = useLayout();
   const [shownPageId, setShownPageId] = useState<string | null>(null);
   const [fresh, setFresh] = useState<FreshNote | null>(null);
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const space = [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === spaceId);
   const writable = space !== undefined && archivedSpaceOf(state, { spaceId }) === undefined;
   const notePages = notebookPages(state, spaceId);
-  if (fresh !== null && state.items.has(fresh.noteId)) setFresh(null);
-  const freshShown = fresh !== null && !state.items.has(fresh.noteId);
-  const pages = freshShown ? [...notePages, freshPageOf(fresh)] : notePages;
   const today = localToday();
-
-  const startFresh = () => {
-    const started = fresh ?? { noteId: newId(), title: newNoteTitle(today) };
-    setFresh(started);
-    setShownPageId(itemPageId(started.noteId));
-  };
   const settled = state.status !== "connecting" && state.status !== "catching-up";
+
+  const startFresh = (): FreshNote => {
+    const started = { noteId: newId(), title: newNoteTitle(today) };
+    sync.startFreshNote({ ...started, spaceId });
+    setFresh(started);
+    return started;
+  };
+  let freshNote = fresh !== null && !state.items.has(fresh.noteId) ? fresh : null;
+  if (freshNote === null && writable && settled) freshNote = startFresh();
+  else if (freshNote === null && fresh !== null) setFresh(null);
+  const freshAtEnd = writable ? freshNote : null;
+  const pages = freshAtEnd ? [...notePages, freshPageOf(freshAtEnd)] : notePages;
+  const isFresh = (page: NotePage) => page.noteId === freshAtEnd?.noteId;
+
   if (shownPageId === null && settled && openNoteId === undefined) {
     const changed = pageChangedToday(notePages, state.pages, today);
     if (changed) setShownPageId(changed.pageId);
-    else if (writable) startFresh();
+    else if (freshAtEnd) setShownPageId(itemPageId(freshAtEnd.noteId));
   }
-  useEffect(() => {
-    if (fresh) sync.startFreshNote({ noteId: fresh.noteId, spaceId, title: fresh.title });
-  }, [fresh, spaceId, sync]);
 
   const changedToday = pageChangedToday(notePages, state.pages, today);
   const shown =
@@ -118,7 +124,7 @@ export function useNotebook(
     (shownPageId === null ? changedToday : null) ??
     pages.at(-1);
   const note = shown && state.items.get(shown.noteId);
-  const isFresh = shown !== undefined && freshShown && shown.noteId === fresh.noteId;
+  const shownFresh = shown !== undefined && isFresh(shown);
   const at = shown ? pages.indexOf(shown) : -1;
   const openItem = openItemId === null ? undefined : state.items.get(openItemId);
 
@@ -146,27 +152,31 @@ export function useNotebook(
     const to = pages[at + steps];
     if (to) setShownPageId(to.pageId);
   };
-  const turning = { canGoBack: at > 0, canGoOn: at >= 0 && at < pages.length - 1, onStep: step };
+  const canGoBack = at > 0;
+  const canGoOn = at >= 0 && at < pages.length - 1;
+  const turn = usePageTurn({ canGoBack, canGoOn, shown: shown?.pageId, onTurned: step });
+  const turning = { canGoBack, canGoOn, onStep: turn.step };
   const name = space ? nameOf(space) : "This space";
   const headOn = (page: NotePage): ReactNode => {
-    const head =
-      space &&
-      headOf(page, state.items.get(page.noteId), freshShown && page.noteId === fresh.noteId);
+    const head = space && headOf(page, state.items.get(page.noteId), isFresh(page));
     if (!head) return null;
-    const size = sizeOf(openPageOf(page, fresh), state.pages);
+    const size = sizeOf(openPageOf(page, freshAtEnd), state.pages);
     return <NotebookHead page={size} space={space} {...head} />;
   };
+  const before = at > 0 ? pages[at - 1] : undefined;
   const after = at >= 0 ? pages[at + 1] : undefined;
-  const nextGuides = after ? sync.guidesOf(after.pageId) : null;
-  const nextSize = after ? sizeOf(openPageOf(after, fresh), state.pages) : null;
-  const nextWidth = nextSize?.width ?? 0;
-  const nextHeight = nextSize?.height ?? 0;
-  const nextRuling = useMemo(
-    () =>
-      nextGuides ? notebookRuling(nextGuides, { width: nextWidth, height: nextHeight }) : undefined,
-    [nextGuides, nextWidth, nextHeight],
-  );
-  const onPage = shown !== undefined && (note !== undefined || isFresh);
+  const sizeOn = (page: NotePage | undefined) =>
+    page ? sizeOf(openPageOf(page, freshAtEnd), state.pages) : null;
+  const guidesOn = (page: NotePage | undefined) => (page ? sync.guidesOf(page.pageId) : null);
+  const previousSize = sizeOn(before);
+  const nextSize = sizeOn(after);
+  const previousRuling = useRulingOf(guidesOn(before), previousSize);
+  const nextRuling = useRulingOf(guidesOn(after), nextSize);
+  const printOf = (page: NotePage | undefined, size: PageSize | null, ruling?: Ruling) =>
+    page && size ? { size, ruling, printed: headOn(page) } : undefined;
+  const previous = printOf(before, previousSize, previousRuling);
+  const next = printOf(after, nextSize, nextRuling);
+  const onPage = shown !== undefined && (note !== undefined || shownFresh);
   const leaveNote = () => {
     if (!shown) return;
     const first = pages.findIndex(({ noteId }) => noteId === shown.noteId);
@@ -176,31 +186,45 @@ export function useNotebook(
 
   return {
     name,
-    size: shown ? sizeOf(openPageOf(shown, fresh), state.pages) : undefined,
+    size: shown ? sizeOf(openPageOf(shown, freshAtEnd), state.pages) : undefined,
     where: shown ? `Page ${at + 1} of ${pages.length}` : undefined,
     turning,
-    onTurn: turning.canGoOn ? () => step(1) : undefined,
-    next:
-      after && nextSize
-        ? { size: nextSize, ruling: nextRuling, printed: headOn(after) }
-        : undefined,
+    onTurn: canGoOn ? () => turn.step(1) : undefined,
+    next,
     cover: space && shown && !after ? spaceCoverColour(space.colour) : undefined,
     onPage,
     page:
       shown && onPage ? (
-        <PageView page={openPageOf(shown, fresh)} bound={{ turned: at }} onOpenItem={open}>
-          {headOn(shown)}
-        </PageView>
+        <PageTurningContext
+          value={{
+            turn: turn.turn,
+            moving: turn.moving,
+            previous,
+            next,
+            canGoBack,
+            canGoOn,
+            swipes: !layout.wide,
+            drag: turn.drag,
+            letGo: turn.letGo,
+          }}
+        >
+          <PageView page={openPageOf(shown, freshAtEnd)} bound={{ turned: at }} onOpenItem={open}>
+            {headOn(shown)}
+          </PageView>
+        </PageTurningContext>
       ) : (
         <View style={styles.empty}>
           <Text style={styles.line}>No notes in {name} yet.</Text>
         </View>
       ),
     writable,
-    shown: shown && note && !isFresh ? { note, page: shown } : undefined,
-    newNote: startFresh,
+    shown: shown && note && !shownFresh ? { note, page: shown } : undefined,
+    newNote: () => {
+      const page = freshAtEnd ?? (writable ? startFresh() : null);
+      if (page) showNote(page.noteId);
+    },
     addPage: () => {
-      if (note && !isFresh) setShownPageId(sync.addNotePage(note.id));
+      if (note && !shownFresh) setShownPageId(sync.addNotePage(note.id));
     },
     deletePage: () => {
       if (!shown || shown.number === 1) return;
@@ -238,6 +262,15 @@ export function useNotebook(
       setOpenItemId(null);
     },
   };
+}
+
+function useRulingOf(guides: PageGuides | null, size: PageSize | null): Ruling | undefined {
+  const width = size?.width ?? 0;
+  const height = size?.height ?? 0;
+  return useMemo(
+    () => (guides ? notebookRuling(guides, { width, height }) : undefined),
+    [guides, width, height],
+  );
 }
 
 type FreshNote = { noteId: string; title: string };
