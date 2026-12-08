@@ -37,7 +37,7 @@ export function NotebookLine({
       onPress={onOpen}
       style={({ pressed }) => [styles.line, pressed ? styles.pressed : null]}
     >
-      {cover === null ? <Pad /> : <View style={[styles.cover, { backgroundColor: cover }]} />}
+      {cover === null ? <InboxPad /> : <View style={[styles.cover, { backgroundColor: cover }]} />}
       <View style={styles.words}>
         <Text style={[text.entry, textState.chosen]}>Notebook</Text>
         <Text style={text.detail}>{describeNotebook(summary)}</Text>
@@ -51,8 +51,7 @@ const padLines = Math.floor(
   (sizes.notebookCover.height - sizes.notebookPad.binding) / sizes.notebookPad.line,
 );
 
-/** The Inbox's pad, as the Inbox's card draws it: its binding across its top, over ruled lines. */
-function Pad() {
+function InboxPad() {
   return (
     <View style={styles.pad}>
       <View style={styles.binding} />
