@@ -654,16 +654,17 @@ export const pile = {
   /** A card's width in the pile, and its height, most of which lies below the view's foot. */
   card: { width: 112, height: 220 },
   /** A space's notebook, or the Inbox's, waiting in the corner of its view on a phone as the
-   *  pile's one card, `width` wide, with the edges of `sheets` pages under it. A space's is its
-   *  cover, the shade of its spine `spine` wide, the band that keeps it shut `band.right` in from
-   *  its edge, and a label stuck on it with its name and line; the Inbox's is a pad, its binding
-   *  over lines ruled `line` apart, with its name and line `words` in. */
+   *  pile's one card, `width` wide, with the edges of `sheets` pages under it. */
   notebook: {
     width: 124,
     sheets: 3,
+    /** How wide the shade of a space's cover's spine is. */
     spine: 7,
+    /** The band that keeps a space's cover shut, `right` in from its edge. */
     band: { right: 16, width: 5, opacity: 0.82 },
+    /** The label stuck on a space's cover, with the notebook's name and line on it. */
     label: { left: 16, top: 14, width: 78, across: 8, down: 6, gap: 1 },
+    /** The Inbox's pad: its binding, lines ruled `line` apart, and where its `words` lie. */
     pad: { binding: 14, line: 14, words: { left: 10, top: 24, right: 8 } },
   },
   /** Where the cards lie in the pile, front first. */

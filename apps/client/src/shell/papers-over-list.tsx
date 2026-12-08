@@ -50,10 +50,9 @@ type Fan<Paper> =
 /** What a paper's card in the pile says: its name, and the line under it. */
 export type CardWords = { name: string; line: string };
 
-/** A phone's `list` with the paper `onDesk` over it and the other `papers` in a pile in the corner,
- *  each drawn by `card`, `cardWidth` wide. A tap fans the pile out to lay one, or a hold to swipe
- *  one up; a pile of one is laid by a tap, or lifted by a hold and swiped up. Panning a paper down
- *  from its top puts it back. Every move is animated, and follows the finger while one moves it. */
+/** A phone's `list` with the paper `onDesk` over it and the other `papers` piled in the corner as
+ *  `card`s, `cardWidth` wide. A tap lays a lone card, or fans a pile to lay one; a hold lifts one
+ *  to swipe up. Panning a paper down from its top puts it back. Every move is animated. */
 export function PapersOverList<Paper extends string>({
   papers,
   onDesk,

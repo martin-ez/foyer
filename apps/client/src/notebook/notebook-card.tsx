@@ -13,10 +13,9 @@ import {
 
 const { notebook } = pile;
 
-/** A notebook as it waits in the corner of its view on a phone, `width` wide: its cover in the
- *  space's `cover` colour, held shut by its band, with a label stuck on it, or for the Inbox, whose
- *  `cover` is null, a pad; either says Notebook over `line`. Screen readers skip it, so what holds
- *  it names it. */
+/** A notebook waiting in the corner of its view on a phone, `width` wide: a space's cover in its
+ *  `cover` colour, held shut by its band and labelled, or the Inbox's pad when `cover` is null,
+ *  saying Notebook over `line`. Screen readers skip it: what holds it names it. */
 export function NotebookCard({
   cover,
   line,

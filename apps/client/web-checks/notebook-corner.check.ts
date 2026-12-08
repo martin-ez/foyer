@@ -11,8 +11,7 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 30_000);
 });
 
-/** Holds the notebook in the corner until it lifts, then moves the finger `up` points up. */
-async function holdAndLift(page: Page, up: number) {
+async function holdNotebookAndMoveUp(page: Page, up: number) {
   const corner = await boxOf(notebookInCorner(page));
   const from = { x: corner.x + corner.width / 2, y: corner.y + corner.height - 20 };
   await page.mouse.move(from.x, from.y);
@@ -24,7 +23,7 @@ async function holdAndLift(page: Page, up: number) {
 test("lays a space's notebook over its list by holding it and swiping it up", async ({ page }) => {
   const space = await openSpaceOfItsOwn(page);
   const { height = 0 } = page.viewportSize() ?? {};
-  await holdAndLift(page, height * 0.6);
+  await holdNotebookAndMoveUp(page, height * 0.6);
   await page.mouse.up();
 
   await expect(notebookOnItsOwn(page)).toBeVisible();
@@ -36,7 +35,7 @@ test("puts the held notebook back in the corner when let go before it's swiped u
   page,
 }) => {
   const space = await openSpaceOfItsOwn(page);
-  await holdAndLift(page, 10);
+  await holdNotebookAndMoveUp(page, 10);
   await page.mouse.up();
 
   await expect(notebookInCorner(page)).toBeVisible();
