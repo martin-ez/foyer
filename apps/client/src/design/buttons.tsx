@@ -67,7 +67,7 @@ export function Button({
       {picture ? <Picture picture={picture} size={pictureSize} colour={ink} /> : null}
       <Text
         style={[
-          text.message,
+          small ? text.smallButton : text.button,
           look === "pencil" ? null : textState.reversed,
           look === "reversed" ? textState.chosen : null,
           disabled ? textState.off : null,
@@ -154,7 +154,7 @@ export function Tab({
       onPress={onPress}
       style={({ pressed }) => [styles.words, styles.small, ...looksFor(look, pressed, false)]}
     >
-      <Text style={[text.message, selected ? textState.reversed : null]}>{title}</Text>
+      <Text style={[text.smallButton, selected ? textState.reversed : null]}>{title}</Text>
     </Pressable>
   );
 }

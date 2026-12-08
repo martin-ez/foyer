@@ -62,8 +62,8 @@ const under = [...sheetEdges(notebook.sheets, { x: 1, y: 1 }), ...pile.shadow];
 const styles = StyleSheet.create({
   cover: {
     height: pile.card.height,
-    borderTopLeftRadius: radii.page,
-    borderBottomLeftRadius: radii.page,
+    borderTopLeftRadius: radii.paper,
+    borderBottomLeftRadius: radii.paper,
     borderTopRightRadius: radii.cover,
     borderBottomRightRadius: radii.cover,
     boxShadow: boxShadow([
@@ -94,15 +94,15 @@ const styles = StyleSheet.create({
   },
   pad: {
     height: pile.card.height,
-    borderRadius: radii.page,
+    borderRadius: radii.paper,
     backgroundColor: colours.sticker,
     boxShadow: boxShadow(under),
   },
   binding: {
     height: notebook.pad.binding,
     backgroundColor: colours.binding,
-    borderTopLeftRadius: radii.page,
-    borderTopRightRadius: radii.page,
+    borderTopLeftRadius: radii.paper,
+    borderTopRightRadius: radii.paper,
   },
   ruled: {
     height: notebook.pad.line,

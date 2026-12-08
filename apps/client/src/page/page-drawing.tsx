@@ -70,6 +70,7 @@ export function Printed({ ruling }: { ruling: Ruling }) {
         />
       ) : null}
       {ruled(ruling.guides, colours.guide)}
+      {ruled(ruling.notebookGuides ?? [], colours.notebookGuide)}
       {ruled(ruling.lines, colours.rule)}
       {ruled(ruling.margins, colours.margin)}
     </>
