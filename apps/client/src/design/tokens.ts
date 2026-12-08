@@ -177,12 +177,6 @@ export const sizes = {
   /** Where the capture button sits in the corner of a view, in from its right edge and up from its
    *  foot, on a phone and on a wide screen. */
   captureCorner: { phone: { right: 20, bottom: 46 }, wide: { right: 24, bottom: 24 } },
-  /** A notebook's cover on the line that opens it from its space on a phone: its size, its spine,
-   *  and how many sheets' edges show under it. */
-  notebookCover: { width: 40, height: 52, spine: 3, sheets: 3 },
-  /** The Inbox's pad on that line, in place of a cover and as large: how tall its binding is, and
-   *  how far apart the lines ruled under it are. */
-  notebookPad: { binding: 10, line: 9 },
   /** How long the strokes of a button's picture are, on a round button and the capture button,
    *  and the boxes other pictures are drawn in: before a button's words, small beside a view's
    *  title and in the Calendar's switch, large on arrows and menus. */
@@ -659,6 +653,20 @@ export type PileSlot = { left: number; shows: number; turn: number };
 export const pile = {
   /** A card's width in the pile, and its height, most of which lies below the view's foot. */
   card: { width: 112, height: 220 },
+  /** A space's notebook, or the Inbox's, waiting in the corner of its view on a phone as the
+   *  pile's one card, `width` wide, with the edges of `sheets` pages under it. */
+  notebook: {
+    width: 124,
+    sheets: 3,
+    /** How wide the shade of a space's cover's spine is. */
+    spine: 7,
+    /** The band that keeps a space's cover shut, `right` in from its edge. */
+    band: { right: 16, width: 5, opacity: 0.82 },
+    /** The label stuck on a space's cover, with the notebook's name and line on it. */
+    label: { left: 16, top: 14, width: 78, across: 8, down: 6, gap: 1 },
+    /** The Inbox's pad: its binding, lines ruled `line` apart, and where its `words` lie. */
+    pad: { binding: 14, line: 14, words: { left: 10, top: 24, right: 8 } },
+  },
   /** Where the cards lie in the pile, front first. */
   slots: [
     { left: 22, shows: 98, turn: -4 },

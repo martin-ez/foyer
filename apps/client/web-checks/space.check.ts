@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import {
   freshPage,
   newNote,
+  notebookInCorner,
+  notebookOnItsOwn,
   openSpaceOfItsOwnAsNotebookMember,
   putNotebookBack,
   typeOn,
@@ -13,7 +15,7 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-test("shows a space's name with whoever sees it, its list and its notebook beside it, and captures from the list, or on a phone opens the notebook from a line above the list that says what's in it", async ({
+test("shows a space's name with whoever sees it, its list and its notebook beside it, and captures from the list, or on a phone lays the notebook over the list from the corner, where its card says what's in it, and pulls it back off", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
@@ -27,19 +29,19 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
     await expect(page.getByText("Personal", { exact: true }).filter({ visible: true })).toHaveCount(
       1,
     );
-    const line = page.getByRole("button", { name: `Open the ${space} notebook`, exact: true });
-    await expect(line).toContainText("No notes yet");
+    const corner = notebookInCorner(page);
+    await expect(corner).toHaveAccessibleName("Notebook, No notes yet");
     await expect(capture).toBeVisible();
     await saveScreenshot(page, testInfo, "space");
 
-    await line.click();
-    const back = page.getByRole("button", { name: `Back to ${space}`, exact: true });
-    await expect(back).toBeVisible();
+    await corner.click();
+    await expect(notebookOnItsOwn(page)).toBeVisible();
     await expect(viewTitle(page)).toHaveText(space);
     await expect(page.getByText("Notebook", { exact: true }).filter({ visible: true })).toHaveCount(
       1,
     );
-    await expect(line).toBeHidden();
+    await expect(page.getByRole("button", { name: `Back to ${space}` })).toHaveCount(0);
+    await expect(corner).toHaveCount(0);
     await expect(capture).toBeHidden();
     await expect(
       page.getByText("Page 1 of 1", { exact: true }).filter({ visible: true }),
@@ -48,13 +50,12 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
     await saveScreenshot(page, testInfo, "space-notebook-phone");
     const title = `Spring planting ${Date.now()}`;
     await newNote(page, title, "Tulips by the gate");
-    await back.click();
-    await expect(back).toBeHidden();
+    await putNotebookBack(page);
     await expect(capture).toBeVisible();
     await expect(viewTitle(page)).toHaveText(space);
-    await expect(line).toContainText(`1 note · changed today: ${title}`);
+    await expect(corner).toHaveAccessibleName(`Notebook, 1 note · ${title}`);
     await expect(taskRow(page, task)).toBeVisible();
-    await saveScreenshot(page, testInfo, "space-notebook-line");
+    await saveScreenshot(page, testInfo, "space-notebook-corner");
     return;
   }
 

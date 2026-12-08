@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { allCardsHeading, card, openCard, showAllCards } from "./moving";
+import { allCardsHeading, card, onPhone, openCard, pullPaperOff, showAllCards } from "./moving";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 
@@ -35,13 +35,18 @@ export async function createSpaceOfItsOwn(page: Page): Promise<string> {
 }
 
 /** Opens the space `name`'s view, on its list, bringing the list back if its notebook was left
- *  on its own. */
+ *  on its own: beside it on a wide screen, and on a phone, where the notebook lay over the list
+ *  with its arrows in the title row, by pulling the notebook off. */
 export async function openSpace(page: Page, name: string) {
   await openCard(page, name);
-  const back = page.getByRole("button", { name: "Bring the list back beside the notebook" });
-  const down = page.getByRole("button", { name: `Back to ${name}`, exact: true });
-  if (await back.isVisible()) await back.click();
-  else if (await down.isVisible()) await down.click();
+  const back = onPhone(page)
+    ? page.getByRole("button", { name: "Previous page" })
+    : page.getByRole("button", { name: "Bring the list back beside the notebook" });
+  if (await back.isVisible()) {
+    if (onPhone(page)) await pullPaperOff(page);
+    else await back.click();
+  }
+  await expect(back).toBeHidden();
   await expect(viewTitle(page)).toHaveText(name);
 }
 

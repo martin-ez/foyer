@@ -2,9 +2,10 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useLayout } from "../design/styles";
-import { pile, sizes, spacing } from "../design/tokens";
+import { sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
+import { clearOfPile } from "../shell/pile-places";
 import { currentOccurrence } from "../tasks/repeats";
 import { dayList, tickedSinceShown, whoTicked } from "../tasks/task-lists";
 import { TaskList } from "../tasks/tasks-panel";
@@ -101,12 +102,6 @@ export function listedItems(state: {
   const listed = new Set(state.spaces.map(({ id }) => id));
   return [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId));
 }
-
-const clearOfPile =
-  Math.max(
-    sizes.captureCorner.phone.bottom + sizes.capture.phone,
-    ...pile.slots.map(({ shows }) => shows),
-  ) + spacing.medium;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

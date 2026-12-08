@@ -176,7 +176,7 @@ test("keeps each view as it was left while another is in front", async ({ page }
   await openCard(page, "Calendar");
   await openCard(page, first);
   await expect(viewTitle(page)).toHaveText(first);
-  await expect(notebookOnItsOwn(page, first)).toBeVisible();
+  await expect(notebookOnItsOwn(page)).toBeVisible();
 });
 
 test("swipes along the cards on a phone, and jumps to one by its name", async ({

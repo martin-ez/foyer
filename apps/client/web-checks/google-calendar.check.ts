@@ -10,7 +10,6 @@ import {
   hourOnTimeline,
   isInColumn,
   layPaper,
-  onPhone,
   openDayInWeek,
   openWeek,
   show,
@@ -20,7 +19,7 @@ import {
   toHour,
 } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
-import { allCardsHeading, closeAllCards, openCard, showAllCards } from "./moving";
+import { allCardsHeading, closeAllCards, onPhone, openCard, showAllCards } from "./moving";
 import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { googleCalendarMembers, signIn } from "./sign-in";

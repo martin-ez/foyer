@@ -1,11 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { openCard } from "./moving";
+import { onPhone, openCard, pullPaperOff } from "./moving";
 import { boxOf } from "./tasks";
-
-/** Whether the page lays the Calendar out for a phone, as the app does below 700 points wide. */
-export function onPhone(page: Page): boolean {
-  return (page.viewportSize()?.width ?? 0) < 700;
-}
 
 /** Shows the Calendar's day, week or month, through its switch on a wide screen. On a phone, the
  *  week or the month is laid over the day's list from the pile, and Day puts it back. */
@@ -37,18 +32,13 @@ export async function layPaper(page: Page, paper: "Day page" | "Week" | "Month")
   await expect(paperPile(page)).not.toHaveAttribute("aria-label", new RegExp(paper, "i"));
 }
 
-/** Puts the paper lying over the Calendar's list on a phone back in the pile, by panning its page
- *  down from its top near the right edge, below a week's days' numbers and clear of the stickers,
+/** Puts the paper lying over the Calendar's list on a phone back in the pile, by pulling it off,
  *  unless the list lies alone. */
 export async function putPaperBack(page: Page) {
   const pile = paperPile(page);
   await expect(pile).toBeVisible();
   if ((await pile.getAttribute("aria-label")) === allPapers) return;
-  const { width = 0, height = 0 } = page.viewportSize() ?? {};
-  await page.mouse.move(width * 0.85, height * 0.68);
-  await page.mouse.down();
-  await page.mouse.move(width * 0.85, height * 0.99, { steps: 12 });
-  await page.mouse.up();
+  await pullPaperOff(page);
   await expect(pile).toHaveAttribute("aria-label", allPapers);
 }
 

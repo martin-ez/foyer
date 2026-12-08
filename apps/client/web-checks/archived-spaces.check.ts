@@ -6,14 +6,13 @@ import {
   describeWeekday,
   isInColumn,
   layPaper,
-  onPhone,
   openWeek,
   show,
   showUpcomingEvents,
   tapInDay,
 } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
-import { card, closeAllCards, openCard, showArchivedSpaces } from "./moving";
+import { card, closeAllCards, onPhone, openCard, showArchivedSpaces } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { archivedEventMembers, housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";

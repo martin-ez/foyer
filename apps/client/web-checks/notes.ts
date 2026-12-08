@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { memberOfItsOwn } from "./google-calendar";
-import { openCard } from "./moving";
+import { onPhone, openCard, pullPaperOff } from "./moving";
 import { notebookMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import { boxOf, createSpaceOfItsOwn, openSpace, viewTitle } from "./tasks";
@@ -19,34 +19,41 @@ export async function openSpaceOfItsOwnAsNotebookMember(
 }
 
 /** Opens the notebook of the space `space` on its own, unless its view was left on it: on a wide
- *  screen by giving it the whole width, and on a phone from the line above the list, over which it
- *  rises. */
+ *  screen by giving it the whole width, and on a phone by tapping it in the corner, which lays it
+ *  over the list. */
 export async function openNotebookOf(page: Page, space: string) {
   await openCard(page, space);
   const wholeWidth = page.getByRole("button", { name: "Give the notebook the whole width" });
-  const line = page.getByRole("button", { name: `Open the ${space} notebook`, exact: true });
-  const onItsOwn = notebookOnItsOwn(page, space);
-  await expect(wholeWidth.or(line).or(onItsOwn).first()).toBeVisible();
+  const corner = notebookInCorner(page);
+  const onItsOwn = notebookOnItsOwn(page);
+  await expect(wholeWidth.or(corner).or(onItsOwn).first()).toBeVisible();
   if (await wholeWidth.isVisible()) await wholeWidth.click();
-  else if (await line.isVisible()) await line.click();
+  else if (await corner.isVisible()) await corner.click();
   await expect(onItsOwn).toBeVisible();
   await expect(viewTitle(page)).toHaveText(space);
 }
 
-/** What puts the notebook of the space `space` back while it's open on its own: the button that
- *  brings the list back on a wide screen, and the way back to the space on a phone. */
-export function notebookOnItsOwn(page: Page, space: string): Locator {
-  return page
-    .getByRole("button", { name: "Bring the list back beside the notebook" })
-    .or(page.getByRole("button", { name: `Back to ${space}`, exact: true }));
+/** The notebook waiting in the corner of a space's view, or the Inbox's, on a phone, named by what
+ *  its card says, such as "Notebook, 1 note". */
+export function notebookInCorner(page: Page): Locator {
+  return page.getByRole("button", { name: /^Notebook, / });
+}
+
+/** What shows only while a space's notebook is open on its own: the button that brings the list
+ *  back on a wide screen, and on a phone, where the notebook lies over the list, the arrows that
+ *  turn its pages in its title row. */
+export function notebookOnItsOwn(page: Page): Locator {
+  return onPhone(page)
+    ? page.getByRole("button", { name: "Previous page" })
+    : page.getByRole("button", { name: "Bring the list back beside the notebook" });
 }
 
 /** Puts the notebook opened on its own back: beside its space's list on a wide screen, and on a
- *  phone, back down off the list. */
+ *  phone, pulled off the list into the corner. */
 export async function putNotebookBack(page: Page) {
-  const back = page.getByRole("button", { name: "Bring the list back beside the notebook" });
-  if (await back.isVisible()) await back.click();
-  else await page.getByRole("button", { name: /^Back to / }).click();
+  if (onPhone(page)) await pullPaperOff(page);
+  else await page.getByRole("button", { name: "Bring the list back beside the notebook" }).click();
+  await expect(notebookOnItsOwn(page)).toBeHidden();
 }
 
 /** The notebook of the space `space` opened in front of the view, at a note opened from a

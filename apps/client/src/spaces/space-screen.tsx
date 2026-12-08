@@ -1,20 +1,22 @@
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { router } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
-import { sizes, spacing } from "../design/tokens";
-import { NotebookLine } from "../notebook/notebook-line";
+import { pile, sizes, spacing } from "../design/tokens";
+import { NotebookCard } from "../notebook/notebook-card";
 import { NewNote, NotebookOnPhone, SpreadNotebookTitle } from "../notebook/notebook-screen";
+import { describeNotebook } from "../notebook/notes";
 import { useNotebook } from "../notebook/use-notebook";
 import { PageBesideList } from "../page/page-beside-list";
 import { CaptureAtFoot } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { KeptWhileHidden } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
+import { PapersOverList } from "../shell/papers-over-list";
+import { clearOfPile } from "../shell/pile-places";
 import { placeHref, placeOfSpace } from "../shell/places";
-import { RisingLayer } from "../shell/rising-layer";
 import { TitleRow } from "../shell/title-row";
 import { SpacesPanel } from "../sync/spaces-panel";
 import { spaceTree, whoTicked } from "../tasks/task-lists";
@@ -65,8 +67,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const [holding, setHolding] = useState(false);
   const [spread, setSpread] = useState(false);
   const [notebookShown, setNotebookShown] = useState(false);
-  const [notebookOpened, setNotebookOpened] = useState(notebookShown);
-  if (notebookShown && !notebookOpened) setNotebookOpened(true);
   const tick = useTick();
   const open = useOpenItem();
   const notebook = useNotebook(spaceId, { onOpenItem: open });
@@ -96,10 +96,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
     : saysWhoSees
       ? describeWhoSees(shownSpace)
       : undefined;
-  const showNotebook = () => {
-    notebook.reopen();
-    setNotebookShown(true);
-  };
 
   const title = (
     <TitleRow
@@ -114,17 +110,16 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
       )}
     </TitleRow>
   );
-  const list = (above?: ReactNode) => (
+  const list = (
     <View style={styles.fill}>
       <ScrollView
         contentContainerStyle={[
           styles.list,
           { paddingHorizontal: margin },
-          wide ? { paddingBottom: margin * 2 + sizes.capture.wide } : null,
+          { paddingBottom: wide ? margin * 2 + sizes.capture.wide : clearOfPile },
         ]}
         scrollEnabled={!holding}
       >
-        {above}
         <TaskList
           heading={name}
           headingShown={false}
@@ -178,7 +173,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
           list={
             <>
               {listTools}
-              {list()}
+              {list}
               {spreadNow ? null : <CaptureAtFoot inset={margin} />}
             </>
           }
@@ -198,34 +193,30 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
     );
   }
 
+  const cover = shownSpace.kind === SpaceKind.INBOX ? null : spaceCoverColour(shownSpace.colour);
+  const line = describeNotebook(notebook.summary);
   return (
-    <RisingLayer
-      open={notebookShown}
-      under={
+    <PapersOverList
+      papers={notebookPaper}
+      onDesk={notebookShown ? "notebook" : null}
+      words={{ notebook: { name: "Notebook", line } }}
+      card={(_, width) => <NotebookCard cover={cover} line={line} width={width} />}
+      cardWidth={pile.notebook.width}
+      list={
         <>
           {title}
           {listTools}
-          {list(
-            <View style={styles.above}>
-              <NotebookLine
-                name={name}
-                cover={
-                  shownSpace.kind === SpaceKind.INBOX ? null : spaceCoverColour(shownSpace.colour)
-                }
-                summary={notebook.summary}
-                onOpen={showNotebook}
-              />
-            </View>,
-          )}
+          {list}
         </>
       }
-    >
-      {notebookOpened ? (
-        <NotebookOnPhone notebook={notebook} onBack={() => setNotebookShown(false)} />
-      ) : null}
-    </RisingLayer>
+      paperView={() => <NotebookOnPhone notebook={notebook} />}
+      onTake={notebook.reopen}
+      onLay={(paper) => setNotebookShown(paper !== null)}
+    />
   );
 }
+
+const notebookPaper = ["notebook"] as const;
 
 function showSpace(spaceId: string, spaces: readonly Space[]) {
   router.navigate(placeHref(placeOfSpace(spaceId, spaces)));
@@ -235,6 +226,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   line: text.message,
-  list: { paddingVertical: spacing.medium, maxWidth: sizes.column },
-  above: { marginBottom: spacing.large },
+  list: { paddingTop: spacing.medium, maxWidth: sizes.column },
 });
