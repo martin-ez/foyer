@@ -5,6 +5,7 @@ import {
   calendarStickerSize,
   itemPageId,
   itemStickerSize,
+  noteStickerSize,
   pageMargin,
   stickerGap,
   unknownStickerSize,
@@ -32,7 +33,7 @@ describe("stickerSize", () => {
   it("gives each kind its size, and a kind the app doesn't know a default one", () => {
     expect(stickerSize(StickerKind.TASK, firstPage)).toEqual(itemStickerSize);
     expect(stickerSize(StickerKind.EVENT, firstPage)).toEqual(itemStickerSize);
-    expect(stickerSize(StickerKind.NOTE, firstPage)).toEqual(itemStickerSize);
+    expect(stickerSize(StickerKind.NOTE, firstPage)).toEqual(noteStickerSize);
     expect(stickerSize(99 as StickerKind, firstPage)).toEqual(unknownStickerSize);
   });
 

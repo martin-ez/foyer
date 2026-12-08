@@ -1,16 +1,40 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Stroke } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
+import { Fragment } from "react";
 import { Path, type Skia } from "react-native-skia";
 import { outlineOf } from "./stroke-outline";
 
 /** Strokes drawn in their colours, in a page's own points, stacked in the order the pen touched
- *  down. */
-export function InkDrawing({ skia, strokes }: { skia: typeof Skia; strokes: readonly Stroke[] }) {
+ *  down, and `widen` points wider than they are, as on a page drawn small. */
+export function InkDrawing({
+  skia,
+  strokes,
+  widen = 0,
+}: {
+  skia: typeof Skia;
+  strokes: readonly Stroke[];
+  widen?: number;
+}) {
   return (
     <>
-      {inDrawingOrder(strokes).map((stroke) => (
-        <Path key={stroke.id} path={outlineOf(skia, stroke)} color={colourOf(stroke)} />
-      ))}
+      {inDrawingOrder(strokes).map((stroke) => {
+        const outline = outlineOf(skia, stroke);
+        const colour = colourOf(stroke);
+        return (
+          <Fragment key={stroke.id}>
+            <Path path={outline} color={colour} />
+            {widen > 0 ? (
+              <Path
+                path={outline}
+                color={colour}
+                style="stroke"
+                strokeWidth={widen}
+                strokeJoin="round"
+              />
+            ) : null}
+          </Fragment>
+        );
+      })}
     </>
   );
 }

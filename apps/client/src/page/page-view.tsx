@@ -1,7 +1,6 @@
 import { dropOnDayPage } from "@foyer/shared";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
-import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
@@ -16,13 +15,12 @@ import { archivedSpaceOf, canOpenPage } from "../sync/household-sync";
 import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
+import { useLaidOutText } from "../text/laid-out-text";
 import { PageText } from "../text/page-text";
 import { TextBar } from "../text/text-bar";
 import { TextDrawing } from "../text/text-drawing";
 import { useTextEditing } from "../text/text-editing";
-import { useTextFonts } from "../text/text-fonts";
-import { blocksIn, groupsOn } from "../text/text-groups";
-import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "../text/text-layout";
+import { blocksIn } from "../text/text-groups";
 import { GuidesPicker } from "./guides-picker";
 import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
@@ -258,48 +256,6 @@ function ShownPage({
     </View>
   );
 }
-
-function useLaidOutText(
-  pageId: string,
-  groups: ReadonlyMap<string, TextGroup>,
-  blocks: ReadonlyMap<string, TextBlock>,
-): LaidOutGroup[] {
-  const onPage = groupsOn(pageId, groups);
-  const needsEmoji = onPage.some(({ id }) =>
-    blocksIn(id, blocks).some(({ markdown }) => hasEmoji(markdown)),
-  );
-  const fonts = useTextFonts(needsEmoji);
-  const laidOut = useMemo(() => {
-    if (!fonts) return [];
-    return groupsOn(pageId, groups).map((group) =>
-      layOutGroup(Skia, fonts, group, blocksIn(group.id, blocks)),
-    );
-  }, [fonts, pageId, groups, blocks]);
-  const drawn = useRef<LaidOutGroup[]>([]);
-  const mounted = useRef(false);
-  useEffect(() => {
-    const before = drawn.current;
-    drawn.current = laidOut;
-    if (before === laidOut) return;
-    setTimeout(() => {
-      for (const group of before) disposeGroup(group);
-    }, drawnPicturesLinger);
-  }, [laidOut]);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      setTimeout(() => {
-        if (mounted.current) return;
-        for (const group of drawn.current) disposeGroup(group);
-        drawn.current = [];
-      }, drawnPicturesLinger);
-    };
-  }, []);
-  return laidOut;
-}
-
-const drawnPicturesLinger = 1000;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
