@@ -1,19 +1,6 @@
 import { useFonts } from "expo-font";
 import { families } from "./tokens";
-
-const printedFaces = [
-  { path: require("../../assets/fonts/IBMPlexSansCondensed-Light.ttf"), weight: 300 },
-  { path: require("../../assets/fonts/IBMPlexSansCondensed-Regular.ttf"), weight: 400 },
-  { path: require("../../assets/fonts/IBMPlexSansCondensed-Medium.ttf"), weight: 500 },
-  { path: require("../../assets/fonts/IBMPlexSansCondensed-SemiBold.ttf"), weight: 600 },
-];
-
-const typedFaces = [
-  { path: require("../../assets/fonts/IBMPlexSans-Regular.ttf"), weight: 400 },
-  { path: require("../../assets/fonts/IBMPlexSans-Medium.ttf"), weight: 500 },
-  { path: require("../../assets/fonts/IBMPlexSans-SemiBold.ttf"), weight: 600 },
-  { path: require("../../assets/fonts/IBMPlexSans-Bold.ttf"), weight: 700 },
-];
+import { printedFaces, typedFaces } from "./view-faces";
 
 /** The files of the faces typed text is drawn in on pages, where Skia draws it. */
 export const pageTextFaces = {

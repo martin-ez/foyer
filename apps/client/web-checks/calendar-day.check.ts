@@ -3,7 +3,8 @@ import { dayPage, describeHourInBrowser, layPaper, putPaperBack } from "./calend
 import { openCard } from "./moving";
 import { dayTitleInBrowser, describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { saved } from "./sync-status";
+import { signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
@@ -112,4 +113,36 @@ test("lists every day on a phone, and lays the day's page over the list, as tall
   await putPaperBack(page);
   await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 2));
   await expect(page.getByText(/^No tasks on /)).toBeVisible();
+});
+
+test("moves on to the next day at midnight, whether it shows today or another day", async ({
+  page,
+}, testInfo) => {
+  const real = new Date();
+  const lateOn = (days: number) =>
+    new Date(real.getFullYear(), real.getMonth(), real.getDate() + days, 23, 58);
+  await page.clock.install({ time: lateOn(0) });
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  await expect(viewTitle(page)).toHaveText("Today");
+  const todayButton = page.getByRole("button", { name: "Today", exact: true });
+
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  await expect(todayButton).toBeVisible();
+  await page.clock.fastForward("03:00");
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(todayButton).toBeHidden();
+  await page.getByRole("button", { name: "Previous day" }).click();
+  await expect(viewTitle(page)).toHaveText("Yesterday");
+
+  await todayButton.click();
+  await page.clock.setSystemTime(lateOn(1));
+  await page.clock.fastForward("03:00");
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(dayTasks(page, "today")).toBeVisible();
+  if (testInfo.project.name !== "phone") {
+    await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+  }
 });

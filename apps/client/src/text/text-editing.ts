@@ -29,8 +29,8 @@ export const narrowestGroup = 48;
 /** A request to put the cursor in a block, at a selection. Each new request has a new serial. */
 export type FocusRequest = { blockId: string; selection: Selection; serial: number };
 
-/** Typed text on a page as someone edits it, and what they can do to it. Only while the device is
- *  up to date with the household can text be changed: offline, it's read-only. */
+/** Typed text on a page as someone edits it, and what they can do to it. Text can be changed only
+ *  while the device is up to date with the household, and never on a read-only page. */
 export type TextEditing = {
   editable: boolean;
   /** Whether the next tap on the page puts new text there. */
@@ -66,16 +66,17 @@ export type TextEditing = {
 
 type Focused = { blockId: string; typed: TypedBlock; selection: Selection };
 
-/** Edits the text on a page through the household's sync. Sends a block's text when typing pauses
- *  and when the cursor leaves it, and ends editing when the device goes offline or the page
- *  changes. */
+/** Edits the text on a page through the household's sync, unless the page is `readOnly`, such as an
+ *  archived space's. Sends a block's text when typing pauses and when the cursor leaves it, and ends
+ *  editing when the device goes offline or the page changes. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,
   state: SyncState,
   sync: HouseholdSync,
+  readOnly = false,
 ): TextEditing {
-  const editable = state.status === "up-to-date";
+  const editable = !readOnly && state.status === "up-to-date";
   const [placing, setPlacing] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [focused, setFocused] = useState<Focused | null>(null);

@@ -25,6 +25,7 @@ import {
   createSpaceOfItsOwn,
   drag,
   itemGone,
+  itemLayer,
   openApp,
   openDetails,
   openSpace,
@@ -62,6 +63,19 @@ async function addTaskToDay(page: Page, day: string, space: string): Promise<str
   return title;
 }
 
+async function writeOnTaskPage(page: Page, title: string, words: string) {
+  const layer = itemLayer(page, title);
+  await layer.getByRole("button", { name: "Add text" }).click();
+  await expect(layer.getByText("Tap the page where the text goes.")).toBeVisible();
+  const box = await boxOf(layer.getByLabel(title, { exact: true }));
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await page.keyboard.type(words);
+  await layer.getByRole("button", { name: "Done" }).click();
+  await expect(layer.getByRole("button", { name: words, exact: true })).toBeVisible();
+  await saved(page);
+}
+
 test(
   "archives a shared space out of the cards and every list and picker on each device, keeps its tasks on the calendar read-only, and restores it",
   { tag: oneViewport },
@@ -74,6 +88,10 @@ test(
     const wednesday = await describeWeekday(page, weeks, 2);
     const friday = await describeWeekday(page, weeks, 4);
     const title = await addTaskToDay(page, wednesday, space);
+    const words = `Bring the receipt ${randomUUID().slice(0, 8)}`;
+    await stickerOf(page, title).click();
+    await writeOnTaskPage(page, title, words);
+    await closeItem(page, title);
     const own = await createSpaceOfItsOwn(page);
     await openSpace(page, own);
     const ownTask = await addTask(page);
@@ -119,6 +137,13 @@ test(
     expect(await boxOf(sticker)).toEqual(before);
     await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toBeDisabled();
     await sticker.click();
+    const addText = itemLayer(page, title).getByRole("button", { name: "Add text" });
+    await expect(itemLayer(page, title)).toBeVisible();
+    await expect(addText).toHaveCount(0);
+    const written = itemLayer(page, title).getByRole("button", { name: words, exact: true });
+    await expect(written).toBeDisabled();
+    await written.click({ force: true });
+    await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
     await openDetails(page, title);
     await expect(page.getByText(`In ${space}, which is archived.`, { exact: false })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
@@ -135,6 +160,7 @@ test(
     await hideSpaces(page);
     await openCard(page, "Calendar");
     await stickerOf(page, title).click();
+    await expect(addText).toBeVisible();
     await openDetails(page, title);
     await page.getByRole("button", { name: "Delete task" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
