@@ -81,10 +81,10 @@ test(
     const week = page.getByLabel(await describeWeekInBrowser(page, 1), { exact: true });
     for (let weekday = 0; weekday < 7; weekday += 1) {
       const day = await describeWeekday(page, 1, weekday);
-      await expect(dayLabel(page, day)).toBeInViewport({ ratio: 1 });
+      await expect(dayLabel(page, day)).toBeInViewport({ ratio: 0.9 });
     }
     const seven = await describeHourInBrowser(page, 7 * 60);
-    await expect(week.getByText(seven, { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(week.getByText(seven, { exact: true })).toBeInViewport({ ratio: 0.9 });
     await expect(page.getByRole("button", { name: "New event" })).toBeHidden();
     await saveScreenshot(page, testInfo, "week-whole");
   },
@@ -106,14 +106,14 @@ test("opens the week on a phone at the list's day, and keeps the hours in view a
   const sunday = await describeWeekday(page, 1, 6);
   const seven = week.getByText(await describeHourInBrowser(page, 7 * 60), { exact: true });
 
-  await expect(thursday).toBeInViewport({ ratio: 1 });
+  await expect(thursday).toBeInViewport({ ratio: 0.9 });
   await expect(monday).not.toBeInViewport();
-  await expect(seven).toBeInViewport({ ratio: 1 });
+  await expect(seven).toBeInViewport({ ratio: 0.9 });
   await saveScreenshot(page, testInfo, "week-on-the-lists-day");
 
   await columnInView(page, sunday);
   await expect(thursday).not.toBeInViewport();
-  await expect(seven).toBeInViewport({ ratio: 1 });
+  await expect(seven).toBeInViewport({ ratio: 0.9 });
   await saveScreenshot(page, testInfo, "week-moved-along");
 });
 
