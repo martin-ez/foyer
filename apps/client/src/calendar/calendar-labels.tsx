@@ -150,7 +150,6 @@ function MonthDay({
   small: boolean;
   counts: { tasks: number; events: number };
   allDay: boolean;
-  /** Whether tapping the date picks the day, rather than opening it. */
   picks: boolean;
   onOpen: () => void;
   onPick: () => void;
@@ -279,7 +278,6 @@ function OpensDay({
   date: string;
   counts: readonly string[];
   box: Box;
-  /** What tapping it does, which names it for screen readers. */
   action?: "Open" | "Pick";
   onOpen?: () => void;
   children: ReactNode;

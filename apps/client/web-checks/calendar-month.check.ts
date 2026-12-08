@@ -125,7 +125,6 @@ test("shows the ink on the month and on the day picked, and follows the page las
   await expect.poll(() => lastEntered(sent)).toBe(monthId);
 });
 
-/** Shows the month page `months` months from this one. */
 async function showMonth(page: Page, months: number) {
   await show(page, "Month");
   await backToToday(page);
@@ -136,7 +135,6 @@ async function showMonth(page: Page, months: number) {
   await expect(page.getByLabel(name, { exact: true })).toBeVisible();
 }
 
-/** The ids of the month page `months` months from this one, and of its day `day`. */
 function pageIdsOf(page: Page, months: number, day: number) {
   return page.evaluate(
     ([ahead, of]) => {
@@ -154,7 +152,6 @@ function thick(samples: ReturnType<typeof line>) {
   return { samples, tool: Tool.MONOLINE, size: 12 };
 }
 
-/** Moves the mouse over the middle of a page, as pointing at it does. */
 async function pointAt(page: Page, sheet: Locator) {
   const box = await boxOf(sheet);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });

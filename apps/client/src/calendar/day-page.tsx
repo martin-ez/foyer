@@ -71,8 +71,6 @@ export function DayOnPhone(page: DayPageProps) {
   );
 }
 
-/** Whether this device is on a day's page shown with its month, which hears `onPointed` when it's
- *  touched or pointed at while it isn't. */
 type WithMonth = { on: boolean; onPointed: () => void };
 
 /** The picked day's page under its month on a phone, without its tools' bars: its left column as

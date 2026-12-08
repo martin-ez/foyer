@@ -4,11 +4,9 @@ import { spacing } from "../design/tokens";
 /** A width and a height, in screen points. */
 export type Size = { width: number; height: number };
 
-/** The desk a page lies on: its size, in screen points, and the room it leaves at the page's left
- *  for what a view prints beside the page, such as a day's hours, where that's wider than the
- *  desk's margin. A page fitted by its width fits `across` points of it from its left edge, such
- *  as a day page's left column, to the desk's right edge, with the rest off it, or else the whole
- *  page within the desk's margins. */
+/** The desk a page lies on: its size, in screen points, the room it leaves at the page's left for
+ *  what a view prints there, such as a day's hours, and how many of the page's points from its left
+ *  edge a fit by its width fits across the desk, such as a day page's left column. */
 export type Desk = Size & { aside?: number; across?: number };
 
 /** A point on the screen, in screen points from the sheet's top-left corner. */

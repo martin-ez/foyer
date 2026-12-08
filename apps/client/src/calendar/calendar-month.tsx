@@ -118,7 +118,6 @@ function MonthPage({
   month: string;
   picked: string;
   today: string;
-  /** Whether tapping a day of the month other than the one picked picks it. */
   picks: boolean;
   bars: boolean;
   on: boolean;
@@ -164,8 +163,6 @@ function MonthPage({
   );
 }
 
-/** A month's page as wide as the room, under its bars at the top of it, or as large as fits where
- *  the room is lower than that. */
 function MonthByWidth({ month, children }: { month: string; children: ReactNode }) {
   const { state } = useHousehold();
   const [box, setBox] = useState({ width: 0, height: 0 });
