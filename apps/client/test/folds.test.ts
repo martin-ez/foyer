@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Folds from "../src/tasks/folds";
 
 const keychain = vi.hoisted(() => new Map<string, string>());
+const unreadable = vi.hoisted(() => ({ value: null as string | null }));
 
 vi.mock("expo-secure-store", () => ({
-  getItem: (key: string) => keychain.get(key) ?? null,
+  getItem: (key: string) => unreadable.value ?? keychain.get(key) ?? null,
   setItemAsync: async (key: string, value: string) => {
     keychain.set(key, value);
   },
@@ -31,13 +32,15 @@ async function launchApp(): Promise<typeof Folds> {
   return import("../src/tasks/folds");
 }
 
-async function keptFor(memberId: string): Promise<string[]> {
-  await vi.waitFor(() => expect(keychain.has(`folded-items-${memberId}`)).toBe(true));
-  return [...(await launchApp()).foldedBy(memberId)].sort();
+async function expectKeptFor(memberId: string, itemIds: string[]): Promise<void> {
+  await vi.waitFor(async () =>
+    expect([...(await launchApp()).foldedBy(memberId)].sort()).toEqual([...itemIds].sort()),
+  );
 }
 
 beforeEach(() => {
   keychain.clear();
+  unreadable.value = null;
 });
 
 describe("folding the items under an item", () => {
@@ -72,17 +75,17 @@ describe("folding the items under an item", () => {
     app.toggleFold(alex, party.id, items);
     app.toggleFold(alex, shopping.id, items);
 
-    expect(await keptFor(alex)).toEqual([party.id, shopping.id].sort());
+    await expectKeptFor(alex, [party.id, shopping.id]);
   });
 
   it("is remembered for each member apart", async () => {
     const app = await launchApp();
     app.toggleFold(alex, party.id, items);
-    await keptFor(alex);
+    await expectKeptFor(alex, [party.id]);
     app.toggleFold(sam, shopping.id, items);
 
-    expect(await keptFor(sam)).toEqual([shopping.id]);
-    expect([...(await launchApp()).foldedBy(alex)]).toEqual([party.id]);
+    await expectKeptFor(sam, [shopping.id]);
+    await expectKeptFor(alex, [party.id]);
   });
 
   it("forgets items that no longer have items under them", async () => {
@@ -94,11 +97,14 @@ describe("folding the items under an item", () => {
     expect([...app.foldedBy(alex)]).toEqual([shopping.id]);
   });
 
-  it("starts with nothing folded when the device kept nothing it can read", async () => {
-    keychain.set(`folded-items-${alex}`, "not a list");
+  it.each(["not JSON", '{"party":true}'])(
+    "starts with nothing folded when the device kept %s",
+    async (kept) => {
+      unreadable.value = kept;
 
-    expect([...(await launchApp()).foldedBy(alex)]).toEqual([]);
-  });
+      expect([...(await launchApp()).foldedBy(alex)]).toEqual([]);
+    },
+  );
 });
 
 describe("folded items in the browser", () => {
