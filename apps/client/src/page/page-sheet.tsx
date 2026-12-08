@@ -5,6 +5,7 @@ import {
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  PanResponder,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -20,6 +21,8 @@ import { handleDevLink } from "../shell/dev-links";
 import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetScale } from "./page-scale";
+import { swipeAfterPoints, swipedTurn } from "./page-turn";
+import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import {
   cleared,
   layerDrawn,
@@ -33,6 +36,7 @@ import {
 import {
   type Desk,
   deskMargin,
+  fitsAcross,
   openingCamera,
   openingScale,
   type PagePart,
@@ -86,6 +90,11 @@ export function PageSheet({
   around?: ReactNode;
 }) {
   const { fit: fitBy, aside, across, onFitted } = usePageFitting();
+  const turning = usePageTurning();
+  const latestTurning = useRef(turning);
+  latestTurning.current = turning;
+  const sized = useRef(size);
+  sized.current = size;
   const [laidOut, setLaidOut] = useState<Size | null>(null);
   const view = useMemo<Desk | null>(
     () => laidOut && { ...laidOut, aside, across },
@@ -169,6 +178,31 @@ export function PageSheet({
       </Group>
     );
   }, [ink, hidden]);
+  const swipe = useMemo(() => {
+    const turned = (dx: number) => {
+      const turning = latestTurning.current;
+      const width = sized.current.width * scale();
+      return turning ? swipedTurn(dx, width, turning) : 0;
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) => {
+        const shown = shownView.current;
+        return (
+          latestTurning.current?.swipes === true &&
+          shown !== null &&
+          numberActiveTouches === 1 &&
+          Math.abs(dx) > swipeAfterPoints &&
+          Math.abs(dx) > Math.abs(dy) &&
+          fitsAcross(shown, sized.current, scale())
+        );
+      },
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, { dx }) => latestTurning.current?.drag(turned(dx)),
+      onPanResponderRelease: (_, { dx, vx }) => latestTurning.current?.letGo(turned(dx), vx),
+      onPanResponderTerminate: () => latestTurning.current?.letGo(0, 0),
+    });
+  }, [scale]);
+  const frame = view && fit > 0 ? { camera: openingCamera(view, size, fitBy), size } : null;
   const touched = ({ nativeEvent }: GestureResponderEvent) => {
     const at = { x: nativeEvent.locationX, y: nativeEvent.locationY };
     if (at.x >= 0 && at.y >= 0 && at.x <= size.width && at.y <= size.height) onPoint?.(at);
@@ -184,66 +218,76 @@ export function PageSheet({
   };
 
   return (
-    <View style={styles.desk} onLayout={onLayout} accessibilityLabel={label}>
-      {limits && limits.smallest > 0 ? (
-        <ScrollView
-          ref={scroll}
-          style={styles.desk}
-          contentContainerStyle={sheet}
-          minimumZoomScale={limits.smallest}
-          maximumZoomScale={limits.largest}
-          contentInset={aside ? { left: aside } : undefined}
-          centerContent
-          bouncesZoom
-          onScroll={followZoom}
-          scrollEventThrottle={16}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-        >
-          <View
-            style={[sheet, ruling?.sheets ? null : paper]}
-            onTouchStart={touched}
-            onTouchMove={touched}
+    <View
+      style={styles.desk}
+      onLayout={onLayout}
+      accessibilityLabel={label}
+      {...(turning?.swipes ? swipe.panHandlers : null)}
+    >
+      <UnderTheLeaf turning={turning} frame={frame} />
+      <TurningLeaf turning={turning} frame={frame}>
+        {limits && limits.smallest > 0 ? (
+          <ScrollView
+            ref={scroll}
+            style={turning ? styles.fill : styles.desk}
+            directionalLockEnabled={turning?.swipes}
+            contentContainerStyle={sheet}
+            minimumZoomScale={limits.smallest}
+            maximumZoomScale={limits.largest}
+            contentInset={aside ? { left: aside } : undefined}
+            centerContent
+            bouncesZoom
+            onScroll={followZoom}
+            scrollEventThrottle={16}
+            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}
           >
             <View
-              style={sheet}
-              onStartShouldSetResponder={() => onTap !== undefined}
-              onResponderGrant={({ nativeEvent }) => {
-                tapFrom.current = { x: nativeEvent.pageX, y: nativeEvent.pageY };
-              }}
-              onResponderRelease={tapped}
-              onResponderTerminate={() => {
-                tapFrom.current = null;
-              }}
+              style={[sheet, ruling?.sheets ? null : paper]}
+              onTouchStart={touched}
+              onTouchMove={touched}
             >
-              <Canvas style={sheet}>{page}</Canvas>
-            </View>
-            {sharp.layers.map((layer) => (
-              <SharpCanvas key={layer.key} layer={layer} onDrawn={drawnLayer}>
-                {page}
-              </SharpCanvas>
-            ))}
-            <View style={[sheet, styles.above]}>
-              <PageScale value={scale}>{children}</PageScale>
-            </View>
-            {ink ? <Canvas style={[sheet, styles.over]}>{softInk}</Canvas> : null}
-            {ink
-              ? sharp.layers.map((layer) => (
-                  <SharpCanvas key={layer.key} layer={layer}>
-                    {ink}
-                  </SharpCanvas>
-                ))
-              : null}
-            {around ? (
-              <View style={[sheet, styles.over, styles.untouched]}>
-                <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{around}</SheetScale>
+              <View
+                style={sheet}
+                onStartShouldSetResponder={() => onTap !== undefined}
+                onResponderGrant={({ nativeEvent }) => {
+                  tapFrom.current = { x: nativeEvent.pageX, y: nativeEvent.pageY };
+                }}
+                onResponderRelease={tapped}
+                onResponderTerminate={() => {
+                  tapFrom.current = null;
+                }}
+              >
+                <Canvas style={sheet}>{page}</Canvas>
               </View>
-            ) : null}
-            <SharpZoomView style={[sheet, styles.over]} onRest={rested} />
-            {pencil ? <View style={[sheet, styles.over]}>{pencil}</View> : null}
-          </View>
-        </ScrollView>
-      ) : null}
+              {sharp.layers.map((layer) => (
+                <SharpCanvas key={layer.key} layer={layer} onDrawn={drawnLayer}>
+                  {page}
+                </SharpCanvas>
+              ))}
+              <View style={[sheet, styles.above]}>
+                <PageScale value={scale}>{children}</PageScale>
+              </View>
+              {ink ? <Canvas style={[sheet, styles.over]}>{softInk}</Canvas> : null}
+              {ink
+                ? sharp.layers.map((layer) => (
+                    <SharpCanvas key={layer.key} layer={layer}>
+                      {ink}
+                    </SharpCanvas>
+                  ))
+                : null}
+              {around ? (
+                <View style={[sheet, styles.over, styles.untouched]}>
+                  <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{around}</SheetScale>
+                </View>
+              ) : null}
+              <SharpZoomView style={[sheet, styles.over]} onRest={rested} />
+              {pencil ? <View style={[sheet, styles.over]}>{pencil}</View> : null}
+            </View>
+          </ScrollView>
+        ) : null}
+      </TurningLeaf>
+      <LeafComingBack turning={turning} frame={frame} />
       {__DEV__ && sharp.rest ? <RestForChecks page={size} rest={sharp.rest} /> : null}
     </View>
   );
@@ -324,6 +368,7 @@ function zoomTo(scroll: ScrollViewInstance | null, part: PagePart, animated: boo
 
 const styles = StyleSheet.create({
   desk: { flex: 1, backgroundColor: colours.surface },
+  fill: { flex: 1 },
   above: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   untouched: { pointerEvents: "none" },
