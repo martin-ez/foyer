@@ -179,6 +179,36 @@ export function useSheetsOverList(list: RefObject<HostInstance | null>, holding:
   );
 }
 
+/** Where the list that the view in front holds with `useSheetsOverList` lies on a wide screen, as a
+ *  box in `layer`'s points, measured whenever `measuring` starts and when `measure` is called, such
+ *  as once the layer is laid out. Null on a phone, or while no list is held. */
+export function useHeldList(
+  layer: RefObject<HostInstance | null>,
+  measuring: boolean,
+): { box: Box | null; measure: () => void } {
+  const store = useSheets();
+  const { list } = useSyncExternalStore(store.subscribe, store.snapshot);
+  const { wide } = useLayout();
+  const [box, setBox] = useState<Box | null>(null);
+  const measure = useCallback(() => {
+    const over = layer.current;
+    const column = list?.current;
+    if (!wide || !over || !column) {
+      setBox(null);
+      return;
+    }
+    over.measureInWindow((x, y) =>
+      column.measureInWindow((left, top, width, height) =>
+        setBox({ left: left - x, top: top - y, width, height }),
+      ),
+    );
+  }, [wide, layer, list]);
+  useEffect(() => {
+    if (measuring) measure();
+  }, [measuring, measure]);
+  return { box, measure };
+}
+
 /** The heading across the top of a sheet, over a faint red rule, as on an index card: a question,
  *  or a `label` naming what the sheet is for. With `onClose`, the sheet's Close button sits beside
  *  it. */
@@ -214,31 +244,14 @@ export function SheetBody({ alone = false, children }: { alone?: boolean; childr
  *  going back down once closed or away. Lay it over the whole frame. */
 export function SheetLayer() {
   const store = useSheets();
-  const { sheets, list } = useSyncExternalStore(store.subscribe, store.snapshot);
+  const { sheets } = useSyncExternalStore(store.subscribe, store.snapshot);
   const layout = useLayout();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const layerRef = useRef<HostInstance>(null);
   const [layer, setLayer] = useState<Size>({ width: 0, height: 0 });
-  const [listBox, setListBox] = useState<Box | null>(null);
-  const overList = sheets.filter((shown) => shown.inView && !shown.away && !shown.leaving).length;
-
-  const measureList = useCallback(() => {
-    const over = layerRef.current;
-    const column = list?.current;
-    if (!layout.wide || !over || !column) {
-      setListBox(null);
-      return;
-    }
-    over.measureInWindow((x, y) =>
-      column.measureInWindow((left, top, width, height) =>
-        setListBox({ left: left - x, top: top - y, width, height }),
-      ),
-    );
-  }, [layout.wide, list]);
-  useEffect(() => {
-    if (overList) measureList();
-  }, [overList, measureList]);
+  const overList = sheets.some((shown) => shown.inView && !shown.away && !shown.leaving);
+  const { box: listBox, measure: measureList } = useHeldList(layerRef, overList);
 
   return (
     <View

@@ -15,6 +15,10 @@ export type TestHooks = {
   sync?: () => { status: SyncStatus; unsaved: number };
   /** Lays every card, in each of its states, over the open view. */
   showCards?: () => void;
+  /** Offers Undo with `message`, as after a change that can be put back. */
+  offerUndo?: (message: string) => void;
+  /** The messages of the offers whose Undo was pressed, in order. */
+  undone?: () => string[];
 };
 
 declare global {
