@@ -12,6 +12,7 @@
     "check-ios-simulator": "sh ios-checks/run.sh",
     "check-ios-bundle": "pnpm --filter @foyer/shared generate && dir=\"$(mktemp -d)\" && trap 'rm -rf \"$dir\"' EXIT && expo export --platform ios --output-dir \"$dir\"",
     "web-checks-results": "node scripts/web-checks-results.mjs",
+    "web-checks-durations": "node scripts/web-checks-durations.mjs",
     "typecheck": "tsc --noEmit",
     "check-design-values": "node scripts/check-design-values.mjs",
     "postinstall": "setup-skia-web public",
