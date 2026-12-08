@@ -396,6 +396,28 @@ describe("planCalendarStickers", () => {
     expect(plan.remove).toEqual([]);
   });
 
+  it("places a task a step right of another task at the same time", () => {
+    const call = sticker({ itemId: "call", kind: "task", y: at(19 * 60) });
+    const plan = planCalendarStickers({
+      itemId: "shop",
+      kind: "task",
+      days: [{ date: "2026-12-02", place: "timeline", from: 19 * 60, to: 19 * 60 }],
+      stickers: [call],
+      pages: new Map([[day, a4Portrait]]),
+    });
+
+    expect(plan.place).toEqual([
+      {
+        stickerId: expect.any(String),
+        pageId: day,
+        x: 36,
+        y: at(19 * 60),
+        height: 0,
+        occurrence: "2026-12-02",
+      },
+    ]);
+  });
+
   it("places a step right of an earlier event it overlaps, hidden ones included", () => {
     const hidden = sticker({ y: at(18 * 60 + 30), height: 2 * 45.2 });
     const plan = planCalendarStickers({
