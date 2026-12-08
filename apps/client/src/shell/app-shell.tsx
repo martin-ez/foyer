@@ -1,6 +1,7 @@
 import { usePathname } from "expo-router";
 import { TabList, TabSlot, Tabs, TabTrigger } from "expo-router/ui";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Animated, type StyleProp, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CaptureSheet } from "../capture/capture-sheet";
 import { SyncForChecks } from "../cards/account";
@@ -10,24 +11,28 @@ import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
 import { text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
+import { NotebookLayer } from "../notebook/notebook-layer";
+import { ItemPage, layerLabel } from "../tasks/item-page";
 import { CaptureInCorner, CapturePlaceContext, useCapturePlace } from "./capture-place";
 import { CardsHandleContext } from "./cards-handle";
 import { useCardsMove } from "./cards-move";
 import { useHousehold } from "./household";
-import { placeAt } from "./places";
+import { CoveredByLayers, LayersInFront, LayersProvider, useTouchesHeard } from "./layers";
+import { placeAt, placeHref } from "./places";
 import { SheetLayer, SheetsAway } from "./sheets";
 import { ThrowWhenAsked } from "./throw-when-asked";
 import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view in front, with Capture, sync's problems, the tray of
- *  spaces that rows are carried to, Undo and sheets over it, and all the cards, which its title shrinks it into and which grow into the view
- *  of the card tapped. Each view has its own address and keeps its state while hidden. */
+/** The frame around Foyer's views: the view in front, with its layers, Capture, sync's problems,
+ *  the tray of spaces that rows are carried to, Undo and sheets over it, and all the cards, which
+ *  its title shrinks into and which grow into the view of the card tapped. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
   const { cornerHeld, ...capture } = useCapturePlace();
   const { wide } = useLayout();
+  const { state } = useHousehold();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
   const moving = stage.at !== "view";
@@ -59,51 +64,75 @@ export function AppShell() {
           />
         </Animated.View>
       ) : null}
-      <Animated.View
-        style={moving ? looks.view : StyleSheet.absoluteFill}
-        pointerEvents={stage.at === "view" || stage.at === "pulled" ? "auto" : "none"}
-        aria-hidden={stage.at === "shown"}
-      >
-        <View
-          style={[
-            moving ? looks.inside : styles.fill,
-            styles.paper,
-            {
-              paddingTop: insets.top,
-              paddingBottom: insets.bottom,
-              paddingLeft: insets.left,
-              paddingRight: insets.right,
-            },
-          ]}
+      <LayersProvider inFront={placeHref(inFront)}>
+        <Animated.View
+          style={moving ? looks.view : StyleSheet.absoluteFill}
+          pointerEvents={stage.at === "view" || stage.at === "pulled" ? "auto" : "none"}
+          aria-hidden={stage.at === "shown"}
         >
-          <CardsHandleContext value={cards.handle}>
-            <CapturePlaceContext value={capture}>
-              <SheetsAway away={moving}>
-                <OffersUndo>
-                  <CarriesToSpaces>
-                    {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
-                    <Problems />
-                    <ViewBoundary>
-                      <TabSlot style={styles.fill} />
-                      {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                    </ViewBoundary>
-                    {cornerHeld ? null : (
-                      <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
-                        <CaptureInCorner capture={capture} />
-                      </View>
-                    )}
-                  </CarriesToSpaces>
-                  {UndoForChecks ? <UndoForChecks /> : null}
-                  {CardsGallery ? <CardsGallery /> : null}
-                  {__DEV__ ? <SyncForChecks /> : null}
-                </OffersUndo>
-              </SheetsAway>
-            </CapturePlaceContext>
-          </CardsHandleContext>
-        </View>
-      </Animated.View>
+          <Paper
+            style={[
+              moving ? looks.inside : styles.fill,
+              styles.paper,
+              {
+                paddingTop: insets.top,
+                paddingBottom: insets.bottom,
+                paddingLeft: insets.left,
+                paddingRight: insets.right,
+              },
+            ]}
+          >
+            <CardsHandleContext value={cards.handle}>
+              <CapturePlaceContext value={capture}>
+                <SheetsAway away={moving}>
+                  <OffersUndo>
+                    <CarriesToSpaces>
+                      {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
+                      <Problems />
+                      <CoveredByLayers>
+                        <ViewBoundary>
+                          <TabSlot style={styles.fill} />
+                          {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                        </ViewBoundary>
+                      </CoveredByLayers>
+                      {cornerHeld ? null : (
+                        <View
+                          style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}
+                        >
+                          <CaptureInCorner capture={capture} />
+                        </View>
+                      )}
+                      <LayersInFront
+                        content={(opened) =>
+                          opened.kind === "item" ? (
+                            <ItemPage itemId={opened.itemId} />
+                          ) : (
+                            <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
+                          )
+                        }
+                        label={(opened) => layerLabel(opened, state)}
+                      />
+                    </CarriesToSpaces>
+                    {UndoForChecks ? <UndoForChecks /> : null}
+                    {CardsGallery ? <CardsGallery /> : null}
+                    {__DEV__ ? <SyncForChecks /> : null}
+                  </OffersUndo>
+                </SheetsAway>
+              </CapturePlaceContext>
+            </CardsHandleContext>
+          </Paper>
+        </Animated.View>
+      </LayersProvider>
       <SheetLayer />
     </Tabs>
+  );
+}
+
+function Paper({ style, children }: { style: StyleProp<ViewStyle>; children: ReactNode }) {
+  return (
+    <View style={style} {...useTouchesHeard()}>
+      {children}
+    </View>
   );
 }
 
@@ -125,7 +154,7 @@ function Problems() {
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1, backgroundColor: colours.surface },
+  frame: { flex: 1, overflow: "hidden", backgroundColor: colours.surface },
   fill: { flex: 1 },
   paper: { backgroundColor: colours.surface },
   hidden: { display: "none" },

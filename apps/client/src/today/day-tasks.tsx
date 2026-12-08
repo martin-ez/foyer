@@ -2,7 +2,7 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useLayout } from "../design/styles";
-import { sizes, spacing } from "../design/tokens";
+import { pile, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
 import { currentOccurrence } from "../tasks/repeats";
@@ -12,8 +12,9 @@ import { useTick } from "../tasks/ticking";
 import { todayTitle } from "./today-title";
 
 /** The open tasks of `day`, from every space that isn't archived, as Today lists them, under
- *  `before`. A task ticked while its view is in front stays, crossed out, until another view or
- *  day is shown. A task held can be carried to another space's card. */
+ *  `before`, clear of the pile of papers at its foot on a phone. A task ticked while its view is in
+ *  front stays, crossed out, until another view or day is shown. A task held can be carried to
+ *  another space's card. */
 export function DayTasks({
   day,
   today,
@@ -69,7 +70,7 @@ export function DayTasks({
         styles.list,
         {
           paddingHorizontal: margin,
-          paddingBottom: wide ? margin * 2 + sizes.capture.wide : clearOfCapture,
+          paddingBottom: wide ? margin * 2 + sizes.capture.wide : clearOfPile,
         },
       ]}
     >
@@ -78,7 +79,7 @@ export function DayTasks({
         heading={`Tasks for ${named.name}`}
         headingShown={false}
         tasks={tasks.map((item) => ({ item, depth: 0 }))}
-        empty={`Nothing to do ${named.when}`}
+        empty={`No tasks ${named.when}.`}
         spaces={state.spaces}
         day={day}
         ticked={crossedOut}
@@ -101,7 +102,11 @@ export function listedItems(state: {
   return [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId));
 }
 
-const clearOfCapture = sizes.captureCorner.phone.bottom + sizes.capture.phone + spacing.medium;
+const clearOfPile =
+  Math.max(
+    sizes.captureCorner.phone.bottom + sizes.capture.phone,
+    ...pile.slots.map(({ shows }) => shows),
+  ) + spacing.medium;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

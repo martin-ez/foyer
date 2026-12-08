@@ -102,6 +102,13 @@ export function cardLabel(contents: CardContents, locale?: string): string {
 function calendarMonth(items: readonly Item[], now: Date): CardContents {
   const today = localToday(now);
   const month = monthOf(today);
+  return { kind: "calendar", month, days: monthDays(month, items, today) };
+}
+
+/** The days a wall calendar shows for `month`, from the Monday on or before its 1st to the Sunday
+ *  on or after its last day, each with whether it's in the month, today, and has events among
+ *  `items`. */
+export function monthDays(month: string, items: readonly Item[], today: string): CardDay[] {
   const first = firstDayOfWeek(`${month}-01`);
   const last = addDays(firstDayOfWeek(`${month}-${daysIn(month)}`), 6);
   const spans = items.flatMap((item) => {
@@ -120,7 +127,7 @@ function calendarMonth(items: readonly Item[], now: Date): CardContents {
       events: spans.some(({ from, to }) => from <= day && day <= to),
     });
   }
-  return { kind: "calendar", month, days };
+  return days;
 }
 
 function lastMoment({ startsAt, endsAt }: { startsAt: number; endsAt: number }): number {

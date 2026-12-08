@@ -23,29 +23,29 @@ import {
   upcomingEvents,
 } from "./events";
 
-/** The upcoming events in spaces that aren't archived, a series once, with ways to add one and to
- *  open one to change, move or delete it: `open` is the event that's open, or "new" for a new one.
- *  Events go only in spaces that have a Google calendar. */
+/** The upcoming events in spaces that aren't archived, a series once, each opened with `onOpen`,
+ *  and New event, which shows the fields of a new one while `adding`. Events go only in spaces that
+ *  have a Google calendar. */
 export function EventsPanel({
-  open,
-  onOpen: setOpen,
+  adding,
+  onAdding,
+  onOpen,
 }: {
-  open: string | "new" | null;
-  onOpen: (open: string | "new" | null) => void;
+  adding: boolean;
+  onAdding: (adding: boolean) => void;
+  onOpen: (itemId: string) => void;
 }) {
   const { state } = useHousehold();
   const { height } = useWindowDimensions();
   const withCalendar = spacesWithCalendar(state.spaces);
-  const openEvent = open === null || open === "new" ? undefined : state.items.get(open);
 
-  if (open === "new" || openEvent) {
+  if (adding) {
     return (
       <EventEditor
-        key={openEvent?.id ?? "new"}
-        event={openEvent}
+        event={undefined}
         spaces={withCalendar}
-        onOpenTask={setOpen}
-        onClose={() => setOpen(null)}
+        onOpenTask={onOpen}
+        onClose={() => onAdding(false)}
       />
     );
   }
@@ -61,7 +61,7 @@ export function EventsPanel({
         <Button
           title="New event"
           disabled={withCalendar.length === 0}
-          onPress={() => setOpen("new")}
+          onPress={() => onAdding(true)}
         />
       </View>
       {withCalendar.length === 0 ? (
@@ -80,7 +80,7 @@ export function EventsPanel({
               key={event.id}
               accessibilityRole="button"
               accessibilityLabel={`Event: ${event.title}`}
-              onPress={() => setOpen(event.id)}
+              onPress={() => onOpen(event.id)}
               style={styles.event}
             >
               <Text style={styles.title}>{event.title}</Text>
@@ -104,18 +104,20 @@ export function spacesWithCalendar(spaces: readonly Space[]): Space[] {
 
 type EventEdits = { title?: string; description?: string; time?: EventTimeDraft };
 
-/** A new event's fields, or an event's, to save, with ways to put the event under a task, move it
- *  to another of `spaces` and delete it. An occurrence of a repeating series changes on its own,
- *  and moves only with its series, in Google Calendar. */
+/** A new event's fields, to add it to one of `spaces`, or an event's, to save, put under a task or
+ *  delete, then `onClose`. An occurrence of a repeating series changes on its own. `onSheet`, it
+ *  lies on a sheet, which closes it, rather than in a panel with Close. */
 export function EventEditor({
   event,
   spaces,
+  onSheet = false,
   onOpenTask,
   onClose,
 }: {
   event: Item | undefined;
   /** The spaces it can go in, which have a Google calendar. */
   spaces: Space[];
+  onSheet?: boolean;
   onOpenTask: (itemId: string) => void;
   onClose: () => void;
 }) {
@@ -124,7 +126,7 @@ export function EventEditor({
   const [edits, setEdits] = useState<EventEdits>({});
   const [spaceId, setSpaceId] = useState(spaces[0]?.id ?? "");
   const archived = event && archivedSpaceOf(state, event);
-  if (event && archived) return <ArchivedItem item={event} space={archived} onClose={onClose} />;
+  if (event && archived) return <ArchivedItem item={event} space={archived} />;
   const time = event ? timeOf(event) : null;
   const title = edits.title ?? event?.title ?? "";
   const description = edits.description ?? event?.description ?? "";
@@ -154,94 +156,81 @@ export function EventEditor({
     }
     setEdits({});
   };
-  const others = spaces.filter(({ id }) => id !== event?.spaceId);
   const spaceOf = event && state.spaces.find(({ id }) => id === event.spaceId);
 
-  return (
-    <View
-      style={[styles.panel, { maxHeight: height * 0.45 }]}
-      accessibilityLabel={event ? `Event: ${event.title}` : "New event"}
-    >
-      <ScrollView contentContainerStyle={styles.form}>
-        {event?.createdBy === "" ? <Text style={styles.line}>Added in Google Calendar</Text> : null}
-        {event && repeats(event) ? (
-          <Text style={styles.line}>
-            Repeats. Changes here are to this day only: the whole series is changed in Google
-            Calendar.
-          </Text>
-        ) : null}
-        <Field
-          label="Title"
-          value={title}
-          onChangeText={(text) => edit({ title: limitItemTitle(text) })}
-          problem={event || title !== "" ? titleProblem : null}
-        />
-        <Field
-          label="Description"
-          value={description}
-          onChangeText={(text) => edit({ description: limitItemDescription(text) })}
-          multiline
-        />
-        <EventTimeFields draft={draft} onChange={editTime} />
-        {event ? (
-          <Text style={styles.line}>In {spaceOf?.name ?? "a space"}</Text>
-        ) : (
-          <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Space">
-            {spaces.map((space) => (
-              <Checkbox
-                key={space.id}
-                checked={space.id === spaceId}
-                label={`In ${space.name}`}
-                onChange={() => setSpaceId(space.id)}
-              >
-                <Text style={styles.line}>{space.name}</Text>
-              </Checkbox>
-            ))}
-          </View>
-        )}
-        {timeProblem ? <Text style={styles.problem}>{timeProblem}</Text> : null}
-        <View style={styles.row}>
-          <Button
-            title={event ? "Save" : "Add event"}
-            look="ink"
-            disabled={problem !== null || (event !== undefined && Object.keys(edits).length === 0)}
-            onPress={save}
-          />
-          <RoundButton label="Close" picture="close" onPress={onClose} />
+  const fields = (
+    <>
+      {event?.createdBy === "" ? <Text style={styles.line}>Added in Google Calendar</Text> : null}
+      {event && repeats(event) ? (
+        <Text style={styles.line}>
+          Repeats. Changes here are to this day only: the whole series is changed in Google
+          Calendar.
+        </Text>
+      ) : null}
+      <Field
+        label="Title"
+        value={title}
+        onChangeText={(text) => edit({ title: limitItemTitle(text) })}
+        problem={event || title !== "" ? titleProblem : null}
+      />
+      <Field
+        label="Description"
+        value={description}
+        onChangeText={(text) => edit({ description: limitItemDescription(text) })}
+        multiline
+      />
+      <EventTimeFields draft={draft} onChange={editTime} />
+      {event ? (
+        <Text style={styles.line}>In {spaceOf?.name ?? "a space"}</Text>
+      ) : (
+        <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Space">
+          {spaces.map((space) => (
+            <Checkbox
+              key={space.id}
+              checked={space.id === spaceId}
+              label={`In ${space.name}`}
+              onChange={() => setSpaceId(space.id)}
+            >
+              <Text style={styles.line}>{space.name}</Text>
+            </Checkbox>
+          ))}
         </View>
-        {event ? (
-          <EventNesting event={event} state={state} sync={sync} onOpenTask={onOpenTask} />
-        ) : null}
-        {event && repeats(event) ? (
-          <Text style={styles.line}>
-            A repeating event moves with its series, in Google Calendar.
-          </Text>
-        ) : null}
-        {event && !repeats(event) && others.length > 0 ? (
-          <>
-            <Text style={styles.line}>Move to</Text>
-            <View style={styles.row}>
-              {others.map((space) => (
-                <Button
-                  key={space.id}
-                  title={space.name}
-                  accessibilityLabel={`Move to ${space.name}`}
-                  onPress={() => sync.moveEvent(event.id, space.id)}
-                />
-              ))}
-            </View>
-          </>
-        ) : null}
-        {event ? (
-          <Button
-            title="Delete event"
-            onPress={() => {
-              sync.deleteEvent(event.id);
-              onClose();
-            }}
-          />
-        ) : null}
-      </ScrollView>
+      )}
+      {timeProblem ? <Text style={styles.problem}>{timeProblem}</Text> : null}
+      <View style={styles.row}>
+        <Button
+          title={event ? "Save" : "Add event"}
+          look="ink"
+          disabled={problem !== null || (event !== undefined && Object.keys(edits).length === 0)}
+          onPress={save}
+        />
+        {onSheet ? null : <RoundButton label="Close" picture="close" onPress={onClose} />}
+      </View>
+      {event ? (
+        <EventNesting event={event} state={state} sync={sync} onOpenTask={onOpenTask} />
+      ) : null}
+      {event ? (
+        <Button
+          title="Delete event"
+          onPress={() => {
+            sync.deleteEvent(event.id);
+            onClose();
+          }}
+        />
+      ) : null}
+    </>
+  );
+  const label = event ? `Event: ${event.title}` : "New event";
+  if (onSheet) {
+    return (
+      <View style={styles.form} accessibilityLabel={label}>
+        {fields}
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.panel, { maxHeight: height * 0.45 }]} accessibilityLabel={label}>
+      <ScrollView contentContainerStyle={styles.form}>{fields}</ScrollView>
     </View>
   );
 }

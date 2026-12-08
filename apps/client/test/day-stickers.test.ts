@@ -13,6 +13,7 @@ import {
   countOnDay,
   describeCounts,
   drawnOnPage,
+  eventsOnDay,
   monthStickers,
   moreInHead,
   weekStickers,
@@ -192,5 +193,31 @@ describe("describeCounts", () => {
     expect(describeCounts({ tasks: 2, events: 1 })).toEqual(["2 tasks", "1 event"]);
     expect(describeCounts({ tasks: 0, events: 3 })).toEqual(["3 events"]);
     expect(describeCounts({ tasks: 0, events: 0 })).toEqual([]);
+  });
+});
+
+describe("eventsOnDay", () => {
+  it("names the events it sees on a day's page, top to bottom, once each", () => {
+    const named = (id: string, title: string) => ({ ...event(id, 0, 0), title });
+    const items = new Map(
+      [
+        named("swimming", "Swimming"),
+        named("gran", "Gran staying"),
+        named("dentist", "Dentist"),
+        task("bins", date),
+      ].map((item) => [item.id, item]),
+    );
+    const stickers = [
+      sticker({ itemId: "swimming", y: heightAt(17 * 60) }),
+      sticker({ itemId: "dentist", y: heightAt(9 * 60) }),
+      sticker({ id: "gran-again", itemId: "gran", y: heightAt(12 * 60) }),
+      sticker({ itemId: "gran", y: 58 }),
+      sticker({ itemId: "bins", kind: StickerKind.TASK, y: heightAt(8 * 60) }),
+      sticker({ itemId: "hidden", y: heightAt(10 * 60) }),
+      sticker({ itemId: "dentist", id: "next-day", pageId: dayPageId("2026-11-19") }),
+    ];
+
+    expect(eventsOnDay(date, items, stickers)).toEqual(["Gran staying", "Dentist", "Swimming"]);
+    expect(eventsOnDay("2026-11-20", items, stickers)).toEqual([]);
   });
 });

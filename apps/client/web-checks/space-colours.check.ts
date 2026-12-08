@@ -5,10 +5,11 @@ import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeItem,
   createSpaceOfItsOwn,
   openApp,
   openSpaceOfItsOwn,
-  taskRow,
+  openTaskDetails,
   todayInBrowser,
 } from "./tasks";
 
@@ -54,10 +55,10 @@ test("gives a new space a colour, and changes it on each of the member's devices
 test("names each task's space in Today, beside its colour", async ({ page }, testInfo) => {
   const space = await openSpaceOfItsOwn(page);
   const title = await addTask(page);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(await todayInBrowser(page));
+  await openTaskDetails(page, title);
+  await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
 
   await page.getByRole("button", { name: "All lists" }).click();
 

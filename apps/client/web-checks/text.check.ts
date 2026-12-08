@@ -1,3 +1,4 @@
+import { a4Portrait } from "@foyer/shared";
 import {
   expect,
   type Locator,
@@ -6,9 +7,11 @@ import {
   test,
   type WebSocketRoute,
 } from "@playwright/test";
+import { sizes } from "../src/design/tokens";
+import { fittedCamera, openingCamera } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { openDayInWeek } from "./calendar-pages";
+import { onPhone, openDayInWeek } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
@@ -18,6 +21,7 @@ import {
   boxOf,
   bundleBuildTimeout,
   drag,
+  itemPage,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
   taskRow,
@@ -42,28 +46,24 @@ function openPage(page: Page, name: string | RegExp): Locator {
   return page.getByLabel(name, { exact: typeof name === "string" }).last();
 }
 
-async function fittedA4PaperOf(sheet: Locator) {
+async function paperAsItOpens(page: Page, sheet: Locator) {
   const desk = await boxOf(sheet);
-  const page = { width: 595.28, height: 841.89 };
-  const margin = 24;
-  const scale = Math.min(
-    (desk.width - 2 * margin) / page.width,
-    (desk.height - 2 * margin) / page.height,
-  );
-  const width = page.width * scale;
-  const height = page.height * scale;
+  const { width: hours, gap } = sizes.aroundPage.hours;
+  const camera = onPhone(page)
+    ? openingCamera({ ...desk, aside: sizes.margin.phone + hours + gap }, a4Portrait, "height")
+    : fittedCamera(desk, a4Portrait);
   return {
-    x: desk.x + (desk.width - width) / 2,
-    y: desk.y + (desk.height - height) / 2,
-    width,
-    height,
+    x: desk.x + camera.x,
+    y: desk.y + camera.y,
+    width: a4Portrait.width * camera.scale,
+    height: a4Portrait.height * camera.scale,
   };
 }
 
 async function addTextAt(page: Page, sheet: Locator, across: number, down: number) {
   await page.getByRole("button", { name: "Add text" }).click();
   await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
-  const paper = await fittedA4PaperOf(sheet);
+  const paper = await paperAsItOpens(page, sheet);
   await page.mouse.click(paper.x + paper.width * across, paper.y + paper.height * down);
   await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
 }
@@ -125,7 +125,7 @@ test("moves, resizes, splits and joins text", async ({ page }, testInfo) => {
   const whole = textGroupNamed(page, /^Groceries Chores/);
 
   const before = await boxOf(whole);
-  const paper = await fittedA4PaperOf(sheet);
+  const paper = await paperAsItOpens(page, sheet);
   await drag(page, whole, { x: paper.width * 0.05, y: paper.height * 0.15 });
   await expect
     .poll(async () => (await boxOf(whole)).y)
@@ -207,7 +207,7 @@ test(
     const space = await openSpaceOfItsOwn(page);
     const task = await addTask(page, `Trip ${Date.now()}`);
     await taskRow(page, task).click();
-    await addTextAt(page, openPage(page, task), 0.1, 0.4);
+    await addTextAt(page, itemPage(page, task), 0.1, 0.4);
     await page.keyboard.type("## Pack");
     await page.keyboard.press("Enter");
     await page.keyboard.type("1. Passports");

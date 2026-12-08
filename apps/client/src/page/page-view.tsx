@@ -11,7 +11,7 @@ import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { InkBar, PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
-import { useInFront } from "../shell/in-front";
+import { useCovered, useInFront } from "../shell/in-front";
 import { archivedSpaceOf, canOpenPage } from "../sync/household-sync";
 import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
@@ -68,9 +68,12 @@ type PageViewProps = {
 
 /** A page as everyone on it sees it: what's printed on it, its text, its stickers, which can be
  *  moved, ticked and tapped, its ink, which the Apple Pencil writes and erases on the iPad, and
- *  where others are pointing. It's drawn, and this device is on the page, only while in front. */
+ *  where others are pointing. It's drawn only while in front, and this device is on the page only
+ *  while no layer lies in front of it. */
 export function PageView(props: PageViewProps) {
-  return useInFront() ? <PageIfOnDevice {...props} /> : null;
+  const covered = useCovered();
+  if (!useInFront()) return null;
+  return <PageIfOnDevice {...props} on={(props.on ?? true) && !covered} />;
 }
 
 function PageIfOnDevice(props: PageViewProps) {

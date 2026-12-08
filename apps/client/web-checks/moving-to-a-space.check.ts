@@ -11,8 +11,11 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  closeItem,
   createSpaceOfItsOwn,
   dayInBrowser,
+  itemGone,
+  openDetails,
   openSpace,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
@@ -86,7 +89,7 @@ test("moves a task to another space by dropping it on that space's card, and Und
   await expect(message(page, `${bulbs} is in ${to}`)).toBeVisible();
   await expect(tray(page)).toBeHidden();
   await expect.poll(() => namesIn(page, from)).toEqual([first, third]);
-  await expect(page.getByLabel("Title")).toBeHidden();
+  await itemGone(page, bulbs);
   await saveScreenshot(page, testInfo, "moved-to-a-space");
 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -151,9 +154,10 @@ test(
       .getByRole("list", { name: "Upcoming events" })
       .getByLabel(`Event: ${dinner}`)
       .click();
+    await openDetails(page, dinner);
     await page.getByLabel("Put it under a task").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, dinner);
     await saved(page);
     await openSpace(page, "Personal");
     await expect(viewTitle(page)).toHaveText("Personal");

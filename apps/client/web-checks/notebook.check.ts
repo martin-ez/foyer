@@ -4,10 +4,10 @@ import { oneViewport } from "./browser";
 import {
   addNotePage,
   chooseFromNoteMenu,
-  expectNotebookOpened,
   expectOnFreshPage,
   freshPage,
   newNote,
+  notebookLayer,
   noteMenu,
   notePage,
   openNotebookOf,
@@ -21,7 +21,9 @@ import {
   addTask,
   bundleBuildTimeout,
   createSpaceOfItsOwn,
+  openDetails,
   openSpace,
+  openTaskDetails,
   stickerOf,
   taskRow,
 } from "./tasks";
@@ -102,7 +104,7 @@ test(
     await expect(onBody).toBeVisible();
     await saveScreenshot(page, testInfo, "notebook-note-on-task-page");
     await onBody.click();
-    await expectNotebookOpened(page, testInfo, space);
+    await expect(notebookLayer(page, space)).toBeVisible();
     await expect(notePage(page, title, 1)).toBeVisible();
   },
 );
@@ -129,7 +131,7 @@ test(
       .click();
     await page.getByRole("button", { name: `Note: ${recipes}` }).click();
 
-    await expectNotebookOpened(page, testInfo, space);
+    await expect(notebookLayer(page, space)).toBeVisible();
     await expect(notePage(page, recipes, 1)).toBeVisible();
   },
 );
@@ -145,16 +147,17 @@ test(
     await newNote(page, title);
 
     await openSpace(page, space);
-    await taskRow(page, task).click();
+    await openTaskDetails(page, task);
     await page.getByLabel("Put it under another task").fill(title);
     await page.getByRole("button", { name: `Put under “${title}”` }).click();
     await expect(page.getByText(`Under “${title}”`)).toBeVisible();
     await saved(page);
     await page.getByRole("button", { name: `Open “${title}”` }).click();
 
-    await expectNotebookOpened(page, testInfo, space);
+    await expect(notebookLayer(page, space)).toBeVisible();
     await expect(notePage(page, title, 1)).toBeVisible();
     await stickerOf(page, task).click();
+    await openDetails(page, task);
     await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(task);
     await saveScreenshot(page, testInfo, "notebook-task-under-note");
   },

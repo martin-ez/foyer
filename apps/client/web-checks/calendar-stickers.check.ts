@@ -6,6 +6,8 @@ import {
   dayPage,
   describeWeekday,
   isInColumn,
+  layPaper,
+  onPhone,
   openDayInWeek,
   openWeek,
   show,
@@ -21,7 +23,9 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   drag,
+  itemGone,
   openApp,
+  openDetails,
   openSpaceOfItsOwn,
   stickerOf,
 } from "./tasks";
@@ -61,8 +65,10 @@ async function addTaskToDay(page: Page, day: string, down: number, space: string
 
 async function deleteTask(page: Page, title: string) {
   await stickerOf(page, title).click();
+  await openDetails(page, title);
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await itemGone(page, title);
   await expect(stickerOf(page, title)).toBeHidden();
 }
 
@@ -88,6 +94,7 @@ test("adds a task to a day where it was tapped, at the time tapped, which shows 
   await expect(stickerOf(other, title)).toBeVisible();
   expect(await isInColumn(other, stickerOf(other, title), wednesday)).toBe(true);
   await dayLabel(other, wednesday).click();
+  if (onPhone(other)) await layPaper(other, "Day page");
   await expect(dayPage(other, wednesday)).toBeVisible();
   await expect(stickerOf(other, title)).toBeVisible();
   await show(other, "Month");

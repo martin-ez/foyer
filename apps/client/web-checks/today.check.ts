@@ -17,9 +17,11 @@ import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeItem,
+  itemPage,
   openSpaceOfItsOwn,
+  openTaskDetails,
   sameMemberOnAnotherDevice,
-  taskRow,
   todayInBrowser,
   viewTitle,
 } from "./tasks";
@@ -30,11 +32,11 @@ test.beforeEach(() => {
 
 async function addTaskForToday(page: Page, time = "", days = 0): Promise<string> {
   const title = await addTask(page);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(await dayAfterToday(page, days));
+  await openTaskDetails(page, title);
+  await page.getByLabel("Date", { exact: true }).fill(await dayAfterToday(page, days));
   if (time) await page.getByLabel("Time", { exact: true }).fill(time);
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
   await saved(page);
   return title;
 }
@@ -89,8 +91,8 @@ test("lists today's tasks, those with a time first, to open", async ({ page }, t
   await saveScreenshot(page, testInfo, "today");
 
   await tasks.getByRole("button", { name: title }).click();
-  await expect(page.getByLabel("Title")).toHaveValue(title);
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(itemPage(page, title)).toBeVisible();
+  await closeItem(page, title);
 });
 
 test("moves a day at a time with its arrows, listing that day's tasks, and Today comes back", async ({
@@ -100,27 +102,20 @@ test("moves a day at a time with its arrows, listing that day's tasks, and Today
   const today = await addTaskForToday(page);
   const tomorrow = await addTaskForToday(page, "10:00", 1);
   await openToday(page);
-  const onPhone = testInfo.project.name === "phone";
 
   await page.getByRole("button", { name: "Next day" }).click();
 
   await expect(viewTitle(page)).toHaveText("Tomorrow");
   await expect(page.getByText(await describeNearDay(page, 1), { exact: true })).toBeVisible();
-  if (onPhone) {
-    await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
-  } else {
-    const tasks = todayTasks(page, "tomorrow");
-    await expect(tasks.getByRole("button", { name: tomorrow })).toBeVisible();
-    await expect(tasks.getByRole("button", { name: today })).toBeHidden();
-  }
+  const tasks = todayTasks(page, "tomorrow");
+  await expect(tasks.getByRole("button", { name: tomorrow })).toBeVisible();
+  await expect(tasks.getByRole("button", { name: today })).toBeHidden();
   await saveScreenshot(page, testInfo, "today-tomorrow");
 
   await page.getByRole("button", { name: "Previous day" }).click();
   await page.getByRole("button", { name: "Previous day" }).click();
   await expect(viewTitle(page)).toHaveText("Yesterday");
-  if (!onPhone) {
-    await expect(todayTasks(page, "yesterday").getByRole("button", { name: today })).toBeHidden();
-  }
+  await expect(todayTasks(page, "yesterday").getByRole("button", { name: today })).toBeHidden();
 
   await todayButton(page).click();
 
@@ -179,8 +174,8 @@ test("adds a task where the day's page is tapped, opens it from its sticker, and
   await saved(page);
 
   await sticker.click();
-  await expect(page.getByLabel("Title")).toHaveValue(title);
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(itemPage(page, title)).toBeVisible();
+  await closeItem(page, title);
 
   await page.getByRole("button", { name: "Give the page the whole width" }).click();
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
@@ -234,11 +229,11 @@ test("puts a repeating task ticked on Today back on today when it's unticked the
 }, async ({ page }) => {
   const space = await openSpaceOfItsOwn(page);
   const title = await addTask(page);
-  await taskRow(page, title).click();
-  await page.getByLabel("Date").fill(await todayInBrowser(page));
+  await openTaskDetails(page, title);
+  await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
   await page.getByRole("radio", { name: "Weekly" }).click();
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
   await saved(page);
   await openToday(page);
 
@@ -259,7 +254,7 @@ test("says when today has nothing to do, and shows today's event, the one on now
 }, testInfo) => {
   await signIn(page, memberOfItsOwn(todayMembers, testInfo));
   await upToDate(page);
-  await expect(page.getByText("Nothing to do today", { exact: true })).toBeVisible();
+  await expect(page.getByText("No tasks today.", { exact: true })).toBeVisible();
   await connectAtFakeGoogle(page, /^Continue as /);
   const title = `Dentist ${Date.now()}`;
   const today = await todayInBrowser(page);
@@ -287,8 +282,8 @@ test("says when today has nothing to do, and shows today's event, the one on now
   await expect(event).toBeVisible();
   await saveScreenshot(page, testInfo, "today-event");
   await event.click();
-  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(title);
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(itemPage(page, title)).toBeVisible();
+  await closeItem(page, title);
 
   const onNow = `Piano ${Date.now()}`;
   await addEventOnNow(page, onNow);

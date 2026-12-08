@@ -1,7 +1,7 @@
 import { a4Portrait } from "@foyer/shared";
 import { Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { fittedCamera, type Point, pointOnPage } from "../src/page/sheet-camera";
+import { openingCamera, type Point, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { framesSentBy, handwriting, inkDevice, inkFollowed, inkPixels, line } from "./ink";
@@ -9,8 +9,10 @@ import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
+  addUnderOpenTask,
   boxOf,
   bundleBuildTimeout,
+  itemPage,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
@@ -29,8 +31,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   const party = await addTask(page, `Party ${Date.now()}`);
   await taskRow(page, party).click();
   const cake = `Cake ${Date.now()}`;
-  await page.getByLabel("New task under it").fill(cake);
-  await page.getByRole("button", { name: "Add under it" }).click();
+  await addUnderOpenTask(page, party, cake);
   const sticker = stickerOf(page, cake);
   await expect(sticker).toBeVisible();
   const sheet = sheetOf(page, party);
@@ -53,7 +54,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBe(0);
 
   await iPad.addStrokes(pageId, [
-    { samples: line({ x: 500, y: 200 }, { x: 80, y: 640 }), tool: Tool.MONOLINE, size: 12 },
+    { samples: line({ x: 500, y: 200 }, fromSticker), tool: Tool.MONOLINE, size: 12 },
   ]);
   await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
   await page.reload();
@@ -72,9 +73,7 @@ test(
     const title = await addTask(page);
     await taskRow(page, title).click();
     const under = `Write it up ${Date.now()}`;
-    await page.getByLabel("New task under it").fill(under);
-    await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, under)).toBeVisible();
+    await addUnderOpenTask(page, title, under);
     await saved(page);
     const sheet = sheetOf(page, title);
     const pageId = await inkFollowed(sent);
@@ -95,14 +94,14 @@ test(
 );
 
 function sheetOf(page: Page, title: string): Locator {
-  return page.getByLabel(title, { exact: true });
+  return itemPage(page, title);
 }
 
 async function middleOnPage(sheet: Locator, of: Locator): Promise<Point> {
   const desk = await boxOf(sheet);
   const box = await boxOf(of);
   const at = { x: box.x - desk.x + box.width / 2, y: box.y - desk.y + box.height / 2 };
-  return pointOnPage(fittedCamera(desk, a4Portrait), at);
+  return pointOnPage(openingCamera(desk, a4Portrait, "width"), at);
 }
 
 async function zoomAndMoveAround(page: Page, around: Locator) {

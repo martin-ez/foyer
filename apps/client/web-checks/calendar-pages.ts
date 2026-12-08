@@ -2,17 +2,66 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { openCard } from "./moving";
 import { boxOf } from "./tasks";
 
-/** Shows the Calendar's day, week or month page. */
-export function show(page: Page, span: "Day" | "Week" | "Month") {
-  return page.getByRole("radio", { name: span }).click();
+/** Whether the page lays the Calendar out for a phone, as the app does below 700 points wide. */
+export function onPhone(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 0) < 700;
 }
+
+/** Shows the Calendar's day, week or month, through its switch on a wide screen. On a phone, the
+ *  week or the month is laid over the day's list from the pile, and Day puts it back. */
+export async function show(page: Page, span: "Day" | "Week" | "Month") {
+  if (!onPhone(page)) {
+    await page.getByRole("radio", { name: span }).click();
+  } else if (span === "Day") {
+    await putPaperBack(page);
+  } else {
+    await layPaper(page, span);
+  }
+}
+
+/** The pile of papers in the corner of the Calendar on a phone, named by the papers in it, such as
+ *  "Day page, week and month". */
+export function paperPile(page: Page): Locator {
+  return page.getByRole("button", { name: /^(Day page|Week)(, week)? and (week|month)$/ });
+}
+
+/** Lays a paper over the Calendar's list on a phone, by tapping the pile and then its card, unless
+ *  it lies there already. */
+export async function layPaper(page: Page, paper: "Day page" | "Week" | "Month") {
+  const pile = paperPile(page);
+  await expect(pile).toBeVisible();
+  const inPile = ((await pile.getAttribute("aria-label")) ?? "").toLowerCase();
+  if (!inPile.includes(paper.toLowerCase())) return;
+  await pile.click();
+  await page.getByRole("button", { name: new RegExp(`^${paper}, `) }).click();
+  await expect(paperPile(page)).not.toHaveAttribute("aria-label", new RegExp(paper, "i"));
+}
+
+/** Puts the paper lying over the Calendar's list on a phone back in the pile, by panning its page
+ *  down from its top near the right edge, below a week's days' numbers and clear of the stickers,
+ *  unless the list lies alone. */
+export async function putPaperBack(page: Page) {
+  const pile = paperPile(page);
+  await expect(pile).toBeVisible();
+  if ((await pile.getAttribute("aria-label")) === allPapers) return;
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  await page.mouse.move(width * 0.85, height * 0.68);
+  await page.mouse.down();
+  await page.mouse.move(width * 0.85, height * 0.99, { steps: 12 });
+  await page.mouse.up();
+  await expect(pile).toHaveAttribute("aria-label", allPapers);
+}
+
+const allPapers = "Day page, week and month";
 
 /** Shows the Calendar's upcoming events, where its New event is: above its week's page, not
  *  beside its day's or its month's. Opens the Calendar on its week, unless it's in front already. */
 export async function showUpcomingEvents(page: Page) {
-  const week = page.getByRole("radio", { name: "Week" });
-  if (!(await week.isVisible())) await openCard(page, "Calendar");
-  await week.click();
+  const inFront = onPhone(page)
+    ? paperPile(page).or(page.getByRole("button", { name: "Next week" }))
+    : page.getByRole("radio", { name: "Week" });
+  if (!(await inFront.first().isVisible())) await openCard(page, "Calendar");
+  await show(page, "Week");
   await expect(page.getByText("Upcoming events", { exact: true })).toBeVisible();
 }
 
@@ -112,11 +161,13 @@ export async function isInColumn(page: Page, sticker: Locator, day: string): Pro
 }
 
 /** Opens the page of a weekday of the week `weeks` weeks from this one, counted from Monday as 0,
- *  and returns the day as the app describes it. */
+ *  and returns the day as the app describes it. On a phone, the day's list comes back, and its page
+ *  is laid over it. */
 export async function openDayInWeek(page: Page, weeks: number, weekday: number): Promise<string> {
   await openWeek(page, weeks);
   const day = await describeWeekday(page, weeks, weekday);
   await dayLabel(page, day).click();
+  if (onPhone(page)) await layPaper(page, "Day page");
   return day;
 }
 
@@ -135,7 +186,8 @@ export function describeDayOfMonth(page: Page, months: number, day: number): Pro
 }
 
 /** Opens the page of a day of the month `months` months from this one, through the month pages,
- *  and returns the day as the app describes it. */
+ *  and returns the day as the app describes it. On a phone, the day's list comes back, and its page
+ *  is laid over it. */
 export async function openDayInMonth(page: Page, months: number, day: number): Promise<string> {
   await show(page, "Month");
   await backToToday(page);
@@ -145,6 +197,7 @@ export async function openDayInMonth(page: Page, months: number, day: number): P
   const name = await describeDayOfMonth(page, months, day);
   await pickDayInMonth(page, name);
   await dayLabel(page, name).click();
+  if (onPhone(page)) await layPaper(page, "Day page");
   return name;
 }
 

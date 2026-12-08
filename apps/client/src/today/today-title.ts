@@ -2,7 +2,7 @@ import { daysBetween } from "@foyer/shared";
 import { calendarTitle } from "../calendar/calendar-title";
 
 /** What the Calendar's title row says on a day, and how sentences say the day: by its `name`,
- *  such as "Tasks for today", and `when`, such as "Nothing to do on Friday 11". */
+ *  such as "Tasks for today", and `when`, such as "No tasks on Friday 11". */
 export type TodayTitle = { title: string; subtitle?: string; name: string; when: string };
 
 /** How the Calendar names the `day` it shows: Today alone; Yesterday or Tomorrow over the day's

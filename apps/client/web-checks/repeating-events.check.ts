@@ -8,7 +8,15 @@ import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { repeatingEventMembers, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { addTask, bundleBuildTimeout, createSpaceOfItsOwn, openSpace } from "./tasks";
+import {
+  addTask,
+  askWhereToMove,
+  bundleBuildTimeout,
+  closeItem,
+  createSpaceOfItsOwn,
+  openDetails,
+  openSpace,
+} from "./tasks";
 
 /** A weekday of the week `weeks` weeks from this one, counted from Monday as 0, as an ISO 8601 date
  *  in the browser's time zone. */
@@ -91,11 +99,14 @@ test(
     await saveScreenshot(page, testInfo, "repeating-events-upcoming");
 
     await onItsDay.click();
-    await expect(page.getByText("Repeats. Changes here are to this day only")).toBeVisible();
+    const moving = await askWhereToMove(page, title);
     await expect(
-      page.getByText("A repeating event moves with its series, in Google Calendar."),
+      moving.getByText("A repeating event moves with its series, in Google Calendar."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Move to / })).toHaveCount(0);
+    await expect(moving.getByRole("button", { name: /^Move to / })).toHaveCount(0);
+    await moving.getByRole("button", { name: "Close", exact: true }).click();
+    await openDetails(page, title);
+    await expect(page.getByText("Repeats. Changes here are to this day only")).toBeVisible();
     await page.getByLabel("Put it under a task").fill(title);
     await expect(page.getByRole("button", { name: `Put under “${sameSpace}”` })).toBeVisible();
     await expect(
@@ -105,7 +116,7 @@ test(
     await page.getByLabel("Title").fill(`${title}, at Ana's`);
     await saveScreenshot(page, testInfo, "repeating-event-editor");
     await page.getByRole("button", { name: "Save" }).click();
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, `${title}, at Ana's`);
 
     await expect(week.getByRole("button", { name: `Event: ${title}, at Ana's` })).toBeVisible();
     await expect(upcoming.getByRole("button", { name: `Event: ${title}, at Ana's` })).toHaveCount(

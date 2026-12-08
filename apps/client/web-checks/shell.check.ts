@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { oneViewport } from "./browser";
+import { paperPile, show } from "./calendar-pages";
 import { allCardsHeading, card, openCard, showAllCards } from "./moving";
 import { dayTitleInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -18,7 +19,8 @@ test("opens on the Calendar on today, and each card's view at its own address", 
 }, testInfo) => {
   await expect(page).toHaveURL(/\/calendar$/);
   await expect(viewTitle(page)).toHaveText("Today");
-  await expect(page.getByRole("radio", { name: "Day" })).toBeChecked();
+  if (testInfo.project.name === "phone") await expect(paperPile(page)).toBeVisible();
+  else await expect(page.getByRole("radio", { name: "Day" })).toBeChecked();
   await saveScreenshot(page, testInfo, "today");
 
   await openCard(page, "Inbox");
@@ -92,7 +94,7 @@ test("keeps the week the Calendar was left on, while another view is in front an
   page,
 }, testInfo) => {
   const nextWeek = await describeWeekInBrowser(page, 1);
-  await page.getByRole("radio", { name: "Week" }).click();
+  await show(page, "Week");
   await page.getByRole("button", { name: "Next week" }).click();
   await expect(viewTitle(page)).toHaveText("Next week");
   await expect(page).toHaveURL(/\/calendar\?span=week&date=\d{4}-\d{2}-\d{2}$/);
@@ -107,14 +109,16 @@ test("keeps the week the Calendar was left on, while another view is in front an
   await page.reload();
   await upToDate(page);
   await expect(viewTitle(page)).toHaveText("Next week");
-  await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+  if (testInfo.project.name !== "phone") {
+    await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+  }
   await expect(page.getByLabel(nextWeek, { exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "calendar-week-reloaded");
 
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(viewTitle(page)).toHaveText("This week");
   await expect(page).toHaveURL(/\/calendar\?span=week$/);
-  await page.getByRole("radio", { name: "Day" }).click();
+  await show(page, "Day");
   await expect(viewTitle(page)).toHaveText("Today");
   await expect(page).toHaveURL(/\/calendar$/);
 });

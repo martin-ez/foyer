@@ -39,10 +39,13 @@ export const colours = {
   /** The faint red of a margin line, such as the one down a day page's left column, or under a
    *  sheet's heading, as on an index card. */
   margin: "rgba(176, 48, 42, 0.35)",
-  /** The dimming behind a question that waits for an answer. */
+  /** The dimming behind a question that waits for an answer, and behind an item opened in front of
+   *  a view. */
   dimmed: "rgba(43, 40, 35, 0.3)",
   /** The lighter dimming of a view on a phone while a row is carried over the tray of spaces. */
   underTray: "rgba(60, 48, 30, 0.16)",
+  /** The lighter dimming over an item's page with another opened on top of it. */
+  dimmedUnder: "rgba(31, 29, 26, 0.16)",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
@@ -141,11 +144,9 @@ export const sizes = {
   /** The height of a small pencil button among a view's arrows, such as Today, which still takes
    *  a touch target's height to tap. */
   smallButton: 34,
-  /** An arrow's width on a phone when the Calendar's switch shares the row. */
-  tightArrow: 36,
-  /** The Calendar's switch: each choice's width on a phone and on a wide screen, its height, and
-   *  the space between the choices and the switch's outline. */
-  switch: { choice: { phone: 32, wide: 36 }, height: 30, inset: 3 },
+  /** The Calendar's switch on a wide screen: each choice's width, its height, and the space
+   *  between the choices and the switch's outline. */
+  switch: { choice: 36, height: 30, inset: 3 },
   /** Small things drawn in views: a box to tick or a handle, a swatch, and the round mark on
    *  today's number or the room a sticker keeps for its box. */
   mark: { small: 16, medium: 24, large: 32 },
@@ -463,6 +464,46 @@ export const pageTurn = { perspective: 4, shade: 0.6 } as const;
 /** How far a button sinks while it's pressed. */
 export const pressedSink = 1;
 
+/** An item opened as a layer in front of a view: `edge` from the view's top and foot on a wide
+ *  screen, Close `close.beside` its top-right corner or `close.above` it on a phone, each layer on
+ *  top a `step` further, and its page's head measured on a page `head.width` points wide. */
+export const layers = {
+  edge: 36,
+  step: { x: 30, y: 14 },
+  close: { beside: 14, above: 10 },
+  /** A layer's shadow on the view behind it. */
+  shadow: [
+    { x: 0, y: 2, blur: 4, colour: "rgba(60, 48, 30, 0.18)" },
+    { x: 0, y: 18, blur: 44, colour: "rgba(31, 29, 26, 0.34)" },
+  ] as readonly Shadow[],
+  /** The head across the top of an item's page: `inset` from its top and sides, a task's round tick
+   *  before its title, the title over its second line `lines` apart, and its space in a pill at the
+   *  end, `gap` between them; the page's stickers and writing start `below` it. */
+  head: {
+    width: 369,
+    inset: 26,
+    gap: 12,
+    lines: 2,
+    below: 16,
+    tick: { size: 26, top: 2, line: 1.5 },
+    title: { family: "typed", weight: "semiBold", size: 22, colour: "black", lineHeight: 1.3 },
+    line: { family: "printed", weight: "light", size: 14, colour: "label", lineHeight: 1.3 },
+    space: {
+      top: 6,
+      across: 9,
+      down: 3,
+      look: {
+        family: "printed",
+        weight: "semiBold",
+        size: 10,
+        colour: "label",
+        letterSpacing: 0.1,
+        capitals: true,
+      },
+    },
+  },
+} as const;
+
 /** How a kind of text on a card looks on a card `cards.width` points wide, and the least size it
  *  shrinks to on a smaller card. */
 export type CardTextLook = TextLook & { least?: number };
@@ -608,6 +649,83 @@ export const cards = {
   } satisfies Record<string, CardTextLook>,
 } as const;
 
+/** A slot in the pile of papers: how far its card lies in from the view's left edge, how much of
+ *  the card shows above the view's foot, and how far it's turned, in degrees. */
+export type PileSlot = { left: number; shows: number; turn: number };
+
+/** The papers a view lays over its list on a phone, waiting as cards in a pile in the view's
+ *  bottom-left corner, on the capture button's row: the day's page in front, then the week and the
+ *  month. A card reaches below the view's foot, so only its top shows. */
+export const pile = {
+  /** A card's width in the pile, and its height, most of which lies below the view's foot. */
+  card: { width: 112, height: 220 },
+  /** Where the cards lie in the pile, front first. */
+  slots: [
+    { left: 22, shows: 98, turn: -4 },
+    { left: 42, shows: 118, turn: 2 },
+    { left: 62, shows: 138, turn: 7 },
+  ] as readonly PileSlot[],
+  /** Fanned out across the width: in from each side, apart, and, with two cards, apart around
+   *  the middle; how much of each shows, the middle one of three a little higher, and the one
+   *  under a finger higher still; and how each is turned, from the left. */
+  fanned: {
+    inset: 10,
+    gap: 2,
+    pairGap: 18,
+    shows: 160,
+    middle: 168,
+    lifted: 214,
+    turns: { three: [-4, 0, 4], two: [-3, 3] } as Readonly<Record<"three" | "two", number[]>>,
+  },
+  /** The rings a wall calendar's month hangs from, along the top of its card: how many, how far
+   *  in the first is, how far apart they are, their size and how far above the card they rise. */
+  rings: { count: 7, first: 10.5, apart: 16.33, width: 3, height: 11, rise: 6 },
+  /** What's printed on a card: its name and the line under it, `inset` in from the card's left
+   *  edge, and below them, the paper in small, `drawingTop` down. */
+  inset: 10,
+  nameTop: 9,
+  lineTop: 26,
+  drawingTop: 44,
+  /** The paper in small: the day page's rules, `rule` apart from `ruleInset` in, its margin and
+   *  how far it lies in, and its stickers; the days of a week or a month, `day` wide from `dayInset`
+   *  in, a month's weeks `week` tall, and the round mark on today. */
+  drawing: {
+    ruleInset: 6,
+    ruleTop: 3,
+    rule: 9,
+    rules: 9,
+    margin: 52,
+    sticker: { width: 38, height: 8, left: 8, first: 6, apart: 14 },
+    writing: { left: 60, width: 40, height: 9, first: 6, apart: 12 },
+    dayInset: 6,
+    day: 15.7,
+    weeksTop: 12,
+    week: 13,
+    dayNumberInset: 2,
+    dotBelow: 9,
+    weekSticker: { width: 12.7, height: 6, first: 16, apart: 8 },
+    today: 12,
+    dot: 3,
+  },
+  shadow: [
+    { x: 0, y: 0, blur: 0, spread: 0.8, colour: "rgba(60, 48, 30, 0.12)" },
+    { x: 0, y: -1, blur: 8, colour: "rgba(60, 48, 30, 0.12)" },
+    { x: 0, y: 6, blur: 16, colour: "rgba(60, 48, 30, 0.18)" },
+  ] as readonly Shadow[],
+  corner: 5,
+  text: {
+    /** A card's name: Day page, Week or Month. */
+    name: { family: "typed", weight: "semiBold", size: 12.5, colour: "black" },
+    /** Under its name: what's on the day's page, the week's days, or the month. */
+    line: { family: "printed", weight: "regular", size: 10.5, colour: "label" },
+    /** The weekdays' initials over the month in small. */
+    weekday: { family: "printed", weight: "regular", size: 7.5, colour: "faint" },
+    /** A day's number in the month in small, and in the week in small. */
+    monthDay: { family: "printed", weight: "regular", size: 8, colour: "strong" },
+    weekDay: { family: "printed", weight: "medium", size: 8.5, colour: "strong" },
+  } satisfies Record<string, TextLook>,
+} as const;
+
 /** Shadows as a CSS `box-shadow`, which React Native takes on the iPad and the web. */
 export function boxShadow(shadows: readonly Shadow[]): string {
   if (shadows.length === 0) return "none";
@@ -617,6 +735,12 @@ export function boxShadow(shadows: readonly Shadow[]): string {
         `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${spread === undefined ? "" : `${spread}px `}${colour}`,
     )
     .join(", ");
+}
+
+/** A kind of text drawn `scale` times its size, as on an item's page, whose head grows and shrinks
+ *  with the layer it's opened in. */
+export function scaledTextStyle(look: TextLook, scale: number): TextStyle {
+  return textStyle({ ...look, size: look.size * scale });
 }
 
 /** A kind of text on a card `scale` times as wide as `cards.width`, never smaller than its least
