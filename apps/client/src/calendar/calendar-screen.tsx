@@ -42,11 +42,9 @@ import { useOpenedOnDay } from "./opened-on-day";
 import { SpanSwitch } from "./span-switch";
 import { useMinute } from "./use-minute";
 
-/** The household's calendar, on the day, week or month its address names, or today's day: a
- *  day's tasks beside its page on a wide screen, and on a phone today's list or another day's page
- *  alone; or a week's or a month's page under the upcoming events. Where it is stays while Foyer
- *  runs, and on the web in its address. Tapping an empty spot on a page adds something there, and
- *  a tapped sticker opens its item. */
+/** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
+ *  it runs and in its address. A day shows its tasks beside its page, but a phone shows today's
+ *  list or another day's page alone; a week or a month shows its page under the upcoming events. */
 export function CalendarScreen() {
   const asked = useLocalSearchParams<CalendarParams>();
   const [place, setPlace] = useState(() => calendarPlaceFrom(asked));
@@ -132,7 +130,6 @@ function CalendarDay({
   );
 }
 
-/** Today's tasks on a phone, under the one event that matters now. */
 function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: string) => void }) {
   const { state } = useHousehold();
   const now = useMinute();

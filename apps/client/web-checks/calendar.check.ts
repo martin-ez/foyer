@@ -22,7 +22,6 @@ function shownPage(page: Page, name: string) {
   return page.getByLabel(name, { exact: true });
 }
 
-/** Expects the Calendar on today: its page on a wide screen, and on a phone its list alone. */
 async function expectToday(page: Page, testInfo: TestInfo) {
   await expect(viewTitle(page)).toHaveText("Today");
   const day = dayPage(page, await describeDayInBrowser(page, 0));

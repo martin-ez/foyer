@@ -82,8 +82,6 @@ test("moves a zoomed page by scrolling", async ({ page }, testInfo) => {
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** The page of a day the Calendar shows: today's, beside its list on a wide screen, or on a phone,
- *  where today shows its list alone, tomorrow's. */
 async function aDaysPage(page: Page, testInfo: TestInfo) {
   const onPhone = testInfo.project.name === "phone";
   if (onPhone) await page.getByRole("button", { name: "Next day" }).click();
