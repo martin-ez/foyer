@@ -1,6 +1,8 @@
+import { Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Locator, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
+import { framesSentBy, inkDevice, inkFollowed, inkPixels, line } from "./ink";
 import {
   addNotePage,
   chooseFromNoteMenu,
@@ -109,6 +111,41 @@ test(
     await expect(notePage(page, title, 1)).toBeVisible();
   },
 );
+
+test("shows on a note's sticker the ink another device wrote on the note's first page", async ({
+  page,
+}, testInfo) => {
+  const sent = framesSentBy(page);
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const task = await addTask(page, `Picnic ${Date.now()}`);
+  await openNotebookOf(page, space);
+  const title = `Basket ${Date.now()}`;
+  await newNote(page, title);
+  const firstPage = await inkFollowed(sent);
+  expect(firstPage).toMatch(/^item:/);
+  await chooseFromNoteMenu(page, "Put under another item");
+  await page.getByLabel("Put it under a task or note").fill(task);
+  await page.getByRole("button", { name: `Put under “${task}”` }).click();
+  await saved(page);
+
+  const iPad = await inkDevice(page);
+  await iPad.addStrokes(
+    firstPage,
+    [120, 180, 240, 300].map((y) => ({
+      samples: line({ x: 60, y }, { x: 520, y }),
+      tool: Tool.MONOLINE,
+      size: 16,
+    })),
+  );
+  await page.reload();
+  await upToDate(page);
+  await openSpace(page, space);
+  await taskRow(page, task).click();
+  const sticker = page.getByRole("button", { name: `Note: ${title}` });
+  await expect(sticker).toBeVisible();
+  await expectOnAnotherDevice.poll(() => inkPixels(page, sticker)).toBeGreaterThan(20);
+  await saveScreenshot(page, testInfo, "notebook-note-sticker-with-ink");
+});
 
 test(
   "opens a note stuck on a page in another space's notebook in its own space's notebook",

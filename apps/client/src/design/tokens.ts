@@ -167,6 +167,9 @@ export const sizes = {
   sticker: {
     twoLines: { tick: 26, end: 16, notch: 5 },
     oneLine: { tick: 20, end: 12, notch: 4 },
+    /** A note's slip, turned `turn` degrees: its first page in small, `inset` in and `page` tall,
+     *  its title `gap` under it, and that page's ink drawn `ink` points wider so it still shows. */
+    slip: { inset: 5, page: 60, gap: 4, turn: -2, ink: 0.5 },
   },
   /** A space's tab beside its name: its width and height, and the space between it and the name. */
   spaceTab: { width: 7, height: 10, gap: 6 },
@@ -253,6 +256,8 @@ export const textLooks = {
   smallButton: { family: "typed", weight: "regular", size: 14, colour: "strong" },
   /** What people wrote, set small: a sticker's title. */
   note: { family: "typed", weight: "regular", size: 14, colour: "black" },
+  /** What people wrote, set smallest: a note's title on its sticker, under its first page. */
+  slip: { family: "typed", weight: "regular", size: 9, colour: "black", lineHeight: 1.25 },
   /** A person's initial, on their marker, and smaller on their chip. */
   initial: {
     family: "typed",

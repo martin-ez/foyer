@@ -135,6 +135,7 @@ export {
 export {
   itemStickerSize,
   nextStickerSpot,
+  noteStickerSize,
   type PagePoint,
   pageMargin,
   type StickerKindName,

@@ -4,9 +4,10 @@ import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/st
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useToday } from "../calendar/use-today";
-import { NotePicture, Picture, Scribble } from "../design/pictures";
+import { Picture, Scribble } from "../design/pictures";
 import { lifted, notchShade, stuck, text, textState } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
+import { NoteInSmall } from "../notebook/note-in-small";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
 import { describeSticker, stickerClock } from "./describe-sticker";
@@ -22,7 +23,7 @@ const shapes: Partial<Record<StickerKind, Shape>> = {
   [StickerKind.NOTE]: "slip",
 };
 
-type Look = (typeof sizes.sticker)[keyof typeof sizes.sticker];
+type Look = (typeof sizes.sticker)["twoLines" | "oneLine"];
 
 /** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. One
  *  whose item the member sees can be dragged and tapped, and a task's ticked; one whose item they
@@ -159,13 +160,15 @@ function StickerView({
           { left: at.x, top: at.y, ...drawn },
           shape === undefined ? styles.outline : styles[shape],
           shape === undefined ? null : dragged ? lifted : stuck,
+          shape === "slip" && !dragged ? styles.slipTurned : null,
           dragged ? styles.held : null,
         ]}
       >
         {shape === "ticket" ? (
           <TicketCut size={drawn} notch={look.notch} middle={size.height / 2} />
         ) : null}
-        {shape && item ? (
+        {shape === "slip" && item ? <SlipContents item={item} size={size} /> : null}
+        {shape && shape !== "slip" && item ? (
           <Contents
             shape={shape}
             item={item}
@@ -204,7 +207,7 @@ function Contents({
   oneLine,
   today,
 }: {
-  shape: Shape;
+  shape: Exclude<Shape, "slip">;
   item: Item;
   ticked: string | null;
   look: Look;
@@ -221,15 +224,11 @@ function Contents({
         { height, paddingRight: look.end, paddingLeft: shape === "ticket" ? look.end : 0 },
       ]}
     >
-      {shape === "ticket" ? null : (
+      {shape === "label" ? (
         <View style={[styles.start, { width: height }]}>
-          {shape === "label" ? (
-            <RoundTick size={look.tick} ticked={ticked} />
-          ) : (
-            <NotePicture size={look.tick} />
-          )}
+          <RoundTick size={look.tick} ticked={ticked} />
         </View>
-      )}
+      ) : null}
       <View style={styles.words}>
         <Text style={[text.note, struck]} numberOfLines={1}>
           {clock === null ? null : <Text style={styles.clock}>{clock} </Text>}
@@ -237,6 +236,26 @@ function Contents({
         </Text>
         {oneLine ? null : <SecondLine details={rowDetails(item, { today })} numberOfLines={1} />}
       </View>
+    </View>
+  );
+}
+
+const slip = sizes.sticker.slip;
+
+function SlipContents({ item, size }: { item: Item; size: PageSize }) {
+  const page = { width: size.width - 2 * slip.inset, height: slip.page };
+  const inside = {
+    width: page.width - 2 * lines.hairline,
+    height: page.height - 2 * lines.hairline,
+  };
+  return (
+    <View style={[styles.slipContents, { padding: slip.inset, gap: slip.gap }]}>
+      <View style={[styles.slipPage, page]}>
+        <NoteInSmall noteId={item.id} width={inside.width} height={inside.height} />
+      </View>
+      <Text style={text.slip} numberOfLines={1}>
+        {item.title}
+      </Text>
     </View>
   );
 }
@@ -324,7 +343,21 @@ const styles = StyleSheet.create({
   sticker: { position: "absolute", pointerEvents: "auto" },
   label: { backgroundColor: colours.sticker, borderRadius: radii.round },
   ticket: { borderRadius: radii.sticker },
-  slip: { backgroundColor: colours.sticker, borderRadius: radii.sticker },
+  slip: { backgroundColor: colours.sticker, borderRadius: radii.paper },
+  slipTurned: { transform: [{ rotate: `${sizes.sticker.slip.turn}deg` }] },
+  slipContents: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    right: 0,
+    pointerEvents: "none",
+  },
+  slipPage: {
+    backgroundColor: colours.page,
+    borderColor: colours.notebookGuide,
+    borderWidth: lines.hairline,
+    overflow: "hidden",
+  },
   outline: {
     borderRadius: radii.sticker,
     borderColor: colours.faint,
