@@ -49,9 +49,7 @@ import { tapSlop } from "./sticker-drag";
 
 /** A page lying on the desk, fitted as its layout asks, in a view that iOS zooms and moves as one
  *  sheet, so everything on the page moves with it in every frame of a pinch, drawn again sharp once
- *  it rests. A touch that moves or zooms the page isn't a tap. A notebook's page turns as
- *  `PageTurningContext` says, and where a sideways swipe turns it, a swipe across a page that
- *  can't move sideways does. */
+ *  it rests. A touch that moves or zooms the page isn't a tap. */
 export function PageSheet({
   size,
   ruling,

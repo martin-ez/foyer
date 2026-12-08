@@ -26,8 +26,7 @@ import { tapSlop } from "./sticker-drag";
 
 /** A page lying on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout
  *  asks. Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling moves it. A click
- *  that doesn't move is a tap. A notebook's page turns as `PageTurningContext` says, and where a
- *  sideways swipe turns it, a swipe across a page that can't move sideways does. */
+ *  that doesn't move is a tap. */
 export function PageSheet({
   size,
   ruling,

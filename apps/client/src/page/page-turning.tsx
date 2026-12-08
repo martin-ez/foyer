@@ -18,7 +18,8 @@ export type PageTurning = {
   next?: NextPage;
   canGoBack: boolean;
   canGoOn: boolean;
-  /** Whether a sideways swipe on the page turns it, as on a phone. */
+  /** Whether a sideways swipe turns the page, as on a phone, while it's too narrow to move
+   *  sideways. */
   swipes: boolean;
   /** Holds the page turned as far as a swipe has turned it. */
   drag: (turn: number) => void;

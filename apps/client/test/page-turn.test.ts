@@ -6,7 +6,6 @@ import {
   turnLetGo,
   turnSteps,
 } from "../src/page/page-turn";
-import { deskMargin, fitsAcross } from "../src/page/sheet-camera";
 
 const both = { canGoBack: true, canGoOn: true };
 
@@ -76,23 +75,5 @@ describe("the angle of a page as it turns", () => {
     expect(turnSteps[0]).toBe(0);
     expect(turnSteps.at(-1)).toBe(1);
     expect([...turnSteps].sort((a, b) => a - b)).toEqual(turnSteps);
-  });
-});
-
-describe("whether a page can move sideways", () => {
-  const page = { width: 600, height: 800 };
-  const view = { width: 600 + deskMargin * 2, height: 900 };
-
-  it("can't when it's no wider than the room across the desk", () => {
-    expect(fitsAcross(view, page, 1)).toBe(true);
-    expect(fitsAcross(view, page, 0.5)).toBe(true);
-  });
-
-  it("can once it's zoomed wider than that room", () => {
-    expect(fitsAcross(view, page, 1.1)).toBe(false);
-  });
-
-  it("counts the room left beside the page for what's printed there", () => {
-    expect(fitsAcross({ ...view, aside: deskMargin * 3 }, page, 1)).toBe(false);
   });
 });

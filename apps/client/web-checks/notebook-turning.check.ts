@@ -118,3 +118,48 @@ test("on a phone, turns a notebook's page with a swipe that it follows, and lets
   await swipe(page, notePage(page, title, 1), -0.2, { flick: true });
   await expectOnFreshPage(page);
 });
+
+test("doesn't turn a notebook's page with a swipe on an iPad, and moves it instead once a phone zooms in on it", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  await openNotebookOf(page, space);
+  const title = `Bike repairs ${Date.now()}`;
+  await newNote(page, title, "Chain");
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+  const sheet = notePage(page, title, 1);
+  const written = page.getByRole("button", { name: "Chain", exact: true });
+
+  if (testInfo.project.name === "phone") {
+    await pinchOut(page, sheet);
+    await expect(page.getByText("Page 1 of 2 · swipe to turn", { exact: true })).toBeVisible();
+  } else {
+    await expect(page.getByText("Page 1 of 2", { exact: true })).toBeVisible();
+  }
+  const before = await boxOf(written);
+  await swipe(page, sheet, -0.7);
+  await expect(sheet).toBeVisible();
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+  if (testInfo.project.name === "phone") {
+    await expect.poll(async () => (await boxOf(written)).x).toBeLessThan(before.x - 20);
+  }
+});
+
+async function pinchOut(page: Page, sheet: Locator) {
+  const box = await boxOf(sheet);
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const touch = await page.context().newCDPSession(page);
+  const fingers = (apart: number) => [
+    { x: middle.x - apart, y: middle.y, id: 1 },
+    { x: middle.x + apart, y: middle.y, id: 2 },
+  ];
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(20) });
+  for (let apart = 30; apart <= 120; apart += 10) {
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: fingers(apart),
+    });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.detach();
+}
