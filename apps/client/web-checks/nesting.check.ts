@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
 import { saveScreenshot } from "./screenshot";
-import { saved } from "./sync-status";
+import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
@@ -87,7 +87,7 @@ test(
   },
 );
 
-test("folds the items under a task in a list away, and unfolds them", async ({
+test("folds the items under a task in a list away, remembers it after a reload, and unfolds them", async ({
   page,
 }, testInfo) => {
   const party = await addTask(page, `Party ${Date.now()}`);
@@ -104,9 +104,17 @@ test("folds the items under a task in a list away, and unfolds them", async ({
   await expect(list.getByRole("button", { name: balloons })).toBeHidden();
   const unfold = list.getByRole("button", { name: `Show the 2 items in ${party}` });
   await expect(unfold).toHaveText("2");
+
+  await page.reload();
+  await upToDate(page);
+
+  await expect(unfold).toHaveText("2");
+  await expect(list.getByRole("button", { name: cake })).toBeHidden();
   await saveScreenshot(page, testInfo, "folded-list");
 
   await unfold.click();
+  await page.reload();
+  await upToDate(page);
 
   await expect(list.getByRole("button", { name: cake })).toBeVisible();
   await expect(list.getByRole("button", { name: balloons })).toBeVisible();

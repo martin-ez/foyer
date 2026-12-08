@@ -1,15 +1,17 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useCarrying } from "../cards/space-tray";
 import { sheet, text } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { memberColour } from "../people/members";
+import { useHousehold } from "../shell/household";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
+import { foldedBy, onFoldsChanged, toggleFold } from "./folds";
 import { dropAfter, type LaidOutRow, stepAfter } from "./list-moves";
 import { ListRow, type RowMoving } from "./list-row";
 import { rowDetails } from "./row-details";
@@ -67,8 +69,8 @@ export function TasksPanel({
 }
 
 /** A list named by its heading, of tasks and the items under them as rows, with what it says when
- *  it's `empty`. Items under an item fold away. Given their `spaces`, rows name their space, and in
- *  a list of one `day` they leave its date out. */
+ *  it's `empty`. Items under an item fold away, as this device remembers for the member. Given their
+ *  `spaces`, rows name their space, and in a list of one `day` they leave its date out. */
 export function TaskList({
   heading,
   headingShown = true,
@@ -105,7 +107,8 @@ export function TaskList({
   /** Called when a row is picked up, and again when it's let go. */
   onHolding?: (holding: boolean) => void;
 }) {
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const { member, state } = useHousehold();
+  const folded = useSyncExternalStore(onFoldsChanged, () => foldedBy(member.id));
   const [held, setHeld] = useState<{ id: string; by: number; away: boolean } | null>(null);
   const [settling, setSettling] = useState<string | null>(null);
   const pickedUp = useRef<Point>({ x: 0, y: 0 });
@@ -119,12 +122,7 @@ export function TaskList({
     if (by === undefined) return null;
     return by === "" ? colours.black : memberColour(by, members);
   };
-  const fold = (itemId: string) =>
-    setFolded((was) => {
-      const now = new Set(was);
-      if (!now.delete(itemId)) now.add(itemId);
-      return now;
-    });
+  const fold = (itemId: string) => toggleFold(member.id, itemId, state.items.values());
   const rows = shownTree(tasks, folded);
   const carriedId = held?.id ?? settling;
   const heldAt = carriedId === null ? -1 : rows.findIndex(({ item }) => item.id === carriedId);
