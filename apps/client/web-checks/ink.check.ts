@@ -54,7 +54,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBe(0);
 
   await iPad.addStrokes(pageId, [
-    { samples: line({ x: 500, y: 200 }, { x: 80, y: 640 }), tool: Tool.MONOLINE, size: 12 },
+    { samples: line({ x: 500, y: 200 }, fromSticker), tool: Tool.MONOLINE, size: 12 },
   ]);
   await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
   await page.reload();
