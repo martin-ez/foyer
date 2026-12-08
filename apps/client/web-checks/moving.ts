@@ -1,5 +1,21 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** Whether the page lays the app out for a phone, as the app does below 700 points wide. */
+export function onPhone(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 0) < 700;
+}
+
+/** Pulls the paper lying over a phone's list off it, such as the Calendar's week or a space's
+ *  notebook, by panning its page down from its top near the right edge, clear of what's written
+ *  near its top-left corner and of the stickers along a week's days. */
+export async function pullPaperOff(page: Page) {
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  await page.mouse.move(width * 0.85, height * 0.68);
+  await page.mouse.down();
+  await page.mouse.move(width * 0.85, height * 0.99, { steps: 12 });
+  await page.mouse.up();
+}
+
 /** The heading of the view of all the cards, which screen readers find. */
 export function allCardsHeading(page: Page): Locator {
   return page.getByRole("heading", { name: "All the cards", exact: true });

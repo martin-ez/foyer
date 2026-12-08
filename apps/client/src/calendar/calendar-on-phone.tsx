@@ -7,6 +7,7 @@ import { addDays, describeMonth, monthOf } from "../page/calendar-date";
 import { pullAfterPoints } from "../page/paper-pull";
 import { moveEasing, moveMilliseconds } from "../shell/cards-move";
 import { useHousehold } from "../shell/household";
+import { type CardWords, PapersOverList } from "../shell/papers-over-list";
 import { pulledAway } from "../shell/sheet-place";
 import { DayTasks, listedItems } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
@@ -20,9 +21,8 @@ import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { useOpenedOnDay } from "./opened-on-day";
-import { dayPageLine, type Paper, paperOf, withPaper } from "./paper-pile";
-import { PapersOverList } from "./papers-over-list";
-import { type PileFace, weekInSmall } from "./pile-card";
+import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
+import { PileCard, type PileFace, paperNames, weekInSmall } from "./pile-card";
 import { useMinute } from "./use-minute";
 
 const useNativeDriver = Platform.OS !== "web";
@@ -43,8 +43,10 @@ export function CalendarOnPhone({
   const faces = usePileFaces(day, today);
   return (
     <PapersOverList
+      papers={papers}
       onDesk={paperOf(view)}
-      faces={faces}
+      words={wordsOf(faces)}
+      card={(paper, width) => <PileCard face={faces[paper]} width={width} />}
       list={<DayList day={day} today={today} onView={onView} />}
       paperView={(paper) => <PaperView paper={paper} day={day} today={today} onView={onView} />}
       onLay={(paper) => onView(withPaper(view, paper))}
@@ -236,6 +238,11 @@ function usePileFaces(day: string, today: string): Record<Paper, PileFace> {
       days: monthDays(month, listedItems(state), today),
     },
   };
+}
+
+function wordsOf(faces: Record<Paper, PileFace>): Record<Paper, CardWords> {
+  const words = (paper: Paper) => ({ name: paperNames[paper], line: faces[paper].line });
+  return { page: words("page"), week: words("week"), month: words("month") };
 }
 
 function weekdayInitials(day: string): string[] {

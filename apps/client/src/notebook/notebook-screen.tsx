@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Button, CaptureButton, PictureButton } from "../design/buttons";
+import { Button, CaptureButton } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { backCoverEdge, nextPageEdge, phonePageInset } from "../page/beside-list";
@@ -14,10 +14,10 @@ import type { Notebook } from "./use-notebook";
 
 const nextPageEdgeOnPhone = sizes.nextPage.edge.phone;
 
-/** A space's `notebook` on a phone, laid over its space: its title row, with the way back to it,
- *  `onBack`; the page as wide as the screen, which a swipe turns, with the next page's edge or the
- *  back cover at its right; where the page is under it; and New note in the corner. */
-export function NotebookOnPhone({ notebook, onBack }: { notebook: Notebook; onBack: () => void }) {
+/** A space's `notebook` on a phone, laid over its list: its title row, the page as wide as the
+ *  screen, which a swipe turns, with the next page's edge or the back cover at its right; where the
+ *  page is under it; and New note in the corner. */
+export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
   const layout = useLayout();
   const [fitted, setFitted] = useState<FittedPage | null>(null);
   const [edgeHeight, setEdgeHeight] = useState(0);
@@ -34,13 +34,7 @@ export function NotebookOnPhone({ notebook, onBack }: { notebook: Notebook; onBa
 
   return (
     <View style={styles.fill}>
-      <TitleRow
-        title={notebook.name}
-        subtitle="Notebook"
-        before={
-          <PictureButton label={`Back to ${notebook.name}`} picture="previous" onPress={onBack} />
-        }
-      >
+      <TitleRow title={notebook.name} subtitle="Notebook">
         <Arrows unit="page" {...notebook.turning} />
         {notebook.writable ? <NoteMenu notebook={notebook} withAddPage /> : null}
       </TitleRow>

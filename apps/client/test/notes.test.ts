@@ -223,9 +223,9 @@ describe("headOf", () => {
 });
 
 describe("describeNotebook", () => {
-  it("says how many notes a notebook holds, and which one's page changed today", () => {
+  it("says how many notes a notebook holds, then the one whose page changed today", () => {
     expect(describeNotebook({ notes: 12, changedToday: "Spring planting" })).toBe(
-      "12 notes · changed today: Spring planting",
+      "12 notes · Spring planting",
     );
     expect(describeNotebook({ notes: 1, changedToday: null })).toBe("1 note");
     expect(describeNotebook({ notes: 0, changedToday: null })).toBe("No notes yet");

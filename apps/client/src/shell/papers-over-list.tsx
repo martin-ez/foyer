@@ -20,57 +20,78 @@ import {
 import { onSurface } from "../design/styles";
 import { colours, pile } from "../design/tokens";
 import { type PaperPull, PaperPullContext } from "../page/paper-pull";
-import { CaptureAside } from "../shell/capture-place";
-import { moveEasing, moveMilliseconds } from "../shell/cards-move";
-import { pulledAway } from "../shell/sheet-place";
 import { holdToLift } from "../tasks/row-gestures";
-import { type CardPlace, cardAt, cardPlaces, type Paper, pileOf } from "./paper-pile";
-import { PileCard, type PileFace, paperNames } from "./pile-card";
+import { CaptureAside } from "./capture-place";
+import { moveEasing, moveMilliseconds } from "./cards-move";
+import { type CardPlace, cardAt, cardPlaces, pileOf } from "./pile-places";
+import { pulledAway } from "./sheet-place";
 
 const useNativeDriver = Platform.OS !== "web";
 
-type Layer = { key: number; paper: Paper; y: Animated.Value; leaving: boolean; resting: boolean };
+type Layer<Paper> = {
+  key: number;
+  paper: Paper;
+  y: Animated.Value;
+  leaving: boolean;
+  resting: boolean;
+};
 
-type Fan =
+type Fan<Paper> =
   | { at: "closed" }
   | { at: "open" }
   | {
       at: "held";
       from: number;
       lifted: number | null;
-      rising: Layer | null;
+      rising: Layer<Paper> | null;
       risesFrom: number;
     };
 
-/** A phone's `list` with the paper `onDesk` over it and the others in a pile in the corner, which
- *  a tap fans out to lay one, or a hold to swipe one up; panning a paper down from its top puts it
- *  back. Every move is animated, and follows the finger while one moves it. */
-export function PapersOverList({
+/** What a paper's card in the pile says: its name, and the line under it. */
+export type CardWords = { name: string; line: string };
+
+/** A phone's `list` with the paper `onDesk` over it and the other `papers` in a pile in the corner,
+ *  each drawn by `card`, `cardWidth` wide. A tap fans the pile out to lay one, or a hold to swipe
+ *  one up; a pile of one is laid by a tap, or lifted by a hold and swiped up. Panning a paper down
+ *  from its top puts it back. Every move is animated, and follows the finger while one moves it. */
+export function PapersOverList<Paper extends string>({
+  papers,
   onDesk,
-  faces,
+  words,
+  card,
+  cardWidth = pile.card.width,
   list,
   paperView,
+  onTake,
   onLay,
 }: {
+  /** The papers, in the order the pile holds them, front first. */
+  papers: readonly Paper[];
   onDesk: Paper | null;
-  faces: Readonly<Record<Paper, PileFace>>;
+  words: Readonly<Record<Paper, CardWords>>;
+  card: (paper: Paper, width: number) => ReactNode;
+  cardWidth?: number;
   list: ReactNode;
   paperView: (paper: Paper) => ReactNode;
+  /** Hears that `paper` is leaving the pile, before it's laid over the list. */
+  onTake?: (paper: Paper) => void;
   /** Lays `paper` over the list, sending the one there back to the pile, or puts it back. */
   onLay: (paper: Paper | null) => void;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [, redraw] = useReducer((count: number) => count + 1, 0);
-  const [desk] = useState(() => new Desk(onDesk, redraw));
+  const [desk] = useState(() => new Desk<Paper>(onDesk, redraw));
   desk.height = size.height;
-  const [fan, setFanNow] = useState<Fan>({ at: "closed" });
+  const [fan, setFanNow] = useState<Fan<Paper>>({ at: "closed" });
   const latestFan = useRef(fan);
-  const setFan = useCallback((next: Fan) => {
+  const setFan = useCallback((next: Fan<Paper>) => {
     latestFan.current = next;
     setFanNow(next);
   }, []);
   const latestLay = useRef(onLay);
   latestLay.current = onLay;
+  const latestTake = useRef(onTake);
+  latestTake.current = onTake;
   const sliding = useRef(false);
   const view = useRef<HostInstance>(null);
   const inWindow = useRef({ x: 0, y: 0 });
@@ -90,29 +111,34 @@ export function PapersOverList({
   }, [desk, lying]);
 
   const rising = fan.at === "held" ? fan.rising : null;
-  const inPile = pileOf(onDesk, rising?.paper ?? null);
-  const fanned = fan.at !== "closed";
+  const inPile = pileOf(papers, onDesk, rising?.paper ?? null);
+  const spreads = papers.length > 1;
+  const fanned = fan.at !== "closed" && spreads;
   const lifted = fan.at === "held" ? fan.lifted : null;
-  const places = cardPlaces(inPile.length, size.width, fanned, lifted);
-  const latestPile = useRef({ inPile, size });
-  latestPile.current = { inPile, size };
+  const places = cardPlaces(inPile.length, size.width, { fanned, lifted, cardWidth });
+  const latestPile = useRef({ inPile, size, spreads, cardWidth });
+  latestPile.current = { inPile, size, spreads, cardWidth };
 
   const hold = useMemo(() => {
     const swipe = (dx: number, dy: number, fingerY: number) => {
       const held = latestFan.current;
       if (held.at !== "held") return;
-      const { inPile, size } = latestPile.current;
+      const { inPile, size, spreads, cardWidth } = latestPile.current;
       const top = size.height - pile.fanned.lifted;
       if (held.rising) {
         desk.follow(held.rising, Math.max(0, top + dy - held.risesFrom));
         return;
       }
-      const lifted = cardAt(held.from + dx, cardPlaces(inPile.length, size.width, true));
+      const lifted = cardAt(
+        held.from + dx,
+        cardPlaces(inPile.length, size.width, { fanned: spreads, cardWidth }),
+      );
       const paper = lifted === null ? undefined : inPile[lifted];
       if (paper === undefined || fingerY - inWindow.current.y > size.height - pile.fanned.shows) {
         if (lifted !== held.lifted) setFan({ ...held, lifted });
         return;
       }
+      latestTake.current?.(paper);
       setFan({ ...held, lifted, rising: desk.add(paper, top), risesFrom: dy });
     };
     const letGo = (dy: number, speed: number) => {
@@ -139,17 +165,23 @@ export function PapersOverList({
 
   const lay = (paper: Paper) => {
     setFan({ at: "closed" });
+    onTake?.(paper);
     onLay(paper);
   };
   const holdAt = (event: GestureResponderEvent) => {
     sliding.current = false;
     const from = event.nativeEvent.pageX - inWindow.current.x;
-    const { inPile, size } = latestPile.current;
-    const under = cardAt(from, cardPlaces(inPile.length, size.width, true));
+    const { inPile, size, spreads, cardWidth } = latestPile.current;
+    const under = cardAt(
+      from,
+      cardPlaces(inPile.length, size.width, { fanned: spreads, cardWidth }),
+    );
     setFan({ at: "held", from, lifted: under, rising: null, risesFrom: 0 });
   };
-  const named = inPile.map((paper) => paperNames[paper].toLowerCase());
-  const pileLabel = named.length > 0 ? sentence(named) : "";
+  const [alone] = inPile;
+  const named = inPile.map((paper) => words[paper].name.toLowerCase());
+  const pileLabel =
+    !spreads && alone ? labelOf(words[alone]) : named.length > 0 ? sentence(named) : "";
   const listCovered = lying !== undefined;
 
   return (
@@ -191,10 +223,10 @@ export function PapersOverList({
           style={styles.dimmed}
           onPress={() => setFan({ at: "closed" })}
         />
-      ) : fan.at === "held" ? (
+      ) : fanned ? (
         <View style={styles.dimmed} pointerEvents="none" />
       ) : null}
-      {inPile.length > 0 ? (
+      {inPile.length > 0 || fan.at === "held" ? (
         <View style={[styles.pile, pileArea(places)]} {...hold.panHandlers}>
           {inPile
             .map((paper, index) => ({ paper, index }))
@@ -202,8 +234,8 @@ export function PapersOverList({
               fanned ? Number(a.index === lifted) - Number(b.index === lifted) : b.index - a.index,
             )
             .map(({ paper, index }) => (
-              <MovingCard key={paper} place={places[index]}>
-                <PileCard face={faces[paper]} width={places[index]?.width ?? pile.card.width} />
+              <MovingCard key={paper} place={places[index]} cardWidth={cardWidth}>
+                {card(paper, places[index]?.width ?? cardWidth)}
               </MovingCard>
             ))}
           {fan.at === "open" ? (
@@ -211,25 +243,30 @@ export function PapersOverList({
               <Pressable
                 key={paper}
                 accessibilityRole="button"
-                accessibilityLabel={`${paperNames[paper]}, ${faces[paper].line}`}
+                accessibilityLabel={labelOf(words[paper])}
                 style={[styles.hit, hitArea(places[index])]}
                 onPress={() => lay(paper)}
               />
             ))
-          ) : (
+          ) : inPile.length > 0 ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={pileLabel}
-              accessibilityHint="Spreads them out to lay one over the list"
+              accessibilityHint={
+                spreads ? "Spreads them out to lay one over the list" : "Lays it over the list"
+              }
               style={[styles.hit, pileArea(places)]}
               delayLongPress={holdToLift}
-              onPress={() => setFan({ at: "open" })}
+              onPress={() => {
+                if (spreads) setFan({ at: "open" });
+                else if (alone) lay(alone);
+              }}
               onLongPress={holdAt}
               onPressOut={() => {
                 if (latestFan.current.at === "held" && !sliding.current) setFan({ at: "closed" });
               }}
             />
-          )}
+          ) : null}
         </View>
       ) : null}
       {rising ? (
@@ -241,14 +278,14 @@ export function PapersOverList({
   );
 }
 
-function PaperLayer({
+function PaperLayer<Paper>({
   layer,
   lying,
   pull,
   onPutBack,
   children,
 }: {
-  layer: Layer;
+  layer: Layer<Paper>;
   lying: boolean;
   pull: PaperPull | null;
   onPutBack?: () => void;
@@ -266,8 +303,8 @@ function PaperLayer({
   );
 }
 
-class Desk {
-  layers: Layer[] = [];
+class Desk<Paper> {
+  layers: Layer<Paper>[] = [];
   height = 0;
   #keys = 0;
   readonly #redraw: () => void;
@@ -277,7 +314,7 @@ class Desk {
     if (onDesk) this.add(onDesk, 0);
   }
 
-  add(paper: Paper, y: number): Layer {
+  add(paper: Paper, y: number): Layer<Paper> {
     this.#keys += 1;
     const layer = {
       key: this.#keys,
@@ -303,7 +340,7 @@ class Desk {
     this.#redraw();
   }
 
-  follow(layer: Layer, y: number): void {
+  follow(layer: Layer<Paper>, y: number): void {
     if (layer.resting) {
       layer.resting = false;
       this.#redraw();
@@ -311,12 +348,12 @@ class Desk {
     layer.y.setValue(y);
   }
 
-  putBack(layer: Layer): void {
+  putBack(layer: Layer<Paper>): void {
     layer.leaving = true;
     this.move(layer, this.height);
   }
 
-  move(layer: Layer, to: number): void {
+  move(layer: Layer<Paper>, to: number): void {
     layer.resting = false;
     Animated.timing(layer.y, {
       toValue: to,
@@ -331,9 +368,13 @@ class Desk {
     });
   }
 
-  #lies(paper: Paper): boolean {
+  #lies(paper: Paper | null): boolean {
     return this.layers.some((layer) => layer.paper === paper && !layer.leaving);
   }
+}
+
+function labelOf({ name, line }: CardWords): string {
+  return `${name}, ${line}`;
 }
 
 function sentence(words: readonly string[]): string {
@@ -349,13 +390,21 @@ function hitArea(place: CardPlace | undefined) {
 }
 
 function pileArea(places: readonly CardPlace[]) {
-  const right = Math.max(...places.map(({ left, width }) => left + width));
-  const top = Math.max(...places.map(({ shows }) => shows));
+  const right = Math.max(0, ...places.map(({ left, width }) => left + width));
+  const top = Math.max(0, ...places.map(({ shows }) => shows));
   return { left: 0, width: right, bottom: 0, height: top };
 }
 
-function MovingCard({ place, children }: { place: CardPlace | undefined; children: ReactNode }) {
-  const target = place ?? { left: 0, width: pile.card.width, shows: 0, turn: 0 };
+function MovingCard({
+  place,
+  cardWidth,
+  children,
+}: {
+  place: CardPlace | undefined;
+  cardWidth: number;
+  children: ReactNode;
+}) {
+  const target = place ?? { left: 0, width: cardWidth, shows: 0, turn: 0 };
   const [at] = useState(() => ({
     left: new Animated.Value(target.left),
     width: new Animated.Value(target.width),

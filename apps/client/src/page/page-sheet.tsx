@@ -154,25 +154,6 @@ export function PageSheet({
   const pull = usePaperPull();
   const pulling = useRef(pull);
   pulling.current = pull;
-  const pullsOff = useMemo(() => {
-    let fromTop = false;
-    return PanResponder.create({
-      onStartShouldSetPanResponderCapture: () => {
-        fromTop = shownFrom.current <= topSlop;
-        return false;
-      },
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) =>
-        pulling.current !== null &&
-        fromTop &&
-        numberActiveTouches === 1 &&
-        dy > pullAfterPoints &&
-        dy > Math.abs(dx),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dy }) => pulling.current?.move(dy),
-      onPanResponderRelease: (_, { dy, vy }) => pulling.current?.letGo(dy, vy),
-      onPanResponderTerminate: () => pulling.current?.letGo(0, 0),
-    });
-  }, []);
   const sheet = { width: size.width, height: size.height };
   const turned = bound?.turned;
   const paper = useMemo(() => paperOnDesk(turned), [turned]);
@@ -205,28 +186,49 @@ export function PageSheet({
       </Group>
     );
   }, [ink, hidden]);
-  const swipe = useMemo(() => {
+  const swipeOrPull = useMemo(() => {
+    let fromTop = false;
+    let swiping = false;
     const turned = (dx: number) => {
       const turning = latestTurning.current;
       const width = sized.current.width * scale();
       return turning ? swipedTurn(dx, width, turning) : 0;
     };
+    const swipes = (dx: number, dy: number) => {
+      const shown = shownView.current;
+      return (
+        latestTurning.current?.swipes === true &&
+        shown !== null &&
+        Math.abs(dx) > swipeAfterPoints &&
+        Math.abs(dx) > Math.abs(dy) &&
+        fitsAcross(shown, sized.current, scale())
+      );
+    };
+    const pulls = (dx: number, dy: number) =>
+      pulling.current !== null && fromTop && dy > pullAfterPoints && dy > Math.abs(dx);
     return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => {
+        fromTop = shownFrom.current <= topSlop;
+        return false;
+      },
       onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) => {
-        const shown = shownView.current;
-        return (
-          latestTurning.current?.swipes === true &&
-          shown !== null &&
-          numberActiveTouches === 1 &&
-          Math.abs(dx) > swipeAfterPoints &&
-          Math.abs(dx) > Math.abs(dy) &&
-          fitsAcross(shown, sized.current, scale())
-        );
+        if (numberActiveTouches !== 1) return false;
+        swiping = swipes(dx, dy);
+        return swiping || pulls(dx, dy);
       },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dx }) => latestTurning.current?.drag(turned(dx)),
-      onPanResponderRelease: (_, { dx, vx }) => latestTurning.current?.letGo(turned(dx), vx),
-      onPanResponderTerminate: () => latestTurning.current?.letGo(0, 0),
+      onPanResponderMove: (_, { dx, dy }) => {
+        if (swiping) latestTurning.current?.drag(turned(dx));
+        else pulling.current?.move(dy);
+      },
+      onPanResponderRelease: (_, { dx, dy, vx, vy }) => {
+        if (swiping) latestTurning.current?.letGo(turned(dx), vx);
+        else pulling.current?.letGo(dy, vy);
+      },
+      onPanResponderTerminate: () => {
+        if (swiping) latestTurning.current?.letGo(0, 0);
+        else pulling.current?.letGo(0, 0);
+      },
     });
   }, [scale]);
   const frame = view && fit > 0 ? { camera: openingCamera(view, size, fitBy), size } : null;
@@ -249,7 +251,7 @@ export function PageSheet({
       style={styles.desk}
       onLayout={onLayout}
       accessibilityLabel={label}
-      {...(turning?.swipes ? swipe.panHandlers : pull ? pullsOff.panHandlers : null)}
+      {...(turning?.swipes || pull ? swipeOrPull.panHandlers : null)}
     >
       <UnderTheLeaf turning={turning} frame={frame} />
       <TurningLeaf turning={turning} frame={frame}>

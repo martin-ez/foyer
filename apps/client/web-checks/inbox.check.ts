@@ -1,7 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
-import { freshPage, newNote, typeOn } from "./notes";
+import {
+  freshPage,
+  newNote,
+  notebookInCorner,
+  notebookOnItsOwn,
+  putNotebookBack,
+  typeOn,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { inboxMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -15,7 +22,7 @@ function inboxRow(page: Page, title: string) {
   return page.getByRole("list", { name: "Inbox" }).getByRole("listitem").filter({ hasText: title });
 }
 
-test("shows the Inbox as the member's own, with what waits to be sorted and since when it's overdue, its notebook beside the list or on a phone from a pad above it, and the capture button", async ({
+test("shows the Inbox as the member's own, with what waits to be sorted and since when it's overdue, its notebook beside the list or on a phone as a pad in the corner, and the capture button", async ({
   page,
 }, testInfo) => {
   await signIn(page, memberOfItsOwn(inboxMembers, testInfo));
@@ -39,20 +46,20 @@ test("shows the Inbox as the member's own, with what waits to be sorted and sinc
   await expect(page.getByRole("button", { name: "Capture a task" })).toBeVisible();
 
   if (testInfo.project.name === "phone") {
-    const line = page.getByRole("button", { name: "Open the Inbox notebook", exact: true });
-    await expect(line).toContainText("No notes yet");
+    const corner = notebookInCorner(page);
+    await expect(corner).toHaveAccessibleName("Notebook, No notes yet");
     await saveScreenshot(page, testInfo, "inbox");
 
-    await line.click();
-    const back = page.getByRole("button", { name: "Back to Inbox", exact: true });
-    await expect(back).toBeVisible();
+    await corner.click();
+    await expect(notebookOnItsOwn(page)).toBeVisible();
+    await expect(viewTitle(page)).toHaveText("Inbox");
     const title = `Quick notes ${Date.now()}`;
     await newNote(page, title, "chimney sweep: ask next door");
-    await back.click();
-    await expect(back).toBeHidden();
-    await expect(line).toContainText(`1 note · changed today: ${title}`);
+    await saveScreenshot(page, testInfo, "inbox-notebook");
+    await putNotebookBack(page);
+    await expect(corner).toHaveAccessibleName(`Notebook, 1 note · ${title}`);
     await expect(inboxRow(page, waiting)).toBeVisible();
-    await saveScreenshot(page, testInfo, "inbox-notebook-line");
+    await saveScreenshot(page, testInfo, "inbox-notebook-corner");
     return;
   }
 

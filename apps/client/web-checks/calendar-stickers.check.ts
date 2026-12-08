@@ -7,13 +7,12 @@ import {
   describeWeekday,
   isInColumn,
   layPaper,
-  onPhone,
   openDayInWeek,
   openWeek,
   show,
   tapInDay,
 } from "./calendar-pages";
-import { openCard } from "./moving";
+import { onPhone, openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";

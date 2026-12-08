@@ -103,9 +103,8 @@ export function headOf(
   return { title: note.title, ...(made ? { day: describeDate(made, locale) } : null) };
 }
 
-/** What the line that opens a notebook says about it: how many `notes` it holds, and the title of
- *  the one whose page anyone changed last today, if any, such as "12 notes · changed today:
- *  Spring planting". */
+/** What a notebook's card says under its name: how many `notes` it holds, then the title of the
+ *  one whose page anyone changed last today, if any, such as "12 notes · Spring planting". */
 export function describeNotebook({
   notes,
   changedToday,
@@ -114,5 +113,5 @@ export function describeNotebook({
   changedToday: string | null;
 }): string {
   const count = notes === 0 ? "No notes yet" : notes === 1 ? "1 note" : `${notes} notes`;
-  return changedToday === null ? count : `${count} · changed today: ${changedToday}`;
+  return changedToday === null ? count : `${count} · ${changedToday}`;
 }
