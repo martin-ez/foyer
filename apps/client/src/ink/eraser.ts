@@ -1,5 +1,6 @@
 import type { Stroke } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import type { Point } from "../page/sheet-camera";
+import { type ShownInk, within } from "./ink-from";
 import { inkWidth } from "./ink-width";
 import { samplesOf } from "./stroke-outline";
 
@@ -19,6 +20,24 @@ export function strokesCrossed(
   reach: number,
 ): string[] {
   return strokes.filter((stroke) => crosses(stroke, from, to, reach)).map(({ id }) => id);
+}
+
+/** The ids of the strokes one move of the eraser passes over on a page: its own, and those of the
+ *  other pages it shows within its boxes, such as a week's days in their columns, which it reaches
+ *  only from within their box, where they show. */
+export function strokesCrossedOn(
+  page: { strokes: readonly Stroke[]; shown: readonly ShownInk[] },
+  from: Point,
+  to: Point,
+  reach: number,
+): string[] {
+  const crossed = strokesCrossed(page.strokes, from, to, reach);
+  for (const { box, strokes } of page.shown) {
+    if (!within(box, from) && !within(box, to)) continue;
+    const onIts = ({ x, y }: Point) => ({ x: x - box.x, y: y - box.y });
+    crossed.push(...strokesCrossed(strokes, onIts(from), onIts(to), reach));
+  }
+  return crossed;
 }
 
 function crosses(stroke: Stroke, from: Point, to: Point, reach: number): boolean {

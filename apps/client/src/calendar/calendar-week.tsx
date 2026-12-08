@@ -1,5 +1,5 @@
 import { calendarLayout, tapOnCalendar } from "@foyer/shared";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { pageIdOf, sizeOf } from "../page/open-page";
 import { PageBesideList } from "../page/page-beside-list";
 import { PageView } from "../page/page-view";
@@ -11,12 +11,13 @@ import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
-import { allDayOn, countOnDay, moreInHead, weekStickers } from "./day-stickers";
+import { allDayOn, countOnDay, moreInHead, weekDaysInk, weekStickers } from "./day-stickers";
 import { EventsPanel } from "./events-panel";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 
 /** The Calendar on a week: its page under the upcoming events, where tapping a day's number opens
- *  the day, and tapping in a day's column adds to it there. */
+ *  the day, and tapping in a day's column adds to it there. Each day's ink shows in its column,
+ *  under the week's own, and what's written wholly within a column goes on its day's page. */
 export function CalendarWeek({
   view,
   today,
@@ -46,6 +47,8 @@ export function CalendarWeek({
   };
   const borrowed =
     page.kind === "week" ? weekStickers(page.monday, state.stickers.values(), state.items) : [];
+  const monday = page.kind === "week" ? page.monday : null;
+  const daysInk = useMemo(() => (monday === null ? [] : weekDaysInk(monday)), [monday]);
 
   return (
     <PageBesideList
@@ -83,6 +86,7 @@ export function CalendarWeek({
         onOpenItem={open}
         onTapPage={tapDay}
         borrowed={borrowed}
+        inkFrom={daysInk}
         around={layout ? <AroundCalendarPage layout={layout} /> : null}
       >
         {layout ? (

@@ -1,7 +1,8 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Stroke } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { Fragment } from "react";
-import { Path, type Skia } from "react-native-skia";
+import { Group, Path, type Skia } from "react-native-skia";
+import type { ShownInk } from "./ink-from";
 import { outlineOf } from "./stroke-outline";
 
 /** Strokes drawn in their colours, in a page's own points, stacked in the order the pen touched
@@ -35,6 +36,24 @@ export function InkDrawing({
           </Fragment>
         );
       })}
+    </>
+  );
+}
+
+/** The ink of other pages a page shows, each within its box, with its page's top-left corner at
+ *  the box's and cut off at the box's edges, such as a week's days' ink in their columns. */
+export function InkFromPages({ skia, shown }: { skia: typeof Skia; shown: readonly ShownInk[] }) {
+  return (
+    <>
+      {shown
+        .filter(({ strokes }) => strokes.length > 0)
+        .map(({ pageId, box, strokes }) => (
+          <Group key={pageId} clip={box}>
+            <Group transform={[{ translateX: box.x }, { translateY: box.y }]}>
+              <InkDrawing skia={skia} strokes={strokes} />
+            </Group>
+          </Group>
+        ))}
     </>
   );
 }

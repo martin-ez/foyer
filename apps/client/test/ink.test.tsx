@@ -13,8 +13,9 @@ import { strokeFixtures } from "@foyer/shared/stroke-fixtures";
 import { Group, type Skia } from "react-native-skia";
 import { getSkiaExports } from "react-native-skia/lib/commonjs/headless";
 import { describe, expect, it } from "vitest";
-import { strokesCrossed } from "../src/ink/eraser";
-import { InkDrawing, inDrawingOrder } from "../src/ink/ink-drawing";
+import { strokesCrossed, strokesCrossedOn } from "../src/ink/eraser";
+import { InkDrawing, InkFromPages, inDrawingOrder } from "../src/ink/ink-drawing";
+import { writtenOn } from "../src/ink/ink-from";
 import { inkWidth, pencilKitSizeFor } from "../src/ink/ink-width";
 import { samplesInPieces } from "../src/ink/stroke-pieces";
 import { expectToMatchGoldenImage } from "./golden-image";
@@ -105,6 +106,83 @@ describe("strokesCrossed", () => {
 
   it("finds a stroke of one sample", () => {
     expect(strokesCrossed([dot], { x: 290, y: 300 }, { x: 310, y: 300 }, 2)).toEqual([dot.id]);
+  });
+});
+
+const tuesday = { pageId: "day:2026-11-17", box: { x: 280, y: 0, width: 270, height: 841.89 } };
+const wednesday = { pageId: "day:2026-11-18", box: { x: 560, y: 0, width: 270, height: 841.89 } };
+
+describe("writtenOn", () => {
+  const samples = (x: number[], y: number[]) => ({ x, y, time: x.map((_, index) => index * 8) });
+
+  it("puts a stroke wholly within a day's column of a week on that day's page, at the same spot", () => {
+    const written = writtenOn(
+      "week:2026-11-16",
+      [tuesday, wednesday],
+      samples([590, 700], [150, 841.89]),
+    );
+
+    expect(written.pageId).toBe("day:2026-11-18");
+    expect(written.samples).toEqual(samples([30, 140], [150, 841.89]));
+  });
+
+  it("keeps a stroke across columns, in the gap between them or in the band below on the week", () => {
+    const week = "week:2026-11-16";
+    const across = samples([500, 600], [200, 200]);
+    const inGap = samples([552, 558], [200, 210]);
+    const inBand = samples([300, 400], [900, 900]);
+    const intoBand = samples([300, 300], [800, 860]);
+
+    for (const each of [across, inGap, inBand, intoBand]) {
+      expect(writtenOn(week, [tuesday, wednesday], each)).toEqual({ pageId: week, samples: each });
+    }
+  });
+});
+
+describe("strokesCrossedOn", () => {
+  const onWeek = stroke({ x: [100, 1000], y: [900, 900], time: [0, 100] });
+  const onTuesday = stroke({ x: [100, 200], y: [300, 300], time: [0, 100] });
+  const pastTuesdaysColumn = stroke({ x: [320, 400], y: [500, 500], time: [0, 100] });
+  const week = {
+    strokes: [onWeek],
+    shown: [
+      { ...tuesday, strokes: [onTuesday, pastTuesdaysColumn] },
+      { ...wednesday, strokes: [] },
+    ],
+  };
+
+  it("finds the week's own strokes and its days' strokes in their columns", () => {
+    expect(strokesCrossedOn(week, { x: 500, y: 880 }, { x: 500, y: 920 }, 4)).toEqual([onWeek.id]);
+    expect(strokesCrossedOn(week, { x: 430, y: 280 }, { x: 430, y: 320 }, 4)).toEqual([
+      onTuesday.id,
+    ]);
+  });
+
+  it("doesn't reach a day's ink where it doesn't show, past its column", () => {
+    expect(strokesCrossedOn(week, { x: 640, y: 480 }, { x: 640, y: 520 }, 4)).toEqual([]);
+  });
+});
+
+describe("InkFromPages", () => {
+  it("draws each page's ink within its box, cut off at the box's edges", async () => {
+    const shown = [
+      {
+        pageId: "day:2026-11-17",
+        box: { x: 10, y: 10, width: 70, height: 80 },
+        strokes: [stroke(wave(10, 20, 40)), stroke(wave(10, 60, 20), { colour: 0x2255aa })],
+      },
+      {
+        pageId: "day:2026-11-18",
+        box: { x: 90, y: 10, width: 70, height: 80 },
+        strokes: [stroke({ x: [20, 50, 20], y: [10, 40, 70], time: [0, 8, 16] }, { size: 4 })],
+      },
+    ];
+
+    await expectToMatchGoldenImage(
+      "ink-from-pages",
+      <InkFromPages skia={getSkiaExports().Skia as unknown as typeof Skia} shown={shown} />,
+      { width: 170, height: 100 },
+    );
   });
 });
 
