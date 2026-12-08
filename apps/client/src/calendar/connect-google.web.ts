@@ -5,15 +5,15 @@ const errorParameter = "google-calendar-error";
 const addressKey = "foyer.address-before-connecting";
 
 /** Leaves the web app for Google, which returns to the app's first page once the backend has kept
- *  the access, remembering in the tab which view it left from. The page is replaced, so this never
- *  resolves. */
+ *  the access, remembering in the tab the address of the view it left from. The page is replaced,
+ *  so this never resolves. */
 export async function connectGoogleCalendar(calendars: Calendars): Promise<string | undefined> {
   const { address } = await calendars.startConnecting({
     app: App.WEB,
     timeZone: deviceTimeZone(),
   });
   try {
-    window.sessionStorage.setItem(addressKey, window.location.pathname);
+    window.sessionStorage.setItem(addressKey, window.location.pathname + window.location.search);
   } catch {}
   window.location.assign(address);
   return new Promise(() => {});

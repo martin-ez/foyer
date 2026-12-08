@@ -24,6 +24,14 @@ export async function backToToday(page: Page) {
   await expect(today).toBeHidden();
 }
 
+/** Opens the Calendar on today's day, as Foyer opens: through its card, on Day, and back to today
+ *  if it was left on another day. */
+export async function openToday(page: Page) {
+  await openCard(page, "Calendar");
+  await show(page, "Day");
+  await backToToday(page);
+}
+
 /** Opens the week page `weeks` weeks from this one. */
 export async function openWeek(page: Page, weeks: number) {
   await show(page, "Week");

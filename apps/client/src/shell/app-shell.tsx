@@ -23,7 +23,7 @@ import { ViewBoundary } from "./view-boundary";
  *  view of the card tapped. Each view has its own address and keeps its state while hidden. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
-  const inFront = placeAt(usePathname()) ?? { kind: "today" };
+  const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
   const { cornerHeld, ...capture } = useCapturePlace();
   const { wide } = useLayout();
   const cards = useCardsMove(inFront);
@@ -39,7 +39,6 @@ export function AppShell() {
       }
     >
       <TabList style={styles.hidden}>
-        <TabTrigger name="today" href="/today" />
         <TabTrigger name="calendar" href="/calendar" />
         <TabTrigger name="inbox" href="/inbox" />
         <TabTrigger name="spaces" href="/spaces/[spaceId]" />

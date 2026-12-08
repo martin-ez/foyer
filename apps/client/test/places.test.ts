@@ -16,13 +16,12 @@ const home = create(SpaceSchema, {
 describe("placeHref and placeAt", () => {
   it("give each card's view its own address, and read it back", () => {
     const places = [
-      { kind: "today" },
       { kind: "calendar" },
       { kind: "inbox" },
       { kind: "space", spaceId: home.id },
     ] as const;
 
-    expect(places.map(placeHref)).toEqual(["/today", "/calendar", "/inbox", `/spaces/${home.id}`]);
+    expect(places.map(placeHref)).toEqual(["/calendar", "/inbox", `/spaces/${home.id}`]);
     for (const place of places) expect(placeAt(placeHref(place))).toEqual(place);
   });
 
@@ -34,7 +33,7 @@ describe("placeHref and placeAt", () => {
   });
 
   it("finds no place at an address that shows none", () => {
-    for (const pathname of ["/", "/tasks", "/notebook", "/overview", "/spaces", "/today/more"]) {
+    for (const pathname of ["/", "/today", "/tasks", "/overview", "/spaces", "/calendar/more"]) {
       expect(placeAt(pathname)).toBeNull();
     }
     expect(placeAt(`/spaces/${home.id}/more`)).toBeNull();

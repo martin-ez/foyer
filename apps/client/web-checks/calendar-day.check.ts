@@ -72,7 +72,7 @@ test("lists the day's tasks beside its page on a wide screen, a day at a time, a
   await expect(dayTasks(page, "today").getByRole("button", { name: today })).toBeVisible();
 });
 
-test("shows a day's page alone on a phone, as tall as the room, with its hours beside it", async ({
+test("shows today's list on a phone, and another day's page alone, as tall as the room, with its hours beside it", async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -80,12 +80,16 @@ test("shows a day's page alone on a phone, as tall as the room, with its hours b
     "A wide screen lays the day's tasks beside its page.",
   );
   await openSpaceOfItsOwn(page);
-  const title = await addTaskOnDay(page, 0, "09:00");
+  const title = await addTaskOnDay(page, 1, "09:00");
   await openCard(page, "Calendar");
-  const day = dayPage(page, await describeDayInBrowser(page, 0));
+  await expect(dayTasks(page, "today")).toBeVisible();
+  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Next day" }).click();
+  const day = dayPage(page, await describeDayInBrowser(page, 1));
 
   await expect(day).toBeVisible();
-  await expect(dayTasks(page, "today")).toBeHidden();
+  await expect(dayTasks(page, "tomorrow")).toBeHidden();
   await expect(page.getByRole("toolbar", { name: "The day's page" })).toHaveCount(0);
   const seven = day.getByText(await describeHourInBrowser(page, 7 * 60), { exact: true });
   await expect(seven).toBeInViewport();
@@ -98,5 +102,5 @@ test("shows a day's page alone on a phone, as tall as the room, with its hours b
   await page.getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "Next day" }).click();
-  await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
+  await expect(dayPage(page, await describeDayInBrowser(page, 2))).toBeVisible();
 });

@@ -10,11 +10,10 @@ export function titleHandle(page: Page): Locator {
   return page.getByRole("button", { name: /: show all the cards$/ });
 }
 
-/** The card named `name` among all the cards: Today, Calendar, Inbox or a space's name. */
+/** The card named `name` among all the cards: Calendar, Inbox or a space's name. */
 export function card(page: Page, name: string): Locator {
-  const label = name === "Today" ? "Today: " : `${name}, `;
   return page.getByRole("button", {
-    name: new RegExp(`^(?!.*: show all the cards$)${escaped(label)}`),
+    name: new RegExp(`^(?!.*: show all the cards$)${escaped(`${name}, `)}`),
   });
 }
 

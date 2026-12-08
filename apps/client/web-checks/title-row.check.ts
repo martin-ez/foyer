@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { show } from "./calendar-pages";
 import { openCard } from "./moving";
-import { dayTitleInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import { bundleBuildTimeout, openApp, openSpaceOfItsOwn, viewTitle } from "./tasks";
@@ -18,7 +17,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
   const title = page.getByRole("heading");
   const today = page.getByRole("button", { name: "Today", exact: true });
   const wide = testInfo.project.name !== "phone";
-  const { monthAndYear, month, days } = await page.evaluate((wide) => {
+  const { tomorrow, month, days } = await page.evaluate((wide) => {
     const now = new Date();
     const monday = new Date(
       now.getFullYear(),
@@ -32,27 +31,31 @@ test("names the Calendar's day, week and month, and offers Today away from today
       month: wide ? "long" : "short",
       ...(acrossYears ? { year: "numeric" } : null),
     });
+    const parts = new Intl.DateTimeFormat(undefined, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).formatToParts(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    const part = (type: string) => parts.find((found) => found.type === type)?.value;
     return {
-      monthAndYear: new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(
-        now,
-      ),
+      tomorrow: `${part("weekday")} ${part("day")} ${part("month")}`,
       month: new Intl.DateTimeFormat(undefined, { month: "long" }).format(now),
       days: `${day.format(monday)} – ${day.format(sunday)}`,
     };
   }, wide);
 
-  await expect(title).toHaveText(await dayTitleInBrowser(page, 0));
-  await expect(page.getByText(monthAndYear, { exact: true })).toBeVisible();
+  await expect(title).toHaveText("Today");
   await expect(today).toBeHidden();
   const views = page.getByRole("radiogroup", { name: "Show a day, a week or a month" });
   await expect(views.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Next day" }).click();
-  await expect(title).toHaveText(await dayTitleInBrowser(page, 1));
+  await expect(title).toHaveText("Tomorrow");
+  await expect(page.getByText(tomorrow, { exact: true })).toBeVisible();
   await expect(today).toBeVisible();
   await saveScreenshot(page, testInfo, "title-row-another-day");
   await today.click();
-  await expect(title).toHaveText(await dayTitleInBrowser(page, 0));
+  await expect(title).toHaveText("Today");
   await expect(today).toBeHidden();
 
   await show(page, "Week");

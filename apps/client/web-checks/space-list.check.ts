@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { openCard } from "./moving";
+import { openToday } from "./calendar-pages";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -133,7 +133,7 @@ test("lists a space's tasks for today in Today in the order of its list", {
     ]);
   await saved(page);
 
-  await openCard(page, "Today");
+  await openToday(page);
 
   const names = await namesIn(page, "Tasks");
   const at = (title: string) => names.findIndex((name) => name.startsWith(title));

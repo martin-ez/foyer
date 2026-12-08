@@ -71,7 +71,7 @@ test("captures a task into the Inbox from each card's view", async ({ page }, te
   await open(page);
   const titles: string[] = [];
 
-  for (const destination of ["Today", "Calendar", "Inbox"]) {
+  for (const destination of ["Calendar", "Inbox"]) {
     await openCard(page, destination);
     await page.getByRole("button", { name: "Capture a task", expanded: false }).click();
     await expect(

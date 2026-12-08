@@ -30,7 +30,6 @@ function EveryCard({ onClose }: { onClose: () => void }) {
   const [risen, setRisen] = useState(0);
   const spaces = state.spaces.filter(({ kind }) => kind !== SpaceKind.INBOX);
   const places: { key: string; place: Place }[] = [
-    { key: "today", place: { kind: "today" } },
     { key: "calendar", place: { kind: "calendar" } },
     { key: "inbox", place: { kind: "inbox" } },
     ...spaces.map(({ id }) => ({ key: id, place: { kind: "space", spaceId: id } as const })),
@@ -62,7 +61,7 @@ function EveryCard({ onClose }: { onClose: () => void }) {
           </Figure>
           <Figure caption="Opening" grows>
             <Card
-              place={places.at(-1)?.place ?? { kind: "today" }}
+              place={places.at(-1)?.place ?? { kind: "calendar" }}
               state="opening"
               onOpen={() => {}}
             />

@@ -1,6 +1,7 @@
 import { calendarLayout, tapOnCalendar } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { type ReactNode, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button } from "../design/buttons";
 import { useLayout } from "../design/styles";
@@ -13,12 +14,23 @@ import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
 import { CaptureAtFoot } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
+import { useInFront } from "../shell/in-front";
 import { Arrows, TitleRow } from "../shell/title-row";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks } from "../tasks/task-lists";
-import { DayTasks } from "../today/day-tasks";
+import { DayTasks, listedItems } from "../today/day-tasks";
+import { eventTodayShows } from "../today/today-event";
+import { TodayEventTicket } from "../today/today-event-ticket";
+import { todayTitle } from "../today/today-title";
 import { AddToDay } from "./add-to-day";
 import { AroundCalendarPage } from "./around-page";
+import {
+  type CalendarParams,
+  calendarParams,
+  calendarPlaceFrom,
+  calendarPlaceOf,
+  sameParams,
+} from "./calendar-address";
 import { CalendarLabels } from "./calendar-labels";
 import { calendarTitle, showsToday } from "./calendar-title";
 import { type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
@@ -30,15 +42,27 @@ import { useOpenedOnDay } from "./opened-on-day";
 import { SpanSwitch } from "./span-switch";
 import { useMinute } from "./use-minute";
 
-/** The household's calendar, open on today's day: the day's tasks beside its page on a wide
- *  screen, or its page alone on a phone; or a week's or a month's page under the upcoming events.
- *  Tapping an empty spot on a page adds something there, and a tapped sticker opens its item. */
+/** The household's calendar, on the day, week or month its address names, or today's day: a
+ *  day's tasks beside its page on a wide screen, and on a phone today's list or another day's page
+ *  alone; or a week's or a month's page under the upcoming events. Where it is stays while Foyer
+ *  runs, and on the web in its address. Tapping an empty spot on a page adds something there, and
+ *  a tapped sticker opens its item. */
 export function CalendarScreen() {
-  const [view, setView] = useState<CalendarView>(() => ({ span: "day", date: localToday() }));
+  const asked = useLocalSearchParams<CalendarParams>();
+  const [place, setPlace] = useState(() => calendarPlaceFrom(asked));
+  const inFront = useInFront();
   const now = useMinute();
   const today = localToday(new Date(now));
-  if (view.span === "day") return <CalendarDay day={view.date} today={today} onView={setView} />;
-  return <CalendarPages view={view} today={today} onView={setView} />;
+  const view: CalendarView = { span: place.span, date: place.date ?? today };
+  const show = (next: CalendarView) => setPlace(calendarPlaceOf(next, today));
+  useEffect(() => {
+    const params = calendarParams(place);
+    if (inFront && !sameParams(calendarParams(calendarPlaceFrom(asked)), params)) {
+      router.setParams(params);
+    }
+  });
+  if (view.span === "day") return <CalendarDay day={view.date} today={today} onView={show} />;
+  return <CalendarPages view={view} today={today} onView={show} />;
 }
 
 function CalendarDay({
@@ -82,7 +106,11 @@ function CalendarDay({
         {title}
         <ConnectGooglePrompt />
         {opened.shown}
-        <DayOnPhone {...page} />
+        {day === today ? (
+          <TodayList today={today} onOpenItem={opened.open} />
+        ) : (
+          <DayOnPhone {...page} />
+        )}
       </View>
     );
   }
@@ -100,6 +128,29 @@ function CalendarDay({
       }
       spread={spread}
       onSpread={setSpread}
+    />
+  );
+}
+
+/** Today's tasks on a phone, under the one event that matters now. */
+function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: string) => void }) {
+  const { state } = useHousehold();
+  const now = useMinute();
+  const event = eventTodayShows(listedItems(state), new Date(now));
+  return (
+    <DayTasks
+      day={today}
+      today={today}
+      before={
+        event ? (
+          <TodayEventTicket
+            shown={event}
+            space={state.spaces.find(({ id }) => id === event.event.spaceId)}
+            onOpen={() => onOpenItem(event.event.id)}
+          />
+        ) : null
+      }
+      onOpenItem={onOpenItem}
     />
   );
 }
@@ -211,7 +262,8 @@ function CalendarTitleRow({
   onView: (view: CalendarView) => void;
 }) {
   const { wide } = useLayout();
-  const named = calendarTitle(view, today, wide);
+  const named =
+    view.span === "day" ? todayTitle(view.date, today) : calendarTitle(view, today, wide);
   return (
     <TitleRow title={named.title} subtitle={named.subtitle} before={before}>
       {showsToday(view, today) ? null : (

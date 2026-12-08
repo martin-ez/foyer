@@ -1,11 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
-import { dayPage, describeHourInBrowser } from "./calendar-pages";
+import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import { backToToday, dayPage, describeHourInBrowser } from "./calendar-pages";
 import { openCard } from "./moving";
 import { describeDayInBrowser, describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { bundleBuildTimeout } from "./tasks";
+import { bundleBuildTimeout, viewTitle } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
@@ -20,6 +20,18 @@ function show(page: Page, span: "Day" | "Week" | "Month") {
 
 function shownPage(page: Page, name: string) {
   return page.getByLabel(name, { exact: true });
+}
+
+/** Expects the Calendar on today: its page on a wide screen, and on a phone its list alone. */
+async function expectToday(page: Page, testInfo: TestInfo) {
+  await expect(viewTitle(page)).toHaveText("Today");
+  const day = dayPage(page, await describeDayInBrowser(page, 0));
+  if (testInfo.project.name === "phone") {
+    await expect(page.getByRole("list", { name: "Tasks for today" })).toBeVisible();
+    await expect(day).toHaveCount(0);
+  } else {
+    await expect(day).toBeVisible();
+  }
 }
 
 test("switches between day, week and month pages around the same day", async ({
@@ -40,7 +52,7 @@ test("switches between day, week and month pages around the same day", async ({
   await saveScreenshot(page, testInfo, "month-page");
 
   await show(page, "Day");
-  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+  await expectToday(page, testInfo);
 });
 
 test("moves between months and weeks, and back to today", async ({ page }) => {
@@ -64,13 +76,13 @@ test("moves between months and weeks, and back to today", async ({ page }) => {
   await expect(shownPage(page, await describeWeekInBrowser(page, 0))).toBeVisible();
 });
 
-test("opens a day's page from the month and the week pages", async ({ page }) => {
+test("opens a day's page from the month and the week pages", async ({ page }, testInfo) => {
   const today = await describeDayInBrowser(page, 0);
   const inAWeek = await describeDayInBrowser(page, 7);
 
   await show(page, "Month");
   await page.getByRole("button", { name: `Open ${today}` }).click();
-  await expect(dayPage(page, today)).toBeVisible();
+  await expectToday(page, testInfo);
   await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
 
   await show(page, "Week");
@@ -110,10 +122,13 @@ test("prints the hours beside a day, and beside a week where they have room", as
   page,
 }, testInfo) => {
   const seven = await describeHourInBrowser(page, 7 * 60);
-  const day = dayPage(page, await describeDayInBrowser(page, 0));
+  const onPhone = testInfo.project.name === "phone";
+  if (onPhone) await page.getByRole("button", { name: "Next day" }).click();
+  const day = dayPage(page, await describeDayInBrowser(page, onPhone ? 1 : 0));
   await expect(day.getByText(seven, { exact: true })).toBeVisible();
 
   await show(page, "Week");
+  await backToToday(page);
   const week = shownPage(page, await describeWeekInBrowser(page, 0));
   await expect(week).toBeVisible();
   const hours = week.getByText(seven, { exact: true });

@@ -32,6 +32,9 @@ test("lays a day's page beside the Calendar's list under its bar, but not a week
   await expect(title).toHaveText(await dayTitleInBrowser(page, 0));
 
   if (testInfo.project.name === "phone") {
+    await expect(list).toBeVisible();
+    await expect(bar(page, "The day's page")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next day" }).click();
     await expect(list).toBeHidden();
     await expect(bar(page, "The day's page")).toHaveCount(0);
     return;

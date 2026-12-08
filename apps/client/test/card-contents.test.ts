@@ -99,89 +99,6 @@ function contentsOf<K extends CardContents["kind"]>(
   return shown as Extract<CardContents, { kind: K }>;
 }
 
-describe("Today's card", () => {
-  it("shows the device's date, and the day's open tasks, overdue first, as Today lists them", () => {
-    const items = [
-      task("a", home.id, { date: "2026-12-02" }),
-      task("b", inbox.id, { date: "2026-11-30" }),
-      task("c", home.id, { date: "2026-12-02" }),
-      task("d", home.id, { date: "2026-12-03" }),
-      task("e", garden.id),
-    ];
-
-    const today = contentsOf(
-      "today",
-      cardContents({ kind: "today" }, source({ items, completions: [ticked("c")] }), now),
-    );
-
-    expect(today.date).toBe("2026-12-02");
-    expect(today.tasks.map(({ id }) => id)).toEqual(["b", "a"]);
-    expect(today.taskCount).toBe(2);
-  });
-
-  it("shows the event with times on now, the one that started last among several", () => {
-    const items = [
-      event("Work", home.id, { at: ["2026-12-02T09:00:00-04:00", "2026-12-02T17:00:00-04:00"] }),
-      event("Yoga", home.id, { at: ["2026-12-02T14:30:00-04:00", "2026-12-02T15:30:00-04:00"] }),
-      event("Dentist", home.id, { at: ["2026-12-02T16:30:00-04:00", "2026-12-02T17:30:00-04:00"] }),
-    ];
-
-    const today = contentsOf("today", cardContents({ kind: "today" }, source({ items }), now));
-
-    expect(today.event).toEqual({
-      title: "Yoga",
-      startsAt: Date.parse("2026-12-02T14:30:00-04:00"),
-    });
-  });
-
-  it("shows the next event with times to start today when none is on now", () => {
-    const items = [
-      event("Breakfast", home.id, {
-        at: ["2026-12-02T08:00:00-04:00", "2026-12-02T09:00:00-04:00"],
-      }),
-      event("Away", home.id, { on: ["2026-12-01", "2026-12-03"] }),
-      event("Dentist", home.id, { at: ["2026-12-02T16:30:00-04:00", "2026-12-02T17:30:00-04:00"] }),
-      event("Tomorrow", home.id, {
-        at: ["2026-12-03T10:00:00-04:00", "2026-12-03T11:00:00-04:00"],
-      }),
-    ];
-
-    const today = contentsOf("today", cardContents({ kind: "today" }, source({ items }), now));
-
-    expect(today.event?.title).toBe("Dentist");
-  });
-
-  it("shows an event that lasts all day once no event with times is left today, and none without", () => {
-    const items = [
-      event("Breakfast", home.id, {
-        at: ["2026-12-02T08:00:00-04:00", "2026-12-02T09:00:00-04:00"],
-      }),
-      event("Away", home.id, { on: ["2026-12-01", "2026-12-03"] }),
-    ];
-
-    const away = contentsOf("today", cardContents({ kind: "today" }, source({ items }), now));
-    const none = contentsOf("today", cardContents({ kind: "today" }, source({}), now));
-
-    expect(away.event).toEqual({ title: "Away", startsAt: null });
-    expect(none.event).toBeNull();
-  });
-
-  it("leaves out what's in spaces that aren't listed, such as archived ones", () => {
-    const items = [
-      task("a", home.id, { date: "2026-12-02" }),
-      event("Dentist", home.id, { at: ["2026-12-02T16:30:00-04:00", "2026-12-02T17:30:00-04:00"] }),
-    ];
-
-    const today = contentsOf(
-      "today",
-      cardContents({ kind: "today" }, source({ items, spaces: [inbox, garden] }), now),
-    );
-
-    expect(today.tasks).toEqual([]);
-    expect(today.event).toBeNull();
-  });
-});
-
 describe("the Calendar's card", () => {
   it("shows the device's month in weeks from Monday, with today and the days of other months", () => {
     const calendar = contentsOf("calendar", cardContents({ kind: "calendar" }, source({}), now));
@@ -306,24 +223,6 @@ describe("a space's card", () => {
 });
 
 describe("cardLabel", () => {
-  it("names Today's card by the event that matters now and how many tasks are left", () => {
-    const items = [
-      task("a", home.id, { date: "2026-12-02" }),
-      event("Dentist", home.id, { at: ["2026-12-02T16:30:00-04:00", "2026-12-02T17:30:00-04:00"] }),
-    ];
-    const today = cardContents({ kind: "today" }, source({ items }), now);
-    const empty = cardContents({ kind: "today" }, source({}), now);
-    const away = cardContents(
-      { kind: "today" },
-      source({ items: [event("Away", home.id, { on: ["2026-12-02", "2026-12-02"] })] }),
-      now,
-    );
-
-    expect(today && cardLabel(today, "en-GB")).toBe("Today: Dentist at 16:30, 1 task");
-    expect(empty && cardLabel(empty, "en-GB")).toBe("Today: 0 tasks");
-    expect(away && cardLabel(away, "en-GB")).toBe("Today: Away all day, 0 tasks");
-  });
-
   it("names the Calendar's card by its month, the Inbox's by what waits, and a space's by its counts", () => {
     const items = [task("a", inbox.id), note("n", home.id), task("b", home.id)];
     const shown = (place: Parameters<typeof cardContents>[0]) => {

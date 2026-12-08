@@ -21,11 +21,10 @@ const garden = space("019a8f4e-5c00-7000-8000-0000000000a3", SpaceKind.PERSONAL,
 const christmas = space("019a8f4e-5c00-7000-8000-0000000000a4", SpaceKind.SHARED, "Christmas");
 
 describe("cardPlaces", () => {
-  it("lays Today, the Calendar and the Inbox first, then the shared spaces, then the member's own", () => {
+  it("lays the Calendar and the Inbox first, then the shared spaces, then the member's own", () => {
     const places = cardPlaces(alex, [garden, christmas, inbox, work, home]);
 
     expect(places).toEqual([
-      { kind: "today" },
       { kind: "calendar" },
       { kind: "inbox" },
       { kind: "space", spaceId: home.id },
@@ -40,7 +39,7 @@ describe("cardPlaces", () => {
 
     const places = cardPlaces(alex, [later, home, work]);
 
-    expect(places.slice(3)).toEqual([
+    expect(places.slice(2)).toEqual([
       { kind: "space", spaceId: home.id },
       { kind: "space", spaceId: later.id },
       { kind: "space", spaceId: work.id },
@@ -55,7 +54,7 @@ describe("cardPlaces", () => {
 
     const places = cardPlaces(alex, [archived, samsOwn, work]);
 
-    expect(places.slice(3)).toEqual([{ kind: "space", spaceId: work.id }]);
+    expect(places.slice(2)).toEqual([{ kind: "space", spaceId: work.id }]);
   });
 });
 
@@ -79,19 +78,18 @@ describe("placeName", () => {
 
     expect(
       [
-        { kind: "today" } as const,
         { kind: "calendar" } as const,
         { kind: "inbox" } as const,
         { kind: "space", spaceId: home.id } as const,
       ].map((place) => placeName(place, spaces)),
-    ).toEqual(["Today", "Calendar", "Inbox", "Home"]);
+    ).toEqual(["Calendar", "Inbox", "Home"]);
   });
 });
 
 describe("samePlace", () => {
   it("tells places apart by their kind, and spaces by their id", () => {
-    expect(samePlace({ kind: "today" }, { kind: "today" })).toBe(true);
-    expect(samePlace({ kind: "today" }, { kind: "calendar" })).toBe(false);
+    expect(samePlace({ kind: "calendar" }, { kind: "calendar" })).toBe(true);
+    expect(samePlace({ kind: "calendar" }, { kind: "inbox" })).toBe(false);
     expect(samePlace({ kind: "space", spaceId: "a" }, { kind: "space", spaceId: "a" })).toBe(true);
     expect(samePlace({ kind: "space", spaceId: "a" }, { kind: "space", spaceId: "b" })).toBe(false);
     expect(samePlace({ kind: "inbox" }, { kind: "space", spaceId: "a" })).toBe(false);

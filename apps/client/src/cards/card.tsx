@@ -171,8 +171,6 @@ function cornersOf(contents: CardContents) {
 
 function nameOf(contents: CardContents): string {
   switch (contents.kind) {
-    case "today":
-      return "Today";
     case "calendar":
       return "Calendar";
     case "inbox":

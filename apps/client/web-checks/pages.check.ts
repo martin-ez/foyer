@@ -1,10 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { dayPage } from "./calendar-pages";
 import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
+import { viewTitle } from "./tasks";
 
 const bundleBuildTimeout = 120_000;
 
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await openCard(page, "Calendar");
 });
 
-test("moves between days, and back to today", async ({ page }) => {
+test("moves between days, and back to today", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
 
@@ -24,7 +25,10 @@ test("moves between days, and back to today", async ({ page }) => {
   await expect(dayPage(page, await describeDayInBrowser(page, -1))).toBeVisible();
 
   await page.getByRole("button", { name: "Today" }).click();
-  await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+  await expect(viewTitle(page)).toHaveText("Today");
+  if (testInfo.project.name !== "phone") {
+    await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
+  }
 });
 
 test("shows and hides the spaces", async ({ page }) => {
@@ -37,7 +41,7 @@ test("shows and hides the spaces", async ({ page }) => {
 });
 
 test("zooms in on the page around the pointer", async ({ page }, testInfo) => {
-  const sheet = await todaysPage(page);
+  const sheet = await aDaysPage(page, testInfo);
   const fitted = await sheet.screenshot();
 
   await zoomInWithCtrlAndWheel(page, sheet.box);
@@ -46,8 +50,8 @@ test("zooms in on the page around the pointer", async ({ page }, testInfo) => {
   await saveScreenshot(page, testInfo, "zoomed-page");
 });
 
-test("zooms in with two fingers", async ({ page }) => {
-  const sheet = await todaysPage(page);
+test("zooms in with two fingers", async ({ page }, testInfo) => {
+  const sheet = await aDaysPage(page, testInfo);
   const fitted = await sheet.screenshot();
 
   await pinchOut(page, sheet.box);
@@ -56,7 +60,7 @@ test("zooms in with two fingers", async ({ page }) => {
 });
 
 test("moves a zoomed page by dragging it", async ({ page }, testInfo) => {
-  const sheet = await todaysPage(page);
+  const sheet = await aDaysPage(page, testInfo);
   await zoomInWithCtrlAndWheel(page, sheet.box);
   const zoomed = await sheet.screenshot();
 
@@ -66,8 +70,8 @@ test("moves a zoomed page by dragging it", async ({ page }, testInfo) => {
   await saveScreenshot(page, testInfo, "moved-page");
 });
 
-test("moves a zoomed page by scrolling", async ({ page }) => {
-  const sheet = await todaysPage(page);
+test("moves a zoomed page by scrolling", async ({ page }, testInfo) => {
+  const sheet = await aDaysPage(page, testInfo);
   await zoomInWithCtrlAndWheel(page, sheet.box);
   const zoomed = await sheet.screenshot();
 
@@ -78,8 +82,13 @@ test("moves a zoomed page by scrolling", async ({ page }) => {
 
 type Box = { x: number; y: number; width: number; height: number };
 
-async function todaysPage(page: Page) {
-  const sheet = page.getByLabel(await describeDayInBrowser(page, 0));
+/** The page of a day the Calendar shows: today's, beside its list on a wide screen, or on a phone,
+ *  where today shows its list alone, tomorrow's. */
+async function aDaysPage(page: Page, testInfo: TestInfo) {
+  const onPhone = testInfo.project.name === "phone";
+  if (onPhone) await page.getByRole("button", { name: "Next day" }).click();
+  const sheet = page.getByLabel(await describeDayInBrowser(page, onPhone ? 1 : 0));
+  await expect(sheet).toBeVisible();
   const box = await sheet.boundingBox();
   if (!box) throw new Error("The page isn't shown");
   return { box, screenshot: () => sheet.screenshot() };

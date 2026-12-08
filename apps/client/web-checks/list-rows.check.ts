@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openCard } from "./moving";
+import { openToday } from "./calendar-pages";
 import { chooseFromNoteMenu, newNote, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
@@ -41,7 +41,7 @@ test("says each task's date, or since when it's overdue, under its title", async
   await saved(page);
   await saveScreenshot(page, testInfo, "list-rows");
 
-  await openCard(page, "Today");
+  await openToday(page);
 
   const inToday = rowOf(page, "Tasks", overdue);
   await expect(inToday).toContainText(space);
