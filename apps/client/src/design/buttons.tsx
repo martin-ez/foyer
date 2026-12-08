@@ -3,9 +3,10 @@ import { Picture, type PictureName } from "./pictures";
 import { text, textState, useLayout } from "./styles";
 import { boxShadow, colours, depth, lines, pressedSink, radii, sizes, spacing } from "./tokens";
 
-/** How a button looks: ink, filled dark, for the one thing to do where people look, and pencil,
- *  outlined, for every other choice. */
-export type ButtonLook = "ink" | "pencil";
+/** How a button looks: ink, filled dark, for the one thing to do where people look; pencil,
+ *  outlined, for every other choice; and reversed, words in paper with no outline, on something
+ *  filled dark, such as Undo on the message that offers it. */
+export type ButtonLook = "ink" | "pencil" | "reversed";
 
 /** What a round button shows in place of words. */
 export type ButtonPicture = "add" | "close";
@@ -14,8 +15,10 @@ export type ButtonPicture = "add" | "close";
 export type WordsPicture = ButtonPicture | "addPage";
 
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
- *  and pencil, the default, for every other choice. A `small` one, such as Today among a view's
- *  arrows, is drawn lower but tapped as any other. A `picture` goes before the title. */
+ *  pencil, the default, for every other choice, and reversed on something filled dark, such as
+ *  Undo. A `small` one, such as Today among a view's arrows, is drawn lower but tapped as any
+ *  other. A `picture` goes before the title. While it's `onHeld`, it hears whether a pointer is
+ *  over it or it has the focus. */
 export function Button({
   title,
   look = "pencil",
@@ -24,6 +27,7 @@ export function Button({
   accessibilityLabel,
   disabled = false,
   onPress,
+  onHeld,
 }: {
   title: string;
   look?: ButtonLook;
@@ -32,8 +36,9 @@ export function Button({
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
+  onHeld?: (held: boolean) => void;
 }) {
-  const ink = disabled ? colours.faint : look === "ink" ? colours.sticker : colours.strong;
+  const ink = disabled ? colours.faint : look === "pencil" ? colours.strong : colours.sticker;
   const pictureSize =
     picture === "add" || picture === "close" ? sizes.icon.round : sizes.icon.button;
   return (
@@ -45,6 +50,10 @@ export function Button({
       focusable={!disabled}
       hitSlop={small ? (sizes.touchTarget - sizes.smallButton) / 2 : undefined}
       onPress={onPress}
+      onHoverIn={onHeld && (() => onHeld(true))}
+      onHoverOut={onHeld && (() => onHeld(false))}
+      onFocus={onHeld && (() => onHeld(true))}
+      onBlur={onHeld && (() => onHeld(false))}
       style={({ pressed }) => [
         styles.words,
         small ? styles.small : null,
@@ -56,7 +65,8 @@ export function Button({
       <Text
         style={[
           text.message,
-          look === "ink" ? textState.reversed : null,
+          look === "pencil" ? null : textState.reversed,
+          look === "reversed" ? textState.chosen : null,
           disabled ? textState.off : null,
         ]}
       >
@@ -193,6 +203,11 @@ const looks = {
     rest: { borderColor: colours.outline },
     pressed: { ...pressedIn, backgroundColor: colours.shade, borderColor: colours.faint },
     off: { borderColor: colours.rule },
+  }),
+  reversed: StyleSheet.create({
+    rest: { borderColor: "transparent" },
+    pressed: { ...pressedIn, boxShadow: boxShadow(depth.pressed) },
+    off: {},
   }),
 };
 

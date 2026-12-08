@@ -16,10 +16,11 @@ import { useHousehold } from "./household";
 import { placeAt } from "./places";
 import { SheetLayer, SheetsAway } from "./sheets";
 import { ThrowWhenAsked } from "./throw-when-asked";
+import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view in front, with Capture in its corner, sync's problems
- *  and sheets over it, and all the cards, which its title shrinks it into and which grow into the
+/** The frame around Foyer's views: the view in front, with Capture in its corner, sync's problems,
+ *  the message that offers Undo and sheets over it, and all the cards, which its title shrinks it into and which grow into the
  *  view of the card tapped. Each view has its own address and keeps its state while hidden. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
@@ -77,19 +78,22 @@ export function AppShell() {
           <CardsHandleContext value={cards.handle}>
             <CapturePlaceContext value={capture}>
               <SheetsAway away={moving}>
-                {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
-                <Problems />
-                <ViewBoundary>
-                  <TabSlot style={styles.fill} />
-                  {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                </ViewBoundary>
-                {cornerHeld ? null : (
-                  <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
-                    <CaptureInCorner capture={capture} />
-                  </View>
-                )}
-                {CardsGallery ? <CardsGallery /> : null}
-                {__DEV__ ? <SyncForChecks /> : null}
+                <OffersUndo>
+                  {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
+                  <Problems />
+                  <ViewBoundary>
+                    <TabSlot style={styles.fill} />
+                    {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                  </ViewBoundary>
+                  {cornerHeld ? null : (
+                    <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
+                      <CaptureInCorner capture={capture} />
+                    </View>
+                  )}
+                  {UndoForChecks ? <UndoForChecks /> : null}
+                  {CardsGallery ? <CardsGallery /> : null}
+                  {__DEV__ ? <SyncForChecks /> : null}
+                </OffersUndo>
               </SheetsAway>
             </CapturePlaceContext>
           </CardsHandleContext>

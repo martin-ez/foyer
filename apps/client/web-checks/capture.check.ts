@@ -36,7 +36,7 @@ async function capture(page: Page, title: string) {
   const field = captureField(page);
   await field.fill(title);
   await field.press("Enter");
-  await expect(page.getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
+  await expect(captureSheet(page).getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
   await expect(field).toHaveValue("");
 }
 
@@ -123,7 +123,7 @@ test("says which task it added until the next is typed, even when it's the same"
   await page.getByRole("button", { name: "Capture a task" }).click();
   const title = `Buy stamps ${Date.now()}`;
   await capture(page, title);
-  const status = page.getByRole("status");
+  const status = captureSheet(page).getByRole("status");
 
   await captureField(page).pressSequentially(title.slice(0, 3));
   await expect(status).toHaveText("");
@@ -204,7 +204,7 @@ test("adds a task with the Add button", async ({ page }) => {
   await captureField(page).fill(title);
   await addButton(page).click();
 
-  await expect(page.getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
+  await expect(captureSheet(page).getByRole("status")).toHaveText(`Added “${title}” to Inbox`);
   await closeCapture(page);
   const list = await openInboxList(page);
   await expect(list.getByRole("button", { name: title })).toBeVisible();

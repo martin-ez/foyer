@@ -128,7 +128,7 @@ export function textStyle(look: TextLook): TextStyle {
 
 /** Sizes in points: touch targets, where the phone's layout ends, each device's side margins and
  *  titles, the controls beside a title, small marks, the capture button and buttons' pictures,
- *  and the widths of panels and columns. */
+ *  the message that offers Undo, and the widths of panels and columns. */
 export const sizes = {
   touchTarget: 44,
   wideFrom: 700,
@@ -189,6 +189,8 @@ export const sizes = {
   /** A sheet's widest on a wide screen: the capture's, and a question's or a search's. On a phone,
    *  a sheet takes the width, `spacing.small` in from each side. */
   sheet: { capture: 420, question: 340 },
+  /** The message at the foot of a view that offers Undo: its widest, and its height with one line. */
+  message: { width: 360, height: 52 },
   /** A column of lists, such as Today's. */
   column: 560,
   /** A page beside a list on a wide screen: the list's widest on the iPad and on a desktop, and
@@ -341,6 +343,8 @@ export const radii = {
   tabEdge: 2.5,
   /** The outer corners of a notebook's back cover. */
   cover: 6,
+  /** The corners of the message at the foot of a view that offers Undo. */
+  message: 8,
 } as const;
 
 /** How wide lines are, in points: hairline borders, and the strokes of the rules printed on pages,
