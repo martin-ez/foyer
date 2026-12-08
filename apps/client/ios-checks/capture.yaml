@@ -3,7 +3,7 @@ name: Captures a task with one tap on Add while the keyboard is up, and closes t
 ---
 - runFlow: steps/open-and-sign-in.yaml
 - evalScript: ${output.task = 'Buy light bulbs ' + Date.now()}
-- tapOn: Capture a task
+- tapOn: Capture
 - inputText: ${output.task}
 - tapOn: Add
 - assertVisible: Added “${output.task}” to Inbox

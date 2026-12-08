@@ -75,7 +75,10 @@ export function AddToDay({
     if (problem || spaceId === null || "problem" in time) return;
     void keepLastSpace("calendar", spaceId);
     if (adding === "task") sync.addTask(spaceId, title, { date, time: tapped });
-    else sync.addEvent(spaceId, { title, description: "", time });
+    else {
+      void keepLastSpace("event", spaceId);
+      sync.addEvent(spaceId, { title, description: "", time });
+    }
     onClose();
   };
 

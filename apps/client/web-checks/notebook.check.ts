@@ -220,7 +220,7 @@ test("opens a space's notebook on a fresh page, which makes nothing until someth
     await expect(page.getByRole("button", { name: "Add page", exact: true })).toBeDisabled();
   }
   await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Capture a task" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Capture", exact: true })).toBeHidden();
   await saveScreenshot(page, testInfo, "notebook-fresh-page");
 
   await page.reload();

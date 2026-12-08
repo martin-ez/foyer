@@ -51,7 +51,7 @@ const fromInbox: CaptureStart = {};
 
 /** The capture button, in the corner of the frame. */
 export function CaptureInCorner({ capture }: { capture: CapturePlace }) {
-  return <CaptureButton label="Capture a task" expanded={capture.shown} onPress={capture.toggle} />;
+  return <CaptureButton label="Capture" expanded={capture.shown} onPress={capture.toggle} />;
 }
 
 function useHoldCorner(holding: boolean): boolean {
@@ -73,7 +73,7 @@ export function CaptureAtFoot({ inset }: { inset: number }) {
   if (!holding || !capture) return null;
   return (
     <View style={[styles.placed, { right: inset, bottom: inset }]}>
-      <CaptureButton label="Capture a task" expanded={capture.shown} onPress={capture.toggle} />
+      <CaptureButton label="Capture" expanded={capture.shown} onPress={capture.toggle} />
     </View>
   );
 }

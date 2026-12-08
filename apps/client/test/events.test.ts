@@ -6,6 +6,7 @@ import {
   describeEventTime,
   draftOf,
   newEventDraft,
+  nextHourDraft,
   timeFromDraft,
   timeOf,
   todayEvents,
@@ -150,6 +151,33 @@ describe("the editor's fields", () => {
       endsOn: "2026-11-20",
       startTime: "09:00",
       endTime: "10:00",
+    });
+  });
+
+  it("start a captured event at the next whole hour, for an hour", () => {
+    expect(nextHourDraft(new Date(2026, 11, 8, 14, 20))).toEqual({
+      allDay: false,
+      startsOn: "2026-12-08",
+      endsOn: "2026-12-08",
+      startTime: "15:00",
+      endTime: "16:00",
+    });
+    expect(nextHourDraft(new Date(2026, 11, 8, 15, 0))).toMatchObject({ startTime: "16:00" });
+  });
+
+  it("start a captured event tomorrow after the last hour of today, ending past midnight too", () => {
+    expect(nextHourDraft(new Date(2026, 11, 8, 22, 40))).toEqual({
+      allDay: false,
+      startsOn: "2026-12-08",
+      endsOn: "2026-12-09",
+      startTime: "23:00",
+      endTime: "00:00",
+    });
+    expect(nextHourDraft(new Date(2026, 11, 8, 23, 5))).toMatchObject({
+      startsOn: "2026-12-09",
+      endsOn: "2026-12-09",
+      startTime: "00:00",
+      endTime: "01:00",
     });
   });
 

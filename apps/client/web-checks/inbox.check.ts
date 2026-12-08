@@ -43,7 +43,7 @@ test("shows the Inbox as the member's own, with what waits to be sorted and sinc
   const waiting = await addTask(page, `Light bulbs ${Date.now()}`);
   await expect(inboxRow(page, overdue)).toContainText(`since ${yesterday.said}`);
   await expect(inboxRow(page, waiting)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Capture a task" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Capture", exact: true })).toBeVisible();
 
   if (testInfo.project.name === "phone") {
     const corner = notebookInCorner(page);

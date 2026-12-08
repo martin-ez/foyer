@@ -141,7 +141,7 @@ test("lays the day's page beside its tasks on a wide screen, and only the tasks 
   }
   await expect(bar).toBeVisible();
   await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
-  await expect(page.getByRole("button", { name: "Capture a task" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Capture", exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "today-page");
 
   await page.getByRole("button", { name: "Next day" }).click();

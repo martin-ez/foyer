@@ -154,6 +154,14 @@ export function useOpenItem(): (itemId: string) => void {
   };
 }
 
+/** Opens the notebook of the space `spaceId` in front of the view that calls this, at the first
+ *  page of the note `noteId`, such as one just made, which the view may not know yet. */
+export function useOpenNotebook(): (spaceId: string, noteId: string) => void {
+  const store = useStore();
+  const place = use(PlaceContext);
+  return (spaceId, noteId) => store.open(place, { kind: "notebook", spaceId, noteId });
+}
+
 /** Closes the layer that calls this, shrinking it back into what opened it. */
 export function useCloseLayer(): () => void {
   return use(LayerContext)?.close ?? noClose;

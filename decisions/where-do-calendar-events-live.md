@@ -1,5 +1,5 @@
 # Where do calendar events live?
-Decided in #25, #60, #13, #26, #165, #163, #72 and #155
+Decided in #25, #60, #13, #26, #165, #163, #72, #155 and #329
 
 **Applies when:** showing, creating, moving or storing events, reading repeating events, keeping them in step with Google, archiving or restoring a space, asking Google for access, or a member leaving the household.
 
@@ -9,7 +9,7 @@ Foyer works only with calendars it creates for itself, one Foyer calendar per sp
 - each person connects their own Google account: the one they sign in with. Foyer refuses any other account they pick in Google's screen;
 - a personal space's calendar lives in its owner's account, seen only by them;
 - a shared space's calendar lives in its creator's account if they've connected Google, and otherwise in the account of the member who connected first. If nobody has connected yet, the next member who connects holds every shared space without a calendar. Its holder never changes once the calendar exists, because that permission can't move a calendar to another account, unless the holder leaves the household (see Members who leave the household). Its holder shares it with the household's members in Google Calendar's own settings, which that permission can't change, and Foyer reminds them to;
-- a member's Inbox has no calendar, because quick capture always makes a task;
+- a member's Inbox has no calendar, because a captured event goes to a space with a calendar (`how-do-tasks-work.md`);
 - each calendar is named after its space, as "Foyer · Groceries", is renamed with it, and takes the time zone of the device its holder connected from. Spaces made before someone connects get their calendar when they do.
 
 What members see, sent through sync and set only by the household:

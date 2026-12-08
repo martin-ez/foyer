@@ -45,6 +45,18 @@ describe("startOfCapture", () => {
     expect(startOfCapture({ spaceId: archived }, spaces, nothingDropped).space).toBeNull();
   });
 
+  it("dates only a task: notes and events start undated, in the space the view says", () => {
+    const start = { spaceId: home.id, date: today };
+
+    for (const kind of ["note", "event"] as const) {
+      expect(startOfCapture(start, spaces, nothingDropped, kind)).toEqual({
+        space: home,
+        date: null,
+      });
+    }
+    expect(startOfCapture(start, spaces, nothingDropped, "task").date).toBe(today);
+  });
+
   it("leaves out what was dropped", () => {
     const start = { spaceId: home.id, date: today };
 

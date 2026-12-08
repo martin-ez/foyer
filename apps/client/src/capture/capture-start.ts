@@ -2,18 +2,23 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import type { CaptureStart } from "../shell/capture-place";
 import { shortDay } from "../tasks/row-details";
 
-/** Where a capture goes from `start`, once the parts someone `dropped` are gone: the space, unless
- *  it's the Inbox or not among the member's `spaces` any more, such as once it's archived, and the
- *  date. Null means the Inbox, or no date. */
+/** What a capture makes: a task, as it opens, a note or an event. */
+export type CaptureKind = "task" | "note" | "event";
+
+/** Where a capture of a `kind` goes from `start`, once the parts someone `dropped` are gone: the
+ *  space, unless it's the Inbox or not among the member's `spaces` any more, such as once it's
+ *  archived, and for a task, the date. Null means the Inbox, or no date. */
 export function startOfCapture(
   start: CaptureStart,
   spaces: readonly Space[],
   dropped: { space: boolean; date: boolean },
+  kind: CaptureKind = "task",
 ): { space: Space | null; date: string | null } {
   const space = dropped.space
     ? undefined
     : spaces.find(({ id, kind }) => id === start.spaceId && kind !== SpaceKind.INBOX);
-  return { space: space ?? null, date: (!dropped.date && start.date) || null };
+  const date = kind === "task" && !dropped.date ? start.date : undefined;
+  return { space: space ?? null, date: date || null };
 }
 
 /** The day a capture is dated, as a list's second line says it: Today, or such as "Fri 4 Dec". */

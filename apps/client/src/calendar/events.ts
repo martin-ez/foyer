@@ -101,6 +101,25 @@ export function newEventDraft(today = localToday()): EventTimeDraft {
   return { allDay: false, startsOn: today, endsOn: today, startTime: "09:00", endTime: "10:00" };
 }
 
+/** A captured event's time: an hour from the next whole hour after `now`, by the device's clock,
+ *  such as 15:00 to 16:00 at 14:20, which after 23:00 is tomorrow. */
+export function nextHourDraft(now = new Date()): EventTimeDraft {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
+  const end = new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+    start.getHours() + 1,
+  );
+  return {
+    allDay: false,
+    startsOn: localToday(start),
+    endsOn: localToday(end),
+    startTime: clockOf(start),
+    endTime: clockOf(end),
+  };
+}
+
 /** The editor's fields for an event's time. */
 export function draftOf(time: EventTime): EventTimeDraft {
   if (time.allDay) {

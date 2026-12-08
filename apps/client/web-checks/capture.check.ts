@@ -1,11 +1,28 @@
 import { expect, type Page, type TestInfo, test, type WebSocketRoute } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { openToday, show } from "./calendar-pages";
+import {
+  describeWeekday,
+  openToday,
+  openWeek,
+  show,
+  showUpcomingEvents,
+  tapInDay,
+} from "./calendar-pages";
+import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { closeAllCards, openCard, showAllCards } from "./moving";
+import { notebookLayer, notePage } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { housemate, member, signIn } from "./sign-in";
+import { captureMembers, housemate, member, signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn, taskRow } from "./tasks";
+import {
+  boxOf,
+  bundleBuildTimeout,
+  closeItem,
+  createSpaceOfItsOwn,
+  openSpace,
+  openSpaceOfItsOwn,
+  taskRow,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -44,13 +61,31 @@ async function capture(page: Page, title: string, to = onToday) {
 const onToday = "Inbox, dated today";
 
 function captureButton(page: Page, expanded?: boolean) {
-  return page.getByRole("button", { name: "Capture a task", expanded });
+  return page.getByRole("button", { name: "Capture", exact: true, expanded });
 }
 
 async function openCapture(page: Page) {
   await captureButton(page, false).click();
   await expect(captureButton(page, true)).toBeVisible();
   await expect(captureField(page)).toBeFocused();
+  await expect(kindChoice(page, "Task")).toBeChecked();
+}
+
+function kindChoice(page: Page, kind: "Task" | "Note" | "Event") {
+  return captureSheet(page).getByRole("radio", { name: kind, exact: true });
+}
+
+async function chooseKind(page: Page, kind: "Task" | "Note" | "Event") {
+  await kindChoice(page, kind).click();
+  await expect(kindChoice(page, kind)).toBeChecked();
+}
+
+function nextHourInBrowser(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
+    return `${String(next.getHours()).padStart(2, "0")}:00`;
+  });
 }
 
 function shortDayInBrowser(page: Page, days: number): Promise<string> {
@@ -148,6 +183,115 @@ test("starts the capture from the view in front: a space, the Calendar's day, or
   }
 });
 
+test("captures a note, which opens on its first page in the notebook of where it's captured", async ({
+  page,
+}, testInfo) => {
+  await open(page, memberOfItsOwn(captureMembers, testInfo));
+  const sheet = captureSheet(page);
+  const inInbox = `Garden plans ${Date.now()}`;
+  await openCapture(page);
+  await chooseKind(page, "Note");
+  await expect(captureField(page)).toBeFocused();
+  await expect(
+    sheet.getByText("Goes to your Inbox · Return opens it to write on", { exact: true }),
+  ).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /^Don't / })).toHaveCount(0);
+  await captureField(page).fill(inInbox);
+  await saveScreenshot(page, testInfo, "capture-note");
+  await captureField(page).press("Enter");
+
+  await expect(sheet).toBeHidden();
+  await expect(notebookLayer(page, "Inbox")).toBeVisible();
+  await expect(notePage(page, inInbox, 1)).toBeVisible();
+  await saveScreenshot(page, testInfo, "capture-note-opened");
+  await closeItem(page, "Inbox notebook");
+  await expect(captureButton(page, false)).toBeVisible();
+
+  const space = await createSpaceOfItsOwn(page);
+  await openSpace(page, space);
+  const inSpace = `Seeds to swap ${Date.now()}`;
+  await openCapture(page);
+  await chooseKind(page, "Note");
+  await expect(sheet.getByRole("button", { name: `Don't put it in ${space}` })).toBeVisible();
+  await captureField(page).fill(inSpace);
+  await addButton(page).click();
+  await expect(notebookLayer(page, space)).toBeVisible();
+  await expect(notePage(page, inSpace, 1)).toBeVisible();
+  await closeItem(page, `${space} notebook`);
+  await saved(page);
+});
+
+test("captures an event in its editor, from the next whole hour, in the space it's captured from or else the one last picked", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 120_000);
+  await open(page, memberOfItsOwn(captureMembers, testInfo));
+  await connectAtFakeGoogle(page, /^Continue as /);
+  const space = await createSpaceOfItsOwn(page);
+  await openSpace(page, space);
+  const sheet = captureSheet(page);
+  const title = sheet.getByRole("textbox", { name: "Title" });
+  const inSpace = sheet.getByRole("checkbox", { name: `In ${space}` });
+  const dentist = `Dentist ${Date.now()}`;
+  await openCapture(page);
+  await captureField(page).fill(dentist);
+  await chooseKind(page, "Event");
+
+  await expect(title).toHaveValue(dentist);
+  await expect(inSpace).toBeChecked({ timeout: 30_000 });
+  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
+    await nextHourInBrowser(page),
+  );
+  await saveScreenshot(page, testInfo, "capture-event");
+  await sheet.getByRole("button", { name: "Add event" }).click();
+  await expect(sheet.getByRole("status")).toHaveText(`Added “${dentist}” to ${space}`);
+  await expect(title).toHaveValue("");
+  await closeCapture(page);
+  await showUpcomingEvents(page);
+  const upcoming = page.getByRole("list", { name: "Upcoming events" });
+  await expect(upcoming.getByRole("button", { name: `Event: ${dentist}` })).toContainText(space);
+
+  const haircut = `Haircut ${Date.now()}`;
+  await openCapture(page);
+  await chooseKind(page, "Event");
+  await expect(inSpace).toBeChecked();
+  await title.fill(haircut);
+  await chooseKind(page, "Task");
+  await expect(captureField(page)).toHaveValue(haircut);
+  await closeCapture(page);
+
+  await openWeek(page, 1);
+  const wednesday = await describeWeekday(page, 1, 2);
+  await tapInDay(page, wednesday, 4);
+  await page.getByRole("checkbox", { name: "New event" }).click();
+  await page.getByLabel("Title").fill(`Swimming ${Date.now()}`);
+  await page.getByRole("checkbox", { name: "In Personal" }).click();
+  await page.getByRole("button", { name: "Add event" }).click();
+  await openCapture(page);
+  await chooseKind(page, "Event");
+  await expect(sheet.getByRole("checkbox", { name: "In Personal" })).toBeChecked();
+  await closeCapture(page);
+});
+
+test("won't capture an event while no space has a Google calendar", { tag: oneViewport }, async ({
+  browser,
+}) => {
+  const context = await browser.newContext(test.info().project.use);
+  const page = await context.newPage();
+  await page.routeWebSocket(/\/sync$/, () => {});
+  await signIn(page);
+  await captureButton(page, false).click({ timeout: bundleBuildTimeout });
+
+  await chooseKind(page, "Event");
+  await captureSheet(page).getByRole("textbox", { name: "Title" }).fill("Dentist");
+
+  await expect(
+    captureSheet(page).getByText("Events go in spaces with a Google calendar.", { exact: true }),
+  ).toBeVisible();
+  await expect(captureSheet(page).getByRole("button", { name: "Add event" })).toBeDisabled();
+  await context.close();
+});
+
 test("drops the capture's space or date, until it opens again", { tag: oneViewport }, async ({
   page,
 }) => {
@@ -192,7 +336,7 @@ test("captures several tasks in a row without leaving the field", { tag: oneView
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture a task" }).click();
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
   const first = `Buy stamps ${Date.now()}`;
   const second = `Post the letter ${Date.now()}`;
 
@@ -212,7 +356,7 @@ test("says which task it added until the next is typed, even when it's the same"
   tag: oneViewport,
 }, async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture a task" }).click();
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
   const title = `Buy stamps ${Date.now()}`;
   await capture(page, title);
   const status = captureSheet(page).getByRole("status");
@@ -227,7 +371,7 @@ test("says which task it added until the next is typed, even when it's the same"
 
 test("won't capture a blank title", { tag: oneViewport }, async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture a task" }).click();
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
 
   await captureField(page).fill("   ");
 
@@ -290,7 +434,7 @@ test(
 
 test("adds a task with the Add button", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Capture a task" }).click();
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
   const title = `Call the plumber ${Date.now()}`;
 
   await captureField(page).fill(title);
@@ -307,7 +451,7 @@ test("closes the capture when it's pulled down or the view beside it is tapped, 
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone's sheets are pulled down.");
   await open(page);
-  const captureButton = page.getByRole("button", { name: "Capture a task" });
+  const captureButton = page.getByRole("button", { name: "Capture", exact: true });
 
   await captureButton.click();
   await expect(captureField(page)).toBeFocused();
@@ -324,7 +468,9 @@ test("closes the capture when it's pulled down or the view beside it is tapped, 
   const width = page.viewportSize()?.width ?? 0;
   await page.mouse.click(width / 2, 100);
   await expect(captureSheet(page)).toBeHidden();
-  await expect(page.getByRole("button", { name: "Capture a task", expanded: false })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Capture", exact: true, expanded: false }),
+  ).toBeVisible();
 });
 
 test("sends a capture made offline once the device connects again", { tag: oneViewport }, async ({
@@ -341,7 +487,7 @@ test("sends a capture made offline once the device connects again", { tag: oneVi
   online = false;
   await connection?.close();
   await offline(page);
-  await page.getByRole("button", { name: "Capture a task" }).click();
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
   const title = `Captured offline ${Date.now()}`;
   await capture(page, title);
   await notSavedYet(page);
@@ -362,7 +508,7 @@ test("can't capture until the household's spaces arrive", { tag: oneViewport }, 
   await page.routeWebSocket(/\/sync$/, () => {});
   await signIn(page);
 
-  await page.getByRole("button", { name: "Capture a task" }).click({
+  await page.getByRole("button", { name: "Capture", exact: true }).click({
     timeout: bundleBuildTimeout,
   });
   await captureField(page).fill("Call the plumber");

@@ -196,6 +196,44 @@ export function DroppablePill({
   );
 }
 
+/** One of a row of small pills to choose between, such as the kinds of item a capture makes,
+ *  filled while it's `chosen`: its `title` after a mark `before` it, which is drawn in `ink`, the
+ *  colour of the words. A row of them is a radio group. */
+export function PillChoice({
+  title,
+  chosen,
+  before,
+  onPress,
+}: {
+  title: string;
+  chosen: boolean;
+  before?: (ink: string) => ReactNode;
+  onPress: () => void;
+}) {
+  const ink = chosen ? colours.sticker : colours.strong;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      aria-checked={chosen}
+      accessibilityLabel={title}
+      hitSlop={(sizes.touchTarget - sizes.smallButton) / 2}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.words,
+        styles.small,
+        styles.pill,
+        styles.choice,
+        ...(chosen ? [styles.chosen] : looksFor("pencil", pressed, false)),
+      ]}
+    >
+      {before?.(ink)}
+      <Text style={[text.smallButton, chosen ? textState.reversed : null]} numberOfLines={1}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
 /** The capture button: dark and round with a plus, larger on a wide screen, and raised off the
  *  view it sits on, as is a notebook's New note in its place. `expanded` says whether what it
  *  opens is open, when it opens something. */
@@ -278,6 +316,8 @@ const styles = StyleSheet.create({
   },
   pill: { flexDirection: "row", gap: spacing.small, maxWidth: "100%" },
   pillTitle: { flexShrink: 1 },
+  choice: { paddingLeft: spacing.small },
+  chosen: { backgroundColor: colours.strong, borderColor: colours.strong },
   bare: {
     width: sizes.touchTarget,
     height: sizes.touchTarget,
