@@ -23,7 +23,7 @@ import {
   createSpace,
   createSpaceOfItsOwn,
   drag,
-  itemLayer,
+  itemGone,
   openApp,
   openDetails,
   openSpace,
@@ -137,7 +137,7 @@ test(
     await openDetails(page, title);
     await page.getByRole("button", { name: "Delete task" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(itemLayer(page, title)).toBeHidden();
+    await itemGone(page, title);
     await expect(stickerOf(page, title)).toBeHidden();
   },
 );

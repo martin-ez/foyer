@@ -15,7 +15,7 @@ import { describeMonthInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, itemLayer, openDetails } from "./tasks";
+import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, itemGone, openDetails } from "./tasks";
 
 type Sent = () => DeviceMessage["message"][];
 
@@ -87,7 +87,7 @@ test("adds to the day beside the month on a desktop where it's tapped, and opens
   await openDetails(page, title);
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(itemLayer(page, title)).toBeHidden();
+  await itemGone(page, title);
   await expect(sticker).toBeHidden();
 });
 

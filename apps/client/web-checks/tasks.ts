@@ -127,7 +127,14 @@ export async function closeDetails(page: Page, title: string) {
 export async function closeItem(page: Page, title: string) {
   await closeDetails(page, title);
   await page.getByRole("button", { name: `Close ${title}`, exact: true }).click();
-  await expect(itemLayer(page, title)).toBeHidden();
+  await itemGone(page, title);
+}
+
+/** Waits until the item `title` has gone from in front of the view, once it's closed, deleted or
+ *  moved, so that the view under it is uncovered. */
+export async function itemGone(page: Page, title: string) {
+  const layer = page.getByRole("dialog", { name: title, exact: true, includeHidden: true });
+  await expect(layer).toHaveCount(0);
 }
 
 /** The page of the item `title`, open in front of the view. */

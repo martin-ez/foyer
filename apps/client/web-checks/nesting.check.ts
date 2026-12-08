@@ -6,6 +6,7 @@ import {
   addTask,
   bundleBuildTimeout,
   closeItem,
+  itemGone,
   itemLayer,
   openDetails,
   openSpaceOfItsOwn,
@@ -161,7 +162,7 @@ async function deleteTaskWithItemsUnder(page: Page, title: string, answer: strin
   await page.getByRole("button", { name: "Delete task" }).click();
   await expect(page.getByText("It has an item under it.")).toBeVisible();
   await page.getByRole("button", { name: answer }).click();
-  await expect(itemLayer(page, title)).toBeHidden();
+  await itemGone(page, title);
 }
 
 test("moves the tasks under a deleted task to the top of its space", { tag: oneViewport }, async ({

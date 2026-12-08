@@ -20,7 +20,7 @@ import {
   closeItem,
   createSpaceOfItsOwn,
   drag,
-  itemLayer,
+  itemGone,
   openApp,
   openDetails,
   openSpace,
@@ -107,7 +107,7 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await openTaskDetails(page, title);
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(itemLayer(page, title)).toBeHidden();
+  await itemGone(page, title);
   await expect(taskRow(page, title)).toBeHidden();
 });
 

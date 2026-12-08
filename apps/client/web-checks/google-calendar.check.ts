@@ -29,7 +29,7 @@ import {
   closeItem,
   createSpace,
   drag,
-  itemLayer,
+  itemGone,
   moveItem,
   openDetails,
   viewTitle,
@@ -283,7 +283,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
     await event.click();
     await openDetails(page, named);
     await page.getByRole("button", { name: "Delete event" }).click();
-    await expect(itemLayer(page, named)).toBeHidden();
+    await itemGone(page, named);
     await expect(event).toBeHidden();
   }
 });
@@ -333,6 +333,6 @@ test("puts an event on a day page's timeline when it starts, as long as it lasts
   await event(three, four).click();
   await openDetails(page, title);
   await page.getByRole("button", { name: "Delete event" }).click();
-  await expect(itemLayer(page, title)).toBeHidden();
+  await itemGone(page, title);
   await expect(event(three, four)).toBeHidden();
 });

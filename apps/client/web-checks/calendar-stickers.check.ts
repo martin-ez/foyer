@@ -21,7 +21,7 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   drag,
-  itemLayer,
+  itemGone,
   openApp,
   openDetails,
   openSpaceOfItsOwn,
@@ -66,7 +66,7 @@ async function deleteTask(page: Page, title: string) {
   await openDetails(page, title);
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(itemLayer(page, title)).toBeHidden();
+  await itemGone(page, title);
   await expect(stickerOf(page, title)).toBeHidden();
 }
 

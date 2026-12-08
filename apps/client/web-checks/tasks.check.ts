@@ -7,6 +7,7 @@ import {
   bundleBuildTimeout,
   closeItem,
   detailsOf,
+  itemGone,
   itemLayer,
   moveItem,
   openSpace,
@@ -147,7 +148,7 @@ test("deletes a task after asking, on this device and another", { tag: oneViewpo
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
 
-  await expect(itemLayer(page, title)).toBeHidden();
+  await itemGone(page, title);
   await expect(taskRow(page, title)).toBeHidden();
   await expectOnAnotherDevice(taskRow(other, title)).toBeHidden();
 });

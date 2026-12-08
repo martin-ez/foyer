@@ -206,7 +206,7 @@ export function LayersInFront({
           style={place === inFront ? styles.over : styles.away}
           pointerEvents="box-none"
         >
-          <KeptWhileHidden shown={place === inFront}>
+          <KeptWhileHidden shown={place === inFront} passing>
             <LayerStack
               place={place}
               layers={layers}
