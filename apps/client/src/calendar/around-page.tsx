@@ -18,11 +18,9 @@ import {
 import { useSheetRoom, useSheetScale } from "../page/page-scale";
 import { useMinute } from "./use-minute";
 
-/** What the Calendar prints around its page, in the page's points at their size on the screen:
- *  the hours beside a day or a week, where they have room, the weekdays over a month, a ring
- *  around the day `picked` on a month, and the line of now across today, between its first and
- *  last hours. Hours `held` stay in the room beside the page as it moves left under them, over
- *  the desk, as a week's do on a phone. */
+/** What the Calendar prints around its page, in its points sized for the screen: the hours beside
+ *  a day or a week, where they have room, `held` at the room's edge as the page moves under them,
+ *  the weekdays over a month, a ring around the day `picked` and the line of now across today. */
 export function AroundCalendarPage({
   layout,
   picked,

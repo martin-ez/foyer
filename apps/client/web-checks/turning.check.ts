@@ -24,8 +24,6 @@ function whatChanges(page: Page) {
   return page.getByRole("list", { name: "What changes" });
 }
 
-/** Opens the page of the day `days` days from today and gives the stickers of those events on
- *  it. */
 async function eventsOnDay(page: Page, days: number, titles: string[]) {
   const day = await openDayFromToday(page, days);
   return titles.map((title) => day.getByRole("button", { name: `Event: ${title}` }));

@@ -17,11 +17,9 @@ import { type CalendarView, calendarPage } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead, weekDaysInk, weekStickers } from "./day-stickers";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 
-/** The Calendar on a week: its page alone under its title, as wide as the view on a wide screen,
- *  and on a phone its days' columns as tall as the room from the view's day, moving along to the
- *  others. Tapping a day's number opens the day, and tapping in a day's column adds to it there.
- *  Each day's ink shows in its column, under the week's own, and what's written wholly within a
- *  column goes on its day's page. */
+/** The Calendar on a week: its page alone under its title, opened on a phone at the view's day.
+ *  Tapping a day's number opens the day, and tapping in a day's column adds to it there. Each
+ *  day's ink shows in its column, and what's written wholly within one goes on its day's page. */
 export function CalendarWeek({
   view,
   today,
@@ -104,9 +102,6 @@ export function CalendarWeek({
   );
 }
 
-/** A week's page whole, with room for the hours beside it, or on a phone its days' columns as tall
- *  as the room, without the band below them, opened `from` a day's column, with the hours beside
- *  the room's edge and the rest of the week off the right edge, to move along. */
 function WeekFitted({
   onPhone,
   from,

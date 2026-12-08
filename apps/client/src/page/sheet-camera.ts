@@ -4,13 +4,20 @@ import { spacing } from "../design/tokens";
 /** A width and a height, in screen points. */
 export type Size = { width: number; height: number };
 
-/** The desk a page lies on: its size, in screen points, the room it leaves at the page's left for
- *  what a view prints there, such as a day's hours, how many of the page's points from its left
- *  edge a fit by its width fits across the desk, such as a day page's left column, and how many
- *  from its top a fit by its height fits down it, such as a week's columns without the band below
- *  them. A page fitted by its width or height opens with its point `from` across it at the room's
- *  edge, such as a day's column on a week. */
-export type Desk = Size & { aside?: number; across?: number; down?: number; from?: number };
+/** The desk a page lies on: its size, in screen points, and how the page opens on it. */
+export type Desk = Size & {
+  /** The room left at the page's left for what a view prints there, such as a day's hours. */
+  aside?: number;
+  /** How many of the page's points from its left edge a fit by its width fits across the desk,
+   *  such as a day page's left column. */
+  across?: number;
+  /** How many of the page's points from its top a fit by its height fits down the desk, such as a
+   *  week's columns without the band below them. */
+  down?: number;
+  /** The point across the page that a fit by its width or height opens at the room's edge, such as
+   *  a day's column on a week. */
+  from?: number;
+};
 
 /** A point on the screen, in screen points from the sheet's top-left corner. */
 export type Point = { x: number; y: number };
