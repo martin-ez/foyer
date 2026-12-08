@@ -1,8 +1,17 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs, timestampNow } from "@bufbuild/protobuf/wkt";
-import { encodeSamples, newId, type StrokeSamples, syncPath } from "@foyer/shared";
+import {
+  calendarPageOf,
+  encodeSamples,
+  monthPageSize,
+  newId,
+  pageSizeFor,
+  type StrokeSamples,
+  syncPath,
+} from "@foyer/shared";
 import { Input, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
+import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import {
   type ChangeSchema,
   type DeviceMessage,
@@ -107,6 +116,18 @@ export async function inkDevice(page: Page) {
       }));
       await push(changes);
       return changes.map(({ value }) => value.strokeId);
+    },
+    /** Makes a month's or a day's page, as a device does before it first writes on one, once the
+     *  household has committed it. */
+    async makeCalendarPage(pageId: string) {
+      const calendar = calendarPageOf(pageId);
+      if (calendar?.kind !== "month" && calendar?.kind !== "day") {
+        throw new Error(`${pageId} isn't a month's or a day's page`);
+      }
+      const month = calendar.kind === "month";
+      const size = month ? monthPageSize(calendar.date) : pageSizeFor("day");
+      const kind = month ? PageKind.MONTH : PageKind.DAY;
+      await push([{ case: "pageCreate", value: { pageId, kind, ...size } }]);
     },
     /** Erases strokes, once the household has committed it. */
     async eraseStrokes(strokeIds: readonly string[]) {

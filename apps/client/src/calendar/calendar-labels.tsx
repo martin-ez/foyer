@@ -15,13 +15,17 @@ import { describeCounts } from "./day-stickers";
 
 /** What a calendar page prints in words for each day, in its points: its date, which opens the day
  *  from a week or a month, its weekday on a day or a week, how many tasks and events it has on a
- *  week or a month, and its all-day events past its last slot. `DayHead` and `MonthDay` say how. */
+ *  week or a month, and its all-day events past its last slot. `DayHead` and `MonthDay` say how.
+ *  Where a month has `onPickDay`, its date picks any other day of the month than the one `picked`,
+ *  which it opens. */
 export function CalendarLabels({
   layout,
   today,
   countOn,
   allDayOn,
   moreOn,
+  picked,
+  onPickDay,
   onOpenDay,
 }: {
   layout: CalendarLayout;
@@ -29,6 +33,8 @@ export function CalendarLabels({
   countOn?: (date: string) => { tasks: number; events: number };
   allDayOn?: (date: string) => number;
   moreOn?: (date: string) => number;
+  picked?: string;
+  onPickDay?: (date: string) => void;
   onOpenDay: (date: string) => void;
 }) {
   const { wide } = useLayout();
@@ -49,7 +55,9 @@ export function CalendarLabels({
             small={small}
             counts={countOn?.(date) ?? { tasks: 0, events: 0 }}
             allDay={small && (allDayOn?.(date) ?? 0) > 0}
+            picks={onPickDay !== undefined && date !== picked && otherMonth !== true}
             onOpen={() => onOpenDay(date)}
+            onPick={() => onPickDay?.(date)}
           />
         ) : (
           <DayHead
@@ -130,7 +138,9 @@ function MonthDay({
   small,
   counts,
   allDay,
+  picks,
   onOpen,
+  onPick,
 }: {
   date: string;
   label: Box;
@@ -140,7 +150,9 @@ function MonthDay({
   small: boolean;
   counts: { tasks: number; events: number };
   allDay: boolean;
+  picks: boolean;
   onOpen: () => void;
+  onPick: () => void;
 }) {
   const prints = small ? calendarPrint.smallSquare : calendarPrint.square;
   const place = small ? printedAt.smallSquare : printedAt.square;
@@ -165,7 +177,13 @@ function MonthDay({
           ]}
         />
       ) : null}
-      <OpensDay date={date} counts={describeCounts(counts)} box={label} onOpen={onOpen}>
+      <OpensDay
+        date={date}
+        counts={describeCounts(counts)}
+        box={label}
+        action={picks ? "Pick" : "Open"}
+        onOpen={picks ? onPick : onOpen}
+      >
         <DayNumber
           date={date}
           today={today}
@@ -253,12 +271,14 @@ function OpensDay({
   date,
   counts,
   box,
+  action = "Open",
   onOpen,
   children,
 }: {
   date: string;
   counts: readonly string[];
   box: Box;
+  action?: "Open" | "Pick";
   onOpen?: () => void;
   children: ReactNode;
 }) {
@@ -272,7 +292,9 @@ function OpensDay({
       {...(opens ? press : {})}
       accessible={opens}
       accessibilityRole={opens ? "button" : undefined}
-      accessibilityLabel={opens ? [`Open ${describeDay(date)}`, ...counts].join(", ") : undefined}
+      accessibilityLabel={
+        opens ? [`${action} ${describeDay(date)}`, ...counts].join(", ") : undefined
+      }
       style={[styles.label, styles.day, opens ? styles.opens : null, at(box)]}
     >
       {children}
