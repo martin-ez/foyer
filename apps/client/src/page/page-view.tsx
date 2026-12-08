@@ -17,7 +17,7 @@ import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
 import { PageText } from "../text/page-text";
-import { TextBar } from "../text/text-bar";
+import { TextAcross, TextBar, textTakesBar } from "../text/text-bar";
 import { TextDrawing } from "../text/text-drawing";
 import { useTextEditing } from "../text/text-editing";
 import { blocksIn } from "../text/text-groups";
@@ -27,10 +27,11 @@ import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
 import type { Bound, Ruling } from "./page-drawing";
 import { PageSheet } from "./page-sheet";
 import { PageStickers } from "./page-stickers";
+import { HeldTools, PageToolPictures, type ToolMenu, useToolsHeld } from "./page-tools";
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
 import type { Point } from "./sheet-camera";
-import { StickOnPage } from "./stick-on-page";
+import { StickBar, StickOnPage } from "./stick-on-page";
 import { stickersOn } from "./sticker-layout";
 
 const SceneHooks: typeof import("./scene-hooks").SceneHooks | null = __DEV__
@@ -60,7 +61,8 @@ type PageViewProps = {
    *  one is touched or pointed at, to move onto it. */
   on?: boolean;
   onPointed?: () => void;
-  /** Whether the bars of the page's tools show above it, such as Add text. */
+  /** Whether the page's tools show, such as Add text: in the bar around it that holds them, as a
+   *  page beside a list's does, or in bars of its own above it. */
   bars?: boolean;
 };
 
@@ -107,6 +109,9 @@ function ShownPage({
 }: PageViewProps) {
   const { state, sync } = useHousehold();
   const tick = useTick();
+  const held = useToolsHeld();
+  const [stickingOn, setStickingOn] = useState<string | null>(null);
+  const [toolOpen, setToolOpen] = useState<ToolMenu | null>(null);
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
   const live = useSyncExternalStore(sync.live.subscribe, sync.live.getState);
@@ -228,30 +233,53 @@ function ShownPage({
     </PageSheet>
   );
 
+  const writable = bars && !archived;
+  const stickOn = takesReferences && page.kind === "item" ? page.itemId : undefined;
+  const stick = () => setStickingOn(pageId);
+  const focusedKind = focusedBlock ? editing.typedOf(focusedBlock).kind : null;
+  const textInBar = writable && textTakesBar(editing);
+
   return (
     <View style={styles.fill}>
-      {bars && !archived ? (
-        <>
-          <TextBar
-            editing={editing}
-            focusedKind={focusedBlock ? editing.typedOf(focusedBlock).kind : null}
-            onSplit={split}
+      {held ? (
+        writable || stickOn ? (
+          <HeldTools
+            whole={textInBar}
+            tools={
+              textInBar ? (
+                <TextAcross editing={editing} focusedKind={focusedKind} onSplit={split} />
+              ) : (
+                <PageToolPictures
+                  editing={writable ? editing : undefined}
+                  guidesOf={stickOn ? pageId : undefined}
+                  onStick={stickOn ? stick : undefined}
+                  open={toolOpen}
+                  onOpen={setToolOpen}
+                />
+              )
+            }
           />
-          <InkBar />
+        ) : null
+      ) : (
+        <>
+          {writable ? (
+            <>
+              <TextBar editing={editing} focusedKind={focusedKind} onSplit={split} />
+              <InkBar />
+            </>
+          ) : null}
+          {stickOn ? <StickBar onStick={stick} beside={<GuidesPicker pageId={pageId} />} /> : null}
         </>
-      ) : null}
-      {takesReferences && page.kind === "item" ? (
+      )}
+      {sheet}
+      {stickOn && stickingOn === pageId ? (
         <StickOnPage
           key={`sticking on ${pageId}`}
           pageId={pageId}
-          itemId={page.itemId}
-          beside={<GuidesPicker pageId={pageId} />}
-        >
-          {sheet}
-        </StickOnPage>
-      ) : (
-        sheet
-      )}
+          itemId={stickOn}
+          onClose={() => setStickingOn(null)}
+        />
+      ) : null}
       {SceneHooks && on ? <SceneHooks page={page} /> : null}
     </View>
   );

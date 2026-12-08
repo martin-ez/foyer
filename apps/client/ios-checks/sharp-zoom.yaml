@@ -12,6 +12,7 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
 - inputText: Sharp sticker
 - pressKey: Enter
 - assertVisible: ".*Sharp sticker.*"
+- tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: Even line
 - swipe:
@@ -22,7 +23,9 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
     start: 40%, 55%
     end: 60%, 45%
     duration: 800
+- tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
+- tapOn: "The Pencil: .*"
 - extendedWaitUntil:
     visible:
       id: sync-status
@@ -39,13 +42,16 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
 - takeScreenshot: sharp-zoom-4x-ipad
 - openLink: foyer://dev/zoom?scale=0.1&x=300&y=420
 - waitForAnimationToEnd
+- tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: Eraser
 - swipe:
     start: 50%, 42%
     end: 50%, 60%
     duration: 800
+- tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
+- tapOn: "The Pencil: .*"
 - tapOn: ".*Sharp sticker.*"
 - tapOn: "Sharp sticker, .*"
 - scrollUntilVisible:

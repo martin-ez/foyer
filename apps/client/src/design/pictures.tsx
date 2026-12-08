@@ -2,9 +2,9 @@ import { StyleSheet, View } from "react-native";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
-/** What a picture shows: a plus to add, crosses to close, the chevron beside a view's title, the
- *  arrows back and on, a menu's dots, a day, a week and a month, corners pointing out and in, a
- *  pen's tick, an event's ticket and a page with a plus, to add one. */
+/** What a picture shows: a plus to add, crosses to close, a title's chevron, arrows, a menu's dots,
+ *  a day, a week and a month, corners out and in, a pen's tick, an event's ticket, a page with a
+ *  plus, and a page's tools: a letter for text, a sticker, its guides and the Pencil's tools. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -21,7 +21,16 @@ export type PictureName =
   | "inward"
   | "tick"
   | "task"
-  | "ticket";
+  | "ticket"
+  | "text"
+  | "sticker"
+  | "blank"
+  | "dots"
+  | "grid"
+  | "lines"
+  | "pen"
+  | "evenLine"
+  | "eraser";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number] }
@@ -30,6 +39,14 @@ type Mark =
   | { notch: readonly [x: number, y: number, radius: number, into: "left" | "right"] };
 
 const grid = 24;
+
+const pageOutline: Mark[] = [
+  { line: [7, 3, 14, 3] },
+  { line: [14, 3, 18, 7] },
+  { line: [18, 7, 18, 21] },
+  { line: [18, 21, 7, 21] },
+  { line: [7, 21, 7, 3] },
+];
 const marks = { stroke: 2, outline: 1.6, tick: 2.9 };
 
 const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; marks: Mark[] }> = {
@@ -95,15 +112,7 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
   },
   addPage: {
     stroke: marks.outline,
-    marks: [
-      { line: [7, 3, 14, 3] },
-      { line: [14, 3, 18, 7] },
-      { line: [18, 7, 18, 21] },
-      { line: [18, 21, 7, 21] },
-      { line: [7, 21, 7, 3] },
-      { line: [12, 10, 12, 17] },
-      { line: [8.5, 13.5, 15.5, 13.5] },
-    ],
+    marks: [...pageOutline, { line: [12, 10, 12, 17] }, { line: [8.5, 13.5, 15.5, 13.5] }],
   },
   tick: {
     stroke: marks.tick,
@@ -124,6 +133,77 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { line: [20.4, 14.4, 20.4, 18] },
       { notch: [3.6, 12, 2.4, "right"] },
       { notch: [20.4, 12, 2.4, "left"] },
+    ],
+  },
+  text: {
+    stroke: marks.stroke,
+    marks: [{ line: [6, 5, 18, 5] }, { line: [12, 5, 12, 19] }, { line: [9, 19, 15, 19] }],
+  },
+  sticker: {
+    stroke: marks.outline,
+    marks: [
+      { box: [2, 7, 20, 10, 5] },
+      { line: [12, 9.5, 12, 14.5] },
+      { line: [9.5, 12, 14.5, 12] },
+    ],
+  },
+  blank: {
+    stroke: marks.outline,
+    marks: [...pageOutline],
+  },
+  dots: {
+    stroke: marks.outline,
+    marks: [
+      ...pageOutline,
+      { dot: [10, 10, 0.9] },
+      { dot: [15, 10, 0.9] },
+      { dot: [10, 14, 0.9] },
+      { dot: [15, 14, 0.9] },
+      { dot: [10, 18, 0.9] },
+      { dot: [15, 18, 0.9] },
+    ],
+  },
+  grid: {
+    stroke: marks.outline,
+    marks: [
+      ...pageOutline,
+      { line: [10.7, 3, 10.7, 21] },
+      { line: [14.3, 3.3, 14.3, 21] },
+      { line: [7, 9, 18, 9] },
+      { line: [7, 15, 18, 15] },
+    ],
+  },
+  lines: {
+    stroke: marks.outline,
+    marks: [
+      ...pageOutline,
+      { line: [7, 9, 18, 9] },
+      { line: [7, 13, 18, 13] },
+      { line: [7, 17, 18, 17] },
+    ],
+  },
+  pen: {
+    stroke: marks.outline,
+    marks: [
+      { line: [4.6, 16.6, 15.6, 5.6] },
+      { line: [7.4, 19.4, 18.4, 8.4] },
+      { line: [15.6, 5.6, 18.4, 8.4] },
+      { line: [4.6, 16.6, 3.5, 20.5] },
+      { line: [7.4, 19.4, 3.5, 20.5] },
+    ],
+  },
+  evenLine: {
+    stroke: marks.stroke,
+    marks: [{ line: [5, 19, 19, 5] }, { dot: [5, 19, 2.2] }, { dot: [19, 5, 2.2] }],
+  },
+  eraser: {
+    stroke: marks.outline,
+    marks: [
+      { line: [4, 14, 10, 20] },
+      { line: [10, 20, 20, 10] },
+      { line: [20, 10, 14, 4] },
+      { line: [14, 4, 4, 14] },
+      { line: [7.5, 10.5, 13.5, 16.5] },
     ],
   },
   month: {

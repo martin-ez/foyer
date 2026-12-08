@@ -57,6 +57,24 @@ describe("a page beside a list", () => {
     expect(at.pageWidth).toBeCloseTo(room - sizes.besideList.list.iPad);
   });
 
+  it("holds what's printed beside the page's left edge in its column, leaving the page where it lies", () => {
+    const view = { width: 1194, height: 834 };
+    const aside = deskMargin + 12;
+    const plain = besideList(view, a4Portrait, iPad);
+    const at = besideList(view, a4Portrait, iPad, aside);
+
+    expect(at.pageWidth).toBe(plain.pageWidth);
+    expect(at.list).toEqual(plain.list);
+    expect(at.page.left + aside).toBe(plain.page.left + deskMargin);
+    expect(at.page.width).toBeCloseTo(at.pageWidth + aside + deskMargin);
+  });
+
+  it("keeps the desk's margin beside the page when what's printed beside it needs less", () => {
+    const view = { width: 1194, height: 834 };
+
+    expect(besideList(view, a4Portrait, iPad, 4)).toEqual(besideList(view, a4Portrait, iPad));
+  });
+
   it("gives a page no room on a view that has none yet", () => {
     expect(besideList({ width: 0, height: 0 }, a4Portrait, iPad).pageWidth).toBe(0);
   });

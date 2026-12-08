@@ -113,24 +113,33 @@ export function RoundButton({
 }
 
 /** A picture alone in a touch target, with no outline, named by `label` for screen readers, such
- *  as Close above all the cards. */
+ *  as Close above all the cards. Faint and off while `disabled`. */
 export function PictureButton({
   label,
   picture,
+  disabled = false,
   onPress,
 }: {
   label: string;
   picture: PictureName;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      aria-disabled={disabled}
+      disabled={disabled}
+      focusable={!disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.bare, pressed ? pressedIn : null]}
     >
-      <Picture picture={picture} size={sizes.icon.large} colour={colours.strong} />
+      <Picture
+        picture={picture}
+        size={sizes.icon.large}
+        colour={disabled ? colours.faint : colours.strong}
+      />
     </Pressable>
   );
 }
