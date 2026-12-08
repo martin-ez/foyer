@@ -144,16 +144,16 @@ test("hides the view's sheet while an item is open in front of it, and shows it 
     "Only a wide screen leaves the rows beside a sheet",
   );
   const title = await addTask(page);
-  const capture = page.getByRole("dialog", { name: "Capture" });
-  await page.getByRole("button", { name: "Capture a task" }).click();
-  await expect(capture).toBeVisible();
+  const sticking = page.getByRole("dialog", { name: "Stick on this page" });
+  await page.getByRole("button", { name: "Stick something here" }).click();
+  await expect(sticking).toBeVisible();
 
   await taskRow(page, title).click();
 
   await expect(itemLayer(page, title)).toBeVisible();
-  await expect(capture).toBeHidden();
+  await expect(sticking).toBeHidden();
   await closeItem(page, title);
-  await expect(capture).toBeVisible();
+  await expect(sticking).toBeVisible();
 });
 
 test("closes a task's page pulled down far enough on a phone, and springs back when let go early", async ({
