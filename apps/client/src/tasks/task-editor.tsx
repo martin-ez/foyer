@@ -20,10 +20,9 @@ import { TurnTask } from "./turn-task";
 
 type TaskFieldsAsText = Pick<TaskEdits, "title" | "description" | "date" | "time">;
 
-/** A task's fields and how it repeats, on a sheet, to edit and save without undoing changes made
- *  elsewhere, with ways to tick it, untick done occurrences, nest, turn it into a note or an event,
- *  and delete it after asking, then `onDeleted`. Choosing how it repeats moves its date to
- *  the rule's first day. */
+/** A task's fields and how it repeats, to edit and save without undoing changes made elsewhere,
+ *  with ways to tick it, untick done occurrences, nest, turn it and delete it after asking, then
+ *  `onDeleted`. Choosing how it repeats moves its date to the rule's first day. */
 export function TaskEditor({
   task,
   done,

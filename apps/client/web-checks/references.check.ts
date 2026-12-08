@@ -25,7 +25,6 @@ import {
   openSpace,
   stickerOf,
   taskRow,
-  viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -144,7 +143,7 @@ test(
     await upToDate(theirs);
     await openSpace(theirs, shared);
     await taskRow(theirs, task).click();
-    await expect(viewTitle(theirs)).toHaveText(task);
+    await expect(itemLayer(theirs, task)).toBeVisible();
     await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
     await expect(noteStickerOf(theirs, note)).toBeHidden();
     await theirs.getByRole("button", { name: "Stick something here" }).click();

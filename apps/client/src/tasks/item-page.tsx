@@ -23,11 +23,9 @@ import { useTick } from "./ticking";
 
 type Changing = "details" | "space" | null;
 
-/** A task or an event on its own page, as a layer in front of the view: its head, with a task's
- *  tick, its title, when it is and its space, and under it the page, with the stickers of the items
- *  under it and what people write. Tapping the title or the line under it opens its details to
- *  change on a sheet, and tapping its space asks which space to move it to. A task turned into a
- *  note shows its space's notebook open at it. */
+/** A task or an event on its own page, as a layer: its head, with a task's tick, its title, when it
+ *  is and its space, over its page. The line under the title opens its details on a sheet, its
+ *  space asks where to move it, and a task turned into a note shows its space's notebook. */
 export function ItemPage({ itemId }: { itemId: string }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
@@ -165,8 +163,6 @@ function ItemOnPage({ item }: { item: Item }) {
   );
 }
 
-/** The spaces a task or an event can move to, each a button that moves it there with the items
- *  under it, or why it can't move. */
 function MoveTo({ item, state, onMoved }: { item: Item; state: SyncState; onMoved: () => void }) {
   const { sync } = useHousehold();
   const event = item.kind === ItemKind.EVENT;
@@ -244,7 +240,6 @@ function HeadTick({
   );
 }
 
-/** What a layer says once its item is gone, deleted or moved where the member can't see it. */
 function Gone({ onClose }: { onClose: () => void }) {
   return (
     <View style={styles.gone}>

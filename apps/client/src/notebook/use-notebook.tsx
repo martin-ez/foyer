@@ -67,10 +67,9 @@ export type Notebook = {
   reopen: () => void;
 };
 
-/** The notebook of the space `spaceId`, open on the first page of the note `openNoteId`, or else
- *  on the page changed last today, else a fresh page at its end, as it is once it's reopened. An item opened from the page that isn't one of
- *  its notes opens with `onOpenItem`. A sideways swipe turns the page while `swipes`, which it does
- *  on a phone unless told otherwise. */
+/** The notebook of the space `spaceId`, open on the note `openNoteId`'s first page, else the page
+ *  changed last today, else a fresh page at its end. Items opened from it that aren't its notes
+ *  open with `onOpenItem`. A swipe turns its pages while `swipes`, by default on a phone. */
 export function useNotebook(
   spaceId: string,
   {

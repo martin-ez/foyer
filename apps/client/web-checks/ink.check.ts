@@ -1,7 +1,7 @@
 import { a4Portrait } from "@foyer/shared";
 import { Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { fittedCamera, type Point, pointOnPage } from "../src/page/sheet-camera";
+import { openingCamera, type Point, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { framesSentBy, handwriting, inkDevice, inkFollowed, inkPixels, line } from "./ink";
@@ -101,7 +101,7 @@ async function middleOnPage(sheet: Locator, of: Locator): Promise<Point> {
   const desk = await boxOf(sheet);
   const box = await boxOf(of);
   const at = { x: box.x - desk.x + box.width / 2, y: box.y - desk.y + box.height / 2 };
-  return pointOnPage(fittedCamera(desk, a4Portrait), at);
+  return pointOnPage(openingCamera(desk, a4Portrait, "width"), at);
 }
 
 async function zoomAndMoveAround(page: Page, around: Locator) {

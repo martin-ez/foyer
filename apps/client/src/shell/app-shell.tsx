@@ -23,10 +23,9 @@ import { ThrowWhenAsked } from "./throw-when-asked";
 import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view in front, with the items opened in front of it as
- *  layers, Capture, sync's problems, Undo and sheets over it, and all the cards, which its title
- *  shrinks it into and which grow into the view of the card tapped. Each view has its own address
- *  and keeps its state, and its layers, while hidden. */
+/** The frame around Foyer's views: the view in front, with its layers, Capture, sync's problems,
+ *  Undo and sheets over it, and all the cards, which its title shrinks it into and which grow into
+ *  the view of the card tapped. Each view keeps its address, state and layers while hidden. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
@@ -124,7 +123,6 @@ export function AppShell() {
   );
 }
 
-/** The paper the view lies on, which hears where touches start, for layers to grow out of. */
 function Paper({ style, children }: { style: StyleProp<ViewStyle>; children: ReactNode }) {
   return (
     <View style={style} {...useTouchesHeard()}>

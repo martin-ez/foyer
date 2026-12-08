@@ -7,15 +7,11 @@ import type { Point, Size } from "../page/sheet-camera";
  *  is, in the view's points. */
 export type LayerPlace = { page: Box; close: Point };
 
-/** How many layers deep the layers opened on top of others still step further right and down;
- *  any opened on top of more lie where the last did. */
 const steps = 3;
 
-/** Where the layer `depth` layers above the first lies in a view `view` points large, for a page of
- *  `page`'s shape: on a wide screen, as tall as the view allows, in its middle, as wide as the page
- *  that tall, with Close beside its top-right corner; on a phone, at the foot at the full width, as
- *  tall as a page that wide while that leaves room for Close above its corner. Each layer on top of
- *  another lies a step further right and down, keeping its foot where the first's is. */
+/** Where the layer `depth` layers above the first lies in `view`: on a wide screen as tall as it
+ *  allows, in its middle, Close beside its top-right corner; on a phone at its foot, full width,
+ *  Close above its corner. Each layer on top lies a step right and down, its foot kept. */
 export function layerPlace({
   view,
   wide,
@@ -65,5 +61,4 @@ export function grownFrom(place: Box, from: Point | null): { x: number; y: numbe
   return { x: at.x - middle.x, y: at.y - middle.y, scale: openingScale };
 }
 
-/** How large a layer is, against its full size, as it starts to grow out of what opened it. */
 const openingScale = 0.1;

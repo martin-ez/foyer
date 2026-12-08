@@ -32,7 +32,6 @@ import { useSheetsOverList } from "./sheets";
 
 const useNativeDriver = Platform.OS !== "web";
 const pullAfterPoints = 8;
-/** How long after a touch an item opened is taken to have been opened by it, to grow out of it. */
 const touchLasts = 1500;
 
 /** What a layer in front of a view holds: a task's or an event's own page, or a space's notebook
@@ -98,7 +97,7 @@ const StoreContext = createContext<LayersStore | null>(null);
 const PlaceContext = createContext<string>("");
 /** What pulls a layer down on a phone: the props of the part that takes the pull, and whether a
  *  pull has just ended, after which a tap on that part isn't one. */
-type LayerHandle = { props: ViewProps; justPulled: () => boolean };
+export type LayerHandle = { props: ViewProps; justPulled: () => boolean };
 
 const LayerContext = createContext<{ close: () => void; handle: LayerHandle } | null>(null);
 
@@ -285,7 +284,6 @@ function LayerStack({
   );
 }
 
-/** The shape of the pages layers hold: every task's, event's and note's page is A4 upright. */
 const pageShape = { width: 595.28, height: 841.89 };
 
 function OpenLayer({
@@ -308,7 +306,6 @@ function OpenLayer({
   view: Size;
   wide: boolean;
   from: Point | null;
-  /** Where the layer under this one lies, to dim it, unless this is the first. */
   under: { left: number; top: number; width: number; height: number } | null;
   label: string;
   onCloseTop: () => void;

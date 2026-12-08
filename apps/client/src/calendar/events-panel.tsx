@@ -104,10 +104,9 @@ export function spacesWithCalendar(spaces: readonly Space[]): Space[] {
 
 type EventEdits = { title?: string; description?: string; time?: EventTimeDraft };
 
-/** A new event's fields, to add it to one of `spaces`, or an event's, to save, with ways to put
- *  it under a task and delete it. An occurrence of a repeating series changes on its own. `onClose` closes it, once a new event is
- *  added or an event deleted. `onSheet`, it lies on a sheet, which closes it, rather than in a
- *  panel with Close. */
+/** A new event's fields, to add it to one of `spaces`, or an event's, to save, put under a task or
+ *  delete, then `onClose`. An occurrence of a repeating series changes on its own. `onSheet`, it
+ *  lies on a sheet, which closes it, rather than in a panel with Close. */
 export function EventEditor({
   event,
   spaces,

@@ -24,8 +24,6 @@ test.beforeEach(async ({ page }) => {
   space = await openSpaceOfItsOwn(page);
 });
 
-/** Adds a task with another under it, which has a sticker on its page, and leaves the view in
- *  front. */
 async function taskWithOneUnder(page: Page): Promise<{ parent: string; title: string }> {
   const parent = await addTask(page, `Party ${Date.now()}`);
   await taskRow(page, parent).click();
@@ -38,7 +36,6 @@ async function taskWithOneUnder(page: Page): Promise<{ parent: string; title: st
   return { parent, title };
 }
 
-/** Taps beside the layers, on the view dimmed behind them. */
 async function tapAround(page: Page) {
   await page.mouse.click(4, 4);
 }
@@ -139,6 +136,26 @@ test("opens a note's sticker as its space's notebook, at the note's first page",
   await saveScreenshot(page, testInfo, "notebook-layer");
 });
 
+test("hides the view's sheet while an item is open in front of it, and shows it again once it closes", async ({
+  page,
+}) => {
+  test.skip(
+    test.info().project.name !== "ipad",
+    "Only a wide screen leaves the rows beside a sheet",
+  );
+  const title = await addTask(page);
+  const capture = page.getByRole("dialog", { name: "Capture" });
+  await page.getByRole("button", { name: "Capture a task" }).click();
+  await expect(capture).toBeVisible();
+
+  await taskRow(page, title).click();
+
+  await expect(itemLayer(page, title)).toBeVisible();
+  await expect(capture).toBeHidden();
+  await closeItem(page, title);
+  await expect(capture).toBeVisible();
+});
+
 test("closes a task's page pulled down far enough on a phone, and springs back when let go early", async ({
   page,
 }) => {
@@ -151,8 +168,10 @@ test("closes a task's page pulled down far enough on a phone, and springs back w
   const resting = await boxOf(layer);
 
   await pull(page, await boxOf(head), 40);
+
   await expect.poll(async () => (await boxOf(layer)).y).toBeCloseTo(resting.y, 0);
-  await pull(page, await boxOf(head), resting.height * 0.6);
+  await expect(detailsOf(page, title)).toBeHidden();
+  await pull(page, await boxOf(head), (await boxOf(layer)).height * 0.6);
 
   await expect(layer).toBeHidden();
   await expect(viewTitle(page)).toHaveText(space);

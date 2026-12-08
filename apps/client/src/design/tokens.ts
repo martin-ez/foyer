@@ -456,12 +456,9 @@ export const pageTurn = { perspective: 4, shade: 0.6 } as const;
 /** How far a button sinks while it's pressed. */
 export const pressedSink = 1;
 
-/** An item opened on its own page, as a layer in front of the view. On a wide screen it's as tall
- *  as the view allows, `edge` from its top and foot, as wide as a page that tall, with Close
- *  `close.beside` beside its top-right corner; on a phone it rises from the foot at the full width,
- *  with Close `close.above` above its corner. Each opened on top of another lies `step` further
- *  right and down. Its head is measured here on a page `head.width` points wide, as the boards draw
- *  it, growing and shrinking with the layer. */
+/** An item opened as a layer in front of a view: `edge` from the view's top and foot on a wide
+ *  screen, Close `close.beside` its top-right corner or `close.above` it on a phone, each layer on
+ *  top a `step` further, and its page's head measured on a page `head.width` points wide. */
 export const layers = {
   edge: 36,
   step: { x: 30, y: 14 },
@@ -655,14 +652,14 @@ export function boxShadow(shadows: readonly Shadow[]): string {
     .join(", ");
 }
 
-/** A kind of text on a card `scale` times as wide as `cards.width`, never smaller than its least
- *  size. */
 /** A kind of text drawn `scale` times its size, as on an item's page, whose head grows and shrinks
  *  with the layer it's opened in. */
 export function scaledTextStyle(look: TextLook, scale: number): TextStyle {
   return textStyle({ ...look, size: look.size * scale });
 }
 
+/** A kind of text on a card `scale` times as wide as `cards.width`, never smaller than its least
+ *  size. */
 export function cardTextStyle(look: CardTextLook, scale: number): TextStyle {
   return textStyle({ ...look, size: Math.max(look.size * scale, look.least ?? 0) });
 }
