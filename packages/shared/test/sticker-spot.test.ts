@@ -2,6 +2,7 @@ import {
   a4Portrait,
   itemStickerSize,
   nextStickerSpot,
+  noteStickerSize,
   pageMargin,
   stickerGap,
   stickerSizeOf,
@@ -14,10 +15,10 @@ const top = { x: pageMargin, y: pageMargin };
 const lastThatFits = a4Portrait.height - pageMargin - itemStickerSize.height;
 
 describe("stickerSizeOf", () => {
-  it("gives tasks, events and notes their stickers' size, and a kind unknown a default size", () => {
+  it("gives tasks and events their stickers' size, notes a slip's, and a kind unknown a default size", () => {
     expect(stickerSizeOf("task")).toEqual(itemStickerSize);
     expect(stickerSizeOf("event")).toEqual(itemStickerSize);
-    expect(stickerSizeOf("note")).toEqual(itemStickerSize);
+    expect(stickerSizeOf("note")).toEqual(noteStickerSize);
     expect(stickerSizeOf(null)).toEqual(unknownStickerSize);
   });
 });
@@ -37,6 +38,13 @@ describe("nextStickerSpot", () => {
     expect(nextStickerSpot(a4Portrait, stickers, "task")).toEqual({
       x: pageMargin,
       y: 400 + unknownStickerSize.height + stickerGap,
+    });
+  });
+
+  it("goes below a note's slip by its own height", () => {
+    expect(nextStickerSpot(a4Portrait, [{ y: 100, kind: "note" }], "task")).toEqual({
+      x: pageMargin,
+      y: 100 + noteStickerSize.height + stickerGap,
     });
   });
 

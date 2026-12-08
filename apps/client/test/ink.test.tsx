@@ -126,6 +126,24 @@ describe("InkDrawing", () => {
     );
   });
 
+  it("draws strokes wider by the width it's given, as on a page drawn small", async () => {
+    const strokes = [
+      stroke(wave(10, 20, 60, (index) => index / 59)),
+      stroke(wave(10, 50, 60), { tool: Tool.MONOLINE, colour: 0x2255aa, size: 2 }),
+      stroke({ x: [140], y: [80], time: [0] }, { colour: 0xb0302a, size: 6 }),
+    ];
+
+    await expectToMatchGoldenImage(
+      "ink-strokes-widened",
+      <InkDrawing
+        skia={getSkiaExports().Skia as unknown as typeof Skia}
+        strokes={strokes}
+        widen={4}
+      />,
+      { width: 160, height: 100 },
+    );
+  });
+
   it("draws strokes that turn back on themselves or widen suddenly whole, with round turns", async () => {
     const strokes = [
       stroke(
