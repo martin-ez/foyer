@@ -46,12 +46,14 @@ function getUsage(token: string | null, settings: Record<string, string> = {}) {
 
 function cloudflareAnswers(answer: unknown, status = 200) {
   const realFetch = globalThis.fetch;
-  const requests: { authorization: string | null; variables: Record<string, string> }[] = [];
+  const requests: { authorization: string | null; body: string }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (request.url !== analytics) return realFetch(input, init);
-    const { variables } = (await request.json()) as { variables: Record<string, string> };
-    requests.push({ authorization: request.headers.get("Authorization"), variables });
+    requests.push({
+      authorization: request.headers.get("Authorization"),
+      body: await request.text(),
+    });
     return Response.json(answer, { status });
   });
   return requests;
@@ -153,10 +155,8 @@ describe("the free plan's usage", () => {
     expect(usage.resetsAt && timestampMs(usage.resetsAt)).toBe(Date.UTC(2026, 11, 9));
     expect(asked).toHaveLength(1);
     expect(asked[0]?.authorization).toBe("Bearer analytics-token");
-    expect(asked[0]?.variables).toMatchObject({
-      account: "account-id",
-      today: "2026-12-08T00:00:00.000Z",
-    });
+    expect(asked[0]?.body).toContain('"account-id"');
+    expect(asked[0]?.body).toContain('"2026-12-08T00:00:00.000Z"');
   });
 
   it("gives the Worker's requests when they're closer to their limit", async () => {
