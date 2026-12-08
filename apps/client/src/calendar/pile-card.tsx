@@ -1,4 +1,5 @@
 import { firstDayOfWeek } from "@foyer/shared";
+import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { CardDay } from "../cards/card-contents";
 import { Writing } from "../design/pictures";
@@ -136,7 +137,7 @@ function WeekDrawing({ days }: { days: WeekDay[] }) {
     const left = dayInset + index * across;
     const number = Number(day.date.slice(8));
     return (
-      <View key={day.date}>
+      <Fragment key={day.date}>
         {index > 0 ? <View style={[styles.column, { left }]} /> : null}
         {day.today ? (
           <View style={[styles.todayDisc, { left: left + (across - disc) / 2, width: disc }]}>
@@ -162,7 +163,7 @@ function WeekDrawing({ days }: { days: WeekDay[] }) {
             ]}
           />
         ))}
-      </View>
+      </Fragment>
     );
   });
 }
