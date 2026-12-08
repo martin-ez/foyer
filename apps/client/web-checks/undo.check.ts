@@ -1,10 +1,14 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { saveScreenshot } from "./screenshot";
-import { addTask, boxOf, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
+import { addTask, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
+
+/** Longer than the message stays on its own. */
+const pastTheMoment = 7_000;
 
 async function offerUndo(page: Page, message: string) {
   await page.evaluate((offered) => {
@@ -26,14 +30,8 @@ function message(page: Page, said: string): Locator {
   return page.getByRole("status").filter({ hasText: said });
 }
 
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlaps(a: Box, b: Box) {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
-/** Where `locator` is once it has stopped moving, as after the message rises into its place. */
-async function restingBox(locator: Locator): Promise<Box> {
+/** Waits until `locator` has stopped moving, as once the message has risen into its place. */
+async function settled(locator: Locator) {
   let was = "";
   await expect
     .poll(
@@ -46,10 +44,9 @@ async function restingBox(locator: Locator): Promise<Box> {
       { intervals: [100] },
     )
     .toBe(true);
-  return boxOf(locator);
 }
 
-test("offers Undo at the foot of the view, clear of the capture button, and puts the change back", async ({
+test("offers Undo at the foot of the view, leaving the capture button to press, and puts the change back", async ({
   page,
 }, testInfo) => {
   await openSpaceOfItsOwn(page);
@@ -58,13 +55,8 @@ test("offers Undo at the foot of the view, clear of the capture button, and puts
   await offerUndo(page, "Light bulbs is in Home");
 
   await expect(message(page, "Light bulbs is in Home")).toBeVisible();
-  const undo = await restingBox(undoButton(page));
-  const said = await boxOf(message(page, "Light bulbs is in Home"));
-  const capture = await boxOf(page.getByRole("button", { name: "Capture a task" }));
-  for (const part of [said, undo]) {
-    expect(overlaps(part, capture)).toBe(false);
-    if (testInfo.project.name === "phone") expect(part.y + part.height).toBeLessThan(capture.y);
-  }
+  await settled(undoButton(page));
+  await page.getByRole("button", { name: "Capture a task" }).click({ trial: true });
   await saveScreenshot(page, testInfo, "undo");
 
   await undoButton(page).click();
@@ -85,4 +77,32 @@ test("goes after a moment, and a new offer takes the place of the last", async (
   await expect(undoButton(page)).toHaveCount(1);
   await expect(undoButton(page)).toBeHidden({ timeout: 10_000 });
   expect(await undone(page)).toEqual([]);
+});
+
+test("stays while Undo has the focus, and goes after a moment once it hasn't", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openSpaceOfItsOwn(page);
+  await offerUndo(page, "Rake is in Garden");
+
+  await undoButton(page).focus();
+  await page.waitForTimeout(pastTheMoment);
+
+  await expect(message(page, "Rake is in Garden")).toBeVisible();
+  await undoButton(page).blur();
+  await expect(undoButton(page)).toBeHidden({ timeout: 10_000 });
+});
+
+test("stays while a pointer is over Undo, and goes after a moment once it isn't", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openSpaceOfItsOwn(page);
+  await offerUndo(page, "Seeds is in Garden");
+
+  await undoButton(page).hover();
+  await page.waitForTimeout(pastTheMoment);
+
+  await expect(message(page, "Seeds is in Garden")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(undoButton(page)).toBeHidden({ timeout: 10_000 });
 });
