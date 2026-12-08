@@ -28,12 +28,10 @@ After that:
 
 ## Checking the app
 
-The tests check pieces of code on their own. Four more checks look at the app as a whole, to check your work before asking for review. CI runs the first of them, the web checks, on every pull request; it doesn't run the other three.
+The tests check pieces of code on their own. Four more checks look at the app as a whole, to check your work before asking for review. CI runs none of them: they're tools to use when a change calls for one, as `AGENTS.md` and `apps/client/AGENTS.md` say.
 
 - **In a browser:** `pnpm --filter @foyer/client check-web` runs the checks in `apps/client/web-checks/` with Playwright, in Chromium, in an iPad's viewport and a phone's.
-  - While working, run only the checks a change touches, by their files' names, such as `check-web capture tasks`, which takes a few minutes. CI runs them all.
-  - **In CI,** the Web checks workflow runs every check on each pull request and each push to `main`, split into eight parts that run at once, in about 6 minutes. `pnpm --filter @foyer/client web-checks-results` prints how they did on the current branch, or on the branch it's given, with how long each part took and the failed checks' errors. Each part that fails keeps its failures' traces and screenshots as an artifact for 7 days, and the script prints how to download it.
-  - Each part runs whole check files, split so the parts take about as long, by how many seconds each file took in CI, as `apps/client/web-checks/durations.json` lists them. A file it doesn't list, such as a new one, counts as an average one. When the parts' times drift apart, such as after adding long checks, `pnpm --filter @foyer/client web-checks-durations` writes the table again from the last finished run on `main`, or on the branch it's given, to commit. `WEB_CHECKS_PART=3/8` before `check-web` runs only that part's files, as CI does.
+  - Run only the checks of the flows a change touches, by their files' names, such as `check-web capture tasks`, which takes a few minutes. Running them all takes over 20 minutes.
   - A check whose behaviour doesn't depend on the screen, such as how a change syncs or what a form refuses, is tagged `oneViewport`, from `web-checks/browser.ts`, and runs in the iPad's viewport only. `CHECK_EVERY_VIEWPORT=1` runs those in the phone's viewport too, such as for a screenshot.
   - It generates the contracts' TypeScript first, so the two servers it starts find it up to date and neither replaces it while the other reads it. Then it starts Expo's development server, or reuses one already running, and a backend of its own at `http://localhost:8788`, whose household starts empty on every run. It never reuses the backend at `http://localhost:8787`, so the household you try the app in stays as it was. The checks' backend keeps its storage in `apps/server/.wrangler/web-checks`, which it empties when it starts, and forwards the app's pages to Expo's server as the usual backend does, so the two can share it.
   - Playwright waits until `http://localhost:8788` answers 200, which it does only once Expo's server is up, and stops the servers it started when it's done. A run fails at the start, saying `http://localhost:8788 is already used`, if something else already listens on 8788, such as another run.
@@ -112,7 +110,7 @@ A cloud session runs the backend, Expo's development server, `pnpm check`, `pnpm
   ```
 
   The backend answers 500 until Expo's development server is ready. Then sign in at `http://localhost:8787/auth/dev?email=you@example.com`. The web checks reuse Expo's server, and start a backend of their own beside this one.
-- **The web checks:** run only the checks the change touches, by their files' names, and leave the full run to CI, which reports it through `pnpm --filter @foyer/client web-checks-results`. A full run in a session takes over 20 minutes, longer than a command may run in the foreground, which stops it without printing a result. If a run is stopped anyway, stop the backend it left running before the next one, as [Checking the app](#checking-the-app) says.
+- **The web checks:** run only the checks of the flows a change touches, by their files' names. A full run in a session takes over 20 minutes, longer than a command may run in the foreground, which stops it without printing a result. If a run is stopped anyway, stop the backend it left running before the next one, as [Checking the app](#checking-the-app) says.
 - **The running app:** while the session is open, the agent can tell the Claude app that the web app is on port 8787, and you can open it from there.
 
 ### Sharing screenshots
