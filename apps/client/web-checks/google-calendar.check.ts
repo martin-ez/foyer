@@ -9,6 +9,8 @@ import {
   describeWeekday,
   hourOnTimeline,
   isInColumn,
+  layPaper,
+  onPhone,
   openDayInWeek,
   openWeek,
   show,
@@ -217,6 +219,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
 
   await show(page, "Day");
   await page.getByRole("button", { name: "Next day" }).click();
+  if (onPhone(page)) await layPaper(page, "Day page");
   const tomorrowsPage = page.getByLabel(await describeDayInBrowser(page, 1), { exact: true });
   for (const event of [`${title} with Sam`, fromGoogle]) {
     await expect(tomorrowsPage.getByRole("button", { name: `Event: ${event}` })).toBeVisible();

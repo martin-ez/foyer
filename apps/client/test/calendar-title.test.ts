@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarTitle, showsToday } from "../src/calendar/calendar-title";
+import { calendarTitle, showsToday, weekDays } from "../src/calendar/calendar-title";
 
 const today = "2026-12-02";
 
@@ -56,6 +56,14 @@ describe("calendarTitle", () => {
       title: "February",
       subtitle: "2027",
     });
+  });
+});
+
+describe("weekDays", () => {
+  it("writes the days of a day's week, from its Monday to its Sunday", () => {
+    expect(weekDays("2026-12-04", false, false, "en-GB")).toBe("30 Nov – 6 Dec");
+    expect(weekDays("2026-12-04", true, false, "en-GB")).toBe("30 November – 6 December");
+    expect(weekDays("2026-12-31", false, true, "en-GB")).toBe("28 Dec 2026 – 3 Jan 2027");
   });
 });
 

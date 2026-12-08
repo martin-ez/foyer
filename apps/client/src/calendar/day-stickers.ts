@@ -145,3 +145,23 @@ export function describeCounts(counts: { tasks: number; events: number }): strin
     ...(counts.events > 0 ? [of(counts.events, "event")] : []),
   ];
 }
+
+/** The titles of the events this device sees with stickers on a day's page, top to bottom, the
+ *  all-day ones in its head first. */
+export function eventsOnDay(
+  date: string,
+  items: ReadonlyMap<string, Item>,
+  stickers: Iterable<Sticker>,
+): string[] {
+  const pageId = dayPageId(date);
+  const placed = new Map<string, { title: string; y: number }>();
+  for (const sticker of stickers) {
+    const item = sticker.pageId === pageId ? items.get(sticker.itemId) : undefined;
+    if (item?.kind !== ItemKind.EVENT) continue;
+    const y = Math.min(sticker.y, placed.get(item.id)?.y ?? sticker.y);
+    placed.set(item.id, { title: item.title, y });
+  }
+  return [...placed.values()]
+    .sort((a, b) => a.y - b.y || a.title.localeCompare(b.title))
+    .map(({ title }) => title);
+}

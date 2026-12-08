@@ -32,6 +32,27 @@ describe("calendarParams and calendarPlaceFrom", () => {
     }
   });
 
+  it("write the day's page laid over its list, and read it back on a day alone", () => {
+    const places = [
+      { span: "day", date: "2026-12-24", page: true },
+      { span: "day", date: null, page: true },
+    ] as const;
+
+    expect(places.map(calendarParams)).toEqual([
+      { date: "2026-12-24", paper: "day" },
+      { paper: "day" },
+    ]);
+    for (const place of places) {
+      expect(calendarPlaceFrom(calendarParams(place))).toEqual(place);
+    }
+    expect(calendarParams({ span: "week", date: null, page: true })).toEqual({ span: "week" });
+    expect(calendarPlaceFrom({ span: "month", paper: "day" })).toEqual({
+      span: "month",
+      date: null,
+    });
+    expect(calendarPlaceFrom({ paper: "notes" })).toEqual(onToday);
+  });
+
   it("reads a span or a date it doesn't know as a day and today", () => {
     expect(calendarPlaceFrom({ span: "year", date: "2026-02-30" })).toEqual(onToday);
     expect(calendarPlaceFrom({ span: "week", date: "next tuesday" })).toEqual({
@@ -59,6 +80,14 @@ describe("calendarPlaceOf", () => {
       date: "2026-12-09",
     });
   });
+
+  it("keeps the day's page over its list", () => {
+    expect(calendarPlaceOf({ span: "day", date: "2026-12-08", page: true }, "2026-12-08")).toEqual({
+      span: "day",
+      date: null,
+      page: true,
+    });
+  });
 });
 
 describe("sameParams", () => {
@@ -67,5 +96,6 @@ describe("sameParams", () => {
     expect(sameParams({ span: "week" }, { span: "week", date: undefined })).toBe(true);
     expect(sameParams({ span: "week" }, { span: "month" })).toBe(false);
     expect(sameParams({ date: "2026-12-09" }, {})).toBe(false);
+    expect(sameParams({ paper: "day" }, {})).toBe(false);
   });
 });

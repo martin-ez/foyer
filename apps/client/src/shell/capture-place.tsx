@@ -58,6 +58,13 @@ export function CaptureAtFoot({ inset }: { inset: number }) {
   );
 }
 
+/** Takes the capture button out of the corner while the view in front has it step `aside`, such as
+ *  while the Calendar's papers fan out across a phone's foot. */
+export function CaptureAside({ aside }: { aside: boolean }) {
+  useHoldCorner(aside);
+  return null;
+}
+
 /** A view's own button, `children`, where the capture button sits in the corner, in its place
  *  while the view is in front, such as a notebook's New note. It lies in the corner of the view
  *  that holds it, which fills the frame. */

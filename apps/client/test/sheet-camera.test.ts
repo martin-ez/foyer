@@ -1,6 +1,7 @@
 import { a4Portrait, weekPageSize } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import {
+  atTop,
   type Camera,
   deskMargin,
   fitsAcross,
@@ -125,6 +126,22 @@ describe("opening a page by its height, with room beside it", () => {
       y: deskMargin,
       scale: 1,
     });
+  });
+});
+
+describe("the page's top", () => {
+  const phone = { width: 400, height: 848, aside: 64 };
+
+  it("shows on a zoomed page held at its top, and not once it's moved up", () => {
+    const opening = openingCamera(phone, page, "height");
+    const camera = zoomCamera(opening, phone, page, 2, { x: 200, y: deskMargin });
+
+    expect(atTop(camera, phone, page)).toBe(true);
+    expect(atTop(panCamera(camera, phone, page, { x: 0, y: -100 }), phone, page)).toBe(false);
+  });
+
+  it("shows on a page that fits the desk", () => {
+    expect(atTop(fittedCamera(view, page), view, page)).toBe(true);
   });
 });
 

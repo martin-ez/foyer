@@ -100,27 +100,20 @@ test("moves a day at a time with its arrows, listing that day's tasks, and Today
   const today = await addTaskForToday(page);
   const tomorrow = await addTaskForToday(page, "10:00", 1);
   await openToday(page);
-  const onPhone = testInfo.project.name === "phone";
 
   await page.getByRole("button", { name: "Next day" }).click();
 
   await expect(viewTitle(page)).toHaveText("Tomorrow");
   await expect(page.getByText(await describeNearDay(page, 1), { exact: true })).toBeVisible();
-  if (onPhone) {
-    await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
-  } else {
-    const tasks = todayTasks(page, "tomorrow");
-    await expect(tasks.getByRole("button", { name: tomorrow })).toBeVisible();
-    await expect(tasks.getByRole("button", { name: today })).toBeHidden();
-  }
+  const tasks = todayTasks(page, "tomorrow");
+  await expect(tasks.getByRole("button", { name: tomorrow })).toBeVisible();
+  await expect(tasks.getByRole("button", { name: today })).toBeHidden();
   await saveScreenshot(page, testInfo, "today-tomorrow");
 
   await page.getByRole("button", { name: "Previous day" }).click();
   await page.getByRole("button", { name: "Previous day" }).click();
   await expect(viewTitle(page)).toHaveText("Yesterday");
-  if (!onPhone) {
-    await expect(todayTasks(page, "yesterday").getByRole("button", { name: today })).toBeHidden();
-  }
+  await expect(todayTasks(page, "yesterday").getByRole("button", { name: today })).toBeHidden();
 
   await todayButton(page).click();
 
@@ -259,7 +252,7 @@ test("says when today has nothing to do, and shows today's event, the one on now
 }, testInfo) => {
   await signIn(page, memberOfItsOwn(todayMembers, testInfo));
   await upToDate(page);
-  await expect(page.getByText("Nothing to do today", { exact: true })).toBeVisible();
+  await expect(page.getByText("No tasks today.", { exact: true })).toBeVisible();
   await connectAtFakeGoogle(page, /^Continue as /);
   const title = `Dentist ${Date.now()}`;
   const today = await todayInBrowser(page);

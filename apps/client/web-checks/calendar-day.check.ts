@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dayPage, describeHourInBrowser } from "./calendar-pages";
+import { dayPage, describeHourInBrowser, layPaper, putPaperBack } from "./calendar-pages";
 import { openCard } from "./moving";
 import { dayTitleInBrowser, describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -72,7 +72,7 @@ test("lists the day's tasks beside its page on a wide screen, a day at a time, a
   await expect(dayTasks(page, "today").getByRole("button", { name: today })).toBeVisible();
 });
 
-test("shows today's list on a phone, and another day's page alone, as tall as the room, with its hours beside it", async ({
+test("lists every day on a phone, and lays the day's page over the list, as tall as the room, with its hours beside it", async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -86,10 +86,13 @@ test("shows today's list on a phone, and another day's page alone, as tall as th
   await expect(dayPage(page, await describeDayInBrowser(page, 0))).toHaveCount(0);
 
   await page.getByRole("button", { name: "Next day" }).click();
-  const day = dayPage(page, await describeDayInBrowser(page, 1));
+  await expect(dayTasks(page, "tomorrow").getByRole("button", { name: title })).toBeVisible();
+  await expect(dayPage(page, await describeDayInBrowser(page, 1))).toHaveCount(0);
 
+  await layPaper(page, "Day page");
+  const day = dayPage(page, await describeDayInBrowser(page, 1));
   await expect(day).toBeVisible();
-  await expect(dayTasks(page, "tomorrow")).toBeHidden();
+  await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 1));
   await expect(page.getByRole("toolbar", { name: "The day's page" })).toHaveCount(0);
   const seven = day.getByText(await describeHourInBrowser(page, 7 * 60), { exact: true });
   await expect(seven).toBeInViewport();
@@ -103,4 +106,8 @@ test("shows today's list on a phone, and another day's page alone, as tall as th
 
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(dayPage(page, await describeDayInBrowser(page, 2))).toBeVisible();
+
+  await putPaperBack(page);
+  await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 2));
+  await expect(page.getByText(/^No tasks on /)).toBeVisible();
 });
