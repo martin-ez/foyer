@@ -4,10 +4,10 @@ import { spacing } from "../design/tokens";
 /** A width and a height, in screen points. */
 export type Size = { width: number; height: number };
 
-/** The desk a page lies on: its size, in screen points, and the room it leaves at the page's left
- *  for what a view prints beside the page, such as a day's hours, where that's wider than the
- *  desk's margin. */
-export type Desk = Size & { aside?: number };
+/** The desk a page lies on: its size, in screen points, the room it leaves at the page's left for
+ *  what a view prints there, such as a day's hours, and how many of the page's points from its left
+ *  edge a fit by its width fits across the desk, such as a day page's left column. */
+export type Desk = Size & { aside?: number; across?: number };
 
 /** A point on the screen, in screen points from the sheet's top-left corner. */
 export type Point = { x: number; y: number };
@@ -59,7 +59,9 @@ export function openingScale(view: Desk, page: PageSize, fit: Fit): number {
   if (fit === "page" || !(page.width > 0) || !(page.height > 0)) return smallest;
   const byWidth = (view.width - leftMargin(view) - deskMargin) / page.width;
   const byHeight = (view.height - deskMargin * 2) / page.height;
-  const wanted = fit === "width" ? byWidth : Math.max(byWidth, byHeight);
+  const across = view.across && view.across > 0 ? view.across : null;
+  const byPart = across ? (view.width - leftMargin(view)) / across : byWidth;
+  const wanted = fit === "width" ? byPart : Math.max(byWidth, byHeight);
   return Math.min(largest, Math.max(smallest, wanted));
 }
 

@@ -3369,6 +3369,87 @@ describe("ink on pages", () => {
     ]);
   });
 
+  it("pulls the ink of a page shown beside the one it follows, then follows its own again", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [strokeRow(3, first)], 3);
+
+    sync.showInk(nextDay);
+    household().inkReply(nextDay, [strokeRow(4, second, nextDay)], 4, false);
+    household().inkReply(nextDay, [], 5);
+    household().inkReply(day, [], 5);
+
+    expect(household().inkPulls()).toEqual([
+      { pageId: day, cursor: 0 },
+      { pageId: nextDay, cursor: 0 },
+      { pageId: nextDay, cursor: 4 },
+      { pageId: day, cursor: 3 },
+    ]);
+    expect(strokeIds()).toEqual([first, second]);
+  });
+
+  it("follows the page beside it without pulling the one it leaves, which it had caught up with", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [], 3);
+    sync.showInk(nextDay);
+    household().inkReply(nextDay, [], 4);
+    household().inkReply(day, [], 4);
+
+    sync.followInk(nextDay);
+    sync.showInk(day);
+
+    expect(household().inkPulls().slice(3)).toEqual([{ pageId: nextDay, cursor: 4 }]);
+  });
+
+  it("pulls the page it leaves for the page beside it again, when it hadn't caught up with it", () => {
+    startUpToDate();
+    sync.showInk(nextDay);
+    sync.followInk(day);
+    household().inkReply(nextDay, [], 3);
+
+    sync.showInk(day);
+    sync.followInk(nextDay);
+
+    expect(household().inkPulls()).toEqual([
+      { pageId: nextDay, cursor: 0 },
+      { pageId: day, cursor: 0 },
+      { pageId: nextDay, cursor: 3 },
+    ]);
+    household().inkReply(day, [], 4, false);
+    household().inkReply(nextDay, [], 5);
+    expect(household().inkPulls().slice(3)).toEqual([{ pageId: day, cursor: 0 }]);
+  });
+
+  it("doesn't pull a page shown beside another while it still follows it", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [], 3);
+
+    sync.showInk(day);
+
+    expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
+  });
+
+  it("pulls the pages shown beside the one it follows again on connecting again, but not those no longer shown", () => {
+    startUpToDate();
+    sync.followInk(day);
+    sync.showInk(nextDay);
+    sync.showInk(dayPageId("2026-11-25"));
+    sync.hideInk(dayPageId("2026-11-25"));
+
+    household().closeWith(1006);
+    vi.advanceTimersByTime(longestReconnectDelay);
+    household().welcome(2);
+    household().inkReply(day, [], 3);
+
+    expect(
+      household()
+        .inkPulls()
+        .map(({ pageId }) => pageId),
+    ).toEqual([day, nextDay]);
+  });
+
   it("keeps the strokes the household adds and erases on the page it follows", () => {
     startUpToDate();
     sync.followInk(day);

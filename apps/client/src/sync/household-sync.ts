@@ -279,6 +279,8 @@ export class HouseholdSync {
   readonly #strokes = new Map<string, { seq: bigint; stroke: Stroke }>();
   readonly #inkCursors = new Map<string, bigint>();
   #shownPage: string | null = null;
+  readonly #alsoShown = new Set<string>();
+  #leftCaughtUp: string | null = null;
   #keptPages = new Set<string>();
   readonly #opened = new Map<string, number>();
   #inkQueue: string[] = [];
@@ -1026,17 +1028,50 @@ export class HouseholdSync {
    *  connecting again. With a store, the page counts as opened now, among the pages it keeps. */
   followInk(pageId: string): void {
     if (pageId === this.#shownPage) return;
+    const left = this.#shownPage;
+    this.#leftCaughtUp = left === this.#inkFollowed && this.#inkCaughtUp ? left : null;
     this.#shownPage = pageId;
-    if (this.#store) {
-      const at = Date.now();
-      this.#opened.set(pageId, at);
-      this.#store.keepOpened(pageId, at);
-      this.#updateKeptPages();
-    }
+    this.#countOpened(pageId);
     this.#inkQueue = this.#inkQueue.filter((queued) => queued !== pageId);
     this.#inkPulling = null;
     this.#pullInk(pageId);
+    if (left !== null && this.#alsoShown.has(left) && left !== this.#leftCaughtUp) {
+      this.#queueInk(left);
+    }
     this.#changed();
+  }
+
+  /** Pulls the ink of a page shown beside the one the device follows, such as a day beside its
+   *  month, and again on connecting again, without following it: it misses new strokes until it's
+   *  shown or followed again. With a store, the page counts as opened now. */
+  showInk(pageId: string): void {
+    this.#alsoShown.add(pageId);
+    this.#countOpened(pageId);
+    const current = pageId === this.#shownPage || pageId === this.#leftCaughtUp;
+    if (pageId === this.#leftCaughtUp) this.#leftCaughtUp = null;
+    if (current) return;
+    this.#queueInk(pageId);
+    this.#pullNextInk();
+    this.#changed();
+  }
+
+  /** Stops pulling a page's ink on connecting again, once it's no longer shown. */
+  hideInk(pageId: string): void {
+    this.#alsoShown.delete(pageId);
+  }
+
+  #countOpened(pageId: string): void {
+    if (!this.#store) return;
+    const at = Date.now();
+    this.#opened.set(pageId, at);
+    this.#store.keepOpened(pageId, at);
+    this.#updateKeptPages();
+  }
+
+  #queueInk(pageId: string): void {
+    if (pageId !== this.#inkPulling && !this.#inkQueue.includes(pageId)) {
+      this.#inkQueue.push(pageId);
+    }
   }
 
   /** Adds a stroke drawn on a page, with the page if nobody has put anything on it yet, and
@@ -1395,7 +1430,11 @@ export class HouseholdSync {
         this.#status = "catching-up";
         this.#send({ case: "pull", value: { cursor: this.#cursor } });
         this.#updateKeptPages();
-        this.#inkQueue = [this.#shownPage, ...(this.#store ? this.#keptPages : [])].filter(
+        this.#inkQueue = [
+          this.#shownPage,
+          ...this.#alsoShown,
+          ...(this.#store ? this.#keptPages : []),
+        ].filter(
           (pageId, index, pages): pageId is string =>
             pageId !== null && pages.indexOf(pageId) === index,
         );
@@ -1462,8 +1501,8 @@ export class HouseholdSync {
         return;
       }
       this.#inkPulling = null;
-    } else if (!done && this.#store && this.#keepsInk(pageId) && !this.#inkQueue.includes(pageId)) {
-      this.#inkQueue.push(pageId);
+    } else if (!done && (this.#alsoShown.has(pageId) || (this.#store && this.#keepsInk(pageId)))) {
+      this.#queueInk(pageId);
     }
     this.#pullNextInk();
   }

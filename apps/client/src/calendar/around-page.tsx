@@ -19,9 +19,16 @@ import { useSheetScale } from "../page/page-scale";
 import { useMinute } from "./use-minute";
 
 /** What the Calendar prints around its page, in the page's points at their size on the screen:
- *  the hours beside a day or a week, where they have room, the weekdays over a month, and the line
- *  of now across today, between its first and last hours. */
-export function AroundCalendarPage({ layout }: { layout: CalendarLayout }) {
+ *  the hours beside a day or a week, where they have room, the weekdays over a month, a ring
+ *  around the day `picked` on a month, and the line of now across today, between its first and
+ *  last hours. */
+export function AroundCalendarPage({
+  layout,
+  picked,
+}: {
+  layout: CalendarLayout;
+  picked?: string;
+}) {
   const scale = useSheetScale();
   const now = useMinute();
   const today = localToday(new Date(now));
@@ -39,6 +46,8 @@ export function AroundCalendarPage({ layout }: { layout: CalendarLayout }) {
   const firstWeek = timeline ? [] : layout.days.slice(0, 7);
   const dot = sizes.aroundPage.now / scale;
   const stroke = lines.stroke / scale;
+  const ring = lines.writing / scale;
+  const pickedDay = timeline ? undefined : layout.days.find(({ date }) => date === picked);
 
   return (
     <>
@@ -72,6 +81,20 @@ export function AroundCalendarPage({ layout }: { layout: CalendarLayout }) {
           {weekdayOf(date, undefined, true)}
         </Text>
       ))}
+      {pickedDay ? (
+        <View
+          style={[
+            styles.ring,
+            {
+              left: pickedDay.box.x - ring,
+              top: pickedDay.box.y - ring,
+              width: pickedDay.box.width + ring * 2,
+              height: pickedDay.box.height + ring * 2,
+              borderWidth: ring,
+            },
+          ]}
+        />
+      ) : null}
       {nowShown ? (
         <View
           accessible
@@ -113,6 +136,7 @@ const styles = StyleSheet.create({
   },
   unshrunk: { flexShrink: 0 },
   weekday: { position: "absolute" },
+  ring: { position: "absolute", borderColor: colours.strong, overflow: "hidden" },
   now: { position: "absolute", backgroundColor: colours.red, overflow: "visible" },
   nowDot: { position: "absolute", borderRadius: radii.round, backgroundColor: colours.red },
 });

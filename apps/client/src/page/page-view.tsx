@@ -57,6 +57,13 @@ type PageViewProps = {
   /** Views the view draws around the page and over everything on it, rather than on it, such as
    *  the hours beside a day and the line of now, laid out in its own points. */
   around?: ReactNode;
+  /** Whether this device is on the page, where others see it and its new ink arrives as it's
+   *  written: unless another page shown beside it is, whose view then hears `onPointed` when this
+   *  one is touched or pointed at, to move onto it. */
+  on?: boolean;
+  onPointed?: () => void;
+  /** Whether the bars of the page's tools show above it, such as Add text. */
+  bars?: boolean;
 };
 
 /** A page as everyone on it sees it: what's printed on it, its text, its stickers, which can be
@@ -72,9 +79,9 @@ function PageIfOnDevice(props: PageViewProps) {
   return canOpenPage(state, pageId) ? <ShownPage {...props} /> : <PageNotOnDevice {...props} />;
 }
 
-function PageNotOnDevice({ page }: PageViewProps) {
+function PageNotOnDevice({ page, on = true }: PageViewProps) {
   const { state, sync } = useHousehold();
-  useFollowInk(pageIdOf(page), sync);
+  useFollowInk(pageIdOf(page), sync, on);
   return (
     <View style={styles.notOnDevice}>
       <Text>
@@ -93,11 +100,14 @@ function ShownPage({
   borrowed = [],
   children,
   around,
+  on = true,
+  onPointed,
+  bars = true,
 }: PageViewProps) {
   const { state, sync } = useHousehold();
   const tick = useTick();
   const pageId = pageIdOf(page);
-  useLivePage(sync.live, pageId);
+  useLivePage(sync.live, pageId, on);
   const live = useSyncExternalStore(sync.live.subscribe, sync.live.getState);
   const markers = live.pageId === pageId ? markersOn(live.here, state.members) : [];
   const size = sizeOf(page, state.pages);
@@ -111,7 +121,7 @@ function ShownPage({
   const open = useMemo(() => (turned === undefined ? undefined : { turned }), [turned]);
   const text = useLaidOutText(pageId, state.textGroups, state.textBlocks);
   const editing = useTextEditing(pageId, size, state, sync);
-  const ink = usePageInk(pageId, state.strokes, sync);
+  const ink = usePageInk(pageId, state.strokes, sync, on);
   const inkDrawing = useMemo(() => <InkDrawing skia={Skia} strokes={ink.shown} />, [ink.shown]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
   const editedBlocks = editing.groupId ? blocksIn(editing.groupId, state.textBlocks) : [];
@@ -174,7 +184,7 @@ function ShownPage({
         />
       }
       label={describePage(page, state)}
-      onPoint={({ x, y }) => sync.live.point(x, y)}
+      onPoint={({ x, y }) => (on ? sync.live.point(x, y) : onPointed?.())}
       onTap={tapPage}
       ink={inkDrawing}
       pencil={
@@ -219,12 +229,16 @@ function ShownPage({
 
   return (
     <View style={styles.fill}>
-      <TextBar
-        editing={editing}
-        focusedKind={focusedBlock ? editing.typedOf(focusedBlock).kind : null}
-        onSplit={split}
-      />
-      <InkBar />
+      {bars ? (
+        <>
+          <TextBar
+            editing={editing}
+            focusedKind={focusedBlock ? editing.typedOf(focusedBlock).kind : null}
+            onSplit={split}
+          />
+          <InkBar />
+        </>
+      ) : null}
       {takesReferences && page.kind === "item" ? (
         <StickOnPage
           key={`sticking on ${pageId}`}
@@ -237,7 +251,7 @@ function ShownPage({
       ) : (
         sheet
       )}
-      {SceneHooks ? <SceneHooks page={page} /> : null}
+      {SceneHooks && on ? <SceneHooks page={page} /> : null}
     </View>
   );
 }

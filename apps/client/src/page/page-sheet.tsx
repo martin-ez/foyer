@@ -89,14 +89,17 @@ export function PageSheet({
    *  `useSheetScale` as the page last came to rest. They take no touches. */
   around?: ReactNode;
 }) {
-  const { fit: fitBy, aside, onFitted } = usePageFitting();
+  const { fit: fitBy, aside, across, onFitted } = usePageFitting();
   const turning = usePageTurning();
   const latestTurning = useRef(turning);
   latestTurning.current = turning;
   const sized = useRef(size);
   sized.current = size;
   const [laidOut, setLaidOut] = useState<Size | null>(null);
-  const view = useMemo<Desk | null>(() => laidOut && { ...laidOut, aside }, [laidOut, aside]);
+  const view = useMemo<Desk | null>(
+    () => laidOut && { ...laidOut, aside, across },
+    [laidOut, aside, across],
+  );
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLaidOut({ width, height });
@@ -116,11 +119,17 @@ export function PageSheet({
     const shown = shownView.current;
     if (!(fit > 0) || !shown) return;
     const top = shown.height / fit / 2 - deskMargin / fit;
+    const fromLeft = {
+      x: (shown.width / 2 - Math.max(deskMargin, shown.aside ?? 0)) / fit,
+      y: top,
+    };
     const middle =
       fitBy === "width"
-        ? { x: size.width / 2, y: top }
+        ? shown.across
+          ? fromLeft
+          : { x: size.width / 2, y: top }
         : fitBy === "height"
-          ? { x: (shown.width / 2 - Math.max(deskMargin, shown.aside ?? 0)) / fit, y: top }
+          ? fromLeft
           : { x: size.width / 2, y: size.height / 2 };
     zoomTo(scroll.current, partShown(shown, fit, middle), false);
   }, [fit, fitBy, size.width, size.height]);
