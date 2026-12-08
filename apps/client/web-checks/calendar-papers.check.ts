@@ -1,10 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dayPage, paperPile, putPaperBack } from "./calendar-pages";
+import { dayPage, layPaper, paperPile, putPaperBack } from "./calendar-pages";
+import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, viewTitle } from "./tasks";
+import {
+  addDatedTask,
+  boxOf,
+  bundleBuildTimeout,
+  openSpaceOfItsOwn,
+  taskRow,
+  todayInBrowser,
+  viewTitle,
+} from "./tasks";
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone lays papers over the day's list.");
@@ -82,6 +91,37 @@ test("lays a paper by holding the pile, sliding to its card and swiping it up", 
   await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page and month");
 });
 
+test("puts the held pile back when let go before a card is swiped up", async ({ page }) => {
+  const pile = await boxOf(paperPile(page));
+  const { width = 0 } = page.viewportSize() ?? {};
+  await page.mouse.move(pile.x + 40, pile.y + pile.height - 30);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.move(width / 2, pile.y + pile.height - 30, { steps: 8 });
+  await expect(capture(page)).toBeHidden();
+  await page.mouse.up();
+
+  await expect(page.getByRole("button", { name: "Put them back" })).toHaveCount(0);
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page, week and month");
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(capture(page)).toBeVisible();
+});
+
+test("springs a paper back over the list when it's pulled down only a little", async ({ page }) => {
+  await layPaper(page, "Week");
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  await page.mouse.move(width * 0.85, height * 0.68);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step += 1) {
+    await page.mouse.move(width * 0.85, height * (0.68 + step * 0.01));
+    await page.waitForTimeout(40);
+  }
+  await page.mouse.up();
+
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page and month");
+  await expect(viewTitle(page)).toHaveText("This week");
+});
+
 test("moves the list a day when it's swiped sideways", async ({ page }) => {
   const list = await boxOf(page.getByRole("list", { name: "Tasks for today" }));
   const { width = 0 } = page.viewportSize() ?? {};
@@ -99,4 +139,21 @@ test("moves the list a day when it's swiped sideways", async ({ page }) => {
 
   await swipe(width * 0.15, width * 0.85);
   await expect(viewTitle(page)).toHaveText("Today");
+});
+
+test("moves the list a day when it's swiped sideways from a task, without lifting the task", async ({
+  page,
+}) => {
+  await openSpaceOfItsOwn(page);
+  const title = await addDatedTask(page, await todayInBrowser(page));
+  await openCard(page, "Calendar");
+  const row = await boxOf(taskRow(page, title));
+  const { width = 0 } = page.viewportSize() ?? {};
+  await page.mouse.move(width * 0.85, row.y + row.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(width * 0.15, row.y + row.height / 2, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  await expect(page.getByRole("list", { name: "Tasks for tomorrow" })).toBeVisible();
 });

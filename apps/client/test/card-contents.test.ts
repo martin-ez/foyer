@@ -11,6 +11,7 @@ import {
   type CardSource,
   cardContents,
   cardLabel,
+  monthDays,
 } from "../src/cards/card-contents";
 
 const zone = process.env.TZ;
@@ -141,6 +142,25 @@ describe("the Calendar's card", () => {
       "2026-12-20",
       "2026-12-21",
     ]);
+  });
+});
+
+describe("monthDays", () => {
+  it("lays out any month in weeks from Monday, with its events, and today only if it's there", () => {
+    const items = [event("Valentine's", home.id, { on: ["2027-02-14", "2027-02-14"] })];
+
+    const february = monthDays("2027-02", items, "2026-12-02");
+
+    expect(february.map(({ date }) => date)).toEqual(
+      Array.from({ length: 28 }, (_, index) => `2027-02-${String(index + 1).padStart(2, "0")}`),
+    );
+    expect(february.every(({ inMonth, today }) => inMonth && !today)).toBe(true);
+    expect(february.filter(({ events }) => events).map(({ date }) => date)).toEqual([
+      "2027-02-14",
+    ]);
+    const march = monthDays("2027-03", [], "2027-03-31");
+    expect(march.filter(({ today }) => today).map(({ date }) => date)).toEqual(["2027-03-31"]);
+    expect(march.at(-1)).toEqual({ date: "2027-04-04", inMonth: false, today: false, events: false });
   });
 });
 
