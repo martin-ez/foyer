@@ -239,6 +239,13 @@ describe("layOutDay", () => {
     top: at(from),
     bottom: at(to),
   });
+  const task = (key: string, time: number): OnDayPage => ({
+    key,
+    place: "timeline",
+    kind: "task",
+    top: at(time),
+    bottom: at(time),
+  });
 
   it("runs an event down to its end, and keeps a short one a sticker tall", () => {
     const spots = layOutDay(a4Portrait, [
@@ -284,13 +291,57 @@ describe("layOutDay", () => {
     expect(spots.get("b")?.x).toBe(36);
   });
 
-  it("keeps tasks at the left, at their time, whatever events are there", () => {
+  it("moves a task a step right of an earlier event it overlaps, keeping the task's own height", () => {
     const spots = layOutDay(a4Portrait, [
       event("dentist", 16 * 60 + 30, 17 * 60 + 30),
-      { key: "bins", place: "timeline", kind: "task", top: at(17 * 60), bottom: at(17 * 60) },
+      task("bins", 17 * 60),
     ]);
 
-    expect(spots.get("bins")).toEqual({ x: 20, y: at(17 * 60), height: 0 });
+    expect(spots.get("dentist")?.x).toBe(20);
+    expect(spots.get("bins")).toEqual({ x: 36, y: at(17 * 60), height: 0 });
+  });
+
+  it("moves tasks at the same time a step right of each other, settled by their keys", () => {
+    const spots = layOutDay(a4Portrait, [task("shop", 10 * 60), task("call", 10 * 60)]);
+
+    expect(spots.get("call")).toEqual({ x: 20, y: at(10 * 60), height: 0 });
+    expect(spots.get("shop")).toEqual({ x: 36, y: at(10 * 60), height: 0 });
+  });
+
+  it("moves an event a step right of an earlier task whose sticker it overlaps", () => {
+    const spots = layOutDay(a4Portrait, [
+      task("bins", 9 * 60),
+      event("walk", 9 * 60 + 15, 10 * 60),
+      event("lunch", 13 * 60, 14 * 60),
+    ]);
+
+    expect(spots.get("bins")?.x).toBe(20);
+    expect(spots.get("walk")?.x).toBe(36);
+    expect(spots.get("lunch")?.x).toBe(20);
+  });
+
+  it("leaves a task at the left once the sticker before it has ended", () => {
+    const below = at(9 * 60) + calendarStickerSize.height;
+    const later: OnDayPage = {
+      key: "later",
+      place: "timeline",
+      kind: "task",
+      top: below,
+      bottom: below,
+    };
+    const spots = layOutDay(a4Portrait, [task("early", 9 * 60), later]);
+
+    expect(spots.get("later")?.x).toBe(20);
+  });
+
+  it("steps tasks no further right than the column allows", () => {
+    const keys = ["a", "b", "c", "d", "e"];
+    const spots = layOutDay(
+      a4Portrait,
+      keys.map((key) => task(key, 12 * 60)),
+    );
+
+    expect(keys.map((key) => spots.get(key)?.x)).toEqual([20, 36, 52, 68, 68]);
   });
 
   it("keeps a sticker at the end of the timeline on the page", () => {
@@ -627,6 +678,16 @@ describe("layOutDayPage", () => {
     const moves = layOutDayPage(day, a4Portrait, [dinner, film], (id) => days.get(id) ?? null);
 
     expect(moves).toEqual([{ sticker: film, spot: { x: 36, y: at(19 * 60 + 30), height: 90.4 } }]);
+  });
+
+  it("moves aside a task whose sticker lies on another task's at the same time", () => {
+    const morning: DayShowing[] = [{ date: "2026-12-02", place: "timeline", from: 600, to: 600 }];
+    const call = sticker({ itemId: "call", kind: "task", y: at(10 * 60) });
+    const shop = sticker({ itemId: "shop", kind: "task", y: at(10 * 60) });
+
+    const moves = layOutDayPage(day, a4Portrait, [shop, call], () => morning);
+
+    expect(moves).toEqual([{ sticker: shop, spot: { x: 36, y: at(10 * 60), height: 0 } }]);
   });
 
   it("lays out a sticker of an item it doesn't know from where it sits", () => {
