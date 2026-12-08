@@ -3,13 +3,16 @@ import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "../design/pictures";
 import { text, titleStyle, useLayout } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
+import { usePageTools, useToolsInTitle } from "../page/page-tools";
 import { type CardsHandle, useCardsHandle } from "./cards-handle";
 
 const pullAfterPoints = 8;
 
 /** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
  *  line under it, and the view's controls, which wrap when they don't fit. Inside the frame,
- *  tapping the title or pulling it down shrinks the view into its card. */
+ *  tapping the title or pulling it down shrinks the view into its card. While it holds the tools
+ *  of the view's page, once the page has spread, they lie before the view's controls, or, while
+ *  the page's text's tools take its whole bar, in their place and what lies beside the title. */
 export function TitleRow({
   title,
   subtitle,
@@ -48,9 +51,29 @@ export function TitleRow({
         )}
         {subtitle ? <Text style={text.subtitle}>{subtitle}</Text> : null}
       </View>
-      {beside ? <View style={styles.beside}>{beside}</View> : null}
-      {children ? <View style={styles.end}>{children}</View> : null}
+      {useToolsInTitle() ? (
+        <WithPageTools beside={beside}>{children}</WithPageTools>
+      ) : (
+        <>
+          {beside ? <View style={styles.beside}>{beside}</View> : null}
+          {children ? <View style={styles.end}>{children}</View> : null}
+        </>
+      )}
     </View>
+  );
+}
+
+function WithPageTools({ beside, children }: { beside?: ReactNode; children?: ReactNode }) {
+  const tools = usePageTools();
+  if (tools?.whole) return <View style={styles.whole}>{tools.tools}</View>;
+  return (
+    <>
+      {beside ? <View style={styles.beside}>{beside}</View> : null}
+      <View style={styles.end}>
+        {tools?.tools}
+        {children}
+      </View>
+    </>
   );
 }
 
@@ -162,6 +185,7 @@ const styles = StyleSheet.create({
     gap: spacing.extraSmall,
     marginLeft: "auto",
   },
+  whole: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
   arrows: { flexDirection: "row" },
   arrow: {
     width: sizes.touchTarget,

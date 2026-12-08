@@ -20,8 +20,15 @@ export const pageBarHeight = spacing.small + sizes.touchTarget;
 
 /** Where a list and a page of `page`'s size lie side by side, in the middle of a view `view` points
  *  large laid out as `layout`: the list as wide as the device's, but never more than half the room,
- *  and the page as large as the room left under its bar allows. */
-export function besideList(view: Size, page: PageSize, layout: Layout): BesideList {
+ *  and the page as large as the room left under its bar allows. The page's column holds `aside`
+ *  points left of the page, for what's printed beside its left edge, such as a day's hours, or the
+ *  desk's margin when that's more. */
+export function besideList(
+  view: Size,
+  page: PageSize,
+  layout: Layout,
+  aside: number = deskMargin,
+): BesideList {
   const device = layout.device === "desktop" ? "desktop" : "iPad";
   const { margin } = layout;
   const gap = sizes.besideList.gap[device];
@@ -42,9 +49,9 @@ export function besideList(view: Size, page: PageSize, layout: Layout): BesideLi
   return {
     list: { left: left - margin, top: 0, width: listWidth + margin * 2, height: view.height },
     page: {
-      left: left + listWidth + gap - deskMargin,
+      left: left + listWidth + gap - Math.max(deskMargin, aside),
       top: 0,
-      width: pageWidth + deskMargin * 2,
+      width: pageWidth + Math.max(deskMargin, aside) + deskMargin,
       height: Math.max(0, view.height - margin + deskMargin),
     },
     pageWidth,

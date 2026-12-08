@@ -24,8 +24,8 @@ type DayPageProps = {
   onShow: (date: string) => void;
 };
 
-/** A day's page, under its bar beside the view's list on a wide screen, where it can take the
- *  whole width and then turns to the next day from its edge. */
+/** A day's page, under its bar beside the view's list on a wide screen, with its hours beside it,
+ *  where it can take the whole width and then turns to the next day from its edge. */
 export function DayBesideList({
   title,
   list,
@@ -37,12 +37,14 @@ export function DayBesideList({
   onSpread: (spread: boolean) => void;
 }) {
   const { state } = useHousehold();
+  const { width, gap } = sizes.aroundPage.hours;
   return (
     <PageBesideList
       kind="day"
       title={title}
       list={list}
       page={sizeOf({ kind: "day", date: page.day }, state.pages)}
+      aside={width + gap}
       onSpread={onSpread}
       onTurn={() => page.onShow(addDays(page.day, 1))}
     >

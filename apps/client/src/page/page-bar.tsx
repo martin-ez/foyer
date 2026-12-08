@@ -1,6 +1,6 @@
 import type { PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, use, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { PictureButton } from "../design/buttons";
 import { Picture } from "../design/pictures";
@@ -8,6 +8,7 @@ import { text } from "../design/styles";
 import { boxShadow, colours, depth, pressedSink, radii, sizes, spacing } from "../design/tokens";
 import { Arrows } from "../shell/title-row";
 import { Printed, type Ruling } from "./page-drawing";
+import { usePageTools } from "./page-tools";
 import type { Size } from "./sheet-camera";
 
 /** The kind of page that lies beside a list: a notebook's, or a day's. */
@@ -39,41 +40,81 @@ const words = {
 
 const pictureReach = (sizes.touchTarget - sizes.icon.large) / 2;
 
-/** The bar above a page beside a list, `width` points wide, as the page is: what the page is, and
- *  `where` it is, such as Page 11 of 12, with `turning`'s arrows, and the button that gives it the
- *  whole width. Above a day's page, only Page and that button. */
+/** The bar above a page beside a list, `width` points wide, as the page is, and over it, `inset`
+ *  points right of the middle of the page's column, as far as the page lies: what the page is, and
+ *  `where` it is, such as Page 11 of 12, the page's tools, `turning`'s arrows, and the button that
+ *  gives it the whole width. Above a day's page, only Page, its tools and that button. The tools go
+ *  on a line of their own under the rest where they don't fit beside it, and while the page's
+ *  text's tools take the whole bar, they're all it holds. */
 export function PageBar({
   kind,
   where,
   turning,
   width,
+  inset = 0,
   onWholeWidth,
 }: {
   kind: PageKind;
   where?: string;
   turning?: Turning;
   width?: number;
+  inset?: number;
   onWholeWidth: () => void;
 }) {
+  const tools = usePageTools();
+  const [widths, setWidths] = useState<Widths>({ bar: 0, words: 0, tools: 0, end: 0 });
+  const measure =
+    (part: keyof Widths) =>
+    ({ nativeEvent }: LayoutChangeEvent) => {
+      const measured = nativeEvent.layout.width;
+      setWidths((was) => (was[part] === measured ? was : { ...was, [part]: measured }));
+    };
+  const fits =
+    widths.words + widths.tools + widths.end - pictureReach + spacing.small * 2 <= widths.bar;
+  const label = words[kind].label;
+  const sized = { width, marginLeft: inset };
+  if (tools?.whole) {
+    return (
+      <View accessibilityRole="toolbar" accessibilityLabel={label} style={[styles.bar, sized]}>
+        <View style={styles.line}>{tools.tools}</View>
+      </View>
+    );
+  }
+  const shownTools = tools ? (
+    <View style={fits ? styles.tools : styles.toolsUnder} onLayout={measure("tools")}>
+      {tools.tools}
+    </View>
+  ) : null;
   return (
     <View
       accessibilityRole="toolbar"
-      accessibilityLabel={words[kind].label}
-      style={[styles.bar, width === undefined ? null : { width }]}
+      accessibilityLabel={label}
+      style={[styles.bar, sized]}
+      onLayout={measure("bar")}
     >
-      <Text style={text.heading}>{words[kind].bar}</Text>
-      {where ? <Text style={text.subtitle}>{where}</Text> : null}
-      <View style={styles.end}>
-        {turning ? <Arrows unit="page" {...turning} /> : null}
-        <PictureButton
-          label={`Give ${words[kind].page} the whole width`}
-          picture="outward"
-          onPress={onWholeWidth}
-        />
+      <View style={styles.line}>
+        <View style={styles.words} onLayout={measure("words")}>
+          <Text style={text.heading}>{words[kind].bar}</Text>
+          {where ? <Text style={text.subtitle}>{where}</Text> : null}
+        </View>
+        <View style={styles.end}>
+          {fits ? shownTools : null}
+          <View style={styles.row} onLayout={measure("end")}>
+            {turning ? <Arrows unit="page" {...turning} /> : null}
+            <PictureButton
+              label={`Give ${words[kind].page} the whole width`}
+              picture="outward"
+              onPress={onWholeWidth}
+            />
+          </View>
+        </View>
       </View>
+      {fits ? null : shownTools}
     </View>
   );
 }
+
+type Widths = { bar: number; words: number; tools: number; end: number };
 
 /** Brings the list back beside the page of the view, as far as the page has spread. */
 export const BringListBackContext = createContext<() => void>(() => {});
@@ -182,20 +223,25 @@ export function BackCover({ colour, top, width }: { colour: string; top: number;
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  bar: { zIndex: 1, marginTop: spacing.small, alignSelf: "center" },
+  line: {
     height: sizes.touchTarget,
-    marginTop: spacing.small,
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "center",
     gap: spacing.small,
   },
+  words: { flexDirection: "row", alignItems: "center", gap: spacing.small, flexShrink: 0 },
+  tools: { flexShrink: 0 },
+  toolsUnder: { alignSelf: "flex-end", marginRight: -pictureReach },
   end: {
     flexDirection: "row",
     alignItems: "center",
+    gap: spacing.small,
+    flexShrink: 0,
     marginLeft: "auto",
     marginRight: -pictureReach,
   },
+  row: { flexDirection: "row", alignItems: "center" },
   edge: { flex: 1 },
   nextPage: {
     position: "absolute",

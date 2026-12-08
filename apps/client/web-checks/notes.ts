@@ -107,6 +107,28 @@ export function freshPage(page: Page): Locator {
   return page.getByLabel(/^Note, .+, page 1$/).last();
 }
 
+/** Chooses the guides `name` for the note page the open notebook shows: from the Guides menu
+ *  among its tools on a wide screen, and on a phone from the choice in its bar. */
+export async function chooseGuides(page: Page, name: string) {
+  if (!onPhone(page)) await page.getByRole("button", { name: /^Guides: / }).click();
+  await page
+    .getByRole("radiogroup", { name: "Guides" })
+    .getByRole("radio", { name, exact: true })
+    .click();
+}
+
+/** Expects the note page the open notebook shows to have the guides `name`: named by its Guides
+ *  menu on a wide screen, and on a phone chosen in its bar. */
+export async function expectGuides(page: Page, name: string) {
+  await expect(
+    onPhone(page)
+      ? page
+          .getByRole("radiogroup", { name: "Guides" })
+          .getByRole("radio", { name, exact: true, checked: true })
+      : page.getByRole("button", { name: `Guides: ${name}`, exact: true }),
+  ).toBeVisible();
+}
+
 /** Types `text` on the open page, `sheet`, near its top-left corner, and waits until it's saved. */
 export async function typeOn(page: Page, sheet: Locator, text: string) {
   await page.getByRole("button", { name: "Add text" }).click();

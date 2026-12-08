@@ -15,3 +15,8 @@ export function PagePencil(_: {
 export function InkBar() {
   return null;
 }
+
+/** The web app has no Apple Pencil, so there are no tools for it in a page's bar. */
+export function PencilMenu(_: { open: boolean; onToggle: () => void }) {
+  return null;
+}

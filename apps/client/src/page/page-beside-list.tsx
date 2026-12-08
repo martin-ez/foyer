@@ -30,19 +30,22 @@ import {
   TurningEdge,
 } from "./page-bar";
 import { type FittedPage, PageFitContext, type PageFitting, type PageSpreading } from "./page-fit";
+import { PageToolsHolder } from "./page-tools";
 import { deskMargin, type Size } from "./sheet-camera";
 
 type Spread = { width: number; byLayout: boolean };
 
-/** A view's page, `children`, beside its list on a wide screen, under its bar, with sheets over
- *  the list. Spreading it widens its column as it grows, until it has the whole width. On a phone,
- *  or unless it's `beside` its list, the title, the list and the page lie in a column. */
+/** A view's page, `children`, beside its list on a wide screen, under its bar, which holds the
+ *  page's tools, with sheets over the list. Spreading it widens its column as it grows, until it
+ *  has the whole width, where the view's title row holds them. On a phone, or unless it's `beside`
+ *  its list, the title, the list and the page lie in a column, with the page's tools above it. */
 export function PageBesideList({
   kind,
   beside = true,
   title,
   list,
   page,
+  aside,
   where,
   turning,
   onSpread,
@@ -59,6 +62,9 @@ export function PageBesideList({
   list: ReactNode;
   /** The page's size, which sizes its column; without it, there's no bar. */
   page?: PageSize;
+  /** The room the page needs beside its left edge, beside the list, for what's printed there,
+   *  such as a day's hours. */
+  aside?: number;
   /** Where the page is, such as Page 11 of 12, said in its bar. */
   where?: string;
   turning?: Turning;
@@ -144,13 +150,14 @@ export function PageBesideList({
   const fitting = useMemo<PageFitting>(
     () => ({
       fit: lies === "spread" ? "width" : "page",
+      aside: lies === "beside" ? aside : undefined,
       onFitted: lies === "beside" ? setBesideFitted : setFitted,
       spread: pageSpreading,
     }),
-    [lies, pageSpreading],
+    [lies, aside, pageSpreading],
   );
 
-  const at = lies === "beside" && view ? besideList(view, page ?? a4Portrait, layout) : null;
+  const at = lies === "beside" && view ? besideList(view, page ?? a4Portrait, layout, aside) : null;
   const across = lies === "spread" && widths && view ? spreading(widths, amount, view.width) : null;
   const measure = ({ nativeEvent }: LayoutChangeEvent) =>
     setView({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
@@ -160,53 +167,62 @@ export function PageBesideList({
 
   return (
     <BringListBackContext value={bringListBack}>
-      <View style={styles.fill} onLayout={measure}>
-        <View ref={listRef} style={[styles.above, lies === "beside" ? placed(at?.list) : null]}>
-          <View
-            style={styles.above}
-            onLayout={({ nativeEvent }) => setTitleHeight(nativeEvent.layout.height)}
-          >
-            {title}
-          </View>
-          <View
-            style={
-              lies === "beside"
-                ? styles.fill
-                : lies === "spread"
-                  ? pushed(across?.list, amount, (view?.height ?? 0) - titleHeight)
-                  : styles.natural
-            }
-          >
-            {list}
-          </View>
-        </View>
-        <View style={lies === "beside" ? placed(at?.page) : styles.fill}>
-          {lies === "beside" && page ? (
-            <PageBar
-              kind={kind}
-              where={where}
-              turning={turning}
-              width={besideFitted?.width ?? at?.pageWidth}
-              onWholeWidth={() => moveTo("whole")}
-            />
-          ) : null}
-          <View style={lies === "spread" ? column(across?.page) : styles.fill}>
-            <PageFitContext value={fitting}>{children}</PageFitContext>
-          </View>
-          {lies === "spread" ? (
+      <PageToolsHolder held={lies !== "stacked"} inTitle={lies === "spread"}>
+        <View style={styles.fill} onLayout={measure}>
+          <View ref={listRef} style={[styles.above, lies === "beside" ? placed(at?.list) : null]}>
             <View
-              style={[column(across?.edge), amount < 1 ? styles.clipped : null]}
-              onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
+              style={styles.above}
+              onLayout={({ nativeEvent }) => setTitleHeight(nativeEvent.layout.height)}
             >
-              {onTurn ? (
-                <TurningEdge kind={kind} top={edgeTop} next={next} scale={scale} onTurn={onTurn} />
-              ) : cover ? (
-                <BackCover colour={cover} top={edgeTop} width={backCoverEdge(layout)} />
-              ) : null}
+              {title}
             </View>
-          ) : null}
+            <View
+              style={
+                lies === "beside"
+                  ? styles.fill
+                  : lies === "spread"
+                    ? pushed(across?.list, amount, (view?.height ?? 0) - titleHeight)
+                    : styles.natural
+              }
+            >
+              {list}
+            </View>
+          </View>
+          <View style={lies === "beside" ? placed(at?.page) : styles.fill}>
+            {lies === "beside" && page ? (
+              <PageBar
+                kind={kind}
+                where={where}
+                turning={turning}
+                width={besideFitted?.width ?? at?.pageWidth}
+                inset={Math.max(0, (aside ?? 0) - deskMargin)}
+                onWholeWidth={() => moveTo("whole")}
+              />
+            ) : null}
+            <View style={lies === "spread" ? column(across?.page) : styles.fill}>
+              <PageFitContext value={fitting}>{children}</PageFitContext>
+            </View>
+            {lies === "spread" ? (
+              <View
+                style={[column(across?.edge), amount < 1 ? styles.clipped : null]}
+                onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
+              >
+                {onTurn ? (
+                  <TurningEdge
+                    kind={kind}
+                    top={edgeTop}
+                    next={next}
+                    scale={scale}
+                    onTurn={onTurn}
+                  />
+                ) : cover ? (
+                  <BackCover colour={cover} top={edgeTop} width={backCoverEdge(layout)} />
+                ) : null}
+              </View>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </PageToolsHolder>
     </BringListBackContext>
   );
 }

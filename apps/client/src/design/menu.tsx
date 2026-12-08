@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Picture } from "./pictures";
+import { Picture, type PictureName } from "./pictures";
 import { choice, sheet, text, textState } from "./styles";
 import { colours, radii, sizes, spacing } from "./tokens";
 
@@ -44,6 +44,41 @@ export function TitleMenu({
   );
 }
 
+/** A menu in a bar opened by a picture of what's chosen in it, in `colour`, such as a page's
+ *  guides, named by `label` for screen readers. While it's `open`, its `children` lie under it,
+ *  over what's below the bar. */
+export function PictureMenu({
+  label,
+  picture,
+  colour = colours.strong,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  picture: PictureName;
+  colour?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onPress={onToggle}
+        style={[styles.picture, open ? styles.pressed : null]}
+      >
+        <Picture picture={picture} size={sizes.icon.large} colour={colour} />
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
 /** A title menu's items, listed under its dots. */
 export function MenuItems({ children }: { children: ReactNode }) {
   return (
@@ -67,8 +102,8 @@ export function MenuItem({ title, onPress }: { title: string; onPress: () => voi
 }
 
 /** What an item of a title menu opened, under its dots in the items' place, such as a field to
- *  rename what the menu is for, with a `heading` when it says what it's for. It scrolls when it's
- *  taller than a panel is wide. */
+ *  rename what the menu is for, or what a picture menu holds, with a `heading` when it says what
+ *  it's for. It scrolls when it's taller than a panel is wide. */
 export function MenuPanel({ heading, children }: { heading?: string; children: ReactNode }) {
   return (
     <View style={[styles.under, styles.panel]}>
@@ -87,6 +122,13 @@ const styles = StyleSheet.create({
     marginRight: -(sizes.touchTarget - sizes.icon.large) / 2,
     alignItems: "center",
     justifyContent: "center",
+  },
+  picture: {
+    width: sizes.touchTarget,
+    height: sizes.touchTarget,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.round,
   },
   under: { ...sheet, position: "absolute", top: "100%", right: 0 },
   items: { minWidth: sizes.panel / 2, paddingVertical: spacing.extraSmall },
