@@ -15,8 +15,11 @@ import {
   pointOnPage,
   resizeCamera,
   snapshotMove,
+  spreadCamera,
+  spreadSlop,
   zoomCamera,
   zoomLimits,
+  zoomSpread,
 } from "../src/page/sheet-camera";
 
 const page = { width: 600, height: 800 };
@@ -190,6 +193,121 @@ describe("zooming", () => {
 
     expect(zoomCamera(camera, view, page, 100, middle).scale).toBe(largestScale);
     expect(zoomCamera(camera, view, page, 0.01, middle)).toEqual(camera);
+  });
+});
+
+describe("spreading a page beside a list", () => {
+  const widths = { beside: 400, whole: 900, room: 400 };
+  const desk = (width: number) => ({ width: width + deskMargin * 2, height: 848 });
+  const beside = fittedCamera(desk(widths.beside), page);
+  const middle = { x: 232, y: 424 };
+
+  it("fits it to its column beside the list", () => {
+    expect(spreadCamera(beside, desk(widths.beside), page, widths.beside, widths)).toEqual(beside);
+  });
+
+  it("lays it across its column while it spreads, whatever the desk's width", () => {
+    const camera = spreadCamera(beside, desk(widths.beside), page, 600, widths);
+
+    expect(camera).toMatchObject({ x: deskMargin, scale: 600 / page.width });
+  });
+
+  it("keeps it in the middle of a column that starts wider than the page, as the column grows", () => {
+    const roomier = { ...widths, room: 480 };
+    const halfway = (widths.beside + widths.whole) / 2;
+
+    const camera = spreadCamera(beside, desk(widths.beside), page, halfway, roomier);
+
+    expect(camera.x).toBeCloseTo(deskMargin + (480 - widths.beside) / 4);
+  });
+
+  it("grows the page with the fingers, keeping the point under them at the same height", () => {
+    const onPage = (c: Camera) => (middle.y - c.y) / c.scale;
+
+    const { camera, width } = zoomSpread(
+      beside,
+      desk(widths.beside),
+      page,
+      1.8,
+      middle,
+      { x: 0, y: 0 },
+      widths,
+    );
+
+    expect(width).toBeCloseTo(720);
+    expect(camera.scale).toBeCloseTo(720 / page.width);
+    expect(onPage(camera)).toBeCloseTo(onPage(beside));
+  });
+
+  it("moves the page up and down with the fingers while it spreads, keeping it across its column", () => {
+    const still = zoomSpread(
+      beside,
+      desk(widths.beside),
+      page,
+      1.8,
+      middle,
+      { x: 0, y: 0 },
+      widths,
+    );
+
+    const moved = zoomSpread(
+      beside,
+      desk(widths.beside),
+      page,
+      1.8,
+      middle,
+      { x: 40, y: 5 },
+      widths,
+    );
+
+    expect(moved.camera.y).toBeCloseTo(still.camera.y + 5);
+    expect(moved.camera.x).toBe(deskMargin);
+    expect(moved.width).toBe(still.width);
+  });
+
+  it("goes no narrower than its width beside the list", () => {
+    const pinched = zoomSpread(
+      beside,
+      desk(widths.beside),
+      page,
+      0.5,
+      middle,
+      { x: 0, y: 0 },
+      widths,
+    );
+
+    expect(pinched.width).toBe(widths.beside);
+    expect(pinched.camera).toEqual(beside);
+  });
+
+  it("zooms within the page once it has the whole width, up to the largest zoom", () => {
+    const whole = spreadCamera(beside, desk(widths.whole), page, widths.whole, widths);
+    const within = zoomSpread(whole, desk(widths.whole), page, 1.5, middle, { x: 0, y: 0 }, widths);
+    const largest = zoomSpread(
+      whole,
+      desk(widths.whole),
+      page,
+      100,
+      middle,
+      { x: 0, y: 0 },
+      widths,
+    );
+
+    expect(within.width).toBeCloseTo(widths.whole * 1.5);
+    expect(within.camera.x).toBeLessThan(deskMargin);
+    expect(largest.width).toBe(largestScale * page.width);
+  });
+
+  it("counts a page within half a point of its width beside the list as fitted there", () => {
+    const camera = spreadCamera(
+      beside,
+      desk(widths.beside),
+      page,
+      widths.beside + spreadSlop,
+      widths,
+    );
+
+    expect(camera.x).toBeCloseTo(beside.x);
   });
 });
 

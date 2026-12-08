@@ -1,5 +1,5 @@
 import type { PageSize } from "@foyer/shared";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { PictureButton } from "../design/buttons";
@@ -75,14 +75,18 @@ export function PageBar({
   );
 }
 
-/** The button before a view's title, while its page has the whole width, that brings the list
- *  back beside the page. */
-export function BringListBack({ kind, onPress }: { kind: PageKind; onPress: () => void }) {
+/** Brings the list back beside the page of the view, as far as the page has spread. */
+export const BringListBackContext = createContext<() => void>(() => {});
+
+/** The button before a view's title, while its page has spread from beside the list, that brings
+ *  the list back beside the page. */
+export function BringListBack({ kind }: { kind: PageKind }) {
+  const bringListBack = use(BringListBackContext);
   return (
     <PictureButton
       label={`Bring the list back beside ${words[kind].beside}`}
       picture="inward"
-      onPress={onPress}
+      onPress={bringListBack}
     />
   );
 }

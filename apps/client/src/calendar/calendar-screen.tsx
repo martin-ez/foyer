@@ -82,9 +82,7 @@ function CalendarDay({
         <CalendarTitleRow
           view={{ span: "day", date: day }}
           today={today}
-          before={
-            spread ? <BringListBack kind="day" onPress={() => setSpread(false)} /> : undefined
-          }
+          before={spread ? <BringListBack kind="day" /> : undefined}
           onView={show}
         />
       }
@@ -96,7 +94,6 @@ function CalendarDay({
           {spread ? null : <CaptureAtFoot inset={margin} />}
         </>
       }
-      spread={spread}
       onSpread={setSpread}
     />
   );

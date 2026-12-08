@@ -99,6 +99,57 @@ export function zoomCamera(
   return keepOnDesk({ x, y, scale }, view, page);
 }
 
+/** How wide a page beside a list is on the screen fitted beside the list, `beside`, and with the
+ *  whole width, `whole`, and how wide its column is inside the desk's margins beside the list,
+ *  `room`, at least as wide as the page. */
+export type SpreadWidths = { beside: number; whole: number; room: number };
+
+/** Where a page beside a list lies, `width` points wide on the screen: in the middle of its column
+ *  up to the whole width, with its top where `camera` has it, as far as the page can go, and
+ *  wider than that wherever `camera` puts it on the desk. */
+export function spreadCamera(
+  camera: Camera,
+  view: Desk,
+  page: PageSize,
+  width: number,
+  { beside, whole, room }: SpreadWidths,
+): Camera {
+  if (!(page.width > 0) || !(width > 0)) return camera;
+  const placed = keepOnDesk({ ...camera, scale: width / page.width }, view, page);
+  if (!(width > beside + spreadSlop && width <= whole + spreadSlop)) return placed;
+  const left = whole > beside ? Math.min(1, (width - beside) / (whole - beside)) : 1;
+  return { ...placed, x: leftMargin(view) + (Math.max(room, beside) - beside) * (1 - left) * 0.5 };
+}
+
+/** How close, in points on the screen, a page's width must come to its width beside the list or
+ *  with the whole width to count as that width. */
+export const spreadSlop = 0.5;
+
+/** Zooms a page beside a list by `factor` around `focus`, then moves it by `pan`, as two fingers
+ *  do: from its width beside the list, which its column follows, to the whole width, and then
+ *  within it up to `largestScale`. Gives where it lies and how wide it is on the screen then. */
+export function zoomSpread(
+  camera: Camera,
+  view: Desk,
+  page: PageSize,
+  factor: number,
+  focus: Point,
+  pan: Point,
+  widths: SpreadWidths,
+): { camera: Camera; width: number } {
+  const before = page.width * camera.scale;
+  if (!(before > 0)) return { camera, width: before };
+  const largest = Math.max(largestScale * page.width, widths.whole);
+  const width = Math.min(largest, Math.max(widths.beside, before * factor));
+  const ratio = width / before;
+  const moved = {
+    x: focus.x - (focus.x - camera.x) * ratio + pan.x,
+    y: focus.y - (focus.y - camera.y) * ratio + pan.y,
+    scale: camera.scale,
+  };
+  return { camera: spreadCamera(moved, view, page, width, widths), width };
+}
+
 /** Moves the page by `by`, as far as it can go. */
 export function panCamera(camera: Camera, view: Desk, page: PageSize, by: Point): Camera {
   return keepOnDesk({ ...camera, x: camera.x + by.x, y: camera.y + by.y }, view, page);

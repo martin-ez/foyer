@@ -29,13 +29,11 @@ type DayPageProps = {
 export function DayBesideList({
   title,
   list,
-  spread,
   onSpread,
   ...page
 }: DayPageProps & {
   title: ReactNode;
   list: ReactNode;
-  spread: boolean;
   onSpread: (spread: boolean) => void;
 }) {
   const { state } = useHousehold();
@@ -45,7 +43,6 @@ export function DayBesideList({
       title={title}
       list={list}
       page={sizeOf({ kind: "day", date: page.day }, state.pages)}
-      spread={spread}
       onSpread={onSpread}
       onTurn={() => page.onShow(addDays(page.day, 1))}
     >

@@ -164,13 +164,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
         <CaptureFrom spaceId={spaceId} />
         <PageBesideList
           kind="notebook"
-          title={
-            spreadNow ? (
-              <SpreadNotebookTitle notebook={notebook} onBringListBack={() => setSpread(false)} />
-            ) : (
-              title
-            )
-          }
+          title={spreadNow ? <SpreadNotebookTitle notebook={notebook} /> : title}
           list={
             <>
               {listTools}
@@ -181,7 +175,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
           page={notebook.size}
           where={notebook.where}
           turning={notebook.turning}
-          spread={spreadNow}
           onSpread={setSpread}
           onTurn={notebook.onTurn}
           next={notebook.next}

@@ -17,12 +17,16 @@ import {
   type Desk,
   type Fit,
   fitsAcross,
+  fittedCamera,
   openingCamera,
   type Point,
   panCamera,
   pointOnPage,
   resizeCamera,
+  spreadCamera,
+  spreadSlop,
   zoomCamera,
+  zoomSpread,
 } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
@@ -79,7 +83,9 @@ export function PageSheet({
   const pointing = useRef<((at: Point) => void) | undefined>(undefined);
   const tapping = useRef<((at: Point) => void) | undefined>(undefined);
   const [held, setHeld] = useState(false);
-  const { fit, aside, across, onFitted } = usePageFitting();
+  const { fit, aside, across, onFitted, spread } = usePageFitting();
+  const spreading = useRef(spread);
+  spreading.current = spread;
   const turning = usePageTurning();
   const latestTurning = useRef(turning);
   latestTurning.current = turning;
@@ -96,15 +102,17 @@ export function PageSheet({
     const view = { width, height, aside: fitting.current.aside, across: fitting.current.across };
     setDesk((before) => ({
       view,
-      camera: fitsAs(before, fitting.current)
-        ? resizeCamera(before.camera, before.view, view, page.current, before.fit)
-        : openingCamera(view, page.current, fitting.current.fit),
+      camera: spreading.current
+        ? before.camera
+        : fitsAs(before, fitting.current)
+          ? resizeCamera(before.camera, before.view, view, page.current, before.fit)
+          : openingCamera(view, page.current, fitting.current.fit),
       fit: fitting.current.fit,
     }));
   };
   useEffect(() => {
     setDesk((before) => {
-      if (fitsAs(before, { fit, aside, across })) return before;
+      if (spreading.current || fitsAs(before, { fit, aside, across })) return before;
       const view = { ...before.view, aside, across };
       return { view, camera: openingCamera(view, page.current, fit), fit };
     });
@@ -122,16 +130,43 @@ export function PageSheet({
   useEffect(() => {
     if (!host) return;
     return followGestures(host, {
-      zoom: (factor, focus, pan) =>
+      zoom: (factor, focus, pan) => {
+        const spread = spreading.current;
+        if (!spread) {
+          setDesk((before) => ({
+            ...before,
+            camera: zoomCamera(before.camera, before.view, page.current, factor, focus, pan),
+          }));
+          return;
+        }
+        const zoomed = zoomSpread(
+          shown.current,
+          shownDesk.current,
+          page.current,
+          factor,
+          focus,
+          pan,
+          spread,
+        );
+        setDesk((before) => ({ ...before, camera: zoomed.camera }));
+        spread.onWidth(zoomed.width);
+      },
+      pan: (by) => {
+        const spread = spreading.current;
+        const from = shown.current;
         setDesk((before) => ({
           ...before,
-          camera: zoomCamera(before.camera, before.view, page.current, factor, focus, pan),
-        })),
-      pan: (by) =>
-        setDesk((before) => ({
-          ...before,
-          camera: panCamera(before.camera, before.view, page.current, by),
-        })),
+          camera: spread
+            ? spreadCamera(
+                { ...from, x: from.x + by.x, y: from.y + by.y },
+                before.view,
+                page.current,
+                page.current.width * from.scale,
+                spread,
+              )
+            : panCamera(before.camera, before.view, page.current, by),
+        }));
+      },
       point: (at) => pointing.current?.(at),
       tap: (at) => tapping.current?.(at),
       hold: setHeld,
@@ -158,8 +193,19 @@ export function PageSheet({
     });
   }, [host]);
 
-  const camera =
-    desk.camera.scale > 0 && fitsAs(desk, { fit, aside, across }) ? desk.camera : opening;
+  const camera = spread
+    ? spreadCamera(
+        desk.camera.scale > 0 ? desk.camera : opening,
+        desk.view,
+        size,
+        spread.width > spread.beside + spreadSlop
+          ? spread.width
+          : size.width * fittedCamera(desk.view, size).scale,
+        spread,
+      )
+    : desk.camera.scale > 0 && fitsAs(desk, { fit, aside, across })
+      ? desk.camera
+      : opening;
   const shown = useRef(camera);
   shown.current = camera;
   const scale = useCallback(() => shown.current.scale || 1, []);
@@ -271,7 +317,7 @@ type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: nu
 const still: Point = { x: 0, y: 0 };
 
 function followGestures(element: HTMLElement, gestures: Gestures): () => void {
-  const pointers = new Map<number, Point>();
+  const pointersOnScreen = new Map<number, Point>();
   let tapFrom: { pointerId: number; at: Point } | null = null;
   let pull: Pull | null = null;
   let drag: Drag | null = null;
@@ -335,14 +381,14 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       "pointerdown",
       (event: PointerEvent) => {
         element.setPointerCapture(event.pointerId);
-        if (pointers.size === 0) gestures.hold(true);
+        if (pointersOnScreen.size === 0) gestures.hold(true);
         tapFrom =
-          pointers.size === 0 && event.button === 0
+          pointersOnScreen.size === 0 && event.button === 0
             ? { pointerId: event.pointerId, at: at(event) }
             : null;
-        if (pointers.size > 0 && pull?.pulling) gestures.pull.letGo(0, 0);
+        if (pointersOnScreen.size > 0 && pull?.pulling) gestures.pull.letGo(0, 0);
         pull =
-          pointers.size === 0 && gestures.pull.starts()
+          pointersOnScreen.size === 0 && gestures.pull.starts()
             ? {
                 pointerId: event.pointerId,
                 from: onScreen(event),
@@ -350,7 +396,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
                 last: { y: event.clientY, time: event.timeStamp, speed: 0 },
               }
             : null;
-        if (pointers.size === 0) {
+        if (pointersOnScreen.size === 0) {
           drag = {
             pointerId: event.pointerId,
             from: at(event),
@@ -361,21 +407,21 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         } else {
           stopSwiping();
         }
-        pointers.set(event.pointerId, at(event));
+        pointersOnScreen.set(event.pointerId, onScreen(event));
       },
     ],
     [
       "pointermove",
       (event: PointerEvent) => {
         gestures.point(at(event));
-        const before = pointers.get(event.pointerId);
+        const before = pointersOnScreen.get(event.pointerId);
         if (!before) return;
         if (pulled(event)) return;
-        const now = at(event);
-        const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
-        pointers.set(event.pointerId, now);
+        const now = onScreen(event);
+        const other = [...pointersOnScreen].find(([id]) => id !== event.pointerId)?.[1];
+        pointersOnScreen.set(event.pointerId, now);
         if (!other) {
-          if (drag?.pointerId === event.pointerId) dragged(drag, now, event.timeStamp);
+          if (drag?.pointerId === event.pointerId) dragged(drag, at(event), event.timeStamp);
           else gestures.pan({ x: now.x - before.x, y: now.y - before.y });
           return;
         }
@@ -383,14 +429,17 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         if (apart === 0) return;
         const from = midpoint(before, other);
         const to = midpoint(now, other);
-        gestures.zoom(distance(now, other) / apart, from, { x: to.x - from.x, y: to.y - from.y });
+        gestures.zoom(distance(now, other) / apart, at({ clientX: from.x, clientY: from.y }), {
+          x: to.x - from.x,
+          y: to.y - from.y,
+        });
       },
     ],
     [
       "pointerup",
       (event: PointerEvent) => {
-        pointers.delete(event.pointerId);
-        if (pointers.size === 0) gestures.hold(false);
+        pointersOnScreen.delete(event.pointerId);
+        if (pointersOnScreen.size === 0) gestures.hold(false);
         endPull(event);
         if (drag?.pointerId === event.pointerId && drag.way === "swiping") {
           const resting = event.timeStamp - drag.last.time > stillMovingWithinMs;
@@ -409,8 +458,8 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     [
       "pointercancel",
       (event: PointerEvent) => {
-        pointers.delete(event.pointerId);
-        if (pointers.size === 0) gestures.hold(false);
+        pointersOnScreen.delete(event.pointerId);
+        if (pointersOnScreen.size === 0) gestures.hold(false);
         tapFrom = null;
         endPull(event);
         if (drag?.pointerId === event.pointerId) stopSwiping();
@@ -438,7 +487,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       "gesturechange",
       (event: SafariTrackpadPinch) => {
         event.preventDefault();
-        if (pointers.size > 0) return;
+        if (pointersOnScreen.size > 0) return;
         gestures.zoom(event.scale / gestureScale, at(event), still);
         gestureScale = event.scale;
       },

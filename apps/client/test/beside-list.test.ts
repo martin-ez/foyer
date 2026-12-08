@@ -1,7 +1,15 @@
 import { a4Portrait, weekPageSize } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import { layoutFor, sizes, spacing } from "../src/design/tokens";
-import { backCoverEdge, besideList, nextPageEdge, pageBarHeight } from "../src/page/beside-list";
+import {
+  backCoverEdge,
+  besideList,
+  nextPageEdge,
+  pageBarHeight,
+  pageSpread,
+  spreadAmount,
+  spreading,
+} from "../src/page/beside-list";
 import { deskMargin } from "../src/page/sheet-camera";
 
 const iPad = layoutFor(1194, "iPad");
@@ -51,6 +59,85 @@ describe("a page beside a list", () => {
 
   it("gives a page no room on a view that has none yet", () => {
     expect(besideList({ width: 0, height: 0 }, a4Portrait, iPad).pageWidth).toBe(0);
+  });
+});
+
+describe("spreading a page beside a list to the whole width", () => {
+  const view = { width: 1194, height: 834 };
+  const spread = pageSpread(view, a4Portrait, iPad);
+  const at = besideList(view, a4Portrait, iPad);
+
+  it("runs from where the page lies beside the list to the view's margin and the next page's edge", () => {
+    expect(spread.beside).toEqual({ left: at.page.left + deskMargin, width: at.pageWidth });
+    expect(spread.whole.left).toBe(iPad.margin);
+    expect(spread.whole.left + spread.whole.width).toBe(view.width - nextPageEdge(iPad));
+    expect(spread.column).toEqual({ left: at.page.left, width: at.page.width });
+    expect(spread.list).toEqual({ left: at.list.left, width: at.list.width });
+  });
+
+  it("starts from the page's width as it's fitted beside the list, in the middle of its column", () => {
+    const narrower = pageSpread(view, a4Portrait, iPad, at.pageWidth - 40);
+
+    expect(narrower.beside).toEqual({ left: spread.beside.left + 20, width: at.pageWidth - 40 });
+  });
+
+  it("has spread none of the way beside the list, all of it with the whole width, and no further", () => {
+    const halfway = (spread.beside.width + spread.whole.width) / 2;
+
+    expect(spreadAmount(spread, spread.beside.width)).toBe(0);
+    expect(spreadAmount(spread, spread.beside.width - 50)).toBe(0);
+    expect(spreadAmount(spread, halfway)).toBeCloseTo(0.5);
+    expect(spreadAmount(spread, spread.whole.width)).toBe(1);
+    expect(spreadAmount(spread, spread.whole.width * 2)).toBe(1);
+  });
+
+  it("has spread all the way once it's any wider, when the whole width is no wider than beside the list", () => {
+    const room = { left: 0, width: 500 };
+    const narrow = { beside: room, whole: room, column: room, list: room };
+
+    expect(spreadAmount(narrow, 500)).toBe(0);
+    expect(spreadAmount(narrow, 501)).toBe(1);
+  });
+
+  it("lays the page's column where it lies beside the list before the page spreads", () => {
+    const across = spreading(spread, 0, view.width);
+
+    expect(across.page).toEqual(spread.column);
+    expect(across.list.left).toBeCloseTo(spread.list.left);
+    expect(across.list.width).toBe(spread.list.width);
+    expect(across.edge).toEqual({ left: spread.beside.left + spread.beside.width, width: 0 });
+  });
+
+  it("grows the page's column with the page, and moves the list along with its left edge", () => {
+    const narrower = pageSpread(view, a4Portrait, iPad, at.pageWidth - 40);
+    const across = spreading(narrower, 0.5, view.width);
+    const columnLeft = (narrower.column.left + narrower.whole.left - deskMargin) / 2;
+    const pageLeft = (narrower.beside.left + narrower.whole.left) / 2;
+    const pageWidth = (narrower.beside.width + narrower.whole.width) / 2;
+
+    expect(across.page.left).toBeCloseTo(columnLeft);
+    expect(across.page.width).toBeCloseTo(
+      (narrower.column.width + narrower.whole.width + deskMargin * 2) / 2,
+    );
+    expect(pageLeft - across.page.left).toBeCloseTo(
+      across.page.left + across.page.width - (pageLeft + pageWidth),
+    );
+    expect(across.list.left - narrower.list.left).toBeCloseTo(columnLeft - narrower.column.left);
+    expect(across.edge.left).toBeCloseTo(pageLeft + pageWidth);
+  });
+
+  it("gives the page the whole width, with the list off the view and the next page's edge at the right", () => {
+    const across = spreading(spread, 1, view.width);
+
+    expect(across.page).toEqual({
+      left: iPad.margin - deskMargin,
+      width: spread.whole.width + deskMargin * 2,
+    });
+    expect(across.edge).toEqual({
+      left: view.width - nextPageEdge(iPad),
+      width: nextPageEdge(iPad),
+    });
+    expect(across.list.left + across.list.width - iPad.margin).toBeLessThanOrEqual(0);
   });
 });
 

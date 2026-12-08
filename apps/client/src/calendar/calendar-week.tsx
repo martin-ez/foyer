@@ -76,8 +76,6 @@ export function CalendarWeek({
           )}
         </>
       }
-      spread={false}
-      onSpread={() => {}}
     >
       <PageView
         page={page}

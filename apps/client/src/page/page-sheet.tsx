@@ -44,6 +44,7 @@ import {
   type Point,
   partShown,
   type Size,
+  spreadSlop,
   zoomLimits,
 } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
@@ -92,7 +93,9 @@ export function PageSheet({
    *  `useSheetScale` as the page last came to rest. They take no touches. */
   around?: ReactNode;
 }) {
-  const { fit: fitBy, aside, across, onFitted } = usePageFitting();
+  const { fit: fitBy, aside, across, onFitted, spread } = usePageFitting();
+  const spreading = useRef(spread);
+  spreading.current = spread;
   const turning = usePageTurning();
   const latestTurning = useRef(turning);
   latestTurning.current = turning;
@@ -118,9 +121,31 @@ export function PageSheet({
     );
   }, []);
   const fit = view ? openingScale(view, size, fitBy) : 0;
+  const spreadTo =
+    spread && size.width > 0 && spread.width > spread.beside + spreadSlop
+      ? spread.width / size.width
+      : null;
+  const byLayout = spread?.byLayout ?? true;
+  const followed = useRef(false);
+  useEffect(() => {
+    if (spreadTo === null || !view || (!byLayout && followed.current)) return;
+    followed.current = true;
+    const now = zoomed.current ?? fitted.current;
+    if (Math.abs(now - spreadTo) * size.width < spreadSlop) return;
+    const desk = { width: size.width * spreadTo + deskMargin * 2, height: view.height };
+    const top = Math.max(0, shownFrom.current) / now;
+    zoomTo(
+      scroll.current,
+      partShown(desk, spreadTo, { x: size.width / 2, y: top + desk.height / spreadTo / 2 }),
+      false,
+    );
+  }, [spreadTo, byLayout, size.width, view]);
   useEffect(() => {
     const shown = shownView.current;
     if (!(fit > 0) || !shown) return;
+    const spread = spreading.current;
+    if (spread && (!spread.byLayout || spread.width > spread.beside + spreadSlop)) return;
+    followed.current = true;
     const top = shown.height / fit / 2 - deskMargin / fit;
     const fromLeft = {
       x: (shown.width / 2 - Math.max(deskMargin, shown.aside ?? 0)) / fit,
@@ -150,6 +175,11 @@ export function PageSheet({
     const { zoomScale, contentOffset } = nativeEvent;
     if (zoomScale !== undefined && zoomScale > 0) zoomed.current = zoomScale;
     shownFrom.current = contentOffset.y;
+    const spread = spreading.current;
+    if (!spread || !followed.current || zoomScale === undefined || !(zoomScale > 0)) return;
+    const width = zoomScale * sized.current.width;
+    const spreads = width > spread.beside + spreadSlop || spread.width > spread.beside + spreadSlop;
+    if (spreads && Math.abs(width - spread.width) > spreadSlop) spread.onWidth(width);
   };
   const pull = usePaperPull();
   const pulling = useRef(pull);
@@ -262,7 +292,9 @@ export function PageSheet({
             directionalLockEnabled={turning?.swipes}
             bounces={pull === null}
             contentContainerStyle={sheet}
-            minimumZoomScale={limits.smallest}
+            minimumZoomScale={
+              spread && size.width > 0 ? spread.beside / size.width : limits.smallest
+            }
             maximumZoomScale={limits.largest}
             contentInset={aside ? { left: aside } : undefined}
             centerContent
