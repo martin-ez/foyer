@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openToday } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { newNote, openNotebookOf } from "./notes";
@@ -21,6 +22,7 @@ async function addEventOnNow(page: Page, space: string, title: string) {
   const today = await todayInBrowser(page);
   const hour = await page.evaluate(() => new Date().getHours());
   const two = (value: number) => String(value).padStart(2, "0");
+  await openToday(page);
   await captureEvent(page);
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
   await page.getByLabel("First day").fill(today);
