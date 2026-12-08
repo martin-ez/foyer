@@ -75,9 +75,7 @@ function stroke(samples: StrokeSamples, after: number) {
   });
 }
 
-/** The id of a weekday's page of the week `weeks` weeks from this one, counted from Monday as 0,
- *  by the browser's clock and time zone. */
-function dayIdOf(page: Page, weeks: number, weekday: number): Promise<string> {
+function dayIdOf(page: Page, weeksAhead: number, daysFromMonday: number): Promise<string> {
   return page.evaluate(
     ([ahead, day]) => {
       const now = new Date();
@@ -86,6 +84,6 @@ function dayIdOf(page: Page, weeks: number, weekday: number): Promise<string> {
       const pad = (value: number) => String(value).padStart(2, "0");
       return `day:${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     },
-    [weeks, weekday] as const,
+    [weeksAhead, daysFromMonday] as const,
   );
 }
