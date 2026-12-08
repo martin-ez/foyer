@@ -1,5 +1,5 @@
 # How do devices stay in sync with the household?
-Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291 and #334
+Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291, #334 and #268
 
 **Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or of row to sync, making something people do send several changes, deciding which devices receive something, or changing how devices connect, catch up or send their changes.
 
@@ -68,7 +68,7 @@ The iPad receiving new strokes on every kept page as they're committed, not only
 - A browser's tabs share one session cookie, and signing in starts a new session without ending the one before. A tab left open as one member would otherwise connect again as another, catch up on their rows into what it holds for the first, and send the first member's changes under the other's name (#220).
 - Sending a whole day's changes in one reply took 7 ms of CPU against a 10 ms limit (#4), so replies are capped.
 - Applying changes costs far more CPU than sending them: on the preview, a push of 100 changes took 30 to 230 ms, and one of 10 changes 5 to 26 ms (#107). Cloudflare only tolerates going over 10 ms now and then, and a device back from a long time offline sends its pushes one after another, so pushes are small.
-- A device whose session has ended can't send changes again, so remembering changes for longer than a session lasts unused is useless.
+- Changes are remembered for 90 days, as long as an unused session lasts, so a change a device sends again while its session lasts is always answered as it was the first time. A change the iPad kept from a session that ended can arrive later, and is then applied as new. Nothing is lost: an edit loses to anything newer by its `at`, and a change that makes something that already exists, such as an item or a stroke, is refused, so the device says it couldn't be saved, though it was the first time.
 - A change made on a phone while offline, such as a captured task, would be lost if the tab closed before the connection came back (#147). Only unsent changes exist nowhere else: what a device received comes back when it catches up.
 - An action applied in part leaves things half done, such as a task taken out of another with its sticker still on the other's body page (#151). Refusing it whole leaves things as they were before, on every device.
 - The iPad is where people write, and it has to work without a connection (#20). The current calendar and the pages in use are where people write next, and a fixed set of pages keeps the ink it holds from growing with use.
@@ -87,3 +87,5 @@ The iPad receiving new strokes on every kept page as they're committed, not only
 - Keeping the iPad's copy in files of JSON, which are written whole and get slow once a page holds thousands of strokes.
 - Keeping the ink of every page opened in the last 30 days, which grows with use; and of calendar pages only, which leaves notes and body pages needing a connection.
 - Opening a page the iPad doesn't keep blank while offline and letting people write on it, with others' ink appearing later.
+- The iPad dropping the changes it kept for longer than 90 days instead of sending them, which loses offline work that an ended session mustn't lose (`how-do-people-sign-in.md`).
+- Remembering changes for longer than 90 days, which stores more for every change, when no length covers a change kept until its member signs in again.

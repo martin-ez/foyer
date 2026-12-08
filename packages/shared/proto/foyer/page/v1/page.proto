@@ -20,8 +20,9 @@ message Page {
   PageKind kind = 2;
   // The task, event or note whose page it is. Only for item pages.
   string item_id = 5;
-  // The page's width and height in points, set when it's made and never changed: A2 landscape for
-  // month and week pages, A4 portrait for every other page, for now.
+  // The page's width and height in points, set when it's made and never changed: its seven days'
+  // columns and a band below them for a week page, its days' squares for a month page, and A4
+  // portrait for every other page.
   double width = 6;
   double height = 7;
   // When its ink, text or stickers last changed, by the household's clock, or unset when nothing

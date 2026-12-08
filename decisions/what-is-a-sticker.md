@@ -1,9 +1,9 @@
 # What is a sticker?
-Decided in #10, #17, #130, #80, #27, #152, #72, #29, #52, #333 and #334
+Decided in #10, #17, #82, #130, #80, #27, #152, #72, #29, #52, #333 and #334
 
 **Applies when:** showing an item on a page, placing, moving or removing stickers, storing or syncing them, deciding what tapping or ticking something on a page does, or showing a page to someone who can't see everything on it.
 
-**Answer:** Something stuck on a page. Most stickers are links to an item (a task, event or note) that lives in its space, and the same item can appear as stickers on several pages. A task sticker shows its title and a checkbox you can tick right on the page; a note sticker shows a thumbnail of the note. Tapping a sticker opens the item's full view. Decorative stickers, such as images or emoji, are the exception: they're only pictures.
+**Answer:** Something stuck on a page. Every sticker is a link to an item (a task, event or note) that lives in its space, and the same item can appear as stickers on several pages. A task sticker shows its title and a checkbox you can tick right on the page; a note sticker shows a thumbnail of the note. Tapping a sticker opens the item's full view.
 
 Someone who can't see an item still sees its sticker, in the same spot and with the same shape, but with its contents hidden (for example greyed out or scribbled over). It is never labelled "private".
 
@@ -31,3 +31,4 @@ Until #316 is built, a note's sticker shows the note's title.
 - For hidden stickers: leaving a gap, which looks unexplained, or a "private" label, which feels too serious.
 - Storing each sticker's width and height, which would keep exact shapes when sizes change. Only an event's sticker on a day page stores how far it runs, which is its length, not its size.
 - A task's sticker on its own space's page, the space's main view, which the design replaced with the space's list (`how-do-tasks-work.md`).
+- Decorative stickers, such as images or emoji, not linked to any item. Pages have ink for decoration, so stickers stay links to items.
