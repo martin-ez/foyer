@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package foyer.usage.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Reports how much of the free plan Foyer's account has used.
+service UsageService {
+  // Returns today's use of each daily limit, and the storage used in total.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+}
+
+message GetUsageRequest {}
+
+message GetUsageResponse {
+  // Requests today: whichever of the account's two request counts is closer to its limit.
+  Usage requests = 1;
+  // Positions the household's live lane passed on today.
+  Usage realtime_updates = 2;
+  // Bytes stored, in total.
+  Usage storage = 3;
+  // Rows written today.
+  Usage saves = 4;
+  // Rows read today.
+  Usage reads = 5;
+  // When the numbers were read.
+  google.protobuf.Timestamp read_at = 6;
+  // When today's limits start again: the next midnight UTC.
+  google.protobuf.Timestamp resets_at = 7;
+}
+
+// One number against its free limit.
+message Usage {
+  // The whole account's use, the preview's included.
+  int64 used = 1;
+  // The part of used that came from the preview.
+  int64 from_preview = 2;
+  // The free plan's limit, sent by the backend so the app holds none.
+  int64 limit = 3;
+}

@@ -10,6 +10,8 @@ const settingsInPlaceOfDevVars: Record<string, string> = {
   GOOGLE_CLIENT_SECRET: "google-client-secret",
   DEV_SIGN_IN: "1",
   WEB_APP_DEV_SERVER: "",
+  CLOUDFLARE_ANALYTICS_TOKEN: "",
+  CLOUDFLARE_ACCOUNT_ID: "",
 };
 
 const { vars, secrets } = unstable_readConfig({ config: wranglerConfigPath });

@@ -49,13 +49,24 @@ Each member connects their own Google account from the account menu, and the hou
 
 Until these are done, connecting fails and says so in the app. The household tries Google again later when it can't reach it, and a member whose access Google stops accepting is asked to reconnect.
 
+## Usage
+
+Usage, in the account menu, shows how much of Cloudflare's free plan the account uses, as [the decision](../decisions/how-does-foyer-show-its-use-of-the-free-plan.md) says. The real-time updates come from the household itself. The rest come from Cloudflare's GraphQL Analytics API, which the Worker reads with two optional secrets. Without them, Usage says those numbers aren't available.
+
+- **`CLOUDFLARE_ANALYTICS_TOKEN`:** in the Cloudflare dashboard, under Manage account and then Account API tokens, create a token with a custom template and only the "Account Analytics: Read" permission, for the account Foyer runs on.
+- **`CLOUDFLARE_ACCOUNT_ID`:** the account's id, shown on the dashboard's Workers & Pages overview.
+
+Set both on the household's Worker, in its settings in the Cloudflare dashboard, or with `pnpm --filter @foyer/server exec wrangler secret put CLOUDFLARE_ANALYTICS_TOKEN`, then the same for `CLOUDFLARE_ACCOUNT_ID`. Set them in the previews' base configuration too, as the next section shows, for the preview to show them. Locally, `apps/server/.dev.vars` can set them, and the local backend then reads the account's numbers.
+
+The numbers are the whole account's, the preview's included, since the free plan's limits are. Usage shows the preview's part apart: from the Worker's requests marked as the preview's, and from the Durable Object namespaces that served the preview in the last month.
+
 ## Previewing a branch
 
 `pnpm --filter @foyer/server preview` deploys the current checkout to the preview, at `https://preview-foyer.<subdomain>.workers.dev`. It deletes the preview first, so the preview starts with empty data. There is one preview at a time, and running the script on another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data.
 
 The script needs access to the Cloudflare account. On your computer, sign in once with `pnpm --filter @foyer/server exec wrangler login`. Agents use a token instead, as [`AGENTS.md`](../AGENTS.md) says.
 
-The preview takes its secrets, `HOUSEHOLD_MEMBERS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, from the previews' base configuration, set with `pnpm --filter @foyer/server exec wrangler preview base-config secret put <NAME>`.
+The preview takes its secrets, `HOUSEHOLD_MEMBERS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and Usage's optional `CLOUDFLARE_ANALYTICS_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, from the previews' base configuration, set with `pnpm --filter @foyer/server exec wrangler preview base-config secret put <NAME>`.
 
 ## Which backend an app build calls
 

@@ -12,6 +12,8 @@ const checksSettings = {
   HOUSEHOLD_MEMBERS: JSON.stringify(checksHouseholdMembers),
   DEV_SIGN_IN: "1",
   WEB_APP_DEV_SERVER: webDevServer,
+  CLOUDFLARE_ANALYTICS_TOKEN: "",
+  CLOUDFLARE_ACCOUNT_ID: "",
 };
 const checksVars = Object.entries(checksSettings)
   .map(([name, value]) => `--var '${name}:${value}'`)
