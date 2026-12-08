@@ -30,8 +30,10 @@ async function addTaskUnder(page: Page, parent: string, title: string) {
   await closeItem(page, parent);
 }
 
-function spaceListNames(page: Page) {
-  return page.getByRole("list", { name: space }).getByRole("listitem").allTextContents();
+async function spaceListNames(page: Page) {
+  const list = page.getByRole("list", { name: space });
+  await expect(list).toBeAttached();
+  return list.getByRole("listitem").allTextContents();
 }
 
 test("puts a task under another and takes it out again, moving its sticker", async ({
