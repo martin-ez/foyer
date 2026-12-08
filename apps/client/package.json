@@ -11,8 +11,6 @@
     "check-web-export": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 sh web-export-checks/export-versions.sh && WRANGLER_SEND_METRICS=false CLOUDFLARE_CF_FETCH_ENABLED=false playwright test --config playwright.export.config.ts",
     "check-ios-simulator": "sh ios-checks/run.sh",
     "check-ios-bundle": "pnpm --filter @foyer/shared generate && dir=\"$(mktemp -d)\" && trap 'rm -rf \"$dir\"' EXIT && EXPO_NO_TELEMETRY=1 expo export --platform ios --output-dir \"$dir\"",
-    "web-checks-results": "node scripts/web-checks-results.mjs",
-    "web-checks-durations": "node scripts/web-checks-durations.mjs",
     "typecheck": "tsc --noEmit",
     "check-design-values": "node scripts/check-design-values.mjs",
     "postinstall": "setup-skia-web public",
