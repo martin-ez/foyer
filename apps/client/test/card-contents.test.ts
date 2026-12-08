@@ -155,12 +155,15 @@ describe("monthDays", () => {
       Array.from({ length: 28 }, (_, index) => `2027-02-${String(index + 1).padStart(2, "0")}`),
     );
     expect(february.every(({ inMonth, today }) => inMonth && !today)).toBe(true);
-    expect(february.filter(({ events }) => events).map(({ date }) => date)).toEqual([
-      "2027-02-14",
-    ]);
+    expect(february.filter(({ events }) => events).map(({ date }) => date)).toEqual(["2027-02-14"]);
     const march = monthDays("2027-03", [], "2027-03-31");
     expect(march.filter(({ today }) => today).map(({ date }) => date)).toEqual(["2027-03-31"]);
-    expect(march.at(-1)).toEqual({ date: "2027-04-04", inMonth: false, today: false, events: false });
+    expect(march.at(-1)).toEqual({
+      date: "2027-04-04",
+      inMonth: false,
+      today: false,
+      events: false,
+    });
   });
 });
 
