@@ -109,27 +109,20 @@ onFlowComplete:
 - takeScreenshot: offline-saved-ipad
 
 - repeat:
-    label: Open the task to delete it, tapping its sticker again if a tap is lost
+    label: Open the task in front of the day, tapping its sticker again if a tap is lost
     while:
-      notVisible: Delete task
+      notVisible: Close ${output.task}
     times: 3
     commands:
       - tapOn: "Task: ${output.task}.*"
       - waitForAnimationToEnd
-- repeat:
-    label: Scroll the task's panel to its end, since Maestro counts what it clips as visible
-    times: 3
-    commands:
-      - swipe:
-          start: 25%, 55%
-          end: 25%, 20%
+- tapOn: "${output.task}, .*"
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element: Delete task
 - tapOn: Delete task
-- swipe:
-    start: 25%, 55%
-    end: 25%, 20%
-- waitForAnimationToEnd
 - tapOn: Delete
+- assertNotVisible: Close ${output.task}
 - tapOn: Draw with the mouse
 - tapOn: Eraser
 - swipe:

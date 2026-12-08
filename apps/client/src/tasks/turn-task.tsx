@@ -7,7 +7,6 @@ import { EventTimeFields, spacesWithCalendar } from "../calendar/events-panel";
 import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { openNote } from "../notebook/open-note";
 import { localToday } from "../page/calendar-date";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
@@ -20,8 +19,7 @@ import {
   whyNotAnEvent,
 } from "./turning";
 
-/** Ways to turn a task into a note or an event, each saying what will change before it's done. A
- *  task turned into a note opens in the Notebook. */
+/** Ways to turn a task into a note or an event, each saying what will change before it's done. */
 export function TurnTask({
   task,
   state,
@@ -37,10 +35,7 @@ export function TurnTask({
       <TurnIntoNote
         task={task}
         state={state}
-        onTurn={() => {
-          sync.turnIntoNote(task.id);
-          openNote(task, state.spaces);
-        }}
+        onTurn={() => sync.turnIntoNote(task.id)}
         onKeep={() => setTurning(null)}
       />
     );

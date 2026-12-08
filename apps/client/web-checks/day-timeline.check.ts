@@ -17,10 +17,14 @@ import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   bundleBuildTimeout,
+  closeItem,
   createSpaceOfItsOwn,
   drag,
+  itemLayer,
   openApp,
+  openDetails,
   openSpace,
+  openTaskDetails,
   stickerOf,
   taskRow,
 } from "./tasks";
@@ -82,12 +86,13 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await saveScreenshot(other, testInfo, "task-on-timeline");
 
   await timed(page, two).click();
-  await page.getByLabel("Time").fill("4pm");
+  await openDetails(page, title);
+  await page.getByLabel("Time", { exact: true }).fill("4pm");
   await expect(page.getByText("A time is hours and minutes, as in 19:00.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
-  await page.getByLabel("Time").fill("16:00");
+  await page.getByLabel("Time", { exact: true }).fill("16:00");
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
   await expect(timed(page, four)).toBeVisible();
   await expect.poll(async () => toHour(page, day, timed(page, four), 16 * 60)).toBeCloseTo(0, 0);
   await expectOnAnotherDevice(timed(other, four)).toBeVisible();
@@ -99,9 +104,10 @@ test("moves a task along a day page's timeline, changing its time on every devic
   await saveScreenshot(page, testInfo, "task-off-the-day");
 
   await openSpace(page, space);
-  await taskRow(page, title).click();
+  await openTaskDetails(page, title);
   await page.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(itemLayer(page, title)).toBeHidden();
   await expect(taskRow(page, title)).toBeHidden();
 });
 

@@ -7,11 +7,15 @@ import { eventNestingMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
+  askWhereToMove,
   bundleBuildTimeout,
+  closeItem,
   createSpaceOfItsOwn,
+  itemLayer,
+  openDetails,
   openSpace,
+  openTaskDetails,
   taskRow,
-  viewTitle,
 } from "./tasks";
 
 function titleField(page: Page) {
@@ -52,8 +56,10 @@ test(
     await openSpace(page, "Personal");
     const party = await addTask(page, `Party ${stamp}`);
     await taskRow(page, party).click();
-    await expect(page.getByRole("button", { name: "Move to Inbox" })).toBeVisible();
-    await page.getByRole("button", { name: "Close" }).click();
+    let moving = await askWhereToMove(page, party);
+    await expect(moving.getByRole("button", { name: "Move to Inbox" })).toBeVisible();
+    await moving.getByRole("button", { name: "Close", exact: true }).click();
+    await closeItem(page, party);
     const dinner = `Dinner ${Date.now()}`;
     await addEventTomorrow(page, dinner, "Personal");
 
@@ -61,15 +67,19 @@ test(
       .getByRole("list", { name: "Upcoming events" })
       .getByLabel(`Event: ${dinner}`)
       .click();
+    await openDetails(page, dinner);
     await page.getByLabel("Put it under a task").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
 
     await expect(page.getByText(`Under “${party}”`)).toBeVisible();
     await saveScreenshot(page, testInfo, "event-editor-under-task");
     await page.getByRole("button", { name: `Open “${party}”` }).click();
-    await expect(page.getByRole("button", { name: "Delete task" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Move to Inbox" })).toBeHidden();
-    await page.getByRole("button", { name: "Close" }).click();
+    await expect(itemLayer(page, party)).toBeVisible();
+    moving = await askWhereToMove(page, party);
+    await expect(moving.getByRole("button", { name: "Move to Inbox" })).toBeHidden();
+    await moving.getByRole("button", { name: "Close", exact: true }).click();
+    await closeItem(page, party);
+    await closeItem(page, dinner);
 
     const garden = await createSpaceOfItsOwn(page);
     await openSpace(page, garden);
@@ -77,10 +87,8 @@ test(
     await openSpace(page, "Inbox");
     const errand = await addTask(page, `Errand ${stamp}`);
     await openSpace(page, "Personal");
-    await taskRow(page, party).click();
+    await openTaskDetails(page, party);
     await expect(page.getByRole("button", { name: "Delete task" })).toBeVisible();
-    await expect(page.getByRole("button", { name: `Move to ${garden}` })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Move to Inbox" })).toBeHidden();
     await page.getByLabel("Put it under another task").fill(String(stamp));
     await expect(
       page.getByRole("button", { name: `Put under “${weeding}” in ${garden}` }),
@@ -88,17 +96,22 @@ test(
     await expect(
       page.getByRole("button", { name: `Put under “${errand}” in the Inbox` }),
     ).toBeHidden();
-    await page.getByRole("button", { name: `Move to ${garden}` }).scrollIntoViewIfNeeded();
     await saveScreenshot(page, testInfo, "task-holding-event-offers");
     await page.getByLabel("Put it under another task").fill("");
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, party);
+    await taskRow(page, party).click();
+    moving = await askWhereToMove(page, party);
+    await expect(moving.getByRole("button", { name: `Move to ${garden}` })).toBeVisible();
+    await expect(moving.getByRole("button", { name: "Move to Inbox" })).toBeHidden();
+    await moving.getByRole("button", { name: "Close", exact: true }).click();
+    await closeItem(page, party);
 
     await openSpace(page, "Personal");
     await taskRow(page, party).click();
-    await expect(viewTitle(page)).toHaveText(party);
+    await expect(itemLayer(page, party)).toBeVisible();
     await expect(eventSticker(page, dinner)).toBeVisible();
     await saveScreenshot(page, testInfo, "event-on-task-page");
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, party);
 
     const list = page.getByRole("list", { name: "Personal" });
     const names = await list.getByRole("listitem").allTextContents();
@@ -106,19 +119,22 @@ test(
     expect(names[at + 1]?.startsWith(dinner)).toBe(true);
     await saveScreenshot(page, testInfo, "event-under-task-in-list");
     await list.getByRole("button", { name: `Event: ${dinner}` }).click();
+    await openDetails(page, dinner);
     await expect(titleField(page)).toHaveValue(dinner);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, dinner);
 
     await taskRow(page, party).click();
     await eventSticker(page, dinner).click();
+    await openDetails(page, dinner);
     await expect(titleField(page)).toHaveValue(dinner);
     await page.getByRole("button", { name: `Take it out of “${party}”` }).click();
 
     await expect(page.getByText(`Under “${party}”`)).toBeHidden();
-    await expect(viewTitle(page)).toHaveText("Personal");
-    await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
     await saved(page);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, dinner);
+    await expect(eventSticker(page, dinner)).toBeHidden();
+    await closeItem(page, party);
+    await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
     await showUpcomingEvents(page);
     await expect(
       page.getByRole("list", { name: "Upcoming events" }).getByLabel(`Event: ${dinner}`),

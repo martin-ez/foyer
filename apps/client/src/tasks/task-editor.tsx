@@ -1,11 +1,10 @@
 import { isIsoDate, isTimeOfDay, limitItemDescription, limitItemTitle } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Button, RoundButton } from "../design/buttons";
+import { StyleSheet, Text, View } from "react-native";
+import { Button } from "../design/buttons";
 import { Field } from "../design/field";
-import { band, text, textState, useLayout } from "../design/styles";
+import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { Chip } from "../people/chip";
@@ -15,37 +14,35 @@ import { Checkbox } from "./checkbox";
 import { RepeatPicker } from "./repeat-picker";
 import { firstDateOf, type RepeatChoice, repeatProblem } from "./repeats";
 import { changedFields, shownFields, shownRepeat, type TaskEdits } from "./task-edits";
-import { canMoveTo } from "./task-lists";
 import { DeleteTask, TaskNesting } from "./task-nesting";
 import { useTick } from "./ticking";
 import { TurnTask } from "./turn-task";
 
 type TaskFieldsAsText = Pick<TaskEdits, "title" | "description" | "date" | "time">;
 
-/** A task's fields and how it repeats, to edit and save without undoing changes made elsewhere,
- *  with ways to tick it, untick done occurrences, nest, move, turn it into a note or an event, and
- *  delete it after asking. Choosing how it repeats moves its date to the rule's first day. */
+/** A task's fields and how it repeats, on a sheet, to edit and save without undoing changes made
+ *  elsewhere, with ways to tick it, untick done occurrences, nest, turn it into a note or an event,
+ *  and delete it after asking, then `onDeleted`. Choosing how it repeats moves its date to
+ *  the rule's first day. */
 export function TaskEditor({
   task,
   done,
   state,
   sync,
   onOpenTask,
-  onClose,
+  onDeleted,
 }: {
   task: Item;
   done: boolean;
   state: SyncState;
   sync: HouseholdSync;
   onOpenTask: (itemId: string) => void;
-  onClose: () => void;
+  onDeleted: () => void;
 }) {
   const tick = useTick();
-  const { height } = useWindowDimensions();
-  const { wide } = useLayout();
   const [edits, setEdits] = useState<TaskEdits>({});
   const archived = archivedSpaceOf(state, task);
-  if (archived) return <ArchivedItem item={task} space={archived} done={done} onClose={onClose} />;
+  if (archived) return <ArchivedItem item={task} space={archived} done={done} />;
   const { title, description, date, time } = shownFields(task, edits);
   const repeat = shownRepeat(task, edits);
   const changes = changedFields(task, edits);
@@ -83,105 +80,77 @@ export function TaskEditor({
     .slice(0, 5);
   const nameOf = (memberId: string) =>
     state.members.find(({ id }) => id === memberId)?.name ?? "someone";
-  const others = state.spaces.filter(
-    ({ id }) => id !== task.spaceId && canMoveTo(task, id, state.items, state.spaces),
-  );
 
   return (
-    <View
-      style={[styles.panel, { maxHeight: height * (wide ? 0.45 : 0.3) }]}
-      accessibilityLabel={`Task: ${task.title}`}
-    >
-      <ScrollView contentContainerStyle={styles.form}>
-        <Checkbox checked={done} label="Done" onChange={(ticked) => tick(task.id, ticked)}>
-          <Text style={styles.line}>{task.repeat ? `Done for ${task.date}` : "Done"}</Text>
-        </Checkbox>
+    <View style={styles.form} accessibilityLabel={`Task: ${task.title}`}>
+      <Checkbox checked={done} label="Done" onChange={(ticked) => tick(task.id, ticked)}>
+        <Text style={styles.line}>{task.repeat ? `Done for ${task.date}` : "Done"}</Text>
+      </Checkbox>
+      <Field
+        label="Title"
+        value={title}
+        onChangeText={(text) => edit("title", limitItemTitle(text))}
+        problem={problems.title}
+      />
+      <Field
+        label="Description"
+        value={description}
+        onChangeText={(text) => edit("description", limitItemDescription(text))}
+        multiline
+      />
+      <Field
+        label="Date"
+        value={date}
+        onChangeText={(text) => edit("date", text)}
+        placeholder="As in 2026-11-17"
+        problem={problems.date}
+      />
+      {date === "" ? null : (
         <Field
-          label="Title"
-          value={title}
-          onChangeText={(text) => edit("title", limitItemTitle(text))}
-          problem={problems.title}
+          label="Time"
+          value={time}
+          onChangeText={(text) => edit("time", text)}
+          placeholder="As in 19:00, or none"
+          problem={problems.time}
         />
-        <Field
-          label="Description"
-          value={description}
-          onChangeText={(text) => edit("description", limitItemDescription(text))}
-          multiline
+      )}
+      <RepeatPicker choice={repeat} date={datedOrToday} onChange={chooseRepeat} />
+      {problems.repeat ? <Text style={styles.problem}>{problems.repeat}</Text> : null}
+      <View style={styles.row}>
+        <Button
+          title="Save"
+          look="ink"
+          disabled={Object.keys(changes).length === 0 || problem !== null}
+          onPress={save}
         />
-        <Field
-          label="Date"
-          value={date}
-          onChangeText={(text) => edit("date", text)}
-          placeholder="As in 2026-11-17"
-          problem={problems.date}
-        />
-        {date === "" ? null : (
-          <Field
-            label="Time"
-            value={time}
-            onChangeText={(text) => edit("time", text)}
-            placeholder="As in 19:00, or none"
-            problem={problems.time}
-          />
-        )}
-        <RepeatPicker choice={repeat} date={datedOrToday} onChange={chooseRepeat} />
-        {problems.repeat ? <Text style={styles.problem}>{problems.repeat}</Text> : null}
-        <View style={styles.row}>
-          <Button
-            title="Save"
-            look="ink"
-            disabled={Object.keys(changes).length === 0 || problem !== null}
-            onPress={save}
-          />
-          <RoundButton label="Close" picture="close" onPress={onClose} />
-        </View>
-        {doneBefore.length > 0 ? (
-          <View style={styles.history} accessibilityRole="list" accessibilityLabel="Done before">
-            <Text style={styles.line}>Done before</Text>
-            {doneBefore.map(({ id, occurrence, doneBy }) => (
-              <View key={id} style={styles.row}>
-                <Chip memberId={doneBy} members={state.members} />
-                <Text style={styles.line}>
-                  {occurrence}, ticked by {nameOf(doneBy)}
-                </Text>
-                <Button
-                  title="Untick"
-                  accessibilityLabel={`Untick ${occurrence}`}
-                  onPress={() => sync.untickTask(task.id, occurrence)}
-                />
-              </View>
-            ))}
-          </View>
-        ) : null}
-        <TaskNesting task={task} state={state} sync={sync} onOpenTask={onOpenTask} />
-        {others.length > 0 ? (
-          <>
-            <Text style={styles.line}>Move to</Text>
-            <View style={styles.row}>
-              {others.map((space) => {
-                const name = space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
-                return (
-                  <Button
-                    key={space.id}
-                    title={name}
-                    accessibilityLabel={`Move to ${name}`}
-                    onPress={() => sync.moveTask(task.id, space.id)}
-                  />
-                );
-              })}
+      </View>
+      {doneBefore.length > 0 ? (
+        <View style={styles.history} accessibilityRole="list" accessibilityLabel="Done before">
+          <Text style={styles.line}>Done before</Text>
+          {doneBefore.map(({ id, occurrence, doneBy }) => (
+            <View key={id} style={styles.row}>
+              <Chip memberId={doneBy} members={state.members} />
+              <Text style={styles.line}>
+                {occurrence}, ticked by {nameOf(doneBy)}
+              </Text>
+              <Button
+                title="Untick"
+                accessibilityLabel={`Untick ${occurrence}`}
+                onPress={() => sync.untickTask(task.id, occurrence)}
+              />
             </View>
-          </>
-        ) : null}
-        <TurnTask task={task} state={state} sync={sync} />
-        <DeleteTask task={task} state={state} sync={sync} onDeleted={onClose} />
-      </ScrollView>
+          ))}
+        </View>
+      ) : null}
+      <TaskNesting task={task} state={state} sync={sync} onOpenTask={onOpenTask} />
+      <TurnTask task={task} state={state} sync={sync} />
+      <DeleteTask task={task} state={state} sync={sync} onDeleted={onDeleted} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: band,
-  form: { gap: spacing.small, padding: spacing.medium },
+  form: { gap: spacing.small },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
   line: text.detail,
   history: { gap: spacing.extraSmall },

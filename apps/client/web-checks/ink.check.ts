@@ -9,8 +9,10 @@ import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
+  addUnderOpenTask,
   boxOf,
   bundleBuildTimeout,
+  itemPage,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
@@ -29,8 +31,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   const party = await addTask(page, `Party ${Date.now()}`);
   await taskRow(page, party).click();
   const cake = `Cake ${Date.now()}`;
-  await page.getByLabel("New task under it").fill(cake);
-  await page.getByRole("button", { name: "Add under it" }).click();
+  await addUnderOpenTask(page, party, cake);
   const sticker = stickerOf(page, cake);
   await expect(sticker).toBeVisible();
   const sheet = sheetOf(page, party);
@@ -72,9 +73,7 @@ test(
     const title = await addTask(page);
     await taskRow(page, title).click();
     const under = `Write it up ${Date.now()}`;
-    await page.getByLabel("New task under it").fill(under);
-    await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, under)).toBeVisible();
+    await addUnderOpenTask(page, title, under);
     await saved(page);
     const sheet = sheetOf(page, title);
     const pageId = await inkFollowed(sent);
@@ -95,7 +94,7 @@ test(
 );
 
 function sheetOf(page: Page, title: string): Locator {
-  return page.getByLabel(title, { exact: true });
+  return itemPage(page, title);
 }
 
 async function middleOnPage(sheet: Locator, of: Locator): Promise<Point> {

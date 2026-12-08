@@ -7,7 +7,7 @@ import {
   typeOn,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { addTask, bundleBuildTimeout, taskRow, viewTitle } from "./tasks";
+import { addTask, bundleBuildTimeout, itemPage, taskRow, viewTitle } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -83,8 +83,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
 
   await putNotebookBack(page);
   await taskRow(page, task).click();
-  await expect(viewTitle(page)).toHaveText(task);
-  await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(task);
+  await expect(itemPage(page, task)).toBeVisible();
   await expect(page.getByRole("button", { name: "Tulips by the gate", exact: true })).toBeHidden();
   await saveScreenshot(page, testInfo, "space-task-open");
 });

@@ -1,0 +1,167 @@
+import { expect, type Page, test } from "@playwright/test";
+import { notePage } from "./notes";
+import { saveScreenshot } from "./screenshot";
+import { saved } from "./sync-status";
+import {
+  addTask,
+  boxOf,
+  bundleBuildTimeout,
+  closeItem,
+  createSpaceOfItsOwn,
+  detailsOf,
+  itemLayer,
+  openDetails,
+  openSpaceOfItsOwn,
+  stickerOf,
+  taskRow,
+  viewTitle,
+} from "./tasks";
+
+let space = "";
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  space = await openSpaceOfItsOwn(page);
+});
+
+/** Adds a task with another under it, which has a sticker on its page, and leaves the view in
+ *  front. */
+async function taskWithOneUnder(page: Page): Promise<{ parent: string; title: string }> {
+  const parent = await addTask(page, `Party ${Date.now()}`);
+  await taskRow(page, parent).click();
+  await openDetails(page, parent);
+  const title = `Cake ${Date.now()}`;
+  await page.getByLabel("New task under it").fill(title);
+  await page.getByRole("button", { name: "Add under it" }).click();
+  await saved(page);
+  await closeItem(page, parent);
+  return { parent, title };
+}
+
+/** Taps beside the layers, on the view dimmed behind them. */
+async function tapAround(page: Page) {
+  await page.mouse.click(4, 4);
+}
+
+test("opens a task from its row as its page in front of the view, and closes back to the view", async ({
+  page,
+}, testInfo) => {
+  const { parent, title } = await taskWithOneUnder(page);
+
+  await taskRow(page, parent).click();
+
+  const layer = itemLayer(page, parent);
+  await expect(layer).toBeVisible();
+  await expect(layer.getByRole("checkbox", { name: `Done: ${parent}` })).toBeVisible();
+  await expect(layer.getByRole("button", { name: `${parent}, No date` })).toBeVisible();
+  await expect(layer.getByRole("button", { name: `In ${space}` })).toBeVisible();
+  await expect(stickerOf(page, title)).toBeVisible();
+  await saveScreenshot(page, testInfo, "item-layer");
+
+  await tapAround(page);
+
+  await expect(layer).toBeHidden();
+  await expect(viewTitle(page)).toHaveText(space);
+  await expect(taskRow(page, parent)).toBeVisible();
+});
+
+test("opens a sticker's task on top of the layer it's on, and closes back to that layer", async ({
+  page,
+}, testInfo) => {
+  const { parent, title } = await taskWithOneUnder(page);
+  await taskRow(page, parent).click();
+
+  await stickerOf(page, title).click();
+
+  await expect(itemLayer(page, title)).toBeVisible();
+  await saveScreenshot(page, testInfo, "item-layers-stacked");
+
+  await page.getByRole("button", { name: `Close ${title}`, exact: true }).click();
+
+  await expect(itemLayer(page, title)).toBeHidden();
+  await expect(itemLayer(page, parent)).toBeVisible();
+  await tapAround(page);
+  await expect(itemLayer(page, parent)).toBeHidden();
+  await expect(taskRow(page, title)).toBeVisible();
+});
+
+test("changes a task's details from its head", async ({ page }, testInfo) => {
+  const title = await addTask(page);
+  await taskRow(page, title).click();
+  await openDetails(page, title);
+  await saveScreenshot(page, testInfo, "item-details");
+
+  await detailsOf(page, title).getByLabel("Date", { exact: true }).fill("2031-03-14");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(
+    itemLayer(page, title).getByRole("button", { name: new RegExp(`^${title}, .+ · any time$`) }),
+  ).toBeAttached();
+  await closeItem(page, title);
+  await saved(page);
+});
+
+test("moves a task to another space from its head", async ({ page }) => {
+  const title = await addTask(page);
+  const other = await createSpaceOfItsOwn(page);
+  await taskRow(page, title).click();
+
+  await itemLayer(page, title)
+    .getByRole("button", { name: `In ${space}` })
+    .click();
+  await page.getByRole("button", { name: `Move to ${other}` }).click();
+
+  await expect(itemLayer(page, title).getByRole("button", { name: `In ${other}` })).toBeVisible();
+  await closeItem(page, title);
+  await expect(taskRow(page, title)).toBeHidden();
+  await saved(page);
+});
+
+test("opens a note's sticker as its space's notebook, at the note's first page", async ({
+  page,
+}, testInfo) => {
+  const { parent, title } = await taskWithOneUnder(page);
+  await taskRow(page, parent).click();
+  await stickerOf(page, title).click();
+  await openDetails(page, title);
+  await page.getByRole("button", { name: "Turn into a note" }).click();
+  await page.getByRole("button", { name: "Turn it into a note" }).click();
+  const notebook = page.getByRole("dialog", { name: `${space} notebook`, exact: true });
+  await expect(notebook).toBeVisible();
+  await saved(page);
+  await page.getByRole("button", { name: `Close ${space} notebook`, exact: true }).click();
+  await expect(notebook).toBeHidden();
+
+  await page.getByRole("button", { name: `Note: ${title}` }).click();
+
+  await expect(notebook).toBeVisible();
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await saveScreenshot(page, testInfo, "notebook-layer");
+});
+
+test("closes a task's page pulled down far enough on a phone, and springs back when let go early", async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== "phone", "Only a phone's layer is pulled down");
+  const title = await addTask(page);
+  await taskRow(page, title).click();
+  const layer = itemLayer(page, title);
+  await expect(layer).toBeVisible();
+  const head = layer.getByRole("button", { name: `${title}, No date` });
+  const resting = await boxOf(layer);
+
+  await pull(page, await boxOf(head), 40);
+  await expect.poll(async () => (await boxOf(layer)).y).toBeCloseTo(resting.y, 0);
+  await pull(page, await boxOf(head), resting.height * 0.6);
+
+  await expect(layer).toBeHidden();
+  await expect(viewTitle(page)).toHaveText(space);
+});
+
+async function pull(page: Page, from: { x: number; y: number; width: number }, by: number) {
+  const x = from.x + from.width - 4;
+  await page.mouse.move(x, from.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(x, from.y + 4 + by, { steps: 12 });
+  await page.mouse.up();
+}

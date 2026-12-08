@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openToday } from "./calendar-pages";
-import { chooseFromNoteMenu, newNote, notePage, openNotebookOf } from "./notes";
+import { chooseFromNoteMenu, newNote, notebookLayer, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -74,5 +74,6 @@ test("lists a note under its task, and opens it", async ({ page }, testInfo) => 
     .getByRole("button", { name: `Note: ${ideas}` })
     .click();
 
+  await expect(notebookLayer(page, space)).toBeVisible();
   await expect(notePage(page, ideas, 1)).toBeVisible();
 });

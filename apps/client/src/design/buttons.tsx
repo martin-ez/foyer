@@ -6,7 +6,7 @@ import { boxShadow, colours, depth, lines, pressedSink, radii, sizes, spacing } 
 /** How a button looks: ink, filled dark, for the one thing to do where people look; pencil,
  *  outlined, for every other choice; and reversed, words in paper with no outline, on something
  *  filled dark, such as Undo on the message that offers it. */
-export type ButtonLook = "ink" | "pencil" | "reversed";
+export type ButtonLook = "ink" | "pencil" | "reversed" | "paper";
 
 /** What a round button shows in place of words. */
 export type ButtonPicture = "add" | "close";
@@ -37,7 +37,11 @@ export function Button({
   /** Hears whether a pointer is over the button or it has the focus. */
   onHeld?: (held: boolean) => void;
 }) {
-  const ink = disabled ? colours.faint : look === "pencil" ? colours.strong : colours.sticker;
+  const ink = disabled
+    ? colours.faint
+    : look === "ink" || look === "reversed"
+      ? colours.sticker
+      : colours.strong;
   const pictureSize =
     picture === "add" || picture === "close" ? sizes.icon.round : sizes.icon.button;
   return (
@@ -76,7 +80,8 @@ export function Button({
 }
 
 /** A round button that shows a picture in place of words, named by `label` for screen readers,
- *  such as Add a page or Close. */
+ *  such as Add a page or Close: `paper` lies over what's behind it, such as Close beside an item's
+ *  page. */
 export function RoundButton({
   label,
   picture,
@@ -207,6 +212,15 @@ const looks = {
     rest: { borderColor: "transparent" },
     pressed: { ...pressedIn, boxShadow: boxShadow(depth.pressed) },
     off: {},
+  }),
+  paper: StyleSheet.create({
+    rest: {
+      backgroundColor: colours.page,
+      borderColor: colours.page,
+      boxShadow: boxShadow(depth.overPage),
+    },
+    pressed: { ...pressedIn, backgroundColor: colours.shade, borderColor: colours.shade },
+    off: { borderColor: colours.rule },
   }),
 };
 

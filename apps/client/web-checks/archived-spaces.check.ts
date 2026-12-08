@@ -19,13 +19,16 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  closeItem,
   createSpace,
   createSpaceOfItsOwn,
   drag,
+  itemLayer,
   openApp,
+  openDetails,
   openSpace,
+  openTaskDetails,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -98,10 +101,10 @@ test(
     await expect(page.getByRole("list", { name: space })).toHaveCount(0);
     await page.getByRole("button", { name: "Hide all lists" }).click();
     await openSpace(page, own);
-    await taskRow(page, ownTask).click();
+    await openTaskDetails(page, ownTask);
     await page.getByLabel("Put it under another task").fill(title);
     await expect(page.getByRole("button", { name: /^Put under/ })).toHaveCount(0);
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, ownTask);
 
     await openCard(page, "Calendar");
     await tapInDay(page, friday, 6);
@@ -115,11 +118,12 @@ test(
     expect(await boxOf(sticker)).toEqual(before);
     await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toBeDisabled();
     await sticker.click();
+    await openDetails(page, title);
     await expect(page.getByText(`In ${space}, which is archived.`, { exact: false })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Delete task" })).toHaveCount(0);
     await saveScreenshot(page, testInfo, "archived-task-on-calendar");
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, title);
 
     await theirs.getByRole("button", { name: `Restore ${space}` }).click();
 
@@ -130,8 +134,10 @@ test(
     await hideSpaces(page);
     await openCard(page, "Calendar");
     await stickerOf(page, title).click();
+    await openDetails(page, title);
     await page.getByRole("button", { name: "Delete task" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(itemLayer(page, title)).toBeHidden();
     await expect(stickerOf(page, title)).toBeHidden();
   },
 );
@@ -170,10 +176,11 @@ test(
     await show(page, "Day");
     await page.getByRole("button", { name: "Next day" }).click();
     await page.getByRole("button", { name: `Event: ${dinner}, archived` }).click();
+    await openDetails(page, dinner);
     await expect(page.getByText("In Personal, which is archived.", { exact: false })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete event" })).toHaveCount(0);
     await saveScreenshot(page, testInfo, "archived-event-on-calendar");
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, dinner);
 
     const archived = await showArchivedSpaces(page);
     await archived.getByRole("button", { name: "Restore Personal" }).click();

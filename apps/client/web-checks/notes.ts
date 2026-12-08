@@ -49,14 +49,10 @@ export async function putNotebookBack(page: Page) {
   else await page.getByRole("button", { name: /^Back to / }).click();
 }
 
-/** Expects the notebook of the space `space` to be open on a note opened from elsewhere: on its
- *  own over the space on a phone, and on a wide screen beside its list, unless it was left with
- *  the whole width. */
-export async function expectNotebookOpened(page: Page, testInfo: TestInfo, space: string) {
-  await expect(viewTitle(page)).toHaveText(space);
-  if (testInfo.project.name === "phone") {
-    await expect(page.getByRole("button", { name: `Back to ${space}`, exact: true })).toBeVisible();
-  }
+/** The notebook of the space `space` opened in front of the view, at a note opened from a
+ *  sticker or a row. */
+export function notebookLayer(page: Page, space: string): Locator {
+  return page.getByRole("dialog", { name: `${space} notebook`, exact: true });
 }
 
 /** The menu of the note the open notebook shows, which is off on a fresh page. */

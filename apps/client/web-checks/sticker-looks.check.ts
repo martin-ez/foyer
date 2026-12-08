@@ -5,8 +5,11 @@ import { signIn, stickerMembers } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
+  addUnderOpenTask,
   boxOf,
   bundleBuildTimeout,
+  closeItem,
+  openDetails,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
@@ -63,16 +66,12 @@ test("draws a task's sticker with its tick, its title and its date under it, tic
   const bins = `Bins out ${Date.now()}`;
   const boiler = `Book the boiler service before the cold weather comes ${Date.now()}`;
   await taskRow(page, house).click();
-  for (const title of [plumber, bins, boiler]) {
-    await page.getByLabel("New task under it").fill(title);
-    await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, title)).toBeVisible();
-  }
+  for (const title of [plumber, bins, boiler]) await addUnderOpenTask(page, house, title);
   await stickerOf(page, plumber).click();
-  await page.getByLabel("Date").fill(later.date);
+  await openDetails(page, plumber);
+  await page.getByLabel("Date", { exact: true }).fill(later.date);
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
-  await taskRow(page, house).click();
+  await closeItem(page, plumber);
 
   await page.getByRole("checkbox", { name: `Done: ${bins}` }).click();
 

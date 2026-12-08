@@ -1,10 +1,8 @@
 import { calendarLayout, tapOnCalendar } from "@foyer/shared";
-import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useLayout } from "../design/styles";
-import { openNote } from "../notebook/open-note";
 import { localToday } from "../page/calendar-date";
 import { pageIdOf, sizeOf } from "../page/open-page";
 import { BringListBack } from "../page/page-bar";
@@ -14,8 +12,7 @@ import type { Point } from "../page/sheet-camera";
 import { CaptureAtFoot } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
-import { TaskEditor } from "../tasks/task-editor";
-import { doneTasks } from "../tasks/task-lists";
+import { useOpenItem } from "../shell/layers";
 import { DayTasks, listedItems } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
 import { TodayEventTicket } from "../today/today-event-ticket";
@@ -160,23 +157,21 @@ function CalendarWeek({
   onView: (view: CalendarView) => void;
 }) {
   const { state, sync } = useHousehold();
-  const [opened, setOpened] = useState<string | "new" | null>(null);
+  const openItem = useOpenItem();
+  const [addingEvent, setAddingEvent] = useState(false);
   const [adding, setAdding] = useState<{ date: string; time: number | null } | null>(null);
   const page = calendarPage(view);
   const pageId = pageIdOf(page);
   const size = sizeOf(page, state.pages);
   const layout = calendarLayout(pageId, size);
-  const openedItem = opened === null || opened === "new" ? undefined : state.items.get(opened);
-  const open = (itemId: string | "new" | null) => {
+  const open = (itemId: string) => {
     setAdding(null);
-    const item = itemId === null ? undefined : state.items.get(itemId);
-    if (item?.kind === ItemKind.NOTE) openNote(item, state.spaces);
-    else setOpened(itemId);
+    openItem(itemId);
   };
   const tapDay = (at: Point) => {
     const tapped = tapOnCalendar(pageId, size, at);
     if (tapped === null) return;
-    setOpened(null);
+    setAddingEvent(false);
     setAdding(tapped);
   };
   const borrowed =
@@ -190,17 +185,7 @@ function CalendarWeek({
       list={
         <>
           <ConnectGooglePrompt />
-          {openedItem?.kind === ItemKind.TASK ? (
-            <TaskEditor
-              key={openedItem.id}
-              task={openedItem}
-              done={doneTasks(state.items, state.completions.values()).has(openedItem.id)}
-              state={state}
-              sync={sync}
-              onOpenTask={open}
-              onClose={() => open(null)}
-            />
-          ) : adding ? (
+          {adding ? (
             <AddToDay
               key={`${adding.date} ${adding.time}`}
               date={adding.date}
@@ -210,7 +195,14 @@ function CalendarWeek({
               onClose={() => setAdding(null)}
             />
           ) : (
-            <EventsPanel open={openedItem || opened === "new" ? opened : null} onOpen={open} />
+            <EventsPanel
+              adding={addingEvent}
+              onAdding={(on) => {
+                setAdding(null);
+                setAddingEvent(on);
+              }}
+              onOpen={open}
+            />
           )}
         </>
       }

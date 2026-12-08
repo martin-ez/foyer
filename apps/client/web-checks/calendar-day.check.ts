@@ -7,8 +7,10 @@ import { saved } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeItem,
+  itemLayer,
   openSpaceOfItsOwn,
-  taskRow,
+  openTaskDetails,
   todayInBrowser,
   viewTitle,
 } from "./tasks";
@@ -19,13 +21,13 @@ test.beforeEach(() => {
 
 async function addTaskOnDay(page: Page, days: number, time = ""): Promise<string> {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openTaskDetails(page, title);
   const [year = 0, month = 1, day = 1] = (await todayInBrowser(page)).split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-  await page.getByLabel("Date").fill(date);
+  await page.getByLabel("Date", { exact: true }).fill(date);
   if (time) await page.getByLabel("Time", { exact: true }).fill(time);
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Close" }).click();
+  await closeItem(page, title);
   await saved(page);
   return title;
 }
@@ -64,8 +66,8 @@ test("lists the day's tasks beside its page on a wide screen, a day at a time, a
   await saved(page);
 
   await tasks.getByRole("button", { name: tomorrow }).click();
-  await expect(page.getByLabel("Title")).toHaveValue(tomorrow);
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(itemLayer(page, tomorrow)).toBeVisible();
+  await closeItem(page, tomorrow);
 
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
@@ -98,8 +100,8 @@ test("shows today's list on a phone, and another day's page alone, as tall as th
   await saveScreenshot(page, testInfo, "calendar-day");
 
   await sticker.click();
-  await expect(page.getByLabel("Title")).toHaveValue(title);
-  await page.getByRole("button", { name: "Close" }).click();
+  await expect(itemLayer(page, title)).toBeVisible();
+  await closeItem(page, title);
 
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(dayPage(page, await describeDayInBrowser(page, 2))).toBeVisible();

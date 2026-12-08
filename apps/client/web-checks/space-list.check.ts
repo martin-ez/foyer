@@ -8,8 +8,11 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  closeItem,
+  itemLayer,
   openSpace,
   openSpaceOfItsOwn,
+  openTaskDetails,
   sameMemberOnAnotherDevice,
   taskRow,
   todayInBrowser,
@@ -62,7 +65,7 @@ test("moves a task in its list by dragging it, where it stays after a reload and
   await dragRowOnto(page, third, first, "moving-in-list");
 
   await expect.poll(() => namesIn(page, space)).toEqual([third, first, second]);
-  await expect(page.getByLabel("Title")).toBeHidden();
+  await expect(itemLayer(page, third)).toBeHidden();
   await saved(page);
   await expectOnAnotherDevice.poll(() => namesIn(other, space)).toEqual([third, first, second]);
   await page.reload();
@@ -102,13 +105,13 @@ test("moves a task in its list when a finger holds it still, then drags it, but 
 
   await touchAndDragRowOnto(page, second, first, 0);
 
-  await expect(page.getByLabel("Title")).toBeHidden();
+  await expect(itemLayer(page, second)).toBeHidden();
   expect(await namesIn(page, space)).toEqual([first, second]);
 
   await touchAndDragRowOnto(page, second, first, 800);
 
   await expect.poll(() => namesIn(page, space)).toEqual([second, first]);
-  await expect(page.getByLabel("Title")).toBeHidden();
+  await expect(itemLayer(page, second)).toBeHidden();
   await saved(page);
 });
 
@@ -119,10 +122,10 @@ test("lists a space's tasks for today in Today in the order of its list", {
   const first = await addTask(page, `Water the plants ${Date.now()}`);
   const second = await addTask(page, `Feed the cat ${Date.now()}`);
   for (const title of [first, second]) {
-    await taskRow(page, title).click();
-    await page.getByLabel("Date").fill(today);
+    await openTaskDetails(page, title);
+    await page.getByLabel("Date", { exact: true }).fill(today);
     await page.getByRole("button", { name: "Save" }).click();
-    await page.getByRole("button", { name: "Close" }).click();
+    await closeItem(page, title);
   }
   await dragRowOnto(page, second, first);
   await expect
