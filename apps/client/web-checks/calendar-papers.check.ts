@@ -9,6 +9,7 @@ import {
   addDatedTask,
   boxOf,
   bundleBuildTimeout,
+  itemLayer,
   openSpaceOfItsOwn,
   taskRow,
   todayInBrowser,
@@ -141,7 +142,7 @@ test("moves the list a day when it's swiped sideways", async ({ page }) => {
   await expect(viewTitle(page)).toHaveText("Today");
 });
 
-test("moves the list a day when it's swiped sideways from a task, without lifting the task", async ({
+test("moves the list a day when it's swiped sideways from a task, without lifting or opening the task", async ({
   page,
 }) => {
   await openSpaceOfItsOwn(page);
@@ -156,4 +157,5 @@ test("moves the list a day when it's swiped sideways from a task, without liftin
 
   await expect(viewTitle(page)).toHaveText("Tomorrow");
   await expect(page.getByRole("list", { name: "Tasks for tomorrow" })).toBeVisible();
+  await expect(itemLayer(page, title)).toHaveCount(0);
 });
