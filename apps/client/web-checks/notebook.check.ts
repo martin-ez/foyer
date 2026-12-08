@@ -6,6 +6,7 @@ import { framesSentBy, inkDevice, inkFollowed, inkPixels, line } from "./ink";
 import {
   addNotePage,
   chooseFromNoteMenu,
+  chooseGuides,
   expectOnFreshPage,
   freshPage,
   newNote,
@@ -337,10 +338,7 @@ test("prints a note's head on its first page and a fresh page's, and beside the 
   await newNote(page, first, "East bed");
   await expect(page.getByText(first, { exact: true })).toBeVisible();
   await expect(headOn(notePage(page, first, 1))).toBeVisible();
-  await page
-    .getByRole("radiogroup", { name: "Guides" })
-    .getByRole("radio", { name: "Dotted", exact: true })
-    .click();
+  await chooseGuides(page, "Dotted");
   await addNotePage(page);
   await expect(notePage(page, first, 2)).toBeVisible();
   await expect(headOn(notePage(page, first, 2))).toBeHidden();

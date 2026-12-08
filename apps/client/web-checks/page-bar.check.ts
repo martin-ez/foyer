@@ -3,6 +3,7 @@ import { layPaper } from "./calendar-pages";
 import { openCard } from "./moving";
 import {
   addNotePage,
+  chooseGuides,
   expectOnFreshPage,
   freshPage,
   newNote,
@@ -23,7 +24,7 @@ function bar(page: Page, name: "The day's page" | "The notebook") {
   return page.getByRole("toolbar", { name, exact: true });
 }
 
-test("lays a day's page beside the Calendar's list under its bar, but not a week's, gives it the whole width, turns to the next day and brings the list back", async ({
+test("lays a day's page beside the Calendar's list under its bar, which holds its tools, but not a week's, gives it the whole width, turns to the next day and brings the list back", async ({
   page,
 }, testInfo) => {
   await openApp(page);
@@ -47,7 +48,8 @@ test("lays a day's page beside the Calendar's list under its bar, but not a week
   const dayBar = bar(page, "The day's page");
   await expect(dayBar).toBeVisible();
   await expect(dayBar.getByText("Page", { exact: true })).toBeVisible();
-  await expect(dayBar.getByRole("button")).toHaveCount(1);
+  await expect(dayBar.getByRole("button", { name: "Add text" })).toBeVisible();
+  await expect(dayBar.getByRole("button")).toHaveCount(2);
   await expect(list).toBeVisible();
   await saveScreenshot(page, testInfo, "page-bar-day");
 
@@ -139,6 +141,61 @@ test("lays a notebook's page beside its space's list under a bar that says where
   await notebookBar.getByRole("button", { name: "Next page" }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await expect(notebookBar.getByText("Page 2 of 3", { exact: true })).toBeVisible();
+});
+
+test("holds a note page's tools in its bar beside the list, on an iPad held upright too, where its text's tools take the whole bar while text is placed, and in the title row once it has the whole width", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "Phones lay the notebook over the list.");
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  await openNotebookOf(page, space);
+  await expectOnFreshPage(page);
+  const title = `Tools ${Date.now()}`;
+  await newNote(page, title);
+  const bringBack = page.getByRole("button", { name: "Bring the list back beside the notebook" });
+  await bringBack.click();
+
+  const notebookBar = bar(page, "The notebook");
+  const tools = ["Add text", "Stick something here", "Guides: Blank", "Next page"];
+  for (const name of tools) {
+    await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  const held = page.viewportSize();
+  await page.setViewportSize({ width: 834, height: 1194 });
+  for (const name of tools) {
+    await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await saveScreenshot(page, testInfo, "page-bar-notebook-upright");
+  if (held) await page.setViewportSize(held);
+
+  const guides = page.getByRole("radiogroup", { name: "Guides" });
+  const guidesMenu = notebookBar.getByRole("button", { name: "Guides: Blank", exact: true });
+  await guidesMenu.click();
+  await expect(guides).toBeVisible();
+  await guidesMenu.click();
+  await expect(guides).toBeHidden();
+  await chooseGuides(page, "Lined");
+  await expect(guides).toBeHidden();
+  await expect(
+    notebookBar.getByRole("button", { name: "Guides: Lined", exact: true }),
+  ).toBeVisible();
+  await notebookBar.getByRole("button", { name: "Add text" }).click();
+  await expect(notebookBar.getByText("Tap the page where the text goes.")).toBeVisible();
+  await expect(notebookBar.getByRole("button", { name: "Next page" })).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "page-bar-notebook-placing-text");
+  await notebookBar.getByRole("button", { name: "Cancel" }).click();
+  await expect(notebookBar.getByRole("button", { name: "Next page" })).toBeVisible();
+
+  await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
+  await expect(notebookBar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guides: Lined", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add text" }).click();
+  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add page", exact: true })).toBeHidden();
+  await saveScreenshot(page, testInfo, "page-bar-notebook-whole-width-placing-text");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Add page", exact: true })).toBeVisible();
 });
 
 test("spreads a day's page out of its column with two fingers, leaves it as wide as they do, and pinches it back beside the list", async ({

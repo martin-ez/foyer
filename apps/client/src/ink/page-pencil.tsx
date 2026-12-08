@@ -8,6 +8,8 @@ import {
   type PencilViewHandle,
   type StrokeDrawn,
 } from "../../modules/foyer-ink";
+import { MenuPanel, PictureMenu } from "../design/menu";
+import type { PictureName } from "../design/pictures";
 import { choice, chosen, text } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
@@ -106,15 +108,44 @@ export function PagePencil({
   );
 }
 
-/** The Pencil's tools: a pen, a line of even width or the eraser, and the ink's colour. In the
- *  simulator, also a switch to draw with the mouse instead of the Pencil. */
-export function InkBar() {
+type ToolChoice = { tool: PencilChoice["tool"]; label: string; picture: PictureName };
+
+const pen: ToolChoice = { tool: "pen", label: "Pen", picture: "pen" };
+
+const tools: ToolChoice[] = [
+  pen,
+  { tool: "monoline", label: "Even line", picture: "evenLine" },
+  { tool: "eraser", label: "Eraser", picture: "eraser" },
+];
+
+/** The Pencil's tools, as a picture among a page's tools in its bar: the tool chosen, drawn in
+ *  its ink, which opens `InkBar` under it while `open`, and closes once a tool or an ink is
+ *  chosen. */
+export function PencilMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const [choice] = usePencilChoice();
+  const chosenTool = tools.find(({ tool }) => tool === choice.tool) ?? pen;
+  const ink = inkColours.find(({ colour }) => colour === choice.colour) ?? inkColours[0];
+  const erasing = choice.tool === "eraser";
+  return (
+    <PictureMenu
+      label={`The Pencil: ${chosenTool.label}${erasing ? "" : `, ${ink.name} ink`}`}
+      picture={chosenTool.picture}
+      colour={erasing ? colours.strong : hexOf(ink.colour)}
+      open={open}
+      onToggle={onToggle}
+    >
+      <MenuPanel heading="The Pencil">
+        <InkBar onChosen={onToggle} />
+      </MenuPanel>
+    </PictureMenu>
+  );
+}
+
+/** The Pencil's tools: a pen, a line of even width or the eraser, and the ink's colour, each
+ *  telling `onChosen` once it's chosen. In the simulator, also a switch to draw with the mouse
+ *  instead of the Pencil. */
+export function InkBar({ onChosen }: { onChosen?: () => void }) {
   const [choice, choose] = usePencilChoice();
-  const tools: { tool: PencilChoice["tool"]; label: string }[] = [
-    { tool: "pen", label: "Pen" },
-    { tool: "monoline", label: "Even line" },
-    { tool: "eraser", label: "Eraser" },
-  ];
   return (
     <View style={styles.bar}>
       {tools.map(({ tool, label }) => (
@@ -122,7 +153,10 @@ export function InkBar() {
           key={tool}
           accessibilityRole="button"
           accessibilityState={{ selected: choice.tool === tool }}
-          onPress={() => choose({ tool })}
+          onPress={() => {
+            choose({ tool });
+            onChosen?.();
+          }}
           style={[styles.tool, choice.tool === tool && styles.chosen]}
         >
           <Text style={styles.label}>{label}</Text>
@@ -135,10 +169,13 @@ export function InkBar() {
           accessibilityLabel={`${name} ink`}
           hitSlop={(sizes.touchTarget - sizes.mark.medium) / 2}
           accessibilityState={{ selected: choice.colour === colour && choice.tool !== "eraser" }}
-          onPress={() => choose({ colour, tool: choice.tool === "eraser" ? "pen" : choice.tool })}
+          onPress={() => {
+            choose({ colour, tool: choice.tool === "eraser" ? "pen" : choice.tool });
+            onChosen?.();
+          }}
           style={[
             styles.swatch,
-            { backgroundColor: `#${colour.toString(16).padStart(6, "0")}` },
+            { backgroundColor: hexOf(colour) },
             choice.colour === colour && styles.chosenSwatch,
           ]}
         />
@@ -161,6 +198,10 @@ export function InkBar() {
       ) : null}
     </View>
   );
+}
+
+function hexOf(colour: number): string {
+  return `#${colour.toString(16).padStart(6, "0")}`;
 }
 
 const styles = StyleSheet.create({

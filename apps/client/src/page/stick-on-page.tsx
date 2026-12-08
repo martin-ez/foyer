@@ -15,88 +15,85 @@ import { rowDetails } from "../tasks/row-details";
 import { localToday } from "./calendar-date";
 import { referencesOn, stickable } from "./references";
 
-/** A button above a free page, `children`, that opens a sheet to find a task, event or note the
- *  member sees and stick it there as a reference, and to take off the references on the page,
- *  which never changes their items. `beside` are other controls for the page, in the same row. */
+/** The button above a free page that opens `StickOnPage`, with `beside` it other controls for
+ *  the page, in the same bar. */
+export function StickBar({ beside, onStick }: { beside?: ReactNode; onStick: () => void }) {
+  return (
+    <Bar oneLine>
+      <Button title="Stick something here" onPress={onStick} />
+      {beside}
+    </Bar>
+  );
+}
+
+/** A sheet to find a task, event or note the member sees and stick it on a free page as a
+ *  reference, and to take off the references on the page, which never changes their items. */
 export function StickOnPage({
   pageId,
   itemId,
-  beside,
-  children,
+  onClose,
 }: {
   pageId: string;
   itemId: string;
-  beside?: ReactNode;
-  children: ReactNode;
+  onClose: () => void;
 }) {
   const { state, sync } = useHousehold();
-  const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const spaceId = state.items.get(itemId)?.spaceId ?? sync.freshNoteOf(itemId)?.spaceId;
   const matches = stickable(search, { pageId, itemId }, state);
   const references = referencesOn(pageId, state.stickers.values(), state.items);
   const today = localToday();
   const elsewhere = (item: Item) => (item.spaceId === spaceId ? undefined : spaceOf(state, item));
-  const close = () => setOpen(false);
 
   return (
-    <>
-      <Bar oneLine>
-        <Button title="Stick something here" onPress={() => setOpen(true)} />
-        {beside}
-      </Bar>
-      <View style={styles.fill}>{children}</View>
-      {open ? (
-        <Sheet label="Stick on this page" onClose={close}>
-          <SheetHeading title="Stick on this page" label onClose={close} />
-          <SheetBody>
-            <Field
-              label="Find something to stick here"
-              labelHidden
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Find a task, event or note"
-            />
-            {matches.length > 0 ? (
-              <View>
-                {matches.map((item) => {
-                  const space = elsewhere(item);
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Stick ${kindName(item)} “${item.title}”${space ? ` in ${spaceName(space)}` : ""}`}
-                      onPress={() => sync.stickOnPage(pageId, item.id)}
-                      style={styles.item}
-                    >
-                      <ItemLines item={item} space={space} today={today} />
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : search.trim() !== "" ? (
-              <Text style={text.detail}>Nothing else to stick matches “{search.trim()}”.</Text>
-            ) : null}
-            <Text style={text.label}>
-              {references.length === 0 ? "Nothing is stuck on this page." : "Stuck on this page"}
-            </Text>
-            <View accessibilityRole="list" accessibilityLabel="Stuck on this page">
-              {references.map(({ sticker, item }) => (
-                <View key={sticker.id} role="listitem" style={styles.item}>
-                  <ItemLines item={item} space={elsewhere(item)} today={today} />
-                  <Button
-                    title="Take off"
-                    accessibilityLabel={`Take off “${item.title}”`}
-                    disabled={archivedSpaceOf(state, item) !== undefined}
-                    onPress={() => sync.takeOffPage(sticker.id)}
-                  />
-                </View>
-              ))}
+    <Sheet label="Stick on this page" onClose={onClose}>
+      <SheetHeading title="Stick on this page" label onClose={onClose} />
+      <SheetBody>
+        <Field
+          label="Find something to stick here"
+          labelHidden
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Find a task, event or note"
+        />
+        {matches.length > 0 ? (
+          <View>
+            {matches.map((item) => {
+              const space = elsewhere(item);
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Stick ${kindName(item)} “${item.title}”${space ? ` in ${spaceName(space)}` : ""}`}
+                  onPress={() => sync.stickOnPage(pageId, item.id)}
+                  style={styles.item}
+                >
+                  <ItemLines item={item} space={space} today={today} />
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : search.trim() !== "" ? (
+          <Text style={text.detail}>Nothing else to stick matches “{search.trim()}”.</Text>
+        ) : null}
+        <Text style={text.label}>
+          {references.length === 0 ? "Nothing is stuck on this page." : "Stuck on this page"}
+        </Text>
+        <View accessibilityRole="list" accessibilityLabel="Stuck on this page">
+          {references.map(({ sticker, item }) => (
+            <View key={sticker.id} role="listitem" style={styles.item}>
+              <ItemLines item={item} space={elsewhere(item)} today={today} />
+              <Button
+                title="Take off"
+                accessibilityLabel={`Take off “${item.title}”`}
+                disabled={archivedSpaceOf(state, item) !== undefined}
+                onPress={() => sync.takeOffPage(sticker.id)}
+              />
             </View>
-          </SheetBody>
-        </Sheet>
-      ) : null}
-    </>
+          ))}
+        </View>
+      </SheetBody>
+    </Sheet>
   );
 }
 
@@ -126,7 +123,6 @@ function spaceName(space: Space): string {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   item: {
     flexDirection: "row",
     alignItems: "center",
