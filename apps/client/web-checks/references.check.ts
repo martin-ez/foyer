@@ -115,6 +115,9 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await closeItem(page, `${space} notebook`);
   await closeItem(page, task);
   await openNotebookOf(page, space);
+  if (testInfo.project.name === "phone") {
+    await page.getByRole("button", { name: "Previous page" }).click();
+  }
   await expect(notePage(page, recipes, 1)).toBeVisible();
 });
 

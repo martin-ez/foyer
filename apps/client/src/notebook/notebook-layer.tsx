@@ -23,5 +23,5 @@ export function NotebookLayer({ spaceId, noteId }: { spaceId: string; noteId: st
 }
 
 const styles = StyleSheet.create({
-  desk: { flex: 1, margin: -deskMargin },
+  desk: { flex: 1, marginHorizontal: -deskMargin },
 });
