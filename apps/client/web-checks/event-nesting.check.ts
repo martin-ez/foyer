@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { openDayFromToday } from "./calendar-pages";
+import { dayPage, openDayInWeek, weekdayDateInBrowser } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
@@ -27,21 +27,18 @@ function eventSticker(page: Page, title: string) {
   return page.getByRole("button", { name: `Event: ${title}` });
 }
 
-async function addEventTomorrow(page: Page, title: string, space: string) {
+const itsWeeks = 29;
+
+async function addEventOnItsDay(page: Page, title: string, space: string) {
   await captureEvent(page);
   await titleField(page).fill(title);
   await page.getByRole("checkbox", { name: "All day" }).click();
-  const tomorrow = await page.evaluate(() => {
-    const day = new Date();
-    day.setDate(day.getDate() + 1);
-    const two = (value: number) => String(value).padStart(2, "0");
-    return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
-  });
-  await page.getByLabel("First day").fill(tomorrow);
-  await page.getByLabel("Last day").fill(tomorrow);
+  const date = await weekdayDateInBrowser(page, itsWeeks, 3);
+  await page.getByLabel("First day").fill(date);
+  await page.getByLabel("Last day").fill(date);
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
   await addCapturedEvent(page, title);
-  const itsDay = await openDayFromToday(page, 1);
+  const itsDay = dayPage(page, await openDayInWeek(page, itsWeeks, 3));
   await expect(itsDay.getByRole("button", { name: `Event: ${title}` })).toBeVisible();
 }
 
@@ -62,7 +59,7 @@ test(
     await moving.getByRole("button", { name: "Close", exact: true }).click();
     await closeItem(page, party);
     const dinner = `Dinner ${Date.now()}`;
-    await addEventTomorrow(page, dinner, "Personal");
+    await addEventOnItsDay(page, dinner, "Personal");
 
     await eventSticker(page, dinner).click();
     await openDetails(page, dinner);
@@ -133,7 +130,7 @@ test(
     await expect(eventSticker(page, dinner)).toBeHidden();
     await closeItem(page, party);
     await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
-    const tomorrow = await openDayFromToday(page, 1);
-    await expect(tomorrow.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
+    const itsDay = dayPage(page, await openDayInWeek(page, itsWeeks, 3));
+    await expect(itsDay.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
   },
 );

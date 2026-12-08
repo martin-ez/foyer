@@ -176,6 +176,20 @@ export async function isInColumn(page: Page, sticker: Locator, day: string): Pro
   return middle > label.x && middle < label.x + label.width;
 }
 
+/** A weekday of the week `weeks` weeks from this one, counted from Monday as 0, as a date field
+ *  takes it, such as "2026-12-09", by the browser's clock. */
+export function weekdayDateInBrowser(page: Page, weeks: number, weekday: number): Promise<string> {
+  return page.evaluate(
+    ([ahead, day]) => {
+      const date = new Date();
+      date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + 7 * ahead + day);
+      const two = (value: number) => String(value).padStart(2, "0");
+      return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+    },
+    [weeks, weekday] as const,
+  );
+}
+
 /** Opens the page of a weekday of the week `weeks` weeks from this one, counted from Monday as 0,
  *  and returns the day as the app describes it. On a phone, the day's list comes back, and its page
  *  is laid over it. */

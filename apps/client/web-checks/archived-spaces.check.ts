@@ -5,9 +5,10 @@ import { oneViewport } from "./browser";
 import {
   describeWeekday,
   isInColumn,
-  openDayFromToday,
+  openDayInWeek,
   openWeek,
   tapInDay,
+  weekdayDateInBrowser,
 } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
@@ -175,28 +176,24 @@ test(
     await signIn(page, memberOfItsOwn(archivedEventMembers, testInfo));
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
+    const itsWeeks = 33;
     const dinner = `Dinner ${Date.now()}`;
     await captureEvent(page);
     await page.getByLabel("Title").fill(dinner);
     await page.getByRole("checkbox", { name: "All day" }).click();
-    const tomorrow = await page.evaluate(() => {
-      const day = new Date();
-      day.setDate(day.getDate() + 1);
-      const two = (value: number) => String(value).padStart(2, "0");
-      return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
-    });
-    await page.getByLabel("First day").fill(tomorrow);
-    await page.getByLabel("Last day").fill(tomorrow);
+    const date = await weekdayDateInBrowser(page, itsWeeks, 3);
+    await page.getByLabel("First day").fill(date);
+    await page.getByLabel("Last day").fill(date);
     await page.getByRole("checkbox", { name: "In Personal" }).click();
     await addCapturedEvent(page, dinner);
     const sticker = page.getByRole("button", { name: `Event: ${dinner}`, exact: true });
-    await openDayFromToday(page, 1);
+    await openDayInWeek(page, itsWeeks, 3);
     await expect(sticker).toBeVisible();
 
     await showSpaces(page);
     await page.getByRole("button", { name: "Archive Personal" }).click();
     await hideSpaces(page);
-    await openDayFromToday(page, 1);
+    await openDayInWeek(page, itsWeeks, 3);
     await expect(sticker).toHaveCount(0);
     await page.getByRole("button", { name: `Event: ${dinner}, archived` }).click();
     await openDetails(page, dinner);
@@ -208,7 +205,7 @@ test(
     const archived = await showArchivedSpaces(page);
     await archived.getByRole("button", { name: "Restore Personal" }).click();
     await closeAllCards(page);
-    await openDayFromToday(page, 1);
+    await openDayInWeek(page, itsWeeks, 3);
     await expect(sticker).toBeVisible();
   },
 );
