@@ -78,6 +78,22 @@ describe("opening a page by its width", () => {
   });
 });
 
+describe("opening a part of a page across the desk", () => {
+  const column = { width: 400, height: 500, aside: 64, across: 168 };
+
+  it("fits the part from the page's left edge to the desk's right edge, with the rest off it", () => {
+    const camera = openingCamera(column, page, "width");
+
+    expect(camera).toEqual({ x: 64, y: deskMargin, scale: 2 });
+  });
+
+  it("fits the part by the desk's width alone when the page fits by its height", () => {
+    expect(openingScale(column, page, "height")).toBe(
+      openingScale({ ...column, across: 0 }, page, "height"),
+    );
+  });
+});
+
 describe("opening a page by its height, with room beside it", () => {
   const phone = { width: 400, height: 848, aside: 64 };
 

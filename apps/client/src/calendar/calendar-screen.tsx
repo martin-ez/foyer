@@ -1,9 +1,8 @@
 import { calendarLayout, tapOnCalendar } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { router, useLocalSearchParams } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button } from "../design/buttons";
 import { useLayout } from "../design/styles";
 import { openNote } from "../notebook/open-note";
 import { localToday } from "../page/calendar-date";
@@ -15,13 +14,11 @@ import type { Point } from "../page/sheet-camera";
 import { CaptureAtFoot } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
-import { Arrows, TitleRow } from "../shell/title-row";
 import { TaskEditor } from "../tasks/task-editor";
 import { doneTasks } from "../tasks/task-lists";
 import { DayTasks, listedItems } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
 import { TodayEventTicket } from "../today/today-event-ticket";
-import { todayTitle } from "../today/today-title";
 import { AddToDay } from "./add-to-day";
 import { AroundCalendarPage } from "./around-page";
 import {
@@ -32,14 +29,14 @@ import {
   sameParams,
 } from "./calendar-address";
 import { CalendarLabels } from "./calendar-labels";
-import { calendarTitle, showsToday } from "./calendar-title";
-import { type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
+import { CalendarMonth } from "./calendar-month";
+import { CalendarTitleRow } from "./calendar-title-row";
+import { type CalendarView, calendarPage } from "./calendar-view";
 import { DayBesideList, DayOnPhone } from "./day-page";
-import { allDayOn, countOnDay, monthStickers, moreInHead, weekStickers } from "./day-stickers";
+import { allDayOn, countOnDay, moreInHead, weekStickers } from "./day-stickers";
 import { EventsPanel } from "./events-panel";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { useOpenedOnDay } from "./opened-on-day";
-import { SpanSwitch } from "./span-switch";
 import { useMinute } from "./use-minute";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
@@ -60,7 +57,8 @@ export function CalendarScreen() {
     }
   });
   if (view.span === "day") return <CalendarDay day={view.date} today={today} onView={show} />;
-  return <CalendarPages view={view} today={today} onView={show} />;
+  if (view.span === "month") return <CalendarMonth view={view} today={today} onView={show} />;
+  return <CalendarWeek view={view} today={today} onView={show} />;
 }
 
 function CalendarDay({
@@ -152,7 +150,7 @@ function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: 
   );
 }
 
-function CalendarPages({
+function CalendarWeek({
   view,
   today,
   onView,
@@ -168,7 +166,6 @@ function CalendarPages({
   const pageId = pageIdOf(page);
   const size = sizeOf(page, state.pages);
   const layout = calendarLayout(pageId, size);
-  const { wide } = useLayout();
   const openedItem = opened === null || opened === "new" ? undefined : state.items.get(opened);
   const open = (itemId: string | "new" | null) => {
     setAdding(null);
@@ -183,11 +180,7 @@ function CalendarPages({
     setAdding(tapped);
   };
   const borrowed =
-    page.kind === "week"
-      ? weekStickers(page.monday, state.stickers.values(), state.items)
-      : page.kind === "month" && wide
-        ? monthStickers(page.month, state.stickers.values())
-        : [];
+    page.kind === "week" ? weekStickers(page.monday, state.stickers.values(), state.items) : [];
 
   return (
     <PageBesideList
@@ -244,35 +237,6 @@ function CalendarPages({
         ) : null}
       </PageView>
     </PageBesideList>
-  );
-}
-
-function CalendarTitleRow({
-  view,
-  today,
-  before,
-  onView,
-}: {
-  view: CalendarView;
-  today: string;
-  before?: ReactNode;
-  onView: (view: CalendarView) => void;
-}) {
-  const { wide } = useLayout();
-  const named =
-    view.span === "day" ? todayTitle(view.date, today) : calendarTitle(view, today, wide);
-  return (
-    <TitleRow title={named.title} subtitle={named.subtitle} before={before}>
-      {showsToday(view, today) ? null : (
-        <Button title="Today" small onPress={() => onView({ ...view, date: today })} />
-      )}
-      <Arrows
-        unit={view.span}
-        tight={!wide}
-        onStep={(steps) => onView(stepCalendar(view, steps))}
-      />
-      <SpanSwitch span={view.span} onPick={(span) => onView({ ...view, span })} />
-    </TitleRow>
   );
 }
 

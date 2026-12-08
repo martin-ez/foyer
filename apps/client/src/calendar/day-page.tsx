@@ -1,5 +1,6 @@
-import { calendarLayout, tapOnCalendar } from "@foyer/shared";
-import { type ReactNode, useMemo } from "react";
+import { calendarLayout, dayColumn, tapOnCalendar } from "@foyer/shared";
+import { type ReactNode, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useLayout } from "../design/styles";
 import { sizes } from "../design/tokens";
 import { addDays } from "../page/calendar-date";
@@ -12,6 +13,7 @@ import { useHousehold } from "../shell/household";
 import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import { allDayOn, countOnDay, moreInHead } from "./day-stickers";
+import { dayBesideMonthWidth } from "./month-layout";
 import type { TappedOnDay } from "./opened-on-day";
 
 type DayPageProps = {
@@ -69,7 +71,62 @@ export function DayOnPhone(page: DayPageProps) {
   );
 }
 
-function DayPage({ day, today, onOpenItem, onAddAt, onShow }: DayPageProps) {
+/** Whether this device is on a day's page shown with its month, which hears `onPointed` when it's
+ *  touched or pointed at while it isn't. */
+type WithMonth = { on: boolean; onPointed: () => void };
+
+/** The picked day's page under its month on a phone, without its tools' bars: its left column as
+ *  wide as the room, with its hours beside it and the rest of it off the right edge. */
+export function DayUnderMonth(page: DayPageProps & WithMonth) {
+  const { margin } = useLayout();
+  const { width, gap } = sizes.aroundPage.hours;
+  const fitting = useMemo<PageFitting>(
+    () => ({ fit: "width", aside: margin + width + gap, across: dayColumn.width }),
+    [margin, width, gap],
+  );
+  return (
+    <View style={[styles.fill, { marginRight: margin }]}>
+      <PageFitContext value={fitting}>
+        <DayPage {...page} bars={false} />
+      </PageFitContext>
+    </View>
+  );
+}
+
+/** The picked day's page beside its month on a desktop, without its tools' bars: as tall as the
+ *  room, its left column alone, with its hours beside it. */
+export function DayBesideMonth(page: DayPageProps & WithMonth) {
+  const { state } = useHousehold();
+  const { margin } = useLayout();
+  const [height, setHeight] = useState(0);
+  const { width: hours, gap } = sizes.aroundPage.hours;
+  const aside = hours + gap;
+  const fitting = useMemo<PageFitting>(() => ({ fit: "height", aside }), [aside]);
+  const size = sizeOf({ kind: "day", date: page.day }, state.pages);
+  return (
+    <View
+      style={{ width: dayBesideMonthWidth(height, size, aside), marginRight: margin }}
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+    >
+      {height > 0 ? (
+        <PageFitContext value={fitting}>
+          <DayPage {...page} bars={false} />
+        </PageFitContext>
+      ) : null}
+    </View>
+  );
+}
+
+function DayPage({
+  day,
+  today,
+  onOpenItem,
+  onAddAt,
+  onShow,
+  on,
+  onPointed,
+  bars,
+}: DayPageProps & Partial<WithMonth> & { bars?: boolean }) {
   const { state } = useHousehold();
   const page: OpenPage = { kind: "day", date: day };
   const pageId = pageIdOf(page);
@@ -86,6 +143,9 @@ function DayPage({ day, today, onOpenItem, onAddAt, onShow }: DayPageProps) {
       onOpenItem={onOpenItem}
       onTapPage={tap}
       around={layout ? <AroundCalendarPage layout={layout} /> : null}
+      on={on}
+      onPointed={onPointed}
+      bars={bars}
     >
       {layout ? (
         <CalendarLabels
@@ -100,3 +160,7 @@ function DayPage({ day, today, onOpenItem, onAddAt, onShow }: DayPageProps) {
     </PageView>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

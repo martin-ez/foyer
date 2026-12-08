@@ -7,8 +7,8 @@ export function show(page: Page, span: "Day" | "Week" | "Month") {
   return page.getByRole("radio", { name: span }).click();
 }
 
-/** Shows the Calendar's upcoming events, where its New event is: above its week's and month's
- *  pages, not beside its day's. Opens the Calendar on its week, unless it's in front already. */
+/** Shows the Calendar's upcoming events, where its New event is: above its week's page, not
+ *  beside its day's or its month's. Opens the Calendar on its week, unless it's in front already. */
 export async function showUpcomingEvents(page: Page) {
   const week = page.getByRole("radio", { name: "Week" });
   if (!(await week.isVisible())) await openCard(page, "Calendar");
@@ -74,7 +74,8 @@ export function describeMonthOfWeekday(
   );
 }
 
-/** A day's column on a week page: the button with its name and number at the top of it. */
+/** A day's column on a week page, or the day picked on a month page: the button with its name and
+ *  number at the top of it, which opens the day's page. */
 export function dayLabel(page: Page, day: string): Locator {
   return page.getByRole("button", { name: `Open ${day}` });
 }
@@ -142,8 +143,18 @@ export async function openDayInMonth(page: Page, months: number, day: number): P
     await page.getByRole("button", { name: "Next month" }).click();
   }
   const name = await describeDayOfMonth(page, months, day);
-  await page.getByRole("button", { name: `Open ${name}` }).click();
+  await pickDayInMonth(page, name);
+  await dayLabel(page, name).click();
   return name;
+}
+
+/** Picks a day of the month page shown, which then shows its page under the month on a phone and
+ *  beside it on a desktop, unless it is picked already. */
+export async function pickDayInMonth(page: Page, day: string) {
+  const pick = page.getByRole("button", { name: `Pick ${day}` });
+  await expect(pick.or(dayLabel(page, day))).toBeVisible();
+  if (await pick.isVisible()) await pick.click();
+  await expect(dayLabel(page, day)).toBeVisible();
 }
 
 /** The open day page, which holds what's on it. */

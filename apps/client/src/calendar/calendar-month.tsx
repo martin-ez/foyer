@@ -1,0 +1,190 @@
+import { calendarLayout, tapOnCalendar } from "@foyer/shared";
+import { type ReactNode, useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { text, useLayout } from "../design/styles";
+import { monthOf } from "../page/calendar-date";
+import { type OpenPage, pageIdOf, sizeOf } from "../page/open-page";
+import { type FittedPage, PageFitContext, type PageFitting } from "../page/page-fit";
+import { PageView } from "../page/page-view";
+import { useHousehold } from "../shell/household";
+import { AroundCalendarPage } from "./around-page";
+import { CalendarLabels } from "./calendar-labels";
+import { CalendarTitleRow } from "./calendar-title-row";
+import type { CalendarView } from "./calendar-view";
+import { DayBesideMonth, DayUnderMonth } from "./day-page";
+import { allDayOn, countOnDay, monthStickers, moreInHead } from "./day-stickers";
+import { ConnectGooglePrompt } from "./google-calendar-views";
+import { monthHeightByWidth } from "./month-layout";
+import { useOpenedOnDay } from "./opened-on-day";
+
+/** The Calendar on a month, with the view's day ringed and its page under the month on a phone and
+ *  beside it on a desktop, where tapping a day picks it and tapping it again opens it. On the iPad
+ *  the month fills the view, and tapping a day opens it. */
+export function CalendarMonth({
+  view,
+  today,
+  onView,
+}: {
+  view: CalendarView;
+  today: string;
+  onView: (view: CalendarView) => void;
+}) {
+  const { device, margin } = useLayout();
+  const opened = useOpenedOnDay();
+  const [onDay, setOnDay] = useState(false);
+  const show = (next: CalendarView) => {
+    opened.stopAdding();
+    onView(next);
+  };
+  const picked = view.date;
+  const open = (date: string) => show({ span: "day", date });
+  const picks = device !== "iPad";
+  const tapDay = (date: string) => {
+    if (picks && date !== picked && monthOf(date) === monthOf(picked)) {
+      show({ span: "month", date });
+    } else {
+      open(date);
+    }
+  };
+  const month = (
+    <MonthPage
+      month={monthOf(picked)}
+      picked={picked}
+      today={today}
+      picks={picks}
+      bars={device !== "phone"}
+      on={!onDay}
+      onPointed={() => setOnDay(false)}
+      onOpenItem={opened.open}
+      onTapDay={tapDay}
+    />
+  );
+  const day = {
+    day: picked,
+    today,
+    onOpenItem: opened.open,
+    on: onDay,
+    onPointed: () => setOnDay(true),
+    onShow: open,
+  };
+  const above = (
+    <>
+      <ConnectGooglePrompt />
+      {opened.shown}
+    </>
+  );
+
+  return (
+    <View style={styles.fill}>
+      <CalendarTitleRow view={view} today={today} onView={show} />
+      {device === "phone" ? (
+        <>
+          {above}
+          <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+          <DayUnderMonth {...day} onAddAt={() => open(picked)} />
+        </>
+      ) : device === "iPad" ? (
+        <>
+          {above}
+          <Text style={[text.detail, { paddingHorizontal: margin }]}>
+            Writing here stays on this month.
+          </Text>
+          <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+        </>
+      ) : (
+        <View style={styles.beside}>
+          <View style={styles.fill}>
+            {above}
+            <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+          </View>
+          <DayBesideMonth {...day} onAddAt={opened.addAt} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function MonthPage({
+  month,
+  picked,
+  today,
+  picks,
+  bars,
+  on,
+  onPointed,
+  onOpenItem,
+  onTapDay,
+}: {
+  month: string;
+  picked: string;
+  today: string;
+  /** Whether tapping a day of the month other than the one picked picks it. */
+  picks: boolean;
+  bars: boolean;
+  on: boolean;
+  onPointed: () => void;
+  onOpenItem: (itemId: string) => void;
+  onTapDay: (date: string) => void;
+}) {
+  const { state } = useHousehold();
+  const { wide } = useLayout();
+  const page: OpenPage = { kind: "month", month };
+  const pageId = pageIdOf(page);
+  const size = sizeOf(page, state.pages);
+  const layout = calendarLayout(pageId, size);
+  const tap = (at: { x: number; y: number }) => {
+    const tapped = tapOnCalendar(pageId, size, at);
+    if (tapped !== null) onTapDay(tapped.date);
+  };
+  return (
+    <PageView
+      page={page}
+      ruling={layout?.ruling}
+      borrowed={wide ? monthStickers(month, state.stickers.values()) : []}
+      onOpenItem={onOpenItem}
+      onTapPage={tap}
+      around={layout ? <AroundCalendarPage layout={layout} picked={picked} /> : null}
+      on={on}
+      onPointed={onPointed}
+      bars={bars}
+    >
+      {layout ? (
+        <CalendarLabels
+          layout={layout}
+          today={today}
+          countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
+          allDayOn={(date) => allDayOn(date, state.stickers.values())}
+          moreOn={(date) => moreInHead(date, state.stickers.values())}
+          picked={picked}
+          onPickDay={picks ? onTapDay : undefined}
+          onOpenDay={onTapDay}
+        />
+      ) : null}
+    </PageView>
+  );
+}
+
+/** A month's page as wide as the room, under its bars at the top of it, or as large as fits where
+ *  the room is lower than that. */
+function MonthByWidth({ month, children }: { month: string; children: ReactNode }) {
+  const { state } = useHousehold();
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const [fitted, setFitted] = useState<FittedPage | null>(null);
+  const fitting = useMemo<PageFitting>(() => ({ fit: "page", onFitted: setFitted }), []);
+  const size = sizeOf({ kind: "month", month }, state.pages);
+  const bars = fitted ? Math.max(0, box.height - fitted.deskHeight) : 0;
+  return (
+    <View
+      style={[styles.shrinks, { height: monthHeightByWidth(box.width, size) + bars }]}
+      onLayout={({ nativeEvent }) => setBox(nativeEvent.layout)}
+    >
+      <PageFitContext value={fitting}>{children}</PageFitContext>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  beside: { flex: 1, flexDirection: "row" },
+  shrinks: { flexShrink: 1 },
+});
