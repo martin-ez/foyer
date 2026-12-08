@@ -5,8 +5,8 @@ import { oneViewport } from "./browser";
 import {
   describeWeekday,
   isInColumn,
-  openDayInWeek,
   openWeek,
+  openWeekdayPage,
   tapInDay,
   weekdayDateInBrowser,
 } from "./calendar-pages";
@@ -187,13 +187,13 @@ test(
     await page.getByRole("checkbox", { name: "In Personal" }).click();
     await addCapturedEvent(page, dinner);
     const sticker = page.getByRole("button", { name: `Event: ${dinner}`, exact: true });
-    await openDayInWeek(page, itsWeeks, 3);
+    await openWeekdayPage(page, itsWeeks, 3);
     await expect(sticker).toBeVisible();
 
     await showSpaces(page);
     await page.getByRole("button", { name: "Archive Personal" }).click();
     await hideSpaces(page);
-    await openDayInWeek(page, itsWeeks, 3);
+    await openWeekdayPage(page, itsWeeks, 3);
     await expect(sticker).toHaveCount(0);
     await page.getByRole("button", { name: `Event: ${dinner}, archived` }).click();
     await openDetails(page, dinner);
@@ -205,7 +205,7 @@ test(
     const archived = await showArchivedSpaces(page);
     await archived.getByRole("button", { name: "Restore Personal" }).click();
     await closeAllCards(page);
-    await openDayInWeek(page, itsWeeks, 3);
+    await openWeekdayPage(page, itsWeeks, 3);
     await expect(sticker).toBeVisible();
   },
 );

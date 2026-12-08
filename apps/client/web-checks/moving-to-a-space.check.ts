@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { dayPage, openDayInWeek, openToday, weekdayDateInBrowser } from "./calendar-pages";
+import { openToday, openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
@@ -149,7 +149,7 @@ test(
     await page.getByLabel("Last day").fill(date);
     await page.getByRole("checkbox", { name: "In Personal" }).click();
     await addCapturedEvent(page, dinner);
-    const itsDay = dayPage(page, await openDayInWeek(page, 31, 3));
+    const itsDay = await openWeekdayPage(page, 31, 3);
     await itsDay.getByRole("button", { name: `Event: ${dinner}` }).click();
     await openDetails(page, dinner);
     await page.getByLabel("Put it under a task").fill(party);

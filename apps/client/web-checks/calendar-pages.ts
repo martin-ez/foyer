@@ -176,6 +176,17 @@ export async function isInColumn(page: Page, sticker: Locator, day: string): Pro
   return middle > label.x && middle < label.x + label.width;
 }
 
+/** Opens the page of a weekday of the week `weeks` weeks from this one, counted from Monday as 0,
+ *  from any view, through the Calendar, and gives it. */
+export async function openWeekdayPage(
+  page: Page,
+  weeks: number,
+  weekday: number,
+): Promise<Locator> {
+  await openCard(page, "Calendar");
+  return dayPage(page, await openDayInWeek(page, weeks, weekday));
+}
+
 /** A weekday of the week `weeks` weeks from this one, counted from Monday as 0, as a date field
  *  takes it, such as "2026-12-09", by the browser's clock. */
 export function weekdayDateInBrowser(page: Page, weeks: number, weekday: number): Promise<string> {

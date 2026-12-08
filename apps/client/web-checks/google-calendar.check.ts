@@ -12,6 +12,7 @@ import {
   isInColumn,
   openDayInWeek,
   openWeek,
+  openWeekdayPage,
   show,
   tapInDay,
   tapOnTimeline,
@@ -188,7 +189,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await page.getByRole("checkbox", { name: "In Work" }).click();
   await saveScreenshot(page, testInfo, "event-editor");
   await addCapturedEvent(page, title);
-  const itsPage = dayPage(page, await openDayInWeek(page, itsWeeks, 3));
+  const itsPage = await openWeekdayPage(page, itsWeeks, 3);
   const listed = itsPage.getByRole("button", { name: `Event: ${title}` });
   await expect(listed).toHaveAccessibleName(/ to 11:00/);
   await saveScreenshot(page, testInfo, "event-on-its-day");
@@ -226,7 +227,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await google.close();
 
   await readGoogleNow(page);
-  await openDayInWeek(page, itsWeeks, 3);
+  await openWeekdayPage(page, itsWeeks, 3);
   const added = itsPage.getByRole("button", { name: `Event: ${fromGoogle}` });
   await expectOnAnotherDevice(added).toBeVisible();
   await expect(changed).toBeVisible();
@@ -284,7 +285,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
     await itemGone(page, named);
     await expect(event).toBeHidden();
   };
-  await openDayInWeek(page, itsWeeks, 3);
+  await openWeekdayPage(page, itsWeeks, 3);
   await deleteEvent(changed, `${title} with Sam`);
   await deleteEvent(added, fromGoogle);
   await openWeek(page, weeks);

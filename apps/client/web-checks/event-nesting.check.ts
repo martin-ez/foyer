@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { dayPage, openDayInWeek, weekdayDateInBrowser } from "./calendar-pages";
+import { openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
@@ -38,7 +38,7 @@ async function addEventOnItsDay(page: Page, title: string, space: string) {
   await page.getByLabel("Last day").fill(date);
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
   await addCapturedEvent(page, title);
-  const itsDay = dayPage(page, await openDayInWeek(page, itsWeeks, 3));
+  const itsDay = await openWeekdayPage(page, itsWeeks, 3);
   await expect(itsDay.getByRole("button", { name: `Event: ${title}` })).toBeVisible();
 }
 
@@ -130,7 +130,7 @@ test(
     await expect(eventSticker(page, dinner)).toBeHidden();
     await closeItem(page, party);
     await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
-    const itsDay = dayPage(page, await openDayInWeek(page, itsWeeks, 3));
+    const itsDay = await openWeekdayPage(page, itsWeeks, 3);
     await expect(itsDay.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
   },
 );
