@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { View, ViewProps } from "react-native";
+import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { holdToLift, type RowGestures } from "./row-gestures";
 
 const slop = 6;
@@ -38,11 +39,6 @@ export function useRowDrag(
       const { left, top, width, height } = element.getBoundingClientRect();
       latest.current.lifted({ x: held.x, y: held.y }, { left, top, width, height });
     };
-    const swallowClick = (event: MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-    };
-
     const listeners: [string, (event: PointerEvent) => void][] = [
       [
         "pointerdown",
@@ -83,8 +79,7 @@ export function useRowDrag(
           const { lifted } = held;
           letGo();
           if (!lifted) return;
-          window.addEventListener("click", swallowClick, { capture: true, once: true });
-          setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }));
+          ignoreTheClickAfterASwipe();
           latest.current.dropped({ x: event.clientX, y: event.clientY });
         },
       ],

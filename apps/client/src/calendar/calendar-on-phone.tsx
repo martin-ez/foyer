@@ -6,6 +6,7 @@ import { useFollowInk } from "../ink/page-ink";
 import { addDays, describeMonth, monthOf } from "../page/calendar-date";
 import { pullAfterPoints } from "../page/paper-pull";
 import { moveEasing, moveMilliseconds } from "../shell/cards-move";
+import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { useHousehold } from "../shell/household";
 import { pulledAway } from "../shell/sheet-place";
 import { DayTasks, listedItems } from "../today/day-tasks";
@@ -191,7 +192,10 @@ function SwipesDays({
         Math.abs(dx) > pullAfterPoints && Math.abs(dx) > Math.abs(dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, { dx }) => x.setValue(dx),
-      onPanResponderRelease: (_, { dx, vx }) => letGo(dx, vx),
+      onPanResponderRelease: (_, { dx, vx }) => {
+        ignoreTheClickAfterASwipe();
+        letGo(dx, vx);
+      },
       onPanResponderTerminate: () => slide(0),
     });
   }, [x]);
