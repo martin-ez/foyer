@@ -5,29 +5,49 @@ import { useLayout } from "../design/styles";
 import { sizes } from "../design/tokens";
 import { useInFront } from "./in-front";
 
-/** The capture, which the frame opens and closes, and where its button is: in the frame's corner,
- *  unless the view in front puts it at the foot of its list, or puts a button of its own there. */
+/** Where the capture starts: in a space, the Inbox when there's none, and dated a day, or not. */
+export type CaptureStart = { spaceId?: string; date?: string };
+
+/** The capture, which the frame opens and closes, where its button is: in the frame's corner,
+ *  unless the view in front puts it at the foot of its list, or puts a button of its own there,
+ *  and where it starts, which the view in front says. */
 export type CapturePlace = {
   shown: boolean;
   toggle: () => void;
   /** Takes the capture button out of the corner while a view holds it elsewhere, or holds the
    *  corner for a button of its own, until the returned function lets it go. */
   holdCorner: () => () => void;
+  /** Starts the capture from `start` until the returned function lets it go. */
+  startFrom: (start: CaptureStart) => () => void;
 };
 
 export const CapturePlaceContext = createContext<CapturePlace | null>(null);
 
-/** The frame's capture, opened with `shown`, and whether a view in front holds its button out of
- *  the corner. */
-export function useCapturePlace(): CapturePlace & { cornerHeld: boolean } {
+/** The frame's capture, opened with `shown`, whether a view in front holds its button out of the
+ *  corner, and where the view in front starts it: the Inbox, with no date, unless it says. */
+export function useCapturePlace(): CapturePlace & { cornerHeld: boolean; start: CaptureStart } {
   const [shown, setShown] = useState(false);
   const [holders, setHolders] = useState(0);
+  const [start, setStart] = useState<CaptureStart>(fromInbox);
   const [holdCorner] = useState(() => () => {
     setHolders((count) => count + 1);
     return () => setHolders((count) => count - 1);
   });
-  return { shown, toggle: () => setShown((was) => !was), holdCorner, cornerHeld: holders > 0 };
+  const [startFrom] = useState(() => (from: CaptureStart) => {
+    setStart(from);
+    return () => setStart((was) => (was === from ? fromInbox : was));
+  });
+  return {
+    shown,
+    toggle: () => setShown((was) => !was),
+    holdCorner,
+    startFrom,
+    cornerHeld: holders > 0,
+    start,
+  };
 }
+
+const fromInbox: CaptureStart = {};
 
 /** The capture button, in the corner of the frame. */
 export function CaptureInCorner({ capture }: { capture: CapturePlace }) {
@@ -65,16 +85,28 @@ export function CaptureAside({ aside }: { aside: boolean }) {
   return null;
 }
 
+/** Starts the capture in the space `spaceId`, or dated `date`, while the view that says so is in
+ *  front, such as a space's view in its space or the Calendar on a day. Without either, it starts
+ *  in the Inbox with no date. */
+export function CaptureFrom({ spaceId, date }: CaptureStart) {
+  const capture = use(CapturePlaceContext);
+  const inFront = useInFront();
+  const startFrom = capture?.startFrom;
+  useLayoutEffect(
+    () => (inFront && startFrom ? startFrom({ spaceId, date }) : undefined),
+    [inFront, startFrom, spaceId, date],
+  );
+  return null;
+}
+
 /** A view's own button, `children`, where the capture button sits in the corner, in its place
  *  while the view is in front, such as a notebook's New note. It lies in the corner of the view
  *  that holds it, which fills the frame. */
 export function InCaptureCorner({ children }: { children: ReactNode }) {
-  const { wide } = useLayout();
+  const { device } = useLayout();
   const holding = useHoldCorner(true);
   if (!holding) return null;
-  return (
-    <View style={[styles.placed, sizes.captureCorner[wide ? "wide" : "phone"]]}>{children}</View>
-  );
+  return <View style={[styles.placed, sizes.captureCorner[device]]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

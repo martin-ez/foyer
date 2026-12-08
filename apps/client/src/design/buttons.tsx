@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, type ViewStyle } from "react-native";
 import { Picture, type PictureName } from "./pictures";
 import { text, textState, useLayout } from "./styles";
@@ -159,6 +160,42 @@ export function Tab({
   );
 }
 
+/** A small pencil pill naming something chosen for someone, such as the space a capture goes to,
+ *  after a mark `before` it, such as the space's tab, with a cross after it: tapping it drops what
+ *  it names. Named by `label` for screen readers, which should hold the `title`. */
+export function DroppablePill({
+  title,
+  label,
+  before,
+  onDrop,
+}: {
+  title: string;
+  label: string;
+  before?: ReactNode;
+  onDrop: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={(sizes.touchTarget - sizes.smallButton) / 2}
+      onPress={onDrop}
+      style={({ pressed }) => [
+        styles.words,
+        styles.small,
+        styles.pill,
+        ...looksFor("pencil", pressed, false),
+      ]}
+    >
+      {before}
+      <Text style={[text.message, styles.pillTitle]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Picture picture="close" size={sizes.icon.round} colour={colours.strong} />
+    </Pressable>
+  );
+}
+
 /** The capture button: dark and round with a plus, larger on a wide screen, and raised off the
  *  view it sits on, as is a notebook's New note in its place. `expanded` says whether what it
  *  opens is open, when it opens something. */
@@ -239,6 +276,8 @@ const styles = StyleSheet.create({
     height: sizes.smallButton,
     paddingHorizontal: spacing.medium,
   },
+  pill: { flexDirection: "row", gap: spacing.small, maxWidth: "100%" },
+  pillTitle: { flexShrink: 1 },
   bare: {
     width: sizes.touchTarget,
     height: sizes.touchTarget,

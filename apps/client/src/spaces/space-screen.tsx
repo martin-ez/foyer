@@ -10,7 +10,7 @@ import { NewNote, NotebookOnPhone, SpreadNotebookTitle } from "../notebook/noteb
 import { describeNotebook } from "../notebook/notes";
 import { useNotebook } from "../notebook/use-notebook";
 import { PageBesideList } from "../page/page-beside-list";
-import { CaptureAtFoot } from "../shell/capture-place";
+import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { KeptWhileHidden } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
@@ -161,6 +161,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   if (wide) {
     return (
       <View style={styles.fill}>
+        <CaptureFrom spaceId={spaceId} />
         <PageBesideList
           kind="notebook"
           title={
@@ -196,23 +197,26 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const cover = shownSpace.kind === SpaceKind.INBOX ? null : spaceCoverColour(shownSpace.colour);
   const line = describeNotebook(notebook.summary);
   return (
-    <PapersOverList
-      papers={notebookPaper}
-      onDesk={notebookShown ? "notebook" : null}
-      words={{ notebook: { name: "Notebook", line } }}
-      card={(_, width) => <NotebookCard cover={cover} line={line} width={width} />}
-      cardWidth={pile.notebook.width}
-      list={
-        <>
-          {title}
-          {listTools}
-          {list}
-        </>
-      }
-      paperView={() => <NotebookOnPhone notebook={notebook} />}
-      onTake={notebook.reopen}
-      onLay={(paper) => setNotebookShown(paper !== null)}
-    />
+    <>
+      <CaptureFrom spaceId={spaceId} />
+      <PapersOverList
+        papers={notebookPaper}
+        onDesk={notebookShown ? "notebook" : null}
+        words={{ notebook: { name: "Notebook", line } }}
+        card={(_, width) => <NotebookCard cover={cover} line={line} width={width} />}
+        cardWidth={pile.notebook.width}
+        list={
+          <>
+            {title}
+            {listTools}
+            {list}
+          </>
+        }
+        paperView={() => <NotebookOnPhone notebook={notebook} />}
+        onTake={notebook.reopen}
+        onLay={(paper) => setNotebookShown(paper !== null)}
+      />
+    </>
   );
 }
 

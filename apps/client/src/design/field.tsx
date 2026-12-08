@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ComponentRef, type Ref, useState } from "react";
 import {
   type StyleProp,
   StyleSheet,
@@ -12,8 +12,8 @@ import { text, textState } from "./styles";
 import { colours, lines, sizes, spacing } from "./tokens";
 
 /** A line to write on under its `label`, which also names it for screen readers, who alone hear it
- *  when it's `labelHidden`. The line is black while written on, and red with the reason under it
- *  given a `problem`. `style` lays the field out, such as its width in a row. */
+ *  when it's `labelHidden`. It's black while written on, and red with the reason under it given a
+ *  `problem`. `style` lays it out, such as its width in a row, and `ref` reaches its text input. */
 export function Field({
   label,
   labelHidden = false,
@@ -22,8 +22,10 @@ export function Field({
   multiline = false,
   onFocus,
   onBlur,
+  ref,
   ...input
 }: Omit<TextInputProps, "style" | "accessibilityLabel" | "aria-label"> & {
+  ref?: Ref<ComponentRef<typeof TextInput>>;
   label: string;
   labelHidden?: boolean;
   problem?: string | null;
@@ -39,6 +41,7 @@ export function Field({
       )}
       <TextInput
         {...input}
+        ref={ref}
         multiline={multiline}
         accessibilityLabel={label}
         accessibilityHint={problem ?? undefined}

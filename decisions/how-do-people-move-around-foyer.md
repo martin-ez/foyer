@@ -19,7 +19,7 @@ Decided in #336, #359, #334, #355, #446, #447 and #454
   - New space, among the cards, asks for the space's name and whether it's shared or personal, and brings its card forward.
   - Archived, among the cards (at the end of the names on a phone), lists the archived spaces, to open one read-only or to restore it. Archiving a space leaves its view read-only in front, with Restore.
 
-Not built yet: Usage in the account menu (#367), and the Capture button at the foot of the Calendar's lists (#364).
+Not built yet: Usage in the account menu (#367).
 
 **Why:** Foyer is paper, and the cards are its notebooks and calendars laid side by side: picking one up and putting it back down is easier to learn than a bar of destinations, and shows where each view lives. Working the order out keeps a space's place the same on every device with nothing to sync. Opening on today gives the household one starting point, and one card for the Calendar keeps today a tap from every week and month; keeping the place while Foyer runs, and in the web's address, means nobody loses where they were. Moving the account and the sync status among the cards keeps every view free for its paper. On a phone's one screen, a view's list, the day's or a space's, stays put as the desk, and its papers lie on it and go back to the corner, as paper on a table does, so the list is never lost under a switch.
 

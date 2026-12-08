@@ -68,7 +68,7 @@ describe("where the message that offers Undo lies", () => {
   it("lies in the middle of a wide screen's foot without a list, clear of the capture button in the corner", () => {
     const layout = layoutFor(desktop.width, "web");
     const place = undoPlace({ frame: desktop, layout, keyboard: 0, list: null });
-    const corner = sizes.captureCorner.wide;
+    const corner = sizes.captureCorner.desktop;
 
     expect(place.width).toBe(sizes.message.width);
     expect(place.left).toBe((desktop.width - sizes.message.width) / 2);
