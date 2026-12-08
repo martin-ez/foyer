@@ -37,16 +37,17 @@ export async function layPaper(page: Page, paper: "Day page" | "Week" | "Month")
   await expect(paperPile(page)).not.toHaveAttribute("aria-label", new RegExp(paper, "i"));
 }
 
-/** Puts the paper lying over the Calendar's list on a phone back in the pile, by panning it down
- *  from its page's top near the right edge, clear of the stickers, unless the list lies alone. */
+/** Puts the paper lying over the Calendar's list on a phone back in the pile, by panning its page
+ *  down from its top near the right edge, below a week's days' numbers and clear of the stickers,
+ *  unless the list lies alone. */
 export async function putPaperBack(page: Page) {
   const pile = paperPile(page);
   await expect(pile).toBeVisible();
   if ((await pile.getAttribute("aria-label")) === allPapers) return;
   const { width = 0, height = 0 } = page.viewportSize() ?? {};
-  await page.mouse.move(width * 0.85, height * 0.6);
+  await page.mouse.move(width * 0.85, height * 0.68);
   await page.mouse.down();
-  await page.mouse.move(width * 0.85, height * 0.97, { steps: 12 });
+  await page.mouse.move(width * 0.85, height * 0.99, { steps: 12 });
   await page.mouse.up();
   await expect(pile).toHaveAttribute("aria-label", allPapers);
 }
