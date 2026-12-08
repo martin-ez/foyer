@@ -14,7 +14,7 @@ import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { addTask, closeItem, itemLayer, openDetails, openTaskDetails, stickerOf } from "./tasks";
+import { addTask, closeItem, itemLayer, openTaskDetails, taskRow } from "./tasks";
 
 const bundleBuildTimeout = 120_000;
 
@@ -148,18 +148,17 @@ test("leaves the view's page while an item is open in front of it, and comes bac
   await openCard(alex.page, "Calendar");
   const { pageId } = await openDayNoOtherCheckOpens(alex, dayOnlyTheLayersCheckDates);
 
-  await stickerOf(alex.page, title).click();
+  await taskRow(alex.page, title).click();
 
   await expect(itemLayer(alex.page, title)).toBeVisible();
   await expect.poll(() => lastPlace(alex)).not.toBe(pageId);
   await closeItem(alex.page, title);
   await expect.poll(() => lastPlace(alex)).toBe(pageId);
 
-  await stickerOf(alex.page, title).click();
-  await openDetails(alex.page, title);
+  await openTaskDetails(alex.page, title);
   await alex.page.getByRole("button", { name: "Delete task" }).click();
   await alex.page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(stickerOf(alex.page, title)).toBeHidden();
+  await expect(taskRow(alex.page, title)).toBeHidden();
   await saved(alex.page);
   await alex.page.context().close();
 });
