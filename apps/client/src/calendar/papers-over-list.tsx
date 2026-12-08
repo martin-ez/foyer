@@ -29,13 +29,8 @@ import { PileCard, type PileFace, paperNames } from "./pile-card";
 
 const useNativeDriver = Platform.OS !== "web";
 
-/** A paper on the desk: lying over the list, or rising from the pile or going back to it, `y`
- *  points down from where it lies. */
 type Layer = { key: number; paper: Paper; y: Animated.Value; leaving: boolean; resting: boolean };
 
-/** How the pile lies: in the corner, fanned out by a tap, or fanned out under a finger holding it,
- *  `from` points in from the view's left, with the card under the finger `lifted`, and its paper
- *  `rising` once the finger takes it above the fan, `risesFrom` points down from where it held. */
 type Fan =
   | { at: "closed" }
   | { at: "open" }
@@ -246,8 +241,6 @@ export function PapersOverList({
   );
 }
 
-/** A paper on the desk, which takes touches and pulls while it lies over the list, and which
- *  VoiceOver's escape gesture puts back. */
 function PaperLayer({
   layer,
   lying,
@@ -273,8 +266,6 @@ function PaperLayer({
   );
 }
 
-/** The papers on the desk, `height` points tall, each moving to where it lies or back to the
- *  pile, and gone once it's there. */
 class Desk {
   layers: Layer[] = [];
   height = 0;
@@ -286,7 +277,6 @@ class Desk {
     if (onDesk) this.add(onDesk, 0);
   }
 
-  /** Puts `paper` on the desk, `y` points down from where it lies. */
   add(paper: Paper, y: number): Layer {
     this.#keys += 1;
     const layer = {
@@ -300,7 +290,6 @@ class Desk {
     return layer;
   }
 
-  /** Lays `onDesk` over the list, from where it is or from the pile, and puts the others back. */
   lay(onDesk: Paper | null): void {
     for (const layer of this.layers) {
       if (layer.paper === onDesk && !(layer.leaving && this.#lies(onDesk))) {
@@ -314,7 +303,6 @@ class Desk {
     this.#redraw();
   }
 
-  /** Moves `layer` to `y` points down from where it lies, under a finger. */
   follow(layer: Layer, y: number): void {
     if (layer.resting) {
       layer.resting = false;
@@ -328,7 +316,6 @@ class Desk {
     this.move(layer, this.height);
   }
 
-  /** Moves `layer` to `to` points down from where it lies: to rest there, or into the pile. */
   move(layer: Layer, to: number): void {
     layer.resting = false;
     Animated.timing(layer.y, {
@@ -361,14 +348,12 @@ function hitArea(place: CardPlace | undefined) {
   return { left: place.left, width: place.width, bottom: 0, height: place.shows };
 }
 
-/** The room the pile's cards take from the view's bottom-left corner, which takes their touches. */
 function pileArea(places: readonly CardPlace[]) {
   const right = Math.max(...places.map(({ left, width }) => left + width));
   const top = Math.max(...places.map(({ shows }) => shows));
   return { left: 0, width: right, bottom: 0, height: top };
 }
 
-/** A card in the pile, moving to `place` whenever it changes. */
 function MovingCard({ place, children }: { place: CardPlace | undefined; children: ReactNode }) {
   const target = place ?? { left: 0, width: pile.card.width, shows: 0, turn: 0 };
   const [at] = useState(() => ({

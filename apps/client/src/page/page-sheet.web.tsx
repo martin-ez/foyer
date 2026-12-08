@@ -242,8 +242,6 @@ type Gestures = {
   };
 };
 
-/** A drag that started with the page at its top, which pulls its paper off once it moves down,
- *  measured on the screen, since the paper moves with it. */
 type Pull = {
   pointerId: number;
   from: Point;

@@ -71,7 +71,6 @@ function PaperView({
   return <DayPaper day={day} today={today} onView={onView} />;
 }
 
-/** The day's page laid over its list, under the list's own title row. */
 function DayPaper({
   day,
   today,
@@ -101,7 +100,6 @@ function DayPaper({
   );
 }
 
-/** The day's list, under its title row, with Today's event above today's tasks. */
 function DayList({
   day,
   today,
@@ -154,8 +152,6 @@ function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: 
   );
 }
 
-/** Moves `children` sideways under a finger, and once it's pulled far enough, on by a day in the
- *  way it went: out at one side, and the next day's in from the other. */
 function SwipesDays({
   onStep,
   children,
@@ -214,9 +210,6 @@ function SwipesDays({
   );
 }
 
-/** What each paper's card in the pile shows for `day`: the day's page with its events and whether
- *  it's written on, whose ink the device pulls while the pile shows it; the day's week; and its
- *  month. */
 function usePileFaces(day: string, today: string): Record<Paper, PileFace> {
   const { state, sync } = useHousehold();
   const pageId = dayPageId(day);

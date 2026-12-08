@@ -4,10 +4,9 @@ import { holdToLift, type RowGestures } from "./row-gestures";
 
 const slop = 6;
 
-/** Lets a mouse drag a row up or down at once, unless it first moves sideways, as swiping a list
- *  does, or a finger once it has held the row still. Until then the pointer scrolls or taps as
- *  usual; after a drag, the click that follows doesn't open the row, and a mouse never selects its
- *  text. Returns the props for the row's view. */
+/** Lets a mouse drag a row up or down at once unless it first moves sideways, or a finger once it
+ *  has held the row still. Until then the pointer scrolls, swipes or taps; after a drag, the click
+ *  that follows doesn't open the row, nor does a mouse select its text. Returns the row's props. */
 export function useRowDrag(
   gestures: RowGestures,
   enabled: boolean,

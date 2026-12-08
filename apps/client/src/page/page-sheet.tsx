@@ -50,9 +50,9 @@ import { tapSlop } from "./sticker-drag";
 
 const topSlop = 0.5;
 
-/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet, so all
- *  on it moves in every frame of a pinch, drawn sharp again once it rests. A touch that moves or
- *  zooms it isn't a tap, and a drag down from its top pulls off a paper it lies on. */
+/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet, so it
+ *  all moves in every frame of a pinch, drawn sharp again once it rests. A touch that moves or zooms
+ *  it isn't a tap, and a drag down from its top pulls off a paper it lies on. */
 export function PageSheet({
   size,
   ruling,
