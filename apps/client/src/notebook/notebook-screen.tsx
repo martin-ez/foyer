@@ -78,22 +78,12 @@ export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
   );
 }
 
-/** The title row of a space's `notebook` with the whole width: the button that brings the list
- *  back, `onBringListBack`, the space's name over Notebook, where the page is, the arrows that turn
- *  it, Add page and the note's menu. */
-export function SpreadNotebookTitle({
-  notebook,
-  onBringListBack,
-}: {
-  notebook: Notebook;
-  onBringListBack: () => void;
-}) {
+/** The title row of a space's `notebook` once its page has spread from beside the list: the
+ *  button that brings the list back, the space's name over Notebook, where the page is, the arrows
+ *  that turn it, Add page and the note's menu. */
+export function SpreadNotebookTitle({ notebook }: { notebook: Notebook }) {
   return (
-    <TitleRow
-      title={notebook.name}
-      subtitle="Notebook"
-      before={<BringListBack kind="notebook" onPress={onBringListBack} />}
-    >
+    <TitleRow title={notebook.name} subtitle="Notebook" before={<BringListBack kind="notebook" />}>
       {notebook.where ? <Text style={text.subtitle}>{notebook.where}</Text> : null}
       <Arrows unit="page" {...notebook.turning} />
       {notebook.writable ? (

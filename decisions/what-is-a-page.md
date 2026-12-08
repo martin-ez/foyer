@@ -1,5 +1,5 @@
 # What is a page?
-Decided in #10, #16, #17, #23, #24, #30, #64, #80, #29, #333, #334, #335 and #327
+Decided in #10, #16, #17, #23, #24, #30, #64, #80, #29, #333, #334, #335, #327 and #361
 
 **Applies when:** building any view people write on, laying things out on a page, storing or syncing pages, positioning anything on a page, or deciding how people move around pages.
 
@@ -9,7 +9,7 @@ Things on a page stack in the order they were added, as on paper: a scribble mad
 
 - **Stacking order:** by when each thing was placed or last moved, by the device's clock, with equal times settled by id. A sticker keeps that time as `placed_at`, the time of the change that placed or moved it, and strokes and text store the same time, so stacking them together needs no conversion.
 
-Pinch zooms within a page so people can write in detail. Moving between month, week and day pages has its own control. While zooming, everything on a page moves with it as one sheet, in every frame of a pinch, including while the view settles or bounces after it. On the iPad, the page and its ink are one zoomable sheet that iOS moves.
+Pinch zooms within a page so people can write in detail. On a wide screen, two fingers zoom a page beside a list out to the whole width and back: as the page grows, its column widens and pushes the list off the view, until the page has the whole width, and spreading further zooms within it; pinching runs the same way back, until the whole page lies beside the list again. The page stays at whatever size the fingers leave it, and the buttons that give it the whole width and bring the list back move it along the same path. Phones have no spread, since a paper lying over the list already has the whole width. Moving between month, week and day pages has its own control. While zooming, everything on a page moves with it as one sheet, in every frame of a pinch, including while the view settles or bounces after it. On the iPad, the page and its ink are one zoomable sheet that iOS moves.
 
 - **Size and unit:**
   - Pages follow paper sizes: A4 portrait, 595.28 × 841.89 points. Week and month pages are the exception, sized at the day page's scale so their ink lines up with the days their views draw under it (`what-does-a-stickers-position-mean.md`):
@@ -42,7 +42,7 @@ Pinch zooms within a page so people can write in detail. Moving between month, w
   - Calendar pages are never deleted.
 
 **Why:**
-- Foyer should feel tangible, like a planner and a notebook. A fixed shape keeps scribbles in the same place on every device and at every zoom level, and the messy, layered look is part of the fun. Pinch belongs to writing, because writing on pages is central.
+- Foyer should feel tangible, like a planner and a notebook. A fixed shape keeps scribbles in the same place on every device and at every zoom level, and the messy, layered look is part of the fun. Pinch belongs to writing, because writing on pages is central. Giving a page the whole width is zooming in on it, so it takes the same gesture rather than one of its own.
 - Paper sizes and points keep handwriting at its real size on every device. Week and month pages show the day pages' columns and the days' squares under their own ink, so they take the size of what they show rather than a paper size. Text is already sized in points, and PDF uses them, so exporting a page (#56) needs no conversion.
 - A size stored with each page travels with it, so an older app still draws a page of a size added after it was built.
 - Each page has one owner, so who sees it follows one rule, as for ink.
@@ -55,6 +55,7 @@ Pinch zooms within a page so people can write in detail. Moving between month, w
 
 **Rejected:**
 - Guides kept on each device or for each person, which would draw the same page differently for different people.
+- A spread that switches a page beside a list to the whole width only from its fitted size, with a separate zoom after it.
 - An infinite canvas, where people get lost. Pages that grow to fit their content, which would move ink out of place. Pinching to move between month, week and day, which clashes with zooming in to write.
 - A3 for month and week pages, where a month's day is about 60 × 45 mm. A2 for month pages and A3 for week pages. A2 landscape for both, like a wall planner, whose ink wouldn't line up with the days drawn under it.
 - Millimetres, which need converting for text sizes and PDF. A range from 0 to 1 across the page, which would stretch ink on pages of another shape. Screen pixels, which differ between devices.

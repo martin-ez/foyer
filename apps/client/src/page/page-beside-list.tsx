@@ -1,6 +1,7 @@
 import { a4Portrait, type PageSize } from "@foyer/shared";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   type HostInstance,
   type LayoutChangeEvent,
   StyleSheet,
@@ -8,22 +9,39 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useLayout } from "../design/styles";
+import { moveEasing, moveMilliseconds } from "../shell/cards-move";
 import { useSheetsOverList } from "../shell/sheets";
-import { type Box, backCoverEdge, besideList, nextPageEdge } from "./beside-list";
+import {
+  type Box,
+  backCoverEdge,
+  besideList,
+  pageSpread,
+  type Span,
+  spreadAmount,
+  spreading,
+} from "./beside-list";
 import {
   BackCover,
+  BringListBackContext,
   type NextPage,
   PageBar,
   type PageKind,
   type Turning,
   TurningEdge,
 } from "./page-bar";
-import { type FittedPage, PageFitContext, type PageFitting } from "./page-fit";
+import { type FittedPage, PageFitContext, type PageFitting, type PageSpreading } from "./page-fit";
 import { deskMargin, type Size } from "./sheet-camera";
 
+/** How wide the page is on the screen while it has spread from beside the list, and whether the
+ *  layout moved it there on its own rather than the fingers. */
+type Spread = { width: number; byLayout: boolean };
+
 /** A view's page, `children`, beside its list on a wide screen, under its bar, with sheets over
- *  the list. With the whole width, the list goes and the page is fitted by its width. On a phone,
- *  or unless it's `beside` its list, the title, the list and the page lie in a column. */
+ *  the list. Spreading two fingers on the page, or its bar's button, widens its column as the page
+ *  grows, pushing the list off the view, until it has the whole width, with the view's title
+ *  across the top and the next page's edge at the right; pinching it, or `BringListBack` in the
+ *  title, runs the same way back. On a phone, or unless it's `beside` its list, the title, the
+ *  list and the page lie in a column. */
 export function PageBesideList({
   kind,
   beside = true,
@@ -32,7 +50,6 @@ export function PageBesideList({
   page,
   where,
   turning,
-  spread,
   onSpread,
   onTurn,
   next,
@@ -42,7 +59,7 @@ export function PageBesideList({
   /** What the page is: a notebook's or a day's. */
   kind: PageKind;
   beside?: boolean;
-  /** The view's title row, above the list, or across the view with the page's whole width. */
+  /** The view's title row, above the list, or across the view once the page has spread. */
   title: ReactNode;
   list: ReactNode;
   /** The page's size, which sizes its column; without it, there's no bar. */
@@ -50,10 +67,9 @@ export function PageBesideList({
   /** Where the page is, such as Page 11 of 12, said in its bar. */
   where?: string;
   turning?: Turning;
-  /** Whether the page has the whole width. */
-  spread: boolean;
-  onSpread: (spread: boolean) => void;
-  /** Turns to the next page, from its edge peeking in at the right while it has the whole width. */
+  /** Told whether the page has spread from beside the list, as far as it has. */
+  onSpread?: (spread: boolean) => void;
+  /** Turns to the next page, from its edge peeking in at the right while it has spread. */
   onTurn?: () => void;
   /** What's printed on the next page, which its edge shows. */
   next?: NextPage;
@@ -64,69 +80,139 @@ export function PageBesideList({
 }) {
   const layout = useLayout();
   const [view, setView] = useState<Size | null>(null);
+  const [titleHeight, setTitleHeight] = useState(0);
+  const [besideFitted, setBesideFitted] = useState<FittedPage | null>(null);
   const [fitted, setFitted] = useState<FittedPage | null>(null);
   const [edgeHeight, setEdgeHeight] = useState(0);
-  const lies = !layout.wide || !beside ? "stacked" : spread && page ? "spread" : "beside";
+  const [spread, setSpread] = useState<Spread | null>(null);
+  const widths =
+    layout.wide && beside && page && view
+      ? pageSpread(view, page, layout, besideFitted?.width)
+      : null;
+  const width = spread?.width ?? widths?.beside.width ?? 0;
+  const amount = widths ? spreadAmount(widths, width) : 0;
+  const lies = !layout.wide || !beside ? "stacked" : amount > 0 && page ? "spread" : "beside";
   const listRef = useRef<HostInstance>(null);
   useSheetsOverList(listRef, lies === "beside");
-  const at = lies === "beside" && view ? besideList(view, page ?? a4Portrait, layout) : null;
-  const fitting = useMemo<PageFitting>(
-    () => ({ fit: lies === "spread" ? "width" : "page", onFitted: setFitted }),
-    [lies],
+
+  const latest = useRef({ widths, onSpread });
+  latest.current = { widths, onSpread };
+  const told = useRef(false);
+  const motion = useRef<Animated.CompositeAnimation | null>(null);
+  const spreadTo = useRef((next: Spread | null) => {
+    const { widths, onSpread } = latest.current;
+    const spreads = next !== null && widths !== null && spreadAmount(widths, next.width) > 0;
+    setSpread(spreads ? next : null);
+    if (told.current !== spreads) {
+      told.current = spreads;
+      onSpread?.(spreads);
+    }
+  }).current;
+  const moveTo = (to: "whole" | "beside") => {
+    motion.current?.stop();
+    if (!widths) return;
+    const toWidth = to === "whole" ? widths.whole.width : widths.beside.width;
+    const moving = new Animated.Value(width);
+    moving.addListener(({ value }) => spreadTo({ width: value, byLayout: true }));
+    const animation = Animated.timing(moving, {
+      toValue: toWidth,
+      duration: moveMilliseconds,
+      easing: moveEasing,
+      useNativeDriver: false,
+    });
+    motion.current = animation;
+    animation.start(({ finished }) => {
+      moving.removeAllListeners();
+      if (finished) spreadTo(to === "beside" ? null : { width: toWidth, byLayout: true });
+    });
+  };
+  const bringListBack = () => moveTo("beside");
+
+  const onWidth = useRef((width: number) => {
+    motion.current?.stop();
+    spreadTo({ width, byLayout: false });
+  }).current;
+  const besideWidth = widths?.beside.width;
+  const wholeWidth = widths?.whole.width;
+  const room = widths ? widths.column.width - deskMargin * 2 : undefined;
+  const byLayout = spread?.byLayout ?? true;
+  const pageSpreading = useMemo<PageSpreading | undefined>(
+    () =>
+      besideWidth !== undefined &&
+      wholeWidth !== undefined &&
+      room !== undefined &&
+      lies !== "stacked"
+        ? { beside: besideWidth, whole: wholeWidth, room, width, byLayout, onWidth }
+        : undefined,
+    [besideWidth, wholeWidth, room, width, byLayout, lies, onWidth],
   );
+  const fitting = useMemo<PageFitting>(
+    () => ({
+      fit: lies === "spread" ? "width" : "page",
+      onFitted: lies === "beside" ? setBesideFitted : setFitted,
+      spread: pageSpreading,
+    }),
+    [lies, pageSpreading],
+  );
+
+  const at = lies === "beside" && view ? besideList(view, page ?? a4Portrait, layout) : null;
+  const across = lies === "spread" && widths && view ? spreading(widths, amount, view.width) : null;
   const measure = ({ nativeEvent }: LayoutChangeEvent) =>
     setView({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
-  const edge = nextPageEdge(layout);
   const edgeTop = fitted ? Math.max(0, edgeHeight - fitted.deskHeight + fitted.top) : 0;
-  const scale = fitted && page && page.width > 0 ? fitted.width / page.width : 0;
+  const shownWidth = widths ? Math.min(width, widths.whole.width) : 0;
+  const scale = page && page.width > 0 ? shownWidth / page.width : 0;
 
   return (
-    <View style={styles.fill} onLayout={measure}>
-      <View ref={listRef} style={[styles.above, lies === "beside" ? placed(at?.list) : null]}>
-        {title}
-        <View
-          style={lies === "spread" ? styles.away : lies === "beside" ? styles.fill : styles.natural}
-        >
-          {list}
-        </View>
-      </View>
-      <View
-        style={
-          lies === "beside" ? placed(at?.page) : lies === "spread" ? styles.spread : styles.fill
-        }
-      >
-        {lies === "beside" && page ? (
-          <PageBar
-            kind={kind}
-            where={where}
-            turning={turning}
-            width={fitted?.width ?? at?.pageWidth}
-            onWholeWidth={() => onSpread(true)}
-          />
-        ) : null}
-        <View
-          style={
-            lies === "spread"
-              ? [styles.fill, { marginLeft: layout.margin - deskMargin, marginRight: -deskMargin }]
-              : styles.fill
-          }
-        >
-          <PageFitContext value={fitting}>{children}</PageFitContext>
-        </View>
-        {lies === "spread" ? (
+    <BringListBackContext value={bringListBack}>
+      <View style={styles.fill} onLayout={measure}>
+        <View ref={listRef} style={[styles.above, lies === "beside" ? placed(at?.list) : null]}>
           <View
-            style={{ width: edge }}
-            onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
+            style={styles.above}
+            onLayout={({ nativeEvent }) => setTitleHeight(nativeEvent.layout.height)}
           >
-            {onTurn ? (
-              <TurningEdge kind={kind} top={edgeTop} next={next} scale={scale} onTurn={onTurn} />
-            ) : cover ? (
-              <BackCover colour={cover} top={edgeTop} width={backCoverEdge(layout)} />
-            ) : null}
+            {title}
           </View>
-        ) : null}
+          <View
+            style={
+              lies === "beside"
+                ? styles.fill
+                : lies === "spread"
+                  ? pushed(across?.list, amount, (view?.height ?? 0) - titleHeight)
+                  : styles.natural
+            }
+          >
+            {list}
+          </View>
+        </View>
+        <View style={lies === "beside" ? placed(at?.page) : styles.fill}>
+          {lies === "beside" && page ? (
+            <PageBar
+              kind={kind}
+              where={where}
+              turning={turning}
+              width={besideFitted?.width ?? at?.pageWidth}
+              onWholeWidth={() => moveTo("whole")}
+            />
+          ) : null}
+          <View style={lies === "spread" ? column(across?.page) : styles.fill}>
+            <PageFitContext value={fitting}>{children}</PageFitContext>
+          </View>
+          {lies === "spread" ? (
+            <View
+              style={[column(across?.edge), amount < 1 ? styles.clipped : null]}
+              onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
+            >
+              {onTurn ? (
+                <TurningEdge kind={kind} top={edgeTop} next={next} scale={scale} onTurn={onTurn} />
+              ) : cover ? (
+                <BackCover colour={cover} top={edgeTop} width={backCoverEdge(layout)} />
+              ) : null}
+            </View>
+          ) : null}
+        </View>
       </View>
-    </View>
+    </BringListBackContext>
   );
 }
 
@@ -135,10 +221,20 @@ function placed(box: Box | undefined): ViewStyle {
   return { position: "absolute", ...box };
 }
 
+function column(span: Span | undefined): ViewStyle {
+  if (!span) return styles.away;
+  return { position: "absolute", top: 0, bottom: 0, ...span };
+}
+
+function pushed(span: Span | undefined, amount: number, height: number): ViewStyle {
+  if (!span || amount >= 1) return styles.away;
+  return { position: "absolute", top: "100%", height: Math.max(0, height), ...span };
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   above: { zIndex: 1 },
   natural: { flexShrink: 0 },
   away: { display: "none" },
-  spread: { flex: 1, flexDirection: "row" },
+  clipped: { overflow: "hidden" },
 });

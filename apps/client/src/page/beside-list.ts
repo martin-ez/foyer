@@ -51,6 +51,64 @@ export function besideList(view: Size, page: PageSize, layout: Layout): BesideLi
   };
 }
 
+/** Where a page lies across a view, in points from the view's left edge. */
+export type Span = { left: number; width: number };
+
+/** How a page beside a list spreads to the whole width: where the page itself lies beside the
+ *  list and with the whole width, and where the page's column, with the desk's margin around the
+ *  page, and the list's column lie beside each other. */
+export type PageSpread = { beside: Span; whole: Span; column: Span; list: Span };
+
+/** How a page of `page`'s size spreads from beside its list to the whole width of a view `view`
+ *  points large laid out as `layout`: beside the list, as wide as it's fitted there under its
+ *  bars, `besideWidth`, in the middle of its column, and with the whole width, from the view's
+ *  margin to the next page's edge. */
+export function pageSpread(
+  view: Size,
+  page: PageSize,
+  layout: Layout,
+  besideWidth?: number,
+): PageSpread {
+  const at = besideList(view, page, layout);
+  const width = besideWidth ?? at.pageWidth;
+  const whole = view.width - layout.margin - nextPageEdge(layout);
+  return {
+    beside: { left: at.page.left + (at.page.width - width) / 2, width },
+    whole: { left: layout.margin, width: Math.max(width, whole) },
+    column: { left: at.page.left, width: at.page.width },
+    list: { left: at.list.left, width: at.list.width },
+  };
+}
+
+/** How far a page `width` points wide on screen has spread: not at all at its width beside the
+ *  list, and fully at its width with the whole width, or wider. */
+export function spreadAmount({ beside, whole }: PageSpread, width: number): number {
+  const range = whole.width - beside.width;
+  if (!(range > 0)) return width > beside.width ? 1 : 0;
+  return Math.min(1, Math.max(0, (width - beside.width) / range));
+}
+
+/** Where the list's column, the page's column and the next page's edge lie across a view
+ *  `viewWidth` points wide while its page spreads by `amount`, from 0 beside the list to 1 with
+ *  the whole width: the page's column grows from where it lies beside the list to the whole width
+ *  with the desk's margin around it, pushing the list off the view's left edge, while the next
+ *  page's edge comes out from under the page's right edge. */
+export function spreading(
+  { beside, whole, column, list }: PageSpread,
+  amount: number,
+  viewWidth: number,
+): { list: Span; page: Span; edge: Span } {
+  const share = Math.min(1, Math.max(0, amount));
+  const along = (from: number, to: number) => from + (to - from) * share;
+  const left = along(column.left, whole.left - deskMargin);
+  const right = along(beside.left, whole.left) + along(beside.width, whole.width);
+  return {
+    list: { left: list.left + left - column.left, width: list.width },
+    page: { left, width: along(column.width, whole.width + deskMargin * 2) },
+    edge: { left: right, width: Math.max(0, viewWidth - whole.left - whole.width) * share },
+  };
+}
+
 /** How wide the next page's edge is beside a page with the whole width, or a notebook's page on a
  *  phone, laid out as `layout`. */
 export function nextPageEdge(layout: Layout): number {
