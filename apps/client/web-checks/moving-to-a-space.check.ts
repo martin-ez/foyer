@@ -38,7 +38,14 @@ function message(page: Page, said: string): Locator {
 }
 
 async function carryOnto(page: Page, title: string, onto: string, screenshotOver?: string) {
-  const row = await boxOf(taskRow(page, title));
+  let row = await boxOf(taskRow(page, title));
+  await expect
+    .poll(async () => {
+      const was = row;
+      row = await boxOf(taskRow(page, title));
+      return row.x === was.x && row.y === was.y;
+    })
+    .toBe(true);
   const start = { x: row.x + row.width / 3, y: row.y + row.height / 2 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
@@ -99,9 +106,12 @@ test("moves a task to another space by dropping it on that space's card, and Und
 
 test("moves a task from a day's list to another space, where the list still shows it", async ({
   page,
-}) => {
-  await openSpaceOfItsOwn(page);
+}, testInfo) => {
+  await signIn(page, memberOfItsOwn(movingMembers, testInfo));
+  await upToDate(page);
+  const from = await createSpaceOfItsOwn(page);
   const to = await createSpaceOfItsOwn(page);
+  await openSpace(page, from);
   const bins = await addDatedTask(page, await todayInBrowser(page), {
     title: `Bins out ${Date.now()}`,
   });

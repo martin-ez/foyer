@@ -94,8 +94,8 @@ export const inboxMembers: Readonly<Record<string, string>> = {
   phone: "inbox.phone@example.com",
 };
 
-/** Members only the check of moving a task holding an event signs in as, one for each viewport,
- *  since it connects Google Calendar to add the event. */
+/** Members only the checks of moving tasks to spaces sign in as, one for each viewport, so a day's
+ *  list holds only their tasks, and since one connects Google Calendar to add an event. */
 export const movingMembers: Readonly<Record<string, string>> = {
   ipad: "moving.ipad@example.com",
   phone: "moving.phone@example.com",
