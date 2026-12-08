@@ -182,15 +182,15 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await page.getByLabel("Starts at").fill("7pm");
   await expect(page.getByText("Times are as in 19:00.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add event" })).toBeDisabled();
-  await page.getByLabel("Starts at").fill("19:00");
+  await page.getByLabel("Starts at").fill("10:00");
   await page.getByLabel("Last day").fill(itsDate);
-  await page.getByLabel("Ends at").fill("20:00");
+  await page.getByLabel("Ends at").fill("11:00");
   await page.getByRole("checkbox", { name: "In Work" }).click();
   await saveScreenshot(page, testInfo, "event-editor");
   await addCapturedEvent(page, title);
   const itsPage = dayPage(page, await openDayInWeek(page, itsWeeks, 3));
   const listed = itsPage.getByRole("button", { name: `Event: ${title}` });
-  await expect(listed).toHaveAccessibleName(/ to 8:00/);
+  await expect(listed).toHaveAccessibleName(/ to 11:00/);
   await saveScreenshot(page, testInfo, "event-on-its-day");
 
   await listed.click();
