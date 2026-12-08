@@ -2,11 +2,9 @@ import { StyleSheet, View } from "react-native";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
-/** What a picture shows: a plus to add, crosses to close, the chevron beside a view's title, the
- *  arrows back and on, a menu's dots, a day, a week and a month, corners pointing out and in, a
- *  pen's tick, an event's ticket, a page with a plus, to add one, a letter to add text, a sticker
- *  with a plus, to stick one, a page with each of its guides, and the Pencil's pen, even line and
- *  eraser. */
+/** What a picture shows: a plus to add, crosses to close, a title's chevron, arrows, a menu's dots,
+ *  a day, a week and a month, corners out and in, a pen's tick, an event's ticket, a page with a
+ *  plus, and a page's tools: a letter for text, a sticker, its guides and the Pencil's tools. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -42,7 +40,6 @@ type Mark =
 
 const grid = 24;
 
-/** A page with its top-right corner folded, which a page's pictures are drawn on. */
 const pageOutline: Mark[] = [
   { line: [7, 3, 14, 3] },
   { line: [14, 3, 18, 7] },

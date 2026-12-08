@@ -36,9 +36,8 @@ import { deskMargin, type Size } from "./sheet-camera";
 type Spread = { width: number; byLayout: boolean };
 
 /** A view's page, `children`, beside its list on a wide screen, under its bar, which holds the
- *  page's tools, with sheets over the list. Spreading it widens its column as it grows, until it
- *  has the whole width, where the view's title row holds them. On a phone, or unless it's `beside`
- *  its list, the title, the list and the page lie in a column, with the page's tools above it. */
+ *  page's tools, with sheets over the list. Spreading it widens its column until it has the whole
+ *  width. On a phone, or unless it's `beside` its list, the title, the list and the page stack. */
 export function PageBesideList({
   kind,
   beside = true,

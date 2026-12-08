@@ -40,12 +40,9 @@ const words = {
 
 const pictureReach = (sizes.touchTarget - sizes.icon.large) / 2;
 
-/** The bar above a page beside a list, `width` points wide, as the page is, and over it, `inset`
- *  points right of the middle of the page's column, as far as the page lies: what the page is, and
- *  `where` it is, such as Page 11 of 12, the page's tools, `turning`'s arrows, and the button that
- *  gives it the whole width. Above a day's page, only Page, its tools and that button. The tools go
- *  on a line of their own under the rest where they don't fit beside it, and while the page's
- *  text's tools take the whole bar, they're all it holds. */
+/** The bar above a page beside a list, `width` points wide and `inset` as the page is: what it is,
+ *  `where` it is, its tools, `turning`'s arrows and the button that gives it the whole width. The
+ *  tools wrap under the rest when they don't fit, and the text's tools take the whole bar. */
 export function PageBar({
   kind,
   where,

@@ -70,7 +70,7 @@ type PageViewProps = {
 
 /** A page as everyone on it sees it: what's printed on it, its text, its stickers, which can be
  *  moved, ticked and tapped, its ink, which the Apple Pencil writes and erases on the iPad, and
- *  where others are pointing, with its tools in the bar around it that holds them, or above it. It's drawn only while in front, and this device is on the page only
+ *  where others are pointing. It's drawn only while in front, and this device is on the page only
  *  while no layer lies in front of it. */
 export function PageView(props: PageViewProps) {
   const covered = useCovered();
