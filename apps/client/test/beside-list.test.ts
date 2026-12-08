@@ -91,6 +91,14 @@ describe("spreading a page beside a list to the whole width", () => {
     expect(spreadAmount(spread, spread.whole.width * 2)).toBe(1);
   });
 
+  it("has spread all the way once it's any wider, when the whole width is no wider than beside the list", () => {
+    const room = { left: 0, width: 500 };
+    const narrow = { beside: room, whole: room, column: room, list: room };
+
+    expect(spreadAmount(narrow, 500)).toBe(0);
+    expect(spreadAmount(narrow, 501)).toBe(1);
+  });
+
   it("lays the page's column where it lies beside the list before the page spreads", () => {
     const across = spreading(spread, 0, view.width);
 

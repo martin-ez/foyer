@@ -228,18 +228,41 @@ describe("spreading a page beside a list", () => {
       beside,
       desk(widths.beside),
       page,
-      1.5,
+      1.8,
       middle,
-      {
-        x: 0,
-        y: 0,
-      },
+      { x: 0, y: 0 },
       widths,
     );
 
-    expect(width).toBeCloseTo(600);
-    expect(camera.scale).toBeCloseTo(600 / page.width);
+    expect(width).toBeCloseTo(720);
+    expect(camera.scale).toBeCloseTo(720 / page.width);
     expect(onPage(camera)).toBeCloseTo(onPage(beside));
+  });
+
+  it("moves the page up and down with the fingers while it spreads, keeping it across its column", () => {
+    const still = zoomSpread(
+      beside,
+      desk(widths.beside),
+      page,
+      1.8,
+      middle,
+      { x: 0, y: 0 },
+      widths,
+    );
+
+    const moved = zoomSpread(
+      beside,
+      desk(widths.beside),
+      page,
+      1.8,
+      middle,
+      { x: 40, y: 5 },
+      widths,
+    );
+
+    expect(moved.camera.y).toBeCloseTo(still.camera.y + 5);
+    expect(moved.camera.x).toBe(deskMargin);
+    expect(moved.width).toBe(still.width);
   });
 
   it("goes no narrower than its width beside the list", () => {
