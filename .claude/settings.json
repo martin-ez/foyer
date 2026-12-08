@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sh '/opt/claude/fred-workflow/plugins/rules/hooks/strict-pr-gate.sh' --checked)"
+    ]
+  }
+}
