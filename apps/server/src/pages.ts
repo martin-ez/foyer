@@ -29,9 +29,9 @@ const pageKinds: Partial<Record<PageKind, PageKindName>> = {
   [PageKind.ITEM]: "item",
 };
 
-/** Creates a page the member can see: a calendar page, a task's body page, or a note's first page
- *  or a page added to it, with the guides it names. Creating one that exists, or was deleted, or
- *  whose item was deleted, has no effect, so devices creating it offline write on the first one. */
+/** Creates a page the member can see: a calendar page, a task's or an event's body page, or a
+ *  note's first page or a page added to it, with the guides it names. Creating one that exists, or
+ *  was deleted, or whose item was deleted, has no effect, so offline devices write on the first. */
 export function createPage(
   sql: SqlStorage,
   memberId: string,
@@ -51,7 +51,6 @@ export function createPage(
     const item = itemOf(sql, page.itemId);
     if (item === "deleted") return { seq: nextSeq(sql), changed: [], unchanged: [key] };
     if (!item || !canSee(sql, memberId, item.space_id)) return { refused: "There's no such item." };
-    if (item.kind === "event") return { refused: "An event's body page can't be made for now." };
     if (added && item.kind !== "note") return { refused: "Only a note has pages added to it." };
   }
   const [existing] = sql

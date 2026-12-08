@@ -248,7 +248,7 @@ describe("a note's pages", () => {
     expect(await device.updates()).toEqual([]);
   });
 
-  it("refuses an event's body page, and a page added to an event", async () => {
+  it("refuses a page added to an event", async () => {
     const { token } = await signIn(alex);
     const device = await connect(alex);
     await connectGoogle(token);
@@ -263,13 +263,11 @@ describe("a note's pages", () => {
     await device.push(dinner);
     await device.updates();
 
-    const committed = await device.push(
-      pageCreate(firstPage(idOf(dinner))),
-      pageCreate(addedPage(idOf(dinner))),
-    );
+    const committed = await device.push(pageCreate(addedPage(idOf(dinner))));
 
-    const refused = { refused: "An event's body page can't be made for now." };
-    expect(committed.results.map(resultOf)).toEqual([refused, refused]);
+    expect(resultOf(committed.results[0])).toEqual({
+      refused: "Only a note has pages added to it.",
+    });
   });
 
   it("refuses a page added to a note with the id of another note's page", async () => {

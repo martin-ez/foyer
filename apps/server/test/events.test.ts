@@ -37,6 +37,9 @@ import {
   spaceRename,
   spaceSetArchived,
   stickerPlace,
+  strokeAdd,
+  textBlockCreate,
+  textGroupCreate,
 } from "./sync-device";
 
 const alex = "member@example.com";
@@ -165,6 +168,24 @@ function addInGoogle(account: string, spaceName: string, fields: FakeEventFields
     end: { dateTime: "2026-11-20T20:00:00Z" },
     ...fields,
   });
+}
+
+function bodyPage(itemId: string): ChangeInit {
+  return pageCreate({ pageId: itemPageId(itemId), kind: PageKind.ITEM, itemId, ...a4Portrait });
+}
+
+async function itemPagesOf(device: Device): Promise<string[]> {
+  const pages = new Set<string>();
+  for (const { row } of await received(device)) {
+    if (row.case === "page" && row.value.kind === PageKind.ITEM) pages.add(row.value.id);
+    if (row.case === "deleted" && row.value.kind === RowKind.PAGE) pages.delete(row.value.id);
+  }
+  return [...pages];
+}
+
+async function strokesOn(device: Device, pageId: string): Promise<string[]> {
+  const rows = (await device.catchUpInk(pageId)).flatMap(({ rows }) => rows);
+  return rows.flatMap(({ row }) => (row.case === "stroke" ? [row.value.id] : []));
 }
 
 /** Lets the time between reads pass while a device is connected, and runs the household's work. */
@@ -789,6 +810,64 @@ describe("reading changes made in Google", () => {
   });
 });
 
+describe("an event's body page", () => {
+  it("is made for every member who sees the event, and takes ink, text and references", async () => {
+    const alexs = await member(alex);
+    const sams = await member(sam);
+    const garden = spaceCreate({ name: "Garden", kind: SpaceKind.SHARED });
+    await sams.device.push(garden);
+    await work();
+    const planting = eventCreate(idOf(garden), "Plant the bulbs");
+    const bulbs = itemCreate({ spaceId: idOf(garden), title: "Buy bulbs" });
+    await sams.device.push(planting, bulbs);
+    await work();
+    const pageId = itemPageId(idOf(planting));
+    const stroke = strokeAdd({ pageId });
+    const group = textGroupCreate({ pageId });
+
+    const committed = await alexs.device.push(
+      bodyPage(idOf(planting)),
+      stroke,
+      group,
+      textBlockCreate({ groupId: idOf(group), markdown: "Bring the trowel" }),
+      stickerPlace({ pageId, itemId: idOf(bulbs) }),
+    );
+
+    expect(committed.results.map(resultOf)).toEqual(Array(5).fill({ committed: true }));
+    for (const { device } of [alexs, sams]) {
+      expect(await itemPagesOf(device)).toEqual([pageId]);
+      expect(await strokesOn(device, pageId)).toEqual([idOf(stroke)]);
+    }
+  });
+
+  it.each(["in Foyer", "in Google"] as const)(
+    "is deleted with its event, when the event is deleted %s",
+    async (where) => {
+      const { device } = await member(alex);
+      const dinner = await addInPersonal(device, "Dinner");
+      const pageId = itemPageId(dinner);
+      await device.push(bodyPage(dinner), strokeAdd({ pageId }));
+      await work();
+      await device.updates();
+
+      if (where === "in Foyer") {
+        await device.push(itemDelete(dinner));
+        await work();
+      } else {
+        const [inGoogle] = googleEvents(alexsAccount, "Personal");
+        fakeGoogle.removeEvent(calendarOf(alexsAccount, "Personal"), inGoogle?.id ?? "");
+        await readAgain();
+      }
+
+      const deleted = (await device.updates()).flatMap(({ row }) =>
+        row.case === "deleted" && row.value.kind === RowKind.PAGE ? [row.value.id] : [],
+      );
+      expect(deleted).toEqual([pageId]);
+      expect(await itemPagesOf(device)).toEqual([]);
+    },
+  );
+});
+
 describe("events moved in Google from one of Foyer's calendars to another", () => {
   type Calendar = [account: string, spaceName: string];
 
@@ -811,10 +890,6 @@ describe("events moved in Google from one of Foyer's calendars to another", () =
     const eventId = fakeGoogle.eventsOf(fromId).find(({ summary }) => summary === title)?.id ?? "";
     fakeGoogle.moveEvent(fromId, eventId, calendarOf(...to));
     return eventId;
-  }
-
-  function bodyPage(itemId: string): ChangeInit {
-    return pageCreate({ pageId: itemPageId(itemId), kind: PageKind.ITEM, itemId, ...a4Portrait });
   }
 
   async function seenBy(device: Device) {
@@ -896,6 +971,28 @@ describe("events moved in Google from one of Foyer's calendars to another", () =
     expect((await eventsOf(alexs.device)).get(dinner)?.spaceId).toBe(
       (await spaceNamed(alexs.device, "Personal")).id,
     );
+  });
+
+  it("takes the event's body page with it, out of the sight of members who can't see its new space", async () => {
+    const alexs = await member(alex);
+    const sams = await member(sam);
+    const garden = spaceCreate({ name: "Garden", kind: SpaceKind.SHARED });
+    await sams.device.push(garden);
+    await work();
+    const planting = await addIn(alexs.device, idOf(garden), "Plant the bulbs");
+    const pageId = itemPageId(planting);
+    const stroke = strokeAdd({ pageId });
+    await alexs.device.push(bodyPage(planting), stroke);
+    await work();
+    const seenBySam = await itemPagesOf(sams.device);
+
+    moveInGoogle("Plant the bulbs", [samsAccount, "Garden"], [alexsAccount, "Personal"]);
+    await readAgain();
+
+    expect(seenBySam).toEqual([pageId]);
+    expect(await itemPagesOf(sams.device)).toEqual([]);
+    expect(await itemPagesOf(alexs.device)).toEqual([pageId]);
+    expect(await strokesOn(alexs.device, pageId)).toEqual([idOf(stroke)]);
   });
 
   it("takes the event out of the task it was under, peeling its sticker off the task's body page", async () => {
