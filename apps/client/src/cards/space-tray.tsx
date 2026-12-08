@@ -1,0 +1,452 @@
+import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  type HostInstance,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { text, useLayout } from "../design/styles";
+import { boxShadow, colours, depth, liftedHold, radii, sizes, spacing } from "../design/tokens";
+import type { Box } from "../page/beside-list";
+import type { Size } from "../page/sheet-camera";
+import { useHousehold } from "../shell/household";
+import { useHeldList } from "../shell/sheets";
+import { useOfferUndo } from "../shell/undo-message";
+import type { Point } from "../tasks/row-gestures";
+import { Card } from "./card";
+import {
+  cardUnder,
+  inside,
+  type TrayCard,
+  type TrayRow,
+  trayCards,
+  trayPlace,
+  trayScrolled,
+} from "./tray";
+
+/** A row picked up off a list: its item, how the row looks, where it lay in the window, where it
+ *  was picked up, and what to call once it has gone where it goes, into a card, back into its
+ *  list, or wherever its list moves it, so the list can show its row again. */
+export type Carried = {
+  item: Item;
+  look: ReactNode;
+  row: Box;
+  from: Point;
+  onSettled: () => void;
+};
+
+/** Carries rows picked up off lists to the spaces' cards, in a tray that slides up while a row is
+ *  held. Points are in the window's points. */
+export type Carrying = {
+  /** Picks a row up: the tray slides up, and the row follows the finger over everything. */
+  lift(carried: Carried): void;
+  /** Moves the row to `at`. Returns whether it's over the tray. */
+  move(at: Point): boolean;
+  /** Lets the row go `at`: on a card that takes it, its item moves there and the view offers Undo,
+   *  and on one that doesn't, the view says why. Returns false outside the tray, where the row's
+   *  list moves it within itself. */
+  drop(at: Point): boolean;
+  /** Puts the row back where it was picked up, as when the system takes the touch. */
+  cancel(): void;
+};
+
+type Phase = "carrying" | "settling" | "leaving";
+
+type Shown = { carried: Carried; cards: readonly TrayCard[]; phase: Phase };
+
+type CardLaidOut = { x: number; y: number; width: number; height: number };
+
+const CarryingContext = createContext<Carrying | null>(null);
+
+const useNativeDriver = false;
+const moveMilliseconds = 260;
+const easing = Easing.out(Easing.cubic);
+const shrunkInCard = 0.3;
+
+/** Carries rows picked up off the lists inside it to the spaces' cards, or null outside one. */
+export function useCarrying(): Carrying | null {
+  return use(CarryingContext);
+}
+
+/** Lets the lists in `children` carry their rows to the spaces' cards with `useCarrying`, and
+ *  draws over them the tray, which slides up while a row is held, and the row carried. Put it
+ *  inside `OffersUndo`, over the whole view. */
+export function CarriesToSpaces({ children }: { children: ReactNode }) {
+  const { member, state, sync } = useHousehold();
+  const offer = useOfferUndo();
+  const layout = useLayout();
+  const insets = useSafeAreaInsets();
+  const layerRef = useRef<HostInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [layer, setLayer] = useState<Size>({ width: 0, height: 0 });
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [overTray, setOverTray] = useState(false);
+  const [under, setUnder] = useState<number | null>(null);
+  const [trayHeight, setTrayHeight] = useState(0);
+  const [labelHeight, setLabelHeight] = useState(0);
+  const list = useHeldList(layerRef, shown !== null);
+  const place = trayPlace({ layer, layout, list: list.box });
+  const [motion] = useState(() => ({
+    point: new Animated.ValueXY({ x: 0, y: 0 }),
+    narrow: new Animated.Value(0),
+    into: new Animated.Value(0),
+    tray: new Animated.Value(0),
+    dim: new Animated.Value(0),
+  }));
+
+  const live = useRef({
+    origin: { x: 0, y: 0 } as Point,
+    shown: null as Shown | null,
+    pointer: { x: 0, y: 0 } as Point,
+    overTray: false,
+    under: null as number | null,
+    tray: { left: 0, top: 0, width: 0, height: 0 } as Box,
+    cards: [] as CardLaidOut[],
+    scrolled: 0,
+    content: 0,
+  });
+  const latest = useRef({ member, state, sync, offer, wide: layout.wide });
+  latest.current = { member, state, sync, offer, wide: layout.wide };
+  live.current.shown = shown;
+  live.current.tray = {
+    left: place.left,
+    top: layer.height - trayHeight,
+    width: place.width,
+    height: trayHeight,
+  };
+
+  const carrying = useMemo<Carrying>(() => {
+    const now = live.current;
+    const animate = (value: Animated.Value | Animated.ValueXY, toValue: number | Point) =>
+      Animated.timing(value, { toValue, duration: moveMilliseconds, easing, useNativeDriver });
+    const row = (): TrayRow => ({
+      inset: 0,
+      scrolled: now.scrolled,
+      cards: now.cards,
+      gap: spacing.extraLarge,
+    });
+    const follow = (at: Point) => {
+      now.pointer = at;
+      motion.point.setValue(at);
+      const over = inside(at, now.tray);
+      const index = cardUnder(at, now.tray, row());
+      if (over !== now.overTray) {
+        now.overTray = over;
+        setOverTray(over);
+        animate(motion.narrow, over ? 1 : 0).start();
+        animate(motion.dim, over && !latest.current.wide ? 1 : 0).start();
+      }
+      if (index !== now.under) {
+        now.under = index;
+        setUnder(index);
+      }
+      return over;
+    };
+    const inLayer = ({ x, y }: Point): Point => ({ x: x - now.origin.x, y: y - now.origin.y });
+    const show = (next: (was: Shown | null) => Shown | null) => {
+      now.shown = next(now.shown);
+      setShown(next);
+    };
+    const leave = () => {
+      show((was) => (was ? { ...was, phase: "leaving" } : was));
+      animate(motion.tray, 0).start(({ finished }) => {
+        if (finished) show((was) => (was?.phase === "leaving" ? null : was));
+      });
+    };
+    const settled = (carried: Carried, then?: () => void) => {
+      carried.onSettled();
+      leave();
+      then?.();
+    };
+    const settling = () => {
+      show((was) => (was ? { ...was, phase: "settling" } : was));
+      motion.dim.stopAnimation();
+      animate(motion.dim, 0).start();
+    };
+    const goBack = (carried: Carried, then?: () => void) => {
+      settling();
+      Animated.parallel([
+        animate(motion.point, inLayer(carried.from)),
+        animate(motion.narrow, 0),
+      ]).start(() => settled(carried, then));
+    };
+    const goInto = (carried: Carried, index: number, then: () => void) => {
+      settling();
+      const card = now.cards[index];
+      const { tray } = now;
+      const ghost = ghostOf(carried);
+      if (!card) {
+        settled(carried, then);
+        return;
+      }
+      const centre = {
+        x: tray.left + card.x - now.scrolled + card.width / 2,
+        y: tray.top + card.y + card.height / 2,
+      };
+      const target = {
+        x: centre.x + ghost.grab.x * (ghost.narrowed / ghost.width) - ghost.narrowed / 2,
+        y: centre.y + ghost.grab.y + liftedHold.raise - ghost.height / 2,
+      };
+      Animated.parallel([animate(motion.point, target), animate(motion.into, 1)]).start(() =>
+        settled(carried, then),
+      );
+    };
+    return {
+      lift: (carried) => {
+        const { member, state } = latest.current;
+        const cards = trayCards(carried.item, member.id, state.spaces, state.items);
+        layerRef.current?.measureInWindow((x, y) => {
+          now.origin = { x, y };
+          motion.point.setValue(inLayer(now.pointer));
+        });
+        list.measure();
+        now.overTray = false;
+        now.under = null;
+        now.scrolled = 0;
+        now.cards.length = Math.min(now.cards.length, cards.length);
+        now.pointer = carried.from;
+        motion.point.setValue(inLayer(carried.from));
+        motion.narrow.setValue(0);
+        motion.into.setValue(0);
+        motion.dim.setValue(0);
+        setOverTray(false);
+        setUnder(null);
+        scrollRef.current?.scrollTo({ x: 0, animated: false });
+        show(() => ({ carried, cards, phase: "carrying" }));
+        animate(motion.tray, 1).start();
+      },
+      move: (at) => {
+        if (now.shown?.phase !== "carrying") return false;
+        return follow(inLayer(at));
+      },
+      drop: (at) => {
+        const shownNow = now.shown;
+        if (shownNow?.phase !== "carrying") return false;
+        const over = follow(inLayer(at));
+        const { carried, cards } = shownNow;
+        if (!over) {
+          settling();
+          settled(carried);
+          return false;
+        }
+        const index = now.under;
+        const card = index === null ? undefined : cards[index];
+        const { sync, offer } = latest.current;
+        if (index !== null && card && card.refusal === null) {
+          const was = sync.moveToSpace(carried.item.id, card.spaceId);
+          goInto(carried, index, () => {
+            if (!was) return;
+            offer({
+              message: `${carried.item.title} is in ${card.name}`,
+              undo: () => sync.putBack(carried.item.id, was),
+            });
+          });
+        } else {
+          const refusal = card?.refusal;
+          goBack(carried, refusal ? () => offer({ message: refusal }) : undefined);
+        }
+        return true;
+      },
+      cancel: () => {
+        const shownNow = now.shown;
+        if (shownNow?.phase === "carrying") goBack(shownNow.carried);
+      },
+    };
+  }, [motion, list.measure]);
+
+  const carryingNow = shown?.phase === "carrying";
+  useEffect(() => {
+    if (!carryingNow) return;
+    const now = live.current;
+    let frame = 0;
+    let last = performance.now();
+    const step = (time: number) => {
+      const scrolled = trayScrolled({
+        at: now.pointer,
+        tray: now.tray,
+        scrolled: now.scrolled,
+        content: now.content,
+        edge: sizes.touchTarget,
+        elapsed: time - last,
+      });
+      last = time;
+      if (scrolled !== now.scrolled) {
+        now.scrolled = scrolled;
+        scrollRef.current?.scrollTo({ x: scrolled, animated: false });
+        carrying.move({ x: now.pointer.x + now.origin.x, y: now.pointer.y + now.origin.y });
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [carryingNow, carrying]);
+
+  const ghost = shown && shown.phase !== "leaving" ? ghostOf(shown.carried) : null;
+  const awayBelow = trayHeight > 0 ? trayHeight : layer.height;
+
+  return (
+    <CarryingContext value={carrying}>
+      {children}
+      <View
+        ref={layerRef}
+        style={styles.layer}
+        onLayout={({ nativeEvent }) => {
+          setLayer({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
+          layerRef.current?.measureInWindow((x, y) => {
+            live.current.origin = { x, y };
+          });
+          if (shown) list.measure();
+        }}
+      >
+        {shown ? (
+          <>
+            {layout.wide ? null : (
+              <Animated.View
+                style={[StyleSheet.absoluteFill, styles.dim, { opacity: motion.dim }]}
+              />
+            )}
+            <Animated.View
+              role="group"
+              aria-label="Move to a space"
+              onLayout={({ nativeEvent }) => setTrayHeight(nativeEvent.layout.height)}
+              style={[
+                styles.tray,
+                {
+                  left: place.left,
+                  width: place.width,
+                  paddingBottom: insets.bottom + spacing.large,
+                  transform: [
+                    {
+                      translateY: motion.tray.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [awayBelow, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Text
+                style={[text.detail, styles.label, { left: layout.margin }]}
+                onLayout={({ nativeEvent }) => setLabelHeight(nativeEvent.layout.height)}
+              >
+                Drop it on a space
+              </Text>
+              <ScrollView
+                ref={scrollRef}
+                horizontal
+                scrollEnabled={false}
+                showsHorizontalScrollIndicator={false}
+                onContentSizeChange={(width) => {
+                  live.current.content = width;
+                }}
+                contentContainerStyle={[
+                  styles.cards,
+                  {
+                    paddingHorizontal: layout.margin,
+                    paddingTop: spacing.large + labelHeight + spacing.medium,
+                  },
+                ]}
+              >
+                {shown.cards.map((card, index) => (
+                  <View
+                    key={card.spaceId}
+                    onLayout={({ nativeEvent: { layout: laidOut } }) => {
+                      live.current.cards[index] = laidOut;
+                    }}
+                  >
+                    <Card
+                      place={card.place}
+                      state={
+                        under === index && card.refusal === null && overTray ? "risen" : "tray"
+                      }
+                    />
+                  </View>
+                ))}
+              </ScrollView>
+            </Animated.View>
+            {ghost ? (
+              <Animated.View
+                aria-hidden
+                importantForAccessibility="no-hide-descendants"
+                style={[
+                  styles.ghost,
+                  {
+                    width: motion.narrow.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [ghost.width, ghost.narrowed],
+                    }),
+                    opacity: motion.into.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+                    transform: [
+                      { translateX: motion.point.x },
+                      { translateY: motion.point.y },
+                      {
+                        translateX: motion.narrow.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [
+                            -ghost.grab.x,
+                            -ghost.grab.x * (ghost.narrowed / ghost.width),
+                          ],
+                        }),
+                      },
+                      { translateY: -ghost.grab.y - liftedHold.raise },
+                      { rotate: `${liftedHold.turn}deg` },
+                      {
+                        scale: motion.into.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [liftedHold.scale, shrunkInCard],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {shown.carried.look}
+              </Animated.View>
+            ) : null}
+          </>
+        ) : null}
+      </View>
+    </CarryingContext>
+  );
+}
+
+function ghostOf({ row, from }: Carried) {
+  const width = row.width + spacing.small * 2;
+  return {
+    width,
+    narrowed: Math.min(width, sizes.carried),
+    height: row.height,
+    grab: { x: from.x - row.left + spacing.small, y: from.y - row.top },
+  };
+}
+
+const styles = StyleSheet.create({
+  layer: { ...StyleSheet.absoluteFill, overflow: "hidden", pointerEvents: "none" },
+  dim: { backgroundColor: colours.underTray },
+  tray: {
+    position: "absolute",
+    bottom: 0,
+    backgroundColor: colours.surface,
+    borderTopLeftRadius: radii.tray,
+    borderTopRightRadius: radii.tray,
+    boxShadow: boxShadow(depth.tray),
+  },
+  label: { position: "absolute", top: spacing.large },
+  cards: { flexDirection: "row", alignItems: "flex-start", gap: spacing.extraLarge },
+  ghost: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    paddingHorizontal: spacing.small,
+    borderRadius: radii.held,
+    backgroundColor: colours.sticker,
+    boxShadow: boxShadow(depth.lifted),
+  },
+});

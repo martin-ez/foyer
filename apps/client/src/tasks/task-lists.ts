@@ -1,6 +1,6 @@
 import { byPosition } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { CalendarState, type Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { CalendarState, type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { Completion } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { byCardOrder } from "../cards/card-order";
@@ -136,18 +136,32 @@ export function canMoveTo(
   item: Item,
   spaceId: string,
   items: ReadonlyMap<string, Item>,
-  spaces: readonly Pick<Space, "id" | "calendarState">[],
+  spaces: readonly Pick<Space, "id" | "kind" | "name" | "calendarState">[],
 ): boolean {
-  if (spaceId === item.spaceId) return true;
+  return whyItStays(item, spaceId, items, spaces) === null;
+}
+
+/** Why an item can't move into a space with everything under it, as `canMoveTo` decides, said as
+ *  a sentence, or null when it can. */
+export function whyItStays(
+  item: Item,
+  spaceId: string,
+  items: ReadonlyMap<string, Item>,
+  spaces: readonly Pick<Space, "id" | "kind" | "name" | "calendarState">[],
+): string | null {
+  if (spaceId === item.spaceId) return null;
   const moving = [item.id, ...itemsUnder(item.id, items.values())].flatMap((id) => {
     const found = items.get(id);
     return found ? [found] : [];
   });
-  if (moving.some(({ seriesId }) => seriesId !== "")) return false;
-  if (!moving.some(({ kind }) => kind === ItemKind.EVENT)) return true;
-  return spaces.some(
-    ({ id, calendarState }) => id === spaceId && calendarState !== CalendarState.NONE,
-  );
+  if (moving.some(({ seriesId }) => seriesId !== "")) {
+    return "A repeating event moves with its series, in Google Calendar.";
+  }
+  if (!moving.some(({ kind }) => kind === ItemKind.EVENT)) return null;
+  const space = spaces.find(({ id }) => id === spaceId);
+  if (space && space.calendarState !== CalendarState.NONE) return null;
+  const name = !space ? "that space" : space.kind === SpaceKind.INBOX ? "the Inbox" : space.name;
+  return `Events go in spaces with a Google calendar, and ${name} has none.`;
 }
 
 /** The tasks under an item, at any depth, that aren't done. `done` holds the ids of the tasks that

@@ -94,6 +94,10 @@ import { keptPages } from "./kept-pages";
  *  its own parent, or to the top of its space. */
 export type ItemsUnderDeleted = "delete" | "move-up" | "to-top";
 
+/** Where an item lies: its space, the item it's under, or empty at the top of its space, and its
+ *  position among those beside it. */
+export type ItemPlace = { spaceId: string; parentId: string; position: string };
+
 import { LiveLane } from "./live-lane";
 
 /** Where the device stands with the household. It stops connecting once `signed-out`, when the
@@ -677,6 +681,34 @@ export class HouseholdSync {
    *  its parent first, which takes its sticker off the parent's first page. */
   moveTask(itemId: string, spaceId: string): void {
     this.#moveToSpace(itemId, spaceId);
+  }
+
+  /** Moves an item of any kind, with everything under it, to the end of another space's list,
+   *  taking it out of its parent first, which takes its sticker off the parent's first page.
+   *  Returns where it was, to put it back with `putBack`, or null when nothing moved. */
+  moveToSpace(itemId: string, spaceId: string): ItemPlace | null {
+    const item = this.#state.items.get(itemId);
+    if (!item || item.spaceId === spaceId) return null;
+    this.#moveToSpace(itemId, spaceId);
+    return { spaceId: item.spaceId, parentId: item.parentId, position: item.position };
+  }
+
+  /** Puts an item moved to another space back where it was: under the item it was under, when
+   *  that's still there, or else in its space's list, at the place it had among those beside it. */
+  putBack(itemId: string, { spaceId, parentId, position }: ItemPlace): void {
+    const item = this.#state.items.get(itemId);
+    if (!item) return;
+    const parent = parentId === "" ? undefined : this.#state.items.get(parentId);
+    const placing: ChangeInit[] = parent
+      ? this.#puttingUnder(item, parent.id)
+      : item.spaceId === spaceId
+        ? []
+        : [{ case: "itemMove", value: { itemId, spaceId } }];
+    if (placing.length === 0) return;
+    this.#make(`putting “${item.title}” back`, ...placing, {
+      case: "itemSetPosition",
+      value: { itemId, position },
+    });
   }
 
   /** Moves an item within its list, to just after `after`, one of the items beside it, or to the

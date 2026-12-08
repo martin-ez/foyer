@@ -7,6 +7,7 @@ import { CaptureSheet } from "../capture/capture-sheet";
 import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
 import { CardsGallery } from "../cards/cards-gallery";
+import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
 import { text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
@@ -24,8 +25,8 @@ import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
 /** The frame around Foyer's views: the view in front, with its layers, Capture, sync's problems,
- *  Undo and sheets over it, and all the cards, which its title shrinks it into and which grow into
- *  the view of the card tapped. Each view keeps its address, state and layers while hidden. */
+ *  the tray of spaces that rows are carried to, Undo and sheets over it, and all the cards, which
+ *  its title shrinks into and which grow into the view of the card tapped. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
@@ -85,29 +86,33 @@ export function AppShell() {
               <CapturePlaceContext value={capture}>
                 <SheetsAway away={moving}>
                   <OffersUndo>
-                    {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
-                    <Problems />
-                    <CoveredByLayers>
-                      <ViewBoundary>
-                        <TabSlot style={styles.fill} />
-                        {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                      </ViewBoundary>
-                    </CoveredByLayers>
-                    {cornerHeld ? null : (
-                      <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
-                        <CaptureInCorner capture={capture} />
-                      </View>
-                    )}
-                    <LayersInFront
-                      content={(opened) =>
-                        opened.kind === "item" ? (
-                          <ItemPage itemId={opened.itemId} />
-                        ) : (
-                          <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
-                        )
-                      }
-                      label={(opened) => layerLabel(opened, state)}
-                    />
+                    <CarriesToSpaces>
+                      {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
+                      <Problems />
+                      <CoveredByLayers>
+                        <ViewBoundary>
+                          <TabSlot style={styles.fill} />
+                          {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                        </ViewBoundary>
+                      </CoveredByLayers>
+                      {cornerHeld ? null : (
+                        <View
+                          style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}
+                        >
+                          <CaptureInCorner capture={capture} />
+                        </View>
+                      )}
+                      <LayersInFront
+                        content={(opened) =>
+                          opened.kind === "item" ? (
+                            <ItemPage itemId={opened.itemId} />
+                          ) : (
+                            <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
+                          )
+                        }
+                        label={(opened) => layerLabel(opened, state)}
+                      />
+                    </CarriesToSpaces>
                     {UndoForChecks ? <UndoForChecks /> : null}
                     {CardsGallery ? <CardsGallery /> : null}
                     {__DEV__ ? <SyncForChecks /> : null}

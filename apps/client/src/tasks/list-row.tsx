@@ -22,11 +22,13 @@ import { holdToLift, type RowGestures } from "./row-gestures";
 export type RowUnder = { count: number; folded: boolean; onFold: () => void };
 
 /** How a row moves within its list: what it hears as it's held and dragged, whether it's the row
- *  held, how far down it's dragged, with the row held when it's under it, and what moves it one
- *  place up or down, when it can. */
+ *  held, lifted where it lies, whether it's hidden while it's carried elsewhere, how far down it's
+ *  dragged, with the row held when it's under it, and what moves it one place up or down, when it
+ *  can. */
 export type RowMoving = {
   gestures: RowGestures;
   held: boolean;
+  hidden?: boolean;
   by: number;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -34,7 +36,7 @@ export type RowMoving = {
 
 /** An item as a row in a list, indented by its depth: its tick, ticket or page, its title and its
  *  second line, after its `space` where spaces meet. A ticked task is crossed out in `ticked`, the
- *  colour of whoever ticked it. Tapping the row opens it, and `moving` lets it move up or down. */
+ *  colour of whoever ticked it. Tapping the row opens it, and `moving` lets it be held and moved. */
 export function ListRow({
   item,
   depth,
@@ -82,6 +84,7 @@ export function ListRow({
     : moving?.by
       ? { transform: [{ translateY: moving.by }] }
       : null;
+  const hidden = moving?.hidden ? styles.hidden : null;
   const label =
     item.kind === ItemKind.EVENT
       ? `Event: ${item.title}`
@@ -94,7 +97,7 @@ export function ListRow({
       role="listitem"
       {...drag}
       onLayout={onLayout}
-      style={[styles.row, { paddingLeft: depth * sizes.row.indent }, shifted]}
+      style={[styles.row, { paddingLeft: depth * sizes.row.indent }, shifted, hidden]}
     >
       {item.kind === ItemKind.TASK ? (
         <RoundTick title={item.title} ticked={ticked} onTick={onTick} />
@@ -235,6 +238,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.small,
   },
   held: { ...lifted, backgroundColor: colours.surface, zIndex: 1 },
+  hidden: { opacity: 0 },
   tick: {
     width: sizes.row.tick,
     height: sizes.row.tick,

@@ -4,9 +4,9 @@ import { holdToLift, type RowGestures } from "./row-gestures";
 
 const slop = 6;
 
-/** Lets a mouse drag a row up or down at once unless it first moves sideways, or a finger once it
- *  has held the row still. Until then the pointer scrolls, swipes or taps; after a drag, the click
- *  that follows doesn't open the row, nor does a mouse select its text. Returns the row's props. */
+/** Lets a mouse drag a row at once unless it first moves sideways, or a finger once it has held
+ *  the row still. Until then the pointer scrolls, swipes or taps; after a drag, the click that
+ *  follows doesn't open the row, nor does a mouse select its text. Returns the row's props. */
 export function useRowDrag(
   gestures: RowGestures,
   enabled: boolean,
@@ -35,7 +35,8 @@ export function useRowDrag(
       held.timer = null;
       held.lifted = true;
       element.setPointerCapture(held.pointerId);
-      latest.current.lifted();
+      const { left, top, width, height } = element.getBoundingClientRect();
+      latest.current.lifted({ x: held.x, y: held.y }, { left, top, width, height });
     };
     const swallowClick = (event: MouseEvent) => {
       event.stopPropagation();
@@ -61,9 +62,10 @@ export function useRowDrag(
         "pointermove",
         (event) => {
           if (!held || !isHeld(event)) return;
-          const by = event.clientY - held.y;
+          const at = { x: event.clientX, y: event.clientY };
           if (!held.lifted) {
-            const across = event.clientX - held.x;
+            const across = at.x - held.x;
+            const by = at.y - held.y;
             if (Math.hypot(across, by) <= slop) return;
             if (event.pointerType !== "mouse" || Math.abs(across) > Math.abs(by)) {
               letGo();
@@ -71,19 +73,19 @@ export function useRowDrag(
             }
             lift();
           }
-          latest.current.dragged(by);
+          latest.current.dragged(at);
         },
       ],
       [
         "pointerup",
         (event) => {
           if (!held || !isHeld(event)) return;
-          const { lifted, y } = held;
+          const { lifted } = held;
           letGo();
           if (!lifted) return;
           window.addEventListener("click", swallowClick, { capture: true, once: true });
           setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }));
-          latest.current.dropped(event.clientY - y);
+          latest.current.dropped({ x: event.clientX, y: event.clientY });
         },
       ],
       [

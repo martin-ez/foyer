@@ -3,6 +3,7 @@ import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCarrying } from "../cards/space-tray";
 import { sheet, text } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
@@ -12,6 +13,7 @@ import { Checkbox } from "./checkbox";
 import { dropAfter, type LaidOutRow, stepAfter } from "./list-moves";
 import { ListRow, type RowMoving } from "./list-row";
 import { rowDetails } from "./row-details";
+import type { Point } from "./row-gestures";
 import { shownTree, spaceTree, todayList, whoTicked } from "./task-lists";
 
 /** The member's tasks, and the events under them, as lists: the Inbox, Today, then each other
@@ -79,6 +81,7 @@ export function TaskList({
   onOpenTask,
   onTick,
   onMove,
+  carries = false,
   onHolding,
 }: {
   heading: string;
@@ -97,12 +100,18 @@ export function TaskList({
   /** Lets a row held and dragged, or moved by a screen reader, move among the rows beside it: to
    *  just after `after`, one of them, or first when null. */
   onMove?: (itemId: string, after: string | null) => void;
+  /** Lets a row held be carried to the spaces' cards, to move its item to another space. */
+  carries?: boolean;
   /** Called when a row is picked up, and again when it's let go. */
   onHolding?: (holding: boolean) => void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const [held, setHeld] = useState<{ id: string; by: number } | null>(null);
+  const [held, setHeld] = useState<{ id: string; by: number; away: boolean } | null>(null);
+  const [settling, setSettling] = useState<string | null>(null);
+  const pickedUp = useRef<Point>({ x: 0, y: 0 });
   const laidOut = useRef(new Map<string, { y: number; height: number }>());
+  const carrying = useCarrying();
+  const carry = carries ? carrying : null;
   const today = localToday();
   const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
   const tickedIn = (itemId: string) => {
@@ -117,7 +126,8 @@ export function TaskList({
       return now;
     });
   const rows = shownTree(tasks, folded);
-  const heldAt = held ? rows.findIndex(({ item }) => item.id === held.id) : -1;
+  const carriedId = held?.id ?? settling;
+  const heldAt = carriedId === null ? -1 : rows.findIndex(({ item }) => item.id === carriedId);
   const heldDepth = rows[heldAt]?.depth ?? 0;
   const underHeld = (index: number) =>
     heldAt >= 0 &&
@@ -134,33 +144,67 @@ export function TaskList({
     onHolding?.(false);
   };
   const moving = (
-    id: string,
+    item: Item,
+    depth: number,
     index: number,
-    move: (itemId: string, after: string | null) => void,
+    move?: (itemId: string, after: string | null) => void,
   ): RowMoving => {
+    const id = item.id;
     const stepped = (step: "up" | "down") => {
+      if (!move) return undefined;
       const after = stepAfter(
-        rows.map(({ item, depth }) => ({ id: item.id, depth })),
+        rows.map((row) => ({ id: row.item.id, depth: row.depth })),
         id,
         step,
       );
       return after === undefined ? undefined : () => move(id, after);
     };
+    const isHeld = held?.id === id;
+    const under = underHeld(index);
     return {
-      held: held?.id === id,
-      by: held && (held.id === id || underHeld(index)) ? held.by : 0,
+      held: isHeld && !carry,
+      hidden: (carry !== null && (isHeld || settling === id)) || (under && (held?.away ?? true)),
+      by: held && (isHeld || under) ? held.by : 0,
       gestures: {
-        lifted: () => {
-          setHeld({ id, by: 0 });
+        lifted: (at, row) => {
+          pickedUp.current = at;
+          setHeld({ id, by: 0, away: false });
           onHolding?.(true);
+          const indent = depth * sizes.row.indent;
+          carry?.lift({
+            item,
+            look: (
+              <ListRow
+                item={item}
+                depth={0}
+                details={rowDetails(item, { today, day })}
+                space={spaceOf(item)}
+                ticked={tickedIn(id)}
+                onTick={() => {}}
+                onOpen={() => {}}
+              />
+            ),
+            row: { ...row, left: row.left + indent, width: row.width - indent },
+            from: at,
+            onSettled: () => setSettling((was) => (was === id ? null : was)),
+          });
         },
-        dragged: (by) => setHeld({ id, by }),
-        dropped: (by) => {
-          const after = dropAfter(placed(), id, by);
+        dragged: (at) => {
+          const away = carry?.move(at) ?? false;
+          setHeld({ id, by: at.y - pickedUp.current.y, away });
+        },
+        dropped: (at) => {
+          if (carry) setSettling(id);
+          const dealtWith = carry?.drop(at) ?? false;
+          const after = dealtWith ? undefined : dropAfter(placed(), id, at.y - pickedUp.current.y);
           letGo();
-          if (after !== undefined) move(id, after);
+          if (after !== undefined) move?.(id, after);
         },
-        cancelled: letGo,
+        cancelled: () => {
+          if (carry) setSettling(id);
+          carry?.cancel();
+          letGo();
+        },
       },
       onMoveUp: stepped("up"),
       onMoveDown: stepped("down"),
@@ -187,7 +231,7 @@ export function TaskList({
               ? undefined
               : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
           }
-          moving={onMove ? moving(item.id, index, onMove) : undefined}
+          moving={onMove || carry ? moving(item, depth, index, onMove) : undefined}
           onLayout={({ nativeEvent: { layout } }) => laidOut.current.set(item.id, layout)}
           onTick={(done) => onTick(item.id, done)}
           onOpen={() => onOpenTask(item.id)}

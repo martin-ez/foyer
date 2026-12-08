@@ -134,6 +134,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
           onOpenTask={open}
           onTick={tick}
           onMove={archived ? undefined : (itemId, after) => sync.moveInList(itemId, after)}
+          carries={!archived}
           onHolding={setHolding}
         />
       </ScrollView>

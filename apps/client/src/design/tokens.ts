@@ -42,6 +42,8 @@ export const colours = {
   /** The dimming behind a question that waits for an answer, and behind an item opened in front of
    *  a view. */
   dimmed: "rgba(43, 40, 35, 0.3)",
+  /** The lighter dimming of a view on a phone while a row is carried over the tray of spaces. */
+  underTray: "rgba(60, 48, 30, 0.16)",
   /** The lighter dimming over an item's page with another opened on top of it. */
   dimmedUnder: "rgba(31, 29, 26, 0.16)",
 } as const;
@@ -192,6 +194,8 @@ export const sizes = {
   sheet: { capture: 420, question: 340 },
   /** The message that offers Undo at the foot of a view: its widest, and its height with a line. */
   message: { width: 360, height: 52 },
+  /** How wide a row carried over the tray of spaces is, at most. */
+  carried: 210,
   /** A column of lists, such as Today's. */
   column: 560,
   /** A page beside a list on a wide screen: the list's widest on the iPad and on a desktop, and
@@ -346,6 +350,10 @@ export const radii = {
   cover: 6,
   /** The corners of the message at the foot of a view that offers Undo. */
   message: 8,
+  /** The corners of a row held up off its list. */
+  held: 6,
+  /** The top corners of the tray of spaces that slides up while a row is held. */
+  tray: 18,
 } as const;
 
 /** How wide lines are, in points: hairline borders, and the strokes of the rules printed on pages,
@@ -411,6 +419,8 @@ export const depth = {
     { x: 0, y: 8, blur: 22, colour: "rgba(60, 48, 30, 0.1)" },
   ] as readonly Shadow[],
   pointing: [{ x: 0, y: 3, blur: 8, colour: "rgba(60, 48, 30, 0.22)" }] as readonly Shadow[],
+  /** The tray of spaces, risen from the foot of the view over what's under it. */
+  tray: [{ x: 0, y: -10, blur: 24, colour: "rgba(60, 48, 30, 0.18)" }] as readonly Shadow[],
   /** A round button lying over a page, such as the one in the next page's edge that turns to it. */
   overPage: [
     { x: 0, y: 1, blur: 2, colour: "rgba(60, 48, 30, 0.18)" },
