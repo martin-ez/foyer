@@ -15,7 +15,7 @@ import { getSkiaExports } from "react-native-skia/lib/commonjs/headless";
 import { describe, expect, it } from "vitest";
 import { strokesCrossed, strokesCrossedOn } from "../src/ink/eraser";
 import { InkDrawing, InkFromPages, inDrawingOrder } from "../src/ink/ink-drawing";
-import { writtenOn } from "../src/ink/ink-from";
+import { within, writtenOn } from "../src/ink/ink-from";
 import { inkWidth, pencilKitSizeFor } from "../src/ink/ink-width";
 import { samplesInPieces } from "../src/ink/stroke-pieces";
 import { expectToMatchGoldenImage } from "./golden-image";
@@ -136,6 +136,23 @@ describe("writtenOn", () => {
     for (const each of [across, inGap, inBand, intoBand]) {
       expect(writtenOn(week, [tuesday, wednesday], each)).toEqual({ pageId: week, samples: each });
     }
+  });
+});
+
+describe("within", () => {
+  const box = { x: 280, y: 0, width: 270, height: 841.89 };
+
+  it("holds the points inside a box and on its edges", () => {
+    expect(within(box, { x: 400, y: 300 })).toBe(true);
+    expect(within(box, { x: 280, y: 0 })).toBe(true);
+    expect(within(box, { x: 550, y: 841.89 })).toBe(true);
+  });
+
+  it("leaves out the points past any of its edges", () => {
+    expect(within(box, { x: 279.99, y: 300 })).toBe(false);
+    expect(within(box, { x: 550.01, y: 300 })).toBe(false);
+    expect(within(box, { x: 400, y: -0.01 })).toBe(false);
+    expect(within(box, { x: 400, y: 841.9 })).toBe(false);
   });
 });
 
