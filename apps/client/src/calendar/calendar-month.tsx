@@ -17,9 +17,9 @@ import { ConnectGooglePrompt } from "./google-calendar-views";
 import { monthHeightByWidth } from "./month-layout";
 import { useOpenedOnDay } from "./opened-on-day";
 
-/** The Calendar on a month, with the view's day ringed and its page under the month on a phone and
- *  beside it on a desktop, where tapping a day picks it and tapping it again opens it. On the iPad
- *  the month fills the view, and tapping a day opens it. */
+/** The Calendar on a month, with the view's day ringed and its page under it on a phone, which a tap
+ *  lays over its list, or beside it on a desktop; tapping a day picks it and tapping it again opens
+ *  it. On the iPad the month fills the view, and tapping a day opens it. */
 export function CalendarMonth({
   view,
   today,
@@ -81,7 +81,7 @@ export function CalendarMonth({
         <>
           {above}
           <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
-          <DayUnderMonth {...day} onAddAt={() => open(picked)} />
+          <DayUnderMonth {...day} onAddAt={() => show({ span: "day", date: picked, page: true })} />
         </>
       ) : device === "iPad" ? (
         <>

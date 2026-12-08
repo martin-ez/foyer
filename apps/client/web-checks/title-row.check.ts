@@ -47,7 +47,8 @@ test("names the Calendar's day, week and month, and offers Today away from today
   await expect(title).toHaveText("Today");
   await expect(today).toBeHidden();
   const views = page.getByRole("radiogroup", { name: "Show a day, a week or a month" });
-  await expect(views.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  if (wide) await expect(views.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  else await expect(views).toHaveCount(0);
 
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(title).toHaveText("Tomorrow");
@@ -61,7 +62,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
   await show(page, "Week");
   await expect(title).toHaveText("This week");
   await expect(page.getByText(days, { exact: true })).toBeVisible();
-  await expect(views.getByRole("radio", { name: "Week", checked: true })).toBeVisible();
+  if (wide) await expect(views.getByRole("radio", { name: "Week", checked: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "title-row-week");
   await page.getByRole("button", { name: "Next week", exact: true }).click();
   await expect(title).toHaveText("Next week");

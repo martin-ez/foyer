@@ -6,6 +6,8 @@ import {
   dayLabel,
   dayPage,
   describeDayOfMonth,
+  layPaper,
+  paperPile,
   pickDayInMonth,
   show,
 } from "./calendar-pages";
@@ -39,15 +41,22 @@ test("picks a day on the month, which shows its page with the month, and opens t
   await expect(dayPage(page, twentieth)).toBeVisible();
   await expect(dayPage(page, tenth)).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Pick ${tenth}` })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Month", checked: true })).toBeVisible();
+  if (testInfo.project.name !== "phone") {
+    await expect(page.getByRole("radio", { name: "Month", checked: true })).toBeVisible();
+  }
   await saveScreenshot(page, testInfo, "month-day-picked");
 
   await dayLabel(page, twentieth).click();
-  await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  if (testInfo.project.name === "phone") {
+    await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page, week and month");
+    await layPaper(page, "Day page");
+  } else {
+    await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  }
   await expect(dayPage(page, twentieth)).toBeVisible();
 });
 
-test("opens the day picked on a phone from its page under the month", async ({
+test("lays the day picked over its list on a phone, from its page under the month", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone shows the day under the month.");
@@ -58,7 +67,8 @@ test("opens the day picked on a phone from its page under the month", async ({
 
   await page.mouse.click(day.x + day.width / 2, day.y + day.height / 2);
 
-  await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Week and month");
+  await expect(dayPage(page, tenth), "once the month is back in the pile").toHaveCount(1);
   await expect(dayPage(page, tenth)).toBeVisible();
 });
 
@@ -103,7 +113,7 @@ test("shows the ink on the month and on the day picked, and follows the page las
   await iPad.makeCalendarPage(monthId);
   await iPad.makeCalendarPage(dayId);
   await iPad.addStrokes(monthId, [thick(line({ x: 60, y: 60 }, { x: 1600, y: 600 }))]);
-  await iPad.addStrokes(dayId, [thick(line({ x: 40, y: 200 }, { x: 240, y: 700 }))]);
+  await iPad.addStrokes(dayId, [thick(line({ x: 120, y: 80 }, { x: 260, y: 230 }))]);
 
   await showMonth(page, months);
   const name = await describeDayOfMonth(page, months, 15);
@@ -119,7 +129,7 @@ test("shows the ink on the month and on the day picked, and follows the page las
   await expect.poll(() => lastPulled(sent)).toBe(dayId);
   await expect.poll(() => lastEntered(sent)).toBe(dayId);
   const before = await inkPixels(page, day);
-  await iPad.addStrokes(dayId, [thick(line({ x: 240, y: 200 }, { x: 40, y: 700 }))]);
+  await iPad.addStrokes(dayId, [thick(line({ x: 260, y: 80 }, { x: 120, y: 230 }))]);
   await expect.poll(() => inkPixels(page, day)).toBeGreaterThan(before + 50);
 
   await pointAt(page, month);

@@ -265,6 +265,38 @@ export function Scribble({
 
 const scribbleShareOfHeight = { depth: 0.17, step: 0.13, inset: 0.22 };
 
+/** Handwriting in small, such as on a page drawn on a card: a line of writing as a zigzag
+ *  `width` by `height` points in the ink's `colour`. Screen readers skip it. */
+export function Writing({
+  width,
+  height,
+  colour,
+}: {
+  width: number;
+  height: number;
+  colour: string;
+}) {
+  const step = height * writingShareOfHeight.step;
+  const steps = Math.max(Math.floor(width / step), 0);
+  const [high, low] = [height * writingShareOfHeight.high, height * writingShareOfHeight.low];
+  return (
+    <View aria-hidden style={[styles.over, { width, height }]}>
+      {Array.from({ length: steps }, (_, index) => {
+        const x = index * step;
+        const [y1, y2] = index % 2 === 0 ? [high, low] : [low, high];
+        return (
+          <View
+            key={x}
+            style={markStyle({ line: [x, y1, x + step, y2] }, 1, lines.hairline, colour)}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+const writingShareOfHeight = { step: 0.47, high: 0.25, low: 0.72 };
+
 /** A note's first page in small, `size` points tall: a sheet of paper with the start of its
  *  writing, a line in the Pencil's blue over two in its black. Screen readers skip it. */
 export function NotePicture({ size }: { size: number }) {

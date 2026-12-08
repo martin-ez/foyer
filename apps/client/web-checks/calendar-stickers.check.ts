@@ -6,6 +6,8 @@ import {
   dayPage,
   describeWeekday,
   isInColumn,
+  layPaper,
+  onPhone,
   openDayInWeek,
   openWeek,
   show,
@@ -92,6 +94,7 @@ test("adds a task to a day where it was tapped, at the time tapped, which shows 
   await expect(stickerOf(other, title)).toBeVisible();
   expect(await isInColumn(other, stickerOf(other, title), wednesday)).toBe(true);
   await dayLabel(other, wednesday).click();
+  if (onPhone(other)) await layPaper(other, "Day page");
   await expect(dayPage(other, wednesday)).toBeVisible();
   await expect(stickerOf(other, title)).toBeVisible();
   await show(other, "Month");

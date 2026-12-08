@@ -1,23 +1,11 @@
-import { calendarLayout, tapOnCalendar } from "@foyer/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
 import { useLayout } from "../design/styles";
 import { localToday } from "../page/calendar-date";
-import { pageIdOf, sizeOf } from "../page/open-page";
 import { BringListBack } from "../page/page-bar";
-import { PageBesideList } from "../page/page-beside-list";
-import { PageView } from "../page/page-view";
-import type { Point } from "../page/sheet-camera";
 import { CaptureAtFoot } from "../shell/capture-place";
-import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
-import { useOpenItem } from "../shell/layers";
-import { DayTasks, listedItems } from "../today/day-tasks";
-import { eventTodayShows } from "../today/today-event";
-import { TodayEventTicket } from "../today/today-event-ticket";
-import { AddToDay } from "./add-to-day";
-import { AroundCalendarPage } from "./around-page";
+import { DayTasks } from "../today/day-tasks";
 import {
   type CalendarParams,
   calendarParams,
@@ -25,27 +13,27 @@ import {
   calendarPlaceOf,
   sameParams,
 } from "./calendar-address";
-import { CalendarLabels } from "./calendar-labels";
 import { CalendarMonth } from "./calendar-month";
+import { CalendarOnPhone } from "./calendar-on-phone";
 import { CalendarTitleRow } from "./calendar-title-row";
-import { type CalendarView, calendarPage } from "./calendar-view";
-import { DayBesideList, DayOnPhone } from "./day-page";
-import { allDayOn, countOnDay, moreInHead, weekStickers } from "./day-stickers";
-import { EventsPanel } from "./events-panel";
+import type { CalendarView } from "./calendar-view";
+import { CalendarWeek } from "./calendar-week";
+import { DayBesideList } from "./day-page";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { useOpenedOnDay } from "./opened-on-day";
 import { useMinute } from "./use-minute";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
- *  it runs and in its address. A day shows its tasks beside its page, but a phone shows today's
- *  list or another day's page alone; a week or a month shows its page under the upcoming events. */
+ *  it runs and in its address: on a wide screen, a day's tasks beside its page, or a week's or a
+ *  month's page, and on a phone, the day's list with the paper laid over it. */
 export function CalendarScreen() {
   const asked = useLocalSearchParams<CalendarParams>();
   const [place, setPlace] = useState(() => calendarPlaceFrom(asked));
   const inFront = useInFront();
+  const { wide } = useLayout();
   const now = useMinute();
   const today = localToday(new Date(now));
-  const view: CalendarView = { span: place.span, date: place.date ?? today };
+  const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
   const show = (next: CalendarView) => setPlace(calendarPlaceOf(next, today));
   useEffect(() => {
     const params = calendarParams(place);
@@ -53,6 +41,7 @@ export function CalendarScreen() {
       router.setParams(params);
     }
   });
+  if (!wide) return <CalendarOnPhone view={view} today={today} onView={show} />;
   if (view.span === "day") return <CalendarDay day={view.date} today={today} onView={show} />;
   if (view.span === "month") return <CalendarMonth view={view} today={today} onView={show} />;
   return <CalendarWeek view={view} today={today} onView={show} />;
@@ -67,50 +56,30 @@ function CalendarDay({
   today: string;
   onView: (view: CalendarView) => void;
 }) {
-  const { wide, margin } = useLayout();
+  const { margin } = useLayout();
   const [spread, setSpread] = useState(false);
   const opened = useOpenedOnDay();
   const show = (next: CalendarView) => {
     opened.stopAdding();
     onView(next);
   };
-  const showDay = (date: string) => show({ span: "day", date });
-  const title = (
-    <CalendarTitleRow
-      view={{ span: "day", date: day }}
-      today={today}
-      before={
-        wide && spread ? <BringListBack kind="day" onPress={() => setSpread(false)} /> : undefined
-      }
-      onView={show}
-    />
-  );
-  const page = {
-    day,
-    today,
-    onOpenItem: opened.open,
-    onAddAt: opened.addAt,
-    onShow: showDay,
-  };
-
-  if (!wide) {
-    return (
-      <View style={styles.fill}>
-        {title}
-        <ConnectGooglePrompt />
-        {opened.shown}
-        {day === today ? (
-          <TodayList today={today} onOpenItem={opened.open} />
-        ) : (
-          <DayOnPhone {...page} />
-        )}
-      </View>
-    );
-  }
   return (
     <DayBesideList
-      {...page}
-      title={title}
+      day={day}
+      today={today}
+      onOpenItem={opened.open}
+      onAddAt={opened.addAt}
+      onShow={(date) => show({ span: "day", date })}
+      title={
+        <CalendarTitleRow
+          view={{ span: "day", date: day }}
+          today={today}
+          before={
+            spread ? <BringListBack kind="day" onPress={() => setSpread(false)} /> : undefined
+          }
+          onView={show}
+        />
+      }
       list={
         <>
           <ConnectGooglePrompt />
@@ -124,114 +93,3 @@ function CalendarDay({
     />
   );
 }
-
-function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: string) => void }) {
-  const { state } = useHousehold();
-  const now = useMinute();
-  const event = eventTodayShows(listedItems(state), new Date(now));
-  return (
-    <DayTasks
-      day={today}
-      today={today}
-      before={
-        event ? (
-          <TodayEventTicket
-            shown={event}
-            space={state.spaces.find(({ id }) => id === event.event.spaceId)}
-            onOpen={() => onOpenItem(event.event.id)}
-          />
-        ) : null
-      }
-      onOpenItem={onOpenItem}
-    />
-  );
-}
-
-function CalendarWeek({
-  view,
-  today,
-  onView,
-}: {
-  view: CalendarView;
-  today: string;
-  onView: (view: CalendarView) => void;
-}) {
-  const { state, sync } = useHousehold();
-  const openItem = useOpenItem();
-  const [addingEvent, setAddingEvent] = useState(false);
-  const [adding, setAdding] = useState<{ date: string; time: number | null } | null>(null);
-  const page = calendarPage(view);
-  const pageId = pageIdOf(page);
-  const size = sizeOf(page, state.pages);
-  const layout = calendarLayout(pageId, size);
-  const open = (itemId: string) => {
-    setAdding(null);
-    openItem(itemId);
-  };
-  const tapDay = (at: Point) => {
-    const tapped = tapOnCalendar(pageId, size, at);
-    if (tapped === null) return;
-    setAddingEvent(false);
-    setAdding(tapped);
-  };
-  const borrowed =
-    page.kind === "week" ? weekStickers(page.monday, state.stickers.values(), state.items) : [];
-
-  return (
-    <PageBesideList
-      kind="day"
-      beside={false}
-      title={<CalendarTitleRow view={view} today={today} onView={onView} />}
-      list={
-        <>
-          <ConnectGooglePrompt />
-          {adding ? (
-            <AddToDay
-              key={`${adding.date} ${adding.time}`}
-              date={adding.date}
-              time={adding.time}
-              state={state}
-              sync={sync}
-              onClose={() => setAdding(null)}
-            />
-          ) : (
-            <EventsPanel
-              adding={addingEvent}
-              onAdding={(on) => {
-                setAdding(null);
-                setAddingEvent(on);
-              }}
-              onOpen={open}
-            />
-          )}
-        </>
-      }
-      spread={false}
-      onSpread={() => {}}
-    >
-      <PageView
-        page={page}
-        ruling={layout?.ruling}
-        onOpenItem={open}
-        onTapPage={tapDay}
-        borrowed={borrowed}
-        around={layout ? <AroundCalendarPage layout={layout} /> : null}
-      >
-        {layout ? (
-          <CalendarLabels
-            layout={layout}
-            today={today}
-            countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
-            allDayOn={(date) => allDayOn(date, state.stickers.values())}
-            moreOn={(date) => moreInHead(date, state.stickers.values())}
-            onOpenDay={(date) => onView({ span: "day", date })}
-          />
-        ) : null}
-      </PageView>
-    </PageBesideList>
-  );
-}
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-});

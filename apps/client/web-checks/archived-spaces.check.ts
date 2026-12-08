@@ -5,6 +5,8 @@ import { oneViewport } from "./browser";
 import {
   describeWeekday,
   isInColumn,
+  layPaper,
+  onPhone,
   openWeek,
   show,
   showUpcomingEvents,
@@ -175,6 +177,7 @@ test(
     await expect(upcoming.getByLabel(`Event: ${dinner}`)).toHaveCount(0);
     await show(page, "Day");
     await page.getByRole("button", { name: "Next day" }).click();
+    if (onPhone(page)) await layPaper(page, "Day page");
     await page.getByRole("button", { name: `Event: ${dinner}, archived` }).click();
     await openDetails(page, dinner);
     await expect(page.getByText("In Personal, which is archived.", { exact: false })).toBeVisible();
