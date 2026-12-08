@@ -82,7 +82,7 @@ export class LiveLane {
     if (left !== undefined && left !== pageId) this.#announce(left, now);
     if (!visible) return;
     this.#announce(pageId, now);
-    if (this.#pointsToday(now) >= dailyPointLimit) send(socket, { case: "liveLimit", value: {} });
+    if (this.pointsToday(now) >= dailyPointLimit) send(socket, { case: "liveLimit", value: {} });
     this.#scheduleSilenceCheck(now);
   }
 
@@ -127,7 +127,7 @@ export class LiveLane {
     if (live.unsavedPoints >= unsavedPointLimit) this.#savePoints(live, now);
     this.#keep(device);
 
-    const used = this.#pointsToday(now);
+    const used = this.pointsToday(now);
     if (used > dailyPointLimit) {
       send(socket, { case: "liveLimit", value: {} });
       return;
@@ -191,7 +191,7 @@ export class LiveLane {
 
   #announce(pageId: string, now: number): void {
     const onPage = this.#onPage(pageId, now);
-    const limited = this.#pointsToday(now) >= dailyPointLimit;
+    const limited = this.pointsToday(now) >= dailyPointLimit;
     const pointedAt = ({ live }: Device) => (live.page?.position ? live.page.pointedAt : -1);
     for (const device of onPage) {
       const latest = new Map<string, Device>();
@@ -257,7 +257,8 @@ export class LiveLane {
     socket.serializeAttachment({ ...attachment, live });
   }
 
-  #pointsToday(now: number): number {
+  /** How many positions devices sent today, by UTC, which count towards the day's limit. */
+  pointsToday(now: number): number {
     const today = utcDay(now);
     const unsaved = this.#devices()
       .filter(({ live }) => live.day === today)

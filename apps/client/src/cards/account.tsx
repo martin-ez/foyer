@@ -10,6 +10,7 @@ import { Chip } from "../people/chip";
 import { SignedInAs } from "../session/session-screens";
 import { useHousehold } from "../shell/household";
 import type { SyncStatus } from "../sync/household-sync";
+import { UsagePanel } from "../usage/usage-panel";
 
 const statusLines: Record<SyncStatus, string> = {
   connecting: "Connecting…",
@@ -57,9 +58,10 @@ export function Account({ open, onToggle }: { open: boolean; onToggle: () => voi
 }
 
 /** The account's menu: who is signed in, with signing out, their Google Calendar, the backend's
- *  status, and the Shortcuts that capture into Foyer. */
+ *  status, how much of the free plan Foyer uses, and the Shortcuts that capture into Foyer. */
 export function AccountMenu() {
   const { member, state, signOut } = useHousehold();
+  const [usageShown, setUsageShown] = useState(false);
   const [shortcutsShown, setShortcutsShown] = useState(false);
   return (
     <View style={styles.menu} role="dialog" aria-label="Account">
@@ -67,12 +69,17 @@ export function AccountMenu() {
         <SignedInAs member={member} unsaved={state.unsaved} onSignOut={signOut} />
         <GoogleCalendarEntry />
         <BackendStatus />
-        <View style={styles.start}>
+        <View style={styles.buttons}>
+          <Button
+            title={usageShown ? "Hide usage" : "Usage"}
+            onPress={() => setUsageShown(!usageShown)}
+          />
           <Button
             title={shortcutsShown ? "Hide Shortcuts" : "Shortcuts"}
             onPress={() => setShortcutsShown(!shortcutsShown)}
           />
         </View>
+        {usageShown ? <UsagePanel /> : null}
         {shortcutsShown ? <ShortcutsPanel /> : null}
       </ScrollView>
     </View>
@@ -91,5 +98,5 @@ const styles = StyleSheet.create({
   status: { ...text.detail, flexShrink: 1 },
   menu: { ...sheet, maxWidth: sizes.panel, maxHeight: "100%", flexShrink: 1 },
   entries: { gap: spacing.small, padding: spacing.medium },
-  start: { alignItems: "flex-start" },
+  buttons: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
 });

@@ -222,6 +222,11 @@ export class Household extends DurableObject<Env> {
     return null;
   }
 
+  /** How many positions devices sent on the live lane today, by UTC, against its daily limit. */
+  positionsToday(): number {
+    return this.#live.pointsToday(Date.now());
+  }
+
   /** Confirms the household's SQLite storage answers. */
   ping(): string {
     return this.ctx.storage.sql.exec<{ status: string }>("SELECT 'ok' AS status").one().status;
