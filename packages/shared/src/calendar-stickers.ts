@@ -183,8 +183,8 @@ export type OnDayPage =
 export type DaySpot = { x: number; y: number; height: number };
 
 /** Lays out a day page's left column by key, to a hundredth of a point: the head's first all-day
- *  event in its first slot, the rest piled on the second; on the timeline, each at its time, tasks
- *  at the left, events a sticker tall at least and a step right of the earlier ones they overlap. */
+ *  event in its first slot, the rest piled on the second; on the timeline, each at its time, an
+ *  event a sticker tall at least, and each a step right of the earlier ones it overlaps. */
 export function layOutDay(page: PageSize, entries: readonly OnDayPage[]): Map<string, DaySpot> {
   const spots = new Map<string, DaySpot>();
   for (const [key, spot] of layOut(page, entries)) {
@@ -213,26 +213,26 @@ function layOut(page: PageSize, entries: readonly OnDayPage[]): Map<string, DayS
     spots.set(key, { x: left, y: slots[Math.min(index, slots.length - 1)] ?? 0, height: 0 });
   });
   const fit = (top: number, height: number) => Math.max(Math.min(top, page.height - height), 0);
-  const timed = entries.filter((entry) => entry.place === "timeline");
-  for (const task of timed.filter(({ kind }) => kind === "task")) {
-    spots.set(task.key, { x: left, y: fit(task.top, tall), height: 0 });
-  }
-  const events = timed
-    .filter(({ kind }) => kind === "event")
-    .map((event) => ({ ...event, height: Math.max(event.bottom - event.top, tall) }))
+  const timed = entries
+    .filter((entry) => entry.place === "timeline")
+    .map((entry) => ({ ...entry, height: Math.max(entry.bottom - entry.top, tall) }))
     .sort((a, b) => a.top - b.top || compare(a.key, b.key));
   const furthest = Math.max(Math.floor((width - left - wide) / step), 0);
   const steps: number[] = [];
-  events.forEach((event, index) => {
-    const under = events
+  timed.forEach((entry, index) => {
+    const under = timed
       .slice(0, index)
       .map((earlier, at) => ({ earlier, steps: steps[at] ?? 0 }))
-      .filter(({ earlier }) => earlier.top + earlier.height > event.top);
+      .filter(({ earlier }) => earlier.top + earlier.height > entry.top);
     const taken =
       under.length === 0 ? 0 : Math.min(Math.max(...under.map((each) => each.steps)) + 1, furthest);
     steps.push(taken);
-    const height = event.height;
-    spots.set(event.key, { x: left + taken * step, y: fit(event.top, height), height });
+    const { height } = entry;
+    spots.set(entry.key, {
+      x: left + taken * step,
+      y: fit(entry.top, height),
+      height: entry.kind === "event" ? height : 0,
+    });
   });
   return spots;
 }
