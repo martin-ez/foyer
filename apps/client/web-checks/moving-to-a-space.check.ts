@@ -164,6 +164,7 @@ test(
       message(page, "Events go in spaces with a Google calendar, and the Inbox has none."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeHidden();
+    await saveScreenshot(page, testInfo, "refused-by-a-space");
     await expect
       .poll(() => namesIn(page, "Personal"))
       .toEqual(expect.arrayContaining([expect.stringContaining(party)]));
