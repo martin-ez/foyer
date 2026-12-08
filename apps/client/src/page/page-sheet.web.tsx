@@ -31,9 +31,8 @@ import {
 import { tapSlop } from "./sticker-drag";
 
 /** A page on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout asks.
- *  Pinching, or scrolling with ctrl held, zooms it, and spreads a page beside a list first;
- *  dragging or scrolling moves it, and dragging down from its top pulls off a paper it lies on. A
- *  click that doesn't move is a tap. */
+ *  Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling moves it, and dragging
+ *  down from its top pulls off a paper it lies on. A click that doesn't move is a tap. */
 export function PageSheet({
   size,
   ruling,
@@ -318,9 +317,7 @@ type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: nu
 const still: Point = { x: 0, y: 0 };
 
 function followGestures(element: HTMLElement, gestures: Gestures): () => void {
-  // Where each finger is on the screen rather than the desk, which moves under them while a
-  // page beside a list spreads.
-  const pointers = new Map<number, Point>();
+  const pointersOnScreen = new Map<number, Point>();
   let tapFrom: { pointerId: number; at: Point } | null = null;
   let pull: Pull | null = null;
   let drag: Drag | null = null;
@@ -384,14 +381,14 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       "pointerdown",
       (event: PointerEvent) => {
         element.setPointerCapture(event.pointerId);
-        if (pointers.size === 0) gestures.hold(true);
+        if (pointersOnScreen.size === 0) gestures.hold(true);
         tapFrom =
-          pointers.size === 0 && event.button === 0
+          pointersOnScreen.size === 0 && event.button === 0
             ? { pointerId: event.pointerId, at: at(event) }
             : null;
-        if (pointers.size > 0 && pull?.pulling) gestures.pull.letGo(0, 0);
+        if (pointersOnScreen.size > 0 && pull?.pulling) gestures.pull.letGo(0, 0);
         pull =
-          pointers.size === 0 && gestures.pull.starts()
+          pointersOnScreen.size === 0 && gestures.pull.starts()
             ? {
                 pointerId: event.pointerId,
                 from: onScreen(event),
@@ -399,7 +396,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
                 last: { y: event.clientY, time: event.timeStamp, speed: 0 },
               }
             : null;
-        if (pointers.size === 0) {
+        if (pointersOnScreen.size === 0) {
           drag = {
             pointerId: event.pointerId,
             from: at(event),
@@ -410,19 +407,19 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         } else {
           stopSwiping();
         }
-        pointers.set(event.pointerId, onScreen(event));
+        pointersOnScreen.set(event.pointerId, onScreen(event));
       },
     ],
     [
       "pointermove",
       (event: PointerEvent) => {
         gestures.point(at(event));
-        const before = pointers.get(event.pointerId);
+        const before = pointersOnScreen.get(event.pointerId);
         if (!before) return;
         if (pulled(event)) return;
         const now = onScreen(event);
-        const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
-        pointers.set(event.pointerId, now);
+        const other = [...pointersOnScreen].find(([id]) => id !== event.pointerId)?.[1];
+        pointersOnScreen.set(event.pointerId, now);
         if (!other) {
           if (drag?.pointerId === event.pointerId) dragged(drag, at(event), event.timeStamp);
           else gestures.pan({ x: now.x - before.x, y: now.y - before.y });
@@ -441,8 +438,8 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     [
       "pointerup",
       (event: PointerEvent) => {
-        pointers.delete(event.pointerId);
-        if (pointers.size === 0) gestures.hold(false);
+        pointersOnScreen.delete(event.pointerId);
+        if (pointersOnScreen.size === 0) gestures.hold(false);
         endPull(event);
         if (drag?.pointerId === event.pointerId && drag.way === "swiping") {
           const resting = event.timeStamp - drag.last.time > stillMovingWithinMs;
@@ -461,8 +458,8 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     [
       "pointercancel",
       (event: PointerEvent) => {
-        pointers.delete(event.pointerId);
-        if (pointers.size === 0) gestures.hold(false);
+        pointersOnScreen.delete(event.pointerId);
+        if (pointersOnScreen.size === 0) gestures.hold(false);
         tapFrom = null;
         endPull(event);
         if (drag?.pointerId === event.pointerId) stopSwiping();
@@ -490,7 +487,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       "gesturechange",
       (event: SafariTrackpadPinch) => {
         event.preventDefault();
-        if (pointers.size > 0) return;
+        if (pointersOnScreen.size > 0) return;
         gestures.zoom(event.scale / gestureScale, at(event), still);
         gestureScale = event.scale;
       },

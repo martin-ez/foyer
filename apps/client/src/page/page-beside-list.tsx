@@ -32,16 +32,11 @@ import {
 import { type FittedPage, PageFitContext, type PageFitting, type PageSpreading } from "./page-fit";
 import { deskMargin, type Size } from "./sheet-camera";
 
-/** How wide the page is on the screen while it has spread from beside the list, and whether the
- *  layout moved it there on its own rather than the fingers. */
 type Spread = { width: number; byLayout: boolean };
 
 /** A view's page, `children`, beside its list on a wide screen, under its bar, with sheets over
- *  the list. Spreading two fingers on the page, or its bar's button, widens its column as the page
- *  grows, pushing the list off the view, until it has the whole width, with the view's title
- *  across the top and the next page's edge at the right; pinching it, or `BringListBack` in the
- *  title, runs the same way back. On a phone, or unless it's `beside` its list, the title, the
- *  list and the page lie in a column. */
+ *  the list. Spreading it widens its column as it grows, until it has the whole width. On a phone,
+ *  or unless it's `beside` its list, the title, the list and the page lie in a column. */
 export function PageBesideList({
   kind,
   beside = true,

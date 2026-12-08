@@ -59,10 +59,9 @@ export type Span = { left: number; width: number };
  *  page, and the list's column lie beside each other. */
 export type PageSpread = { beside: Span; whole: Span; column: Span; list: Span };
 
-/** How a page of `page`'s size spreads from beside its list to the whole width of a view `view`
- *  points large laid out as `layout`: beside the list, as wide as it's fitted there under its
- *  bars, `besideWidth`, in the middle of its column, and with the whole width, from the view's
- *  margin to the next page's edge. */
+/** How a page of `page`'s size spreads across a view `view` points large laid out as `layout`:
+ *  from beside the list, `besideWidth` wide as it's fitted there, in the middle of its column, to
+ *  the whole width, from the view's margin to the next page's edge. */
 export function pageSpread(
   view: Size,
   page: PageSize,
@@ -90,9 +89,7 @@ export function spreadAmount({ beside, whole }: PageSpread, width: number): numb
 
 /** Where the list's column, the page's column and the next page's edge lie across a view
  *  `viewWidth` points wide while its page spreads by `amount`, from 0 beside the list to 1 with
- *  the whole width: the page's column grows from where it lies beside the list to the whole width
- *  with the desk's margin around it, pushing the list off the view's left edge, while the next
- *  page's edge comes out from under the page's right edge. */
+ *  the whole width, as the page's column grows and pushes the list off the view's left edge. */
 export function spreading(
   { beside, whole, column, list }: PageSpread,
   amount: number,

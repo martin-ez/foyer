@@ -154,7 +154,7 @@ test("spreads a day's page out of its column with two fingers, leaves it as wide
   await expect(dayBar).toBeVisible();
   const beside = await boxOf(sheet);
 
-  await moveFingers(page, sheet, 40, 60);
+  await moveFingersApart(page, sheet, 40, 60);
   await expect(bringBack).toBeVisible();
   await expect(dayBar).toHaveCount(0);
   const partway = await stillAfterFingers(sheet);
@@ -162,11 +162,11 @@ test("spreads a day's page out of its column with two fingers, leaves it as wide
   expect(partway.x).toBeLessThan(beside.x);
   await saveScreenshot(page, testInfo, "page-spread-day-partway");
 
-  await moveFingers(page, sheet, 40, 160);
+  await moveFingersApart(page, sheet, 40, 160);
   await expect(list).toBeHidden();
   expect((await stillAfterFingers(sheet)).width).toBeGreaterThan(partway.width);
 
-  await moveFingers(page, sheet, 200, 20);
+  await moveFingersApart(page, sheet, 200, 20);
   await expect(list).toBeVisible();
   await expect(dayBar).toBeVisible();
   await expect(bringBack).toHaveCount(0);
@@ -187,12 +187,12 @@ test("pinches a space's notebook from the whole width back beside its list, and 
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the notebook" });
   await expect(bringBack).toBeVisible();
 
-  await moveFingers(page, sheet, 200, 20);
+  await moveFingersApart(page, sheet, 200, 20);
   await expect(notebookBar).toBeVisible();
   await expect(bringBack).toHaveCount(0);
   const beside = await stillAfterFingers(sheet);
 
-  await moveFingers(page, sheet, 40, 60);
+  await moveFingersApart(page, sheet, 40, 60);
   await expect(bringBack).toBeVisible();
   await expect(notebookBar).toHaveCount(0);
   const partway = await stillAfterFingers(sheet);
@@ -204,9 +204,7 @@ test("pinches a space's notebook from the whole width back beside its list, and 
   expect(Math.abs((await stillAfterFingers(sheet)).width - beside.width)).toBeLessThan(1);
 });
 
-/** Puts two fingers on the middle of `sheet`, `from` points either side of it, and moves them
- *  until they're `to` points either side, spreading them apart or pinching them together. */
-async function moveFingers(page: Page, sheet: Locator, from: number, to: number) {
+async function moveFingersApart(page: Page, sheet: Locator, from: number, to: number) {
   const box = await boxOf(sheet);
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const fingers = (apart: number) => [
@@ -225,8 +223,6 @@ async function moveFingers(page: Page, sheet: Locator, from: number, to: number)
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-/** Where `sheet` lies once it has stayed in the same place for a moment after the fingers lift,
- *  as nothing snaps it anywhere. */
 async function stillAfterFingers(sheet: Locator) {
   let was = "";
   await expect

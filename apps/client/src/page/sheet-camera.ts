@@ -99,16 +99,14 @@ export function zoomCamera(
   return keepOnDesk({ x, y, scale }, view, page);
 }
 
-/** How wide a page beside a list is on the screen fitted beside the list, `beside`, and fitted by
- *  its width with the whole width, `whole`, and how wide its column is inside the desk's margins
- *  beside the list, `room`, which is at least as wide as the page. While the page spreads between
- *  them, its column grows from `room` to the whole width along with it. */
+/** How wide a page beside a list is on the screen fitted beside the list, `beside`, and with the
+ *  whole width, `whole`, and how wide its column is inside the desk's margins beside the list,
+ *  `room`, at least as wide as the page. */
 export type SpreadWidths = { beside: number; whole: number; room: number };
 
-/** Where a page beside a list lies, `width` points wide on the screen: fitted beside the list, in
- *  the middle of its column; while it spreads, in the middle of its column, which grows with it,
- *  with its top where `camera` has it, as far as the page can go; and wider than the whole width,
- *  wherever `camera` puts it on the desk. */
+/** Where a page beside a list lies, `width` points wide on the screen: in the middle of its column
+ *  up to the whole width, with its top where `camera` has it, as far as the page can go, and
+ *  wider than that wherever `camera` puts it on the desk. */
 export function spreadCamera(
   camera: Camera,
   view: Desk,
