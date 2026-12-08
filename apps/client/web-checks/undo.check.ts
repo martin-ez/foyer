@@ -7,8 +7,7 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
 
-/** Longer than the message stays on its own. */
-const pastTheMoment = 7_000;
+const longerThanTheMessageStays = 7_000;
 
 async function offerUndo(page: Page, message: string) {
   await page.evaluate((offered) => {
@@ -30,7 +29,6 @@ function message(page: Page, said: string): Locator {
   return page.getByRole("status").filter({ hasText: said });
 }
 
-/** Waits until `locator` has stopped moving, as once the message has risen into its place. */
 async function settled(locator: Locator) {
   let was = "";
   await expect
@@ -86,7 +84,7 @@ test("stays while Undo has the focus, and goes after a moment once it hasn't", {
   await offerUndo(page, "Rake is in Garden");
 
   await undoButton(page).focus();
-  await page.waitForTimeout(pastTheMoment);
+  await page.waitForTimeout(longerThanTheMessageStays);
 
   await expect(message(page, "Rake is in Garden")).toBeVisible();
   await undoButton(page).blur();
@@ -100,7 +98,7 @@ test("stays while a pointer is over Undo, and goes after a moment once it isn't"
   await offerUndo(page, "Seeds is in Garden");
 
   await undoButton(page).hover();
-  await page.waitForTimeout(pastTheMoment);
+  await page.waitForTimeout(longerThanTheMessageStays);
 
   await expect(message(page, "Seeds is in Garden")).toBeVisible();
   await page.mouse.move(0, 0);

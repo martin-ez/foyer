@@ -15,10 +15,8 @@ export type ButtonPicture = "add" | "close";
 export type WordsPicture = ButtonPicture | "addPage";
 
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
- *  pencil, the default, for every other choice, and reversed on something filled dark, such as
- *  Undo. A `small` one, such as Today among a view's arrows, is drawn lower but tapped as any
- *  other. A `picture` goes before the title. While it's `onHeld`, it hears whether a pointer is
- *  over it or it has the focus. */
+ *  and pencil, the default, for every other choice. A `small` one, such as Today among a view's
+ *  arrows, is drawn lower but tapped as any other. A `picture` goes before the title. */
 export function Button({
   title,
   look = "pencil",
@@ -36,6 +34,7 @@ export function Button({
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
+  /** Hears whether a pointer is over the button or it has the focus. */
   onHeld?: (held: boolean) => void;
 }) {
   const ink = disabled ? colours.faint : look === "pencil" ? colours.strong : colours.sticker;

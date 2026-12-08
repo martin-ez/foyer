@@ -19,9 +19,9 @@ import { ThrowWhenAsked } from "./throw-when-asked";
 import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view in front, with Capture in its corner, sync's problems,
- *  the message that offers Undo and sheets over it, and all the cards, which its title shrinks it into and which grow into the
- *  view of the card tapped. Each view has its own address and keeps its state while hidden. */
+/** The frame around Foyer's views: the view in front, with Capture, sync's problems, Undo and
+ *  sheets over it, and all the cards, which its title shrinks it into and which grow into the view
+ *  of the card tapped. Each view has its own address and keeps its state while hidden. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };

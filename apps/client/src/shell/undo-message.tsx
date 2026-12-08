@@ -55,7 +55,7 @@ export function OffersUndo({ children }: { children: ReactNode }) {
   const [offered, setOffered] = useState<Offered | null>(null);
   const [held, setHeld] = useState(false);
   const lastId = useRef(0);
-  const screenReader = useScreenReader();
+  const screenReader = useVoiceOver();
 
   const offer = useCallback((made: UndoOffer) => {
     lastId.current += 1;
@@ -188,8 +188,7 @@ function UndoMessage({
   );
 }
 
-/** Whether a screen reader is on, on the iPad. The web can't tell, so there it's never on. */
-function useScreenReader(): boolean {
+function useVoiceOver(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (Platform.OS === "web") return;
