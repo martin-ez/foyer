@@ -19,15 +19,16 @@ concurrency:
 
 jobs:
   web-checks:
-    name: Web checks (${{ matrix.shard }} of 4)
+    name: Web checks (${{ matrix.part }} of 8)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       WRANGLER_SEND_METRICS: "false"
+      WEB_CHECKS_PART: ${{ matrix.part }}/8
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -38,12 +39,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Playwright's Chromium
         run: pnpm --filter @foyer/client exec playwright install --with-deps chromium
-      - name: Run a quarter of the web checks
-        run: pnpm --filter @foyer/client check-web --shard=${{ matrix.shard }}/4 --trace retain-on-failure
+      - name: Run this part's web checks
+        run: pnpm --filter @foyer/client check-web --trace retain-on-failure
       - name: Keep the failed checks' traces and screenshots
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: web-checks-failures-${{ matrix.shard }}
+          name: web-checks-failures-${{ matrix.part }}
           path: apps/client/web-checks/results/
           retention-days: 7

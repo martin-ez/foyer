@@ -1,11 +1,8 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { repo, runWithFakeGh } from "./fake-gh";
 
 const script = path.join(import.meta.dirname, "..", "scripts", "web-checks-results.mjs");
-const repo = "owner/foyer";
 const workflow = ".github/workflows/web-checks.yml";
 
 const failedLog = [
@@ -19,43 +16,7 @@ const failedLog = [
 ].join("\n");
 
 function results(answers: Record<string, unknown>, options: { branch?: string; args?: string[] }) {
-  const folder = mkdtempSync(path.join(tmpdir(), "web-checks-results-"));
-  const git = (...args: string[]) =>
-    execFileSync("git", args, { cwd: folder, encoding: "utf8" }).trim();
-  git("init", "-q", "-b", options.branch ?? "topic");
-  git(
-    "-c",
-    "user.name=Checks",
-    "-c",
-    "user.email=checks@example.com",
-    "commit",
-    "-q",
-    "--allow-empty",
-    "-m",
-    "Start",
-  );
-  git("remote", "add", "origin", `https://github.com/${repo}.git`);
-  const head = git("rev-parse", "HEAD");
-
-  const gh = path.join(folder, "gh");
-  writeFileSync(
-    gh,
-    `#!${process.execPath}
-const answers = ${JSON.stringify(answers).replaceAll("HEAD", head)};
-const asked = process.argv[3];
-const key = Object.keys(answers).find((start) => asked.startsWith(start));
-if (!key) { console.error("No answer for " + asked); process.exit(1); }
-const answer = answers[key];
-process.stdout.write(typeof answer === "string" ? answer : JSON.stringify(answer));
-`,
-  );
-  chmodSync(gh, 0o755);
-  const run = spawnSync(process.execPath, [script, ...(options.args ?? [])], {
-    cwd: folder,
-    encoding: "utf8",
-    env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}` },
-  });
-  return { output: run.stdout, failed: run.status !== 0 || run.stderr.includes("No answer") };
+  return runWithFakeGh(script, answers, options);
 }
 
 function aRun(fields: Record<string, unknown>) {
@@ -171,5 +132,38 @@ describe("web-checks-results", () => {
     expect(output).toContain("Web checks on main");
     expect(output).toContain("Web checks (1 of 4): success");
     expect(output).not.toContain("That isn't this checkout's commit");
+  });
+
+  it("prints how long each finished part took", () => {
+    const { output } = results(
+      {
+        [`repos/${repo}/actions/runs?branch=topic`]: {
+          workflow_runs: [aRun({ status: "in_progress", conclusion: null })],
+        },
+        [`repos/${repo}/actions/runs/5/jobs`]: {
+          jobs: [
+            {
+              id: 11,
+              name: "Web checks (1 of 8)",
+              conclusion: "success",
+              started_at: "2026-12-06T13:19:00Z",
+              completed_at: "2026-12-06T13:25:30Z",
+            },
+            {
+              id: 12,
+              name: "Web checks (2 of 8)",
+              status: "in_progress",
+              conclusion: null,
+              started_at: "2026-12-06T13:19:00Z",
+              completed_at: null,
+            },
+          ],
+        },
+      },
+      {},
+    );
+
+    expect(output).toContain("Web checks (1 of 8): success, in 6.5 minutes");
+    expect(output).toMatch(/Web checks \(2 of 8\): in_progress$/m);
   });
 });
