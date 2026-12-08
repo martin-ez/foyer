@@ -23,7 +23,7 @@ import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { googleCalendarMembers, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, createSpace, drag } from "./tasks";
+import { boxOf, bundleBuildTimeout, createSpace, drag, viewTitle } from "./tasks";
 
 const connectPrompt = "Connect Google Calendar to keep a Google calendar for each of your spaces.";
 
@@ -66,15 +66,18 @@ test.beforeEach(() => {
 });
 
 test(
-  "connects Google Calendar, makes a calendar for each space, and disconnects",
+  "connects Google Calendar from the Calendar's week, back to the week, makes a calendar for each space, and disconnects",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     await signInDisconnected(page, memberOfItsOwnFor(testInfo));
     await expect(page.getByText(connectPrompt)).toBeVisible();
     await saveScreenshot(page, testInfo, "google-calendar-prompt");
+    await page.getByRole("radio", { name: "Week" }).click();
+    await expect(page).toHaveURL(/\/calendar\?span=week$/);
 
     await connectAtFakeGoogle(page, /^Continue as /);
-    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page).toHaveURL(/\/calendar\?span=week$/);
+    await expect(viewTitle(page)).toHaveText("This week");
     await expect(page.getByText(connectPrompt)).toBeHidden();
     await openAccount(page);
     await expect(page.getByText("Google Calendar: Connected")).toBeVisible();

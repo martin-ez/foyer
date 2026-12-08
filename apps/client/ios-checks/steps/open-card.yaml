@@ -1,12 +1,12 @@
 # Goes out to all the cards through the open view's title, and opens the card named in CARD:
-# Today, Calendar, Inbox or a space's name.
+# Calendar, Inbox or a space's name.
 appId: io.github.martin-ez.foyer
 ---
 - tapOn: ".*: show all the cards"
 - extendedWaitUntil:
     visible: Close
     timeout: 5000
-- tapOn: "${CARD == 'Today' ? 'Today: .*' : CARD + ', .*'}"
+- tapOn: "${CARD + ', .*'}"
 - extendedWaitUntil:
     notVisible: Close
     timeout: 5000

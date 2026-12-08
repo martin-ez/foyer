@@ -471,25 +471,13 @@ export const cards = {
   namesGap: 30,
   /** How far a card's name is under it in the tray. */
   nameGap: 8,
-  /** How many sheets lie under each kind of card, their edges showing one point apart: a ringed
-   *  planner's pages, a wall calendar's, a pad's and a notebook's. */
-  sheets: { today: 3, calendar: 2, inbox: 4, space: 6 },
+  /** How many sheets lie under each kind of card, their edges showing one point apart: a wall
+   *  calendar's, a pad's and a notebook's. */
+  sheets: { calendar: 2, inbox: 4, space: 6 },
   /** A card's shadow on the surface. */
   shadow: [{ x: 0, y: 14, blur: 30, colour: "rgba(60, 48, 30, 0.25)" }] as readonly Shadow[],
   /** Corners: of paper, of a pad's foot, and of a notebook's outer edge. */
   corners: { paper: 4, foot: 2, edge: 10 },
-  /** Today's card, a ringed planner: rings along its top, the date in a circle beside its title,
-   *  then the event that matters now and, at most `tasks` of them, the day's first tasks. */
-  today: {
-    rings: { count: 12, size: 6.55, top: 9.26, first: 20.96, step: 20.005, opacity: 0.5 },
-    inset: 26.2,
-    top: 33.34,
-    gap: 13.1,
-    date: 39.3,
-    dateGap: 10.48,
-    taskGap: 9.17,
-    tasks: 8,
-  },
   /** The Calendar's card, a wall calendar on this month: the band it hangs from, with its hole,
    *  then its title and a row for each week, today in a circle and a dot under each day with
    *  events. */
@@ -548,7 +536,7 @@ export const cards = {
   /** A chip's initial, for each point of the chip's width. */
   initial: 0.46,
   text: {
-    /** A card's title: Today, Calendar, or a space's name. */
+    /** A card's title: Calendar, or a space's name. */
     title: {
       family: "typed",
       weight: "semiBold",
@@ -556,12 +544,8 @@ export const cards = {
       colour: "black",
       lineHeight: 1.15,
     },
-    /** Today's number, in its circle. */
-    date: { family: "printed", weight: "medium", size: 20.96, colour: "page" },
-    /** Beside or under a title: the day's date, or the month. */
+    /** Beside a title: the month. */
     detail: { family: "printed", weight: "regular", size: 11.79, colour: "label" },
-    /** The event that matters now. */
-    event: { family: "printed", weight: "regular", size: 12.31, colour: "strong" },
     /** An item's title. */
     item: { family: "typed", weight: "regular", size: 12.31, colour: "black", lineHeight: 1.2 },
     /** The weekdays' initials over a month. */

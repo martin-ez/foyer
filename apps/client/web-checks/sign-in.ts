@@ -67,7 +67,7 @@ export const stayingMembers: Readonly<Record<string, string>> = {
 };
 
 /** Members only the check of the cards signs in as, one for each viewport, since it connects
- *  Google Calendar and counts what's in their Inbox and on their Today. */
+ *  Google Calendar and counts what's in their Inbox. */
 export const cardsMembers: Readonly<Record<string, string>> = {
   ipad: "cards.ipad@example.com",
   phone: "cards.phone@example.com",

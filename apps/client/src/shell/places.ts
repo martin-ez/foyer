@@ -1,11 +1,9 @@
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Place } from "../cards/card-contents";
 
-/** The address of a place's view: `/today`, `/calendar`, `/inbox`, or `/spaces/<id>` for a space. */
+/** The address of a place's view: `/calendar`, `/inbox`, or `/spaces/<id>` for a space. */
 export function placeHref(place: Place): string {
   switch (place.kind) {
-    case "today":
-      return "/today";
     case "calendar":
       return "/calendar";
     case "inbox":
@@ -25,7 +23,6 @@ export function placeAt(pathname: string): Place | null {
   }
   if (second !== undefined) return null;
   switch (first) {
-    case "today":
     case "calendar":
     case "inbox":
       return { kind: first };

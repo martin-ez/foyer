@@ -5,13 +5,13 @@ import { boxShadow, cards, cardTextStyle, colours, lines, radii } from "../desig
 import { describeMonth } from "../page/calendar-date";
 import { initialOf, memberColour } from "../people/members";
 import { spaceCoverColour } from "../spaces/space-colours";
-import { type CardContents, type CardItem, clockTime } from "./card-contents";
+import type { CardContents, CardItem } from "./card-contents";
 
 type Members = readonly { id: string; name: string }[];
 
-/** What a card shows, drawn on its paper `scale` times as wide as `cards.width`: a ringed
- *  planner for Today, a wall calendar for the Calendar, a pad for the Inbox, and a notebook in its
- *  colour for a space. Screen readers skip it, so the card must be named on what holds it. */
+/** What a card shows, drawn on its paper `scale` times as wide as `cards.width`: a wall calendar
+ *  for the Calendar, a pad for the Inbox, and a notebook in its colour for a space. Screen readers
+ *  skip it, so the card must be named on what holds it. */
 export function CardFace({
   contents,
   members,
@@ -23,8 +23,6 @@ export function CardFace({
 }) {
   const at = (value: number) => value * scale;
   switch (contents.kind) {
-    case "today":
-      return <TodayFace contents={contents} at={at} scale={scale} />;
     case "calendar":
       return <CalendarFace contents={contents} at={at} scale={scale} />;
     case "inbox":
@@ -47,75 +45,6 @@ export function paperOf(contents: CardContents): string {
 }
 
 type Measure = (value: number) => number;
-
-function TodayFace({
-  contents,
-  at,
-  scale,
-}: {
-  contents: Extract<CardContents, { kind: "today" }>;
-  at: Measure;
-  scale: number;
-}) {
-  const { rings, inset, top, gap, date, dateGap, taskGap, tasks } = cards.today;
-  const { event } = contents;
-  return (
-    <View aria-hidden style={styles.fill}>
-      {Array.from({ length: rings.count }, (_, ring) => (
-        <View
-          // biome-ignore lint/suspicious/noArrayIndexKey: the rings never move.
-          key={ring}
-          style={[
-            styles.dot,
-            {
-              top: at(rings.top),
-              left: at(rings.first + ring * rings.step),
-              width: at(rings.size),
-              height: at(rings.size),
-              backgroundColor: colours.strong,
-              opacity: rings.opacity,
-            },
-          ]}
-        />
-      ))}
-      <View
-        style={[styles.column, { left: at(inset), right: at(inset), top: at(top), gap: at(gap) }]}
-      >
-        <View style={[styles.row, { gap: at(dateGap) }]}>
-          <View
-            style={[
-              styles.circle,
-              { width: at(date), height: at(date), backgroundColor: colours.red },
-            ]}
-          >
-            <Text style={cardTextStyle(cards.text.date, scale)}>{dayNumber(contents.date)}</Text>
-          </View>
-          <View style={styles.shrink}>
-            <Text style={cardTextStyle(cards.text.title, scale)} numberOfLines={1}>
-              Today
-            </Text>
-            <Text style={cardTextStyle(cards.text.detail, scale)} numberOfLines={1}>
-              {describeDate(contents.date)}
-            </Text>
-          </View>
-        </View>
-        {event ? (
-          <Text style={cardTextStyle(cards.text.event, scale)} numberOfLines={1}>
-            <Text style={textState.chosen}>
-              {event.startsAt === null ? "All day" : clockTime(event.startsAt)}
-            </Text>{" "}
-            {event.title}
-          </Text>
-        ) : null}
-        <View style={{ gap: at(taskGap) }}>
-          {contents.tasks.slice(0, tasks).map((task) => (
-            <ItemLine key={task.id} item={task} at={at} scale={scale} />
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
 
 function CalendarFace({
   contents,
@@ -384,14 +313,6 @@ function dayNumber(date: string): string {
 function dateOf(date: string): Date {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
   return new Date(year, month - 1, day);
-}
-
-function describeDate(date: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(dateOf(date));
 }
 
 function weekdayInitial(date: string): string {

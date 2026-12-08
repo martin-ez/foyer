@@ -1,13 +1,13 @@
 import { daysBetween } from "@foyer/shared";
 import { calendarTitle } from "../calendar/calendar-title";
 
-/** What Today's title row says, and how sentences say the day: by its `name`, such as "Tasks for
- *  today", and `when`, such as "Nothing to do on Friday 11". */
+/** What the Calendar's title row says on a day, and how sentences say the day: by its `name`,
+ *  such as "Tasks for today", and `when`, such as "Nothing to do on Friday 11". */
 export type TodayTitle = { title: string; subtitle?: string; name: string; when: string };
 
-/** How Today names the `day` it shows: Today alone; Yesterday or Tomorrow over the day's date,
- *  such as "Thursday 3 December"; any other day as the Calendar names it, such as "Friday 11" over
- *  "December 2026". */
+/** How the Calendar names the `day` it shows: Today alone; Yesterday or Tomorrow over the day's
+ *  date, such as "Thursday 3 December"; any other day by its weekday and number, such as "Friday
+ *  11" over "December 2026". */
 export function todayTitle(day: string, today: string, locale?: string): TodayTitle {
   const near = nearDays.get(daysBetween(today, day));
   if (near === "Today") return { title: near, name: "today", when: "today" };

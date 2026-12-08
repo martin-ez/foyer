@@ -45,7 +45,7 @@ test("lays every card in the row's order, from the card of the view it came from
 
   await showAllCards(page);
 
-  const row = ["Today", "Calendar", "Inbox", first, second];
+  const row = ["Calendar", "Inbox", first, second];
   const middles = [];
   for (const name of row) {
     const box = await boxOf(card(page, name));
@@ -55,7 +55,7 @@ test("lays every card in the row's order, from the card of the view it came from
 
   if (testInfo.project.name === "phone") {
     const tabs = await cardNames(page).getByRole("tab").allTextContents();
-    expect(tabs.slice(0, 3)).toEqual(["Today", "Calendar", "Inbox"]);
+    expect(tabs.slice(0, 2)).toEqual(["Calendar", "Inbox"]);
     expect(tabs.indexOf(first)).toBeLessThan(tabs.indexOf(second));
     await expectCentredAndChosen(page, second);
   } else {
@@ -173,7 +173,7 @@ test("keeps each view as it was left while another is in front", async ({ page }
 
   await openCard(page, second);
   await expect(viewTitle(page)).toHaveText(second);
-  await openCard(page, "Today");
+  await openCard(page, "Calendar");
   await openCard(page, first);
   await expect(viewTitle(page)).toHaveText(first);
   await expect(notebookOnItsOwn(page, first)).toBeVisible();

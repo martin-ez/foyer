@@ -43,9 +43,16 @@ export function describeWeekInBrowser(page: Page, weeks: number): Promise<string
 }
 
 /** The Calendar's title for the day `days` days from today, by the browser's clock and time zone,
- *  as the app names it: its weekday and number, such as "Tuesday 17". */
+ *  as the app names it: Today, Yesterday or Tomorrow, and any other day by its weekday and number,
+ *  such as "Tuesday 17". */
 export function dayTitleInBrowser(page: Page, days: number): Promise<string> {
   return page.evaluate((offset) => {
+    const near = new Map([
+      [-1, "Yesterday"],
+      [0, "Today"],
+      [1, "Tomorrow"],
+    ]).get(offset);
+    if (near) return near;
     const now = new Date();
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
     const parts = new Intl.DateTimeFormat(undefined, {
