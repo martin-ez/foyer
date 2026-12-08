@@ -18,6 +18,7 @@ import {
   tickedSinceShown,
   todayList,
   whoTicked,
+  whyItStays,
 } from "../src/tasks/task-lists";
 
 const inbox = create(SpaceSchema, {
@@ -513,5 +514,60 @@ describe("canMoveTo", () => {
 
     expect(canMoveTo(event, trips.id, items, spaces)).toBe(true);
     expect(canMoveTo(event, notes.id, items, spaces)).toBe(false);
+  });
+});
+
+describe("whyItStays", () => {
+  const space = (id: string, name: string, kind: SpaceKind, calendarState: CalendarState) =>
+    create(SpaceSchema, { id, name, kind, calendarState });
+  const inbox = space(
+    "019a8f4e-5c00-7000-8000-0000000000a0",
+    "",
+    SpaceKind.INBOX,
+    CalendarState.NONE,
+  );
+  const home = space(
+    "019a8f4e-5c00-7000-8000-0000000000a1",
+    "Home",
+    SpaceKind.SHARED,
+    CalendarState.SYNCING,
+  );
+  const notes = space(
+    "019a8f4e-5c00-7000-8000-0000000000a2",
+    "Notes",
+    SpaceKind.SHARED,
+    CalendarState.NONE,
+  );
+  const spaces = [inbox, home, notes];
+  const item = (id: string, parentId: string, kind = ItemKind.TASK, seriesId = "") =>
+    create(ItemSchema, { id, kind, spaceId: home.id, title: id, parentId, seriesId });
+  const tree = (...items: ReturnType<typeof item>[]) =>
+    new Map(items.map((each) => [each.id, each]));
+
+  it("says nothing when an item can move", () => {
+    const task = item("a", "");
+
+    expect(whyItStays(task, notes.id, tree(task), spaces)).toBe(null);
+    expect(whyItStays(task, home.id, tree(task), spaces)).toBe(null);
+  });
+
+  it("names the space without a Google calendar that an event, or a task holding one, can't go in", () => {
+    const items = tree(item("a", ""), item("b", "a", ItemKind.EVENT));
+    const a = items.get("a") ?? item("a", "");
+
+    expect(whyItStays(a, notes.id, items, spaces)).toBe(
+      "Events go in spaces with a Google calendar, and Notes has none.",
+    );
+    expect(whyItStays(a, inbox.id, items, spaces)).toBe(
+      "Events go in spaces with a Google calendar, and the Inbox has none.",
+    );
+  });
+
+  it("says a repeating event moves with its series", () => {
+    const visit = item("v", "", ItemKind.EVENT, "series");
+
+    expect(whyItStays(visit, notes.id, tree(visit), spaces)).toBe(
+      "A repeating event moves with its series, in Google Calendar.",
+    );
   });
 });

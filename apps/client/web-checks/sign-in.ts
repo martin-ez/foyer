@@ -94,6 +94,13 @@ export const inboxMembers: Readonly<Record<string, string>> = {
   phone: "inbox.phone@example.com",
 };
 
+/** Members only the check of moving a task holding an event signs in as, one for each viewport,
+ *  since it connects Google Calendar to add the event. */
+export const movingMembers: Readonly<Record<string, string>> = {
+  ipad: "moving.ipad@example.com",
+  phone: "moving.phone@example.com",
+};
+
 /** Everyone the checks' backend lets in, in place of `HOUSEHOLD_MEMBERS` in `.dev.vars`. */
 export const checksHouseholdMembers = [
   member,
@@ -111,6 +118,7 @@ export const checksHouseholdMembers = [
   ...Object.values(allCardsMembers),
   ...Object.values(stickerMembers),
   ...Object.values(inboxMembers),
+  ...Object.values(movingMembers),
 ];
 
 /** Signs in to the checks' backend without Google, as `email`, which returns to the web app. */

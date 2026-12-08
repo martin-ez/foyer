@@ -27,8 +27,9 @@ import { setTestHooks } from "./test-hooks";
 import { undoPlace } from "./undo-place";
 
 /** A change that can be put back: what it did, said as a sentence such as "Light bulbs is in
- *  Home", and how to put it back. */
-export type UndoOffer = { message: string; undo: () => void };
+ *  Home", and how to put it back. Without `undo`, the message only says what happened, such as
+ *  why something couldn't be done. */
+export type UndoOffer = { message: string; undo?: () => void };
 
 type Offered = { offer: UndoOffer; id: number; shown: boolean };
 
@@ -41,7 +42,8 @@ const useNativeDriver = Platform.OS !== "web";
 const OfferUndoContext = createContext<((offer: UndoOffer) => void) | null>(null);
 
 /** Offers to put back a change just made: shows the offer's message with Undo at the foot of the
- *  view for a moment, in place of any offered before. */
+ *  view for a moment, in place of any offered before, or the message alone when there's nothing
+ *  to put back. */
 export function useOfferUndo(): (offer: UndoOffer) => void {
   const offer = use(OfferUndoContext);
   if (!offer) throw new Error("Offering Undo needs OffersUndo around it.");
@@ -89,7 +91,7 @@ export function OffersUndo({ children }: { children: ReactNode }) {
         offered={offered}
         onUndo={(was) => {
           if (!was.shown) return;
-          was.offer.undo();
+          was.offer.undo?.();
           dismiss(was.id);
         }}
         onHeld={setHeld}
@@ -156,6 +158,7 @@ function UndoMessage({
         onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
         style={[
           styles.message,
+          offered?.offer.undo ? null : styles.alone,
           shown ? null : styles.inert,
           {
             left: place.left,
@@ -180,7 +183,7 @@ function UndoMessage({
         >
           {offered?.offer.message ?? ""}
         </Text>
-        {offered ? (
+        {offered?.offer.undo ? (
           <Button title="Undo" look="reversed" onPress={() => onUndo(offered)} onHeld={onHeld} />
         ) : null}
       </Animated.View>
@@ -238,5 +241,6 @@ const styles = StyleSheet.create({
     backgroundColor: colours.black,
     boxShadow: boxShadow(depth.lifted),
   },
+  alone: { paddingRight: spacing.large, paddingVertical: spacing.medium },
   words: { flex: 1 },
 });

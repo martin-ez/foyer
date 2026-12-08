@@ -1,5 +1,5 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useLayout } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
@@ -13,7 +13,7 @@ import { todayTitle } from "./today-title";
 
 /** The open tasks of `day`, from every space that isn't archived, as Today lists them, under
  *  `before`. A task ticked while its view is in front stays, crossed out, until another view or
- *  day is shown. */
+ *  day is shown. A task held can be carried to another space's card. */
 export function DayTasks({
   day,
   today,
@@ -29,6 +29,7 @@ export function DayTasks({
   const tick = useTick();
   const inFront = useInFront();
   const { wide, margin } = useLayout();
+  const [holding, setHolding] = useState(false);
   const shown = useRef({ day, tasks: new Map<string, Item>() });
   const items = listedItems(state);
   const ticked = whoTicked(state.items, state.completions.values());
@@ -63,6 +64,7 @@ export function DayTasks({
   return (
     <ScrollView
       style={styles.fill}
+      scrollEnabled={!holding}
       contentContainerStyle={[
         styles.list,
         {
@@ -83,6 +85,8 @@ export function DayTasks({
         members={state.members}
         onOpenTask={onOpenItem}
         onTick={onTick}
+        carries
+        onHolding={setHolding}
       />
     </ScrollView>
   );

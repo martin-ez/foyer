@@ -15,8 +15,9 @@ const useNativeDriver = Platform.OS !== "web";
 const spring = { speed: 16, bounciness: 4 };
 
 /** The card of `place`, showing what's there now, `width` points wide: by default the width of
- *  a card in the row on this device, or of a card in the tray. Tapping it calls `onOpen`. Moving
- *  from one state to another is animated. */
+ *  a card in the row on this device, or of a card in the tray. Tapping it calls `onOpen`; without
+ *  it, the card is only a picture of the place, as in the tray. Moving from one state to another
+ *  is animated. */
 export function Card({
   place,
   state = "front",
@@ -26,7 +27,7 @@ export function Card({
   place: Place;
   state?: CardState;
   width?: number;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const { member, state: household } = useHousehold();
   const { device } = useLayout();
@@ -68,7 +69,7 @@ export function CardView({
   members: readonly { id: string; name: string }[];
   state: CardState;
   width: number;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const look = lookOf(state);
   const [motion] = useState(() => ({
@@ -89,6 +90,16 @@ export function CardView({
   const height = width * cards.tallness;
   const inTray = state === "tray" || state === "risen";
   const label = cardLabel(contents);
+  const paper = [
+    styles.paper,
+    cornersOf(contents),
+    { backgroundColor: paperOf(contents), boxShadow: cardShadow(sheetsOf(contents)) },
+  ];
+  const face = (
+    <View style={[styles.clip, cornersOf(contents)]}>
+      <CardFace contents={contents} members={members} scale={width / cards.width} />
+    </View>
+  );
   return (
     <View style={[{ width }, state === "risen" ? styles.above : null]}>
       <Animated.View
@@ -99,20 +110,20 @@ export function CardView({
           transform: [{ translateY: Animated.multiply(motion.raise, -1) }, { scale: motion.scale }],
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={onOpen}
-          style={[
-            styles.paper,
-            cornersOf(contents),
-            { backgroundColor: paperOf(contents), boxShadow: cardShadow(sheetsOf(contents)) },
-          ]}
-        >
-          <View style={[styles.clip, cornersOf(contents)]}>
-            <CardFace contents={contents} members={members} scale={width / cards.width} />
+        {onOpen ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={onOpen}
+            style={paper}
+          >
+            {face}
+          </Pressable>
+        ) : (
+          <View role="img" aria-label={label} style={paper}>
+            {face}
           </View>
-        </Pressable>
+        )}
       </Animated.View>
       {inTray ? (
         <Text

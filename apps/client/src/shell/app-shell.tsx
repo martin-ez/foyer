@@ -6,6 +6,7 @@ import { CaptureSheet } from "../capture/capture-sheet";
 import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
 import { CardsGallery } from "../cards/cards-gallery";
+import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
 import { text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
@@ -19,8 +20,8 @@ import { ThrowWhenAsked } from "./throw-when-asked";
 import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view in front, with Capture, sync's problems, Undo and
- *  sheets over it, and all the cards, which its title shrinks it into and which grow into the view
+/** The frame around Foyer's views: the view in front, with Capture, sync's problems, the tray of
+ *  spaces that rows are carried to, Undo and sheets over it, and all the cards, which its title shrinks it into and which grow into the view
  *  of the card tapped. Each view has its own address and keeps its state while hidden. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
@@ -79,17 +80,19 @@ export function AppShell() {
             <CapturePlaceContext value={capture}>
               <SheetsAway away={moving}>
                 <OffersUndo>
-                  {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
-                  <Problems />
-                  <ViewBoundary>
-                    <TabSlot style={styles.fill} />
-                    {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                  </ViewBoundary>
-                  {cornerHeld ? null : (
-                    <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
-                      <CaptureInCorner capture={capture} />
-                    </View>
-                  )}
+                  <CarriesToSpaces>
+                    {capture.shown ? <CaptureSheet onClose={capture.toggle} /> : null}
+                    <Problems />
+                    <ViewBoundary>
+                      <TabSlot style={styles.fill} />
+                      {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                    </ViewBoundary>
+                    {cornerHeld ? null : (
+                      <View style={[styles.inCorner, sizes.captureCorner[wide ? "wide" : "phone"]]}>
+                        <CaptureInCorner capture={capture} />
+                      </View>
+                    )}
+                  </CarriesToSpaces>
                   {UndoForChecks ? <UndoForChecks /> : null}
                   {CardsGallery ? <CardsGallery /> : null}
                   {__DEV__ ? <SyncForChecks /> : null}

@@ -1428,6 +1428,73 @@ describe("tasks and stickers", () => {
     expect(household().pushes()).toEqual([]);
   });
 
+  it("moves an item to another space and says where it was, to put it back there", () => {
+    const placed = { ...task, position: "M" };
+    startUpToDate([...withSticker().slice(0, 4), itemRow(5, placed), stickerRow(6, sticker)], 6);
+
+    const was = sync.moveToSpace(task.id, home.id);
+
+    expect(was).toEqual({ spaceId: inbox.id, parentId: party.id, position: "M" });
+    expect(sync.getState().items.get(task.id)).toMatchObject({ spaceId: home.id, parentId: "" });
+    expect(sync.moveToSpace(task.id, home.id)).toBe(null);
+  });
+
+  it("puts an item back under the item it was under, at its place there, in one action", () => {
+    startUpToDate(withSticker(), 6);
+    const was = sync.moveToSpace(task.id, home.id);
+    if (!was) throw new Error("It didn't move");
+
+    sync.putBack(task.id, { ...was, position: "M" });
+
+    const push = household().lastPush();
+    expect(changesIn(push)).toEqual([
+      {
+        case: "itemSetParent",
+        value: expect.objectContaining({ itemId: task.id, parentId: party.id }),
+      },
+      {
+        case: "stickerPlace",
+        value: expect.objectContaining({ itemId: task.id, pageId: partyBody }),
+      },
+      {
+        case: "itemSetPosition",
+        value: expect.objectContaining({ itemId: task.id, position: "M" }),
+      },
+    ]);
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    const state = sync.getState();
+    expect(state.items.get(task.id)).toMatchObject({
+      spaceId: inbox.id,
+      parentId: party.id,
+      position: "M",
+    });
+    expect(stickersOn(partyBody, state.stickers.values()).map(({ itemId }) => itemId)).toEqual([
+      task.id,
+    ]);
+  });
+
+  it("puts an item back at its place in its space's list once the item it was under is gone", () => {
+    startUpToDate(withSticker(), 6);
+    const was = sync.moveToSpace(task.id, home.id);
+    if (!was) throw new Error("It didn't move");
+    sync.deleteTask(party.id);
+
+    sync.putBack(task.id, { ...was, position: "M" });
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemMove", value: expect.objectContaining({ itemId: task.id, spaceId: inbox.id }) },
+      {
+        case: "itemSetPosition",
+        value: expect.objectContaining({ itemId: task.id, position: "M" }),
+      },
+    ]);
+    expect(sync.getState().items.get(task.id)).toMatchObject({
+      spaceId: inbox.id,
+      parentId: "",
+      position: "M",
+    });
+  });
+
   it("deletes a task and its stickers at once", () => {
     startUpToDate(withSticker(), 6);
 

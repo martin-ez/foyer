@@ -4,9 +4,9 @@ import { holdToLift, type RowGestures } from "./row-gestures";
 
 const slop = 6;
 
-/** Lets a mouse drag a row up or down at once, or a finger once it has held the row still. Until
- *  then the pointer scrolls or taps as usual; after a drag, the click that follows doesn't open the
- *  row, and a mouse never selects its text. Returns the props for the row's view. */
+/** Lets a mouse drag a row at once, or a finger once it has held the row still. Until then the
+ *  pointer scrolls or taps as usual; after a drag, the click that follows doesn't open the row,
+ *  and a mouse never selects its text. Returns the props for the row's view. */
 export function useRowDrag(
   gestures: RowGestures,
   enabled: boolean,
@@ -35,7 +35,8 @@ export function useRowDrag(
       held.timer = null;
       held.lifted = true;
       element.setPointerCapture(held.pointerId);
-      latest.current.lifted();
+      const { left, top, width, height } = element.getBoundingClientRect();
+      latest.current.lifted({ x: held.x, y: held.y }, { left, top, width, height });
     };
     const swallowClick = (event: MouseEvent) => {
       event.stopPropagation();
@@ -61,28 +62,28 @@ export function useRowDrag(
         "pointermove",
         (event) => {
           if (!held || !isHeld(event)) return;
-          const by = event.clientY - held.y;
+          const at = { x: event.clientX, y: event.clientY };
           if (!held.lifted) {
-            if (Math.hypot(event.clientX - held.x, by) <= slop) return;
+            if (Math.hypot(at.x - held.x, at.y - held.y) <= slop) return;
             if (event.pointerType !== "mouse") {
               letGo();
               return;
             }
             lift();
           }
-          latest.current.dragged(by);
+          latest.current.dragged(at);
         },
       ],
       [
         "pointerup",
         (event) => {
           if (!held || !isHeld(event)) return;
-          const { lifted, y } = held;
+          const { lifted } = held;
           letGo();
           if (!lifted) return;
           window.addEventListener("click", swallowClick, { capture: true, once: true });
           setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }));
-          latest.current.dropped(event.clientY - y);
+          latest.current.dropped({ x: event.clientX, y: event.clientY });
         },
       ],
       [
