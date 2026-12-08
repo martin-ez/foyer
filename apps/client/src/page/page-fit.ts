@@ -14,13 +14,16 @@ export type PageSpreading = SpreadWidths & {
   onWidth: (width: number) => void;
 };
 
-/** How the page of a view opens on its desk, with the room beside it and the part fitted across it
- *  that `Desk` says, and who is told where the page lies then, such as the bar above it, which is
- *  as wide as the page. A page beside a list also says how it spreads. */
+/** How the page of a view opens on its desk, with the room beside it, the parts fitted across and
+ *  down it and the point across it it opens at that `Desk` says, and who is told where the page
+ *  lies then, such as the bar above it, which is as wide as the page. A page beside a list also
+ *  says how it spreads. */
 export type PageFitting = {
   fit: Fit;
   aside?: number;
   across?: number;
+  down?: number;
+  from?: number;
   onFitted?: (page: FittedPage) => void;
   spread?: PageSpreading;
 };

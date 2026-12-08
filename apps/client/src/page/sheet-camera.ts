@@ -5,9 +5,12 @@ import { spacing } from "../design/tokens";
 export type Size = { width: number; height: number };
 
 /** The desk a page lies on: its size, in screen points, the room it leaves at the page's left for
- *  what a view prints there, such as a day's hours, and how many of the page's points from its left
- *  edge a fit by its width fits across the desk, such as a day page's left column. */
-export type Desk = Size & { aside?: number; across?: number };
+ *  what a view prints there, such as a day's hours, how many of the page's points from its left
+ *  edge a fit by its width fits across the desk, such as a day page's left column, and how many
+ *  from its top a fit by its height fits down it, such as a week's columns without the band below
+ *  them. A page fitted by its width or height opens with its point `from` across it at the room's
+ *  edge, such as a day's column on a week. */
+export type Desk = Size & { aside?: number; across?: number; down?: number; from?: number };
 
 /** A point on the screen, in screen points from the sheet's top-left corner. */
 export type Point = { x: number; y: number };
@@ -58,7 +61,8 @@ export function openingScale(view: Desk, page: PageSize, fit: Fit): number {
   const { smallest, largest } = zoomLimits(view, page);
   if (fit === "page" || !(page.width > 0) || !(page.height > 0)) return smallest;
   const byWidth = (view.width - leftMargin(view) - deskMargin) / page.width;
-  const byHeight = (view.height - deskMargin * 2) / page.height;
+  const down = view.down && view.down > 0 ? view.down : page.height;
+  const byHeight = (view.height - deskMargin * 2) / down;
   const across = view.across && view.across > 0 ? view.across : null;
   const byPart = across ? (view.width - leftMargin(view)) / across : byWidth;
   const wanted = fit === "width" ? byPart : Math.max(byWidth, byHeight);
@@ -66,11 +70,21 @@ export function openingScale(view: Desk, page: PageSize, fit: Fit): number {
 }
 
 /** Where a page lies when it opens on the desk: fitted whole in its middle, or by its width or its
- *  height with its top-left corner showing. */
+ *  height with its top showing, from its left edge or the point across it the desk names. */
 export function openingCamera(view: Desk, page: PageSize, fit: Fit): Camera {
   if (fit === "page") return fittedCamera(view, page);
   const scale = openingScale(view, page, fit);
-  return keepOnDesk({ x: leftMargin(view), y: deskMargin, scale }, view, page);
+  const x = leftMargin(view) - (view.from ?? 0) * scale;
+  return keepOnDesk({ x, y: deskMargin, scale }, view, page);
+}
+
+/** The room the desk leaves beside the page's left edge: how wide it is on the screen, and the
+ *  point across the page at its right edge, in the page's points, which is the page's left edge
+ *  until the page moves further left, under the room. */
+export function roomBeside(camera: Camera, view: Desk): { width: number; at: number } {
+  const width = leftMargin(view);
+  const at = camera.scale > 0 ? Math.max(0, (width - camera.x) / camera.scale) : 0;
+  return { width, at };
 }
 
 /** How to move and scale a picture of the desk taken through the camera `from` so that it lies

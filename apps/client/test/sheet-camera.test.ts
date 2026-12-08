@@ -14,6 +14,7 @@ import {
   partShown,
   pointOnPage,
   resizeCamera,
+  roomBeside,
   snapshotMove,
   spreadCamera,
   spreadSlop,
@@ -129,6 +130,50 @@ describe("opening a page by its height, with room beside it", () => {
       y: deskMargin,
       scale: 1,
     });
+  });
+});
+
+describe("opening a part of a page down the desk, from a point across it", () => {
+  const phone = { width: 400, height: 548, aside: 64, down: 250, from: 300 };
+
+  it("makes the part from the page's top as tall as the desk inside its margin", () => {
+    expect(openingScale(phone, page, "height")).toBe((548 - deskMargin * 2) / 250);
+  });
+
+  it("opens with the point across the page at the room's edge", () => {
+    const camera = openingCamera(phone, page, "height");
+
+    expect(pointOnPage(camera, { x: 64, y: deskMargin })).toEqual({ x: 300, y: 0 });
+  });
+
+  it("opens as far along as the page goes, keeping its right edge in", () => {
+    const camera = openingCamera({ ...phone, from: 580 }, page, "height");
+
+    expect(camera.x + page.width * camera.scale).toBeCloseTo(400 - deskMargin);
+  });
+
+  it("opens a page fitted by its width at the point across it too", () => {
+    const column = { width: 400, height: 500, aside: 64, across: 168, from: 200 };
+
+    expect(openingCamera(column, page, "width")).toEqual({ x: 64 - 400, y: deskMargin, scale: 2 });
+  });
+});
+
+describe("the room beside the page", () => {
+  const phone = { width: 400, height: 848, aside: 64 };
+
+  it("lies at the page's left edge while the page lies beside it", () => {
+    expect(roomBeside(openingCamera(phone, page, "height"), phone)).toEqual({ width: 64, at: 0 });
+  });
+
+  it("lies over the page once the page moves left under it", () => {
+    const moved = panCamera(openingCamera(phone, page, "height"), phone, page, { x: -100, y: 0 });
+
+    expect(roomBeside(moved, phone)).toEqual({ width: 64, at: 100 });
+  });
+
+  it("is at least the desk's margin wide", () => {
+    expect(roomBeside({ x: deskMargin, y: 0, scale: 1 }, view).width).toBe(deskMargin);
   });
 });
 

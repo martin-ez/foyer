@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { showUpcomingEvents } from "./calendar-pages";
+import { openDayFromToday } from "./calendar-pages";
+import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
 import { eventNestingMembers, signIn } from "./sign-in";
@@ -27,9 +28,8 @@ function eventSticker(page: Page, title: string) {
 }
 
 async function addEventTomorrow(page: Page, title: string, space: string) {
-  await showUpcomingEvents(page);
-  await page.getByRole("button", { name: "New event" }).click();
-  await page.getByLabel("Title").fill(title);
+  await captureEvent(page);
+  await titleField(page).fill(title);
   await page.getByRole("checkbox", { name: "All day" }).click();
   const tomorrow = await page.evaluate(() => {
     const day = new Date();
@@ -40,8 +40,9 @@ async function addEventTomorrow(page: Page, title: string, space: string) {
   await page.getByLabel("First day").fill(tomorrow);
   await page.getByLabel("Last day").fill(tomorrow);
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
-  await page.getByRole("button", { name: "Add event" }).click();
-  await expect(eventSticker(page, title).first()).toBeVisible();
+  await addCapturedEvent(page, title);
+  const itsDay = await openDayFromToday(page, 1);
+  await expect(itsDay.getByRole("button", { name: `Event: ${title}` })).toBeVisible();
 }
 
 test(
@@ -63,10 +64,7 @@ test(
     const dinner = `Dinner ${Date.now()}`;
     await addEventTomorrow(page, dinner, "Personal");
 
-    await page
-      .getByRole("list", { name: "Upcoming events" })
-      .getByLabel(`Event: ${dinner}`)
-      .click();
+    await eventSticker(page, dinner).click();
     await openDetails(page, dinner);
     await page.getByLabel("Put it under a task").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
@@ -135,9 +133,7 @@ test(
     await expect(eventSticker(page, dinner)).toBeHidden();
     await closeItem(page, party);
     await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
-    await showUpcomingEvents(page);
-    await expect(
-      page.getByRole("list", { name: "Upcoming events" }).getByLabel(`Event: ${dinner}`),
-    ).toBeVisible();
+    const tomorrow = await openDayFromToday(page, 1);
+    await expect(tomorrow.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
   },
 );

@@ -15,21 +15,30 @@ import {
   minutesIntoLocalDay,
   weekdayOf,
 } from "../page/calendar-date";
-import { useSheetScale } from "../page/page-scale";
+import { useSheetRoom, useSheetScale } from "../page/page-scale";
 import { useMinute } from "./use-minute";
 
 /** What the Calendar prints around its page, in the page's points at their size on the screen:
  *  the hours beside a day or a week, where they have room, the weekdays over a month, a ring
  *  around the day `picked` on a month, and the line of now across today, between its first and
- *  last hours. */
+ *  last hours. Hours `held` stay in the room beside the page as it moves left under them, over
+ *  the desk, as a week's do on a phone. */
 export function AroundCalendarPage({
   layout,
   picked,
+  held = false,
 }: {
   layout: CalendarLayout;
   picked?: string;
+  held?: boolean;
 }) {
   const scale = useSheetScale();
+  const room = useSheetRoom();
+  const hoursAt = held ? room.at : 0;
+  const under = held && room.at > 0 ? room : null;
+  const reach = layout.band
+    ? layout.band.y + layout.band.height
+    : Math.max(0, ...layout.days.map(({ box }) => box.y + box.height));
   const now = useMinute();
   const today = localToday(new Date(now));
   const timeline = layout.timeline ?? (layout.band ? weekTimeline : null);
@@ -51,22 +60,6 @@ export function AroundCalendarPage({
 
   return (
     <>
-      {(hoursFit ? (timeline?.hours ?? []) : []).map(({ time, y }) => (
-        <View
-          key={time}
-          style={[
-            styles.hour,
-            { left: -(hourWidth + gap) / scale, top: y, width: hourWidth / scale },
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            style={[text.hour, styles.unshrunk, { fontSize: textLooks.hour.size / scale }]}
-          >
-            {describeHour(minutesOf(time))}
-          </Text>
-        </View>
-      ))}
       {firstWeek.map(({ date, box }) => (
         <Text
           key={date}
@@ -118,6 +111,35 @@ export function AroundCalendarPage({
           />
         </View>
       ) : null}
+      {under ? (
+        <View
+          style={[
+            styles.desk,
+            {
+              left: under.at - under.width / scale,
+              top: -reach,
+              width: under.width / scale,
+              height: reach * 3,
+            },
+          ]}
+        />
+      ) : null}
+      {(hoursFit ? (timeline?.hours ?? []) : []).map(({ time, y }) => (
+        <View
+          key={time}
+          style={[
+            styles.hour,
+            { left: hoursAt - (hourWidth + gap) / scale, top: y, width: hourWidth / scale },
+          ]}
+        >
+          <Text
+            numberOfLines={1}
+            style={[text.hour, styles.unshrunk, { fontSize: textLooks.hour.size / scale }]}
+          >
+            {describeHour(minutesOf(time))}
+          </Text>
+        </View>
+      ))}
     </>
   );
 }
@@ -137,6 +159,7 @@ const styles = StyleSheet.create({
   unshrunk: { flexShrink: 0 },
   weekday: { position: "absolute" },
   ring: { position: "absolute", borderColor: colours.strong, overflow: "hidden" },
+  desk: { position: "absolute", backgroundColor: colours.surface },
   now: { position: "absolute", backgroundColor: colours.red, overflow: "visible" },
   nowDot: { position: "absolute", borderRadius: radii.round, backgroundColor: colours.red },
 });

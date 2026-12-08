@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { onPhone, openCard, pullPaperOff } from "./moving";
+import { describeDayInBrowser } from "./pages";
 import { boxOf } from "./tasks";
 
 /** Shows the Calendar's day, week or month, through its switch on a wide screen. On a phone, the
@@ -44,17 +45,6 @@ export async function putPaperBack(page: Page) {
 
 const allPapers = "Day page, week and month";
 
-/** Shows the Calendar's upcoming events, where its New event is: above its week's page, not
- *  beside its day's or its month's. Opens the Calendar on its week, unless it's in front already. */
-export async function showUpcomingEvents(page: Page) {
-  const inFront = onPhone(page)
-    ? paperPile(page).or(page.getByRole("button", { name: "Next week" }))
-    : page.getByRole("radio", { name: "Week" });
-  if (!(await inFront.first().isVisible())) await openCard(page, "Calendar");
-  await show(page, "Week");
-  await expect(page.getByText("Upcoming events", { exact: true })).toBeVisible();
-}
-
 /** Brings the Calendar back to today's day, week or month, through its Today button, which it
  *  shows only away from today. */
 export async function backToToday(page: Page) {
@@ -69,6 +59,23 @@ export async function openToday(page: Page) {
   await openCard(page, "Calendar");
   await show(page, "Day");
   await backToToday(page);
+}
+
+/** Opens the page of the day `days` days from today, through the Calendar's day, laid over the
+ *  day's list on a phone, and gives it. */
+export async function openDayFromToday(page: Page, days: number): Promise<Locator> {
+  await openToday(page);
+  for (let step = 0; step < days; step += 1) {
+    await page.getByRole("button", { name: "Next day" }).click();
+  }
+  if (onPhone(page)) await layPaper(page, "Day page");
+  return dayPage(page, await describeDayInBrowser(page, days));
+}
+
+/** The day, counted from today, of an event captured now, which starts at the next whole hour,
+ *  by the browser's clock: tomorrow after 23:00. */
+export function capturedEventDay(page: Page): Promise<number> {
+  return page.evaluate(() => (new Date().getHours() >= 23 ? 1 : 0));
 }
 
 /** Opens the week page `weeks` weeks from this one. */
@@ -122,9 +129,27 @@ export function dayLabel(page: Page, day: string): Locator {
 /** Taps an empty spot in a day's column on a week page, `down` times its label's height below
  *  its label: up to about 12 stays on the page. Waits for a page sliding in to come to rest. */
 export async function tapInDay(page: Page, day: string, down: number) {
+  await columnInView(page, day);
   const label = await settledBoxOf(page, dayLabel(page, day));
   await page.mouse.click(label.x + label.width / 3, label.y + label.height * (1 + down));
 }
+
+/** Brings a day's column on a week page into view, by moving the page sideways with the wheel,
+ *  since a phone shows only a few of a week's columns at a time, from the day of its list. */
+export async function columnInView(page: Page, day: string) {
+  if (!onPhone(page)) return;
+  const label = dayLabel(page, day);
+  const width = page.viewportSize()?.width ?? 0;
+  for (let tries = 0; tries < 3; tries += 1) {
+    const box = await settledBoxOf(page, label);
+    if (box.x >= besideTheHours && box.x + box.width <= width) return;
+    await page.mouse.move(width / 2, box.y + box.height * 2);
+    await page.mouse.wheel(box.x - besideTheHours, 0);
+  }
+  throw new Error(`The column of ${day} doesn't come into view.`);
+}
+
+const besideTheHours = 48;
 
 async function settledBoxOf(page: Page, locator: Locator) {
   let last = await boxOf(locator);
@@ -144,6 +169,7 @@ async function settledBoxOf(page: Page, locator: Locator) {
 
 /** Whether a sticker sits in a day's column on a week page. */
 export async function isInColumn(page: Page, sticker: Locator, day: string): Promise<boolean> {
+  await columnInView(page, day);
   const label = await boxOf(dayLabel(page, day));
   const box = await boxOf(sticker);
   const middle = box.x + box.width / 2;
@@ -156,6 +182,7 @@ export async function isInColumn(page: Page, sticker: Locator, day: string): Pro
 export async function openDayInWeek(page: Page, weeks: number, weekday: number): Promise<string> {
   await openWeek(page, weeks);
   const day = await describeWeekday(page, weeks, weekday);
+  await columnInView(page, day);
   await dayLabel(page, day).click();
   if (onPhone(page)) await layPaper(page, "Day page");
   return day;

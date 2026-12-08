@@ -2,6 +2,7 @@ import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
+  columnInView,
   dayLabel,
   dayPage,
   describeWeekday,
@@ -92,6 +93,7 @@ test("adds a task to a day where it was tapped, at the time tapped, which shows 
   await openWeek(other, weeks);
   await expect(stickerOf(other, title)).toBeVisible();
   expect(await isInColumn(other, stickerOf(other, title), wednesday)).toBe(true);
+  await columnInView(other, wednesday);
   await dayLabel(other, wednesday).click();
   if (onPhone(other)) await layPaper(other, "Day page");
   await expect(dayPage(other, wednesday)).toBeVisible();

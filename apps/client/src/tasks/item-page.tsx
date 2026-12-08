@@ -2,7 +2,7 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { EventEditor, spacesWithCalendar } from "../calendar/events-panel";
+import { EventEditor, spacesWithCalendar } from "../calendar/event-editor";
 import { Button } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text } from "../design/styles";

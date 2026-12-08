@@ -7,7 +7,7 @@ import { DeskDrawing } from "./desk-drawing";
 import { InkSnapshots } from "./ink-snapshots";
 import type { Bound, Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
-import { PageScale, SheetScale } from "./page-scale";
+import { PageScale, SheetRoom, SheetScale } from "./page-scale";
 import { swipeAfterPoints, swipedTurn } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import { pullAfterPoints, usePaperPull } from "./paper-pull";
@@ -23,6 +23,7 @@ import {
   panCamera,
   pointOnPage,
   resizeCamera,
+  roomBeside,
   spreadCamera,
   spreadSlop,
   zoomCamera,
@@ -83,23 +84,25 @@ export function PageSheet({
   const pointing = useRef<((at: Point) => void) | undefined>(undefined);
   const tapping = useRef<((at: Point) => void) | undefined>(undefined);
   const [held, setHeld] = useState(false);
-  const { fit, aside, across, onFitted, spread } = usePageFitting();
+  const { fit, aside, across, down, from, onFitted, spread } = usePageFitting();
   const spreading = useRef(spread);
   spreading.current = spread;
   const turning = usePageTurning();
   const latestTurning = useRef(turning);
   latestTurning.current = turning;
-  const fitting = useRef({ fit, aside, across });
-  fitting.current = { fit, aside, across };
+  const placing = { fit, aside, across, down, from };
+  const fitting = useRef(placing);
+  fitting.current = placing;
   const [desk, setDesk] = useState<{ view: Desk; camera: Camera; fit: Fit }>({
-    view: { width: 0, height: 0, aside, across },
+    view: { width: 0, height: 0, aside, across, down, from },
     camera: { x: 0, y: 0, scale: 0 },
     fit,
   });
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    const view = { width, height, aside: fitting.current.aside, across: fitting.current.across };
+    const { aside, across, down, from } = fitting.current;
+    const view = { width, height, aside, across, down, from };
     setDesk((before) => ({
       view,
       camera: spreading.current
@@ -112,14 +115,15 @@ export function PageSheet({
   };
   useEffect(() => {
     setDesk((before) => {
-      if (spreading.current || fitsAs(before, { fit, aside, across })) return before;
-      const view = { ...before.view, aside, across };
+      const placing = { fit, aside, across, down, from };
+      if (spreading.current || fitsAs(before, placing)) return before;
+      const view = { ...before.view, aside, across, down, from };
       return { view, camera: openingCamera(view, page.current, fit), fit };
     });
-  }, [fit, aside, across]);
+  }, [fit, aside, across, down, from]);
   const shownDesk = useRef(desk.view);
   shownDesk.current = desk.view;
-  const opening = openingCamera({ ...desk.view, aside, across }, size, fit);
+  const opening = openingCamera({ ...desk.view, aside, across, down, from }, size, fit);
   const fittedWidth = size.width * opening.scale;
   useEffect(() => {
     if (fittedWidth > 0) {
@@ -203,7 +207,7 @@ export function PageSheet({
           : size.width * fittedCamera(desk.view, size).scale,
         spread,
       )
-    : desk.camera.scale > 0 && fitsAs(desk, { fit, aside, across })
+    : desk.camera.scale > 0 && fitsAs(desk, placing)
       ? desk.camera
       : opening;
   const shown = useRef(camera);
@@ -254,7 +258,9 @@ export function PageSheet({
         ) : null}
         {around ? (
           <View style={[styles.above, styles.untouched, onCamera]}>
-            <SheetScale value={camera.scale || 1}>{around}</SheetScale>
+            <SheetScale value={camera.scale || 1}>
+              <SheetRoom value={roomBeside(camera, desk.view)}>{around}</SheetRoom>
+            </SheetScale>
           </View>
         ) : null}
       </TurningLeaf>
@@ -265,12 +271,14 @@ export function PageSheet({
 
 function fitsAs(
   desk: { view: Desk; fit: Fit },
-  fitting: { fit: Fit; aside?: number; across?: number },
+  fitting: { fit: Fit; aside?: number; across?: number; down?: number; from?: number },
 ): boolean {
   return (
     desk.fit === fitting.fit &&
     desk.view.aside === fitting.aside &&
-    desk.view.across === fitting.across
+    desk.view.across === fitting.across &&
+    desk.view.down === fitting.down &&
+    desk.view.from === fitting.from
   );
 }
 
