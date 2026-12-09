@@ -1,6 +1,7 @@
 import type { Stroke } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
+import { within } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
-import { type ShownInk, within } from "./ink-from";
+import type { ShownInk } from "./ink-from";
 import { inkWidth } from "./ink-width";
 import { samplesOf } from "./stroke-outline";
 

@@ -16,8 +16,8 @@ import {
 } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import type { InkFrom } from "../ink/ink-from";
 import { minutesIntoLocalDay } from "../page/calendar-date";
+import type { PageInBox } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
 import { timeOf } from "./events";
 
@@ -70,8 +70,9 @@ export function weekStickers(
 }
 
 /** The left columns of a week's days' pages, each in its day's column of the week's page, where
- *  the day's ink shows, and where what's written wholly within the column goes on the day's page. */
-export function weekDaysInk(monday: string): InkFrom[] {
+ *  the day's ink and text show, and where what's written wholly within the column, or typed in
+ *  it, goes on the day's page. */
+export function weekDayColumns(monday: string): PageInBox[] {
   return weekLayout(monday, weekPageSize).days.map(({ date, box }) => ({
     pageId: dayPageId(date),
     box,

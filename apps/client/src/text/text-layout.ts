@@ -1,4 +1,4 @@
-import { readBlockMarkdown } from "@foyer/shared";
+import { type Box, readBlockMarkdown } from "@foyer/shared";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import {
   FontSlant,
@@ -33,6 +33,12 @@ export type LaidOutGroup = {
   blocks: LaidOutBlock[];
   text: string;
 };
+
+/** A laid-out group where a page shows it, within `box`, whose top-left corner is the top-left
+ *  corner of the group's page and whose edges cut the group off: the whole page, for a group on
+ *  the page itself, or one of its boxes that shows another page, such as a day's column on its
+ *  week. */
+export type ShownGroup = LaidOutGroup & { box: Box };
 
 /** Lays a group's blocks out in page points, the same on every device, at every zoom: each block
  *  wraps within the group's width, less a list item's indent and marker. */

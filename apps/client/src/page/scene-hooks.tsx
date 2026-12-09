@@ -3,12 +3,13 @@ import { strokeFixtures } from "@foyer/shared/stroke-fixtures";
 import { useEffect, useMemo, useRef } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
 import { unseen } from "../design/styles";
-import { type InkFrom, writtenOn } from "../ink/ink-from";
+import { writtenOn } from "../ink/ink-from";
 import { handleDevLink } from "../shell/dev-links";
 import { useHousehold } from "../shell/household";
 import { setTestHooks } from "../shell/test-hooks";
 import type { OpenPage } from "./open-page";
 import { pageIdOf } from "./open-page";
+import type { PageInBox } from "./page-in-box";
 import { sceneOf } from "./scene";
 
 /** Lets checks read the open page and add stroke fixtures to it, as the Pencil writes them: as
@@ -16,10 +17,10 @@ import { sceneOf } from "./scene";
  *  element `scene` on the iPad. Load it only behind `__DEV__`, so production leaves it out. */
 export function SceneHooks({
   page,
-  inkFrom = noInkFrom,
+  inBoxes = noBoxes,
 }: {
   page: OpenPage;
-  inkFrom?: readonly InkFrom[];
+  inBoxes?: readonly PageInBox[];
 }) {
   const { state, sync } = useHousehold();
   const { pages, items, stickers, strokes } = state;
@@ -38,7 +39,7 @@ export function SceneHooks({
       const at = redrawnAt(added, Date.now());
       return added.map((stroke, index) => {
         const decoded = decodeSamples(stroke.samples);
-        const written = writtenOn(pageId, inkFrom, decoded);
+        const written = writtenOn(pageId, inBoxes, decoded);
         const samples = written.samples === decoded ? stroke.samples : written.samples;
         const drawnAt = at[index] ?? stroke.drawnAt;
         return sync.addStroke(written.pageId, { ...stroke, samples, drawnAt });
@@ -56,7 +57,7 @@ export function SceneHooks({
       unset();
       unhandle();
     };
-  }, [sync, pageId, inkFrom]);
+  }, [sync, pageId, inBoxes]);
 
   if (!scene) return null;
   return (
@@ -66,7 +67,7 @@ export function SceneHooks({
   );
 }
 
-const noInkFrom: readonly InkFrom[] = [];
+const noBoxes: readonly PageInBox[] = [];
 
 const styles = StyleSheet.create({
   scene: { ...unseen, position: "absolute", left: 0, right: 0, bottom: 0, height: 2 },

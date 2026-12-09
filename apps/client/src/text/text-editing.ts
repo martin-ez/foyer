@@ -7,10 +7,19 @@ import {
 } from "@foyer/shared";
 import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { boxesShownOn, type PageInBox } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { BlockDrafts } from "./block-drafts";
-import { blocksIn, groupBelow, groupsOn, newGroupSpot } from "./text-groups";
+import {
+  blocksIn,
+  groupBelow,
+  groupsOn,
+  groupWidthWithin,
+  newTextSpot,
+  type ShownPart,
+  showsWithin,
+} from "./text-groups";
 import {
   blockShortcut,
   readTypedText,
@@ -22,9 +31,6 @@ import {
 
 /** How many levels a list item can be nested. */
 export const indentLimit = 5;
-
-/** The narrowest a text group can be made, in points. */
-export const narrowestGroup = 48;
 
 /** A request to put the cursor in a block, at a selection. Each new request has a new serial. */
 export type FocusRequest = { blockId: string; selection: Selection; serial: number };
@@ -67,14 +73,17 @@ export type TextEditing = {
 type Focused = { blockId: string; typed: TypedBlock; selection: Selection };
 
 /** Edits the text on a page through the household's sync, unless the page is `readOnly`, such as an
- *  archived space's. Sends a block's text when typing pauses and when the cursor leaves it, and ends
- *  editing when the device goes offline or the page changes. */
+ *  archived space's, and the text of the other pages it shows in its boxes, `inBoxes`, such as a
+ *  week's days' in their columns, where new text typed within a box goes, and within whose box
+ *  their groups stay. Sends a block's text when typing pauses and when the cursor leaves it, and
+ *  ends editing when the device goes offline or the page changes. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,
   state: SyncState,
   sync: HouseholdSync,
   readOnly = false,
+  inBoxes: readonly PageInBox[] = noBoxes,
 ): TextEditing {
   const editable = !readOnly && state.status === "up-to-date";
   const [placing, setPlacing] = useState(false);
@@ -159,7 +168,13 @@ export function useTextEditing(
   const group = groupId === null ? undefined : state.textGroups.get(groupId);
   const blocks = groupId === null ? [] : blocksIn(groupId, state.textBlocks);
   const focusedIndex = blocks.findIndex(({ id }) => id === focused?.blockId);
-  const below = group ? groupBelow(group, groupsOn(pageId, state.textGroups)) : null;
+  const shown: ShownPart = (group && boxesShownOn(pageId, page, inBoxes).get(group.pageId)) ?? page;
+  const below = group
+    ? groupBelow(
+        group,
+        groupsOn(group.pageId, state.textGroups).filter((each) => showsWithin(each, shown)),
+      )
+    : null;
 
   return {
     editable,
@@ -176,8 +191,8 @@ export function useTextEditing(
     cancelPlacing: () => setPlacing(false),
     place: (tap) => {
       if (!editable) return;
-      const spot = newGroupSpot(tap, page);
-      const made = sync.addText(pageId, spot.at, spot.width, "");
+      const spot = newTextSpot(pageId, page, inBoxes, tap);
+      const made = sync.addText(spot.pageId, spot.at, spot.width, "");
       setPlacing(false);
       setGroupId(made.groupId);
       const typed: TypedBlock = { kind: "paragraph", indent: 0, text: "" };
@@ -296,7 +311,7 @@ export function useTextEditing(
     },
     resize: (width) => {
       if (!group || !editable) return;
-      const fits = Math.max(narrowestGroup, Math.min(width, page.width - group.x));
+      const fits = groupWidthWithin(group, width, shown);
       if (fits !== group.width) sync.resizeTextGroup(group.id, fits);
     },
     move: (moved, to) => {
@@ -313,6 +328,8 @@ export function useTextEditing(
     finish,
   };
 }
+
+const noBoxes: readonly PageInBox[] = [];
 
 function markdownOf(typed: TypedBlock): string {
   return writeBlockMarkdown({ ...typed, runs: readTypedText(typed.text) });

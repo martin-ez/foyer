@@ -1,4 +1,4 @@
-import type { PageSize, TextBlockKind } from "@foyer/shared";
+import type { TextBlockKind } from "@foyer/shared";
 import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -16,9 +16,9 @@ import {
 import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
 import { useKeepPointer } from "./keep-pointer";
-import { narrowestGroup, type TextEditing } from "./text-editing";
-import { listMarkers } from "./text-groups";
-import type { LaidOutGroup } from "./text-layout";
+import type { TextEditing } from "./text-editing";
+import { groupMovedTo, listMarkers, narrowestGroup, widestGroup } from "./text-groups";
+import type { ShownGroup } from "./text-layout";
 import type { TypedBlock } from "./typed-text";
 
 /** What each kind of block is called, as the editor's inputs are labelled. */
@@ -31,20 +31,19 @@ export const blockKindNames: Record<TextBlockKind, string> = {
   numbered: "Numbered item",
 };
 
-/** The views over a page's text, in its own points, for a `PageSheet` to hold: one over each group,
- *  which a screen reader reads and which can be tapped to edit it or dragged to move it, and the
- *  editor over the group being edited. Skia draws the text itself. */
+/** The views over a page's text, in its own points, for a `PageSheet` to hold: one over what shows
+ *  of each group, within its box, which a screen reader reads and which can be tapped to edit it or
+ *  dragged to move it within its box, and the editor over the group being edited. Skia draws the
+ *  text itself. */
 export function PageText({
   groups,
   blocks,
-  page,
   editing,
   onDragging,
 }: {
-  groups: readonly LaidOutGroup[];
+  groups: readonly ShownGroup[];
   /** The blocks of the group being edited, in their order. */
   blocks: readonly TextBlock[];
-  page: PageSize;
   editing: TextEditing;
   /** Called as a group is dragged, with how far, and with null once it's let go. */
   onDragging: (moving: { groupId: string; by: Point } | null) => void;
@@ -58,34 +57,26 @@ export function PageText({
           <TextTarget
             key={laidOut.group.id}
             laidOut={laidOut}
-            page={page}
             editing={editing}
             onDragging={onDragging}
           />
         ))}
-      {edited ? (
-        <TextEditor laidOut={edited} blocks={blocks} page={page} editing={editing} />
-      ) : null}
+      {edited ? <TextEditor laidOut={edited} blocks={blocks} editing={editing} /> : null}
     </>
   );
 }
 
 function TextTarget({
   laidOut,
-  page,
   editing,
   onDragging,
 }: {
-  laidOut: LaidOutGroup;
-  page: PageSize;
+  laidOut: ShownGroup;
   editing: TextEditing;
   onDragging: (moving: { groupId: string; by: Point } | null) => void;
 }) {
-  const { group, height, text } = laidOut;
-  const to = (by: Point): Point => ({
-    x: Math.max(0, Math.min(group.x + by.x, page.width - Math.min(group.width, page.width))),
-    y: Math.max(0, Math.min(group.y + by.y, page.height - 12)),
-  });
+  const { group, height, text, box } = laidOut;
+  const to = (by: Point): Point => groupMovedTo(group, by, box);
   const drag = useStickerDrag(
     {
       dragged: (by) => {
@@ -104,7 +95,7 @@ function TextTarget({
     },
     editing.editable,
   );
-  const cut = group.y + height > page.height;
+  const cut = group.y + height > box.height;
   return (
     <View
       {...drag}
@@ -116,10 +107,10 @@ function TextTarget({
       style={[
         styles.target,
         {
-          left: group.x,
-          top: group.y,
-          width: group.width,
-          height: Math.max(Math.min(height, page.height - group.y), 4),
+          left: box.x + group.x,
+          top: box.y + group.y,
+          width: Math.min(group.width, box.width - group.x),
+          height: Math.max(Math.min(height, box.height - group.y), 4),
         },
       ]}
     />
@@ -129,15 +120,13 @@ function TextTarget({
 function TextEditor({
   laidOut,
   blocks,
-  page,
   editing,
 }: {
-  laidOut: LaidOutGroup;
+  laidOut: ShownGroup;
   blocks: readonly TextBlock[];
-  page: PageSize;
   editing: TextEditing;
 }) {
-  const { group } = laidOut;
+  const { group, box } = laidOut;
   const [widening, setWidening] = useState<number | null>(null);
   const keep = useKeepPointer();
   const width = Math.max(group.width + (widening ?? 0), narrowestGroup);
@@ -158,7 +147,14 @@ function TextEditor({
   return (
     <View
       {...keep}
-      style={[styles.editor, { left: group.x, top: group.y, width: Math.min(width, page.width) }]}
+      style={[
+        styles.editor,
+        {
+          left: box.x + group.x,
+          top: box.y + group.y,
+          width: Math.min(width, widestGroup(group, box)),
+        },
+      ]}
     >
       {blocks.map((block, index) => (
         <BlockInput

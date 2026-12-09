@@ -14,13 +14,14 @@ import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
-import { allDayOn, countOnDay, moreInHead, weekDaysInk, weekStickers } from "./day-stickers";
+import { allDayOn, countOnDay, moreInHead, weekDayColumns, weekStickers } from "./day-stickers";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { MovingPaper } from "./moving";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day.
  *  Tapping a day's number opens the day, and tapping in a day's column adds to it there. Each
- *  day's ink shows in its column, and what's written wholly within one goes on its day's page. */
+ *  day's ink and text show in its column, and what's written wholly within one, or typed in it,
+ *  goes on its day's page. */
 export function CalendarWeek({
   view,
   today,
@@ -49,7 +50,7 @@ export function CalendarWeek({
   const borrowed =
     page.kind === "week" ? weekStickers(page.monday, state.stickers.values(), state.items) : [];
   const monday = page.kind === "week" ? page.monday : null;
-  const daysInk = useMemo(() => (monday === null ? [] : weekDaysInk(monday)), [monday]);
+  const days = useMemo(() => (monday === null ? [] : weekDayColumns(monday)), [monday]);
   const dayAt = (date: string) => layout?.days.find((day) => day.date === date)?.box;
   const column = dayAt(view.date);
 
@@ -60,7 +61,7 @@ export function CalendarWeek({
       onOpenItem={open}
       onTapPage={tapDay}
       borrowed={borrowed}
-      inkFrom={daysInk}
+      inBoxes={days}
       around={layout ? <AroundCalendarPage layout={layout} held={!wide} /> : null}
     >
       {layout ? (

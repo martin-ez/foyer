@@ -105,4 +105,48 @@ describe("TextDrawing", () => {
     );
     await expectToMatchGoldenImage("day-page-text", drawing, size);
   });
+
+  it("draws the groups of pages shown in boxes within them, cut off at the boxes' edges", async () => {
+    const size = { width: 310, height: 170 };
+    const tuesday = { x: 10, y: 10, width: 140, height: 150 };
+    const wednesday = { x: 160, y: 10, width: 140, height: 150 };
+    const groups = [
+      {
+        ...layOutGroup(
+          Skia,
+          fonts,
+          group("past its column", { x: 10, y: 10, width: 200 }),
+          blocks("# Pick up Ana", "Bring the cake and the candles"),
+        ),
+        box: tuesday,
+      },
+      {
+        ...layOutGroup(
+          Skia,
+          fonts,
+          group("in its column", { x: 10, y: 20, width: 110 }),
+          blocks("- Bins out", "- Post the cards"),
+        ),
+        box: wednesday,
+      },
+      {
+        ...layOutGroup(
+          Skia,
+          fonts,
+          group("past its bottom", { x: 10, y: 110, width: 110 }),
+          blocks("A note low in the column that runs past its bottom"),
+        ),
+        box: wednesday,
+      },
+    ];
+    const drawing = (
+      <PageDrawing
+        size={size}
+        ruling={{ sheets: [tuesday, wednesday], lines: [], guides: [], margins: [] }}
+      >
+        <TextDrawing groups={groups} page={size} />
+      </PageDrawing>
+    );
+    await expectToMatchGoldenImage("text-in-boxes", drawing, size);
+  });
 });

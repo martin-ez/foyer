@@ -5,25 +5,27 @@ import { useTextFonts } from "./text-fonts";
 import { blocksIn, groupsOn } from "./text-groups";
 import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "./text-layout";
 
-/** The text groups on a page, laid out once the fonts their text needs have loaded, each laid out
- *  again as it changes. What a group's layout drew is let go a moment after it's replaced, or after
- *  the page is no longer drawn, once Skia has drawn its last frame with it. */
+/** The text groups on a page, or on the pages a page shows together, such as a week's with its
+ *  days', bottom first, laid out once the fonts their text needs have loaded, each laid out again
+ *  as it changes. What a group's layout drew is let go a moment after it's replaced, or after the
+ *  page is no longer drawn, once Skia has drawn its last frame with it. */
 export function useLaidOutText(
-  pageId: string,
+  pageIds: string | readonly string[],
   groups: ReadonlyMap<string, TextGroup>,
   blocks: ReadonlyMap<string, TextBlock>,
 ): LaidOutGroup[] {
-  const onPage = groupsOn(pageId, groups);
-  const needsEmoji = onPage.some(({ id }) =>
+  const pages = typeof pageIds === "string" ? pageIds : pageIds.join(" ");
+  const onPages = groupsOn(pages.split(" "), groups);
+  const needsEmoji = onPages.some(({ id }) =>
     blocksIn(id, blocks).some(({ markdown }) => hasEmoji(markdown)),
   );
   const fonts = useTextFonts(needsEmoji);
   const laidOut = useMemo(() => {
     if (!fonts) return [];
-    return groupsOn(pageId, groups).map((group) =>
+    return groupsOn(pages.split(" "), groups).map((group) =>
       layOutGroup(Skia, fonts, group, blocksIn(group.id, blocks)),
     );
-  }, [fonts, pageId, groups, blocks]);
+  }, [fonts, pages, groups, blocks]);
   const drawn = useRef<LaidOutGroup[]>([]);
   const mounted = useRef(false);
   useEffect(() => {
