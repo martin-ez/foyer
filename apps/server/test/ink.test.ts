@@ -257,71 +257,57 @@ describe("a page's ink", () => {
     expect(strokesIn(rows).map(({ id }) => id)).toEqual([idOf(second)]);
   });
 
-  it("is sent as it changes to the devices whose last ink pull was the page", async () => {
+  it("is sent as it's committed to every device of every member, for a calendar page", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const robinDevice = await connect(robin);
-    await alexDevice.push(dayPage, nextDayPage);
-    await samDevice.catchUpInk(day);
-    await robinDevice.catchUpInk(nextDay);
-    await alexDevice.catchUpInk(day);
+    await alexDevice.push(dayPage);
     await Promise.all([samDevice.updates(), robinDevice.updates()]);
     const stroke = strokeAdd({ pageId: day });
 
     await alexDevice.push(stroke);
 
-    expect(strokesIn(await samDevice.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
-    expect(strokesIn(await alexDevice.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
-    expect(strokesIn(await robinDevice.updates())).toEqual([]);
+    for (const device of [alexDevice, samDevice, robinDevice]) {
+      expect(strokesIn(await device.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
+    }
   });
 
-  it("is sent to each of a member's devices whose last ink pull was the page, and not to their others", async () => {
+  it("is sent to each of a member's devices, whichever page's ink they pulled last", async () => {
     const onDay = await connect(alex);
-    const alsoOnDay = await connect(alex);
     const onNextDay = await connect(alex);
+    const pulledNothing = await connect(alex);
     const samDevice = await connect(sam);
     await samDevice.push(dayPage, nextDayPage);
     await onDay.catchUpInk(day);
-    await alsoOnDay.catchUpInk(day);
+    await onNextDay.catchUpInk(day);
     await onNextDay.catchUpInk(nextDay);
-    await Promise.all([onDay.updates(), alsoOnDay.updates(), onNextDay.updates()]);
+    await Promise.all([onDay.updates(), onNextDay.updates(), pulledNothing.updates()]);
     const stroke = strokeAdd({ pageId: day });
 
     await samDevice.push(stroke);
 
-    for (const device of [onDay, alsoOnDay]) {
+    for (const device of [onDay, onNextDay, pulledNothing]) {
       expect(strokesIn(await device.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
     }
-    expect(strokesIn(await onNextDay.updates())).toEqual([]);
   });
 
-  it("stops coming once the device pulls another page's ink", async () => {
+  it("goes only to the members who see the page, for a page of a personal space's item", async () => {
     const alexDevice = await connect(alex);
-    const samDevice = await connect(sam);
-    await alexDevice.push(dayPage, nextDayPage);
-    await samDevice.catchUpInk(day);
-    await samDevice.catchUpInk(nextDay);
-    await samDevice.updates();
-
-    await alexDevice.push(strokeAdd({ pageId: day }));
-
-    expect(strokesIn(await samDevice.updates())).toEqual([]);
-  });
-
-  it("goes only to the members who see the page", async () => {
-    const alexDevice = await connect(alex);
+    const alexOtherDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await personalSpaceOf(alexDevice);
     const { pageId, changes } = taskWithPage(personal);
     await alexDevice.push(...changes);
     const pulled = await samDevice.catchUpInk(pageId);
-    await samDevice.updates();
+    await Promise.all([samDevice.updates(), alexOtherDevice.updates()]);
+    const stroke = strokeAdd({ pageId });
 
-    await alexDevice.push(strokeAdd({ pageId }));
+    await alexDevice.push(stroke);
 
     expect(pulled.flatMap(({ rows }) => rows)).toEqual([]);
     expect(pulled.at(-1)?.done).toBe(true);
     expect(await samDevice.updates()).toEqual([]);
+    expect(strokesIn(await alexOtherDevice.updates()).map(({ id }) => id)).toEqual([idOf(stroke)]);
     expect(strokesIn(await inkOf(alexDevice, pageId))).toHaveLength(1);
   });
 
@@ -375,14 +361,13 @@ describe("a page's ink", () => {
 });
 
 describe("erasing strokes", () => {
-  it("erases anyone's strokes on a page the member sees, for every device following it", async () => {
+  it("erases anyone's strokes on a page the member sees, for every device of the members who see it", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const first = strokeAdd({ pageId: day });
     const second = strokeAdd({ pageId: day });
     const kept = strokeAdd({ pageId: day });
     await alexDevice.push(dayPage, first, second, kept);
-    await alexDevice.catchUpInk(day);
     await alexDevice.updates();
 
     const committed = await samDevice.push(strokeErase([idOf(first), idOf(second)]));

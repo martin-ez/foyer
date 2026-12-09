@@ -288,15 +288,12 @@ export class HouseholdSync {
   readonly #strokes = new Map<string, { seq: bigint; stroke: Stroke }>();
   readonly #inkCursors = new Map<string, bigint>();
   #shownPage: string | null = null;
-  readonly #alsoShown = new Set<string>();
-  #leftCaughtUp: string | null = null;
+  readonly #alsoShown = new Map<string, number>();
   #keptPages = new Set<string>();
   readonly #opened = new Map<string, number>();
   #inkQueue: string[] = [];
   #inkPulling: string | null = null;
-  #inkFollowed: string | null = null;
-  #inkPullsUnanswered = 0;
-  #inkCaughtUp = false;
+  readonly #inkCaughtUp = new Set<string>();
   readonly #rowsOfKind = {
     member: this.#members,
     space: this.#spaces,
@@ -1074,41 +1071,40 @@ export class HouseholdSync {
     });
   }
 
-  /** Pulls the ink of the page the device shows, from where it last caught up with it, and then
-   *  receives its new and erased strokes, until it follows another page. It pulls again on
-   *  connecting again. With a store, the page counts as opened now, among the pages it keeps. */
+  /** Shows the ink of the page the device is on: pulls it first, unless it's caught up with it, and
+   *  on connecting again, and keeps the strokes the household sends for it until it's on another.
+   *  With a store, the page counts as opened now, among the pages it keeps. */
   followInk(pageId: string): void {
     if (pageId === this.#shownPage) return;
-    const left = this.#shownPage;
-    this.#leftCaughtUp = left === this.#inkFollowed && this.#inkCaughtUp ? left : null;
     this.#shownPage = pageId;
     this.#countOpened(pageId);
-    this.#inkQueue = this.#inkQueue.filter((queued) => queued !== pageId);
-    this.#inkPulling = null;
-    this.#pullInk(pageId);
-    if (left !== null && this.#alsoShown.has(left) && left !== this.#leftCaughtUp) {
-      this.#queueInk(left);
+    if (!this.#inkCaughtUp.has(pageId) && pageId !== this.#inkPulling) {
+      this.#inkQueue = this.#inkQueue.filter((queued) => queued !== pageId);
+      this.#inkPulling = null;
+      this.#pullInk(pageId);
     }
     this.#changed();
   }
 
-  /** Pulls the ink of a page shown beside the one the device follows, such as a day beside its
-   *  month, and again on connecting again, without following it: it misses new strokes until it's
-   *  shown or followed again. With a store, the page counts as opened now. */
+  /** Shows the ink of a page beside the one the device is on, such as a week's days or a day beside
+   *  its month, as `followInk` does, until `hideInk` has been called for it as many times. With a
+   *  store, the page counts as opened now. */
   showInk(pageId: string): void {
-    this.#alsoShown.add(pageId);
+    this.#alsoShown.set(pageId, (this.#alsoShown.get(pageId) ?? 0) + 1);
     this.#countOpened(pageId);
-    const current = pageId === this.#shownPage || pageId === this.#leftCaughtUp;
-    if (pageId === this.#leftCaughtUp) this.#leftCaughtUp = null;
-    if (current) return;
+    if (this.#inkCaughtUp.has(pageId) || pageId === this.#shownPage) return;
     this.#queueInk(pageId);
     this.#pullNextInk();
     this.#changed();
   }
 
-  /** Stops pulling a page's ink on connecting again, once it's no longer shown. */
+  /** Stops showing a page's ink in one of the places `showInk` showed it. Once it's shown nowhere,
+   *  the device stops keeping the strokes the household sends for it, unless it keeps the page's ink
+   *  between launches, and doesn't pull it on connecting again. */
   hideInk(pageId: string): void {
-    this.#alsoShown.delete(pageId);
+    const shown = this.#alsoShown.get(pageId) ?? 0;
+    if (shown > 1) this.#alsoShown.set(pageId, shown - 1);
+    else this.#alsoShown.delete(pageId);
   }
 
   #countOpened(pageId: string): void {
@@ -1173,21 +1169,25 @@ export class HouseholdSync {
   #pullInk(pageId: string, cursor = this.#inkCursors.get(pageId) ?? 0n): void {
     if (!this.#connected()) return;
     this.#inkPulling = pageId;
-    this.#inkFollowed = pageId;
-    this.#inkCaughtUp = false;
-    this.#inkPullsUnanswered += 1;
     this.#send({ case: "pull", value: { pageId, cursor } });
   }
 
   #pullNextInk(): void {
     if (!this.#connected() || this.#inkPulling) return;
-    const next =
-      this.#inkQueue.shift() ?? (this.#shownPage !== this.#inkFollowed ? this.#shownPage : null);
+    const next = this.#inkQueue.shift();
     if (next) this.#pullInk(next);
   }
 
+  #shows(pageId: string): boolean {
+    return pageId === this.#shownPage || this.#alsoShown.has(pageId);
+  }
+
+  #receivesInk(pageId: string): boolean {
+    return this.#shows(pageId) || (this.#store !== undefined && this.#keptPages.has(pageId));
+  }
+
   #keepsInk(pageId: string): boolean {
-    return !this.#store || this.#keptPages.has(pageId);
+    return !this.#store || this.#receivesInk(pageId);
   }
 
   #setInkCursor(pageId: string, cursor: bigint): void {
@@ -1199,6 +1199,9 @@ export class HouseholdSync {
   #updateKeptPages(): void {
     if (!this.#store) return;
     const kept = keptPages({ today: this.#today(), opened: this.#opened });
+    for (const pageId of [this.#shownPage, ...this.#alsoShown.keys()]) {
+      if (pageId !== null) kept.add(pageId);
+    }
     const dropped = new Set(
       [...this.#inkCursors.keys(), ...this.#opened.keys()].filter((pageId) => !kept.has(pageId)),
     );
@@ -1210,6 +1213,7 @@ export class HouseholdSync {
     for (const pageId of dropped) {
       this.#inkCursors.delete(pageId);
       this.#opened.delete(pageId);
+      this.#inkCaughtUp.delete(pageId);
     }
     if (dropped.size > 0) this.#store.forgetPages([...dropped]);
     const added = [...kept].filter((pageId) => !this.#keptPages.has(pageId));
@@ -1486,7 +1490,7 @@ export class HouseholdSync {
         this.#updateKeptPages();
         this.#inkQueue = [
           this.#shownPage,
-          ...this.#alsoShown,
+          ...this.#alsoShown.keys(),
           ...(this.#store ? this.#keptPages : []),
         ].filter(
           (pageId, index, pages): pageId is string =>
@@ -1515,13 +1519,14 @@ export class HouseholdSync {
         break;
       case "updates": {
         const { rows } = message.value;
+        const ink = this.#pagesOfInk(rows);
         this.#apply(rows);
         const cursor = this.#cursor;
         if (this.#status === "up-to-date") {
           for (const { seq } of rows) if (seq > this.#cursor) this.#cursor = seq;
         }
         if (this.#cursor !== cursor) this.#store?.keepCursor("", this.#cursor);
-        this.#caughtUpWithInk(rows);
+        this.#caughtUpWithInk(ink);
         break;
       }
       case "committed": {
@@ -1547,36 +1552,47 @@ export class HouseholdSync {
     for (const rows of Object.values(this.#rowsOfKind)) rows.clear();
     this.#deleted.clear();
     this.#inkCursors.clear();
+    this.#inkCaughtUp.clear();
     this.#cursor = 0n;
     this.#generation = generation;
     this.#store?.startOver(generation);
   }
 
   #receiveInk({ pageId, rows, cursor, done }: PullReply): void {
-    this.#inkPullsUnanswered = Math.max(0, this.#inkPullsUnanswered - 1);
-    this.#apply(rows);
-    if (done) this.#setInkCursor(pageId, cursor);
-    const followed = pageId === this.#inkFollowed && this.#inkPullsUnanswered === 0;
-    if (done && followed) this.#inkCaughtUp = true;
+    this.#apply(rows, "pull");
+    if (done && this.#keepsInk(pageId)) {
+      this.#setInkCursor(pageId, cursor);
+      this.#inkCaughtUp.add(pageId);
+    }
+    const wanted = !done && this.#receivesInk(pageId);
     if (pageId === this.#inkPulling) {
-      if (!done) {
+      if (wanted) {
         this.#pullInk(pageId, cursor);
         return;
       }
       this.#inkPulling = null;
-    } else if (!done && (this.#alsoShown.has(pageId) || (this.#store && this.#keepsInk(pageId)))) {
+    } else if (wanted) {
       this.#queueInk(pageId);
     }
     this.#pullNextInk();
   }
 
-  #caughtUpWithInk(rows: Row[]): void {
-    const pageId = this.#inkFollowed;
-    if (!pageId || !this.#inkCaughtUp) return;
-    for (const { seq, row } of rows) {
-      const isInk =
-        row.case === "stroke" || (row.case === "deleted" && row.value.kind === RowKind.STROKE);
-      if (isInk && seq > (this.#inkCursors.get(pageId) ?? 0n)) this.#setInkCursor(pageId, seq);
+  #pagesOfInk(rows: Row[]): { row: Row; pageId: string }[] {
+    return rows.flatMap((row) => {
+      if (row.row.case === "stroke") return [{ row, pageId: row.row.value.pageId }];
+      if (row.row.case !== "deleted" || row.row.value.kind !== RowKind.STROKE) return [];
+      const pageId = this.#strokes.get(row.row.value.id)?.stroke.pageId;
+      return pageId === undefined ? [] : [{ row, pageId }];
+    });
+  }
+
+  #caughtUpWithInk(ink: { row: Row; pageId: string }[]): void {
+    for (const { row, pageId } of ink) {
+      if (row.row.case === "stroke" && !this.#receivesInk(pageId)) {
+        this.#inkCaughtUp.delete(pageId);
+      } else if (this.#inkCaughtUp.has(pageId) && row.seq > (this.#inkCursors.get(pageId) ?? 0n)) {
+        this.#setInkCursor(pageId, row.seq);
+      }
     }
   }
 
@@ -1585,7 +1601,7 @@ export class HouseholdSync {
       const { strokeId } = change.value;
       if ((this.#strokes.get(strokeId)?.seq ?? -1n) >= seq) return;
       const stroke = strokeOf(change.value, this.#memberId);
-      this.#apply([create(RowSchema, { seq, row: { case: "stroke", value: stroke } })]);
+      this.#apply([create(RowSchema, { seq, row: { case: "stroke", value: stroke } })], "own");
     } else if (change.case === "strokeErase") {
       const erased = change.value.strokeIds
         .filter((id) => (this.#strokes.get(id)?.seq ?? seq) < seq)
@@ -1595,18 +1611,16 @@ export class HouseholdSync {
             row: { case: "deleted", value: { kind: RowKind.STROKE, id } },
           }),
         );
-      this.#apply(erased);
+      this.#apply(erased, "own");
     }
   }
 
-  #apply(rows: Row[], from: "household" | "store" = "household"): void {
+  #apply(rows: Row[], from: "household" | "pull" | "own" | "store" = "household"): void {
     for (const received of rows) {
       const { seq, row } = received;
       const key = keyOf(row);
       if (!key) continue;
-      if (row.case === "stroke" && from === "household" && !this.#keepsInk(row.value.pageId)) {
-        continue;
-      }
+      if (row.case === "stroke" && !this.#takesStroke(row.value.pageId, from)) continue;
       const known = this.#rowsOfKind[key.kind];
       if (!this.#isNewer(key.kind, key.id, seq, known)) continue;
       switch (row.case) {
@@ -1654,6 +1668,11 @@ export class HouseholdSync {
     }
   }
 
+  #takesStroke(pageId: string, from: "household" | "pull" | "own" | "store"): boolean {
+    if (from === "store") return true;
+    return from === "household" ? this.#receivesInk(pageId) : this.#keepsInk(pageId);
+  }
+
   #isNewer(kind: string, id: string, seq: bigint, rows: Map<string, { seq: bigint }>): boolean {
     const known = rows.get(id)?.seq ?? this.#deleted.get(`${kind} ${id}`) ?? -1n;
     return seq >= known;
@@ -1696,9 +1715,7 @@ export class HouseholdSync {
     this.#drop();
     this.#inkQueue = [];
     this.#inkPulling = null;
-    this.#inkFollowed = null;
-    this.#inkPullsUnanswered = 0;
-    this.#inkCaughtUp = false;
+    this.#inkCaughtUp.clear();
     for (const pending of this.#pending) pending.pushId = undefined;
   }
 

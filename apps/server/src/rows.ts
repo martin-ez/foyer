@@ -30,9 +30,8 @@ export type RowKey = {
   id: string;
 };
 
-/** A row as devices receive it, and who can see it: one member, or every member when null. A
- *  stroke also says its page, since only the devices that follow a page's ink receive its strokes. */
-export type VisibleRow = { row: Row; visibleTo: string | null; inkPageId?: string };
+/** A row as devices receive it, and who can see it: one member, or every member when null. */
+export type VisibleRow = { row: Row; visibleTo: string | null };
 
 /** At most this many rows go in one reply to a pull, unless one change alone changed more. */
 export const pullReplyRowLimit = 500;
@@ -777,7 +776,7 @@ const tools = { pen: Tool.PEN, monoline: Tool.MONOLINE } as const;
 
 function strokeRow(stroke: StrokeRow): VisibleRow {
   const seq = BigInt(stroke.seq);
-  const visible = { visibleTo: stroke.owner_id, inkPageId: stroke.page_id };
+  const visible = { visibleTo: stroke.owner_id };
   if (stroke.samples === null) {
     const value = { kind: RowKind.STROKE, id: stroke.id };
     return { row: create(RowSchema, { seq, row: { case: "deleted", value } }), ...visible };

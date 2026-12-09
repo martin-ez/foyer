@@ -101,7 +101,7 @@ test("adds to the day beside the month on a desktop where it's tapped, and opens
   await expect(sticker).toBeHidden();
 });
 
-test("shows the ink on the month and on the day picked, and follows the page last pointed at", async ({
+test("shows the ink on the month and on the day picked as it's written, and is on the page last pointed at", async ({
   page,
 }, testInfo) => {
   const sent = framesSentBy(page);
@@ -125,15 +125,18 @@ test("shows the ink on the month and on the day picked, and follows the page las
   await expect.poll(() => lastEntered(sent)).toBe(monthId);
   await saveScreenshot(page, testInfo, "month-ink");
 
-  await pointAt(page, day);
-  await expect.poll(() => lastPulled(sent)).toBe(dayId);
-  await expect.poll(() => lastEntered(sent)).toBe(dayId);
-  const before = await inkPixels(page, day);
+  const onDay = await inkPixels(page, day);
   await iPad.addStrokes(dayId, [thick(line({ x: 260, y: 80 }, { x: 120, y: 230 }))]);
-  await expect.poll(() => inkPixels(page, day)).toBeGreaterThan(before + 50);
+  await expect.poll(() => inkPixels(page, day)).toBeGreaterThan(onDay + 50);
+  expect(lastEntered(sent)).toBe(monthId);
+
+  await pointAt(page, day);
+  await expect.poll(() => lastEntered(sent)).toBe(dayId);
+  const onMonth = await inkPixels(page, month);
+  await iPad.addStrokes(monthId, [thick(line({ x: 60, y: 600 }, { x: 1600, y: 60 }))]);
+  await expect.poll(() => inkPixels(page, month)).toBeGreaterThan(onMonth + 50);
 
   await pointAt(page, month);
-  await expect.poll(() => lastPulled(sent)).toBe(monthId);
   await expect.poll(() => lastEntered(sent)).toBe(monthId);
 });
 
@@ -167,11 +170,6 @@ function thick(samples: ReturnType<typeof line>) {
 async function pointAt(page: Page, sheet: Locator) {
   const box = await boxOf(sheet);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
-}
-
-function lastPulled(sent: Sent): string {
-  const pull = sent().findLast(({ case: kind, value }) => kind === "pull" && value.pageId);
-  return pull?.case === "pull" ? pull.value.pageId : "";
 }
 
 function lastEntered(sent: Sent): string {

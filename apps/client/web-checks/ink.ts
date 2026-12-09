@@ -138,7 +138,7 @@ export async function inkDevice(page: Page) {
 
 /** The page whose ink the web app on `page` pulled last, once it has pulled one. Call it with the
  *  frames `page` sent, which `framesSentBy` collects. */
-export async function inkFollowed(sent: () => DeviceMessage["message"][]): Promise<string> {
+export async function lastInkPulled(sent: () => DeviceMessage["message"][]): Promise<string> {
   let pageId = "";
   await expect
     .poll(() => {

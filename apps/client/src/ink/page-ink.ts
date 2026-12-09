@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import type { HouseholdSync } from "../sync/household-sync";
 import type { InkFrom, ShownInk } from "./ink-from";
 
-/** Follows a page's ink while the page is shown, which on the iPad also counts it as opened, or,
- *  unless it `follows` it, only pulls it, while another page shown beside it is followed. */
+/** Shows a page's ink while the page is shown: the device pulls it, keeps the strokes the
+ *  household sends for it, and on the iPad counts it as opened. Unless `follows` is false, the
+ *  device is on the page, and pulls its ink before any page shown beside it. */
 export function useFollowInk(pageId: string, sync: HouseholdSync, follows = true): void {
   useEffect(() => {
     if (follows) {
@@ -18,9 +19,9 @@ export function useFollowInk(pageId: string, sync: HouseholdSync, follows = true
 
 const noInkFrom: readonly InkFrom[] = [];
 
-/** The ink on a page, which the device follows unless it `follows` another page beside it, and
- *  the ink it shows of other pages in its boxes, `from`, which it only pulls, such as a week's
- *  days'. The strokes the iPad's eraser passes over hide until it lifts. Keep `from` the same. */
+/** The ink on a page, which the device is on unless `follows` is false, and the ink it shows of
+ *  other pages in its boxes, `from`, such as a week's days'. The strokes the iPad's eraser passes
+ *  over hide until it lifts. Keep `from` the same. */
 export function usePageInk(
   pageId: string,
   strokes: ReadonlyMap<string, Stroke>,

@@ -4,7 +4,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openingCamera, type Point, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { framesSentBy, handwriting, inkDevice, inkFollowed, inkPixels, line } from "./ink";
+import { framesSentBy, handwriting, inkDevice, inkPixels, lastInkPulled, line } from "./ink";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -35,7 +35,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   const sticker = stickerOf(page, cake);
   await expect(sticker).toBeVisible();
   const sheet = sheetOf(page, party);
-  const pageId = await inkFollowed(sent);
+  const pageId = await lastInkPulled(sent);
   const iPad = await inkDevice(page);
   expect(await inkPixels(page, sheet)).toBe(0);
 
@@ -76,7 +76,7 @@ test(
     await addUnderOpenTask(page, title, under);
     await saved(page);
     const sheet = sheetOf(page, title);
-    const pageId = await inkFollowed(sent);
+    const pageId = await lastInkPulled(sent);
     const iPad = await inkDevice(page);
 
     await iPad.addStrokes(pageId, handwriting(a4Portrait, 300));
