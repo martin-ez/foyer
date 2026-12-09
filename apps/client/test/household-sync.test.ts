@@ -4198,6 +4198,30 @@ describe("keeping the household on the device", () => {
     expect(sync.canOpenPage(page)).toBe(false);
   });
 
+  it("stops opening what it made offline once the household has sent it, before it's committed", async () => {
+    const known = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: home.id, title: "Ideas" };
+    await caughtUp([spaceRow(1, inbox), spaceRow(2, home), itemRow(3, known)]);
+    household().closeWith(1006);
+    const noteId = newId();
+    const note = { id: noteId, spaceId: home.id, title: "Note, 25 November 2026" };
+    sync.startFreshNote({ noteId, spaceId: home.id, title: note.title });
+    sync.addStroke(itemPageId(noteId), { drawnAt: Date.now(), ...drawn });
+    const added = sync.addNotePage(known.id);
+
+    vi.advanceTimersByTime(longestReconnectDelay);
+    household().welcome(3);
+    household().reply([], 3);
+    household().update(
+      { seq: 4n, row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } },
+      pageRow(5, { id: added, kind: PageKind.ITEM, itemId: known.id }),
+    );
+    household().closeWith(1006);
+
+    expect(sync.getState().unsaved).toBeGreaterThan(0);
+    expect(sync.canOpenPage(itemPageId(noteId))).toBe(false);
+    expect(sync.canOpenPage(added)).toBe(false);
+  });
+
   it("never counts a calendar page as made here, since every device names it by its date", async () => {
     await caughtUp();
     household().closeWith(1006);
