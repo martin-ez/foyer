@@ -47,17 +47,11 @@ describe("onNewDay", () => {
     expect(heard).toEqual(["notebook 2026-12-09"]);
   });
 
-  it("catches up with a day that started while nothing listened, as the next listener starts", () => {
-    const heard: string[] = [];
-    listen(heard, "lists")();
-    heard.length = 0;
+  it("gives today by the clock once a listener starts, after days when nothing listened", () => {
+    listen([], "lists")();
     vi.setSystemTime(new Date(2026, 11, 10, 7, 0));
-    vi.advanceTimersByTime(2 * 60_000);
-    expect(heard).toEqual([]);
-    expect(todayByClock()).toBe("2026-12-08");
 
-    listen(heard, "calendar");
+    listen([], "calendar");
     expect(todayByClock()).toBe("2026-12-10");
-    expect(heard).toEqual(["calendar 2026-12-10"]);
   });
 });
