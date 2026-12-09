@@ -3680,6 +3680,20 @@ describe("ink on pages", () => {
     expect(household().inkPulls().at(-1)).toEqual({ pageId: day, cursor: 3 });
   });
 
+  it("takes away a stroke erased on a page it left, without pulling the page again", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [strokeRow(3, first)], 3);
+    sync.followInk(nextDay);
+    household().inkReply(nextDay, [], 4);
+
+    household().update(erasedRow(5, first));
+    sync.followInk(day);
+
+    expect(strokeIds()).toEqual([]);
+    expect(household().inkPulls()).toHaveLength(2);
+  });
+
   it("keeps the strokes sent for a page it's still pulling, without catching up past the pull", () => {
     startUpToDate();
     sync.followInk(day);
@@ -4057,9 +4071,12 @@ describe("keeping the household on the device", () => {
     answerInkPulls();
 
     household().update(strokeRow(10, first, farAhead));
+    vi.advanceTimersByTime(1);
+    sync.showInk(itemPageId("019a8f4e-5c00-7000-8000-0000000000ff"));
 
     expect(keptNow().has(farAhead)).toBe(false);
     expect(strokeIds()).toEqual([first]);
+    expect(store.cursors.get(farAhead)).toBe(10n);
   });
 
   it("forgets a page's strokes once it no longer keeps the page, but not those not yet sent", async () => {
