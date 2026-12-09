@@ -20,7 +20,7 @@ import { boxShadow, colours, depth, turnedPages } from "../design/tokens";
 import { handleDevLink } from "../shell/dev-links";
 import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
-import { PageScale, SheetScale } from "./page-scale";
+import { PageScale, SheetRoom, SheetScale } from "./page-scale";
 import { swipeAfterPoints, swipedTurn } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import { pullAfterPoints, usePaperPull } from "./paper-pull";
@@ -37,12 +37,14 @@ import {
 import {
   type Desk,
   deskMargin,
+  type Fit,
   fitsAcross,
   openingCamera,
   openingScale,
   type PagePart,
   type Point,
   partShown,
+  roomBeside,
   type Size,
   spreadSlop,
   zoomLimits,
@@ -93,7 +95,7 @@ export function PageSheet({
    *  `useSheetScale` as the page last came to rest. They take no touches. */
   around?: ReactNode;
 }) {
-  const { fit: fitBy, aside, across, onFitted, spread } = usePageFitting();
+  const { fit: fitBy, aside, across, down, from, onFitted, spread } = usePageFitting();
   const spreading = useRef(spread);
   spreading.current = spread;
   const turning = usePageTurning();
@@ -103,8 +105,8 @@ export function PageSheet({
   sized.current = size;
   const [laidOut, setLaidOut] = useState<Size | null>(null);
   const view = useMemo<Desk | null>(
-    () => laidOut && { ...laidOut, aside, across },
-    [laidOut, aside, across],
+    () => laidOut && { ...laidOut, aside, across, down, from },
+    [laidOut, aside, across, down, from],
   );
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -148,7 +150,7 @@ export function PageSheet({
     followed.current = true;
     const top = shown.height / fit / 2 - deskMargin / fit;
     const fromLeft = {
-      x: (shown.width / 2 - Math.max(deskMargin, shown.aside ?? 0)) / fit,
+      x: (shown.width / 2 - Math.max(deskMargin, shown.aside ?? 0)) / fit + (from ?? 0),
       y: top,
     };
     const middle =
@@ -160,7 +162,7 @@ export function PageSheet({
           ? fromLeft
           : { x: size.width / 2, y: size.height / 2 };
     zoomTo(scroll.current, partShown(shown, fit, middle), false);
-  }, [fit, fitBy, size.width, size.height]);
+  }, [fit, fitBy, size.width, size.height, from]);
   const top = view ? openingCamera(view, size, fitBy).y : 0;
   const deskHeight = view?.height ?? 0;
   useEffect(() => {
@@ -340,7 +342,11 @@ export function PageSheet({
                 : null}
               {around ? (
                 <View style={[sheet, styles.over, styles.untouched]}>
-                  <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{around}</SheetScale>
+                  <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>
+                    <SheetRoom value={roomAtRest(sharp.rest, view, size, fitBy)}>
+                      {around}
+                    </SheetRoom>
+                  </SheetScale>
                 </View>
               ) : null}
               <SharpZoomView style={[sheet, styles.over]} onRest={rested} />
@@ -353,6 +359,14 @@ export function PageSheet({
       {__DEV__ && sharp.rest ? <RestForChecks page={size} rest={sharp.rest} /> : null}
     </View>
   );
+}
+
+function roomAtRest(rest: Rest | null, view: Desk | null, page: PageSize, fit: Fit) {
+  if (!view) return { width: 0, at: 0 };
+  const camera = rest
+    ? { x: -rest.x * rest.zoom, y: -rest.y * rest.zoom, scale: rest.zoom }
+    : openingCamera(view, page, fit);
+  return roomBeside(camera, view);
 }
 
 function paperOnDesk(turned: number | undefined): ViewStyle {

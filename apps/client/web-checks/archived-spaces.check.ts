@@ -5,14 +5,14 @@ import { oneViewport } from "./browser";
 import {
   describeWeekday,
   isInColumn,
-  layPaper,
   openWeek,
-  show,
-  showUpcomingEvents,
+  openWeekdayPage,
   tapInDay,
+  weekdayDateInBrowser,
 } from "./calendar-pages";
+import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
-import { card, closeAllCards, onPhone, openCard, showArchivedSpaces } from "./moving";
+import { card, closeAllCards, openCard, showArchivedSpaces } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { archivedEventMembers, housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -170,39 +170,31 @@ test(
 );
 
 test(
-  "leaves an archived space's events out of Upcoming events, and opens them read-only",
+  "opens an archived space's events read-only on the Calendar, and as they were once it's restored",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     await signIn(page, memberOfItsOwn(archivedEventMembers, testInfo));
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
+    const itsWeeks = 33;
     const dinner = `Dinner ${Date.now()}`;
-    await showUpcomingEvents(page);
-    await page.getByRole("button", { name: "New event" }).click();
+    await captureEvent(page);
     await page.getByLabel("Title").fill(dinner);
     await page.getByRole("checkbox", { name: "All day" }).click();
-    const tomorrow = await page.evaluate(() => {
-      const day = new Date();
-      day.setDate(day.getDate() + 1);
-      const two = (value: number) => String(value).padStart(2, "0");
-      return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
-    });
-    await page.getByLabel("First day").fill(tomorrow);
-    await page.getByLabel("Last day").fill(tomorrow);
+    const date = await weekdayDateInBrowser(page, itsWeeks, 3);
+    await page.getByLabel("First day").fill(date);
+    await page.getByLabel("Last day").fill(date);
     await page.getByRole("checkbox", { name: "In Personal" }).click();
-    await page.getByRole("button", { name: "Add event" }).click();
-    const upcoming = page.getByRole("list", { name: "Upcoming events" });
-    await expect(upcoming.getByLabel(`Event: ${dinner}`)).toBeVisible();
+    await addCapturedEvent(page, dinner);
+    const sticker = page.getByRole("button", { name: `Event: ${dinner}`, exact: true });
+    await openWeekdayPage(page, itsWeeks, 3);
+    await expect(sticker).toBeVisible();
 
     await showSpaces(page);
     await page.getByRole("button", { name: "Archive Personal" }).click();
     await hideSpaces(page);
-    await openCard(page, "Calendar");
-
-    await expect(upcoming.getByLabel(`Event: ${dinner}`)).toHaveCount(0);
-    await show(page, "Day");
-    await page.getByRole("button", { name: "Next day" }).click();
-    if (onPhone(page)) await layPaper(page, "Day page");
+    await openWeekdayPage(page, itsWeeks, 3);
+    await expect(sticker).toHaveCount(0);
     await page.getByRole("button", { name: `Event: ${dinner}, archived` }).click();
     await openDetails(page, dinner);
     await expect(page.getByText("In Personal, which is archived.", { exact: false })).toBeVisible();
@@ -213,7 +205,7 @@ test(
     const archived = await showArchivedSpaces(page);
     await archived.getByRole("button", { name: "Restore Personal" }).click();
     await closeAllCards(page);
-    await showUpcomingEvents(page);
-    await expect(upcoming.getByLabel(`Event: ${dinner}`)).toBeVisible();
+    await openWeekdayPage(page, itsWeeks, 3);
+    await expect(sticker).toBeVisible();
   },
 );

@@ -1,13 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import {
-  dayPage,
-  describeTimeInBrowser,
-  openToday,
-  showUpcomingEvents,
-  tapOnTimeline,
-} from "./calendar-pages";
+import { dayPage, describeTimeInBrowser, openToday, tapOnTimeline } from "./calendar-pages";
+import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
@@ -258,14 +253,13 @@ test("says when today has nothing to do, and shows today's event, the one on now
   await connectAtFakeGoogle(page, /^Continue as /);
   const title = `Dentist ${Date.now()}`;
   const today = await todayInBrowser(page);
-  await showUpcomingEvents(page);
-  await page.getByRole("button", { name: "New event" }).click();
+  await captureEvent(page);
   await page.getByLabel("Title").fill(title);
   await page.getByRole("checkbox", { name: "All day" }).click();
   await page.getByLabel("First day").fill(today);
   await page.getByLabel("Last day").fill(today);
   await page.getByRole("checkbox", { name: "In Personal" }).click();
-  await page.getByRole("button", { name: "Add event" }).click();
+  await addCapturedEvent(page, title);
   await saved(page);
 
   await openToday(page);
@@ -306,8 +300,7 @@ async function addEventOnNow(page: Page, title: string) {
     };
     return { starts: at(-5), ends: at(55) };
   });
-  await showUpcomingEvents(page);
-  await page.getByRole("button", { name: "New event" }).click();
+  await captureEvent(page);
   await page.getByLabel("Title").fill(title);
   await page.getByRole("checkbox", { name: "All day" }).uncheck();
   await page.getByLabel("First day").fill(starts.day);
@@ -315,6 +308,6 @@ async function addEventOnNow(page: Page, title: string) {
   await page.getByLabel("Last day").fill(ends.day);
   await page.getByLabel("Ends at").fill(ends.time);
   await page.getByRole("checkbox", { name: "In Personal" }).check();
-  await page.getByRole("button", { name: "Add event" }).click();
+  await addCapturedEvent(page, title);
   await saved(page);
 }

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { showUpcomingEvents } from "./calendar-pages";
+import { openToday } from "./calendar-pages";
+import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { newNote, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -21,15 +22,15 @@ async function addEventOnNow(page: Page, space: string, title: string) {
   const today = await todayInBrowser(page);
   const hour = await page.evaluate(() => new Date().getHours());
   const two = (value: number) => String(value).padStart(2, "0");
-  await showUpcomingEvents(page);
-  await page.getByRole("button", { name: "New event" }).click();
+  await openToday(page);
+  await captureEvent(page);
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
   await page.getByLabel("First day").fill(today);
   await page.getByLabel("Starts at").fill(`${two(hour)}:00`);
   await page.getByLabel("Last day").fill(today);
   await page.getByLabel("Ends at").fill(hour < 22 ? `${two(hour + 2)}:00` : "23:59");
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
-  await page.getByRole("button", { name: "Add event" }).click();
+  await addCapturedEvent(page, title);
   await saved(page);
 }
 

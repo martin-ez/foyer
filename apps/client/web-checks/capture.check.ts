@@ -1,13 +1,22 @@
 import { expect, type Page, type TestInfo, test, type WebSocketRoute } from "@playwright/test";
 import { oneViewport } from "./browser";
 import {
+  capturedEventDay,
   describeWeekday,
+  openDayFromToday,
   openToday,
   openWeek,
   show,
-  showUpcomingEvents,
   tapInDay,
 } from "./calendar-pages";
+import {
+  captureButton,
+  captureField,
+  captureSheet,
+  chooseKind,
+  closeCapture,
+  openCapture,
+} from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { closeAllCards, openCard, showAllCards } from "./moving";
 import { notebookLayer, notePage } from "./notes";
@@ -33,21 +42,8 @@ async function open(page: Page, email?: string) {
   await upToDate(page);
 }
 
-function captureSheet(page: Page) {
-  return page.getByRole("dialog", { name: "Capture" });
-}
-
-function captureField(page: Page) {
-  return captureSheet(page).getByRole("textbox", { name: "Title" });
-}
-
 function addButton(page: Page) {
   return captureSheet(page).getByRole("button", { name: "Add", exact: true });
-}
-
-async function closeCapture(page: Page) {
-  await captureSheet(page).getByRole("button", { name: "Close" }).click();
-  await expect(captureSheet(page)).toBeHidden();
 }
 
 async function capture(page: Page, title: string, to = onToday) {
@@ -59,26 +55,6 @@ async function capture(page: Page, title: string, to = onToday) {
 }
 
 const onToday = "Inbox, dated today";
-
-function captureButton(page: Page, expanded?: boolean) {
-  return page.getByRole("button", { name: "Capture", exact: true, expanded });
-}
-
-async function openCapture(page: Page) {
-  await captureButton(page, false).click();
-  await expect(captureButton(page, true)).toBeVisible();
-  await expect(captureField(page)).toBeFocused();
-  await expect(kindChoice(page, "Task")).toBeChecked();
-}
-
-function kindChoice(page: Page, kind: "Task" | "Note" | "Event") {
-  return captureSheet(page).getByRole("radio", { name: kind, exact: true });
-}
-
-async function chooseKind(page: Page, kind: "Task" | "Note" | "Event") {
-  await kindChoice(page, kind).click();
-  await expect(kindChoice(page, kind)).toBeChecked();
-}
 
 function nextHourInBrowser(page: Page): Promise<string> {
   return page.evaluate(() => {
@@ -247,9 +223,8 @@ test("captures an event in its editor, from the next whole hour, in the space it
   await expect(sheet.getByRole("status")).toHaveText(`Added “${dentist}” to ${space}`);
   await expect(title).toHaveValue("");
   await closeCapture(page);
-  await showUpcomingEvents(page);
-  const upcoming = page.getByRole("list", { name: "Upcoming events" });
-  await expect(upcoming.getByRole("button", { name: `Event: ${dentist}` })).toContainText(space);
+  const itsDay = await openDayFromToday(page, await capturedEventDay(page));
+  await expect(itsDay.getByRole("button", { name: `Event: ${dentist}` })).toBeVisible();
 
   const haircut = `Haircut ${Date.now()}`;
   await openCapture(page);

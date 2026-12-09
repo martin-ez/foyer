@@ -10,7 +10,6 @@ import {
   timeFromDraft,
   timeOf,
   todayEvents,
-  upcomingEvents,
 } from "../src/calendar/events";
 
 const zone = process.env.TZ;
@@ -38,48 +37,6 @@ function event(title: string, time: { on?: [string, string]; at?: [string, strin
       : {}),
   });
 }
-
-describe("upcomingEvents", () => {
-  const now = new Date("2026-11-20T16:00:00-04:00");
-
-  it("lists the events that haven't ended, soonest first, by title when they start together", () => {
-    const items = [
-      event("Dinner", { at: ["2026-11-20T19:00:00-04:00", "2026-11-20T21:00:00-04:00"] }),
-      event("Lunch", { at: ["2026-11-20T12:00:00-04:00", "2026-11-20T13:00:00-04:00"] }),
-      event("Holiday", { on: ["2026-11-20", "2026-11-22"] }),
-      event("Bins", { on: ["2026-11-19", "2026-11-19"] }),
-      event("Breakfast", { at: ["2026-11-21T08:00:00-04:00", "2026-11-21T09:00:00-04:00"] }),
-      event("Away", { on: ["2026-11-20", "2026-11-20"] }),
-      create(ItemSchema, { id: "task", kind: ItemKind.TASK, title: "A task" }),
-    ];
-
-    expect(upcomingEvents(items, now).map(({ title }) => title)).toEqual([
-      "Away",
-      "Holiday",
-      "Dinner",
-      "Breakfast",
-    ]);
-  });
-
-  it("lists a repeating series once, as its next occurrence that hasn't ended", () => {
-    const occurrence = (title: string, seriesId: string, day: string) =>
-      create(ItemSchema, { ...event(title, { on: [day, day] }), id: `${title} ${day}`, seriesId });
-    const items = [
-      occurrence("Walk", "daily", "2026-11-21"),
-      occurrence("Walk", "daily", "2026-11-19"),
-      occurrence("Walk, longer", "daily", "2026-11-20"),
-      occurrence("Choir", "weekly", "2026-11-25"),
-      occurrence("Choir", "weekly", "2026-12-02"),
-      event("Dinner", { at: ["2026-11-24T19:00:00-04:00", "2026-11-24T21:00:00-04:00"] }),
-    ];
-
-    expect(upcomingEvents(items, now).map(({ id }) => id)).toEqual([
-      "Walk, longer 2026-11-20",
-      "Dinner",
-      "Choir 2026-11-25",
-    ]);
-  });
-});
 
 describe("todayEvents", () => {
   const now = new Date("2026-11-20T16:00:00-04:00");

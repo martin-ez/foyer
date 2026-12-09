@@ -1,7 +1,8 @@
-import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
+  columnInView,
   dayLabel,
   dayPage,
   describeMonthOfWeekday,
@@ -9,18 +10,18 @@ import {
   describeWeekday,
   hourOnTimeline,
   isInColumn,
-  layPaper,
   openDayInWeek,
   openWeek,
+  openWeekdayPage,
   show,
-  showUpcomingEvents,
   tapInDay,
   tapOnTimeline,
   toHour,
 } from "./calendar-pages";
+import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
-import { allCardsHeading, closeAllCards, onPhone, openCard, showAllCards } from "./moving";
-import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
+import { allCardsHeading, closeAllCards, openCard, showAllCards } from "./moving";
+import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { googleCalendarMembers, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
@@ -31,6 +32,7 @@ import {
   createSpace,
   drag,
   itemGone,
+  itemLayer,
   moveItem,
   openDetails,
   viewTitle,
@@ -153,9 +155,9 @@ async function ensurePersonalSpace(page: Page, name: string) {
   if (missing) await createSpace(page, name, "personal");
 }
 
-function dayFromToday(days: number): string {
+function weekdayFromToday(weeks: number, weekday: number): string {
   const day = new Date();
-  day.setDate(day.getDate() + days);
+  day.setDate(day.getDate() - ((day.getDay() + 6) % 7) + 7 * weeks + weekday);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 }
@@ -165,35 +167,35 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
 }, testInfo) => {
   test.setTimeout(bundleBuildTimeout + 180_000);
   const email = memberOfItsOwnFor(testInfo);
-  const tomorrow = dayFromToday(1);
+  const itsWeeks = testInfo.project.name === "ipad" ? 27 : 28;
+  const itsDate = weekdayFromToday(itsWeeks, 3);
   const title = `Dentist ${Date.now()}`;
   await signInDisconnected(page, email);
   await connectAtFakeGoogle(page, /^Continue as /);
   await ensurePersonalSpace(page, "Work");
-  await showUpcomingEvents(page);
-  const upcoming = page.getByRole("list", { name: "Upcoming events" });
 
-  await page.getByRole("button", { name: "New event" }).click();
+  await captureEvent(page);
   const blank = page.getByText("A title can't be blank.");
   await expect(page.getByRole("button", { name: "Add event" })).toBeDisabled();
   await expect(blank).toBeHidden();
   await page.getByLabel("Title").fill(title);
-  await page.getByLabel("First day").fill(tomorrow);
+  await page.getByLabel("First day").fill(itsDate);
   await page.getByLabel("Starts at").fill("7pm");
   await expect(page.getByText("Times are as in 19:00.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add event" })).toBeDisabled();
-  await page.getByLabel("Starts at").fill("19:00");
-  await page.getByLabel("Last day").fill(tomorrow);
-  await page.getByLabel("Ends at").fill("20:00");
+  await page.getByLabel("Starts at").fill("10:00");
+  await page.getByLabel("Last day").fill(itsDate);
+  await page.getByLabel("Ends at").fill("11:00");
   await page.getByRole("checkbox", { name: "In Work" }).click();
   await saveScreenshot(page, testInfo, "event-editor");
-  await page.getByRole("button", { name: "Add event" }).click();
-  const listed = upcoming.getByRole("button", { name: `Event: ${title}` });
-  await expect(listed).toContainText("8:00");
-  await expect(listed).toContainText("Work ·");
-  await saveScreenshot(page, testInfo, "events-upcoming");
+  await addCapturedEvent(page, title);
+  const itsPage = await openWeekdayPage(page, itsWeeks, 3);
+  const listed = itsPage.getByRole("button", { name: `Event: ${title}` });
+  await expect(listed).toHaveAccessibleName(/ to 11:00/);
+  await saveScreenshot(page, testInfo, "event-on-its-day");
 
   await listed.click();
+  await expect(itemLayer(page, title).getByRole("button", { name: "In Work" })).toBeVisible();
   await moveItem(page, title, "Personal");
   await openDetails(page, title);
   await expect(page.getByText("In Personal")).toBeVisible();
@@ -204,8 +206,11 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await page.getByRole("checkbox", { name: "All day" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, `${title} with Sam`);
-  const changed = upcoming.getByRole("button", { name: `Event: ${title} with Sam` });
-  await expect(changed).toContainText("all day");
+  const changed = itsPage.getByRole("button", {
+    name: `Event: ${title} with Sam`,
+    exact: true,
+  });
+  await expect(changed).toBeVisible();
 
   const google = await page.context().newPage();
   const calendar = google.getByRole("region", { name: `Foyer · Personal (dev:${email})` });
@@ -215,26 +220,23 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   }).toPass({ timeout: 30_000 });
   const fromGoogle = `Haircut ${Date.now()}`;
   await calendar.getByLabel("Title", { exact: true }).fill(fromGoogle);
-  await calendar.getByLabel("Starts").fill(tomorrow);
-  await calendar.getByLabel("Ends").fill(dayFromToday(2));
+  await calendar.getByLabel("Starts").fill(itsDate);
+  await calendar.getByLabel("Ends").fill(weekdayFromToday(itsWeeks, 4));
   await calendar.getByRole("button", { name: "Add event" }).click();
   await expect(calendar).toContainText(fromGoogle);
   await google.close();
 
   await readGoogleNow(page);
-  await showUpcomingEvents(page);
-  const added = upcoming.getByRole("button", { name: `Event: ${fromGoogle}` });
-  await expectOnAnotherDevice(added).toContainText("added in Google Calendar");
-  await saveScreenshot(page, testInfo, "events-from-google");
-
-  await show(page, "Day");
-  await page.getByRole("button", { name: "Next day" }).click();
-  if (onPhone(page)) await layPaper(page, "Day page");
-  const tomorrowsPage = page.getByLabel(await describeDayInBrowser(page, 1), { exact: true });
-  for (const event of [`${title} with Sam`, fromGoogle]) {
-    await expect(tomorrowsPage.getByRole("button", { name: `Event: ${event}` })).toBeVisible();
-  }
+  await openWeekdayPage(page, itsWeeks, 3);
+  const added = itsPage.getByRole("button", { name: `Event: ${fromGoogle}` });
+  await expectOnAnotherDevice(added).toBeVisible();
+  await expect(changed).toBeVisible();
   await saveScreenshot(page, testInfo, "events-on-their-day");
+  await added.click();
+  await openDetails(page, fromGoogle);
+  await expect(page.getByText("Added in Google Calendar", { exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "event-from-google");
+  await closeItem(page, fromGoogle);
 
   await page.getByRole("button", { name: "Today" }).click();
 
@@ -255,6 +257,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   expect(await isInColumn(page, onItsDay, wednesday)).toBe(true);
   await saveScreenshot(page, testInfo, "event-added-to-day");
   await onItsDay.click();
+  await expect(itemLayer(page, fromDay).getByRole("button", { name: "In Work" })).toBeVisible();
   await openDetails(page, fromDay);
   await expect(page.getByLabel("Title")).toHaveValue(fromDay);
   await closeItem(page, fromDay);
@@ -262,6 +265,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await page.getByRole("checkbox", { name: "New event" }).click();
   await expect(page.getByRole("checkbox", { name: "In Work" })).toBeChecked();
   await page.getByRole("button", { name: "Close" }).click();
+  await columnInView(page, wednesday);
   await dayLabel(page, wednesday).click();
   await show(page, "Month");
   const month = page.getByLabel(await describeMonthOfWeekday(page, weeks, 2), { exact: true });
@@ -273,21 +277,19 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   }
   await saveScreenshot(page, testInfo, "event-on-its-month");
   await page.getByRole("button", { name: "Today" }).click();
-  await showUpcomingEvents(page);
-  const fromDayListed = upcoming.getByRole("button", { name: `Event: ${fromDay}` });
-  await expect(fromDayListed).toContainText("Work ·");
 
-  for (const [event, named] of [
-    [changed, `${title} with Sam`],
-    [added, fromGoogle],
-    [fromDayListed, fromDay],
-  ] as const) {
+  const deleteEvent = async (event: Locator, named: string) => {
     await event.click();
     await openDetails(page, named);
     await page.getByRole("button", { name: "Delete event" }).click();
     await itemGone(page, named);
     await expect(event).toBeHidden();
-  }
+  };
+  await openWeekdayPage(page, itsWeeks, 3);
+  await deleteEvent(changed, `${title} with Sam`);
+  await deleteEvent(added, fromGoogle);
+  await openWeek(page, weeks);
+  await deleteEvent(onItsDay, fromDay);
 });
 
 test("puts an event on a day page's timeline when it starts, as long as it lasts, and moves it there", async ({

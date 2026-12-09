@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { showUpcomingEvents } from "./calendar-pages";
+import { openDayFromToday } from "./calendar-pages";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { freshPage, noteMenu, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -24,10 +24,9 @@ function whatChanges(page: Page) {
   return page.getByRole("list", { name: "What changes" });
 }
 
-function upcoming(page: Page, title: string) {
-  return page
-    .getByRole("list", { name: "Upcoming events" })
-    .getByRole("button", { name: `Event: ${title}` });
+async function eventsOnDay(page: Page, days: number, titles: string[]) {
+  const day = await openDayFromToday(page, days);
+  return titles.map((title) => day.getByRole("button", { name: `Event: ${title}` }));
 }
 
 function tomorrowInBrowser(page: Page): Promise<string> {
@@ -193,8 +192,10 @@ test(
     await expect(taskRow(page, cake)).toBeVisible();
     await expect(taskRow(page, party)).toBeHidden();
 
-    await showUpcomingEvents(page);
-    for (const title of [dentist, bins, party]) await expect(upcoming(page, title)).toBeVisible();
+    for (const event of await eventsOnDay(page, 0, [party])) await expect(event).toBeVisible();
+    for (const event of await eventsOnDay(page, 1, [dentist, bins])) {
+      await expect(event).toBeVisible();
+    }
     await saveScreenshot(page, testInfo, "turned-into-events");
 
     const google = await page.context().newPage();
@@ -209,9 +210,11 @@ test(
     await google.close();
 
     const other = await anotherDevice(page);
-    await showUpcomingEvents(other);
-    for (const title of [dentist, bins, party]) {
-      await expectOnAnotherDevice(upcoming(other, title)).toBeVisible();
+    for (const event of await eventsOnDay(other, 0, [party])) {
+      await expectOnAnotherDevice(event).toBeVisible();
+    }
+    for (const event of await eventsOnDay(other, 1, [dentist, bins])) {
+      await expectOnAnotherDevice(event).toBeVisible();
     }
     await openSpace(other, "Inbox");
     await expectOnAnotherDevice(taskRow(other, cake)).toBeVisible();

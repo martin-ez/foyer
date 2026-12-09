@@ -18,3 +18,13 @@ export const SheetScale = createContext(1);
 export function useSheetScale(): number {
   return useContext(SheetScale);
 }
+
+/** The room the desk leaves beside the open page's left edge: its width on the screen, and the
+ *  point across the page at its right edge, as the page lies now on the web, and on the iPad as it
+ *  last came to rest. */
+export const SheetRoom = createContext({ width: 0, at: 0 });
+
+/** The room the desk leaves beside the open page's left edge, as it's shown. */
+export function useSheetRoom(): { width: number; at: number } {
+  return useContext(SheetRoom);
+}

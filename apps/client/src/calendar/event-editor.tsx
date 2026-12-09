@@ -2,101 +2,18 @@ import { limitItemDescription, limitItemTitle, sameEventTime } from "@foyer/shar
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Button, RoundButton } from "../design/buttons";
 import { Field } from "../design/field";
 import { band, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
-import { SpaceName } from "../spaces/space-tab";
 import { archivedSpaceOf } from "../sync/household-sync";
 import { ArchivedItem } from "../tasks/archived-item";
 import { Checkbox } from "../tasks/checkbox";
 import { EventNesting, repeats } from "../tasks/task-nesting";
-import {
-  describeEventTime,
-  draftOf,
-  type EventTimeDraft,
-  newEventDraft,
-  timeFromDraft,
-  timeOf,
-  upcomingEvents,
-} from "./events";
+import { draftOf, type EventTimeDraft, newEventDraft, timeFromDraft, timeOf } from "./events";
 import { keepLastSpace, readLastSpace } from "./last-space";
-
-/** The upcoming events in spaces that aren't archived, a series once, each opened with `onOpen`,
- *  and New event, which shows the fields of a new one while `adding`. Events go only in spaces that
- *  have a Google calendar. */
-export function EventsPanel({
-  adding,
-  onAdding,
-  onOpen,
-}: {
-  adding: boolean;
-  onAdding: (adding: boolean) => void;
-  onOpen: (itemId: string) => void;
-}) {
-  const { state } = useHousehold();
-  const { height } = useWindowDimensions();
-  const withCalendar = spacesWithCalendar(state.spaces);
-
-  if (adding) {
-    return (
-      <EventEditor
-        event={undefined}
-        spaces={withCalendar}
-        onOpenTask={onOpen}
-        onClose={() => onAdding(false)}
-      />
-    );
-  }
-  const listed = new Set(state.spaces.map(({ id }) => id));
-  const upcoming = upcomingEvents(
-    [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId)),
-  );
-  const spaceOf = (spaceId: string) => state.spaces.find(({ id }) => id === spaceId);
-  return (
-    <View style={[styles.panel, { maxHeight: height * 0.3 }]}>
-      <View style={styles.row}>
-        <Text style={styles.heading}>Upcoming events</Text>
-        <Button
-          title="New event"
-          disabled={withCalendar.length === 0}
-          onPress={() => onAdding(true)}
-        />
-      </View>
-      {withCalendar.length === 0 ? (
-        <Text style={styles.line}>Events go in spaces with a Google calendar.</Text>
-      ) : null}
-      <ScrollView accessibilityRole="list" accessibilityLabel="Upcoming events">
-        {upcoming.length === 0 ? <Text style={styles.line}>Nothing coming up.</Text> : null}
-        {upcoming.map((event) => {
-          const time = timeOf(event);
-          const from = event.createdBy === "" ? ", added in Google Calendar" : "";
-          const repeating = repeats(event) ? ", repeats" : "";
-          const space = spaceOf(event.spaceId);
-          if (!space) return null;
-          return (
-            <Pressable
-              key={event.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Event: ${event.title}`}
-              onPress={() => onOpen(event.id)}
-              style={styles.event}
-            >
-              <Text style={styles.title}>{event.title}</Text>
-              <SpaceName space={space}>
-                {time ? ` · ${describeEventTime(time)}` : ""}
-                {from}
-                {repeating}
-              </SpaceName>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
 
 /** The spaces events can go in: those with a Google calendar. */
 export function spacesWithCalendar(spaces: readonly Space[]): Space[] {
@@ -340,9 +257,6 @@ const styles = StyleSheet.create({
   },
   form: { gap: spacing.small },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
-  heading: { ...text.heading, flexGrow: 1 },
-  event: { paddingVertical: spacing.extraSmall },
-  title: text.entry,
   line: text.detail,
   half: { flex: 1, minWidth: 140 },
   problem: { ...text.detail, ...textState.alert },

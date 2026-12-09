@@ -3,9 +3,20 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { encodeSamples, type StrokeSamples, strokeFixtureOf } from "@foyer/shared";
 import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Page, test } from "@playwright/test";
-import { dayPage, openDayInWeek, openWeek } from "./calendar-pages";
+import { oneViewport } from "./browser";
+import {
+  columnInView,
+  dayLabel,
+  dayPage,
+  describeHourInBrowser,
+  describeWeekday,
+  openDayInWeek,
+  openToday,
+  openWeek,
+  show,
+} from "./calendar-pages";
 import { inkColour, inkDevice, inkPixels, line } from "./ink";
-import { openCard } from "./moving";
+import { onPhone, openCard } from "./moving";
 import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -58,6 +69,52 @@ test("shows each day's ink in its column of the week, and puts a stroke written 
         bounds: { x: 30, y: 300, width: 210, height: 120 },
       }),
     ]);
+});
+
+test(
+  "shows the whole week on a wide screen, with the hours beside it",
+  {
+    tag: oneViewport,
+  },
+  async ({ page }, testInfo) => {
+    await openWeek(page, 1);
+    const week = page.getByLabel(await describeWeekInBrowser(page, 1), { exact: true });
+    for (let weekday = 0; weekday < 7; weekday += 1) {
+      const day = await describeWeekday(page, 1, weekday);
+      await expect(dayLabel(page, day)).toBeInViewport({ ratio: 0.9 });
+    }
+    const seven = await describeHourInBrowser(page, 7 * 60);
+    await expect(week.getByText(seven, { exact: true })).toBeInViewport({ ratio: 0.9 });
+    await expect(page.getByRole("button", { name: "New event" })).toBeHidden();
+    await saveScreenshot(page, testInfo, "week-whole");
+  },
+);
+
+test("opens the week on a phone at the list's day, and keeps the hours in view as the page moves along", async ({
+  page,
+}, testInfo) => {
+  test.skip(!onPhone(page), "A wide screen shows the whole week.");
+  await openToday(page);
+  const toThursday = await page.evaluate(() => 7 - ((new Date().getDay() + 6) % 7) + 3);
+  for (let step = 0; step < toThursday; step += 1) {
+    await page.getByRole("button", { name: "Next day" }).click();
+  }
+  await show(page, "Week");
+  const week = page.getByLabel(await describeWeekInBrowser(page, 1), { exact: true });
+  const monday = dayLabel(page, await describeWeekday(page, 1, 0));
+  const thursday = dayLabel(page, await describeWeekday(page, 1, 3));
+  const sunday = await describeWeekday(page, 1, 6);
+  const seven = week.getByText(await describeHourInBrowser(page, 7 * 60), { exact: true });
+
+  await expect(thursday).toBeInViewport({ ratio: 0.9 });
+  await expect(monday).not.toBeInViewport();
+  await expect(seven).toBeInViewport({ ratio: 0.9 });
+  await saveScreenshot(page, testInfo, "week-on-the-lists-day");
+
+  await columnInView(page, sunday);
+  await expect(thursday).not.toBeInViewport();
+  await expect(seven).toBeInViewport({ ratio: 0.9 });
+  await saveScreenshot(page, testInfo, "week-moved-along");
 });
 
 function sceneOn(page: Page) {

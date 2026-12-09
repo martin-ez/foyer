@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { openToday, showUpcomingEvents } from "./calendar-pages";
+import { openToday, openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
+import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
 import { movingMembers, signIn } from "./sign-in";
@@ -13,7 +14,6 @@ import {
   bundleBuildTimeout,
   closeItem,
   createSpaceOfItsOwn,
-  dayInBrowser,
   itemGone,
   openDetails,
   openSpace,
@@ -141,19 +141,16 @@ test(
     await openSpace(page, "Personal");
     const party = await addTask(page, `Party ${Date.now()}`);
     const dinner = `Dinner ${Date.now()}`;
-    await showUpcomingEvents(page);
-    await page.getByRole("button", { name: "New event" }).click();
+    await captureEvent(page);
     await page.getByLabel("Title").fill(dinner);
     await page.getByRole("checkbox", { name: "All day" }).click();
-    const { date: tomorrow } = await dayInBrowser(page, 1);
-    await page.getByLabel("First day").fill(tomorrow);
-    await page.getByLabel("Last day").fill(tomorrow);
+    const date = await weekdayDateInBrowser(page, 31, 3);
+    await page.getByLabel("First day").fill(date);
+    await page.getByLabel("Last day").fill(date);
     await page.getByRole("checkbox", { name: "In Personal" }).click();
-    await page.getByRole("button", { name: "Add event" }).click();
-    await page
-      .getByRole("list", { name: "Upcoming events" })
-      .getByLabel(`Event: ${dinner}`)
-      .click();
+    await addCapturedEvent(page, dinner);
+    const itsDay = await openWeekdayPage(page, 31, 3);
+    await itsDay.getByRole("button", { name: `Event: ${dinner}` }).click();
     await openDetails(page, dinner);
     await page.getByLabel("Put it under a task").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
