@@ -3,6 +3,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
 import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
+import { newNote, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -81,6 +82,35 @@ test("moves a task in its list by dragging it, where it stays after a reload and
 
   await expect.poll(() => namesIn(page, space)).toEqual([first, third, second]);
   await expectOnAnotherDevice.poll(() => namesIn(other, space)).toEqual([first, third, second]);
+});
+
+test("lists a note holding tasks at its place, and moves its tasks among themselves by dragging", async ({
+  page,
+}, testInfo) => {
+  const first = await addTask(page, `Water the plants ${Date.now()}`);
+  const cake = await addTask(page, `Order the cake ${Date.now()}`);
+  const balloons = await addTask(page, `Buy balloons ${Date.now()}`);
+  const last = await addTask(page, `Take the bins out ${Date.now()}`);
+  const ideas = `Party ideas ${Date.now()}`;
+  await openNotebookOf(page, space);
+  await newNote(page, ideas);
+  await openSpace(page, space);
+  for (const title of [cake, balloons]) {
+    await openTaskDetails(page, title);
+    await page.getByLabel("Put it under another task").fill(ideas);
+    await page.getByRole("button", { name: `Put under “${ideas}”` }).click();
+    await expect(page.getByText(`Under “${ideas}”`)).toBeVisible();
+    await closeItem(page, title);
+  }
+
+  await expect.poll(() => namesIn(page, space)).toEqual([first, last, ideas, cake, balloons]);
+  await saved(page);
+  await saveScreenshot(page, testInfo, "note-in-space-list");
+
+  await dragRowOnto(page, balloons, cake);
+
+  await expect.poll(() => namesIn(page, space)).toEqual([first, last, ideas, balloons, cake]);
+  await saved(page);
 });
 
 async function touchAndDragRowOnto(page: Page, title: string, onto: string, holdStillMs: number) {

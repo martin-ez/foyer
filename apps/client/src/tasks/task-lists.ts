@@ -51,19 +51,25 @@ export function stickerTickedBy(
   return null;
 }
 
-/** A space's tasks, and the events and notes under them, in list order: top-level tasks by their
- *  positions in the space's list, each followed by the items under it, by their positions among
- *  them. */
+/** A space's tasks, the notes holding tasks, and the items under them, in list order: the top
+ *  ones by their positions in the space's list, each followed by the items under it, by their
+ *  positions among them. */
 export function spaceList(spaceId: string, items: Iterable<Item>): Item[] {
   return spaceTree(spaceId, items).map(({ item }) => item);
 }
 
 /** `spaceList`'s items, each with how deep it is: 0 at the top of the space, 1 under a top-level
- *  task, and so on. A task under an item the list leaves out, such as a note at the top of the
- *  space, is listed at the top. */
+ *  item, and so on. Everything under a listed item is listed, and a note at the top only while a
+ *  task is under it, at any depth. A task whose parent isn't in the space is listed at the top. */
 export function spaceTree(spaceId: string, items: Iterable<Item>): { item: Item; depth: number }[] {
   const inSpace = [...items].filter((item) => item.spaceId === spaceId);
-  const inList = new Set(inSpace.filter(({ kind }) => kind === ItemKind.TASK).map(({ id }) => id));
+  const byId = new Map(inSpace.map((item) => [item.id, item]));
+  const inList = new Set<string>();
+  for (const task of inSpace.filter(({ kind }) => kind === ItemKind.TASK)) {
+    for (let at = byId.get(task.id); at && !inList.has(at.id); at = byId.get(at.parentId)) {
+      inList.add(at.id);
+    }
+  }
   for (let grown = true; grown; ) {
     grown = false;
     for (const item of inSpace) {

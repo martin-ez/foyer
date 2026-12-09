@@ -385,22 +385,64 @@ describe("spaceTree", () => {
     ]);
   });
 
-  it("lists the notes under a task, and what's under them, and leaves out notes at the top", () => {
-    const note = (id: string, parentId = "") =>
-      create(ItemSchema, { id, kind: ItemKind.NOTE, spaceId: inbox.id, parentId, position: "V" });
-    const items = [
-      task("a", inbox.id),
-      note("b", "a"),
-      under("c", "b"),
-      note("d"),
-      under("e", "d", "W"),
-    ];
+  const note = (id: string, parentId = "", position = "V") =>
+    create(ItemSchema, { id, kind: ItemKind.NOTE, spaceId: inbox.id, parentId, position });
+
+  it("lists the notes under a task, and what's under them", () => {
+    const items = [task("a", inbox.id), note("b", "a"), under("c", "b"), note("d", "a", "W")];
 
     expect(spaceTree(inbox.id, items).map(({ item, depth }) => [item.id, depth])).toEqual([
       ["a", 0],
       ["b", 1],
       ["c", 2],
-      ["e", 0],
+      ["d", 1],
+    ]);
+  });
+
+  it("lists a note at the top holding tasks at its own position, with everything under it", () => {
+    const event = create(ItemSchema, {
+      id: "e",
+      kind: ItemKind.EVENT,
+      spaceId: inbox.id,
+      parentId: "n",
+      position: "X",
+    });
+    const items = [
+      task("a", inbox.id, "", "V"),
+      note("n", "", "W"),
+      under("c", "n", "Y"),
+      under("d", "n", "W"),
+      event,
+      task("b", inbox.id, "", "X"),
+    ];
+
+    expect(spaceTree(inbox.id, items).map(({ item, depth }) => [item.id, depth])).toEqual([
+      ["a", 0],
+      ["n", 0],
+      ["d", 1],
+      ["e", 1],
+      ["c", 1],
+      ["b", 0],
+    ]);
+  });
+
+  it("lists a note at the top holding a task only through another note, with that note", () => {
+    const items = [note("n"), note("m", "n"), under("t", "m")];
+
+    expect(spaceTree(inbox.id, items).map(({ item, depth }) => [item.id, depth])).toEqual([
+      ["n", 0],
+      ["m", 1],
+      ["t", 2],
+    ]);
+  });
+
+  it("leaves out a note at the top holding no tasks, and events at the top", () => {
+    const event = (id: string, parentId = "") =>
+      create(ItemSchema, { id, kind: ItemKind.EVENT, spaceId: inbox.id, parentId, position: "V" });
+    const items = [task("a", inbox.id), note("n"), event("e", "n"), note("m", "n"), event("f")];
+
+    expect(spaceTree(inbox.id, items).map(({ item, depth }) => [item.id, depth])).toEqual([
+      ["a", 0],
     ]);
   });
 
