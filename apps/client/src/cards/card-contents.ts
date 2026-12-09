@@ -46,19 +46,19 @@ export type CardSource = {
   completions: ReadonlyMap<string, Completion>;
 };
 
-/** What the card of `place` shows at `now`, from the spaces that aren't archived, or null for a
+/** What the card of `place` shows on `today`, from the spaces that aren't archived, or null for a
  *  space the member doesn't see or that's archived. */
 export function cardContents(
   place: Place,
   source: CardSource,
-  now = new Date(),
+  today = localToday(),
 ): CardContents | null {
   const listed = new Set(source.spaces.map(({ id }) => id));
   const items = [...source.items.values()].filter(({ spaceId }) => listed.has(spaceId));
   const done = doneTasks(source.items, source.completions.values());
   switch (place.kind) {
     case "calendar":
-      return calendarMonth(items, now);
+      return calendarMonth(items, today);
     case "inbox": {
       const inbox = source.spaces.find(
         ({ kind, ownerId }) => kind === SpaceKind.INBOX && ownerId === source.memberId,
@@ -99,8 +99,7 @@ export function cardLabel(contents: CardContents, locale?: string): string {
   }
 }
 
-function calendarMonth(items: readonly Item[], now: Date): CardContents {
-  const today = localToday(now);
+function calendarMonth(items: readonly Item[], today: string): CardContents {
   const month = monthOf(today);
   return { kind: "calendar", month, days: monthDays(month, items, today) };
 }
