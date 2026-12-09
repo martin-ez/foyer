@@ -34,10 +34,9 @@ export type LaidOutGroup = {
   text: string;
 };
 
-/** A laid-out group where a page shows it, within `box`, whose top-left corner is the top-left
- *  corner of the group's page and whose edges cut the group off: the whole page, for a group on
- *  the page itself, or one of its boxes that shows another page, such as a day's column on its
- *  week. */
+/** A laid-out group where a page shows it, within `box`, whose top-left corner is its page's and
+ *  whose edges cut it off: the whole page for the page's own groups, or a box showing another
+ *  page, such as a day's column on its week. */
 export type ShownGroup = LaidOutGroup & { box: Box };
 
 /** Lays a group's blocks out in page points, the same on every device, at every zoom: each block

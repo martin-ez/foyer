@@ -16,6 +16,7 @@ import {
   newGroupWidth,
   newTextSpot,
   showsWithin,
+  widestGroup,
 } from "../src/text/text-groups";
 
 function group(id: string, values: Partial<TextGroup> = {}): TextGroup {
@@ -182,6 +183,18 @@ describe("groupMovedTo", () => {
   it("keeps a group wider than the column at its left edge", () => {
     const wide = group("g", { x: 20, width: 300 });
     expect(groupMovedTo(wide, { x: 40, y: 0 }, column).x).toBe(0);
+  });
+});
+
+describe("widestGroup", () => {
+  const column = { width: 270, height: a4Portrait.height };
+
+  it("reaches the right edge of what shows of the group's page", () => {
+    expect(widestGroup(group("g", { x: 40, width: 120 }), column)).toBe(230);
+  });
+
+  it("keeps a group that already runs past it as wide as it is", () => {
+    expect(widestGroup(group("g", { x: 40, width: 300 }), column)).toBe(300);
   });
 });
 

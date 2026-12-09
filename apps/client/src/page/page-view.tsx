@@ -59,11 +59,9 @@ type PageViewProps = {
   /** Stickers of other pages drawn on this one, such as a week's days' stickers on its page, which
    *  can be tapped and ticked, but not moved. */
   borrowed?: readonly BorrowedSticker[];
-  /** Other pages shown on this one, each within one of its boxes, cut off at its edges, such as a
-   *  week's days' in their columns: their ink, under this page's own, and their text, stacked with
-   *  this page's. A stroke written wholly within a box goes on its page, and the eraser erases the
-   *  ink of either. Text typed within a box goes on its page too, and stays within the box. Keep
-   *  it the same while it doesn't change. */
+  /** Other pages shown within this one's boxes, such as a week's days' in their columns: their ink,
+   *  under this page's own, and their text, with its own. Ink or text put within a box goes on its
+   *  page, and the eraser reaches its ink. Keep it the same while it doesn't change. */
   inBoxes?: readonly PageInBox[];
   /** Views printed on the page under its stickers, laid out in its own points. */
   children?: ReactNode;
@@ -317,8 +315,6 @@ function ShownPage({
 
 const noBoxes: readonly PageInBox[] = [];
 
-/** The text groups a page shows, each within its box: the page's own, on the whole page, and those
- *  of the pages it shows in its boxes that show there, in the order they're laid out. */
 function shownText(
   laidOut: readonly LaidOutGroup[],
   pageId: string,

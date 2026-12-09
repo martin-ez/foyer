@@ -20,8 +20,7 @@ import { MovingPaper } from "./moving";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day.
  *  Tapping a day's number opens the day, and tapping in a day's column adds to it there. Each
- *  day's ink and text show in its column, and what's written wholly within one, or typed in it,
- *  goes on its day's page. */
+ *  day's ink and text show in its column, and ink or text put within one goes on its day's page. */
 export function CalendarWeek({
   view,
   today,

@@ -5,10 +5,9 @@ import { useTextFonts } from "./text-fonts";
 import { blocksIn, groupsOn } from "./text-groups";
 import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "./text-layout";
 
-/** The text groups on a page, or on the pages a page shows together, such as a week's with its
- *  days', bottom first, laid out once the fonts their text needs have loaded, each laid out again
- *  as it changes. What a group's layout drew is let go a moment after it's replaced, or after the
- *  page is no longer drawn, once Skia has drawn its last frame with it. */
+/** The text groups on a page, or on pages shown together, bottom first, laid out once their fonts
+ *  have loaded, each again as it changes. What a layout drew is let go a moment after it's
+ *  replaced or the page is no longer drawn, once Skia has drawn its last frame with it. */
 export function useLaidOutText(
   pageIds: string | readonly string[],
   groups: ReadonlyMap<string, TextGroup>,

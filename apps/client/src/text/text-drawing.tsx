@@ -4,11 +4,9 @@ import { colours, pageText } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import type { LaidOutGroup } from "./text-layout";
 
-/** The Skia elements of a page's text groups, bottom first, in the page's own points, cut off at
- *  the page's edges. A group given a box, as another page's shown in one of this page's boxes, is
- *  drawn with its page's top-left corner at the box's, and cut off at the box's edges. A group that
- *  runs past the bottom of its page is marked there. `moved` draws one group moved by some
- *  distance, as while it's dragged. */
+/** The Skia elements of a page's text groups, bottom first, in its points, cut off at its edges,
+ *  or within a group's `box`, with its page's corner at the box's. A group past its page's bottom
+ *  is marked there. `moved` draws one group moved by some distance, as while it's dragged. */
 export function TextDrawing({
   groups,
   page,
@@ -37,8 +35,6 @@ export function TextDrawing({
   );
 }
 
-/** A group's blocks, moved by some distance, in its page's points, marked where it runs past the
- *  page's bottom. */
 function GroupDrawing({
   laidOut: { group, height, blocks },
   by,

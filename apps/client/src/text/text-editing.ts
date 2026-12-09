@@ -72,11 +72,9 @@ export type TextEditing = {
 
 type Focused = { blockId: string; typed: TypedBlock; selection: Selection };
 
-/** Edits the text on a page through the household's sync, unless the page is `readOnly`, such as an
- *  archived space's, and the text of the other pages it shows in its boxes, `inBoxes`, such as a
- *  week's days' in their columns, where new text typed within a box goes, and within whose box
- *  their groups stay. Sends a block's text when typing pauses and when the cursor leaves it, and
- *  ends editing when the device goes offline or the page changes. */
+/** Edits the text on a page, unless `readOnly`, such as an archived space's, and that of the pages
+ *  in `inBoxes`, where text placed within a box goes and stays. Sends a block's text when typing
+ *  pauses or the cursor leaves it, and ends editing offline or when the page changes. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,
