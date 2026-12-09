@@ -33,11 +33,11 @@ export function CalendarScreen() {
   const { wide } = useLayout();
   const today = useToday();
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
-  const { go: show, moves } = useCalendarMoves(
-    view,
-    (next) => setPlace(calendarPlaceOf(next, today)),
-    wide,
-  );
+  const { go, moves } = useCalendarMoves(view, wide);
+  const show = (next: CalendarView) => {
+    const place = calendarPlaceOf(next, today);
+    go(next, () => setPlace(place));
+  };
   useEffect(() => {
     const params = calendarParams(place);
     if (inFront && !sameParams(calendarParams(calendarPlaceFrom(asked)), params)) {

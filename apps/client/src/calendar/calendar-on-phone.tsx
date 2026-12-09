@@ -20,7 +20,7 @@ import { CalendarWeek } from "./calendar-week";
 import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
 import { ConnectGooglePrompt } from "./google-calendar-views";
-import { Moving, useSwipeAlong } from "./moving";
+import { Moving, useAhead, useSwipeAlong } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
 import { PileCard, type PileFace, paperNames, weekInSmall } from "./pile-card";
@@ -111,14 +111,17 @@ function DayList({
   onView: (view: CalendarView) => void;
 }) {
   const opened = useOpenedOnDay();
+  const ahead = useAhead();
   const show = (next: CalendarView) => {
     opened.stopAdding();
     onView(next);
   };
+  const step = (steps: number) =>
+    show({ span: "day", date: addDays(ahead({ span: "day", date: day }).date, steps) });
   return (
     <View style={styles.fill}>
       <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={show} />
-      <SwipesDays onStep={(steps) => show({ span: "day", date: addDays(day, steps) })}>
+      <SwipesDays onStep={step}>
         <ConnectGooglePrompt />
         <Moving>
           {opened.shown}

@@ -23,9 +23,16 @@ import type { CalendarView } from "./calendar-view";
 
 const useNativeDriver = Platform.OS !== "web";
 
+/** How long a move to another span waits for the shown paper to say where it lies, before the
+ *  next view shows without growing or shrinking. */
+const measureWithinMilliseconds = 200;
+
 /** How long a new view waits, hidden, for its paper to say where it starts growing or shrinking
- *  from, before it shows anyway. */
-const startWithinMilliseconds = 200;
+ *  from, before it shows anyway, while it's drawn and laid out. */
+const startWithinMilliseconds = 600;
+
+/** How long the next paper waits off the side it lies on, at most, for the view to be drawn. */
+const landWithinMilliseconds = 500;
 
 /** A move to a shorter or a longer span under way: what the old view's paper said, and the day the
  *  new view shows. */
@@ -44,6 +51,10 @@ type Moves = {
   /** How far the new view has grown or shrunk into place, from 0 to 1, at rest. */
   zoom: Animated.Value;
   zooming: Zoom | null;
+  ahead: (view: CalendarView) => CalendarView;
+  /** Whether the new view's paper may still say where it starts, before the zoom starts without
+   *  it. Once it has said so, it calls `started`. */
+  claim: (zoom: Zoom) => boolean;
   /** Hears that the new view's paper lies where it starts, so that the zoom can start. */
   started: (zoom: Zoom) => void;
   /** Adds the view's paper, and gives what takes it away. */
@@ -59,21 +70,24 @@ const MovesContext = createContext<Moves | null>(null);
 
 /** Moves the Calendar from the view `shown` to the next one, as `go` is told, animating the move
  *  in every view that lays its papers in `Moving` and `MovingPaper` under the provider of `moves`,
- *  and calling `commit` to show the next view where the move says. */
+ *  and calling the `show` it's given to show the next view where the move says. */
 export function useCalendarMoves(
   shown: CalendarView,
-  commit: (next: CalendarView) => void,
   wide: boolean,
-): { go: (next: CalendarView) => void; moves: Moves } {
+): { go: (next: CalendarView, show: () => void) => void; moves: Moves } {
   const [zooming, setZooming] = useState<Zoom | null>(null);
-  const latest = useRef({ shown, commit, wide });
-  latest.current = { shown, commit, wide };
+  const latest = useRef({ shown, wide });
+  latest.current = { shown, wide };
   const [mover] = useState(() => new Mover(latest, setZooming));
+  const drawn = drawnKey(shown);
+  useEffect(() => mover.drawn(drawn), [mover, drawn]);
   const moves = useMemo<Moves>(
     () => ({
       along: mover.along,
       zoom: mover.zoom,
       zooming,
+      ahead: mover.ahead,
+      claim: mover.claim,
       started: mover.started,
       paper: mover.paper,
       follow: mover.follow,
@@ -84,19 +98,26 @@ export function useCalendarMoves(
   return { go: mover.go, moves };
 }
 
-type Latest = { shown: CalendarView; commit: (next: CalendarView) => void; wide: boolean };
+type Latest = { shown: CalendarView; wide: boolean };
+
+/** A view the Calendar goes to, and what shows it. */
+type Going = { view: CalendarView; show: () => void };
 
 /** What `useCalendarMoves` keeps between draws: the animated values, where a move is, and the
  *  view's papers. */
 class Mover {
   readonly along = new Animated.Value(0);
   readonly zoom = new Animated.Value(1);
-  #phase: "rest" | "held" | "out" | "in" = "rest";
+  #phase: "rest" | "held" | "out" | "landing" | "in" = "rest";
   #heldAt = 0;
-  #target: CalendarView | null = null;
+  #target: Going | null = null;
+  #heading: CalendarView | null = null;
   #papers = new Set<PaperOnScreen>();
   #zooming: Zoom | null = null;
+  #zoomStarted = false;
   #waiting: ReturnType<typeof setTimeout> | null = null;
+  #landing: ReturnType<typeof setTimeout> | null = null;
+  #arrived = "";
   #goes = 0;
   readonly latest: { current: Latest };
   readonly setZooming: (zoom: Zoom | null) => void;
@@ -106,34 +127,62 @@ class Mover {
     this.setZooming = setZooming;
   }
 
-  /** Moves to `next`, as `calendarMove` says. */
-  go = (next: CalendarView) => {
+  /** Moves to `next`, as `calendarMove` says, calling `show` to show it. */
+  go = (next: CalendarView, show: () => void) => {
     const { shown, wide } = this.latest.current;
     this.#goes += 1;
-    const move = calendarMove(this.#target ?? shown, next, wide);
+    const move = calendarMove(this.#heading ?? shown, next, wide);
     if (move?.kind === "along") {
       this.#endZoom();
-      this.#goAlong(next, move.way);
+      this.#goAlong({ view: next, show }, move.way);
       return;
     }
     this.#endAlong();
     this.#endZoom();
-    if (move === null) this.latest.current.commit(next);
-    else this.#goZoom(next, move);
+    if (move === null) show();
+    else this.#goZoom({ view: next, show }, move);
+  };
+
+  ahead = (view: CalendarView) => {
+    const heading = this.#heading;
+    const samePaper =
+      heading !== null &&
+      heading.span === view.span &&
+      (heading.page ?? false) === (view.page ?? false);
+    return samePaper ? heading : view;
+  };
+
+  claim = (zoom: Zoom) => {
+    if (this.#zooming !== zoom || this.#zoomStarted) return false;
+    this.#stopWaiting();
+    this.#waiting = setTimeout(() => this.started(zoom), startWithinMilliseconds);
+    return true;
   };
 
   started = (zoom: Zoom) => {
-    if (this.#zooming !== zoom) return;
+    if (this.#zooming !== zoom || this.#zoomStarted) return;
+    this.#zoomStarted = true;
     this.#stopWaiting();
     this.zoom.stopAnimation();
-    Animated.timing(this.zoom, {
-      toValue: 1,
-      duration: moveMilliseconds,
-      easing: moveEasing,
-      useNativeDriver,
-    }).start(({ finished }) => {
-      if (finished && this.#zooming === zoom) this.#endZoom();
+    requestAnimationFrame(() => {
+      if (this.#zooming !== zoom) return;
+      Animated.timing(this.zoom, {
+        toValue: 1,
+        duration: moveMilliseconds,
+        easing: moveEasing,
+        useNativeDriver,
+      }).start(({ finished }) => {
+        if (finished && this.#zooming === zoom) this.#endZoom();
+      });
     });
+  };
+
+  /** Hears that the view shown has been drawn, so that the next paper, waiting off its side,
+   *  slides in without missing its first frames while the view is drawn. */
+  drawn = (view: string) => {
+    if (this.#phase === "landing" && view === this.#arrived) {
+      requestAnimationFrame(() => this.#land());
+    }
   };
 
   paper = (paper: PaperOnScreen) => {
@@ -144,7 +193,7 @@ class Mover {
   };
 
   follow = (share: number) => {
-    if (this.#phase === "out") return;
+    if (this.#phase === "out" || this.#phase === "landing") return;
     this.along.stopAnimation();
     this.#phase = "held";
     this.#heldAt = share;
@@ -156,7 +205,12 @@ class Mover {
     this.#settle();
   };
 
-  #goAlong(next: CalendarView, way: 1 | -1) {
+  #goAlong(next: Going, way: 1 | -1) {
+    this.#heading = next.view;
+    if (this.#phase === "landing") {
+      this.#arrive(next, way);
+      return;
+    }
     this.#target = next;
     if (this.#phase === "out") return;
     const from = this.#phase === "held" ? this.#heldAt : 0;
@@ -171,12 +225,31 @@ class Mover {
       const target = this.#target;
       if (!finished || this.#phase !== "out" || !target) return;
       this.#target = null;
-      const { shown, wide, commit } = this.latest.current;
-      const move = calendarMove(shown, target, wide);
-      commit(target);
-      this.along.setValue(move?.kind === "along" ? move.way : way);
-      this.#settle();
+      this.#arrive(target, way);
     });
+  }
+
+  /** Shows `next` off the side it lies on, until it's drawn. */
+  #arrive(next: Going, way: 1 | -1) {
+    const { shown, wide } = this.latest.current;
+    const move = calendarMove(shown, next.view, wide);
+    this.#phase = "landing";
+    this.#arrived = drawnKey(next.view);
+    this.along.setValue(move?.kind === "along" ? move.way : way);
+    next.show();
+    this.#stopLanding();
+    this.#landing = setTimeout(() => this.#land(), landWithinMilliseconds);
+  }
+
+  #land() {
+    if (this.#phase !== "landing") return;
+    this.#stopLanding();
+    this.#settle();
+  }
+
+  #stopLanding() {
+    if (this.#landing) clearTimeout(this.#landing);
+    this.#landing = null;
   }
 
   #settle() {
@@ -187,14 +260,16 @@ class Mover {
       easing: Easing.out(Easing.cubic),
       useNativeDriver,
     }).start(({ finished }) => {
-      if (finished && this.#phase === "in") this.#phase = "rest";
+      if (!finished || this.#phase !== "in") return;
+      this.#phase = "rest";
+      this.#heading = null;
     });
   }
 
-  #goZoom(next: CalendarView, move: CalendarMove) {
+  #goZoom(next: Going, move: CalendarMove) {
     const paper = [...this.#papers].at(-1);
     if (!paper) {
-      this.latest.current.commit(next);
+      next.show();
       return;
     }
     const going = this.#goes;
@@ -204,19 +279,19 @@ class Mover {
       this.#stopWaiting();
       if (zoom) {
         this.#zooming = zoom;
+        this.#zoomStarted = false;
         this.zoom.stopAnimation();
         this.zoom.setValue(0);
         this.setZooming(zoom);
         this.#waiting = setTimeout(() => this.started(zoom), startWithinMilliseconds);
       }
-      this.latest.current.commit(next);
+      next.show();
     };
-    this.#waiting = setTimeout(() => show(null), startWithinMilliseconds);
-    paper.measure(next.date, (area, day) =>
+    const { date } = next.view;
+    this.#waiting = setTimeout(() => show(null), measureWithinMilliseconds);
+    paper.measure(date, (area, day) =>
       show(
-        move.kind === "in"
-          ? { kind: "in", from: day ?? area, date: next.date }
-          : { kind: "out", area, date: next.date },
+        move.kind === "in" ? { kind: "in", from: day ?? area, date } : { kind: "out", area, date },
       ),
     );
   }
@@ -236,17 +311,33 @@ class Mover {
   }
 
   #endAlong() {
+    this.#stopLanding();
     this.along.stopAnimation();
     this.along.setValue(0);
     this.#phase = "rest";
     this.#target = null;
+    this.#heading = null;
   }
+}
+
+/** What says which view is drawn, to hear when the one a move arrives at has been. */
+function drawnKey(view: CalendarView): string {
+  return `${view.span} ${view.date} ${view.page ?? false}`;
 }
 
 /** Lets the views inside move as `moves` says. */
 export function CalendarMoves({ moves, children }: { moves: Moves; children: ReactNode }) {
   return <MovesContext value={moves}>{children}</MovesContext>;
 }
+
+/** What gives the view the Calendar is heading to while it moves along, if it's on the same paper as
+ *  `view`, or else `view`, so that a step taken meanwhile, such as a quick second tap on an arrow,
+ *  goes on from there. */
+export function useAhead(): (view: CalendarView) => CalendarView {
+  return use(MovesContext)?.ahead ?? same;
+}
+
+const same = (view: CalendarView) => view;
 
 /** What lets a finger move the papers of the view along, as a phone's list of a day is swiped. */
 export function useSwipeAlong(): Pick<Moves, "follow" | "release"> {
@@ -325,6 +416,7 @@ export function MovingPaper({
   }, [register]);
 
   const zooming = moves?.zooming ?? null;
+  const claim = moves?.claim;
   const started = moves?.started;
   const waitsForFit = zooming?.kind === "out" && fitted === null;
   useEffect(() => {
@@ -339,9 +431,9 @@ export function MovingPaper({
           : day && fitted
             ? carried(rest, onScreen(rest, fitted, size, day), zooming.area)
             : unmoved;
-      setStart({ zoom: zooming, moved });
+      if (claim?.(zooming)) setStart({ zoom: zooming, moved });
     });
-  }, [zooming, start, waitsForFit, width]);
+  }, [zooming, start, waitsForFit, width, claim]);
   useEffect(() => {
     if (start && start.zoom === zooming) started?.(start.zoom);
   }, [start, zooming, started]);
