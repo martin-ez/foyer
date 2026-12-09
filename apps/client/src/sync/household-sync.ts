@@ -1064,11 +1064,9 @@ export class HouseholdSync {
     });
   }
 
-  /** Whether the device can open a page now: any page while it's connected to the household, but
-   *  without a connection only one whose whole ink it holds, so that nobody writes over ink they
-   *  can't see. That's a page whose ink it holds (`inkHeld`), or one nobody else knows of yet: a
-   *  fresh note's, or one made with its item or with an id of its own by a change not yet sent. A
-   *  device that keeps no ink between launches opens any page. */
+  /** Whether the device can open a page now: any while connected or keeping no ink, but offline
+   *  only one whose whole ink it holds, so nobody writes over ink they can't see: one in `inkHeld`,
+   *  or one nobody else knows of yet, made here by a fresh note or a change not yet sent. */
   canOpenPage(pageId: string): boolean {
     const { status, inkHeld } = this.#state;
     const connected = status === "catching-up" || status === "up-to-date";
