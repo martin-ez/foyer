@@ -80,6 +80,31 @@ test("names the Calendar's day, week and month, and offers Today away from today
   await saveScreenshot(page, testInfo, "title-row-month");
 });
 
+test("holds the Calendar's week's page tools in its title row, where the text's tools take the arrows' place while text is placed, and on a wide screen the month's", async ({
+  page,
+}, testInfo) => {
+  await openApp(page);
+  await openCard(page, "Calendar");
+  await show(page, "Week");
+  const addText = page.getByRole("button", { name: "Add text" });
+  const nextWeek = page.getByRole("button", { name: "Next week", exact: true });
+  await expect(addText).toBeVisible();
+  await expect(nextWeek).toBeVisible();
+
+  await addText.click();
+  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+  await expect(nextWeek).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "title-row-week-placing-text");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(nextWeek).toBeVisible();
+  await expect(addText).toBeVisible();
+
+  if (testInfo.project.name === "phone") return;
+  await show(page, "Month");
+  await expect(addText).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next month" })).toBeVisible();
+});
+
 test("says who sees a space, renames and archives it from its menu, and restores it", async ({
   page,
 }, testInfo) => {

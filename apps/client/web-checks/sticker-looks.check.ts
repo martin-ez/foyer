@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
+import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn, stickerMembers } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -116,7 +117,7 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   const plan = await addTask(page, `Plan the week ${Date.now()}`);
   await taskRow(page, plan).click();
 
-  await page.getByRole("button", { name: "Stick something here" }).click();
+  await choosePageTool(page, "Stick something here");
   await page.getByLabel("Find something to stick here").fill(away);
   await page.getByRole("button", { name: `Stick event “${away}”` }).click();
   await page

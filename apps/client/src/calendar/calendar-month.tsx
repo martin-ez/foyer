@@ -5,6 +5,7 @@ import { text, useLayout } from "../design/styles";
 import { monthOf } from "../page/calendar-date";
 import { type OpenPage, pageIdOf, sizeOf } from "../page/open-page";
 import { type FittedPage, PageFitContext, type PageFitting } from "../page/page-fit";
+import { PageToolsHolder } from "../page/page-tools";
 import { PageView } from "../page/page-view";
 import { useHousehold } from "../shell/household";
 import { AroundCalendarPage } from "./around-page";
@@ -53,7 +54,7 @@ export function CalendarMonth({
       picked={picked}
       today={today}
       picks={picks}
-      bars={device !== "phone"}
+      withTools={device !== "phone"}
       on={!onDay}
       onPointed={() => setOnDay(false)}
       onOpenItem={opened.open}
@@ -76,32 +77,37 @@ export function CalendarMonth({
   );
 
   return (
-    <View style={styles.fill}>
-      <CalendarTitleRow view={view} today={today} onView={show} />
-      {device === "phone" ? (
-        <>
-          {above}
-          <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
-          <DayUnderMonth {...day} onAddAt={() => show({ span: "day", date: picked, page: true })} />
-        </>
-      ) : device === "iPad" ? (
-        <>
-          {above}
-          <Text style={[text.detail, { paddingHorizontal: margin }]}>
-            Writing here stays on this month.
-          </Text>
-          <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
-        </>
-      ) : (
-        <View style={styles.beside}>
-          <View style={styles.fill}>
+    <PageToolsHolder inTitle>
+      <View style={styles.fill}>
+        <CalendarTitleRow view={view} today={today} onView={show} />
+        {device === "phone" ? (
+          <>
             {above}
             <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+            <DayUnderMonth
+              {...day}
+              onAddAt={() => show({ span: "day", date: picked, page: true })}
+            />
+          </>
+        ) : device === "iPad" ? (
+          <>
+            {above}
+            <Text style={[text.detail, { paddingHorizontal: margin }]}>
+              Writing here stays on this month.
+            </Text>
+            <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+          </>
+        ) : (
+          <View style={styles.beside}>
+            <View style={styles.fill}>
+              {above}
+              <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+            </View>
+            <DayBesideMonth {...day} onAddAt={opened.addAt} />
           </View>
-          <DayBesideMonth {...day} onAddAt={opened.addAt} />
-        </View>
-      )}
-    </View>
+        )}
+      </View>
+    </PageToolsHolder>
   );
 }
 
@@ -110,7 +116,7 @@ function MonthPage({
   picked,
   today,
   picks,
-  bars,
+  withTools,
   on,
   onPointed,
   onOpenItem,
@@ -120,7 +126,7 @@ function MonthPage({
   picked: string;
   today: string;
   picks: boolean;
-  bars: boolean;
+  withTools: boolean;
   on: boolean;
   onPointed: () => void;
   onOpenItem: (itemId: string) => void;
@@ -148,7 +154,7 @@ function MonthPage({
         around={layout ? <AroundCalendarPage layout={layout} picked={picked} /> : null}
         on={on}
         onPointed={onPointed}
-        bars={bars}
+        withTools={withTools}
       >
         {layout ? (
           <CalendarLabels
@@ -173,10 +179,10 @@ function MonthByWidth({ month, children }: { month: string; children: ReactNode 
   const [fitted, setFitted] = useState<FittedPage | null>(null);
   const fitting = useMemo<PageFitting>(() => ({ fit: "page", onFitted: setFitted }), []);
   const size = sizeOf({ kind: "month", month }, state.pages);
-  const bars = fitted ? Math.max(0, box.height - fitted.deskHeight) : 0;
+  const aroundDesk = fitted ? Math.max(0, box.height - fitted.deskHeight) : 0;
   return (
     <View
-      style={[styles.shrinks, { height: monthHeightByWidth(box.width, size) + bars }]}
+      style={[styles.shrinks, { height: monthHeightByWidth(box.width, size) + aroundDesk }]}
       onLayout={({ nativeEvent }) => setBox(nativeEvent.layout)}
     >
       <PageFitContext value={fitting}>{children}</PageFitContext>

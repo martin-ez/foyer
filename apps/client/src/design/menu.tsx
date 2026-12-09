@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type HostInstance, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Picture, type PictureName } from "./pictures";
 import { choice, sheet, text, textState } from "./styles";
 import { colours, radii, sizes, spacing } from "./tokens";
@@ -46,7 +46,7 @@ export function TitleMenu({
 
 /** A menu in a bar opened by a picture of what's chosen in it, in `colour`, such as a page's
  *  guides, named by `label` for screen readers. While it's `open`, its `children` lie under it,
- *  over what's below the bar. */
+ *  over what's below the bar, moved right as far as a panel needs to stay on the screen. */
 export function PictureMenu({
   label,
   picture,
@@ -62,8 +62,18 @@ export function PictureMenu({
   onToggle: () => void;
   children: ReactNode;
 }) {
+  const menu = useRef<HostInstance>(null);
+  const [reach, setReach] = useState(0);
+  const measure = () =>
+    menu.current?.measureInWindow((left, _top, width) =>
+      setReach(Math.max(0, sizes.panel + spacing.large - (left + width))),
+    );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again each time it opens
+  useLayoutEffect(() => {
+    if (open) measure();
+  }, [open]);
   return (
-    <View>
+    <View ref={menu} onLayout={measure}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -74,7 +84,7 @@ export function PictureMenu({
       >
         <Picture picture={picture} size={sizes.icon.large} colour={colour} />
       </Pressable>
-      {open ? children : null}
+      {open ? <View style={[styles.reach, { right: -reach }]}>{children}</View> : null}
     </View>
   );
 }
@@ -130,6 +140,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radii.round,
   },
+  reach: { position: "absolute", top: 0, bottom: 0, width: 0 },
   under: { ...sheet, position: "absolute", top: "100%", right: 0 },
   items: { minWidth: sizes.panel / 2, paddingVertical: spacing.extraSmall },
   panel: { width: sizes.panel, maxHeight: sizes.panel },

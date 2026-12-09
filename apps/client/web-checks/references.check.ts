@@ -11,6 +11,7 @@ import {
   openNotebookOf,
   openSpaceOfItsOwnAsNotebookMember,
 } from "./notes";
+import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, notebookMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -44,7 +45,7 @@ function stuckHere(page: Page) {
 }
 
 async function stickHere(page: Page, kind: "task" | "note", title: string, elsewhere = "") {
-  await page.getByRole("button", { name: "Stick something here" }).click();
+  await choosePageTool(page, "Stick something here");
   const sheet = stickingSheet(page);
   await sheet.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
   await sheet.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
@@ -100,7 +101,7 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await expect(notebookLayer(page, space)).toBeVisible();
   await expect(notePage(page, ideas, 1)).toBeVisible();
   await expect(stickerOf(page, task)).toBeVisible();
-  await page.getByRole("button", { name: "Stick something here" }).click();
+  await choosePageTool(page, "Stick something here");
   await stickingSheet(page)
     .getByRole("textbox", { name: "Find something to stick here" })
     .fill("o");
@@ -149,7 +150,7 @@ test(
     await expect(itemLayer(theirs, task)).toBeVisible();
     await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
     await expect(noteStickerOf(theirs, note)).toBeHidden();
-    await theirs.getByRole("button", { name: "Stick something here" }).click();
+    await choosePageTool(theirs, "Stick something here");
     await expect(theirs.getByText("Nothing is stuck on this page.")).toBeVisible();
     await theirs.getByLabel("Find something to stick here").fill(note);
     await expect(theirs.getByText(`Nothing else to stick matches “${note}”.`)).toBeVisible();
@@ -183,7 +184,7 @@ test(
 
     await expect(notePage(page, note, 1)).toBeVisible();
     await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
-    await page.getByRole("button", { name: "Stick something here" }).click();
+    await choosePageTool(page, "Stick something here");
     await expect(
       stuckHere(page).getByRole("button", { name: `Take off “${task}”` }),
     ).toBeDisabled();

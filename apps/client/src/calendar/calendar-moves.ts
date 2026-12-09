@@ -65,7 +65,7 @@ export function carried(rest: Rect, from: Rect, to: Rect): Moved {
 }
 
 /** Where `box`, in the points of a page of `size`, lies on the screen, when the page lies as
- *  `fitted` says at the foot of `paper`, under any bars above it. */
+ *  `fitted` says at the foot of `paper`, under anything laid above it. */
 export function onScreen(paper: Rect, fitted: FittedPage, size: PageSize, box: Box): Rect {
   const scale = size.width > 0 ? fitted.width / size.width : 0;
   const left = paper.x + fitted.left;

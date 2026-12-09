@@ -1,12 +1,11 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
-import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { useToday } from "../shell/today";
@@ -14,17 +13,6 @@ import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
 import { KindMark, SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
 import { referencesOn, stickable } from "./references";
-
-/** The button above a free page that opens `StickOnPage`, with `beside` it other controls for
- *  the page, in the same bar. */
-export function StickBar({ beside, onStick }: { beside?: ReactNode; onStick: () => void }) {
-  return (
-    <Bar oneLine>
-      <Button title="Stick something here" onPress={onStick} />
-      {beside}
-    </Bar>
-  );
-}
 
 /** A sheet to find a task, event or note the member sees and stick it on a free page as a
  *  reference, and to take off the references on the page, which never changes their items. */

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { notePage } from "./notes";
+import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -42,10 +43,10 @@ async function tapAround(page: Page) {
 
 async function toolsLieInside(layer: Locator): Promise<boolean> {
   const outer = await boxOf(layer);
-  const tools = [
-    layer.getByRole("button", { name: "Add text" }),
-    layer.getByRole("button", { name: "Stick something here" }),
-  ];
+  const tools = await layer
+    .getByRole("button", { name: /^(Add text|Stick something here|This page: .+)$/ })
+    .all();
+  if (tools.length === 0) return false;
   for (const tool of tools) {
     const inner = await boxOf(tool);
     const inside =
@@ -79,6 +80,23 @@ test("opens a task from its row as its page in front of the view, with its tools
   await expect(layer).toBeHidden();
   await expect(viewTitle(page)).toHaveText(space);
   await expect(taskRow(page, parent)).toBeVisible();
+});
+
+test("holds a task page's tools in its head, which the text's tools take while text is placed", async ({
+  page,
+}) => {
+  const title = await addTask(page);
+  await taskRow(page, title).click();
+  const layer = itemLayer(page, title);
+  const line = layer.getByRole("button", { name: `${title}, No date` });
+  await expect(line).toBeVisible();
+
+  await choosePageTool(layer, "Add text");
+  await expect(layer.getByText("Tap the page where the text goes.")).toBeVisible();
+  await expect(line).toHaveCount(0);
+  await layer.getByRole("button", { name: "Cancel" }).click();
+  await expect(line).toBeVisible();
+  await expect(layer.getByRole("button", { name: /^(Add text|This page: .+)$/ })).toBeVisible();
 });
 
 test("opens a sticker's task on top of the layer it's on, and closes back to that layer", async ({

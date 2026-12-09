@@ -13,8 +13,11 @@ export function PagePencil(_: {
   return null;
 }
 
+/** Whether the Apple Pencil writes on this device's pages: the web app has none. */
+export const pencilWrites = false;
+
 /** The web app has no Apple Pencil, so there are no tools for it. */
-export function InkBar() {
+export function InkBar(_: { onChosen?: () => void }) {
   return null;
 }
 

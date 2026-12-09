@@ -13,6 +13,7 @@ import {
 import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
 import { card, closeAllCards, openCard, showArchivedSpaces } from "./moving";
+import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { archivedEventMembers, housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -65,7 +66,7 @@ async function addTaskToDay(page: Page, day: string, space: string): Promise<str
 
 async function writeOnTaskPage(page: Page, title: string, words: string) {
   const layer = itemLayer(page, title);
-  await layer.getByRole("button", { name: "Add text" }).click();
+  await choosePageTool(layer, "Add text");
   await expect(layer.getByText("Tap the page where the text goes.")).toBeVisible();
   const box = await boxOf(layer.getByLabel(title, { exact: true }));
   await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);
@@ -137,7 +138,7 @@ test(
     expect(await boxOf(sticker)).toEqual(before);
     await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toBeDisabled();
     await sticker.click();
-    const addText = itemLayer(page, title).getByRole("button", { name: "Add text" });
+    const addText = itemLayer(page, title).getByRole("button", { name: /add text/i });
     await expect(itemLayer(page, title)).toBeVisible();
     await expect(addText).toHaveCount(0);
     const written = itemLayer(page, title).getByRole("button", { name: words, exact: true });
