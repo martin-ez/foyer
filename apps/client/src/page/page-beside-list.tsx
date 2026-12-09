@@ -15,6 +15,7 @@ import {
   type Box,
   backCoverEdge,
   besideList,
+  deskHeightFor,
   pageSpread,
   type Span,
   spreadAmount,
@@ -83,7 +84,6 @@ export function PageBesideList({
   const [titleHeight, setTitleHeight] = useState(0);
   const [besideFitted, setBesideFitted] = useState<FittedPage | null>(null);
   const [fitted, setFitted] = useState<FittedPage | null>(null);
-  const [edgeHeight, setEdgeHeight] = useState(0);
   const [spread, setSpread] = useState<Spread | null>(null);
   const widths =
     layout.wide && beside && page && view
@@ -160,7 +160,9 @@ export function PageBesideList({
   const across = lies === "spread" && widths && view ? spreading(widths, amount, view.width) : null;
   const measure = ({ nativeEvent }: LayoutChangeEvent) =>
     setView({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
-  const edgeTop = fitted ? Math.max(0, edgeHeight - fitted.deskHeight + fitted.top) : 0;
+  const edgeTop = fitted?.top ?? 0;
+  const desk = page && view ? deskHeightFor(page, at ? at.pageWidth : width) : undefined;
+  const nextPageHeight = desk === undefined ? undefined : Math.max(0, desk - deskMargin);
   const shownWidth = widths ? Math.min(width, widths.whole.width) : 0;
   const scale = page && page.width > 0 ? shownWidth / page.width : 0;
 
@@ -198,13 +200,18 @@ export function PageBesideList({
                 onWholeWidth={() => moveTo("whole")}
               />
             ) : null}
-            <View style={lies === "spread" ? column(across?.page) : styles.fill}>
+            <View
+              style={
+                lies === "spread"
+                  ? column(across?.page, desk)
+                  : [styles.fill, lies === "beside" ? { maxHeight: desk } : null]
+              }
+            >
               <PageFitContext value={fitting}>{children}</PageFitContext>
             </View>
             {lies === "spread" ? (
               <View
-                style={[column(across?.edge), amount < 1 ? styles.clipped : null]}
-                onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
+                style={[column(across?.edge, nextPageHeight), amount < 1 ? styles.clipped : null]}
               >
                 {onTurn ? (
                   <TurningEdge
@@ -231,9 +238,9 @@ function placed(box: Box | undefined): ViewStyle {
   return { position: "absolute", ...box };
 }
 
-function column(span: Span | undefined): ViewStyle {
+function column(span: Span | undefined, maxHeight?: number): ViewStyle {
   if (!span) return styles.away;
-  return { position: "absolute", top: 0, bottom: 0, ...span };
+  return { position: "absolute", top: 0, bottom: 0, maxHeight, ...span };
 }
 
 function pushed(span: Span | undefined, amount: number, height: number): ViewStyle {

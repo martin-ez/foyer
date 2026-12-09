@@ -4,6 +4,7 @@ import { layoutFor, sizes, spacing } from "../src/design/tokens";
 import {
   backCoverEdge,
   besideList,
+  deskHeightFor,
   nextPageEdge,
   pageBarHeight,
   pageSpread,
@@ -77,6 +78,38 @@ describe("a page beside a list", () => {
 
   it("gives a page no room on a view that has none yet", () => {
     expect(besideList({ width: 0, height: 0 }, a4Portrait, iPad).pageWidth).toBe(0);
+  });
+});
+
+describe("the desk under a page's bar", () => {
+  it("is no taller than the page and its margins, so a shorter page lies right under its bar on an iPad held upright", () => {
+    const view = { width: 834, height: 1194 };
+    const at = besideList(view, a4Portrait, layoutFor(834, "iPad"));
+    const desk = deskHeightFor(a4Portrait, at.pageWidth);
+    const pageHeight = (at.pageWidth * a4Portrait.height) / a4Portrait.width;
+
+    expect(desk).toBeCloseTo(pageHeight + deskMargin * 2);
+    expect(desk).toBeLessThan(at.page.height - pageBarHeight - 200);
+  });
+
+  it("takes all the room under the bar for a page as tall as the iPad allows, held sideways", () => {
+    const view = { width: 1194, height: 834 };
+    const at = besideList(view, a4Portrait, iPad);
+
+    expect(deskHeightFor(a4Portrait, at.pageWidth)).toBeGreaterThanOrEqual(
+      at.page.height - pageBarHeight,
+    );
+  });
+
+  it("grows with the page as it spreads", () => {
+    expect(deskHeightFor(a4Portrait, a4Portrait.width * 2)).toBeCloseTo(
+      a4Portrait.height * 2 + deskMargin * 2,
+    );
+  });
+
+  it("has no height for a page with no width yet", () => {
+    expect(deskHeightFor(a4Portrait, 0)).toBe(0);
+    expect(deskHeightFor({ width: 0, height: 0 }, 400)).toBe(0);
   });
 });
 
