@@ -127,9 +127,14 @@ export function PageSheet({
   const fittedWidth = size.width * opening.scale;
   useEffect(() => {
     if (fittedWidth > 0) {
-      onFitted?.({ width: fittedWidth, top: opening.y, deskHeight: desk.view.height });
+      onFitted?.({
+        width: fittedWidth,
+        left: opening.x,
+        top: opening.y,
+        deskHeight: desk.view.height,
+      });
     }
-  }, [fittedWidth, opening.y, desk.view.height, onFitted]);
+  }, [fittedWidth, opening.x, opening.y, desk.view.height, onFitted]);
 
   useEffect(() => {
     if (!host) return;

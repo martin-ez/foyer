@@ -142,6 +142,26 @@ test("moves the list a day when it's swiped sideways", async ({ page }) => {
   await expect(viewTitle(page)).toHaveText("Today");
 });
 
+test("moves the list with a finger swiping it sideways, and puts it back when let go before it's swiped away", async ({
+  page,
+}) => {
+  const list = page.getByRole("list", { name: "Tasks for today" });
+  const rest = await boxOf(list);
+  const { width = 0 } = page.viewportSize() ?? {};
+  const y = rest.y + rest.height / 2;
+  await page.mouse.move(width * 0.6, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 8; step += 1) {
+    await page.mouse.move(width * (0.6 - step * 0.0125), y);
+    await page.waitForTimeout(30);
+  }
+  await expect.poll(async () => (await boxOf(list)).x).toBeLessThan(rest.x - width * 0.05);
+  await page.mouse.up();
+
+  await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(rest.x, 0);
+  await expect(viewTitle(page)).toHaveText("Today");
+});
+
 test("moves the list a day when it's swiped sideways from a task, without lifting or opening the task", async ({
   page,
 }) => {

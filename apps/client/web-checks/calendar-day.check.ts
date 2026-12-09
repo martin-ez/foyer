@@ -1,5 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dayPage, describeHourInBrowser, layPaper, putPaperBack } from "./calendar-pages";
+import {
+  dayPage,
+  describeHourInBrowser,
+  layPaper,
+  putPaperBack,
+  restingBoxOf,
+} from "./calendar-pages";
 import { openCard } from "./moving";
 import { dayTitleInBrowser, describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -109,6 +115,7 @@ test("lists every day on a phone, and lays the day's page over the list, as tall
 
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(dayPage(page, await describeDayInBrowser(page, 2))).toBeVisible();
+  await restingBoxOf(page, dayPage(page, await describeDayInBrowser(page, 2)));
 
   await putPaperBack(page);
   await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 2));

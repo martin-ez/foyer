@@ -1,11 +1,10 @@
 import { dayPageId, firstDayOfWeek } from "@foyer/shared";
-import { type ReactNode, useMemo, useRef, useState } from "react";
-import { Animated, PanResponder, Platform, StyleSheet, View } from "react-native";
+import { type ReactNode, useMemo, useRef } from "react";
+import { PanResponder, StyleSheet, View } from "react-native";
 import { monthDays } from "../cards/card-contents";
 import { useFollowInk } from "../ink/page-ink";
 import { addDays, describeMonth, monthOf } from "../page/calendar-date";
 import { pullAfterPoints } from "../page/paper-pull";
-import { moveEasing, moveMilliseconds } from "../shell/cards-move";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { useHousehold } from "../shell/household";
 import { type CardWords, PapersOverList } from "../shell/papers-over-list";
@@ -21,12 +20,11 @@ import { CalendarWeek } from "./calendar-week";
 import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
 import { ConnectGooglePrompt } from "./google-calendar-views";
+import { Moving, useAhead, useSwipeAlong } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
 import { PileCard, type PileFace, paperNames, weekInSmall } from "./pile-card";
 import { useMinute } from "./use-minute";
-
-const useNativeDriver = Platform.OS !== "web";
 
 /** The Calendar on a phone: the list of the view's day, which swiping sideways moves a day, with
  *  the day's page, its week or its month laid over it from the pile in the corner. Whichever
@@ -113,21 +111,26 @@ function DayList({
   onView: (view: CalendarView) => void;
 }) {
   const opened = useOpenedOnDay();
+  const ahead = useAhead();
   const show = (next: CalendarView) => {
     opened.stopAdding();
     onView(next);
   };
+  const step = (steps: number) =>
+    show({ span: "day", date: addDays(ahead({ span: "day", date: day }).date, steps) });
   return (
     <View style={styles.fill}>
       <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={show} />
-      <SwipesDays onStep={(steps) => show({ span: "day", date: addDays(day, steps) })}>
+      <SwipesDays onStep={step}>
         <ConnectGooglePrompt />
-        {opened.shown}
-        {day === today ? (
-          <TodayList today={today} onOpenItem={opened.open} />
-        ) : (
-          <DayTasks day={day} today={today} onOpenItem={opened.open} />
-        )}
+        <Moving>
+          {opened.shown}
+          {day === today ? (
+            <TodayList today={today} onOpenItem={opened.open} />
+          ) : (
+            <DayTasks day={day} today={today} onOpenItem={opened.open} />
+          )}
+        </Moving>
       </SwipesDays>
     </View>
   );
@@ -162,56 +165,42 @@ function SwipesDays({
   onStep: (steps: number) => void;
   children: ReactNode;
 }) {
-  const [x] = useState(() => new Animated.Value(0));
   const width = useRef(0);
   const latestStep = useRef(onStep);
   latestStep.current = onStep;
+  const along = useSwipeAlong();
+  const latestAlong = useRef(along);
+  latestAlong.current = along;
   const swipes = useMemo(() => {
-    const slide = (toValue: number, then?: () => void) =>
-      Animated.timing(x, {
-        toValue,
-        duration: moveMilliseconds,
-        easing: moveEasing,
-        useNativeDriver,
-      }).start(({ finished }) => {
-        if (finished) then?.();
-      });
+    const share = (dx: number) => (width.current > 0 ? dx / width.current : 0);
     const letGo = (dx: number, speed: number) => {
-      const across = width.current;
-      if (!pulledAway(Math.abs(dx), across, Math.sign(dx) * speed)) {
-        slide(0);
+      if (!pulledAway(Math.abs(dx), width.current, Math.sign(dx) * speed)) {
+        latestAlong.current.release();
         return;
       }
-      const steps = dx < 0 ? 1 : -1;
-      slide(-steps * across, () => {
-        latestStep.current(steps);
-        x.setValue(steps * across);
-        slide(0);
-      });
+      latestStep.current(dx < 0 ? 1 : -1);
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
         Math.abs(dx) > pullAfterPoints && Math.abs(dx) > Math.abs(dy),
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dx }) => x.setValue(dx),
+      onPanResponderMove: (_, { dx }) => latestAlong.current.follow(share(dx)),
       onPanResponderRelease: (_, { dx, vx }) => {
         ignoreTheClickAfterASwipe();
         letGo(dx, vx);
       },
-      onPanResponderTerminate: () => slide(0),
+      onPanResponderTerminate: () => latestAlong.current.release(),
     });
-  }, [x]);
+  }, []);
   return (
     <View
-      style={[styles.fill, styles.clipped]}
+      style={styles.fill}
       onLayout={({ nativeEvent }) => {
         width.current = nativeEvent.layout.width;
       }}
       {...swipes.panHandlers}
     >
-      <Animated.View style={[styles.fill, { transform: [{ translateX: x }] }]}>
-        {children}
-      </Animated.View>
+      {children}
     </View>
   );
 }
@@ -260,5 +249,4 @@ function weekdayInitials(day: string): string[] {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  clipped: { overflow: "hidden" },
 });

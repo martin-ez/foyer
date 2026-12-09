@@ -1,9 +1,9 @@
 import { createContext, useContext } from "react";
 import type { Fit, SpreadWidths } from "./sheet-camera";
 
-/** Where a page lies on its desk as it opens: how wide it is and how far down its top is, in screen
- *  points, and how tall the desk is. */
-export type FittedPage = { width: number; top: number; deskHeight: number };
+/** Where a page lies on its desk as it opens: how wide it is, and how far in its left edge and down
+ *  its top are, in screen points, and how tall the desk is. */
+export type FittedPage = { width: number; left: number; top: number; deskHeight: number };
 
 /** How a page beside a list spreads to the whole width as two fingers zoom it: how wide it is on
  *  the screen now, which its column follows, whether the layout moved it there on its own, as

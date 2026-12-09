@@ -14,6 +14,7 @@ import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import { allDayOn, countOnDay, moreInHead } from "./day-stickers";
 import { dayBesideMonthWidth } from "./month-layout";
+import { Moving, MovingPaper, useAhead } from "./moving";
 import type { TappedOnDay } from "./opened-on-day";
 
 type DayPageProps = {
@@ -37,6 +38,7 @@ export function DayBesideList({
   onSpread: (spread: boolean) => void;
 }) {
   const { state } = useHousehold();
+  const ahead = useAhead();
   const { width, gap } = sizes.aroundPage.hours;
   return (
     <PageBesideList
@@ -46,9 +48,11 @@ export function DayBesideList({
       page={sizeOf({ kind: "day", date: page.day }, state.pages)}
       aside={width + gap}
       onSpread={onSpread}
-      onTurn={() => page.onShow(addDays(page.day, 1))}
+      onTurn={() => page.onShow(addDays(ahead({ span: "day", date: page.day }).date, 1))}
     >
-      <DayPage {...page} />
+      <MovingPaper size={sizeOf({ kind: "day", date: page.day }, state.pages)}>
+        <DayPage {...page} />
+      </MovingPaper>
     </PageBesideList>
   );
 }
@@ -57,6 +61,7 @@ export function DayBesideList({
  *  is wider, with its hours beside its left edge and the rest of it off the right edge, to move
  *  along. */
 export function DayOnPhone(page: DayPageProps) {
+  const { state } = useHousehold();
   const { margin } = useLayout();
   const { width, gap } = sizes.aroundPage.hours;
   const fitting = useMemo<PageFitting>(
@@ -65,7 +70,9 @@ export function DayOnPhone(page: DayPageProps) {
   );
   return (
     <PageFitContext value={fitting}>
-      <DayPage {...page} />
+      <MovingPaper size={sizeOf({ kind: "day", date: page.day }, state.pages)}>
+        <DayPage {...page} />
+      </MovingPaper>
     </PageFitContext>
   );
 }
@@ -84,7 +91,9 @@ export function DayUnderMonth(page: DayPageProps & WithMonth) {
   return (
     <View style={[styles.fill, { marginRight: margin }]}>
       <PageFitContext value={fitting}>
-        <DayPage {...page} bars={false} />
+        <Moving>
+          <DayPage {...page} bars={false} />
+        </Moving>
       </PageFitContext>
     </View>
   );
@@ -107,7 +116,9 @@ export function DayBesideMonth(page: DayPageProps & WithMonth) {
     >
       {height > 0 ? (
         <PageFitContext value={fitting}>
-          <DayPage {...page} bars={false} />
+          <Moving>
+            <DayPage {...page} bars={false} />
+          </Moving>
         </PageFitContext>
       ) : null}
     </View>
