@@ -279,10 +279,11 @@ export function describeHourInBrowser(page: Page, minutes: number): Promise<stri
 }
 
 /** Where a whole hour's line, in minutes after midnight, crosses the left edge of a day page's
- *  timeline, on the screen: level with the hour printed beside the page, just right of it. */
+ *  timeline, on the screen: level with the hour printed beside the page, just right of it, once a
+ *  page growing into place has come to rest. */
 export async function hourOnTimeline(page: Page, day: string, minutes: number) {
   const name = await describeHourInBrowser(page, minutes);
-  const hour = await boxOf(dayPage(page, day).getByText(name, { exact: true }));
+  const hour = await settledBoxOf(page, dayPage(page, day).getByText(name, { exact: true }));
   return { x: hour.x + hour.width, y: hour.y + hour.height / 2 };
 }
 
