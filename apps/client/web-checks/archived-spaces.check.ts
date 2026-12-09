@@ -93,6 +93,7 @@ test(
     await upToDate(theirs);
     await showAllCards(theirs);
     await expect(card(theirs, space)).toBeAttached();
+    await closeAllCards(theirs);
 
     await archiveSpace(page, space);
 
