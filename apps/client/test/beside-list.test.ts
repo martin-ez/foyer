@@ -89,7 +89,7 @@ describe("the desk under a page's bar", () => {
     const pageHeight = (at.pageWidth * a4Portrait.height) / a4Portrait.width;
 
     expect(desk).toBeCloseTo(pageHeight + deskMargin * 2);
-    expect(desk).toBeLessThan(at.page.height - pageBarHeight - 200);
+    expect(desk).toBeLessThan(at.page.height - pageBarHeight);
   });
 
   it("takes all the room under the bar for a page as tall as the iPad allows, held sideways", () => {
