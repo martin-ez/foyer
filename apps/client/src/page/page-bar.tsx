@@ -40,9 +40,10 @@ const words = {
 
 const pictureReach = (sizes.touchTarget - sizes.icon.large) / 2;
 
-/** The bar above a page beside a list, `width` points wide and `inset` as the page is: what it is,
- *  `where` it is, its tools, `turning`'s arrows and the button that gives it the whole width. The
- *  tools wrap under the rest when they don't fit, and the text's tools take the whole bar. */
+/** The bar above a page, such as one beside a list, `width` points wide and `inset` as the page is,
+ *  or else as wide as its room: what it is, `where` it is, its tools, `turning`'s arrows and, where
+ *  it can have it, the button that gives it the whole width. The tools wrap under the rest when
+ *  they don't fit, and the text's tools take the whole bar. */
 export function PageBar({
   kind,
   where,
@@ -56,7 +57,7 @@ export function PageBar({
   turning?: Turning;
   width?: number;
   inset?: number;
-  onWholeWidth: () => void;
+  onWholeWidth?: () => void;
 }) {
   const tools = usePageTools();
   const [widths, setWidths] = useState<Widths>({ bar: 0, words: 0, tools: 0, end: 0 });
@@ -69,7 +70,7 @@ export function PageBar({
   const fits =
     widths.words + widths.tools + widths.end - pictureReach + spacing.small * 2 <= widths.bar;
   const label = words[kind].label;
-  const sized = { width, marginLeft: inset };
+  const sized = width === undefined ? styles.stretched : { width, marginLeft: inset };
   if (tools?.whole) {
     return (
       <View accessibilityRole="toolbar" accessibilityLabel={label} style={[styles.bar, sized]}>
@@ -98,11 +99,13 @@ export function PageBar({
           {fits ? shownTools : null}
           <View style={styles.row} onLayout={measure("end")}>
             {turning ? <Arrows unit="page" {...turning} /> : null}
-            <PictureButton
-              label={`Give ${words[kind].page} the whole width`}
-              picture="outward"
-              onPress={onWholeWidth}
-            />
+            {onWholeWidth ? (
+              <PictureButton
+                label={`Give ${words[kind].page} the whole width`}
+                picture="outward"
+                onPress={onWholeWidth}
+              />
+            ) : null}
           </View>
         </View>
       </View>
@@ -221,6 +224,7 @@ export function BackCover({ colour, top, width }: { colour: string; top: number;
 
 const styles = StyleSheet.create({
   bar: { zIndex: 1, marginTop: spacing.small, alignSelf: "center" },
+  stretched: { alignSelf: "stretch" },
   line: {
     height: sizes.touchTarget,
     flexDirection: "row",

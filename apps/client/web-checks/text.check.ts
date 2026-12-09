@@ -13,6 +13,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openDayInWeek } from "./calendar-pages";
 import { onPhone, openCard } from "./moving";
+import { choosePageTool, pageToolsMenu } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -61,7 +62,7 @@ async function paperAsItOpens(page: Page, sheet: Locator) {
 }
 
 async function addTextAt(page: Page, sheet: Locator, across: number, down: number) {
-  await page.getByRole("button", { name: "Add text" }).click();
+  await choosePageTool(page, "Add text");
   await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
   const paper = await paperAsItOpens(page, sheet);
   await page.mouse.click(paper.x + paper.width * across, paper.y + paper.height * down);
@@ -74,7 +75,11 @@ function textGroupNamed(page: Page, text: string | RegExp): Locator {
 
 async function done(page: Page) {
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
+  await expect(
+    pageToolsMenu(page)
+      .or(page.getByRole("button", { name: "Add text" }))
+      .first(),
+  ).toBeVisible();
   await saved(page);
 }
 

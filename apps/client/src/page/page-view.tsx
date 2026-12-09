@@ -8,7 +8,7 @@ import { spacing } from "../design/tokens";
 import { InkDrawing, InkFromPages } from "../ink/ink-drawing";
 import type { InkFrom } from "../ink/ink-from";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
-import { InkBar, PagePencil } from "../ink/page-pencil";
+import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useCovered, useInFront } from "../shell/in-front";
@@ -18,21 +18,27 @@ import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
 import { PageText } from "../text/page-text";
-import { TextAcross, TextBar, textTakesBar } from "../text/text-bar";
+import { TextAcross, textTakesBar } from "../text/text-bar";
 import { TextDrawing } from "../text/text-drawing";
 import { useTextEditing } from "../text/text-editing";
 import { blocksIn } from "../text/text-groups";
-import { GuidesPicker } from "./guides-picker";
 import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
 import type { Bound, Ruling } from "./page-drawing";
 import { PageSheet } from "./page-sheet";
 import { PageStickers } from "./page-stickers";
-import { HeldTools, PageToolPictures, type ToolMenu, useToolsHeld } from "./page-tools";
+import {
+  HeldTools,
+  PageToolPictures,
+  PageToolsMenu,
+  type ToolMenu,
+  useToolsCompact,
+  useToolsHeld,
+} from "./page-tools";
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
 import type { Point } from "./sheet-camera";
-import { StickBar, StickOnPage } from "./stick-on-page";
+import { StickOnPage } from "./stick-on-page";
 import { stickersOn } from "./sticker-layout";
 
 const SceneHooks: typeof import("./scene-hooks").SceneHooks | null = __DEV__
@@ -66,9 +72,9 @@ type PageViewProps = {
    *  pointed at, to move onto it. */
   on?: boolean;
   onPointed?: () => void;
-  /** Whether the page's tools show, such as Add text: in the bar around it that holds them, as a
-   *  page beside a list's does, or in bars of its own above it. */
-  bars?: boolean;
+  /** Whether the page's tools show, such as Add text, in what holds them around it, such as the
+   *  bar of a page beside a list or the view's title row. */
+  withTools?: boolean;
 };
 
 /** A page as everyone on it sees it: what's printed on it, its text, its stickers, which can be
@@ -111,11 +117,12 @@ function ShownPage({
   around,
   on = true,
   onPointed,
-  bars = true,
+  withTools = true,
 }: PageViewProps) {
   const { state, sync } = useHousehold();
   const tick = useTick();
   const held = useToolsHeld();
+  const compact = useToolsCompact();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
   const [toolOpen, setToolOpen] = useState<ToolMenu | null>(null);
   const pageId = pageIdOf(page);
@@ -253,44 +260,38 @@ function ShownPage({
     </PageSheet>
   );
 
-  const writable = bars && !archived;
+  const writable = withTools && !archived;
   const stickOn = takesReferences && page.kind === "item" ? page.itemId : undefined;
   const stick = () => setStickingOn(pageId);
   const focusedKind = focusedBlock ? editing.typedOf(focusedBlock).kind : null;
   const textInBar = writable && textTakesBar(editing);
 
+  const tools = {
+    editing: writable ? editing : undefined,
+    guidesOf: stickOn ? pageId : undefined,
+    onStick: stickOn ? stick : undefined,
+  };
+
   return (
     <View style={styles.fill}>
-      {held ? (
-        writable || stickOn ? (
-          <HeldTools
-            whole={textInBar}
-            tools={
-              textInBar ? (
-                <TextAcross editing={editing} focusedKind={focusedKind} onSplit={split} />
-              ) : (
-                <PageToolPictures
-                  editing={writable ? editing : undefined}
-                  guidesOf={stickOn ? pageId : undefined}
-                  onStick={stickOn ? stick : undefined}
-                  open={toolOpen}
-                  onOpen={setToolOpen}
-                />
-              )
-            }
-          />
-        ) : null
-      ) : (
-        <>
-          {writable ? (
-            <>
-              <TextBar editing={editing} focusedKind={focusedKind} onSplit={split} />
-              <InkBar />
-            </>
-          ) : null}
-          {stickOn ? <StickBar onStick={stick} beside={<GuidesPicker pageId={pageId} />} /> : null}
-        </>
-      )}
+      {held && (writable || stickOn) ? (
+        <HeldTools
+          whole={textInBar}
+          tools={
+            textInBar ? (
+              <TextAcross editing={editing} focusedKind={focusedKind} onSplit={split} />
+            ) : compact ? (
+              <PageToolsMenu
+                {...tools}
+                open={toolOpen !== null}
+                onOpen={(open) => setToolOpen(open ? "all" : null)}
+              />
+            ) : (
+              <PageToolPictures {...tools} open={toolOpen} onOpen={setToolOpen} />
+            )
+          }
+        />
+      ) : null}
       {sheet}
       {stickOn && stickingOn === pageId ? (
         <StickOnPage

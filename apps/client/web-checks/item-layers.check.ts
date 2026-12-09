@@ -42,10 +42,10 @@ async function tapAround(page: Page) {
 
 async function toolsLieInside(layer: Locator): Promise<boolean> {
   const outer = await boxOf(layer);
-  const tools = [
-    layer.getByRole("button", { name: "Add text" }),
-    layer.getByRole("button", { name: "Stick something here" }),
-  ];
+  const tools = await layer
+    .getByRole("button", { name: /^(Add text|Stick something here|This page: .+)$/ })
+    .all();
+  if (tools.length === 0) return false;
   for (const tool of tools) {
     const inner = await boxOf(tool);
     const inside =

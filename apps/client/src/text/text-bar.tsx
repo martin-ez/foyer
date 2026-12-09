@@ -1,9 +1,8 @@
 import type { TextBlockKind } from "@foyer/shared";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, PictureButton } from "../design/buttons";
-import { choice, chosen, joinedChoices, text, textState, useLayout } from "../design/styles";
+import { choice, chosen, joinedChoices, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { Bar } from "../shell/bars";
 import { blockKindNames } from "./page-text";
 import type { TextEditing } from "./text-editing";
 
@@ -24,42 +23,8 @@ type TextToolsProps = {
   onSplit: () => void;
 };
 
-const offline = "Text can't be changed while offline.";
-
-/** The controls for a page's text, above it: adding text, and while a group is edited, the kind of
- *  the block the cursor is in, its nesting, bold and italic, splitting the group before that block,
- *  joining the group below onto it, and deleting it. Offline, it says text can't be changed. */
-export function TextBar({ editing, focusedKind, onSplit }: TextToolsProps) {
-  const { wide } = useLayout();
-  if (!editing.editable) {
-    return (
-      <Bar>
-        <Button title="Add text" disabled onPress={() => {}} />
-        <Text style={styles.note}>{offline}</Text>
-      </Bar>
-    );
-  }
-  if (editing.placing) {
-    return (
-      <Bar>
-        <Placing editing={editing} />
-      </Bar>
-    );
-  }
-  if (editing.groupId === null) {
-    return (
-      <Bar>
-        <Button title="Add text" onPress={editing.startPlacing} />
-      </Bar>
-    );
-  }
-  return (
-    <Bar oneLine>
-      <EditingTools editing={editing} focusedKind={focusedKind} onSplit={onSplit} wraps={wide} />
-      <Button title="Done" look="ink" onPress={editing.finish} />
-    </Bar>
-  );
-}
+/** What adding text says offline, where it's off. */
+export const offlineText = "Text can't be changed while offline.";
 
 /** Whether the text's tools take a page's whole bar: while text is placed or a group edited. */
 export function textTakesBar(editing: TextEditing): boolean {
@@ -74,14 +39,16 @@ export function AddText({ editing }: { editing: TextEditing }) {
   }
   return (
     <View style={styles.line}>
-      <Text style={styles.note}>{offline}</Text>
+      <Text style={styles.note}>{offlineText}</Text>
       <PictureButton label="Add text" picture="text" disabled onPress={() => {}} />
     </View>
   );
 }
 
-/** The text's tools across a page's whole bar, in its place, while text is placed or a group is
- *  edited: what `TextBar` holds then, on one line that scrolls sideways, with Done at its end. */
+/** The text's tools across the whole of what holds a page's tools, in their place, while text is
+ *  placed or a group is edited: the kind of the block the cursor is in, its nesting, bold and
+ *  italic, splitting the group before that block, joining the group below onto it, and deleting
+ *  it, on one line that scrolls sideways, with Done at its end. */
 export function TextAcross({ editing, focusedKind, onSplit }: TextToolsProps) {
   if (editing.placing) {
     return (
@@ -98,7 +65,7 @@ export function TextAcross({ editing, focusedKind, onSplit }: TextToolsProps) {
         style={styles.scrolls}
         contentContainerStyle={styles.line}
       >
-        <EditingTools editing={editing} focusedKind={focusedKind} onSplit={onSplit} wraps={false} />
+        <EditingTools editing={editing} focusedKind={focusedKind} onSplit={onSplit} />
       </ScrollView>
       <Button title="Done" look="ink" onPress={editing.finish} />
     </View>
@@ -114,20 +81,11 @@ function Placing({ editing }: { editing: TextEditing }) {
   );
 }
 
-function EditingTools({
-  editing,
-  focusedKind,
-  onSplit,
-  wraps,
-}: TextToolsProps & { wraps: boolean }) {
+function EditingTools({ editing, focusedKind, onSplit }: TextToolsProps) {
   const isList = focusedKind === "bulleted" || focusedKind === "numbered";
   return (
     <>
-      <View
-        style={[styles.kinds, wraps ? styles.wrapping : null]}
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Block type"
-      >
+      <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel="Block type">
         {kinds.map((kind) => {
           const picked = kind === focusedKind;
           return (
@@ -166,7 +124,6 @@ function EditingTools({
 const styles = StyleSheet.create({
   note: text.message,
   kinds: joinedChoices,
-  wrapping: { flexWrap: "wrap", flexShrink: 1, maxWidth: "100%" },
   kind: choice,
   picked: chosen,
   name: text.message,

@@ -108,6 +108,9 @@ export function PagePencil({
   );
 }
 
+/** Whether the Apple Pencil writes on this device's pages, as it does on the iPad. */
+export const pencilWrites = true;
+
 type ToolChoice = { tool: PencilChoice["tool"]; label: string; picture: PictureName };
 
 const pen: ToolChoice = { tool: "pen", label: "Pen", picture: "pen" };

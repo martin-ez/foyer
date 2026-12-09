@@ -7,13 +7,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { PictureButton } from "../design/buttons";
+import { MenuItem, MenuPanel, PictureMenu } from "../design/menu";
+import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { PencilMenu } from "../ink/page-pencil";
-import { AddText } from "../text/text-bar";
+import { InkBar, PencilMenu, pencilWrites } from "../ink/page-pencil";
+import { AddText, offlineText } from "../text/text-bar";
 import type { TextEditing } from "../text/text-editing";
-import { GuidesMenu } from "./guides-picker";
+import { GuidesMenu, GuidesPicker } from "./guides-picker";
 
 /** What a page puts in the bar above it: its tools, or, while they take the `whole` bar, what
  *  takes its place, such as its text's tools while text is edited. */
@@ -36,30 +38,36 @@ class PageToolsStore {
   }
 }
 
-type Holder = { store: PageToolsStore; inTitle: boolean };
+type Holder = { store: PageToolsStore; inTitle: boolean; compact: boolean };
 
 const PageToolsContext = createContext<Holder | null>(null);
 
-/** Holds the tools of the page inside it while `held`, for its bar to show with `usePageTools`,
- *  rather than in bars of the page's own above it, or the view's title row while `inTitle`, such
- *  as once the page has spread to the whole width. */
+/** Holds the tools of the page inside it, for what's around the page to show with
+ *  `usePageTools`: its bar, or the view's title row while `inTitle`, such as once the page has
+ *  spread to the whole width or on a phone, or an item's head. While `compact`, as on a phone,
+ *  they show behind one picture. A page outside any holder shows no tools. */
 export function PageToolsHolder({
-  held,
   inTitle,
+  compact = false,
   children,
 }: {
-  held: boolean;
   inTitle: boolean;
+  compact?: boolean;
   children: ReactNode;
 }) {
   const [store] = useState(() => new PageToolsStore());
-  const holder = useMemo(() => (held ? { store, inTitle } : null), [held, inTitle, store]);
+  const holder = useMemo(() => ({ store, inTitle, compact }), [inTitle, compact, store]);
   return <PageToolsContext value={holder}>{children}</PageToolsContext>;
 }
 
-/** Whether a bar around the page shows its tools, so that it draws no bars of its own. */
+/** Whether something around the page shows its tools. */
 export function useToolsHeld(): boolean {
   return use(PageToolsContext) !== null;
+}
+
+/** Whether the tools of the page held around this show behind one picture, as on a phone. */
+export function useToolsCompact(): boolean {
+  return use(PageToolsContext)?.compact ?? false;
 }
 
 /** Whether the view's title row shows the tools of the page held around it. */
@@ -85,8 +93,8 @@ export function usePageTools(): PageTools | null {
 
 const noTools = new PageToolsStore();
 
-/** A menu among a page's tool pictures. */
-export type ToolMenu = "guides" | "pencil";
+/** A menu among a page's tool pictures, or the one all its tools are behind. */
+export type ToolMenu = "guides" | "pencil" | "all";
 
 /** A page's tools as pictures, in its bar: adding text and on the iPad the Pencil's, where it can
  *  be written on, and sticking something on it and its guides, where it takes them. Its guides and
@@ -122,6 +130,78 @@ export function PageToolPictures({
   );
 }
 
+/** A page's tools behind one picture, where there's no room for each, as on a phone: a menu of
+ *  adding text, sticking something on the page, its guides and on the iPad the Pencil's tools,
+ *  which closes once one is used. With adding text alone, its own picture. */
+export function PageToolsMenu({
+  editing,
+  guidesOf,
+  onStick,
+  open,
+  onOpen,
+}: {
+  editing?: TextEditing;
+  guidesOf?: string;
+  onStick?: () => void;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
+  const pencil = editing !== undefined && pencilWrites;
+  if (editing && !onStick && !guidesOf && !pencil) return <AddText editing={editing} />;
+  const close = () => onOpen(false);
+  const named = [
+    editing ? "add text" : null,
+    onStick ? "stick something here" : null,
+    guidesOf ? "guides" : null,
+    pencil ? "the Pencil" : null,
+  ].filter((name) => name !== null);
+  const label = `This page: ${named.slice(0, -1).join(", ")}${named.length > 1 ? " or " : ""}${named.at(-1)}`;
+  return (
+    <PictureMenu label={label} picture="pen" open={open} onToggle={() => onOpen(!open)}>
+      <MenuPanel>
+        <View accessibilityRole="menu" style={styles.items}>
+          {editing ? (
+            editing.editable ? (
+              <MenuItem
+                title="Add text"
+                onPress={() => {
+                  close();
+                  editing.startPlacing();
+                }}
+              />
+            ) : (
+              <Text style={styles.off}>{offlineText}</Text>
+            )
+          ) : null}
+          {onStick ? (
+            <MenuItem
+              title="Stick something here"
+              onPress={() => {
+                close();
+                onStick();
+              }}
+            />
+          ) : null}
+        </View>
+        {guidesOf ? (
+          <>
+            <Text style={text.label}>Guides</Text>
+            <GuidesPicker pageId={guidesOf} onChosen={close} />
+          </>
+        ) : null}
+        {pencil ? (
+          <>
+            <Text style={text.label}>The Pencil</Text>
+            <InkBar onChosen={close} />
+          </>
+        ) : null}
+      </MenuPanel>
+    </PictureMenu>
+  );
+}
+
 const styles = StyleSheet.create({
   pictures: { flexDirection: "row", alignItems: "center", gap: spacing.extraSmall },
+  items: { marginHorizontal: -spacing.small },
+  off: { ...text.message, paddingHorizontal: spacing.small },
 });

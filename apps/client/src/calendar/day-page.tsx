@@ -79,7 +79,7 @@ export function DayOnPhone(page: DayPageProps) {
 
 type WithMonth = { on: boolean; onPointed: () => void };
 
-/** The picked day's page under its month on a phone, without its tools' bars: its left column as
+/** The picked day's page under its month on a phone, without its tools: its left column as
  *  wide as the room, with its hours beside it and the rest of it off the right edge. */
 export function DayUnderMonth(page: DayPageProps & WithMonth) {
   const { margin } = useLayout();
@@ -92,14 +92,14 @@ export function DayUnderMonth(page: DayPageProps & WithMonth) {
     <View style={[styles.fill, { marginRight: margin }]}>
       <PageFitContext value={fitting}>
         <Moving>
-          <DayPage {...page} bars={false} />
+          <DayPage {...page} withTools={false} />
         </Moving>
       </PageFitContext>
     </View>
   );
 }
 
-/** The picked day's page beside its month on a desktop, without its tools' bars: as tall as the
+/** The picked day's page beside its month on a desktop, without its tools: as tall as the
  *  room, its left column alone, with its hours beside it. */
 export function DayBesideMonth(page: DayPageProps & WithMonth) {
   const { state } = useHousehold();
@@ -117,7 +117,7 @@ export function DayBesideMonth(page: DayPageProps & WithMonth) {
       {height > 0 ? (
         <PageFitContext value={fitting}>
           <Moving>
-            <DayPage {...page} bars={false} />
+            <DayPage {...page} withTools={false} />
           </Moving>
         </PageFitContext>
       ) : null}
@@ -133,8 +133,8 @@ function DayPage({
   onShow,
   on,
   onPointed,
-  bars,
-}: DayPageProps & Partial<WithMonth> & { bars?: boolean }) {
+  withTools,
+}: DayPageProps & Partial<WithMonth> & { withTools?: boolean }) {
   const { state } = useHousehold();
   const page: OpenPage = { kind: "day", date: day };
   const pageId = pageIdOf(page);
@@ -153,7 +153,7 @@ function DayPage({
       around={layout ? <AroundCalendarPage layout={layout} /> : null}
       on={on}
       onPointed={onPointed}
-      bars={bars}
+      withTools={withTools}
     >
       {layout ? (
         <CalendarLabels

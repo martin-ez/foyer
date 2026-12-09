@@ -18,6 +18,7 @@ import {
   putNotebookBack,
   typeOn,
 } from "./notes";
+import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -160,7 +161,7 @@ test(
     const menu = `Menu ${Date.now()}`;
     await newNote(page, menu);
 
-    await page.getByRole("button", { name: "Stick something here" }).click();
+    await choosePageTool(page, "Stick something here");
     await page.getByLabel("Find something to stick here").fill(recipes);
     await page.getByRole("button", { name: `Stick note “${recipes}” in ${space}` }).click();
     await page

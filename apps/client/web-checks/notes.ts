@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { memberOfItsOwn } from "./google-calendar";
 import { onPhone, openCard, pullPaperOff } from "./moving";
+import { choosePageTool, pageToolsMenu } from "./pages";
 import { notebookMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import { boxOf, createSpaceOfItsOwn, openSpace, viewTitle } from "./tasks";
@@ -108,9 +109,12 @@ export function freshPage(page: Page): Locator {
 }
 
 /** Chooses the guides `name` for the note page the open notebook shows: from the Guides menu
- *  among its tools on a wide screen, and on a phone from the choice in its bar. */
+ *  among its tools on a wide screen, and on a phone from the menu that holds its tools. */
 export async function chooseGuides(page: Page, name: string) {
-  if (!onPhone(page)) await page.getByRole("button", { name: /^Guides: / }).click();
+  await (onPhone(page)
+    ? pageToolsMenu(page)
+    : page.getByRole("button", { name: /^Guides: / })
+  ).click();
   await page
     .getByRole("radiogroup", { name: "Guides" })
     .getByRole("radio", { name, exact: true })
@@ -118,20 +122,22 @@ export async function chooseGuides(page: Page, name: string) {
 }
 
 /** Expects the note page the open notebook shows to have the guides `name`: named by its Guides
- *  menu on a wide screen, and on a phone chosen in its bar. */
+ *  menu on a wide screen, and on a phone chosen in the menu that holds its tools. */
 export async function expectGuides(page: Page, name: string) {
-  await expect(
-    onPhone(page)
-      ? page
-          .getByRole("radiogroup", { name: "Guides" })
-          .getByRole("radio", { name, exact: true, checked: true })
-      : page.getByRole("button", { name: `Guides: ${name}`, exact: true }),
-  ).toBeVisible();
+  if (!onPhone(page)) {
+    await expect(page.getByRole("button", { name: `Guides: ${name}`, exact: true })).toBeVisible();
+    return;
+  }
+  const guides = page.getByRole("radiogroup", { name: "Guides" });
+  await pageToolsMenu(page).click();
+  await expect(guides.getByRole("radio", { name, exact: true, checked: true })).toBeVisible();
+  await pageToolsMenu(page).click();
+  await expect(guides).toBeHidden();
 }
 
 /** Types `text` on the open page, `sheet`, near its top-left corner, and waits until it's saved. */
 export async function typeOn(page: Page, sheet: Locator, text: string) {
-  await page.getByRole("button", { name: "Add text" }).click();
+  await choosePageTool(page, "Add text");
   await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
   const box = await boxOf(sheet);
   await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);

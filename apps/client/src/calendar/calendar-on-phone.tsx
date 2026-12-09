@@ -4,6 +4,7 @@ import { PanResponder, StyleSheet, View } from "react-native";
 import { monthDays } from "../cards/card-contents";
 import { useFollowInk } from "../ink/page-ink";
 import { addDays, describeMonth, monthOf } from "../page/calendar-date";
+import { PageToolsHolder } from "../page/page-tools";
 import { pullAfterPoints } from "../page/paper-pull";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { useHousehold } from "../shell/household";
@@ -87,17 +88,23 @@ function DayPaper({
     onView(next);
   };
   return (
-    <View style={styles.fill}>
-      <CalendarTitleRow view={{ span: "day", date: day, page: true }} today={today} onView={show} />
-      {opened.shown}
-      <DayOnPhone
-        day={day}
-        today={today}
-        onOpenItem={opened.open}
-        onAddAt={opened.addAt}
-        onShow={(date) => show({ span: "day", date, page: true })}
-      />
-    </View>
+    <PageToolsHolder inTitle compact>
+      <View style={styles.fill}>
+        <CalendarTitleRow
+          view={{ span: "day", date: day, page: true }}
+          today={today}
+          onView={show}
+        />
+        {opened.shown}
+        <DayOnPhone
+          day={day}
+          today={today}
+          onOpenItem={opened.open}
+          onAddAt={opened.addAt}
+          onShow={(date) => show({ span: "day", date, page: true })}
+        />
+      </View>
+    </PageToolsHolder>
   );
 }
 
