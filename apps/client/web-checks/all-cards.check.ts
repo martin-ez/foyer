@@ -290,7 +290,8 @@ test("lists archived spaces, to open them read-only and to restore them", async 
 test("shows the member's chip and how the device stands, and opens their account's menu", async ({
   page,
 }, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  const email = memberOfItsOwn(allCardsMembers, testInfo);
+  await signIn(page, email);
   await upToDate(page);
   await showAllCards(page);
 
@@ -301,6 +302,10 @@ test("shows the member's chip and how the device stands, and opens their account
   await expect(menu.getByText(/^Signed in as /)).toBeVisible();
   await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Shortcuts" })).toBeVisible();
+  const household = menu.getByRole("list", { name: "Household" });
+  await expect(
+    household.getByRole("listitem").filter({ hasText: email.split("@")[0] }),
+  ).toHaveCount(1);
   await saveScreenshot(page, testInfo, "all-cards-account");
   await account.click();
   await expect(menu).toBeHidden();
