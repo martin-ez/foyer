@@ -15,6 +15,7 @@ import {
   formatRepeat,
   freeSpaceName,
   guidesNamed,
+  isId,
   isSpaceColour,
   itemPageId,
   itemTitleProblem,
@@ -239,14 +240,6 @@ export type HouseholdStore = {
    *  that what the device receives from now on comes from. */
   startOver(generation: string): void;
 };
-
-/** Whether the device can open a page now: any page while it's connected to the household, but
- *  without a connection only one whose ink it holds, so that nobody writes over ink they can't
- *  see. A device that keeps no ink between launches opens any page. */
-export function canOpenPage(state: Pick<SyncState, "status" | "inkHeld">, pageId: string): boolean {
-  const connected = state.status === "catching-up" || state.status === "up-to-date";
-  return connected || state.inkHeld === null || state.inkHeld.has(pageId);
-}
 
 type Pending = { change: Change; describe: string; pushId?: string };
 
@@ -1069,6 +1062,30 @@ export class HouseholdSync {
       case: "textGroupDelete",
       value: { groupId: from.id },
     });
+  }
+
+  /** Whether the device can open a page now: any page while it's connected to the household, but
+   *  without a connection only one whose whole ink it holds, so that nobody writes over ink they
+   *  can't see. That's a page whose ink it holds (`inkHeld`), or one nobody else knows of yet: a
+   *  fresh note's, or one made with its item or with an id of its own by a change not yet sent. A
+   *  device that keeps no ink between launches opens any page. */
+  canOpenPage(pageId: string): boolean {
+    const { status, inkHeld } = this.#state;
+    const connected = status === "catching-up" || status === "up-to-date";
+    return connected || inkHeld === null || inkHeld.has(pageId) || this.#madeHere(pageId);
+  }
+
+  #madeHere(pageId: string): boolean {
+    if (this.#pages.has(pageId)) return false;
+    const [kind = "", itemId = ""] = pageId.split(":");
+    const firstOf = kind === "item" && pageId === itemPageId(itemId) ? itemId : null;
+    if (firstOf !== null && this.#items.has(firstOf)) return false;
+    if (firstOf !== null && this.#freshNotes.has(firstOf)) return true;
+    return this.#pending.some(({ change: { change } }) =>
+      change.case === "itemCreate"
+        ? change.value.itemId === firstOf
+        : change.case === "pageCreate" && isId(pageId) && change.value.pageId === pageId,
+    );
   }
 
   /** Shows the ink of the page the device is on: pulls it first, unless it's caught up with it, and
