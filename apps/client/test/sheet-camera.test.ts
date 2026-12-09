@@ -343,6 +343,27 @@ describe("spreading a page beside a list", () => {
     expect(largest.width).toBe(largestScale * page.width);
   });
 
+  it("keeps the room beside its left edge that the desk keeps there, with the whole width", () => {
+    const aside = deskMargin + 20;
+    const roomy = { width: widths.whole + aside * 2, height: 848, aside };
+
+    const camera = spreadCamera(beside, roomy, page, widths.whole, widths);
+
+    expect(camera).toMatchObject({ x: aside, scale: widths.whole / page.width });
+  });
+
+  it("grows past the whole width from where it lay, in a column with room to spare at its right", () => {
+    const aside = deskMargin + 20;
+    const roomy = { width: widths.whole + aside * 2, height: 848, aside };
+    const whole = spreadCamera(beside, roomy, page, widths.whole, widths);
+
+    const wider = spreadCamera(whole, roomy, page, widths.whole + 10, widths);
+    const furthest = spreadCamera({ ...whole, x: -5000 }, roomy, page, widths.whole * 2, widths);
+
+    expect(wider.x).toBe(aside);
+    expect(furthest.x).toBe(roomy.width - deskMargin - widths.whole * 2);
+  });
+
   it("counts a page within half a point of its width beside the list as fitted there", () => {
     const camera = spreadCamera(
       beside,

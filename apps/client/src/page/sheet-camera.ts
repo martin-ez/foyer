@@ -127,7 +127,8 @@ export type SpreadWidths = { beside: number; whole: number; room: number };
 
 /** Where a page beside a list lies, `width` points wide on the screen: in the middle of its column
  *  up to the whole width, with its top where `camera` has it, as far as the page can go, and
- *  wider than that wherever `camera` puts it on the desk. */
+ *  wider than that wherever `camera` puts it on the desk, from the room beside its left edge at
+ *  the furthest right. */
 export function spreadCamera(
   camera: Camera,
   view: Desk,
@@ -137,7 +138,11 @@ export function spreadCamera(
 ): Camera {
   if (!(page.width > 0) || !(width > 0)) return camera;
   const placed = keepOnDesk({ ...camera, scale: width / page.width }, view, page);
-  if (!(width > beside + spreadSlop && width <= whole + spreadSlop)) return placed;
+  if (width > whole + spreadSlop) {
+    const x = Math.min(leftMargin(view), Math.max(view.width - deskMargin - width, camera.x));
+    return { ...placed, x };
+  }
+  if (!(width > beside + spreadSlop)) return placed;
   const left = whole > beside ? Math.min(1, (width - beside) / (whole - beside)) : 1;
   return { ...placed, x: leftMargin(view) + (Math.max(room, beside) - beside) * (1 - left) * 0.5 };
 }

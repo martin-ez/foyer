@@ -111,7 +111,7 @@ describe("spreading a page beside a list to the whole width", () => {
 
   it("has spread all the way once it's any wider, when the whole width is no wider than beside the list", () => {
     const room = { left: 0, width: 500 };
-    const narrow = { beside: room, whole: room, column: room, list: room };
+    const narrow = { beside: room, whole: room, column: room, wholeColumn: room, list: room };
 
     expect(spreadAmount(narrow, 500)).toBe(0);
     expect(spreadAmount(narrow, 501)).toBe(1);
@@ -156,6 +156,52 @@ describe("spreading a page beside a list to the whole width", () => {
       width: nextPageEdge(iPad),
     });
     expect(across.list.left + across.list.width - iPad.margin).toBeLessThanOrEqual(0);
+  });
+});
+
+describe("spreading a page with what's printed beside its left edge to the whole width", () => {
+  const view = { width: 1194, height: 834 };
+  const aside = deskMargin + 20;
+  const spread = pageSpread(view, a4Portrait, iPad, undefined, aside);
+  const at = besideList(view, a4Portrait, iPad, aside);
+
+  it("keeps the room it needs between the view's margin and the page, up to the next page's edge", () => {
+    expect(spread.whole.left).toBe(iPad.margin + aside);
+    expect(spread.whole.left + spread.whole.width).toBe(view.width - nextPageEdge(iPad));
+  });
+
+  it("starts from its column beside the list, which holds that room", () => {
+    const across = spreading(spread, 0, view.width);
+
+    expect(across.page).toEqual({ left: at.page.left, width: at.page.width });
+    expect(spread.beside).toEqual({ left: at.page.left + aside, width: at.pageWidth });
+  });
+
+  it("keeps that room in the page's column as it spreads", () => {
+    for (const amount of [0, 0.25, 0.5, 0.75, 1]) {
+      const across = spreading(spread, amount, view.width);
+      const pageLeft = spread.beside.left + (spread.whole.left - spread.beside.left) * amount;
+
+      expect(pageLeft - across.page.left).toBeGreaterThanOrEqual(aside - 1e-9);
+    }
+  });
+
+  it("lies in the middle of its column with the whole width, from the view's margin", () => {
+    const across = spreading(spread, 1, view.width);
+
+    expect(across.page).toEqual({ left: iPad.margin, width: spread.whole.width + aside * 2 });
+    expect(across.edge.left).toBe(spread.whole.left + spread.whole.width);
+  });
+
+  it("keeps only the desk's margin where what's printed beside it needs less", () => {
+    const small = pageSpread(view, a4Portrait, iPad, undefined, 4);
+    const across = spreading(small, 1, view.width);
+
+    expect(small.whole.left).toBe(iPad.margin + 4);
+    expect(across.page).toEqual({
+      left: small.whole.left - deskMargin,
+      width: small.whole.width + deskMargin * 2,
+    });
   });
 });
 

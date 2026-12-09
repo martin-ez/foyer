@@ -44,42 +44,64 @@ export function besideList(
       : 0;
   const pageWidth = page.width * scale;
   const left = (view.width - listWidth - gap - pageWidth) / 2;
+  const before = deskBeside(aside);
   return {
     list: { left: left - margin, top: 0, width: listWidth + margin * 2, height: view.height },
     page: {
-      left: left + listWidth + gap - Math.max(deskMargin, aside),
+      left: left + listWidth + gap - before,
       top: 0,
-      width: pageWidth + Math.max(deskMargin, aside) + deskMargin,
+      width: pageWidth + before + deskMargin,
       height: Math.max(0, view.height - margin + deskMargin),
     },
     pageWidth,
   };
 }
 
+/** How much desk a page's column keeps beside the page's left edge: the desk's margin, or the room
+ *  `aside` a layout needs there for what it prints, such as a day's hours, where that's more. */
+export function deskBeside(aside: number = deskMargin): number {
+  return Math.max(deskMargin, aside);
+}
+
 /** Where a page lies across a view, in points from the view's left edge. */
 export type Span = { left: number; width: number };
 
 /** How a page beside a list spreads to the whole width: where the page itself lies beside the
- *  list and with the whole width, and where the page's column, with the desk's margin around the
- *  page, and the list's column lie beside each other. */
-export type PageSpread = { beside: Span; whole: Span; column: Span; list: Span };
+ *  list and with the whole width, where the page's column, with the desk around the page, lies
+ *  beside the list, `column`, and with the whole width, `wholeColumn`, and where the list's
+ *  column lies. */
+export type PageSpread = {
+  beside: Span;
+  whole: Span;
+  column: Span;
+  wholeColumn: Span;
+  list: Span;
+};
 
 /** How a page of `page`'s size spreads across a view `view` points large laid out as `layout`:
  *  from beside the list, `besideWidth` wide as it's fitted there, in the middle of its column, to
- *  the whole width, from the view's margin to the next page's edge. */
+ *  the whole width, from the view's margin to the next page's edge, keeping the room `aside` a
+ *  layout needs beside the page's left edge, such as for a day's hours, after the margin. With the
+ *  whole width, its column keeps as much desk at the page's right as at its left, so the page lies
+ *  in its middle. */
 export function pageSpread(
   view: Size,
   page: PageSize,
   layout: Layout,
   besideWidth?: number,
+  aside?: number,
 ): PageSpread {
-  const at = besideList(view, page, layout);
+  const at = besideList(view, page, layout, aside);
   const width = besideWidth ?? at.pageWidth;
-  const whole = view.width - layout.margin - nextPageEdge(layout);
+  const before = deskBeside(aside);
+  const room = at.page.width - before - deskMargin;
+  const left = layout.margin + (aside ?? 0);
+  const whole = { left, width: Math.max(width, view.width - left - nextPageEdge(layout)) };
   return {
-    beside: { left: at.page.left + (at.page.width - width) / 2, width },
-    whole: { left: layout.margin, width: Math.max(width, whole) },
+    beside: { left: at.page.left + before + (room - width) / 2, width },
+    whole,
     column: { left: at.page.left, width: at.page.width },
+    wholeColumn: { left: whole.left - before, width: whole.width + before * 2 },
     list: { left: at.list.left, width: at.list.width },
   };
 }
@@ -96,17 +118,17 @@ export function spreadAmount({ beside, whole }: PageSpread, width: number): numb
  *  `viewWidth` points wide while its page spreads by `amount`, from 0 beside the list to 1 with
  *  the whole width, as the page's column grows and pushes the list off the view's left edge. */
 export function spreading(
-  { beside, whole, column, list }: PageSpread,
+  { beside, whole, column, wholeColumn, list }: PageSpread,
   amount: number,
   viewWidth: number,
 ): { list: Span; page: Span; edge: Span } {
   const share = Math.min(1, Math.max(0, amount));
   const along = (from: number, to: number) => from + (to - from) * share;
-  const left = along(column.left, whole.left - deskMargin);
+  const left = along(column.left, wholeColumn.left);
   const right = along(beside.left, whole.left) + along(beside.width, whole.width);
   return {
     list: { left: list.left + left - column.left, width: list.width },
-    page: { left, width: along(column.width, whole.width + deskMargin * 2) },
+    page: { left, width: along(column.width, wholeColumn.width) },
     edge: { left: right, width: Math.max(0, viewWidth - whole.left - whole.width) * share },
   };
 }

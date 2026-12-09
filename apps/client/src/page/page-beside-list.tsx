@@ -15,6 +15,7 @@ import {
   type Box,
   backCoverEdge,
   besideList,
+  deskBeside,
   pageSpread,
   type Span,
   spreadAmount,
@@ -61,8 +62,8 @@ export function PageBesideList({
   list: ReactNode;
   /** The page's size, which sizes its column; without it, there's no bar. */
   page?: PageSize;
-  /** The room the page needs beside its left edge, beside the list, for what's printed there,
-   *  such as a day's hours. */
+  /** The room the page needs beside its left edge, beside the list and with the whole width, for
+   *  what's printed there, such as a day's hours. */
   aside?: number;
   /** Where the page is, such as Page 11 of 12, said in its bar. */
   where?: string;
@@ -87,7 +88,7 @@ export function PageBesideList({
   const [spread, setSpread] = useState<Spread | null>(null);
   const widths =
     layout.wide && beside && page && view
-      ? pageSpread(view, page, layout, besideFitted?.width)
+      ? pageSpread(view, page, layout, besideFitted?.width, aside)
       : null;
   const width = spread?.width ?? widths?.beside.width ?? 0;
   const amount = widths ? spreadAmount(widths, width) : 0;
@@ -134,7 +135,7 @@ export function PageBesideList({
   }).current;
   const besideWidth = widths?.beside.width;
   const wholeWidth = widths?.whole.width;
-  const room = widths ? widths.column.width - deskMargin * 2 : undefined;
+  const room = widths ? widths.column.width - deskBeside(aside) - deskMargin : undefined;
   const byLayout = spread?.byLayout ?? true;
   const pageSpreading = useMemo<PageSpreading | undefined>(
     () =>
@@ -149,7 +150,7 @@ export function PageBesideList({
   const fitting = useMemo<PageFitting>(
     () => ({
       fit: lies === "spread" ? "width" : "page",
-      aside: lies === "beside" ? aside : undefined,
+      aside: lies === "stacked" ? undefined : aside,
       onFitted: lies === "beside" ? setBesideFitted : setFitted,
       spread: pageSpreading,
     }),
