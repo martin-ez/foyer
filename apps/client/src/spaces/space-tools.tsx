@@ -1,11 +1,15 @@
+import type { SpaceColour } from "@foyer/shared";
+import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { describeSpaceCalendar } from "../calendar/google-calendar";
 import { MenuItem, MenuItems, MenuPanel, TitleMenu } from "../design/menu";
-import { sizes } from "../design/tokens";
+import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { Chip } from "../people/chip";
 import type { HouseholdSync } from "../sync/household-sync";
 import { RenameSpace } from "./rename-space";
+import { colourChoices, spaceTabColour } from "./space-colours";
 import { describeChips, whoSees } from "./who-sees";
 
 /** The chips of whoever sees a space, beside its title, laid over each other and named together
@@ -34,41 +38,60 @@ export function SpaceChips({
   );
 }
 
-/** A space's menu, at the end of its title row, to rename or archive it. The Inbox has none. */
+/** A space's menu, at the end of its title row, to rename it, change its colour or archive it,
+ *  saying under its items where the space's Google calendar stands for the member `memberId`.
+ *  The Inbox has none. */
 export function SpaceMenu({
   space,
+  memberId,
+  members,
   sync,
 }: {
   space: Space;
-  sync: Pick<HouseholdSync, "nameProblem" | "renameSpace" | "archiveSpace">;
+  memberId: string;
+  members: readonly Member[];
+  sync: Pick<HouseholdSync, "nameProblem" | "renameSpace" | "setSpaceColour" | "archiveSpace">;
 }) {
-  const [menu, setMenu] = useState<"closed" | "open" | "renaming">("closed");
+  const [menu, setMenu] = useState<"closed" | "open" | "renaming" | "colouring">("closed");
   if (space.kind === SpaceKind.INBOX) return null;
+  const close = () => setMenu("closed");
 
   return (
     <TitleMenu
-      label="This space: rename or archive"
+      label="This space: rename, change its colour or archive"
       open={menu !== "closed"}
       onToggle={() => setMenu(menu === "closed" ? "open" : "closed")}
     >
       {menu === "open" ? (
-        <MenuItems>
+        <MenuItems note={describeSpaceCalendar(space, memberId, members) ?? undefined}>
           <MenuItem title="Rename" onPress={() => setMenu("renaming")} />
+          <MenuItem title="Change colour" onPress={() => setMenu("colouring")} />
           <MenuItem
             title="Archive"
             onPress={() => {
-              setMenu("closed");
+              close();
               sync.archiveSpace(space.id);
             }}
           />
         </MenuItems>
-      ) : (
+      ) : menu === "renaming" ? (
         <MenuPanel>
           <RenameSpace
             name={space.name}
             problemWith={(name) => sync.nameProblem(name, space.id)}
             onRename={(name) => sync.renameSpace(space.id, name)}
-            onDone={() => setMenu("closed")}
+            onDone={close}
+          />
+        </MenuPanel>
+      ) : (
+        <MenuPanel heading="Colour">
+          <ColourChoices
+            spaceName={space.name}
+            chosen={space.colour}
+            onChoose={(colour) => {
+              if (colour !== space.colour) sync.setSpaceColour(space.id, colour);
+              close();
+            }}
           />
         </MenuPanel>
       )}
@@ -76,7 +99,49 @@ export function SpaceMenu({
   );
 }
 
+function ColourChoices({
+  spaceName,
+  chosen,
+  onChoose,
+}: {
+  spaceName: string;
+  chosen: string;
+  onChoose: (colour: SpaceColour) => void;
+}) {
+  return (
+    <View
+      style={styles.swatches}
+      accessibilityRole="radiogroup"
+      aria-label={`${spaceName}'s colour`}
+    >
+      {colourChoices.map(({ colour, name }) => (
+        <Pressable
+          key={colour}
+          accessibilityRole="radio"
+          accessibilityLabel={name}
+          aria-checked={colour === chosen}
+          hitSlop={(sizes.touchTarget - sizes.mark.medium) / 2}
+          onPress={() => onChoose(colour)}
+          style={[
+            styles.swatch,
+            { backgroundColor: spaceTabColour(colour) },
+            colour === chosen && styles.chosenSwatch,
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   chips: { flexDirection: "row" },
   over: { marginLeft: -sizes.person.titleChip.overlap },
+  swatches: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.medium,
+    paddingVertical: spacing.small,
+  },
+  swatch: { width: sizes.mark.medium, height: sizes.mark.medium, borderRadius: radii.sticker },
+  chosenSwatch: { borderWidth: lines.stroke, borderColor: colours.black },
 });

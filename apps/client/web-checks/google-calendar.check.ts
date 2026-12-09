@@ -20,7 +20,7 @@ import {
 } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
 import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
-import { allCardsHeading, closeAllCards, openCard, showAllCards } from "./moving";
+import { allCardsHeading, card, closeAllCards, openCard, showAllCards } from "./moving";
 import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { googleCalendarMembers, signIn } from "./sign-in";
@@ -35,6 +35,8 @@ import {
   itemLayer,
   moveItem,
   openDetails,
+  openSpaceMenu,
+  spaceMenu,
   viewTitle,
 } from "./tasks";
 
@@ -69,11 +71,6 @@ async function signInDisconnected(page: Page, email: string) {
   await openCard(page, "Calendar");
 }
 
-async function openSpaces(page: Page) {
-  await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
-}
-
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
@@ -97,9 +94,10 @@ test(
     await saveScreenshot(page, testInfo, "google-calendar-connected");
     await hideAccount(page);
 
-    await openSpaces(page);
-    await expect(page.getByText("Calendar in your Google account").first()).toBeVisible();
-    await saveScreenshot(page, testInfo, "google-calendar-spaces");
+    await openSpaceMenu(page, "Personal");
+    await expect(page.getByText("Calendar in your Google account")).toBeVisible();
+    await saveScreenshot(page, testInfo, "google-calendar-space-menu");
+    await spaceMenu(page).click();
 
     await openAccount(page);
     await page.getByRole("button", { name: "Disconnect Google Calendar" }).click();
@@ -109,10 +107,12 @@ test(
     await page.getByRole("button", { name: "Disconnect", exact: true }).click();
     await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
     await hideAccount(page);
+    await openSpaceMenu(page, "Personal");
     await expect(
-      page.getByText("Calendar paused until you reconnect Google Calendar").first(),
+      page.getByText("Calendar paused until you reconnect Google Calendar"),
     ).toBeVisible();
     await saveScreenshot(page, testInfo, "google-calendar-paused");
+    await spaceMenu(page).click();
   },
 );
 
@@ -149,9 +149,9 @@ test(
 );
 
 async function ensurePersonalSpace(page: Page, name: string) {
-  await openSpaces(page);
-  const missing = (await page.getByText(name, { exact: true }).count()) === 0;
-  await page.getByRole("button", { name: "Hide spaces" }).click();
+  await showAllCards(page);
+  const missing = (await card(page, name).count()) === 0;
+  await closeAllCards(page);
   if (missing) await createSpace(page, name, "personal");
 }
 

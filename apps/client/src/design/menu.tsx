@@ -2,11 +2,11 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { type HostInstance, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Picture, type PictureName } from "./pictures";
 import { choice, sheet, text, textState } from "./styles";
-import { colours, radii, sizes, spacing } from "./tokens";
+import { colours, lines, radii, sizes, spacing } from "./tokens";
 
 /** A menu at the end of a view's title row, opened by its dots, named by `label` for screen
- *  readers, such as "This space: rename or archive". While it's `open`, its `children` lie under
- *  it: its items, or what one of them opened in their place. Faint and off while `disabled`. */
+ *  readers. While it's `open`, its `children` lie under it: its items, or what one of them
+ *  opened in their place. Faint and off while `disabled`. */
 export function TitleMenu({
   label,
   open,
@@ -89,11 +89,13 @@ export function PictureMenu({
   );
 }
 
-/** A title menu's items, listed under its dots. */
-export function MenuItems({ children }: { children: ReactNode }) {
+/** A title menu's items, listed under its dots, with a `note` under them when there's something
+ *  to say about what the menu is for, such as where a space's calendar stands. */
+export function MenuItems({ note, children }: { note?: string; children: ReactNode }) {
   return (
-    <View accessibilityRole="menu" style={[styles.under, styles.items]}>
-      {children}
+    <View style={[styles.under, styles.items]}>
+      <View accessibilityRole="menu">{children}</View>
+      {note ? <Text style={styles.note}>{note}</Text> : null}
     </View>
   );
 }
@@ -143,6 +145,16 @@ const styles = StyleSheet.create({
   reach: { position: "absolute", top: 0, bottom: 0, width: 0 },
   under: { ...sheet, position: "absolute", top: "100%", right: 0 },
   items: { minWidth: sizes.panel / 2, paddingVertical: spacing.extraSmall },
+  note: {
+    ...text.detail,
+    maxWidth: sizes.panel / 2,
+    marginTop: spacing.extraSmall,
+    paddingHorizontal: spacing.medium,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.extraSmall,
+    borderTopColor: colours.rule,
+    borderTopWidth: lines.hairline,
+  },
   panel: { width: sizes.panel, maxHeight: sizes.panel },
   inside: { gap: spacing.small, padding: spacing.small },
   item: { ...choice, borderRadius: radii.sticker },

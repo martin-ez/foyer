@@ -114,7 +114,7 @@ test("says who sees a space, renames and archives it from its menu, and restores
     await expect(page.getByText("Personal", { exact: true })).toBeVisible();
   }
 
-  const menuName = "This space: rename or archive";
+  const menuName = "This space: rename, change its colour or archive";
   const menu = page.getByRole("button", { name: menuName });
   const archive = page.getByRole("menuitem", { name: "Archive" });
   await menu.click();
@@ -154,11 +154,9 @@ test("says who sees a space, renames and archives it from its menu, and restores
   await expect(viewTitle(page)).toHaveText(`${name} again`);
   await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "New task", exact: true })).toHaveCount(0);
   await saveScreenshot(page, testInfo, "title-row-archived");
   await page.getByRole("button", { name: "Restore" }).click();
   await expect(menu).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "New task", exact: true })).toBeVisible();
   await saved(page);
 
   await openCard(page, "Inbox");

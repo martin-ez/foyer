@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
 import { allCardsHeading, card, onPhone, openCard, pullPaperOff, showAllCards } from "./moving";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -58,21 +59,53 @@ export async function openSpaceOfItsOwn(page: Page): Promise<string> {
   return name;
 }
 
+/** The open space's menu, at the end of its title row, to rename it, change its colour or archive
+ *  it. */
+export function spaceMenu(page: Page): Locator {
+  return page.getByRole("button", { name: "This space: rename, change its colour or archive" });
+}
+
+/** Opens the space `name`'s view and its menu, which also says where its Google calendar stands. */
+export async function openSpaceMenu(page: Page, name: string) {
+  await openSpace(page, name);
+  await spaceMenu(page).click();
+  await expect(spaceMenu(page)).toHaveAttribute("aria-expanded", "true");
+}
+
+/** Archives the space `name` from its menu, leaving its view in front, read-only. */
+export async function archiveSpace(page: Page, name: string) {
+  await openSpaceMenu(page, name);
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+}
+
 /** The open view's title, such as "Inbox". */
 export function viewTitle(page: Page): Locator {
   return page.getByRole("heading").first();
 }
 
-/** Adds a task with a title of its own to the open space, and returns the title once it's saved. */
+/** Adds a task with a title of its own to the open space with the capture, and returns the title
+ *  once it's saved. */
 export async function addTask(
   page: Page,
   title = `Water the plants ${Date.now()}`,
 ): Promise<string> {
-  await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
-  await page.getByRole("button", { name: "Add task" }).click();
+  await captureTask(page, title);
   await expect(taskRow(page, title)).toBeVisible();
   await saved(page);
   return title;
+}
+
+/** Adds the task `title` with the capture, where the view in front starts it, and closes the
+ *  capture once it says where the task went, without waiting for it to be saved. */
+export async function captureTask(page: Page, title: string) {
+  await openCapture(page);
+  await captureField(page).fill(title);
+  await captureField(page).press("Enter");
+  await expect(captureSheet(page).getByRole("status")).toHaveText(
+    new RegExp(`^Added “${escaped(title)}” to `),
+  );
+  await closeCapture(page);
 }
 
 /** Another tab signed in as the same member, so another of their devices, on the list of the

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
+import { openToday } from "./calendar-pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -49,30 +50,6 @@ test("ticks a task in its space's list, and unticks it, on this device and anoth
 });
 
 test(
-  "keeps a ticked task in its space's list, and in All lists only while Show done is on",
-  { tag: oneViewport },
-  async ({ page }, testInfo) => {
-    const title = await addTask(page);
-    await tickBox(page, title).click();
-    await expect(tickBox(page, title)).toBeChecked();
-    await expect(taskRow(page, title)).toBeVisible();
-
-    await page.getByRole("button", { name: "All lists" }).click();
-    const list = page.getByRole("list", { name: space }).last();
-
-    await expect(list.getByRole("button", { name: title })).toBeHidden();
-    await page.getByRole("checkbox", { name: "Show done" }).click();
-    await expect(list.getByRole("button", { name: title })).toBeVisible();
-    await expect(list.getByRole("checkbox", { name: `Done: ${title}` })).toBeChecked();
-    await saveScreenshot(page, testInfo, "show-done");
-
-    await list.getByRole("checkbox", { name: `Done: ${title}` }).click();
-    await page.getByRole("checkbox", { name: "Show done" }).click();
-    await expect(list.getByRole("button", { name: title })).toBeVisible();
-  },
-);
-
-test(
   "ticks a task from its own page, which leaves Today",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
@@ -93,10 +70,9 @@ test(
     await expect(doneBox).toBeChecked();
     await closeItem(page, title);
     await expect(tickBox(page, title)).toBeChecked();
-    await page.getByRole("button", { name: "All lists" }).click();
-    const today = page.getByRole("list", { name: "Today" });
-    await expect(today.getByRole("button", { name: title })).toBeHidden();
-    await page.getByRole("checkbox", { name: "Show done" }).click();
+    await openToday(page);
+    const today = page.getByRole("list", { name: "Tasks for today" });
+    await expect(today).toBeVisible();
     await expect(today.getByRole("button", { name: title })).toBeHidden();
   },
 );

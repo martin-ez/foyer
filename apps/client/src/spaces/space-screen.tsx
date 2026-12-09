@@ -1,7 +1,7 @@
-import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { router } from "expo-router";
+import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ShareCalendarReminder } from "../calendar/google-calendar-views";
 import { Button } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
 import { pile, sizes, spacing } from "../design/tokens";
@@ -16,14 +16,11 @@ import { KeptWhileHidden } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
 import { PapersOverList } from "../shell/papers-over-list";
 import { clearOfPile } from "../shell/pile-places";
-import { placeHref, placeOfSpace } from "../shell/places";
 import { TitleRow } from "../shell/title-row";
-import { SpacesPanel } from "../sync/spaces-panel";
+import { TaskList } from "../tasks/task-list";
 import { spaceTree, whoTicked } from "../tasks/task-lists";
-import { TaskList, TasksPanel } from "../tasks/tasks-panel";
 import { useTick } from "../tasks/ticking";
 import { spaceCoverColour } from "./space-colours";
-import { SpaceListTools, type SpacePanel } from "./space-list-tools";
 import { SpaceChips, SpaceMenu } from "./space-tools";
 import { describeWhoSees } from "./who-sees";
 
@@ -62,8 +59,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const { member, state, sync } = useHousehold();
   const layout = useLayout();
   const { wide, margin } = layout;
-  const [panel, setPanel] = useState<SpacePanel | null>(null);
-  const [showDone, setShowDone] = useState(false);
   const [holding, setHolding] = useState(false);
   const [spread, setSpread] = useState(false);
   const [notebookShown, setNotebookShown] = useState(false);
@@ -106,12 +101,13 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
       {archived ? (
         <Button title="Restore" look="ink" onPress={() => sync.restoreSpace(spaceId)} />
       ) : (
-        <SpaceMenu space={shownSpace} sync={sync} />
+        <SpaceMenu space={shownSpace} memberId={member.id} members={state.members} sync={sync} />
       )}
     </TitleRow>
   );
   const list = (
     <View style={styles.fill}>
+      {archived ? null : <ShareCalendarReminder space={shownSpace} />}
       <ScrollView
         contentContainerStyle={[
           styles.list,
@@ -133,29 +129,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
           onHolding={setHolding}
         />
       </ScrollView>
-      {archived ? null : panel === "spaces" ? (
-        <SpacesPanel
-          state={state}
-          sync={sync}
-          memberId={member.id}
-          onOpen={(id) => {
-            setPanel(null);
-            if (id !== spaceId) showSpace(id, state.spaces);
-          }}
-        />
-      ) : panel === "lists" ? (
-        <TasksPanel
-          state={state}
-          showDone={showDone}
-          onShowDone={setShowDone}
-          onOpenTask={open}
-          onTick={tick}
-        />
-      ) : null}
     </View>
-  );
-  const listTools = archived ? null : (
-    <SpaceListTools spaceId={spaceId} sync={sync} panel={panel} onPanel={setPanel} />
   );
 
   if (wide) {
@@ -167,7 +141,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
           title={spreadNow ? <SpreadNotebookTitle notebook={notebook} /> : title}
           list={
             <>
-              {listTools}
               {list}
               {spreadNow ? null : <CaptureAtFoot inset={margin} />}
             </>
@@ -201,7 +174,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
         list={
           <>
             {title}
-            {listTools}
             {list}
           </>
         }
@@ -214,10 +186,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
 }
 
 const notebookPaper = ["notebook"] as const;
-
-function showSpace(spaceId: string, spaces: readonly Space[]) {
-  router.navigate(placeHref(placeOfSpace(spaceId, spaces)));
-}
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

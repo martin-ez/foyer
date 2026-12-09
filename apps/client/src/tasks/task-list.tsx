@@ -1,73 +1,20 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
-import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useCarrying } from "../cards/space-tray";
-import { sheet, text } from "../design/styles";
+import { text } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
-import type { SyncState } from "../sync/household-sync";
-import { Checkbox } from "./checkbox";
 import { foldedBy, onFoldsChanged, toggleFold } from "./folds";
 import { dropAfter, type LaidOutRow, stepAfter } from "./list-moves";
 import { ListRow, type RowMoving } from "./list-row";
 import { rowDetails } from "./row-details";
 import type { Point } from "./row-gestures";
-import { shownTree, spaceTree, todayList, whoTicked } from "./task-lists";
-
-/** The member's tasks, and the events under them, as lists: the Inbox, Today, then each other
- *  space. Tasks can be ticked, and tapping a title opens it. Done tasks are left out unless
- *  `showDone` is on, and always from Today. */
-export function TasksPanel({
-  state,
-  showDone,
-  onShowDone,
-  onOpenTask,
-  onTick,
-}: {
-  state: SyncState;
-  showDone: boolean;
-  onShowDone: (showDone: boolean) => void;
-  onOpenTask: (itemId: string) => void;
-  /** Called when a task's checkbox is tapped, with whether the task should now be done. */
-  onTick: (itemId: string, done: boolean) => void;
-}) {
-  const day = useToday();
-  const items = [...state.items.values()];
-  const ticked = whoTicked(state.items, state.completions.values());
-  const done = new Set(ticked.keys());
-  const today = todayList(day, state.spaces, items, done);
-  const listOf = (spaceId: string) =>
-    spaceTree(spaceId, items).filter(({ item }) => showDone || !done.has(item.id));
-  const [inbox, ...others] = state.spaces;
-  const list = { ticked, members: state.members, onOpenTask, onTick };
-
-  return (
-    <View style={styles.panel}>
-      <ScrollView>
-        <View style={styles.list}>
-          <Checkbox checked={showDone} label="Show done" onChange={onShowDone}>
-            <Text style={styles.line}>Show done</Text>
-          </Checkbox>
-        </View>
-        {inbox ? <TaskList heading={nameOf(inbox)} tasks={listOf(inbox.id)} {...list} /> : null}
-        <TaskList
-          heading="Today"
-          tasks={today.map((item) => ({ item, depth: 0 }))}
-          spaces={state.spaces}
-          day={day}
-          {...list}
-        />
-        {others.map((space) => (
-          <TaskList key={space.id} heading={nameOf(space)} tasks={listOf(space.id)} {...list} />
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
+import { shownTree } from "./task-lists";
 
 /** A list named by its heading, of tasks and the items under them as rows, with what it says when
  *  it's `empty`. Items under an item fold away, as this device remembers for the member. Given their
@@ -240,20 +187,7 @@ export function TaskList({
   );
 }
 
-function nameOf(space: Space): string {
-  return space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
-}
-
 const styles = StyleSheet.create({
-  panel: {
-    ...sheet,
-    position: "absolute",
-    top: spacing.small,
-    right: spacing.medium,
-    width: sizes.panel,
-    maxHeight: "80%",
-    padding: spacing.medium,
-  },
   list: { gap: spacing.extraSmall, marginBottom: spacing.medium },
   heading: text.heading,
   line: text.detail,

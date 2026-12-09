@@ -34,7 +34,9 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   const capture = page.getByRole("button", { name: "Capture", exact: true });
   await expect(viewTitle(page)).toHaveText(space);
   await expect(page.getByRole("img", { name: /^Seen by / })).toBeVisible();
-  await expect(page.getByRole("button", { name: "This space: rename or archive" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "This space: rename, change its colour or archive" }),
+  ).toBeVisible();
 
   if (testInfo.project.name === "phone") {
     await expect(page.getByText("Personal", { exact: true }).filter({ visible: true })).toHaveCount(
@@ -100,7 +102,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   await saveScreenshot(page, testInfo, "space-task-open");
 });
 
-test("moves a space's list, All lists and its notebook's fresh page on to the next day at midnight", async ({
+test("moves a space's list and its notebook's fresh page on to the next day at midnight", async ({
   page,
 }, testInfo) => {
   const real = new Date();
@@ -125,10 +127,7 @@ test("moves a space's list, All lists and its notebook's fresh page on to the ne
   await saveScreenshot(page, testInfo, "space-after-midnight-notebook");
   if (onPhone(page)) await putNotebookBack(page);
   await expect(taskRow(page, task)).toContainText("Today");
-  await page.getByRole("button", { name: "All lists" }).click();
-  const todayList = page.getByRole("list", { name: "Today" });
-  await expect(todayList.getByRole("button", { name: task })).toBeVisible();
-  await saveScreenshot(page, testInfo, "space-after-midnight-lists");
+  await saveScreenshot(page, testInfo, "space-after-midnight-list");
 });
 
 function noteDayInBrowser(page: Page, days: number): Promise<{ weekday: string; date: string }> {

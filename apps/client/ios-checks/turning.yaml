@@ -7,9 +7,11 @@ name: Turns an Inbox task into a note, which opens in front as the Inbox's noteb
     file: steps/open-card.yaml
     env:
       CARD: Inbox
-- tapOn: New task
+- tapOn: Capture
 - inputText: ${output.task}
-- tapOn: Add task
+- tapOn: Add
+- assertVisible: Added “${output.task}” to Inbox
+- tapOn: Close
 - tapOn: ${output.task}
 - tapOn: "${output.task}, .*"
 - scrollUntilVisible:

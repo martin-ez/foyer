@@ -34,7 +34,9 @@ test("shows the Inbox as the member's own, with what waits to be sorted and sinc
     page.getByText("Only you · what has no space yet", { exact: true }).filter({ visible: true }),
   ).toHaveCount(1);
   await expect(page.getByRole("img", { name: /^Seen by / })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "This space: rename or archive" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "This space: rename, change its colour or archive" }),
+  ).toHaveCount(0);
 
   const yesterday = await dayInBrowser(page, -1);
   const overdue = await addDatedTask(page, yesterday.date, {

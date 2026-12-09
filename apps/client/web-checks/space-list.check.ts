@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
+import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -43,9 +44,12 @@ async function dragRowOnto(page: Page, title: string, onto: string, screenshotHe
 test("adds a task at the end of its space's list, and won't add a blank one", async ({
   page,
 }, testInfo) => {
-  await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
-  await page.getByRole("textbox", { name: "New task", exact: true }).fill("   ");
-  await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
+  await openCapture(page);
+  const add = captureSheet(page).getByRole("button", { name: "Add", exact: true });
+  await expect(add).toBeDisabled();
+  await captureField(page).fill("   ");
+  await expect(add).toBeDisabled();
+  await closeCapture(page);
 
   const first = await addTask(page, `Water the plants ${Date.now()}`);
   const second = await addTask(page, `Feed the cat ${Date.now()}`);

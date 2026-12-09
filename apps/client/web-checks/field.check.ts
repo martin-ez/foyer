@@ -23,7 +23,9 @@ test("says under a space's new name why it would be refused, until it's changed"
   const taken = await createSpaceOfItsOwn(page);
   const name = await createSpaceOfItsOwn(page);
   await openSpace(page, name);
-  await page.getByRole("button", { name: "This space: rename or archive" }).click();
+  await page
+    .getByRole("button", { name: "This space: rename, change its colour or archive" })
+    .click();
   await page.getByRole("menuitem", { name: "Rename" }).click();
   const field = page.getByRole("textbox", { name: `New name for ${name}` });
   const save = page.getByRole("button", { name: "Save" });

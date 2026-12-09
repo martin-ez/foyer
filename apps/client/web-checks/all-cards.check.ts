@@ -13,7 +13,14 @@ import { notebookOnItsOwn, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { allCardsMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, drag, viewTitle } from "./tasks";
+import {
+  boxOf,
+  bundleBuildTimeout,
+  createSpaceOfItsOwn,
+  drag,
+  spaceMenu,
+  viewTitle,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -244,11 +251,10 @@ test("lists archived spaces, to open them read-only and to restore them", async 
 }, testInfo) => {
   const [space] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
   await openCard(page, space);
-  await page.getByRole("button", { name: "This space: rename or archive" }).click();
+  await spaceMenu(page).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
   await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "New task", exact: true })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Spaces", exact: true })).toBeHidden();
+  await expect(spaceMenu(page)).toHaveCount(0);
   await saved(page);
 
   await showAllCards(page);
@@ -284,7 +290,8 @@ test("lists archived spaces, to open them read-only and to restore them", async 
 test("shows the member's chip and how the device stands, and opens their account's menu", async ({
   page,
 }, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  const email = memberOfItsOwn(allCardsMembers, testInfo);
+  await signIn(page, email);
   await upToDate(page);
   await showAllCards(page);
 
@@ -295,6 +302,10 @@ test("shows the member's chip and how the device stands, and opens their account
   await expect(menu.getByText(/^Signed in as /)).toBeVisible();
   await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Shortcuts" })).toBeVisible();
+  const household = menu.getByRole("list", { name: "Household" });
+  await expect(
+    household.getByRole("listitem").filter({ hasText: email.split("@")[0] }),
+  ).toHaveCount(1);
   await saveScreenshot(page, testInfo, "all-cards-account");
   await account.click();
   await expect(menu).toBeHidden();

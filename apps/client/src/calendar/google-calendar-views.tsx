@@ -3,15 +3,16 @@ import {
   type GoogleConnection,
   GoogleConnectionState,
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { calendarClient } from "../backend/backend";
 import { Button } from "../design/buttons";
-import { text, textState } from "../design/styles";
+import { text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { connectGoogleCalendar, problemFromConnecting } from "./connect-google";
-import { describeConnection } from "./google-calendar";
+import { describeConnection, shareReminder } from "./google-calendar";
 
 /** The member's connection to Google Calendar, and ways to change it. */
 export type GoogleCalendar = {
@@ -154,6 +155,21 @@ export function ConnectGooglePrompt() {
           onPress={connect}
         />
       )}
+    </View>
+  );
+}
+
+/** Reminds the member whose Google account holds a shared space's calendar to share it with the
+ *  household, which only Google Calendar can do, at the top of the space's list. Foyer can't tell
+ *  once it's shared, so it stays while the member holds the calendar. */
+export function ShareCalendarReminder({ space }: { space: Space }) {
+  const { member } = useHousehold();
+  const { margin } = useLayout();
+  const reminder = shareReminder(space, member.id);
+  if (!reminder) return null;
+  return (
+    <View style={[styles.prompt, { paddingHorizontal: margin }]}>
+      <Text style={[styles.line, styles.grow]}>{reminder}</Text>
     </View>
   );
 }

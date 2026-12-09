@@ -3,7 +3,6 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { memberOfItsOwn } from "./google-calendar";
-import { openCard } from "./moving";
 import {
   newNote,
   notebookLayer,
@@ -17,6 +16,7 @@ import { housemate, notebookMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
+  archiveSpace,
   bundleBuildTimeout,
   closeItem,
   createSpace,
@@ -176,9 +176,7 @@ test(
     await stickHere(page, "task", task, ` in ${elsewhere}`);
     await saved(page);
 
-    await openCard(page, "Inbox");
-    await page.getByRole("button", { name: "Spaces", exact: true }).click();
-    await page.getByRole("button", { name: `Archive ${elsewhere}` }).click();
+    await archiveSpace(page, elsewhere);
     await saved(page);
     await openNotebookOf(page, space);
 
