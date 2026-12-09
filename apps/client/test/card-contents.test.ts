@@ -168,13 +168,14 @@ describe("monthDays", () => {
 });
 
 describe("the Inbox's card", () => {
-  it("counts and lists what waits in the member's Inbox: its open tasks in order, then its notes", () => {
+  it("counts and lists what waits at the top of the member's Inbox: its open tasks in order, then its notes", () => {
     const items = [
       task("a", inbox.id, { position: "W" }),
       task("b", inbox.id, { position: "V" }),
       task("done", inbox.id),
       task("under", inbox.id, { parentId: "a" }),
       note("n", inbox.id),
+      task("in-note", inbox.id, { parentId: "n" }),
       task("sams", samsInbox.id),
       task("home", home.id),
     ];
