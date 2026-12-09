@@ -6,6 +6,7 @@ import {
   itemPageId,
   itemStickerSize,
   newId,
+  noteHeadRoom,
   pageMargin,
   stickerGap,
 } from "@foyer/shared";
@@ -593,6 +594,29 @@ describe("deleting an item with items under it", () => {
         x: pageMargin,
         y: spot(0),
         kind: StickerKind.EVENT,
+        placedBy: memberId,
+      },
+    ]);
+  });
+
+  it("places their stickers below the head of a note's first page", async () => {
+    const device = await connect(alex);
+    const { memberId } = await signIn(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const ideas = itemCreate({ spaceId: inbox, kind: ItemKind.NOTE }, secondsAgo(60));
+    await device.push(ideas);
+    const food = await newTask(device, inbox, idOf(ideas));
+    const cake = await newTask(device, inbox, food);
+
+    await device.push(itemDelete(food));
+
+    expect(stickersIn(await device.updates())).toEqual([
+      {
+        pageId: itemPageId(idOf(ideas)),
+        itemId: cake,
+        x: pageMargin,
+        y: noteHeadRoom,
+        kind: StickerKind.TASK,
         placedBy: memberId,
       },
     ]);

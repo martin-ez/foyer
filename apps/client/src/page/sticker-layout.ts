@@ -31,17 +31,18 @@ export function stickersOn(pageId: string, stickers: Iterable<Sticker>): Sticker
 }
 
 /** Where a new sticker of `kind` goes on a page such as a task's body page: the next free spot
- *  below the last one, or the lowest spot on it when it's full. Says whether the page still has to
- *  be created. */
+ *  below the last one and no higher than `top`, or the lowest spot on it when it's full. Says
+ *  whether the page still has to be created. */
 export function spotOnPage(
   pageId: string,
   kind: StickerKind,
   pages: ReadonlyMap<string, Page>,
   stickers: Iterable<Sticker>,
   newPageSize: PageSize,
+  top?: number,
 ): { at: Point; isNewPage: boolean } {
   const page = pages.get(pageId) ?? newPageSize;
-  const at = stickerSpotOnPage(page, onPage(pageId, stickers), kindNames[kind] ?? null);
+  const at = stickerSpotOnPage(page, onPage(pageId, stickers), kindNames[kind] ?? null, top);
   return { at, isNewPage: !pages.has(pageId) };
 }
 

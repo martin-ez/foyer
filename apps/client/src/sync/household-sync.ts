@@ -24,6 +24,7 @@ import {
   monthPageSize,
   nameClashProblem,
   newId,
+  noteHeadRoom,
   type OnCalendar,
   orderBetween,
   type PageGuides,
@@ -599,7 +600,9 @@ export class HouseholdSync {
     if (!item) return;
     const { pages, stickers } = this.#state;
     const kind = stickerKindOf(item);
-    const spot = spotOnPage(pageId, kind, pages, stickers.values(), pageSizeFor("item"));
+    const size = pageSizeFor("item");
+    const top = this.#belowHead(pageId);
+    const spot = spotOnPage(pageId, kind, pages, stickers.values(), size, top);
     const value = { stickerId: newId(), pageId, ...spot.at, itemId, kind };
     this.#make(`sticking “${item.title}” on a page`, ...this.#creatingPage(pageId), {
       case: "stickerPlace",
@@ -1417,7 +1420,7 @@ export class HouseholdSync {
     const stickers = layout?.stickers ?? this.#state.stickers.values();
     const pageId = itemPageId(parentId);
     const size = pageSizeFor("item");
-    const spot = spotOnPage(pageId, kind, pages, stickers, size);
+    const spot = spotOnPage(pageId, kind, pages, stickers, size, this.#belowHead(pageId));
     const changes: ChangeInit[] = [];
     if (spot.isNewPage) {
       const guides = this.guidesOf(pageId);
@@ -1429,6 +1432,13 @@ export class HouseholdSync {
     changes.push({ case: "stickerPlace", value: sticker });
     layout?.stickers.push(create(StickerSchema, { id: sticker.stickerId, ...sticker }));
     return changes;
+  }
+
+  #belowHead(pageId: string): number | undefined {
+    const [, id = ""] = pageId.split(":");
+    if (pageId !== itemPageId(id)) return undefined;
+    const note = this.#state.items.get(id)?.kind === ItemKind.NOTE || this.#freshNotes.has(id);
+    return note ? noteHeadRoom : undefined;
   }
 
   #make(describe: string, ...changes: ChangeInit[]): void {

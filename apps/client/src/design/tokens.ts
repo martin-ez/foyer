@@ -1,4 +1,4 @@
-import type { SpaceColour, TextBlockKind } from "@foyer/shared";
+import { noteHeadRoom, type SpaceColour, type TextBlockKind } from "@foyer/shared";
 import type { TextStyle } from "react-native";
 
 /** The colours Foyer is drawn in: its paper, what it prints, and what people write. */
@@ -316,7 +316,7 @@ export const calendarPrint = {
  *  each other, stopping short of its sides and foot and leaving room for a heading at its top, and
  *  how wide a dot is. */
 export const notebookPrint = {
-  guides: { top: 96, sides: 36, bottom: 30, apart: 18 },
+  guides: { top: noteHeadRoom, sides: 36, bottom: 30, apart: 18 },
   dot: 1.8,
   /** The head printed on a note's first page, from the guides' side: the note's title, its top
    *  `top` points down, and the line under it, with the space's tab, as large as beside a detail

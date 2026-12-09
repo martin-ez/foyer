@@ -135,6 +135,7 @@ export {
 export {
   itemStickerSize,
   nextStickerSpot,
+  noteHeadRoom,
   noteStickerSize,
   type PagePoint,
   pageMargin,
