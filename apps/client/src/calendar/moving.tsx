@@ -44,13 +44,14 @@ export type Moves = {
   zoom: Animated.Value;
   zooming: Zoom | null;
   ahead: (view: CalendarView) => CalendarView;
-  /** Whether the new view's paper may still say where it starts, before the zoom starts without
-   *  it. Once it has said so, it calls `started`. */
-  claim: (zoom: Zoom) => boolean;
-  /** Hears that the new view's paper lies where it starts, so that the zoom can start. */
-  started: (zoom: Zoom) => void;
+  /** Starts `zoom` from where the new view's paper says it starts, unless it has started without
+   *  it, and gives whether it did. */
+  start: (zoom: Zoom) => boolean;
   /** Adds the view's paper, and gives what takes it away. */
   paper: (paper: PaperOnScreen) => () => void;
+  /** Hears that a paper has been laid out on the screen, so that one moving along slides in only
+   *  once it's drawn. */
+  laid: (paper: PaperOnScreen) => void;
   /** Holds the papers a finger has moved `share` of their widths sideways, to the right when it's
    *  more than 0. Showing another view lets them go on from there. */
   follow: (share: number) => void;
@@ -79,9 +80,9 @@ export function useCalendarMoves(
       zoom: mover.zoom,
       zooming,
       ahead: mover.ahead,
-      claim: mover.claim,
-      started: mover.started,
+      start: mover.start,
       paper: mover.paper,
+      laid: mover.laid,
       follow: mover.follow,
       release: mover.release,
     }),
@@ -102,6 +103,8 @@ class Mover {
   #target: Going | null = null;
   #heading: CalendarView | null = null;
   #papers = new Set<PaperOnScreen>();
+  #unlaid = new Set<PaperOnScreen>();
+  #drawnYet = false;
   #zooming: Zoom | null = null;
   #zoomStarted = false;
   #waiting: ReturnType<typeof setTimeout> | null = null;
@@ -140,19 +143,12 @@ class Mover {
     return samePaper ? heading : view;
   };
 
-  claim = (zoom: Zoom) => {
+  start = (zoom: Zoom) => {
     if (this.#zooming !== zoom || this.#zoomStarted) return false;
-    this.#stopWaiting();
-    this.#waiting = setTimeout(() => this.started(zoom), startWithinMilliseconds);
-    return true;
-  };
-
-  started = (zoom: Zoom) => {
-    if (this.#zooming !== zoom || this.#zoomStarted) return;
     this.#zoomStarted = true;
     this.#stopWaiting();
     this.zoom.stopAnimation();
-    requestAnimationFrame(() => {
+    afterNextPaint(() => {
       if (this.#zooming !== zoom) return;
       Animated.timing(this.zoom, {
         toValue: 1,
@@ -163,19 +159,25 @@ class Mover {
         if (finished && this.#zooming === zoom) this.#endZoom();
       });
     });
+    return true;
   };
 
   drawn = (view: string) => {
-    if (this.#phase === "landing" && view === this.#arrived) {
-      requestAnimationFrame(() => this.#land());
-    }
+    if (this.#phase !== "landing" || view !== this.#arrived) return;
+    this.#drawnYet = true;
+    this.#landOnceDrawn();
   };
 
   paper = (paper: PaperOnScreen) => {
     this.#papers.add(paper);
     return () => {
       this.#papers.delete(paper);
+      if (this.#unlaid.delete(paper)) this.#landOnceDrawn();
     };
+  };
+
+  laid = (paper: PaperOnScreen) => {
+    if (this.#unlaid.delete(paper)) this.#landOnceDrawn();
   };
 
   follow = (share: number) => {
@@ -220,10 +222,20 @@ class Mover {
     const move = calendarMove(shown, next.view, wide);
     this.#phase = "landing";
     this.#arrived = drawnKey(next.view);
+    this.#drawnYet = false;
+    this.#unlaid = new Set(this.#papers);
     this.along.setValue(move?.kind === "along" ? move.way : way);
     next.show();
     this.#stopLanding();
     this.#landing = setTimeout(() => this.#land(), landWithinMilliseconds);
+  }
+
+  #landOnceDrawn() {
+    if (this.#phase !== "landing" || !this.#drawnYet || this.#unlaid.size > 0) return;
+    const arrived = this.#arrived;
+    afterNextPaint(() => {
+      if (this.#arrived === arrived) this.#land();
+    });
   }
 
   #land() {
@@ -268,7 +280,7 @@ class Mover {
         this.zoom.stopAnimation();
         this.zoom.setValue(0);
         this.setZooming(zoom);
-        this.#waiting = setTimeout(() => this.started(zoom), startWithinMilliseconds);
+        this.#waiting = setTimeout(() => this.start(zoom), startWithinMilliseconds);
       }
       next.show();
     };
@@ -297,12 +309,17 @@ class Mover {
 
   #endAlong() {
     this.#stopLanding();
+    this.#unlaid.clear();
     this.along.stopAnimation();
     this.along.setValue(0);
     this.#phase = "rest";
     this.#target = null;
     this.#heading = null;
   }
+}
+
+function afterNextPaint(then: () => void) {
+  requestAnimationFrame(() => requestAnimationFrame(then));
 }
 
 function drawnKey(view: CalendarView): string {
@@ -343,9 +360,7 @@ export function Moving({ children }: { children: ReactNode }) {
       style={[styles.fill, styles.clipped]}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
     >
-      <Animated.View style={[styles.fill, movedStyle(moves, width, unmoved)]}>
-        {children}
-      </Animated.View>
+      <Animated.View style={[styles.fill, movedStyle(moves, width)]}>{children}</Animated.View>
     </View>
   );
 }
@@ -365,20 +380,28 @@ export function MovingPaper({
   const moves = use(MovesContext);
   const outer = usePageFitting();
   const box = useRef<HostInstance>(null);
+  const mine = useRef<PaperOnScreen | null>(null);
+  const startedFrom = useRef<Zoom | null>(null);
+  const [grows] = useState(() => ({
+    x: new Animated.Value(0),
+    y: new Animated.Value(0),
+    scale: new Animated.Value(1),
+  }));
   const [width, setWidth] = useState(0);
   const [fitted, setFitted] = useState<FittedPage | null>(null);
-  const [start, setStart] = useState<{ zoom: Zoom; moved: Moved } | null>(null);
   const latest = useRef({ size, dayAt, fitted });
   latest.current = { size, dayAt, fitted };
+  const laid = moves?.laid;
   const fitting = useMemo<PageFitting>(
     () => ({
       ...outer,
       onFitted: (page) => {
         setFitted(page);
         outer.onFitted?.(page);
+        if (mine.current) laid?.(mine.current);
       },
     }),
-    [outer],
+    [outer, laid],
   );
 
   const register = moves?.paper;
@@ -389,22 +412,30 @@ export function MovingPaper({
       const day = dayAt?.(date);
       return day && fitted ? onScreen(paper, fitted, size, day) : null;
     };
-    return register({
+    const paper: PaperOnScreen = {
       measure: (date, then) =>
         box.current?.measureInWindow((x, y, width, height) => {
           const paper = { x, y, width, height };
           then(paper, dayOn(paper, date));
         }),
-    });
+    };
+    mine.current = paper;
+    const unregister = register(paper);
+    return () => {
+      mine.current = null;
+      unregister();
+    };
   }, [register]);
 
   const zooming = moves?.zooming ?? null;
-  const claim = moves?.claim;
-  const started = moves?.started;
-  const waitsForFit = zooming?.kind === "out" && fitted === null;
+  const start = moves?.start;
+  const waitsForFit = fitted === null;
   useEffect(() => {
-    if (!zooming || start?.zoom === zooming || waitsForFit || width === 0) return;
+    if (!zooming || startedFrom.current === zooming) return;
+    grow(grows, unmoved);
+    if (waitsForFit || width === 0) return;
     box.current?.measureInWindow((x, y, width, height) => {
+      if (startedFrom.current === zooming) return;
       const rest = { x, y, width, height };
       const { size, dayAt, fitted } = latest.current;
       const day = zooming.kind === "out" ? dayAt?.(zooming.date) : undefined;
@@ -414,16 +445,14 @@ export function MovingPaper({
           : day && fitted
             ? carried(rest, onScreen(rest, fitted, size, day), zooming.area)
             : unmoved;
-      if (claim?.(zooming)) setStart({ zoom: zooming, moved });
+      if (!start?.(zooming)) return;
+      startedFrom.current = zooming;
+      grow(grows, moved);
     });
-  }, [zooming, start, waitsForFit, width, claim]);
-  useEffect(() => {
-    if (start && start.zoom === zooming) started?.(start.zoom);
-  }, [start, zooming, started]);
+  }, [zooming, waitsForFit, width, start, grows]);
 
   const content = <PageFitContext value={fitting}>{children}</PageFitContext>;
   if (!moves) return <View style={styles.fill}>{content}</View>;
-  const grows = zooming !== null && start?.zoom === zooming ? start.moved : unmoved;
   return (
     <View
       ref={box}
@@ -437,15 +466,29 @@ export function MovingPaper({
   );
 }
 
-function movedStyle(moves: Moves, width: number, grows: Moved) {
+type Grows = { x: Animated.Value; y: Animated.Value; scale: Animated.Value };
+
+function grow(grows: Grows, { x, y, scale }: Moved) {
+  grows.x.setValue(x);
+  grows.y.setValue(y);
+  grows.scale.setValue(scale);
+}
+
+function movedStyle(moves: Moves, width: number, grows?: Grows) {
   const { along, zoom } = moves;
+  const slid = {
+    translateX: along.interpolate({ inputRange: [-1, 1], outputRange: [-width, width] }),
+  };
+  const opacity = zoom.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] });
+  if (!grows) return { opacity, transform: [slid] };
+  const left = Animated.subtract(1, zoom);
   return {
-    opacity: zoom.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+    opacity,
     transform: [
-      { translateX: along.interpolate({ inputRange: [-1, 1], outputRange: [-width, width] }) },
-      { translateX: zoom.interpolate({ inputRange: [0, 1], outputRange: [grows.x, 0] }) },
-      { translateY: zoom.interpolate({ inputRange: [0, 1], outputRange: [grows.y, 0] }) },
-      { scale: zoom.interpolate({ inputRange: [0, 1], outputRange: [grows.scale, 1] }) },
+      slid,
+      { translateX: Animated.multiply(grows.x, left) },
+      { translateY: Animated.multiply(grows.y, left) },
+      { scale: Animated.add(1, Animated.multiply(Animated.subtract(grows.scale, 1), left)) },
     ],
   };
 }

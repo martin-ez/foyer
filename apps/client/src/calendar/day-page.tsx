@@ -61,6 +61,7 @@ export function DayBesideList({
  *  is wider, with its hours beside its left edge and the rest of it off the right edge, to move
  *  along. */
 export function DayOnPhone(page: DayPageProps) {
+  const { state } = useHousehold();
   const { margin } = useLayout();
   const { width, gap } = sizes.aroundPage.hours;
   const fitting = useMemo<PageFitting>(
@@ -69,9 +70,9 @@ export function DayOnPhone(page: DayPageProps) {
   );
   return (
     <PageFitContext value={fitting}>
-      <Moving>
+      <MovingPaper size={sizeOf({ kind: "day", date: page.day }, state.pages)}>
         <DayPage {...page} />
-      </Moving>
+      </MovingPaper>
     </PageFitContext>
   );
 }
