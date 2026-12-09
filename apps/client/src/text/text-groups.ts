@@ -7,6 +7,7 @@ import {
   type TextBlockContent,
 } from "@foyer/shared";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { type PageInBox, pageAt } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
 
 /** A group's blocks, in their order, with equal orders settled by id. */
@@ -16,12 +17,17 @@ export function blocksIn(groupId: string, blocks: ReadonlyMap<string, TextBlock>
     .sort((a, b) => compare(a.order, b.order) || compare(a.id, b.id));
 }
 
-/** The text groups on a page, bottom first: in the order they were made or last moved, with equal
- *  times settled by id. */
-export function groupsOn(pageId: string, groups: ReadonlyMap<string, TextGroup>): TextGroup[] {
+/** The text groups on a page, or on the pages a page shows together, such as a week's with its
+ *  days', bottom first: in the order they were made or last moved, with equal times settled by
+ *  id. */
+export function groupsOn(
+  pageIds: string | readonly string[],
+  groups: ReadonlyMap<string, TextGroup>,
+): TextGroup[] {
+  const on = new Set(typeof pageIds === "string" ? [pageIds] : pageIds);
   const placedAt = ({ placedAt }: TextGroup) => (placedAt ? timestampMs(placedAt) : 0);
   return [...groups.values()]
-    .filter((group) => group.pageId === pageId)
+    .filter((group) => on.has(group.pageId))
     .sort((a, b) => placedAt(a) - placedAt(b) || compare(a.id, b.id));
 }
 
@@ -60,6 +66,9 @@ export function describeText(blocks: readonly TextBlock[]): string {
 /** The widest a new text group is, in points. */
 export const newGroupWidth = 320;
 
+/** The narrowest a text group can be made, in points. */
+export const narrowestGroup = 48;
+
 /** Where a new text group goes when someone taps a page to put it there, and how wide it is: at the
  *  tap, moved left if it would run off the page's right margin, as wide as fits up to
  *  `newGroupWidth`. */
@@ -68,6 +77,51 @@ export function newGroupSpot(tap: Point, page: PageSize): { at: Point; width: nu
   const x = Math.max(0, Math.min(tap.x, page.width - pageMargin - width));
   const y = Math.max(0, Math.min(tap.y, page.height));
   return { at: { x, y }, width };
+}
+
+/** Where new text goes when someone taps a page to put it there: on the page of a box the tap is
+ *  within, such as a day's column on its week, at the same spot of that page and fitted within
+ *  the box, or else on the page itself, as `newGroupSpot` puts it. */
+export function newTextSpot(
+  pageId: string,
+  page: PageSize,
+  inBoxes: readonly PageInBox[],
+  tap: Point,
+): { pageId: string; at: Point; width: number } {
+  const inBox = pageAt(inBoxes, tap);
+  if (!inBox) return { pageId, ...newGroupSpot(tap, page) };
+  return { pageId: inBox.page.pageId, ...newGroupSpot(inBox.at, inBox.page.box) };
+}
+
+/** What shows of a group's page where it's shown, from the page's top-left corner: the whole page,
+ *  or the box of another page that shows it, such as a day's column on its week. */
+export type ShownPart = { width: number; height: number };
+
+/** Whether any of a group shows within what shows of its page. */
+export function showsWithin(group: TextGroup, part: ShownPart): boolean {
+  return group.x < part.width && group.y < part.height;
+}
+
+/** Where a group dragged by some distance goes, in its page's points: kept within what shows of
+ *  its page, its left edge never further than leaves its width showing, and its top at least a
+ *  line above the bottom. */
+export function groupMovedTo(group: TextGroup, by: Point, part: ShownPart): Point {
+  return {
+    x: Math.max(0, Math.min(group.x + by.x, part.width - Math.min(group.width, part.width))),
+    y: Math.max(0, Math.min(group.y + by.y, part.height - 12)),
+  };
+}
+
+/** The widest a group can be made where it's shown: to the right edge of what shows of its page,
+ *  or as wide as it already is, if it runs past it. */
+export function widestGroup(group: TextGroup, part: ShownPart): number {
+  return Math.max(group.width, part.width - group.x);
+}
+
+/** How wide a group is made when someone widens or narrows it to a width: no narrower than
+ *  `narrowestGroup`, and no wider than `widestGroup`. */
+export function groupWidthWithin(group: TextGroup, width: number, part: ShownPart): number {
+  return Math.max(narrowestGroup, Math.min(width, widestGroup(group, part)));
 }
 
 /** The group nearest below another on its page, whose top is lower, which joining appends to it,

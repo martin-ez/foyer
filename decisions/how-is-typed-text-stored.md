@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30 and #334
+Decided in #10, #30, #334 and #523
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page.
 
@@ -7,6 +7,7 @@ Decided in #10, #30 and #334
 
 - **Where text goes, and who sees it:**
   - Every page can hold text: notes' pages, task and event body pages and calendar pages.
+  - On a week's page, text typed in a day's column goes on that day's page, at the same spot of its left column, so it shows wherever the day does, and the device creates the day's page in the same action if it doesn't exist yet. Text typed anywhere else on a week, in the gaps between its columns or in the band below them, is the week's. A week shows each day's text in its column, laid out as on the day's page, cut off at the column's edges, and stacked with the week's own text by `placed_at`. A day's text can be edited there, block by block, and its groups moved and widened only within the column; a week's group moved over a column stays the week's.
   - Text belongs to its page, as ink does. Everyone who sees a page sees its text and can change it; on calendar pages, that's the whole household.
   - Devices hold all the text they can see, as they hold items, not page by page as for ink.
   - Deleting an item deletes the text on its pages with it, and moving an item to another space takes that text with it.
@@ -34,6 +35,6 @@ Decided in #10, #30 and #334
 
 Locks while someone edits a block are built by #51; until then, the edit made last wins on a whole block.
 
-**Why:** Markdown keeps text simple and portable, and blocks make it easy to switch a line between types. Positioning groups on the page keeps text as tangible as everything else, and lets ink drawn over a block stay with it. Text must lay out identically on every device so ink stays aligned with it. Orders that fit between each other let two devices add blocks offline without renumbering anything. Escaping everything else keeps what someone typed as they typed it, and one way of writing each block means the household can check it. Text is small, so holding it all lets notes and search (#36) work without opening each page. Sending on a pause keeps typing within the free plan's requests.
+**Why:** Markdown keeps text simple and portable, and blocks make it easy to switch a line between types. Positioning groups on the page keeps text as tangible as everything else, and lets ink drawn over a block stay with it. Text must lay out identically on every device so ink stays aligned with it. Orders that fit between each other let two devices add blocks offline without renumbering anything. Escaping everything else keeps what someone typed as they typed it, and one way of writing each block means the household can check it. Text is small, so holding it all lets notes and search (#36) work without opening each page. A week's columns are its days' own left columns, so text typed in one belongs with that day, as ink written there does (`where-does-ink-belong.md`). Sending on a pause keeps typing within the free plan's requests.
 
-**Rejected:** A flowing, scrolling document with ink on top, where ink drifts away from the text it refers to. Notion's columns and databases, which add complexity Foyer doesn't need. Numbering blocks with integers, which renumbers the blocks after an insert and clashes when two devices insert offline. Sending text on every key. Text that follows the system's text size. The system's emoji fonts, which differ between the iPad and the web and change line breaks (#3).
+**Rejected:** A flowing, scrolling document with ink on top, where ink drifts away from the text it refers to. Notion's columns and databases, which add complexity Foyer doesn't need. Numbering blocks with integers, which renumbers the blocks after an insert and clashes when two devices insert offline. Sending text on every key. Text that follows the system's text size. The system's emoji fonts, which differ between the iPad and the web and change line breaks (#3). Text typed on a week staying the week's wherever it's typed, which keeps a note about a day off the day's page (#523).

@@ -10,14 +10,16 @@ import {
   dayPage,
   describeHourInBrowser,
   describeWeekday,
+  isInColumn,
   openDayInWeek,
   openToday,
   openWeek,
   show,
+  tapInDay,
 } from "./calendar-pages";
 import { inkColour, inkDevice, inkPixels, line } from "./ink";
 import { onPhone, openCard } from "./moving";
-import { describeWeekInBrowser } from "./pages";
+import { choosePageTool, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -74,6 +76,32 @@ test("shows each day's ink in its column of the week as it's written, and puts a
         bounds: { x: 30, y: 300, width: 210, height: 120 },
       }),
     ]);
+});
+
+test("puts text typed in a day's column of the week on its day, and shows it in the column", async ({
+  page,
+}, testInfo) => {
+  const weeks = testInfo.project.name === "ipad" ? 46 : 47;
+  await openWeek(page, weeks);
+  const thursday = await describeWeekday(page, weeks, 3);
+  await choosePageTool(page, "Add text");
+  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+  await tapInDay(page, thursday, 6);
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await page.keyboard.type("Pick up Ana at 3");
+  await page.getByRole("button", { name: "Done" }).click();
+  await saved(page);
+  const typed = page.getByRole("button", { name: "Pick up Ana at 3", exact: true });
+  await expect(typed).toBeVisible();
+  expect(await isInColumn(page, typed, thursday)).toBe(true);
+  await saveScreenshot(page, testInfo, "week-days-text");
+
+  await page.reload();
+  await upToDate(page);
+  await openDayInWeek(page, weeks, 3);
+  await expect(dayPage(page, thursday)).toBeVisible();
+  await expect(typed).toBeVisible();
+  await saveScreenshot(page, testInfo, "week-days-text-on-day");
 });
 
 test(

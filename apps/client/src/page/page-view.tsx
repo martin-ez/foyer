@@ -1,4 +1,4 @@
-import { dropOnDayPage } from "@foyer/shared";
+import { dropOnDayPage, type PageSize } from "@foyer/shared";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -6,7 +6,6 @@ import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
 import { spacing } from "../design/tokens";
 import { InkDrawing, InkFromPages } from "../ink/ink-drawing";
-import type { InkFrom } from "../ink/ink-from";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
@@ -21,10 +20,12 @@ import { PageText } from "../text/page-text";
 import { TextAcross, textTakesBar } from "../text/text-bar";
 import { TextDrawing } from "../text/text-drawing";
 import { useTextEditing } from "../text/text-editing";
-import { blocksIn } from "../text/text-groups";
+import { blocksIn, showsWithin } from "../text/text-groups";
+import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
 import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
 import type { Bound, Ruling } from "./page-drawing";
+import { boxesShownOn, type PageInBox } from "./page-in-box";
 import { PageSheet } from "./page-sheet";
 import { PageStickers } from "./page-stickers";
 import {
@@ -58,10 +59,10 @@ type PageViewProps = {
   /** Stickers of other pages drawn on this one, such as a week's days' stickers on its page, which
    *  can be tapped and ticked, but not moved. */
   borrowed?: readonly BorrowedSticker[];
-  /** Other pages whose ink shows on this one, each within its box, under this page's own ink, such
-   *  as a week's days' in their columns. A stroke written wholly within a box goes on its page,
-   *  and the eraser erases the ink of either. Keep it the same while it doesn't change. */
-  inkFrom?: readonly InkFrom[];
+  /** Other pages shown within this one's boxes, such as a week's days' in their columns: their ink,
+   *  under this page's own, and their text, with its own. Ink or text put within a box goes on its
+   *  page, and the eraser reaches its ink. Keep it the same while it doesn't change. */
+  inBoxes?: readonly PageInBox[];
   /** Views printed on the page under its stickers, laid out in its own points. */
   children?: ReactNode;
   /** Views the view draws around the page and over everything on it, rather than on it, such as
@@ -112,7 +113,7 @@ function ShownPage({
   onOpenItem,
   onTapPage,
   borrowed = [],
-  inkFrom,
+  inBoxes = noBoxes,
   children,
   around,
   on = true,
@@ -138,11 +139,19 @@ function ShownPage({
   );
   const turned = bound?.turned;
   const open = useMemo(() => (turned === undefined ? undefined : { turned }), [turned]);
-  const text = useLaidOutText(pageId, state.textGroups, state.textBlocks);
+  const laidOut = useLaidOutText(
+    [pageId, ...inBoxes.map((each) => each.pageId)],
+    state.textGroups,
+    state.textBlocks,
+  );
+  const text = useMemo(
+    () => shownText(laidOut, pageId, size, inBoxes),
+    [laidOut, pageId, size, inBoxes],
+  );
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
-  const editing = useTextEditing(pageId, size, state, sync, archived);
-  const ink = usePageInk(pageId, state.strokes, sync, on, inkFrom);
+  const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes);
+  const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
   const inkDrawing = useMemo(
     () => (
       <>
@@ -159,7 +168,7 @@ function ShownPage({
     const edited = text.find(({ group }) => group.id === editing.groupId);
     const top = edited?.blocks.find(({ id }) => id === editing.focusedBlockId)?.top ?? 0;
     if (!edited) return;
-    const y = Math.min(edited.group.y + top + 24, size.height - 12);
+    const y = Math.min(edited.group.y + top + 24, edited.box.height - 12);
     editing.split({ x: edited.group.x, y });
   };
   const tapPage = (at: Point) => {
@@ -203,7 +212,11 @@ function ShownPage({
       bound={open}
       drawn={
         <TextDrawing
-          groups={text.filter(({ group }) => group.id !== editing.groupId)}
+          groups={text
+            .filter(({ group }) => group.id !== editing.groupId)
+            .map(({ box, ...shown }) =>
+              shown.group.pageId === pageId ? shown : { ...shown, box },
+            )}
           page={size}
           moved={moving}
         />
@@ -226,13 +239,7 @@ function ShownPage({
       around={around}
     >
       {children}
-      <PageText
-        groups={text}
-        blocks={editedBlocks}
-        page={size}
-        editing={editing}
-        onDragging={setMoving}
-      />
+      <PageText groups={text} blocks={editedBlocks} editing={editing} onDragging={setMoving} />
       <PageStickers
         pageId={pageId}
         stickers={[
@@ -301,9 +308,24 @@ function ShownPage({
           onClose={() => setStickingOn(null)}
         />
       ) : null}
-      {SceneHooks && on ? <SceneHooks page={page} inkFrom={inkFrom} /> : null}
+      {SceneHooks && on ? <SceneHooks page={page} inBoxes={inBoxes} /> : null}
     </View>
   );
+}
+
+const noBoxes: readonly PageInBox[] = [];
+
+function shownText(
+  laidOut: readonly LaidOutGroup[],
+  pageId: string,
+  page: PageSize,
+  inBoxes: readonly PageInBox[],
+): ShownGroup[] {
+  const boxes = boxesShownOn(pageId, page, inBoxes);
+  return laidOut.flatMap((group) => {
+    const box = boxes.get(group.group.pageId);
+    return box && showsWithin(group.group, box) ? [{ ...group, box }] : [];
+  });
 }
 
 const styles = StyleSheet.create({

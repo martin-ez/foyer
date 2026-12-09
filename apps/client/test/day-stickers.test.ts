@@ -16,7 +16,7 @@ import {
   eventsOnDay,
   monthStickers,
   moreInHead,
-  weekDaysInk,
+  weekDayColumns,
   weekStickers,
 } from "../src/calendar/day-stickers";
 
@@ -116,9 +116,9 @@ describe("weekStickers", () => {
   });
 });
 
-describe("weekDaysInk", () => {
+describe("weekDayColumns", () => {
   it("lays each day's left column in its column of the week, as tall as the day's page", () => {
-    const days = weekDaysInk("2026-11-16");
+    const days = weekDayColumns("2026-11-16");
 
     expect(days.map(({ pageId }) => pageId)).toEqual([
       "day:2026-11-16",

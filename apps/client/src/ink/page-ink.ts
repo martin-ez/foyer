@@ -1,7 +1,8 @@
 import type { Stroke } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { useEffect, useMemo, useState } from "react";
+import type { PageInBox } from "../page/page-in-box";
 import type { HouseholdSync } from "../sync/household-sync";
-import type { InkFrom, ShownInk } from "./ink-from";
+import type { ShownInk } from "./ink-from";
 
 /** Shows a page's ink while the page is shown: the device pulls it, keeps the strokes the
  *  household sends for it, and on the iPad counts it as opened. Unless `follows` is false, the
@@ -17,7 +18,7 @@ export function useFollowInk(pageId: string, sync: HouseholdSync, follows = true
   }, [sync, pageId, follows]);
 }
 
-const noInkFrom: readonly InkFrom[] = [];
+const noBoxes: readonly PageInBox[] = [];
 
 /** The ink on a page, which the device is on unless `follows` is false, and the ink it shows of
  *  other pages in its boxes, `from`, such as a week's days'. The strokes the iPad's eraser passes
@@ -27,7 +28,7 @@ export function usePageInk(
   strokes: ReadonlyMap<string, Stroke>,
   sync: HouseholdSync,
   follows = true,
-  from: readonly InkFrom[] = noInkFrom,
+  from: readonly PageInBox[] = noBoxes,
 ): {
   onPage: Stroke[];
   shown: Stroke[];
@@ -61,7 +62,7 @@ export function usePageInk(
   return { onPage, shown, from: onOthers, shownFrom, setErasing };
 }
 
-function useShowInk(from: readonly InkFrom[], sync: HouseholdSync): void {
+function useShowInk(from: readonly PageInBox[], sync: HouseholdSync): void {
   const pageIds = from.map(({ pageId }) => pageId).join(" ");
   useEffect(() => {
     const shown = pageIds === "" ? [] : pageIds.split(" ");
