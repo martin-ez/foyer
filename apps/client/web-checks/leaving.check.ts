@@ -4,11 +4,10 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
-import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { leavingMembers, signIn, stayingMembers } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { bundleBuildTimeout, createSpace } from "./tasks";
+import { bundleBuildTimeout, createSpace, openSpace, openSpaceMenu } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -18,11 +17,6 @@ async function signInConnected(page: Page, email: string) {
   await signIn(page, email);
   await upToDate(page);
   await connectAtFakeGoogle(page, /^Continue as /);
-}
-
-async function showSpaces(page: Page) {
-  await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
 }
 
 async function holdersInGoogle(page: Page, calendar: string): Promise<string[]> {
@@ -45,11 +39,12 @@ test(
     const reminder = `Share “${calendarName(space)}” with the household in Google Calendar's settings.`;
     await signInConnected(page, leaving);
     await createSpace(page, space, "shared");
-    await showSpaces(page);
+    await openSpace(page, space);
     await expect(page.getByText(reminder)).toBeVisible();
+    await saveScreenshot(page, testInfo, "leaving-share-reminder");
     const theirs = await (await browser.newContext({ ...testInfo.project.use })).newPage();
     await signInConnected(theirs, staying);
-    await showSpaces(theirs);
+    await openSpaceMenu(theirs, space);
     const heldByLeaving = theirs.getByText(`Calendar in ${nameOf(leaving)}'s Google account`);
     const waitingForLeaving = theirs.getByText(`paused until ${nameOf(leaving)} reconnects`);
     await expect(heldByLeaving.first()).toBeVisible();

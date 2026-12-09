@@ -15,7 +15,6 @@ import {
   openTaskDetails,
   sameMemberOnAnotherDevice,
   taskRow,
-  todayInBrowser,
 } from "./tasks";
 
 let space = "";
@@ -96,25 +95,6 @@ test("won't save a blank title or a date that isn't a day", { tag: oneViewport }
 
   await expect(page.getByText("A date is a day, as in 2026-11-17.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
-});
-
-test("lists tasks dated today under Today", { tag: oneViewport }, async ({ page }, testInfo) => {
-  const title = await addTask(page);
-  await openTaskDetails(page, title);
-  await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
-  await page.getByRole("button", { name: "Save" }).click();
-  await closeItem(page, title);
-
-  await page.getByRole("button", { name: "All lists" }).click();
-
-  const today = page.getByRole("list", { name: "Today" });
-  await expect(today.getByRole("button", { name: title })).toBeVisible();
-  await saveScreenshot(page, testInfo, "tasks-view");
-  await page.getByRole("button", { name: "Hide all lists" }).click();
-  await expect(today).toBeHidden();
-  await page.getByRole("button", { name: "All lists" }).click();
-  await today.getByRole("button", { name: title }).click();
-  await expect(itemLayer(page, title)).toBeVisible();
 });
 
 test(

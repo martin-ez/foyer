@@ -8,9 +8,11 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
     file: steps/open-card.yaml
     env:
       CARD: Inbox
-- tapOn: New task
+- tapOn: Capture
 - inputText: ${output.task}
-- tapOn: Add task
+- tapOn: Add
+- assertVisible: Added “${output.task}” to Inbox
+- tapOn: Close
 - assertVisible: "Done: ${output.task}"
 - tapOn: Give the notebook the whole width
 - tapOn: New note

@@ -64,10 +64,9 @@ test("says so when a space's address names no space it has", { tag: oneViewport 
   ).toBeVisible();
 });
 
-test("opens another space from the spaces, at its own address", async ({ page }) => {
+test("opens a space's view from its card, at its own address", async ({ page }) => {
   await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
-  await page.getByRole("button", { name: /^Open Personal/ }).click();
+  await openCard(page, "Personal");
 
   await expect(page).toHaveURL(/\/spaces\/[^/]+$/);
   await expect(viewTitle(page)).toHaveText(/^Personal/);

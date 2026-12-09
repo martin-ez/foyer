@@ -5,7 +5,14 @@ import { closeAllCards, showAllCards, titleHandle } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, openApp, openSpace, openSpaceOfItsOwn, taskRow } from "./tasks";
+import {
+  bundleBuildTimeout,
+  captureTask,
+  openApp,
+  openSpace,
+  openSpaceOfItsOwn,
+  taskRow,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -35,8 +42,7 @@ async function connectionToTheHousehold(page: Page) {
 
 async function addTaskOffline(page: Page): Promise<string> {
   const title = `Added offline ${Date.now()}`;
-  await page.getByRole("textbox", { name: "New task", exact: true }).fill(title);
-  await page.getByRole("button", { name: "Add task" }).click();
+  await captureTask(page, title);
   await notSavedYet(page);
   return title;
 }

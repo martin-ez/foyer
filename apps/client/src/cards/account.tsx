@@ -57,8 +57,9 @@ export function Account({ open, onToggle }: { open: boolean; onToggle: () => voi
   );
 }
 
-/** The account's menu: who is signed in, with signing out, their Google Calendar, the backend's
- *  status, how much of the free plan Foyer uses, and the Shortcuts that capture into Foyer. */
+/** The account's menu: who is signed in, with signing out, who is in the household, their Google
+ *  Calendar, the backend's status, how much of the free plan Foyer uses, and the Shortcuts that
+ *  capture into Foyer. */
 export function AccountMenu() {
   const { member, state, signOut } = useHousehold();
   const [usageShown, setUsageShown] = useState(false);
@@ -67,6 +68,7 @@ export function AccountMenu() {
     <View style={styles.menu} role="dialog" aria-label="Account">
       <ScrollView contentContainerStyle={styles.entries}>
         <SignedInAs member={member} unsaved={state.unsaved} onSignOut={signOut} />
+        <HouseholdMembers members={state.members} />
         <GoogleCalendarEntry />
         <BackendStatus />
         <View style={styles.buttons}>
@@ -86,6 +88,21 @@ export function AccountMenu() {
   );
 }
 
+/** Who is in the household, each by their chip and name, in the order they joined. */
+function HouseholdMembers({ members }: { members: readonly { id: string; name: string }[] }) {
+  return (
+    <View style={styles.household} accessibilityRole="list" accessibilityLabel="Household">
+      <Text style={styles.status}>Household:</Text>
+      {members.map((person) => (
+        <View key={person.id} role="listitem" style={styles.member}>
+          <Chip memberId={person.id} members={members} />
+          <Text style={styles.status}>{person.name}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   forChecks: { ...unseen, position: "absolute", left: 0, right: 0, top: 0, height: 2 },
   account: { flexDirection: "row", alignItems: "center", gap: spacing.small, flexShrink: 1 },
@@ -99,4 +116,6 @@ const styles = StyleSheet.create({
   menu: { ...sheet, maxWidth: sizes.panel, maxHeight: "100%", flexShrink: 1 },
   entries: { gap: spacing.small, padding: spacing.medium },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
+  household: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  member: { flexDirection: "row", alignItems: "center", gap: spacing.extraSmall },
 });

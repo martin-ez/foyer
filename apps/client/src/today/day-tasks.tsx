@@ -7,8 +7,8 @@ import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
 import { clearOfPile } from "../shell/pile-places";
 import { currentOccurrence } from "../tasks/repeats";
+import { TaskList } from "../tasks/task-list";
 import { dayList, tickedSinceShown, whoTicked } from "../tasks/task-lists";
-import { TaskList } from "../tasks/tasks-panel";
 import { useTick } from "../tasks/ticking";
 import { todayTitle } from "./today-title";
 

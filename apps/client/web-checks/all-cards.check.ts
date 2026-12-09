@@ -13,7 +13,14 @@ import { notebookOnItsOwn, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { allCardsMembers, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, drag, viewTitle } from "./tasks";
+import {
+  boxOf,
+  bundleBuildTimeout,
+  createSpaceOfItsOwn,
+  drag,
+  spaceMenu,
+  viewTitle,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -244,11 +251,10 @@ test("lists archived spaces, to open them read-only and to restore them", async 
 }, testInfo) => {
   const [space] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
   await openCard(page, space);
-  await page.getByRole("button", { name: "This space: rename or archive" }).click();
+  await spaceMenu(page).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
   await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "New task", exact: true })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Spaces", exact: true })).toBeHidden();
+  await expect(spaceMenu(page)).toHaveCount(0);
   await saved(page);
 
   await showAllCards(page);

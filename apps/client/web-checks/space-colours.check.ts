@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openCard } from "./moving";
+import { openToday } from "./calendar-pages";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -8,6 +8,7 @@ import {
   closeItem,
   createSpaceOfItsOwn,
   openApp,
+  openSpaceMenu,
   openSpaceOfItsOwn,
   openTaskDetails,
   todayInBrowser,
@@ -16,11 +17,6 @@ import {
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
-
-async function showSpaces(page: Page) {
-  await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "Spaces", exact: true }).click();
-}
 
 function coloursOf(page: Page, space: string) {
   return page.getByRole("radiogroup", { name: `${space}'s colour` });
@@ -31,10 +27,9 @@ test("gives a new space a colour, and changes it on each of the member's devices
 }, testInfo) => {
   await openApp(page);
   const space = await createSpaceOfItsOwn(page);
-  await showSpaces(page);
-  await page.getByRole("button", { name: `Change ${space}'s colour` }).click();
+  await openSpaceMenu(page, space);
+  await page.getByRole("menuitem", { name: "Change colour" }).click();
   await expect(coloursOf(page, space).getByRole("radio", { checked: true })).toHaveCount(1);
-  await coloursOf(page, space).scrollIntoViewIfNeeded();
   await saveScreenshot(page, testInfo, "space-colours");
 
   await coloursOf(page, space).getByRole("radio", { name: "Plum" }).click();
@@ -46,8 +41,8 @@ test("gives a new space a colour, and changes it on each of the member's devices
   for (const device of [page, other]) {
     if (device === page) await device.reload();
     await upToDate(device);
-    await showSpaces(device);
-    await device.getByRole("button", { name: `Change ${space}'s colour` }).click();
+    await openSpaceMenu(device, space);
+    await device.getByRole("menuitem", { name: "Change colour" }).click();
     await expect(coloursOf(device, space).getByRole("radio", { name: "Plum" })).toBeChecked();
   }
 });
@@ -60,9 +55,9 @@ test("names each task's space in Today, beside its colour", async ({ page }, tes
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);
 
-  await page.getByRole("button", { name: "All lists" }).click();
+  await openToday(page);
 
-  const today = page.getByRole("list", { name: "Today" });
+  const today = page.getByRole("list", { name: "Tasks for today" });
   await expect(today.getByRole("button", { name: title })).toBeVisible();
   await expect(today.getByText(space, { exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "today-spaces");
