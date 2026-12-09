@@ -6,8 +6,8 @@ import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { localToday } from "../page/calendar-date";
 import { Chip } from "../people/chip";
+import { useToday } from "../shell/today";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { ArchivedItem } from "./archived-item";
 import { Checkbox } from "./checkbox";
@@ -40,12 +40,12 @@ export function TaskEditor({
 }) {
   const tick = useTick();
   const [edits, setEdits] = useState<TaskEdits>({});
+  const today = useToday();
   const archived = archivedSpaceOf(state, task);
   if (archived) return <ArchivedItem item={task} space={archived} done={done} />;
   const { title, description, date, time } = shownFields(task, edits);
   const repeat = shownRepeat(task, edits);
   const changes = changedFields(task, edits);
-  const today = localToday();
   const datedOrToday = isIsoDate(date) ? date : today;
   const problems = {
     title: sync.titleProblem(title),

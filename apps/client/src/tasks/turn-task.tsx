@@ -7,7 +7,7 @@ import { type EventTimeDraft, timeFromDraft } from "../calendar/events";
 import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { localToday } from "../page/calendar-date";
+import { useToday } from "../shell/today";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
 import {
@@ -87,7 +87,8 @@ function TurnIntoEvent({
 }) {
   const withCalendar = spacesWithCalendar(state.spaces);
   const staysInSpace = withCalendar.some(({ id }) => id === task.spaceId);
-  const [draft, setDraft] = useState<EventTimeDraft>(() => eventDraftOfTask(task, localToday()));
+  const today = useToday();
+  const [draft, setDraft] = useState<EventTimeDraft>(() => eventDraftOfTask(task, today));
   const [chosenSpace, setChosenSpace] = useState<string | null>(null);
   const [under, setUnder] = useState<ItemsUnderTurned>("move-up");
   const chosen = withCalendar.find(({ id }) => id === chosenSpace) ?? withCalendar[0];

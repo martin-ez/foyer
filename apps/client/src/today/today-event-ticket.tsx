@@ -2,7 +2,7 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { stuck, text, textState } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
-import { localToday } from "../page/calendar-date";
+import { useToday } from "../shell/today";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
 import type { TodayEvent } from "./today-event";
@@ -18,7 +18,7 @@ export function TodayEventTicket({
   space: Pick<Space, "kind" | "name" | "colour"> | undefined;
   onOpen: () => void;
 }) {
-  const today = localToday();
+  const today = useToday();
   const details = rowDetails(event, { today, day: today });
   const label = [
     `Event: ${event.title}`,

@@ -3,6 +3,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-nat
 import { useLayout } from "../design/styles";
 import { cardShadow, cards, cardTextStyle } from "../design/tokens";
 import { useHousehold } from "../shell/household";
+import { useToday } from "../shell/today";
 import { type CardContents, cardContents, cardLabel, type Place } from "./card-contents";
 import { CardFace, paperOf } from "./card-faces";
 
@@ -32,17 +33,16 @@ export function Card({
   const { member, state: household } = useHousehold();
   const { device } = useLayout();
   const { members, spaces, items, completions } = household;
+  const today = useToday();
   const spaceId = place.kind === "space" ? place.spaceId : "";
   const contents = useMemo(
     () =>
-      cardContents(place.kind === "space" ? { kind: "space", spaceId } : { kind: place.kind }, {
-        memberId: member.id,
-        members,
-        spaces,
-        items,
-        completions,
-      }),
-    [place.kind, spaceId, member.id, members, spaces, items, completions],
+      cardContents(
+        place.kind === "space" ? { kind: "space", spaceId } : { kind: place.kind },
+        { memberId: member.id, members, spaces, items, completions },
+        today,
+      ),
+    [place.kind, spaceId, member.id, members, spaces, items, completions, today],
   );
   if (!contents) return null;
   const inTray = state === "tray" || state === "risen";

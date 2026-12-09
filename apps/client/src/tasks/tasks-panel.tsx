@@ -6,9 +6,9 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useCarrying } from "../cards/space-tray";
 import { sheet, text } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
-import { localToday } from "../page/calendar-date";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
+import { useToday } from "../shell/today";
 import type { SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
 import { foldedBy, onFoldsChanged, toggleFold } from "./folds";
@@ -35,10 +35,11 @@ export function TasksPanel({
   /** Called when a task's checkbox is tapped, with whether the task should now be done. */
   onTick: (itemId: string, done: boolean) => void;
 }) {
+  const day = useToday();
   const items = [...state.items.values()];
   const ticked = whoTicked(state.items, state.completions.values());
   const done = new Set(ticked.keys());
-  const today = todayList(localToday(), state.spaces, items, done);
+  const today = todayList(day, state.spaces, items, done);
   const listOf = (spaceId: string) =>
     spaceTree(spaceId, items).filter(({ item }) => showDone || !done.has(item.id));
   const [inbox, ...others] = state.spaces;
@@ -57,7 +58,7 @@ export function TasksPanel({
           heading="Today"
           tasks={today.map((item) => ({ item, depth: 0 }))}
           spaces={state.spaces}
-          day={localToday()}
+          day={day}
           {...list}
         />
         {others.map((space) => (
@@ -115,7 +116,7 @@ export function TaskList({
   const laidOut = useRef(new Map<string, { y: number; height: number }>());
   const carrying = useCarrying();
   const carry = carries ? carrying : null;
-  const today = localToday();
+  const today = useToday();
   const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
   const tickedIn = (itemId: string) => {
     const by = ticked.get(itemId);

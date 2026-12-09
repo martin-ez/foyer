@@ -4,7 +4,6 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { type ReactNode, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { text, useLayout } from "../design/styles";
-import { localToday } from "../page/calendar-date";
 import { NotebookHead } from "../page/notebook-head";
 import { notebookRuling } from "../page/notebook-ruling";
 import { type OpenPage, sizeOf } from "../page/open-page";
@@ -13,6 +12,7 @@ import type { Ruling } from "../page/page-drawing";
 import { PageTurningContext } from "../page/page-turning";
 import { PageView } from "../page/page-view";
 import { useHousehold } from "../shell/household";
+import { useToday } from "../shell/today";
 import { spaceCoverColour } from "../spaces/space-colours";
 import { archivedSpaceOf } from "../sync/household-sync";
 import {
@@ -91,16 +91,17 @@ export function useNotebook(
   const space = [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === spaceId);
   const writable = space !== undefined && archivedSpaceOf(state, { spaceId }) === undefined;
   const notePages = notebookPages(state, spaceId);
-  const today = localToday();
+  const today = useToday();
   const settled = state.status !== "connecting" && state.status !== "catching-up";
 
-  const startFresh = (): FreshNote => {
-    const started = { noteId: newId(), title: newNoteTitle(today) };
-    sync.startFreshNote({ ...started, spaceId });
+  const startFresh = (noteId = newId()): FreshNote => {
+    const started = { noteId, title: newNoteTitle(today), day: today };
+    sync.startFreshNote({ noteId, spaceId, title: started.title });
     setFresh(started);
     return started;
   };
   let freshNote = fresh !== null && !state.items.has(fresh.noteId) ? fresh : null;
+  if (freshNote !== null && freshNote.day !== today) freshNote = startFresh(freshNote.noteId);
   if (freshNote === null && writable && settled) freshNote = startFresh();
   else if (freshNote === null && fresh !== null) setFresh(null);
   const freshAtEnd = writable ? freshNote : null;
@@ -139,7 +140,7 @@ export function useNotebook(
   const turning = { canGoBack, canGoOn, onStep: turn.step };
   const name = space ? nameOf(space) : "This space";
   const headOn = (page: NotePage): ReactNode => {
-    const head = space && headOf(page, state.items.get(page.noteId), isFresh(page));
+    const head = space && headOf(page, state.items.get(page.noteId), isFresh(page), today);
     if (!head) return null;
     const size = sizeOf(openPageOf(page, freshAtEnd), state.pages);
     return <NotebookHead page={size} space={space} {...head} />;
@@ -231,7 +232,7 @@ function useRulingOf(guides: PageGuides | null, size: PageSize | null): Ruling |
   );
 }
 
-type FreshNote = { noteId: string; title: string };
+type FreshNote = { noteId: string; title: string; day: string };
 
 function freshPageOf(fresh: FreshNote): NotePage {
   return { noteId: fresh.noteId, pageId: itemPageId(fresh.noteId), number: 1 };
