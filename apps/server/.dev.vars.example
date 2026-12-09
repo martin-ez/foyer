@@ -15,6 +15,10 @@ GOOGLE_CLIENT_SECRET=
 CLOUDFLARE_ANALYTICS_TOKEN=
 CLOUDFLARE_ACCOUNT_ID=
 
+# The token the restore script sends, to roll the household back or load one of its weekly copies.
+# Without it, the backend refuses every restore.
+RESTORE_TOKEN=
+
 # Lets people sign in without Google, at http://localhost:8787/auth/dev?email=you@example.com.
 DEV_SIGN_IN=1
 

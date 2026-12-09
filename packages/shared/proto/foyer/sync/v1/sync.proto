@@ -123,6 +123,10 @@ message Welcome {
   // The member whose session the connection carries. A device that holds what another member sees,
   // as when someone else signed in on the same browser since, stops without sending anything.
   string member_id = 2;
+  // Which version of the household the device is talking to: a UUID version 7 made each time the
+  // household is restored, empty until the first. A device that last saw another drops everything
+  // it received, keeps its unsent changes, and catches up from the start.
+  string generation = 3;
 }
 
 // What became of each change in a push.

@@ -43,7 +43,7 @@ Pinch zooms within a page so people can write in detail. On a wide screen, two f
 
 **Why:**
 - Foyer should feel tangible, like a planner and a notebook. A fixed shape keeps scribbles in the same place on every device and at every zoom level, and the messy, layered look is part of the fun. Pinch belongs to writing, because writing on pages is central. Giving a page the whole width is zooming in on it, so it takes the same gesture rather than one of its own.
-- Paper sizes and points keep handwriting at its real size on every device. Week and month pages show the day pages' columns and the days' squares under their own ink, so they take the size of what they show rather than a paper size. Text is already sized in points, and PDF uses them, so exporting a page (#56) needs no conversion.
+- Paper sizes and points keep handwriting at its real size on every device. Week and month pages show the day pages' columns and the days' squares under their own ink, so they take the size of what they show rather than a paper size. Text is already sized in points.
 - A size stored with each page travels with it, so an older app still draws a page of a size added after it was built.
 - Each page has one owner, so who sees it follows one rule, as for ink.
 - A page must look the same everywhere, so its guides are stored with it rather than chosen on each device or by each person. Starting a page with the guides of the page before it keeps a notebook's paper the same without anyone choosing it again for each page.

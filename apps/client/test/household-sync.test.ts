@@ -77,8 +77,8 @@ class HouseholdEnd {
     this.closedByDevice = true;
   }
 
-  welcome(seq: number, memberId = me) {
-    this.#say({ case: "welcome", value: { seq: BigInt(seq), memberId } });
+  welcome(seq: number, memberId = me, generation = "") {
+    this.#say({ case: "welcome", value: { seq: BigInt(seq), memberId, generation } });
   }
 
   reply(rows: RowInit[], cursor: number, done = true) {
@@ -952,6 +952,81 @@ describe("losing the connection", () => {
     expect(household().closedByDevice).toBe(true);
     expect(sync.getState().status).toBe("offline");
     expect(connections).toHaveLength(1);
+  });
+});
+
+describe("a restored household", () => {
+  const restored = "019b0a00-0000-7000-8000-000000000001";
+
+  function reconnectedTo(generation: string, seq = 3) {
+    household().closeWith(1001);
+    vi.advanceTimersByTime(1000);
+    household().welcome(seq, me, generation);
+  }
+
+  it("drops what the device received, and catches up from the start", () => {
+    startUpToDate();
+    household().update(spaceRow(7, { ...home, name: "Our home" }));
+
+    reconnectedTo(restored);
+    const whileCatchingUp = names();
+    household().reply([spaceRow(1, inbox), spaceRow(2, home)], 3);
+
+    expect(whileCatchingUp).toEqual([]);
+    expect(household().pulls()).toEqual([0]);
+    expect(names()).toEqual(["Inbox", "Home"]);
+  });
+
+  it("keeps the rows of the restored household even when they're older than those it dropped", () => {
+    startUpToDate();
+    household().update(spaceRow(7, { ...home, name: "Our home" }));
+
+    reconnectedTo(restored);
+    household().reply([spaceRow(2, { ...home, name: "Home" })], 3);
+    household().update({
+      seq: 4n,
+      row: { case: "deleted", value: { kind: RowKind.SPACE, id: inbox.id } },
+    });
+    household().update(spaceRow(3, inbox));
+
+    expect(names()).toEqual(["Home"]);
+  });
+
+  it("keeps its unsent changes, shows them, and sends them again", () => {
+    startUpToDate();
+    household().closeWith(1006);
+    sync.renameSpace(home.id, "Our home");
+    vi.advanceTimersByTime(1000);
+
+    household().welcome(3, me, restored);
+    const sent = household().lastPush();
+    household().reply([spaceRow(1, inbox), spaceRow(2, home)], 3);
+
+    expect(sent.changes.map(nameIn)).toEqual(["Our home"]);
+    expect(names()).toEqual(["Inbox", "Our home"]);
+    expect(sync.getState().unsaved).toBe(1);
+  });
+
+  it("pulls the ink of the page it shows again from the start", () => {
+    const day = dayPageId("2026-11-25");
+    sync.followInk(day);
+    startUpToDate();
+    household().inkReply(day, [], 9);
+
+    reconnectedTo(restored);
+
+    expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
+  });
+
+  it("starts over only once, and catches up from where it left off after that", () => {
+    startUpToDate();
+    reconnectedTo(restored);
+    household().reply([spaceRow(3, home)], 3);
+
+    reconnectedTo(restored, 5);
+
+    expect(household().pulls()).toEqual([3]);
+    expect(names()).toEqual(["Home"]);
   });
 });
 
@@ -3650,10 +3725,12 @@ describe("keeping the household on the device", () => {
     rows = new Map<string, KeptRow>();
     cursors = new Map<string, bigint>();
     opened = new Map<string, number>();
+    generation = "";
     load = async (): Promise<KeptHousehold> => ({
       rows: [...this.rows.values()].map(({ row }) => row),
       cursors: new Map(this.cursors),
       opened: new Map(this.opened),
+      generation: this.generation,
     });
     keepRow = (row: KeptRow) => {
       this.rows.set(`${row.kind} ${row.id}`, row);
@@ -3675,6 +3752,11 @@ describe("keeping the household on the device", () => {
         this.cursors.delete(pageId);
         this.opened.delete(pageId);
       }
+    };
+    startOver = (generation: string) => {
+      this.rows.clear();
+      this.cursors.clear();
+      this.generation = generation;
     };
   }
 
@@ -3775,6 +3857,30 @@ describe("keeping the household on the device", () => {
     expect(names()).toEqual(["Our home"]);
     household().welcome(6);
     expect(household().pulls()).toEqual([6]);
+  });
+
+  it("forgets what it kept once the household was restored, and keeps the generation", async () => {
+    const restored = "019b0a00-0000-7000-8000-000000000001";
+    keep(spaceRow(1, inbox), spaceRow(2, home), strokeRow(3, first, day));
+    store.keepCursor("", 7n);
+    store.keepCursor(day, 3n);
+    store.keepOpened(day, 1);
+
+    await started();
+    household().welcome(9, me, restored);
+    const keptOnWelcome = { rows: store.rows.size, cursors: store.cursors.size };
+    household().reply([spaceRow(2, home)], 9);
+
+    expect(household().pulls()).toEqual([0]);
+    expect(keptOnWelcome).toEqual({ rows: 0, cursors: 0 });
+    expect(store.generation).toBe(restored);
+    expect([...store.rows.keys()]).toEqual([`space ${home.id}`]);
+    expect(store.opened.get(day)).toBe(1);
+
+    launch();
+    await started();
+    household().welcome(9, me, restored);
+    expect(household().pulls()).toEqual([9]);
   });
 
   it("pulls the ink of each page it keeps in turn on connecting, the shown page first and last", async () => {
@@ -3893,7 +3999,7 @@ describe("keeping the household on the device", () => {
 
     sync.start();
     expect(canOpenPage(sync.getState(), farAhead)).toBe(true);
-    loaded({ rows: [], cursors: new Map(), opened: new Map() });
+    loaded({ rows: [], cursors: new Map(), opened: new Map(), generation: "" });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(canOpenPage(sync.getState(), farAhead)).toBe(false);

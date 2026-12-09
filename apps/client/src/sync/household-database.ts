@@ -25,7 +25,7 @@ export type SqlDatabase = {
 
 /** The layout of the copy of the household's data. A database made with another layout is rebuilt
  *  from the household, keeping only the tables in `keptAcrossLayouts`. */
-export const copyLayout = 1;
+export const copyLayout = 2;
 
 const keptAcrossLayouts = ["unsent_changes", "opened_pages"];
 
@@ -53,11 +53,17 @@ const copyTables = `
   CREATE TABLE cursors (
     page_id TEXT PRIMARY KEY,
     cursor INTEGER NOT NULL
-  ) WITHOUT ROWID;`;
+  ) WITHOUT ROWID;
+  CREATE TABLE generation (generation TEXT NOT NULL);`;
 
 type Write = { source: string; values: BindValue[] };
 
-const nothingKept: KeptHousehold = { rows: [], cursors: new Map(), opened: new Map() };
+const nothingKept: KeptHousehold = {
+  rows: [],
+  cursors: new Map(),
+  opened: new Map(),
+  generation: "",
+};
 
 /** A device's copy of its member's household in SQLite, with the ink of the pages it keeps, when
  *  each was last opened, and unsent changes. Writes are kept in order, in one transaction for each
@@ -135,6 +141,10 @@ export class HouseholdDatabase implements HouseholdStore {
         "SELECT page_id, opened_at FROM opened_pages",
         [],
       );
+      const [kept] = await database.getAllAsync<{ generation: string }>(
+        "SELECT generation FROM generation",
+        [],
+      );
       const openedAt = new Map(opened.map(({ page_id, opened_at }) => [page_id, opened_at]));
       let rows: Row[];
       try {
@@ -146,6 +156,7 @@ export class HouseholdDatabase implements HouseholdStore {
         rows,
         cursors: new Map(cursors.map(({ page_id, cursor }) => [page_id, BigInt(cursor)])),
         opened: openedAt,
+        generation: kept?.generation ?? "",
       };
     });
   }
@@ -189,6 +200,13 @@ export class HouseholdDatabase implements HouseholdStore {
     }
   }
 
+  startOver(generation: string): void {
+    for (const table of ["household_rows", "cursors", "generation"]) {
+      this.#write(`DELETE FROM ${table}`);
+    }
+    this.#write("INSERT INTO generation (generation) VALUES (?)", generation);
+  }
+
   /** Stops keeping anything, waits for what's being written, closes the database and deletes it.
    *  Resolves once it's deleted. */
   forget(): Promise<void> {
@@ -204,7 +222,7 @@ export class HouseholdDatabase implements HouseholdStore {
    *  file to read. Resolves once it's closed. */
   keepOnlyUnsent(): Promise<void> {
     if (!this.#closed) {
-      for (const table of ["household_rows", "cursors", "opened_pages"]) {
+      for (const table of ["household_rows", "cursors", "opened_pages", "generation"]) {
         this.#write(`DELETE FROM ${table}`);
       }
     }

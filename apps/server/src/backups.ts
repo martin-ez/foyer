@@ -1,0 +1,310 @@
+import { inkReplyLimits } from "./ink";
+import { latestSeq, pullReplyRowLimit } from "./rows";
+
+const hour = 60 * 60 * 1000;
+const day = 24 * hour;
+
+/** How long after a copy starts the next one is due, at the quiet hour. */
+export const copyInterval = 7 * day;
+
+/** How many finished copies are kept. Older ones, and unfinished ones, are deleted. */
+export const keptCopies = 4;
+
+/** The hour copies start at, in the time zone of the household's first Google connection, or UTC
+ *  without one. */
+export const quietHour = 3;
+
+/** The most a chunk of a copy holds, as for a pull reply: rows, and bytes of JSON lines. */
+export const chunkLimits = { rows: pullReplyRowLimit, bytes: inkReplyLimits.bytes };
+
+/** How long the household waits to try a step of a copy again after one fails. */
+export const copyRetryDelay = 15 * 60 * 1000;
+
+/** What a finished copy holds, written last as `<name>/manifest.json`: the household's latest
+ *  change and storage change, each table's number of chunks, and when the copy was made. */
+export type Manifest = {
+  seq: number;
+  migration: number;
+  tables: Record<string, number>;
+  startedAt: string;
+  finishedAt: string;
+};
+
+type Copying = {
+  name: string;
+  startedAt: number;
+  migration: number;
+  tables: string[];
+  table: number;
+  afterRowid: number;
+  chunks: Record<string, number>;
+};
+
+type CopyState = { nextAt: number; copying?: Copying; cleaning?: boolean };
+
+const stateKey = "backups";
+const rowidColumn = "rowid_in_copy";
+
+/** The household's tables, by name, leaving out SQLite's and Cloudflare's own. */
+export function householdTables(sql: SqlStorage): string[] {
+  return sql
+    .exec<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table'
+       AND substr(name, 1, 7) != 'sqlite_' AND substr(name, 1, 4) != '_cf_' ORDER BY name`,
+    )
+    .toArray()
+    .map(({ name }) => name);
+}
+
+/** The number of the last storage change the household ran. */
+export function lastMigration(sql: SqlStorage): number {
+  return (
+    sql.exec<{ number: number | null }>("SELECT max(number) AS number FROM migrations").one()
+      .number ?? 0
+  );
+}
+
+/** Where a chunk of a copy is kept: chunks of each table are numbered from 1. */
+export function chunkKey(name: string, table: string, chunk: number): string {
+  return `${name}/${table}/${chunk}.jsonl`;
+}
+
+/** Where a copy's manifest is kept. A copy without one is unfinished. */
+export function manifestKey(name: string): string {
+  return `${name}/manifest.json`;
+}
+
+/** The names of the finished copies in the bucket, newest first. */
+export async function finishedCopies(bucket: R2Bucket): Promise<string[]> {
+  return (await copiesIn(bucket)).finished;
+}
+
+/** Copies the household to R2 every `copyInterval`, at the quiet hour, a chunk at each run of its
+ *  alarm, then deletes the copies no longer kept. Without a bucket, as on previews, it does
+ *  nothing. */
+export class Backups {
+  readonly #storage: DurableObjectStorage;
+  readonly #bucket: R2Bucket | undefined;
+  readonly #wake: (at: number) => void;
+
+  /** `wake` asks for the household's alarm, which runs `work`, at a time. */
+  constructor(
+    storage: DurableObjectStorage,
+    bucket: R2Bucket | undefined,
+    wake: (at: number) => void,
+  ) {
+    this.#storage = storage;
+    this.#bucket = bucket;
+    this.#wake = wake;
+  }
+
+  /** Asks for the alarm when the next step of copying is due. */
+  schedule(): void {
+    if (!this.#bucket) return;
+    const state = this.#state();
+    this.#wake(state.copying || state.cleaning ? Date.now() : state.nextAt);
+  }
+
+  /** Takes the next step, if one is due: copies one chunk, writes a copy's manifest, or deletes a
+   *  batch of copies no longer kept. A step that fails is tried again later. */
+  async work(): Promise<void> {
+    const bucket = this.#bucket;
+    if (!bucket) return;
+    try {
+      await this.#step(bucket);
+      this.schedule();
+    } catch (error) {
+      console.error(`Copying the household failed: ${error}`);
+      this.#wake(Date.now() + copyRetryDelay);
+    }
+  }
+
+  #state(): CopyState {
+    const kept = this.#storage.kv.get<CopyState>(stateKey);
+    if (kept) return kept;
+    const state = { nextAt: quietHourAtOrAfter(Date.now() + hour, this.#timeZone()) };
+    this.#storage.kv.put(stateKey, state);
+    return state;
+  }
+
+  async #step(bucket: R2Bucket): Promise<void> {
+    const { sql } = this.#storage;
+    const state = this.#state();
+    const now = Date.now();
+    if (state.cleaning) {
+      const more = await deleteOneBatchNotKept(bucket);
+      this.#storage.kv.put(stateKey, more ? state : { nextAt: state.nextAt });
+      return;
+    }
+    let copying = state.copying;
+    if (!copying) {
+      if (now < state.nextAt) return;
+      const name = new Date(now).toISOString().slice(0, 10);
+      if (await bucket.head(manifestKey(name))) {
+        this.#storage.kv.put(stateKey, { nextAt: this.#nextAfter(now) });
+        return;
+      }
+      copying = startCopy(sql, name, now);
+    } else if (copying.migration !== lastMigration(sql)) {
+      copying = startCopy(sql, copying.name, copying.startedAt);
+    }
+
+    for (;;) {
+      const table: string | undefined = copying.tables[copying.table];
+      if (table === undefined) break;
+      const chunk = readChunk(sql, table, copying.afterRowid);
+      const done = copying.chunks[table] ?? 0;
+      if (chunk.lines.length > 0) {
+        await bucket.put(chunkKey(copying.name, table, done + 1), `${chunk.lines.join("\n")}\n`);
+      }
+      const chunks: Record<string, number> = {
+        ...copying.chunks,
+        [table]: done + (chunk.lines.length > 0 ? 1 : 0),
+      };
+      copying = chunk.more
+        ? { ...copying, afterRowid: chunk.lastRowid, chunks }
+        : { ...copying, table: copying.table + 1, afterRowid: 0, chunks };
+      if (chunk.lines.length > 0) {
+        this.#storage.kv.put(stateKey, { nextAt: state.nextAt, copying });
+        return;
+      }
+    }
+
+    const finished = copying;
+    const manifest: Manifest = {
+      seq: latestSeq(sql),
+      migration: finished.migration,
+      tables: Object.fromEntries(finished.tables.map((name) => [name, finished.chunks[name] ?? 0])),
+      startedAt: new Date(finished.startedAt).toISOString(),
+      finishedAt: new Date(now).toISOString(),
+    };
+    await bucket.put(manifestKey(finished.name), JSON.stringify(manifest, null, 2));
+    this.#storage.kv.put(stateKey, { nextAt: this.#nextAfter(finished.startedAt), cleaning: true });
+  }
+
+  #nextAfter(startedAt: number): number {
+    return quietHourAtOrAfter(startedAt + copyInterval - 12 * hour, this.#timeZone());
+  }
+
+  #timeZone(): string {
+    const [first] = this.#storage.sql
+      .exec<{ time_zone: string }>(
+        "SELECT time_zone FROM google_connections ORDER BY connected_at LIMIT 1",
+      )
+      .toArray();
+    return first && isTimeZone(first.time_zone) ? first.time_zone : "UTC";
+  }
+}
+
+/** The first whole hour at or after `at` that is the quiet hour in a time zone. */
+export function quietHourAtOrAfter(at: number, timeZone: string): number {
+  const hours = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" });
+  const first = Math.ceil(at / hour) * hour;
+  for (let each = first; each < first + 2 * day; each += hour) {
+    if (Number(hours.format(each)) === quietHour) return each;
+  }
+  return first;
+}
+
+function isTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function startCopy(sql: SqlStorage, name: string, startedAt: number): Copying {
+  return {
+    name,
+    startedAt,
+    migration: lastMigration(sql),
+    tables: householdTables(sql),
+    table: 0,
+    afterRowid: 0,
+    chunks: {},
+  };
+}
+
+function readChunk(
+  sql: SqlStorage,
+  table: string,
+  afterRowid: number,
+): { lines: string[]; lastRowid: number; more: boolean } {
+  const rows = sql.exec<Record<string, SqlStorageValue>>(
+    `SELECT rowid AS ${rowidColumn}, * FROM "${table}" WHERE rowid > ? ORDER BY rowid LIMIT ?`,
+    afterRowid,
+    chunkLimits.rows + 1,
+  );
+  const encoder = new TextEncoder();
+  const lines: string[] = [];
+  let bytes = 0;
+  let lastRowid = afterRowid;
+  for (const { [rowidColumn]: rowid, ...row } of rows) {
+    const line = JSON.stringify(copiedRow(table, row));
+    const size = encoder.encode(line).length + 1;
+    if (
+      lines.length === chunkLimits.rows ||
+      (lines.length > 0 && bytes + size > chunkLimits.bytes)
+    ) {
+      return { lines, lastRowid, more: true };
+    }
+    lines.push(line);
+    bytes += size;
+    lastRowid = Number(rowid);
+  }
+  return { lines, lastRowid, more: false };
+}
+
+function copiedRow(table: string, row: Record<string, SqlStorageValue>): Record<string, unknown> {
+  const copied: Record<string, unknown> = {};
+  for (const [column, value] of Object.entries(row)) {
+    copied[column] = value instanceof ArrayBuffer ? toBase64(new Uint8Array(value)) : value;
+  }
+  if (table === "google_connections") {
+    copied.refresh_token = "";
+    copied.access_token = null;
+    copied.access_token_expires_at = null;
+  }
+  return copied;
+}
+
+/** Writes bytes in base64, as a copy holds a blob. */
+export function toBase64(bytes: Uint8Array): string {
+  let text = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return btoa(text);
+}
+
+/** Reads bytes written in base64, as a copy holds a blob. */
+export function fromBase64(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+}
+
+async function copiesIn(bucket: R2Bucket): Promise<{ finished: string[]; unfinished: string[] }> {
+  const finished: string[] = [];
+  const unfinished: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const listed = await bucket.list({ delimiter: "/", cursor });
+    for (const folder of listed.delimitedPrefixes) {
+      const name = folder.slice(0, -1);
+      ((await bucket.head(manifestKey(name))) ? finished : unfinished).push(name);
+    }
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
+  return { finished: finished.sort().reverse(), unfinished };
+}
+
+async function deleteOneBatchNotKept(bucket: R2Bucket): Promise<boolean> {
+  const { finished, unfinished } = await copiesIn(bucket);
+  const [name] = [...unfinished, ...finished.slice(keptCopies)];
+  if (name === undefined) return false;
+  await bucket.delete(manifestKey(name));
+  const listed = await bucket.list({ prefix: `${name}/`, limit: 1000 });
+  if (listed.objects.length > 0) await bucket.delete(listed.objects.map(({ key }) => key));
+  return true;
+}
