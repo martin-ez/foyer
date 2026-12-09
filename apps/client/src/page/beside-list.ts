@@ -57,6 +57,14 @@ export function besideList(
   };
 }
 
+/** How tall the desk under a page's bar is at most, for a page of `page`'s size `width` points
+ *  wide on the screen: the page with the desk's margin above and below it, so that a page shorter
+ *  than its column, as on an iPad held upright, lies at the top, right under its bar. */
+export function deskHeightFor(page: PageSize, width: number): number {
+  if (!(page.width > 0) || !(width > 0)) return 0;
+  return (page.height * width) / page.width + deskMargin * 2;
+}
+
 /** How much desk a page's column keeps beside the page's left edge: the desk's margin, or the room
  *  `aside` a layout needs there for what it prints, such as a day's hours, where that's more. */
 export function deskBeside(aside: number = deskMargin): number {
