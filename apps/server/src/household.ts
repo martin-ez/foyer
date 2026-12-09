@@ -8,6 +8,7 @@ import {
   type Push,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { isOnAllowlist, removeFromAllowlistLocally } from "./allowlist";
+import { Backups, finishedCopies } from "./backups";
 import { placeAllCalendarStickers } from "./calendar-stickers";
 import { Calendars, type ConnectingAnswer, type ConnectingResult } from "./calendars";
 import {
@@ -22,7 +23,14 @@ import {
 import { applyPush } from "./changes";
 import { pullInk, strokesToRecord } from "./ink";
 import { type LiveConnection, LiveLane, newLiveConnection } from "./live";
-import { migrateHousehold, runJobs } from "./migrations";
+import {
+  finishLoading,
+  type Loading,
+  loadNextChunk,
+  readManifest,
+  startLoading,
+} from "./load-copy";
+import { householdMigrations, migrateHousehold, runJobs } from "./migrations";
 import { isOfflineLocally, takeOfflineLocally } from "./offline";
 import { canSeePage } from "./pages";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
@@ -50,6 +58,8 @@ export type LiveSession = { sessionId: string; member: Member; renewed: boolean 
 
 const goingAwayCloseCode = 1001;
 
+const beingRestored = "The household is being restored. Try again in a few minutes.";
+
 /** The headers in which the Worker tells the household whose session opens a sync connection. */
 export const syncConnectionHeaders = { member: "Foyer-Member", session: "Foyer-Session" };
 
@@ -62,6 +72,18 @@ type SyncConnection = {
 
 type HouseholdMessageInit = MessageInitShape<typeof HouseholdMessageSchema>["message"];
 
+/** Where loading a copy into the household has got to, or why it can't. */
+export type LoadingCopy = { problem: string } | { loaded: number; chunks: number; done: boolean };
+
+const householdJobs = { "place calendar stickers": placeAllCalendarStickers };
+
+type Restoring = { name: string; loading?: Loading };
+
+const restoringKey = "restoring";
+
+/** How far back the household can be rolled back. */
+export const rollbackLimit = 30 * day;
+
 /** The household's hub, with its own SQLite storage. Starting it runs the migrations and jobs it
  *  hasn't run yet, before it answers anything. It keeps devices in sync over WebSockets, which stay
  *  open while it sleeps, and answers their "ping" with "pong" without waking. */
@@ -70,11 +92,12 @@ export class Household extends DurableObject<Env> {
   readonly #alarm: EarliestAlarm;
   readonly #live: LiveLane;
   readonly #calendars: Calendars;
+  readonly #backups: Backups;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
     migrateHousehold(ctx.storage);
-    runJobs(ctx.storage, { "place calendar stickers": placeAllCalendarStickers });
+    runJobs(ctx.storage, householdJobs);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.#alarm = new EarliestAlarm(ctx.storage);
     const wake = (at: number) => this.#alarm.at(at);
@@ -89,25 +112,33 @@ export class Household extends DurableObject<Env> {
       wake,
       () => ctx.getWebSockets().length > 0,
     );
+    this.#backups = new Backups(ctx.storage, bindings.BACKUPS as R2Bucket | undefined, wake);
+    if (!this.#restoring()) this.#backups.schedule();
   }
 
   /** Opens a sync connection for the session the Worker checked, named by the headers in
-   *  `syncConnectionHeaders`, and welcomes it with the number of the household's latest change and
-   *  the session's member. Reads the changes made in Google Calendar soon after. */
+   *  `syncConnectionHeaders`, unless a copy is loading, and welcomes it with the household's latest
+   *  change and generation and the session's member. Reads Google Calendar's changes soon after. */
   override async fetch(request: Request): Promise<Response> {
     const memberId = request.headers.get(syncConnectionHeaders.member);
     const sessionId = request.headers.get(syncConnectionHeaders.session);
     if (!memberId || !sessionId || request.headers.get("Upgrade") !== "websocket") {
       return new Response(null, { status: 400 });
     }
-    if (isOfflineLocally(memberId, Date.now())) return new Response(null, { status: 503 });
+    if (isOfflineLocally(memberId, Date.now()) || this.#restoring()) {
+      return new Response(null, { status: 503 });
+    }
     const { 0: device, 1: household } = new WebSocketPair();
     this.ctx.acceptWebSocket(household);
     const live = newLiveConnection(Date.now());
     household.serializeAttachment({ memberId, sessionId, live } satisfies SyncConnection);
+    const { sql } = this.ctx.storage;
+    const generation = sql
+      .exec<{ generation: string }>("SELECT generation FROM household")
+      .one().generation;
     sendIfOpen(household, {
       case: "welcome",
-      value: { seq: BigInt(latestSeq(this.ctx.storage.sql)), memberId },
+      value: { seq: BigInt(latestSeq(sql)), memberId, generation },
     });
     this.#calendars.readSoon();
     return new Response(null, { status: 101, webSocket: device });
@@ -167,11 +198,16 @@ export class Household extends DurableObject<Env> {
     this.#live.closed(socket);
   }
 
-  /** Takes devices the household hasn't heard from for a minute off their pages, and keeps the
-   *  spaces' Google calendars and their events in step with Google. */
-  override async alarm(): Promise<void> {
-    this.#live.checkForSilence();
-    await this.#calendars.work();
+  /** Takes devices the household hasn't heard from for a minute off their pages, keeps the spaces'
+   *  Google calendars and their events in step with Google, and copies the household to R2 when a
+   *  copy is due. Does nothing while a copy is being loaded. */
+  override alarm(): Promise<void> {
+    return this.#alarm.run(async () => {
+      if (this.#restoring()) return;
+      this.#live.checkForSilence();
+      await this.#calendars.work();
+      await this.#backups.work();
+    });
   }
 
   #push(sender: WebSocket, memberId: string, push: Push): void {
@@ -215,6 +251,11 @@ export class Household extends DurableObject<Env> {
   }
 
   #stillSignedIn(socket: WebSocket): SyncConnection | null {
+    if (this.#restoring()) {
+      this.#live.closed(socket);
+      closeIfOpen(socket, goingAwayCloseCode, beingRestored);
+      return null;
+    }
     const connection = socket.deserializeAttachment() as SyncConnection | null;
     if (connection && this.#liveSession("id", connection.sessionId)) return connection;
     this.#live.closed(socket);
@@ -236,6 +277,7 @@ export class Household extends DurableObject<Env> {
    *  it before, or as a new member with their first spaces, whom connected devices then receive.
    *  Returns null for an account that isn't let in. */
   join(account: GoogleAccount): Member | null {
+    this.#refuseWhileRestoring();
     if (!isOnAllowlist(account.email)) return null;
     const { sql } = this.ctx.storage;
     const [existing] = sql
@@ -273,6 +315,7 @@ export class Household extends DurableObject<Env> {
    *  who signed in with it, or as a new member named after it. Returns null for an email that isn't
    *  let in. */
   joinWithoutGoogle(email: string): Member | null {
+    this.#refuseWhileRestoring();
     const address = email.trim().toLowerCase();
     if (!isOnAllowlist(address)) return null;
     const [existing] = this.ctx.storage.sql
@@ -300,6 +343,7 @@ export class Household extends DurableObject<Env> {
    *  Foyer's calendars, then makes the calendars their spaces wait for. Every device of theirs
    *  receives their connection, and every member who sees a space they hold its new state. */
   connectGoogle(memberId: string, answer: ConnectingAnswer): Promise<ConnectingResult> {
+    this.#refuseWhileRestoring();
     return this.#calendars.connect(memberId, answer);
   }
 
@@ -341,12 +385,14 @@ export class Household extends DurableObject<Env> {
   /** Disconnects a member's Google account, revoking Foyer's access at Google. The spaces they hold
    *  become paused. */
   disconnectGoogle(memberId: string): Promise<void> {
+    this.#refuseWhileRestoring();
     return this.#calendars.disconnect(memberId);
   }
 
   /** Starts a session for a member and returns its token, of which only a hash is stored. Removes
    *  the sessions that ended unused, and soon disconnects any member who left the allowlist. */
   async startSession(memberId: string): Promise<string> {
+    this.#refuseWhileRestoring();
     this.#calendars.soon();
     const token = newSecret();
     const tokenHash = await hashSecret(token);
@@ -375,6 +421,7 @@ export class Household extends DurableObject<Env> {
   /** Exchanges a one-time code for a new session, once. Returns null for a code that was never
    *  given, was used, or expired, and for a member whose email has left the allowlist. */
   async finishSignIn(code: string): Promise<{ token: string; member: Member } | null> {
+    this.#refuseWhileRestoring();
     const now = Date.now();
     const signInCode = this.#signInCodes.get(code);
     for (const [given, { expiresAt }] of this.#signInCodes) {
@@ -399,23 +446,27 @@ export class Household extends DurableObject<Env> {
    *  without use, or once its member's email leaves the allowlist. Using a session moves its last
    *  use forward at most once a day, and `renewed` says when this use did. */
   async sessionFor(token: string): Promise<LiveSession | null> {
+    this.#refuseWhileRestoring();
     return this.#liveSession("token_hash", await hashSecret(token));
   }
 
   /** Ends the session a token belongs to, if it hasn't ended already, and closes its sync
    *  connections. */
   async endSession(token: string): Promise<void> {
+    this.#refuseWhileRestoring();
     this.ctx.storage.sql.exec("DELETE FROM sessions WHERE token_hash = ?", await hashSecret(token));
     for (const socket of this.ctx.getWebSockets()) this.#stillSignedIn(socket);
   }
 
   /** Makes a capture key for a member, replacing any key they had, and returns it. */
   makeCaptureKey(memberId: string): Promise<string> {
+    this.#refuseWhileRestoring();
     return makeCaptureKey(this.ctx.storage, memberId, Date.now());
   }
 
   /** Removes a member's capture key, if they have one. */
   removeCaptureKey(memberId: string): void {
+    this.#refuseWhileRestoring();
     removeCaptureKey(this.ctx.storage.sql, memberId);
   }
 
@@ -431,6 +482,7 @@ export class Household extends DurableObject<Env> {
     key: string,
     title: string,
   ): Promise<"captured" | "unauthenticated" | "limited" | { problem: string }> {
+    this.#refuseWhileRestoring();
     const now = Date.now();
     const { sql } = this.ctx.storage;
     const used = await useCaptureKey(sql, key, now);
@@ -441,6 +493,98 @@ export class Household extends DurableObject<Env> {
     if (problem) return { problem };
     this.#sendUpdates(readRows(sql, captureTask(this.ctx.storage, used, trimmed, now)));
     return "captured";
+  }
+
+  /** Rolls the household back to how it was at a moment in the last 30 days, the next time it
+   *  starts, which `restart` makes it do now. Returns why it can't instead. */
+  async rollBackTo(at: number): Promise<{ problem: string } | null> {
+    const now = Date.now();
+    if (!Number.isFinite(at) || at >= now) return { problem: "That moment hasn't passed yet." };
+    if (at < now - rollbackLimit)
+      return { problem: "Only the last 30 days can be rolled back to." };
+    let bookmark: string;
+    try {
+      bookmark = await this.ctx.storage.getBookmarkForTime(at);
+    } catch (error) {
+      return { problem: `The household can't be rolled back: ${(error as Error).message}` };
+    }
+    await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+    return null;
+  }
+
+  /** Restarts the household, as a deploy does, which rolls it back if `rollBackTo` asked for it.
+   *  The call that makes it restart fails. */
+  restart(): void {
+    this.ctx.abort("Restarting to roll back.");
+  }
+
+  /** Gives the household a new generation, after it's restored, and closes every connection, so
+   *  devices connect again, drop what they received and download the household again. Returns
+   *  the new generation. */
+  startNewGeneration(): string {
+    const generation = newId();
+    this.ctx.storage.sql.exec("UPDATE household SET generation = ?", generation);
+    this.#closeEveryConnection("The household was restored.");
+    return generation;
+  }
+
+  /** Loads a finished copy from R2 in place of everything, a step at each call: the first empties
+   *  the household, each next loads a chunk, and the last gives it a new generation. Until then,
+   *  the household refuses everything else. Naming another copy starts again with it. */
+  async loadCopy(name: string): Promise<LoadingCopy> {
+    const bucket = this.env.BACKUPS as R2Bucket | undefined;
+    if (!bucket) return { problem: "This backend keeps no copies." };
+    const { storage } = this.ctx;
+    const restoring = storage.kv.get<Restoring>(restoringKey);
+    const loading = restoring?.name === name ? restoring.loading : undefined;
+    if (!loading) {
+      const manifest = await readManifest(bucket, name);
+      if (!manifest) {
+        const finished = await finishedCopies(bucket);
+        const listed =
+          finished.length > 0
+            ? `The finished copies are ${finished.join(", ")}.`
+            : "There are no finished copies.";
+        return { problem: `There's no finished copy named “${name}”. ${listed}` };
+      }
+      if (manifest.migration > householdMigrations.length) {
+        return { problem: "That copy was made by newer code than this backend runs." };
+      }
+      storage.kv.put(restoringKey, { name } satisfies Restoring);
+      this.#closeEveryConnection(beingRestored);
+      const started = startLoading(storage, name, manifest);
+      storage.kv.put(restoringKey, { name, loading: started } satisfies Restoring);
+      return { loaded: 0, chunks: started.chunks, done: false };
+    }
+    const next = await loadNextChunk(storage, bucket, loading);
+    if (next) {
+      storage.kv.put(restoringKey, { name, loading: next } satisfies Restoring);
+      return { loaded: next.loaded, chunks: next.chunks, done: false };
+    }
+    finishLoading(storage, loading);
+    migrateHousehold(storage);
+    runJobs(storage, householdJobs);
+    storage.kv.delete(restoringKey);
+    this.startNewGeneration();
+    this.#calendars.soon();
+    this.#calendars.readSoon();
+    this.#backups.schedule();
+    return { loaded: loading.chunks, chunks: loading.chunks, done: true };
+  }
+
+  #restoring(): boolean {
+    return this.ctx.storage.kv.get(restoringKey) !== undefined;
+  }
+
+  #refuseWhileRestoring(): void {
+    if (this.#restoring()) throw new Error(beingRestored);
+  }
+
+  #closeEveryConnection(reason: string): void {
+    for (const socket of this.ctx.getWebSockets()) {
+      this.#live.closed(socket);
+      closeIfOpen(socket, goingAwayCloseCode, reason);
+    }
   }
 
   #liveSession(by: "id" | "token_hash", value: string): LiveSession | null {
@@ -477,20 +621,35 @@ export class Household extends DurableObject<Env> {
 class EarliestAlarm {
   readonly #storage: DurableObjectStorage;
   #setting = Promise.resolve();
+  #running = 0;
+  #setInRun = false;
 
   constructor(storage: DurableObjectStorage) {
     this.#storage = storage;
   }
 
   at(time: number): void {
+    const duringRun = this.#running > 0;
     this.#setting = this.#setting
       .then(async () => {
         const current = await this.#storage.getAlarm();
-        if (current === null || current <= Date.now() || time < current) {
+        const running = duringRun && !this.#setInRun && current !== null && current <= Date.now();
+        if (current === null || running || time < current) {
           await this.#storage.setAlarm(time);
+          if (duringRun) this.#setInRun = true;
         }
       })
       .catch((error) => console.error(`Setting the household's alarm failed: ${error}`));
+  }
+
+  async run(work: () => Promise<void>): Promise<void> {
+    this.#running += 1;
+    this.#setInRun = false;
+    try {
+      await work();
+    } finally {
+      this.#running -= 1;
+    }
   }
 }
 

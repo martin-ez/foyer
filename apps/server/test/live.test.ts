@@ -563,3 +563,24 @@ describe("the daily limit for positions", () => {
     await alexsLaptop.next("liveLimit");
   });
 });
+
+describe("the household's alarm", () => {
+  function alarm(): Promise<number | null> {
+    return runInDurableObject(theHousehold(), (_, { storage }) => storage.getAlarm());
+  }
+
+  it("isn't put off by a later time while it's due, and its run sets the later one", async () => {
+    fakeClock(Date.parse("2036-11-15T12:00:00Z"));
+    const due = Date.now();
+    await runInDurableObject(theHousehold(), (_, { storage }) => storage.setAlarm(due));
+    vi.advanceTimersByTime(1000);
+
+    const [alexs] = await onPage(today, alex, sam);
+    const enteredAt = Date.now();
+    await alexs.settle();
+
+    expect(await alarm()).toBe(due);
+    expect(await runDurableObjectAlarm(theHousehold())).toBe(true);
+    expect(await alarm()).toBe(enteredAt + silenceLimit);
+  });
+});

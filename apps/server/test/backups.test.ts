@@ -1,0 +1,499 @@
+import { reset, runInDurableObject } from "cloudflare:test";
+import { env, withEnv } from "cloudflare:workers";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { a4Portrait, dayPageId, encodeSamples } from "@foyer/shared";
+import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
+import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import type { Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { chunkLimits, copyInterval, keptCopies } from "../src/backups";
+import { fakeGoogle } from "../src/fake-google";
+import { theHousehold } from "../src/household";
+import worker from "../src/index";
+import { householdMigrations } from "../src/migrations";
+import { backendUrl, captureClient, sessionClient } from "./backend";
+import { connectGoogle } from "./calendar-helpers";
+import {
+  type ChangeInit,
+  Device,
+  idOf,
+  itemCreate,
+  pageCreate,
+  signIn,
+  spaceCreate,
+  spaceRename,
+  strokeAdd,
+} from "./sync-device";
+
+const alex = "member@example.com";
+const startedAt = Date.parse("2036-11-15T12:00:00Z");
+const firstCopyAt = Date.parse("2036-11-16T03:00:00Z");
+const firstCopy = "2036-11-16";
+const restoreToken = "restore-token";
+const day = dayPageId("2036-11-15");
+
+const devices: Device[] = [];
+
+afterEach(async () => {
+  for (const device of devices.splice(0)) device.close();
+  vi.useRealTimers();
+  fakeGoogle.reset();
+  await emptyBucket();
+  await reset();
+});
+
+async function emptyBucket(): Promise<void> {
+  for (;;) {
+    const listed = await env.BACKUPS.list();
+    if (listed.objects.length === 0) return;
+    await env.BACKUPS.delete(listed.objects.map(({ key }) => key));
+  }
+}
+
+async function keys(prefix = ""): Promise<string[]> {
+  return (await env.BACKUPS.list({ prefix })).objects.map(({ key }) => key).sort();
+}
+
+async function folders(): Promise<string[]> {
+  return (await env.BACKUPS.list({ delimiter: "/" })).delimitedPrefixes.map((folder) =>
+    folder.slice(0, -1),
+  );
+}
+
+type Manifest = {
+  seq: number;
+  migration: number;
+  tables: Record<string, number>;
+  startedAt: string;
+  finishedAt: string;
+};
+
+async function manifestOf(name: string): Promise<Manifest | null> {
+  const object = await env.BACKUPS.get(`${name}/manifest.json`);
+  return object ? object.json<Manifest>() : null;
+}
+
+async function linesOf(key: string): Promise<Record<string, unknown>[]> {
+  const object = await env.BACKUPS.get(key);
+  const text = (await object?.text()) ?? "";
+  return text
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line));
+}
+
+async function rowsOf(name: string, table: string): Promise<Record<string, unknown>[]> {
+  const chunks = (await manifestOf(name))?.tables[table] ?? 0;
+  const rows: Record<string, unknown>[] = [];
+  for (let chunk = 1; chunk <= chunks; chunk++) {
+    rows.push(...(await linesOf(`${name}/${table}/${chunk}.jsonl`)));
+  }
+  return rows;
+}
+
+function runAlarm(): Promise<void> {
+  return runInDurableObject(theHousehold(), (household) => household.alarm());
+}
+
+async function copyAt(at: number, name: string): Promise<number> {
+  vi.setSystemTime(at);
+  let before = "";
+  for (let runs = 1; runs <= 200; runs++) {
+    await runAlarm();
+    const listed = (await keys()).join(" ");
+    if ((await manifestOf(name)) && listed === before) return runs;
+    before = listed;
+  }
+  throw new Error(`The copy ${name} didn't finish`);
+}
+
+async function connected(
+  email: string,
+): Promise<{ memberId: string; token: string; device: Device }> {
+  const { memberId, token } = await signIn(email);
+  const device = await Device.connect(token);
+  devices.push(device);
+  await device.welcome();
+  return { memberId, token, device };
+}
+
+async function pushInBatches(device: Device, changes: ChangeInit[]): Promise<void> {
+  for (let start = 0; start < changes.length; start += 100) {
+    await device.push(...changes.slice(start, start + 100));
+  }
+}
+
+function strokes(count: number, points = 2): ChangeInit[] {
+  const samples = encodeSamples({
+    x: Array.from({ length: points }, (_, index) => 40 + index),
+    y: Array.from({ length: points }, (_, index) => 60 + (index % 50)),
+    time: Array.from({ length: points }, (_, index) => index * 4),
+    force: Array.from({ length: points }, (_, index) => 0.3 + (index % 7) / 10),
+  });
+  return Array.from({ length: count }, () => strokeAdd({ pageId: day, samples }));
+}
+
+function restore(
+  body: unknown,
+  init: { token?: string; method?: string; secret?: string; text?: string } = {},
+) {
+  const { token = restoreToken, method = "POST", secret = restoreToken } = init;
+  const request = new Request(`${backendUrl}/restore`, {
+    method,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: method === "POST" ? (init.text ?? JSON.stringify(body)) : undefined,
+  });
+  return withEnv({ ...env, RESTORE_TOKEN: secret }, () =>
+    worker.fetch(request as Parameters<typeof worker.fetch>[0]),
+  ) as Promise<Response>;
+}
+
+async function loadCopy(name: string): Promise<number> {
+  for (let steps = 1; steps <= 200; steps++) {
+    const response = await restore({ copy: name });
+    if (!response.ok) throw new Error(await response.text());
+    const step = await response.json<{ done: boolean }>();
+    if (step.done) return steps;
+  }
+  throw new Error(`Loading ${name} didn't finish`);
+}
+
+async function received(device: Device): Promise<Row[]> {
+  return (await device.catchUp()).flatMap(({ rows }) => rows);
+}
+
+function namesOfSpaces(rows: Row[]): string[] {
+  return rows.flatMap(({ row }) => (row.case === "space" ? [row.value.name] : [])).sort();
+}
+
+function titlesOfItems(rows: Row[]): string[] {
+  return rows.flatMap(({ row }) => (row.case === "item" ? [row.value.title] : [])).sort();
+}
+
+describe("the household's weekly copy", () => {
+  it("starts at the quiet hour, and again 7 days after", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+
+    vi.setSystemTime(firstCopyAt - 60_000);
+    await runAlarm();
+    expect(await keys()).toEqual([]);
+
+    await copyAt(firstCopyAt, firstCopy);
+    vi.setSystemTime(firstCopyAt + copyInterval - 60_000);
+    await runAlarm();
+    expect(await folders()).toEqual([firstCopy]);
+
+    await copyAt(firstCopyAt + copyInterval, "2036-11-23");
+    expect(await folders()).toEqual([firstCopy, "2036-11-23"]);
+  });
+
+  it("asks for the household's alarm at the quiet hour", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+
+    const alarm = await runInDurableObject(theHousehold(), (_, { storage }) => storage.getAlarm());
+
+    expect(alarm).toBe(firstCopyAt);
+  });
+
+  it("writes each table in chunks across the alarm's runs, and its manifest last", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { device } = await connected(alex);
+    const added = [
+      pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait }),
+      ...strokes(chunkLimits.rows + 20),
+    ];
+    await pushInBatches(device, added);
+    device.close();
+
+    vi.setSystemTime(firstCopyAt);
+    await runAlarm();
+    const afterOneRun = await keys(`${firstCopy}/`);
+    const runs = await copyAt(firstCopyAt, firstCopy);
+    const manifest = await manifestOf(firstCopy);
+    const copied = await rowsOf(firstCopy, "strokes");
+
+    expect(afterOneRun).toHaveLength(1);
+    expect(afterOneRun[0]).toMatch(/\.jsonl$/);
+    expect(runs).toBeGreaterThan(2);
+    expect(manifest).toMatchObject({
+      migration: householdMigrations.length,
+      startedAt: new Date(firstCopyAt).toISOString(),
+    });
+    const fresh = await Device.connect((await signIn(alex)).token);
+    devices.push(fresh);
+    expect(manifest?.seq).toBe(await fresh.welcome());
+    expect(manifest?.tables.strokes).toBe(2);
+    expect(manifest?.tables.members).toBe(1);
+    expect(await linesOf(`${firstCopy}/strokes/1.jsonl`)).toHaveLength(chunkLimits.rows);
+    expect(copied.map(({ id }) => id).sort()).toEqual(
+      added
+        .slice(1)
+        .map((change) => idOf(change))
+        .sort(),
+    );
+    expect(await keys(`${firstCopy}/`)).toEqual(
+      expect.arrayContaining([`${firstCopy}/manifest.json`, `${firstCopy}/strokes/2.jsonl`]),
+    );
+  });
+
+  it("keeps a chunk under the most bytes a pull reply holds", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { device } = await connected(alex);
+    await pushInBatches(device, [
+      pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait }),
+      ...strokes(60, 4000),
+    ]);
+    device.close();
+
+    await copyAt(firstCopyAt, firstCopy);
+    const chunks = (await manifestOf(firstCopy))?.tables.strokes ?? 0;
+    const sizes = await Promise.all(
+      Array.from({ length: chunks }, async (_, index) => {
+        const object = await env.BACKUPS.head(`${firstCopy}/strokes/${index + 1}.jsonl`);
+        return object?.size ?? 0;
+      }),
+    );
+
+    expect(chunks).toBeGreaterThan(1);
+    for (const size of sizes) expect(size).toBeLessThanOrEqual(chunkLimits.bytes);
+    expect(await rowsOf(firstCopy, "strokes")).toHaveLength(60);
+  });
+
+  it("leaves Google's tokens out, and keeps Google's ids", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { token, device } = await connected(alex);
+    await connectGoogle(token);
+    await device.push(spaceCreate({ name: "Garden", kind: SpaceKind.SHARED }));
+    await runAlarm();
+    device.close();
+
+    await copyAt(firstCopyAt, firstCopy);
+    const [connection] = await rowsOf(firstCopy, "google_connections");
+    const calendars = await rowsOf(firstCopy, "space_calendars");
+
+    expect(connection).toMatchObject({
+      refresh_token: "",
+      access_token: null,
+      access_token_expires_at: null,
+      state: "connected",
+    });
+    expect(calendars.length).toBeGreaterThan(0);
+    for (const calendar of calendars) expect(calendar.google_calendar_id).toMatch(/\S/);
+  });
+
+  it(`keeps only the last ${keptCopies} finished copies, and deletes unfinished ones`, async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+    const earlier = ["2036-10-12", "2036-10-19", "2036-10-26", "2036-11-02", "2036-11-09"];
+    for (const name of earlier) {
+      await env.BACKUPS.put(`${name}/members/1.jsonl`, "{}\n");
+      await env.BACKUPS.put(`${name}/manifest.json`, "{}");
+    }
+    await env.BACKUPS.put("2036-11-12/members/1.jsonl", "{}\n");
+
+    await copyAt(firstCopyAt, firstCopy);
+
+    expect(await folders()).toEqual(["2036-10-26", "2036-11-02", "2036-11-09", firstCopy]);
+    expect(await keys("2036-10-26/")).toEqual([
+      "2036-10-26/manifest.json",
+      "2036-10-26/members/1.jsonl",
+    ]);
+  });
+});
+
+describe("restoring", () => {
+  it("is refused unless the Worker has a restore token", async () => {
+    const response = await restore({ copy: firstCopy }, { secret: "" });
+
+    expect(response.status).toBe(403);
+  });
+
+  it.each([
+    ["without", ""],
+    ["with another", "not-the-token"],
+  ])("refuses a request %s token", async (_, token) => {
+    const response = await restore({ copy: firstCopy }, { token });
+
+    expect(response.status).toBe(401);
+  });
+
+  it("only takes a POST", async () => {
+    expect((await restore(undefined, { method: "GET" })).status).toBe(405);
+  });
+
+  it.each([
+    ["isn't JSON", { text: "roll back" }],
+    ["names neither a moment nor a copy", { text: JSON.stringify({ when: "yesterday" }) }],
+  ])("refuses a request that %s", async (_, init) => {
+    const response = await restore(undefined, init);
+
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ["hasn't passed", () => new Date(Date.now() + 60_000).toISOString()],
+    ["is more than 30 days ago", () => new Date(Date.now() - 31 * 24 * 3_600_000).toISOString()],
+    ["isn't a time", () => "last tuesday"],
+  ])("refuses to roll back to a moment that %s", async (_, at) => {
+    const response = await restore({ at: at() });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("says which copies are finished when asked for one that isn't", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+    await copyAt(firstCopyAt, firstCopy);
+
+    const response = await restore({ copy: "2036-11-17" });
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(firstCopy);
+  });
+
+  it("loads a copy in place of everything, which devices then download from the start", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const alexs = await connected(alex);
+    const garden = spaceCreate({ name: "Garden", kind: SpaceKind.SHARED });
+    const watering = itemCreate({ spaceId: idOf(garden), title: "Water the plants" });
+    await alexs.device.push(garden, watering);
+    await copyAt(firstCopyAt, firstCopy);
+    const copiedSeq = (await manifestOf(firstCopy))?.seq ?? 0;
+    await alexs.device.push(
+      spaceRename(idOf(garden), "Allotment"),
+      itemCreate({ spaceId: idOf(garden), title: "Weed" }),
+    );
+
+    await loadCopy(firstCopy);
+    const closed = await alexs.device.closed;
+    const after = await connected(alex);
+    const rows = await received(after.device);
+    const renamed = await after.device.push(spaceRename(idOf(garden), "Orchard"));
+
+    expect(closed.code).toBe(1001);
+    expect(namesOfSpaces(rows)).toContain("Garden");
+    expect(namesOfSpaces(rows)).not.toContain("Allotment");
+    expect(titlesOfItems(rows)).toEqual(["Water the plants"]);
+    const [result] = renamed.results;
+    expect(result?.result.case).toBe("seq");
+    expect(Number(result?.result.value)).toBeGreaterThan(copiedSeq);
+  });
+
+  it("gives the household a new generation, which devices are welcomed with", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { token } = await connected(alex);
+    await copyAt(firstCopyAt, firstCopy);
+    const before = await Device.connect(token);
+    devices.push(before);
+    const generationBefore = (await before.next("welcome")).generation;
+
+    await loadCopy(firstCopy);
+    const after = await Device.connect(token);
+    devices.push(after);
+    const generationAfter = (await after.next("welcome")).generation;
+
+    expect(generationBefore).toBe("");
+    expect(generationAfter).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("keeps members signed in, and asks them to connect Google again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { token, device } = await connected(alex);
+    await connectGoogle(token);
+    await runAlarm();
+    device.close();
+    await copyAt(firstCopyAt, firstCopy);
+
+    await loadCopy(firstCopy);
+    const session = await sessionClient().getSession({}, bearer(token));
+    const after = await Device.connect(token);
+    devices.push(after);
+    await after.welcome();
+    const connections = (await received(after)).flatMap(({ row }) =>
+      row.case === "googleConnection" ? [row.value] : [],
+    );
+
+    expect(session.member?.name).toBe("member");
+    expect(connections.map(({ state }) => state)).toEqual([
+      GoogleConnectionState.NEEDS_RECONNECTING,
+    ]);
+  });
+
+  it("makes no copy of its own while a copy loads", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+    await copyAt(firstCopyAt, firstCopy);
+
+    await restore({ copy: firstCopy });
+    vi.setSystemTime(firstCopyAt + copyInterval);
+    for (let run = 0; run < 5; run++) await runAlarm();
+
+    expect(await folders()).toEqual([firstCopy]);
+  });
+
+  it("runs the storage changes newer than the copy's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { token } = await connected(alex);
+    await copyAt(firstCopyAt, firstCopy);
+    const manifest = (await manifestOf(firstCopy)) as Manifest;
+    await env.BACKUPS.put(
+      `${firstCopy}/manifest.json`,
+      JSON.stringify({ ...manifest, migration: manifest.migration - 1 }),
+    );
+    const households = (await linesOf(`${firstCopy}/household/1.jsonl`)).map(
+      ({ generation: _, ...household }) => household,
+    );
+    await env.BACKUPS.put(
+      `${firstCopy}/household/1.jsonl`,
+      `${households.map((household) => JSON.stringify(household)).join("\n")}\n`,
+    );
+
+    await loadCopy(firstCopy);
+    const after = await Device.connect(token);
+    devices.push(after);
+
+    expect((await after.next("welcome")).generation).toMatch(/\S/);
+  });
+
+  it("refuses connections and calls while a copy loads, without ending anyone's session", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { token } = await connected(alex);
+    const { key } = await captureClient().makeKey({}, bearer(token));
+    await copyAt(firstCopyAt, firstCopy);
+
+    const started = await restore({ copy: firstCopy });
+    const connecting = await Device.connect(token).then(
+      () => "opened",
+      () => "refused",
+    );
+    const calls = await Promise.all(
+      [
+        sessionClient().getSession({}, bearer(token)),
+        captureClient().makeKey({}, bearer(token)),
+        captureClient().capture({ title: "Call the plumber" }, bearer(key)),
+      ].map((call) =>
+        call.then(
+          () => null,
+          (error: unknown) => ConnectError.from(error).code,
+        ),
+      ),
+    );
+
+    expect(started.status).toBe(200);
+    expect(connecting).toBe("refused");
+    for (const code of calls) {
+      expect(code).not.toBeNull();
+      expect(code).not.toBe(Code.Unauthenticated);
+    }
+
+    await loadCopy(firstCopy);
+    expect((await sessionClient().getSession({}, bearer(token))).member?.name).toBe("member");
+  });
+});
+
+function bearer(token: string) {
+  return { headers: { Authorization: `Bearer ${token}` } };
+}

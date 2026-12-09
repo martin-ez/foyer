@@ -215,6 +215,8 @@ export type KeptHousehold = {
   cursors: ReadonlyMap<string, bigint>;
   /** When each page was last opened on the device, in milliseconds since 1970. */
   opened: ReadonlyMap<string, number>;
+  /** The household's generation the rows came from, empty if none. */
+  generation: string;
 };
 
 /** Where a device keeps what the household sends it between launches, with the ink of the pages it
@@ -233,6 +235,9 @@ export type HouseholdStore = {
   keepOpened(pageId: string, at: number): void;
   /** Forgets the strokes, ink cursor and opening time of pages whose ink isn't kept any more. */
   forgetPages(pageIds: readonly string[]): void;
+  /** Forgets every row and cursor, after the household was restored, and keeps the generation
+   *  that what the device receives from now on comes from. */
+  startOver(generation: string): void;
 };
 
 /** Whether the device can open a page now: any page while it's connected to the household, but
@@ -310,6 +315,7 @@ export class HouseholdSync {
   #pending: Pending[] = [];
   #problems: string[] = [];
   #cursor = 0n;
+  #generation = "";
   #status: SyncStatus = "offline";
   #state: SyncState;
   #connection: Connection | null = null;
@@ -383,7 +389,8 @@ export class HouseholdSync {
     this.#pending = [...restored, ...this.#pending];
   }
 
-  #restoreHousehold({ rows, cursors, opened }: KeptHousehold): void {
+  #restoreHousehold({ rows, cursors, opened, generation }: KeptHousehold): void {
+    this.#generation = generation;
     this.#apply(rows, "store");
     for (const [pageId, cursor] of cursors) {
       if (pageId === "") this.#cursor = cursor;
@@ -1471,6 +1478,9 @@ export class HouseholdSync {
           break;
         }
         this.#attempts = 0;
+        if (message.value.generation !== this.#generation) {
+          this.#startOver(message.value.generation);
+        }
         this.#status = "catching-up";
         this.#send({ case: "pull", value: { cursor: this.#cursor } });
         this.#updateKeptPages();
@@ -1531,6 +1541,15 @@ export class HouseholdSync {
       }
     }
     this.#changed();
+  }
+
+  #startOver(generation: string): void {
+    for (const rows of Object.values(this.#rowsOfKind)) rows.clear();
+    this.#deleted.clear();
+    this.#inkCursors.clear();
+    this.#cursor = 0n;
+    this.#generation = generation;
+    this.#store?.startOver(generation);
   }
 
   #receiveInk({ pageId, rows, cursor, done }: PullReply): void {

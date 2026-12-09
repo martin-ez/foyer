@@ -12,6 +12,7 @@ const settingsInPlaceOfDevVars: Record<string, string> = {
   WEB_APP_DEV_SERVER: "",
   CLOUDFLARE_ANALYTICS_TOKEN: "",
   CLOUDFLARE_ACCOUNT_ID: "",
+  RESTORE_TOKEN: "",
 };
 
 const { vars, secrets } = unstable_readConfig({ config: wranglerConfigPath });

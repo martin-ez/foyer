@@ -48,7 +48,7 @@ async function launchApp(): Promise<typeof DeviceStorage> {
 
 const change = { changeId: "a", encoded: new Uint8Array([1]), describe: "a change" };
 
-const nothingKept = { rows: [], cursors: new Map(), opened: new Map() };
+const nothingKept = { rows: [], cursors: new Map(), opened: new Map(), generation: "" };
 
 beforeEach(() => {
   files.folder = mkdtempSync(join(tmpdir(), "foyer-device-"));

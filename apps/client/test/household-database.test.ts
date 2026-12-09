@@ -110,6 +110,30 @@ describe("the household's copy on the iPad", () => {
     expect(kept.opened).toEqual(new Map());
   });
 
+  it("starts over for a restored household, keeping its generation, opening times and unsent changes", async () => {
+    const restored = "019b0a00-0000-7000-8000-000000000001";
+    const database = launch();
+    database.keepRow({ kind: "space", id: home, pageId: null, row: spaceRow(3, "Home") });
+    database.keepRow({ kind: "stroke", id: "a", pageId: day, row: strokeRow(4, "a", day) });
+    database.keepCursor("", 5n);
+    database.keepCursor(day, 4n);
+    database.keepOpened(day, 1_000);
+    database.unsent.keep([change("a")]);
+
+    database.startOver(restored);
+    database.keepRow({ kind: "space", id: home, pageId: null, row: spaceRow(2, "Home") });
+    await database.load();
+    const next = launch();
+
+    expect(await next.load()).toEqual({
+      rows: [spaceRow(2, "Home")],
+      cursors: new Map(),
+      opened: new Map([[day, 1_000]]),
+      generation: restored,
+    });
+    expect(await next.unsent.load()).toEqual([change("a")]);
+  });
+
   it("keeps unsent changes in the order they were made, until they're forgotten", async () => {
     const database = launch();
     database.unsent.keep([change("a"), change("b")]);
@@ -157,7 +181,12 @@ describe("the household's copy on the iPad", () => {
 
     const kept = await launch().load();
 
-    expect(kept).toEqual({ rows: [], cursors: new Map(), opened: new Map([[day, 1_000]]) });
+    expect(kept).toEqual({
+      rows: [],
+      cursors: new Map(),
+      opened: new Map([[day, 1_000]]),
+      generation: "",
+    });
   });
 
   it("closes and deletes the database when forgotten, and keeps nothing after", async () => {
@@ -172,7 +201,12 @@ describe("the household's copy on the iPad", () => {
     expect(removed).toEqual([file]);
     expect(opened[0]?.raw.isOpen).toBe(false);
     expect(database.closed).not.toBeNull();
-    expect(await database.load()).toEqual({ rows: [], cursors: new Map(), opened: new Map() });
+    expect(await database.load()).toEqual({
+      rows: [],
+      cursors: new Map(),
+      opened: new Map(),
+      generation: "",
+    });
     expect(await database.unsent.load()).toEqual([]);
     expect(await launch().unsent.load()).toEqual([]);
   });
@@ -191,7 +225,12 @@ describe("the household's copy on the iPad", () => {
     expect(opened[0]?.raw.isOpen).toBe(false);
     expect(database.closed).not.toBeNull();
     const next = launch();
-    expect(await next.load()).toEqual({ rows: [], cursors: new Map(), opened: new Map() });
+    expect(await next.load()).toEqual({
+      rows: [],
+      cursors: new Map(),
+      opened: new Map(),
+      generation: "",
+    });
     expect(await next.unsent.load()).toEqual([change("a")]);
   });
 
@@ -201,7 +240,12 @@ describe("the household's copy on the iPad", () => {
     database.keepCursor("", 5n);
     database.unsent.keep([change("a")]);
 
-    expect(await database.load()).toEqual({ rows: [], cursors: new Map(), opened: new Map() });
+    expect(await database.load()).toEqual({
+      rows: [],
+      cursors: new Map(),
+      opened: new Map(),
+      generation: "",
+    });
     expect(await database.unsent.load()).toEqual([]);
   });
 });

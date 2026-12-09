@@ -1,7 +1,7 @@
 # How do devices stay in sync with the household?
-Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291, #334 and #268
+Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291, #334, #268 and #56
 
-**Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or of row to sync, making something people do send several changes, deciding which devices receive something, or changing how devices connect, catch up or send their changes.
+**Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or of row to sync, making something people do send several changes, deciding which devices receive something, changing how devices connect, catch up or send their changes, or restoring the household.
 
 **Answer:**
 - **The household stores the current version of everything, each row stamped with the number of its last change.**
@@ -33,18 +33,19 @@ Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291, #334
   - Each change is remembered by its id, as any change is, so an action sent again is answered as it was the first time.
   - The device undoes a refused action whole, and says once that it couldn't be saved.
 - **The connection** is a WebSocket at `/sync`, which carries the session as calls do (`how-do-people-sign-in.md`). The Worker checks the session before the connection reaches the household, and takes the web app's cookie only from the backend's own site.
-  - Each binary WebSocket message is one Protocol Buffers message from `foyer.sync.v1`. A device sends `Push {push_id, changes[]}` and `Pull {cursor}`. The household sends `Welcome {seq, member_id}` when the connection opens, `Updates {rows[]}`, `Committed {push_id, results[]}` after a push's updates, and `PullReply {rows[], cursor, done}`.
+  - Each binary WebSocket message is one Protocol Buffers message from `foyer.sync.v1`. A device sends `Push {push_id, changes[]}` and `Pull {cursor}`. The household sends `Welcome {seq, member_id, generation}` when the connection opens, `Updates {rows[]}`, `Committed {push_id, results[]}` after a push's updates, and `PullReply {rows[], cursor, done}`.
   - A pull reply holds at most 500 rows, and never splits the rows of one change. The device pulls again from the reply's cursor until it's done.
   - The text "ping" is answered with "pong" by the runtime, which costs no requests. Devices send it every 30 seconds, and connect again after 75 seconds without hearing anything.
   - The same connection carries the live lane, which tells devices who is on which page and where they point (`what-does-the-live-lane-send.md`).
   - `Welcome` names the member whose session the connection carries. A device that holds what another member sees, such as a tab left open while someone else signed in on the same browser, stops connecting without sending anything, and opens again as the member now signed in: the web app reloads, and the iPad checks its session again. The first member's unsent changes stay kept for them.
+  - `Welcome` also names the household's generation, which changes each time the household is restored (`how-is-the-households-data-backed-up.md`). A device keeps the last one it saw, none counting as empty. When `Welcome`'s differs, the device drops everything it received, ink and cursors included, keeps its unsent changes, catches up from the start, sends them again, and keeps the new generation.
   - When a session ends, the household closes its connections with code 4401, and the device stops connecting until someone signs in. After any other drop, the device connects again, waiting longer after each failed attempt, up to 30 seconds. It catches up from its cursor and sends its unsaved changes again, as the same changes.
 - **What the web app stores:** what it receives, in memory, so it catches up in full when it opens.
   - It also keeps its member's unsent changes in the browser's IndexedDB, encoded as they're sent, and nothing else. A change is kept when it's made, and forgotten once the household commits or refuses it.
   - When the web app next opens and connects, it sends them again, as the same changes, before anything new, with each action's changes together. A change kept by two tabs is applied once, since the household answers a change sent again as it did the first time.
   - They're kept for the member who made them, and forgotten when the member signs out or the household ends their session. Another member signing in on the same browser never sends them.
 - **What the iPad stores:** a copy of what it receives, in a SQLite database of the signed-in member's own, with Expo's `expo-sqlite`.
-  - It holds the rows the household sends, with the strokes of the pages it keeps, the changes not yet committed, the household's cursor and each kept page's cursor.
+  - It holds the rows the household sends, with the strokes of the pages it keeps, the changes not yet committed, the household's cursor and generation, and each kept page's cursor.
   - At launch, the iPad reads it, then catches up from its cursor instead of downloading everything again.
   - It's only a copy: if an app update changes its layout, the app rebuilds it from the household. Unsent changes are kept as encoded changes, so a rebuild never loses them.
   - Signing out deletes it. The household ending the session, or another member opening on the iPad, as when someone signs in over the member, deletes all of it but the member's unsent changes, which the iPad keeps until that member signs in again, whoever signs in meanwhile, and sends then (`how-do-people-sign-in.md`).
@@ -65,6 +66,7 @@ The iPad receiving new strokes on every kept page as they're committed, not only
 - Ink is most of the data. Everything else is small enough for every device to hold, so lists, search and capture work offline.
 - Pulling a page's ink is the same loop as pulling the household, from a cursor of its own. Following the page last pulled keeps ink apart from presence, which drops a device after a minute of silence (`what-does-the-live-lane-send.md`). A WebSocket message must stay under 1 MB, and a long stroke can take tens of kilobytes.
 - Connections drop in bursts with no fault on the server (#4), so every device must connect again and pull from its cursor.
+- A restored household's rows can be numbered lower than those a device holds, which the device would keep over them, and its latest change can be behind the device's cursor. Starting over replaces what the device holds, and keeps only what exists nowhere else: its unsent changes.
 - A browser's tabs share one session cookie, and signing in starts a new session without ending the one before. A tab left open as one member would otherwise connect again as another, catch up on their rows into what it holds for the first, and send the first member's changes under the other's name (#220).
 - Sending a whole day's changes in one reply took 7 ms of CPU against a 10 ms limit (#4), so replies are capped.
 - Applying changes costs far more CPU than sending them: on the preview, a push of 100 changes took 30 to 230 ms, and one of 10 changes 5 to 26 ms (#107). Cloudflare only tolerates going over 10 ms now and then, and a device back from a long time offline sends its pushes one after another, so pushes are small.

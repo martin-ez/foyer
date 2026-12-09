@@ -1,5 +1,6 @@
 import { syncPath } from "@foyer/shared";
 import { handleCall, isCall } from "./calls";
+import { handleRestore, restorePath } from "./restore";
 import { handleSignIn } from "./sign-in";
 import { handleSyncConnection } from "./sync";
 import { serveWebApp } from "./web-app";
@@ -12,6 +13,7 @@ export default {
     if (pathname.startsWith("/auth/")) return handleSignIn(request);
     if (isCall(pathname)) return handleCall(request);
     if (pathname === syncPath) return handleSyncConnection(request);
+    if (pathname === restorePath) return handleRestore(request);
     return serveWebApp(request);
   },
 } satisfies ExportedHandler<Env>;
