@@ -189,36 +189,36 @@ describe("headOf", () => {
   });
   const seeds = { ...note("019a8f4e-5c00-7000-8000-0000000000f1", garden, "2026-11-29T23:30:00Z") };
   const first = { noteId: seeds.id, pageId: itemPageId(seeds.id), number: 1 };
+  const today = "2026-12-02";
 
   it("heads a note's first page with its title and the day it was made, on the device's own clock", () => {
     process.env.TZ = "Europe/London";
-    expect(headOf(first, seeds, false, "en-GB")).toEqual({
+    expect(headOf(first, seeds, false, today, "en-GB")).toEqual({
       title: seeds.title,
       day: "29 November 2026",
     });
     process.env.TZ = "Pacific/Auckland";
-    expect(headOf(first, seeds, false, "en-GB")?.day).toBe("30 November 2026");
+    expect(headOf(first, seeds, false, today, "en-GB")?.day).toBe("30 November 2026");
   });
 
   it("heads a fresh page with today only, and its weekday, since its note has no title yet", () => {
-    const now = new Date(2026, 11, 2, 9, 0);
-    expect(headOf(first, undefined, true, "en-GB", now)).toEqual({
+    expect(headOf(first, undefined, true, today, "en-GB")).toEqual({
       day: "Wednesday 2 December 2026",
     });
   });
 
   it("heads a note with no time it was made with its title alone", () => {
     const undated = { ...seeds, createdAt: undefined };
-    expect(headOf(first, undated, false, "en-GB")).toEqual({ title: seeds.title });
+    expect(headOf(first, undated, false, today, "en-GB")).toEqual({ title: seeds.title });
   });
 
   it("heads none of the pages added to a note", () => {
     const added = { noteId: seeds.id, pageId: "019a8f4e-5c00-7000-8000-0000000000f2", number: 2 };
-    expect(headOf(added, seeds, false, "en-GB")).toBeNull();
+    expect(headOf(added, seeds, false, today, "en-GB")).toBeNull();
   });
 
   it("heads nothing for a note this device doesn't know", () => {
-    expect(headOf(first, undefined, false, "en-GB")).toBeNull();
+    expect(headOf(first, undefined, false, today, "en-GB")).toBeNull();
   });
 });
 

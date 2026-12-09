@@ -9,11 +9,11 @@ import { Field } from "../design/field";
 import { NotePicture, Picture } from "../design/pictures";
 import { text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
-import { localToday } from "../page/calendar-date";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useOpenItem, useOpenNotebook } from "../shell/layers";
 import { Sheet, SheetBody } from "../shell/sheets";
+import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
 import { addedTo, type CaptureKind, captureDay, startOfCapture } from "./capture-start";
 
@@ -36,7 +36,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const [dropped, setDropped] = useState({ from: start, space: false, date: false });
   const [newEvent, setNewEvent] = useState<{ key: number; time: EventTimeDraft } | null>(null);
   const field = useRef<ComponentRef<typeof TextInput>>(null);
-  const today = localToday();
+  const today = useToday();
   const inbox = state.spaces.find(({ kind }) => kind === SpaceKind.INBOX);
   const startsFrom = dropped.from === start ? dropped : { space: false, date: false };
   const { space, date } = startOfCapture(start, state.spaces, startsFrom, kind);

@@ -87,16 +87,15 @@ export function guidesBefore(
 
 /** What a notebook's page prints at its head, in the device's days and language unless `locale`
  *  says otherwise: a note's first page, its `note`'s title and the day it was made; a `fresh` page,
- *  today with its weekday, such as "Wednesday 2 December 2026"; an added page, nothing. */
+ *  `today` with its weekday, such as "Wednesday 2 December 2026"; an added page, nothing. */
 export function headOf(
   page: NotePage,
   note: Item | undefined,
   fresh: boolean,
+  today: string,
   locale?: string,
-  now = new Date(),
 ): { title?: string; day?: string } | null {
   if (page.pageId !== itemPageId(page.noteId)) return null;
-  const today = localToday(now);
   if (fresh) return { day: `${weekdayOf(today, locale)} ${describeDate(today, locale)}` };
   if (!note) return null;
   const made = note.createdAt && localToday(new Date(timestampMs(note.createdAt)));

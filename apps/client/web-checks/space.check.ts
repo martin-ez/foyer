@@ -1,15 +1,26 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { onPhone } from "./moving";
 import {
   freshPage,
   newNote,
   notebookInCorner,
   notebookOnItsOwn,
+  openNotebookOf,
   openSpaceOfItsOwnAsNotebookMember,
   putNotebookBack,
   typeOn,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { addTask, bundleBuildTimeout, itemPage, taskRow, viewTitle } from "./tasks";
+import { upToDate } from "./sync-status";
+import {
+  addDatedTask,
+  addTask,
+  bundleBuildTimeout,
+  dayInBrowser,
+  itemPage,
+  taskRow,
+  viewTitle,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -88,3 +99,46 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   await expect(page.getByRole("button", { name: "Tulips by the gate", exact: true })).toBeHidden();
   await saveScreenshot(page, testInfo, "space-task-open");
 });
+
+test("moves a space's list, All lists and its notebook's fresh page on to the next day at midnight", async ({
+  page,
+}, testInfo) => {
+  const real = new Date();
+  await page.clock.install({
+    time: new Date(real.getFullYear(), real.getMonth(), real.getDate(), 23, 57),
+  });
+  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const tomorrow = await dayInBrowser(page, 1);
+  const task = await addDatedTask(page, tomorrow.date, {
+    title: `Collect the parcel ${Date.now()}`,
+  });
+  await expect(taskRow(page, task)).toContainText(tomorrow.said);
+  const [today, next] = [await noteDayInBrowser(page, 0), await noteDayInBrowser(page, 1)];
+  if (onPhone(page)) await openNotebookOf(page, space);
+  await expect(page.getByLabel(`Note, ${today.date}, page 1`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${space} · ${today.weekday} ${today.date}`)).toBeVisible();
+
+  await page.clock.fastForward("04:00");
+  await expect(page.getByLabel(`Note, ${next.date}, page 1`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${space} · ${next.weekday} ${next.date}`)).toBeVisible();
+  await upToDate(page);
+  await saveScreenshot(page, testInfo, "space-after-midnight-notebook");
+  if (onPhone(page)) await putNotebookBack(page);
+  await expect(taskRow(page, task)).toContainText("Today");
+  await page.getByRole("button", { name: "All lists" }).click();
+  const todayList = page.getByRole("list", { name: "Today" });
+  await expect(todayList.getByRole("button", { name: task })).toBeVisible();
+  await saveScreenshot(page, testInfo, "space-after-midnight-lists");
+});
+
+function noteDayInBrowser(page: Page, days: number): Promise<{ weekday: string; date: string }> {
+  return page.evaluate((offset) => {
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const date = { day: "numeric", month: "long", year: "numeric" } as const;
+    return {
+      weekday: new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(day),
+      date: new Intl.DateTimeFormat(undefined, date).format(day),
+    };
+  }, days);
+}

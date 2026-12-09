@@ -4,6 +4,7 @@ import { useLayout } from "../design/styles";
 import { BringListBack } from "../page/page-bar";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useInFront } from "../shell/in-front";
+import { useToday } from "../shell/today";
 import { DayTasks } from "../today/day-tasks";
 import {
   type CalendarParams,
@@ -20,7 +21,6 @@ import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { useOpenedOnDay } from "./opened-on-day";
-import { useToday } from "./use-today";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
  *  it runs and in its address: on a wide screen, a day's tasks beside its page, or a week's or a

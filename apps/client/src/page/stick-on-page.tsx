@@ -9,10 +9,10 @@ import { sizes, spacing } from "../design/tokens";
 import { Bar } from "../shell/bars";
 import { useHousehold } from "../shell/household";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
+import { useToday } from "../shell/today";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
 import { KindMark, SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
-import { localToday } from "./calendar-date";
 import { referencesOn, stickable } from "./references";
 
 /** The button above a free page that opens `StickOnPage`, with `beside` it other controls for
@@ -42,7 +42,7 @@ export function StickOnPage({
   const spaceId = state.items.get(itemId)?.spaceId ?? sync.freshNoteOf(itemId)?.spaceId;
   const matches = stickable(search, { pageId, itemId }, state);
   const references = referencesOn(pageId, state.stickers.values(), state.items);
-  const today = localToday();
+  const today = useToday();
   const elsewhere = (item: Item) => (item.spaceId === spaceId ? undefined : spaceOf(state, item));
 
   return (

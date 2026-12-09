@@ -24,7 +24,7 @@ afterEach(() => {
   process.env.TZ = zone;
 });
 
-const now = new Date("2026-12-02T15:00:00-04:00");
+const today = "2026-12-02";
 
 const alex = create(MemberSchema, { id: "019a8f4e-5c00-7000-8000-000000000001", name: "Alex" });
 const sam = create(MemberSchema, { id: "019a8f4e-5c00-7000-8000-000000000002", name: "Sam" });
@@ -102,7 +102,7 @@ function contentsOf<K extends CardContents["kind"]>(
 
 describe("the Calendar's card", () => {
   it("shows the device's month in weeks from Monday, with today and the days of other months", () => {
-    const calendar = contentsOf("calendar", cardContents({ kind: "calendar" }, source({}), now));
+    const calendar = contentsOf("calendar", cardContents({ kind: "calendar" }, source({}), today));
 
     expect(calendar.month).toBe("2026-12");
     expect(calendar.days).toHaveLength(35);
@@ -130,7 +130,7 @@ describe("the Calendar's card", () => {
 
     const calendar = contentsOf(
       "calendar",
-      cardContents({ kind: "calendar" }, source({ items }), now),
+      cardContents({ kind: "calendar" }, source({ items }), today),
     );
 
     expect(calendar.days.filter(({ events }) => events).map(({ date }) => date)).toEqual([
@@ -188,7 +188,7 @@ describe("the Inbox's card", () => {
           completions: [ticked("done")],
           spaces: [inbox, samsInbox, home],
         }),
-        now,
+        today,
       ),
     );
 
@@ -218,7 +218,7 @@ describe("a space's card", () => {
       cardContents(
         { kind: "space", spaceId: home.id },
         source({ items, completions: [ticked("done")] }),
-        now,
+        today,
       ),
     );
 
@@ -231,16 +231,16 @@ describe("a space's card", () => {
   it("shows a personal space with only its owner's chip", () => {
     const card = contentsOf(
       "space",
-      cardContents({ kind: "space", spaceId: garden.id }, source({}), now),
+      cardContents({ kind: "space", spaceId: garden.id }, source({}), today),
     );
 
     expect(card.seenBy.map(({ name }) => name)).toEqual(["Alex"]);
   });
 
   it("has no card for the Inbox as a space, or for a space that isn't listed", () => {
-    expect(cardContents({ kind: "space", spaceId: inbox.id }, source({}), now)).toBeNull();
+    expect(cardContents({ kind: "space", spaceId: inbox.id }, source({}), today)).toBeNull();
     expect(
-      cardContents({ kind: "space", spaceId: home.id }, source({ spaces: [inbox] }), now),
+      cardContents({ kind: "space", spaceId: home.id }, source({ spaces: [inbox] }), today),
     ).toBeNull();
   });
 });
@@ -249,7 +249,7 @@ describe("cardLabel", () => {
   it("names the Calendar's card by its month, the Inbox's by what waits, and a space's by its counts", () => {
     const items = [task("a", inbox.id), note("n", home.id), task("b", home.id)];
     const shown = (place: Parameters<typeof cardContents>[0]) => {
-      const contents = cardContents(place, source({ items }), now);
+      const contents = cardContents(place, source({ items }), today);
       return contents && cardLabel(contents, "en-GB");
     };
 
