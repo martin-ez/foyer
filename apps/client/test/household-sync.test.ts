@@ -3479,7 +3479,7 @@ describe("ink on pages", () => {
     return [...sync.getState().strokes.keys()].sort();
   }
 
-  it("pulls a page's ink when following it, until it has caught up", () => {
+  it("pulls a page's ink when it shows it, until it has caught up", () => {
     startUpToDate();
 
     sync.followInk(day);
@@ -3504,7 +3504,7 @@ describe("ink on pages", () => {
     ).toEqual(["", day]);
   });
 
-  it("pulls a page it follows again from where it caught up, as on connecting again", () => {
+  it("pulls the page it's on again from where it caught up on connecting again, counting what arrived since", () => {
     startUpToDate();
     sync.followInk(day);
     household().inkReply(day, [strokeRow(3, first)], 3);
@@ -3517,11 +3517,14 @@ describe("ink on pages", () => {
     vi.advanceTimersByTime(longestReconnectDelay);
     household().welcome(6);
 
-    expect(connections[0]?.inkPulls().map(({ cursor }) => cursor)).toEqual([0, 0, 5]);
+    expect(connections[0]?.inkPulls()).toEqual([
+      { pageId: day, cursor: 0 },
+      { pageId: nextDay, cursor: 0 },
+    ]);
     expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 5 }]);
   });
 
-  it("doesn't pull a page's ink again while following it", () => {
+  it("doesn't pull a page's ink again while it's on it", () => {
     startUpToDate();
     sync.followInk(day);
     household().inkReply(day, [strokeRow(3, first)], 3);
@@ -3531,7 +3534,7 @@ describe("ink on pages", () => {
     expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
   });
 
-  it("keeps a late reply for a page it no longer follows, without pulling it further", () => {
+  it("keeps a late reply for a page it no longer shows, without pulling it further", () => {
     startUpToDate();
     sync.followInk(day);
     sync.followInk(nextDay);
@@ -3545,7 +3548,7 @@ describe("ink on pages", () => {
     ]);
   });
 
-  it("pulls the ink of a page shown beside the one it follows, then follows its own again", () => {
+  it("pulls the ink of a page shown beside the one it's on, without pulling its own again", () => {
     startUpToDate();
     sync.followInk(day);
     household().inkReply(day, [strokeRow(3, first)], 3);
@@ -3553,32 +3556,29 @@ describe("ink on pages", () => {
     sync.showInk(nextDay);
     household().inkReply(nextDay, [strokeRow(4, second, nextDay)], 4, false);
     household().inkReply(nextDay, [], 5);
-    household().inkReply(day, [], 5);
 
     expect(household().inkPulls()).toEqual([
       { pageId: day, cursor: 0 },
       { pageId: nextDay, cursor: 0 },
       { pageId: nextDay, cursor: 4 },
-      { pageId: day, cursor: 3 },
     ]);
     expect(strokeIds()).toEqual([first, second]);
   });
 
-  it("follows the page beside it without pulling the one it leaves, which it had caught up with", () => {
+  it("moves on to the page beside it, and shows the one it leaves beside it, without pulling either again", () => {
     startUpToDate();
     sync.followInk(day);
     household().inkReply(day, [], 3);
     sync.showInk(nextDay);
     household().inkReply(nextDay, [], 4);
-    household().inkReply(day, [], 4);
 
     sync.followInk(nextDay);
     sync.showInk(day);
 
-    expect(household().inkPulls().slice(3)).toEqual([{ pageId: nextDay, cursor: 4 }]);
+    expect(household().inkPulls()).toHaveLength(2);
   });
 
-  it("pulls the page it leaves for the page beside it again, when it hadn't caught up with it", () => {
+  it("keeps pulling a page it moves off while pulling it, when it's still shown beside", () => {
     startUpToDate();
     sync.showInk(nextDay);
     sync.followInk(day);
@@ -3586,18 +3586,17 @@ describe("ink on pages", () => {
 
     sync.showInk(day);
     sync.followInk(nextDay);
+    household().inkReply(day, [], 4, false);
+    household().inkReply(day, [], 5);
 
     expect(household().inkPulls()).toEqual([
       { pageId: nextDay, cursor: 0 },
       { pageId: day, cursor: 0 },
-      { pageId: nextDay, cursor: 3 },
+      { pageId: day, cursor: 4 },
     ]);
-    household().inkReply(day, [], 4, false);
-    household().inkReply(nextDay, [], 5);
-    expect(household().inkPulls().slice(3)).toEqual([{ pageId: day, cursor: 0 }]);
   });
 
-  it("doesn't pull a page shown beside another while it still follows it", () => {
+  it("doesn't pull a page shown beside another while it's on it", () => {
     startUpToDate();
     sync.followInk(day);
     household().inkReply(day, [], 3);
@@ -3607,7 +3606,7 @@ describe("ink on pages", () => {
     expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
   });
 
-  it("pulls the pages shown beside the one it follows again on connecting again, but not those no longer shown", () => {
+  it("pulls the pages shown beside the one it's on again on connecting again, but not those no longer shown", () => {
     startUpToDate();
     sync.followInk(day);
     sync.showInk(nextDay);
@@ -3626,7 +3625,7 @@ describe("ink on pages", () => {
     ).toEqual([day, nextDay]);
   });
 
-  it("keeps the strokes the household adds and erases on the page it follows", () => {
+  it("keeps the strokes the household adds and erases on the page it's on", () => {
     startUpToDate();
     sync.followInk(day);
     household().inkReply(day, [strokeRow(3, first)], 3);
@@ -3634,6 +3633,109 @@ describe("ink on pages", () => {
     household().update(strokeRow(4, second), erasedRow(4, first));
 
     expect(strokeIds()).toEqual([second]);
+  });
+
+  it("keeps the strokes the household adds and erases on a page shown beside, as they're committed", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [], 3);
+    sync.showInk(nextDay);
+    household().inkReply(nextDay, [strokeRow(4, first, nextDay)], 4);
+
+    household().update(strokeRow(5, second, nextDay));
+    household().update(erasedRow(6, first));
+    household().closeWith(1006);
+    vi.advanceTimersByTime(longestReconnectDelay);
+    household().welcome(6);
+    household().inkReply(day, [], 6);
+
+    expect(strokeIds()).toEqual([second]);
+    expect(household().inkPulls()).toEqual([
+      { pageId: day, cursor: 3 },
+      { pageId: nextDay, cursor: 6 },
+    ]);
+  });
+
+  it("drops the strokes the household sends for pages it doesn't show", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [], 3);
+
+    household().update(strokeRow(4, first, nextDay));
+
+    expect(strokeIds()).toEqual([]);
+  });
+
+  it("pulls a page it left again from where it caught up, once it dropped a stroke sent for it", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [strokeRow(3, first)], 3);
+    sync.followInk(nextDay);
+    household().inkReply(nextDay, [], 4);
+    household().update(strokeRow(5, second, day));
+
+    sync.followInk(day);
+
+    expect(strokeIds()).toEqual([first]);
+    expect(household().inkPulls().at(-1)).toEqual({ pageId: day, cursor: 3 });
+  });
+
+  it("takes away a stroke erased on a page it left, without pulling the page again", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [strokeRow(3, first)], 3);
+    sync.followInk(nextDay);
+    household().inkReply(nextDay, [], 4);
+
+    household().update(erasedRow(5, first));
+    sync.followInk(day);
+
+    expect(strokeIds()).toEqual([]);
+    expect(household().inkPulls()).toHaveLength(2);
+  });
+
+  it("keeps the strokes sent for a page it's still pulling, without catching up past the pull", () => {
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [strokeRow(3, first)], 3, false);
+
+    household().update(strokeRow(7, second));
+    household().closeWith(1006);
+    vi.advanceTimersByTime(longestReconnectDelay);
+    household().welcome(7);
+
+    expect(strokeIds()).toEqual([first, second]);
+    expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
+  });
+
+  it("keeps showing a page shown in two places until neither shows it", () => {
+    const reconnected = (seq: number) => {
+      household().closeWith(1006);
+      vi.advanceTimersByTime(longestReconnectDelay);
+      household().welcome(seq);
+      household().inkReply(day, [], seq);
+      return household()
+        .inkPulls()
+        .map(({ pageId }) => pageId);
+    };
+    startUpToDate();
+    sync.followInk(day);
+    household().inkReply(day, [], 2);
+    sync.showInk(nextDay);
+    sync.showInk(nextDay);
+    household().inkReply(nextDay, [], 2);
+
+    sync.hideInk(nextDay);
+    household().update(strokeRow(3, first, nextDay));
+    const whileShownOnce = reconnected(3);
+    household().inkReply(nextDay, [], 3);
+    sync.hideInk(nextDay);
+    household().update(strokeRow(4, second, nextDay));
+    const onceHidden = reconnected(4);
+
+    expect(strokeIds()).toEqual([first]);
+    expect(whileShownOnce).toEqual([day, nextDay]);
+    expect(onceHidden).toEqual([day]);
   });
 
   it("adds a stroke at once, with its page when nobody has put anything on it yet", () => {
@@ -3883,7 +3985,7 @@ describe("keeping the household on the device", () => {
     expect(household().pulls()).toEqual([9]);
   });
 
-  it("pulls the ink of each page it keeps in turn on connecting, the shown page first and last", async () => {
+  it("pulls the ink of each page it keeps in turn on connecting, the shown page first", async () => {
     sync.followInk(day);
     await caughtUp();
 
@@ -3892,8 +3994,7 @@ describe("keeping the household on the device", () => {
     const kept = keptNow();
     expect(kept.has(dayAfter)).toBe(true);
     expect(pulled[0]).toBe(day);
-    expect(pulled.at(-1)).toBe(day);
-    expect(pulled).toHaveLength(kept.size + 1);
+    expect(pulled).toHaveLength(kept.size);
     expect(new Set(pulled)).toEqual(kept);
     expect(sync.getState().inkHeld).toEqual(kept);
   });
@@ -3937,6 +4038,45 @@ describe("keeping the household on the device", () => {
     expect(strokeIds()).toEqual([first]);
     expect([...store.rows.keys()]).toContain(`stroke ${first}`);
     expect([...store.rows.keys()]).not.toContain(`stroke ${second}`);
+  });
+
+  it("keeps the strokes sent for every page it keeps as they're committed, to show them offline", async () => {
+    sync.followInk(day);
+    await caughtUp();
+    answerInkPulls();
+
+    household().update(strokeRow(10, first, dayAfter));
+    household().closeWith(1006);
+
+    expect(strokeIds()).toEqual([first]);
+    expect([...store.rows.keys()]).toContain(`stroke ${first}`);
+    expect(store.cursors.get(dayAfter)).toBe(10n);
+    expect(canOpenPage(sync.getState(), dayAfter)).toBe(true);
+    launch();
+    await started();
+    expect(strokeIds()).toEqual([first]);
+    household().welcome(10);
+    household().reply([], 10);
+    answerInkPulls();
+    expect(household().inkPulls()).toContainEqual({ pageId: dayAfter, cursor: 10 });
+  });
+
+  it("keeps the strokes of the pages it shows, though they aren't among those it keeps", async () => {
+    sync.followInk(farAhead);
+    for (let index = 0; index < recentPagesKept; index++) {
+      vi.advanceTimersByTime(1);
+      sync.showInk(itemPageId(`019a8f4e-5c00-7000-8000-${String(index).padStart(12, "0")}`));
+    }
+    await caughtUp();
+    answerInkPulls();
+
+    household().update(strokeRow(10, first, farAhead));
+    vi.advanceTimersByTime(1);
+    sync.showInk(itemPageId("019a8f4e-5c00-7000-8000-0000000000ff"));
+
+    expect(keptNow().has(farAhead)).toBe(false);
+    expect(strokeIds()).toEqual([first]);
+    expect(store.cursors.get(farAhead)).toBe(10n);
   });
 
   it("forgets a page's strokes once it no longer keeps the page, but not those not yet sent", async () => {
@@ -4005,7 +4145,7 @@ describe("keeping the household on the device", () => {
     expect(canOpenPage(sync.getState(), farAhead)).toBe(false);
   });
 
-  it("keeps its own strokes once committed, though the connection follows another page", async () => {
+  it("keeps its own strokes once committed, though it shows another page", async () => {
     sync.followInk(day);
     await caughtUp([spaceRow(1, inbox), spaceRow(2, home), pageRow(2, { id: day })]);
     answerInkPulls();

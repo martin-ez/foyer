@@ -97,9 +97,7 @@ message Pull {
   // The cursor the device has caught up to, or 0 for everything. For a page's ink, the cursor of
   // that page's ink.
   int64 cursor = 1;
-  // A page the member sees, to pull only its strokes, added or erased after the cursor. Once it has
-  // pulled a page's ink, the device receives that page's new and erased strokes as Updates, until
-  // it pulls another page's ink.
+  // A page the member sees, to pull only its strokes, added or erased after the cursor.
   string page_id = 2;
 }
 
@@ -155,8 +153,8 @@ message Refusal {
 }
 
 // Rows a change just changed, sent to every connected device that can see them, the device that
-// made the change included. Strokes go only to the devices whose last ink pull was their page. A
-// change that had no effect sends that device its rows as they are.
+// made the change included, strokes on every page the member sees among them. A change that had no
+// effect sends that device its rows as they are.
 message Updates {
   repeated Row rows = 1;
 }

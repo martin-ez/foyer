@@ -61,9 +61,9 @@ type PageViewProps = {
   /** Views the view draws around the page and over everything on it, rather than on it, such as
    *  the hours beside a day and the line of now, laid out in its own points. */
   around?: ReactNode;
-  /** Whether this device is on the page, where others see it and its new ink arrives as it's
-   *  written: unless another page shown beside it is, whose view then hears `onPointed` when this
-   *  one is touched or pointed at, to move onto it. */
+  /** Whether this device is on the page, where others see it and whose ink it pulls first: unless
+   *  another page shown beside it is, whose view then hears `onPointed` when this one is touched or
+   *  pointed at, to move onto it. */
   on?: boolean;
   onPointed?: () => void;
   /** Whether the page's tools show, such as Add text: in the bar around it that holds them, as a

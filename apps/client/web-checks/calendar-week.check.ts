@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
   await openCard(page, "Calendar");
 });
 
-test("shows each day's ink in its column of the week, and puts a stroke written wholly within a column on its day", async ({
+test("shows each day's ink in its column of the week as it's written, and puts a stroke written wholly within a column on its day", async ({
   page,
 }, testInfo) => {
   const weeks = testInfo.project.name === "ipad" ? 44 : 45;
@@ -44,6 +44,11 @@ test("shows each day's ink in its column of the week, and puts a stroke written 
   await openWeek(page, weeks);
   const week = page.getByLabel(await describeWeekInBrowser(page, weeks), { exact: true });
   await expect.poll(() => inkPixels(page, week)).toBeGreaterThan(20);
+  const onWednesday = await inkPixels(page, week);
+  await iPad.addStrokes(wednesday, [
+    { samples: line({ x: 40, y: 400 }, { x: 500, y: 400 }), tool: Tool.MONOLINE, size: 12 },
+  ]);
+  await expect.poll(() => inkPixels(page, week)).toBeGreaterThan(onWednesday + 20);
 
   const fixture: unknown = strokeFixtureOf([
     stroke(line({ x: 870, y: 300 }, { x: 1080, y: 420 }), 0),

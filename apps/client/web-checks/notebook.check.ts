@@ -2,7 +2,7 @@ import { Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Locator, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { framesSentBy, inkDevice, inkFollowed, inkPixels, line } from "./ink";
+import { framesSentBy, inkDevice, inkPixels, lastInkPulled, line } from "./ink";
 import {
   addNotePage,
   chooseFromNoteMenu,
@@ -121,7 +121,7 @@ test("shows on a note's sticker the ink another device wrote on the note's first
   await openNotebookOf(page, space);
   const title = `Basket ${Date.now()}`;
   await newNote(page, title);
-  const firstPage = await inkFollowed(sent);
+  const firstPage = await lastInkPulled(sent);
   expect(firstPage).toMatch(/^item:/);
   await chooseFromNoteMenu(page, "Put under another item");
   await page.getByLabel("Put it under a task or note").fill(task);

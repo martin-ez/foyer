@@ -63,12 +63,7 @@ const beingRestored = "The household is being restored. Try again in a few minut
 /** The headers in which the Worker tells the household whose session opens a sync connection. */
 export const syncConnectionHeaders = { member: "Foyer-Member", session: "Foyer-Session" };
 
-type SyncConnection = {
-  memberId: string;
-  sessionId: string;
-  live: LiveConnection;
-  inkPageId?: string;
-};
+type SyncConnection = { memberId: string; sessionId: string; live: LiveConnection };
 
 type HouseholdMessageInit = MessageInitShape<typeof HouseholdMessageSchema>["message"];
 
@@ -164,7 +159,6 @@ export class Household extends DurableObject<Env> {
         const { sql } = this.ctx.storage;
         const { pageId } = received.message.value;
         const cursor = Number(received.message.value.cursor);
-        if (pageId !== "") socket.serializeAttachment({ ...connection, inkPageId: pageId });
         const page =
           pageId === ""
             ? pullRows(sql, connection.memberId, cursor)
@@ -236,15 +230,14 @@ export class Household extends DurableObject<Env> {
     for (const socket of this.ctx.getWebSockets()) {
       const connection = this.#stillSignedIn(socket);
       if (!connection) continue;
-      const sees = `${connection.memberId} ${connection.inkPageId ?? ""}`;
-      let message = encoded.get(sees);
+      const { memberId } = connection;
+      let message = encoded.get(memberId);
       if (message === undefined) {
         const visible = rows
-          .filter(({ visibleTo }) => visibleTo === null || visibleTo === connection.memberId)
-          .filter(({ inkPageId }) => inkPageId === undefined || inkPageId === connection.inkPageId)
+          .filter(({ visibleTo }) => visibleTo === null || visibleTo === memberId)
           .map(({ row }) => row);
         message = visible.length > 0 ? encode({ case: "updates", value: { rows: visible } }) : null;
-        encoded.set(sees, message);
+        encoded.set(memberId, message);
       }
       if (message) sendBytesIfOpen(socket, message);
     }
