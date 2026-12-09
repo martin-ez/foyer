@@ -15,6 +15,7 @@ import { DayBesideMonth, DayUnderMonth } from "./day-page";
 import { allDayOn, countOnDay, monthStickers, moreInHead } from "./day-stickers";
 import { ConnectGooglePrompt } from "./google-calendar-views";
 import { monthHeightByWidth } from "./month-layout";
+import { MovingPaper } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 
 /** The Calendar on a month, with the view's day ringed and its page under it on a phone, which a tap
@@ -135,31 +136,34 @@ function MonthPage({
     const tapped = tapOnCalendar(pageId, size, at);
     if (tapped !== null) onTapDay(tapped.date);
   };
+  const dayAt = (date: string) => layout?.days.find((day) => day.date === date)?.box;
   return (
-    <PageView
-      page={page}
-      ruling={layout?.ruling}
-      borrowed={wide ? monthStickers(month, state.stickers.values()) : []}
-      onOpenItem={onOpenItem}
-      onTapPage={tap}
-      around={layout ? <AroundCalendarPage layout={layout} picked={picked} /> : null}
-      on={on}
-      onPointed={onPointed}
-      bars={bars}
-    >
-      {layout ? (
-        <CalendarLabels
-          layout={layout}
-          today={today}
-          countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
-          allDayOn={(date) => allDayOn(date, state.stickers.values())}
-          moreOn={(date) => moreInHead(date, state.stickers.values())}
-          picked={picked}
-          onPickDay={picks ? onTapDay : undefined}
-          onOpenDay={onTapDay}
-        />
-      ) : null}
-    </PageView>
+    <MovingPaper size={size} dayAt={dayAt}>
+      <PageView
+        page={page}
+        ruling={layout?.ruling}
+        borrowed={wide ? monthStickers(month, state.stickers.values()) : []}
+        onOpenItem={onOpenItem}
+        onTapPage={tap}
+        around={layout ? <AroundCalendarPage layout={layout} picked={picked} /> : null}
+        on={on}
+        onPointed={onPointed}
+        bars={bars}
+      >
+        {layout ? (
+          <CalendarLabels
+            layout={layout}
+            today={today}
+            countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
+            allDayOn={(date) => allDayOn(date, state.stickers.values())}
+            moreOn={(date) => moreInHead(date, state.stickers.values())}
+            picked={picked}
+            onPickDay={picks ? onTapDay : undefined}
+            onOpenDay={onTapDay}
+          />
+        ) : null}
+      </PageView>
+    </MovingPaper>
   );
 }
 

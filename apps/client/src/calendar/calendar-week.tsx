@@ -16,6 +16,7 @@ import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead, weekDaysInk, weekStickers } from "./day-stickers";
 import { ConnectGooglePrompt } from "./google-calendar-views";
+import { MovingPaper } from "./moving";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day.
  *  Tapping a day's number opens the day, and tapping in a day's column adds to it there. Each
@@ -49,7 +50,8 @@ export function CalendarWeek({
     page.kind === "week" ? weekStickers(page.monday, state.stickers.values(), state.items) : [];
   const monday = page.kind === "week" ? page.monday : null;
   const daysInk = useMemo(() => (monday === null ? [] : weekDaysInk(monday)), [monday]);
-  const column = layout?.days.find(({ date }) => date === view.date)?.box;
+  const dayAt = (date: string) => layout?.days.find((day) => day.date === date)?.box;
+  const column = dayAt(view.date);
 
   const pageView = (
     <PageView
@@ -96,7 +98,9 @@ export function CalendarWeek({
       }
     >
       <WeekFitted onPhone={!wide} from={column?.x ?? 0} down={column?.height}>
-        {pageView}
+        <MovingPaper size={size} dayAt={dayAt}>
+          {pageView}
+        </MovingPaper>
       </WeekFitted>
     </PageBesideList>
   );

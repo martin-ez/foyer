@@ -163,11 +163,13 @@ export function PageSheet({
           : { x: size.width / 2, y: size.height / 2 };
     zoomTo(scroll.current, partShown(shown, fit, middle), false);
   }, [fit, fitBy, size.width, size.height, from]);
-  const top = view ? openingCamera(view, size, fitBy).y : 0;
+  const opening = view ? openingCamera(view, size, fitBy) : null;
+  const left = opening?.x ?? 0;
+  const top = opening?.y ?? 0;
   const deskHeight = view?.height ?? 0;
   useEffect(() => {
-    if (fit > 0) onFitted?.({ width: size.width * fit, top, deskHeight });
-  }, [fit, size.width, top, deskHeight, onFitted]);
+    if (fit > 0) onFitted?.({ width: size.width * fit, left, top, deskHeight });
+  }, [fit, size.width, left, top, deskHeight, onFitted]);
   const fitted = useRef(1);
   fitted.current = fit || 1;
   const zoomed = useRef<number | null>(null);

@@ -19,6 +19,7 @@ import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
 import { ConnectGooglePrompt } from "./google-calendar-views";
+import { CalendarMoves, Moving, useCalendarMoves } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { useToday } from "./use-today";
 
@@ -32,7 +33,11 @@ export function CalendarScreen() {
   const { wide } = useLayout();
   const today = useToday();
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
-  const show = (next: CalendarView) => setPlace(calendarPlaceOf(next, today));
+  const { go: show, moves } = useCalendarMoves(
+    view,
+    (next) => setPlace(calendarPlaceOf(next, today)),
+    wide,
+  );
   useEffect(() => {
     const params = calendarParams(place);
     if (inFront && !sameParams(calendarParams(calendarPlaceFrom(asked)), params)) {
@@ -40,7 +45,7 @@ export function CalendarScreen() {
     }
   });
   return (
-    <>
+    <CalendarMoves moves={moves}>
       <CaptureFrom date={view.span === "day" ? view.date : undefined} />
       {!wide ? (
         <CalendarOnPhone view={view} today={today} onView={show} />
@@ -51,7 +56,7 @@ export function CalendarScreen() {
       ) : (
         <CalendarWeek view={view} today={today} onView={show} />
       )}
-    </>
+    </CalendarMoves>
   );
 }
 
@@ -89,8 +94,10 @@ function CalendarDay({
       list={
         <>
           <ConnectGooglePrompt />
-          {opened.shown}
-          <DayTasks day={day} today={today} onOpenItem={opened.open} />
+          <Moving>
+            {opened.shown}
+            <DayTasks day={day} today={today} onOpenItem={opened.open} />
+          </Moving>
           {spread ? null : <CaptureAtFoot inset={margin} />}
         </>
       }
