@@ -5,8 +5,8 @@ import { choice, sheet, text, textState } from "./styles";
 import { colours, lines, radii, sizes, spacing } from "./tokens";
 
 /** A menu at the end of a view's title row, opened by its dots, named by `label` for screen
- *  readers, such as "This space: rename, change its colour or archive". While it's `open`, its `children` lie under
- *  it: its items, or what one of them opened in their place. Faint and off while `disabled`. */
+ *  readers. While it's `open`, its `children` lie under it: its items, or what one of them
+ *  opened in their place. Faint and off while `disabled`. */
 export function TitleMenu({
   label,
   open,

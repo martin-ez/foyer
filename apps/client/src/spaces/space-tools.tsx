@@ -99,8 +99,6 @@ export function SpaceMenu({
   );
 }
 
-/** The colours a space can take, as a radio group named after the space `spaceName`, with the one
- *  it has `chosen` ringed. */
 function ColourChoices({
   spaceName,
   chosen,

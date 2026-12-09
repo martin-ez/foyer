@@ -88,7 +88,6 @@ export function AccountMenu() {
   );
 }
 
-/** Who is in the household, each by their chip and name, in the order they joined. */
 function HouseholdMembers({ members }: { members: readonly { id: string; name: string }[] }) {
   return (
     <View style={styles.household} accessibilityRole="list" accessibilityLabel="Household">
