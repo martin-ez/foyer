@@ -122,8 +122,6 @@ describe("outMilliseconds", () => {
 
 const middle = ({ x, y, width, height }: Rect) => ({ x: x + width / 2, y: y + height / 2 });
 
-/** Where the point `at` of a view lying at `rest` goes once the view is moved as `moved`
- *  says, around its middle. */
 function placed(rest: Rect, moved: { x: number; y: number; scale: number }, at: Rect) {
   const around = middle(rest);
   const point = middle(at);

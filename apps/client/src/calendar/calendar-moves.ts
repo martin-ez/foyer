@@ -3,10 +3,9 @@ import { pageIdOf } from "../page/open-page";
 import type { FittedPage } from "../page/page-fit";
 import { type CalendarSpan, type CalendarView, calendarPage } from "./calendar-view";
 
-/** How the Calendar moves from one view to the next: `along` to a later day, week or month, `way`
- *  1, or an earlier one, `way` -1, which comes in from the side it lies on; `in` to a shorter span,
- *  which grows out of where the day lies on the longer one; or `out` to a longer span, into which
- *  the day shrinks. */
+/** How the Calendar moves to the next view: `along` to a later (`way` 1) or earlier (-1) page, from
+ *  the side it lies on; `in` to a shorter span, which grows out of the day's box on the longer one;
+ *  or `out` to a longer span, into which the day shrinks. */
 export type CalendarMove = { kind: "along"; way: 1 | -1 } | { kind: "in" } | { kind: "out" };
 
 /** A box on the screen, in points from the window's top-left corner. */
@@ -23,8 +22,6 @@ export const unmoved: Moved = { x: 0, y: 0, scale: 1 };
  *  they take as long as any other change of place. */
 export const alongMilliseconds = { out: 120, in: 200 };
 
-/** The share of the way out a paper let go of by a finger still has to go, at least, so that it
- *  never leaves in a jump. */
 const leastOutShare = 0.3;
 
 const spanOrder: Record<CalendarSpan, number> = { day: 0, week: 1, month: 2 };
@@ -52,9 +49,8 @@ export function outMilliseconds(share: number): number {
 }
 
 /** How a view lying at `rest` is moved and scaled around its middle so that what lies at `from`
- *  lies at `to` instead, as large as fits there. A view grows out of a day's box from
- *  `carried(rest, rest, day)`, and shrinks its day into where the day was from
- *  `carried(rest, day, there)`. */
+ *  lies at `to` instead, as large as fits there: `carried(rest, rest, day)` grows it out of a day's
+ *  box, and `carried(rest, day, there)` shrinks its day into where the day was. */
 export function carried(rest: Rect, from: Rect, to: Rect): Moved {
   if (!(from.width > 0 && from.height > 0 && to.width > 0 && to.height > 0)) return unmoved;
   const scale = Math.min(to.width / from.width, to.height / from.height);

@@ -23,28 +23,20 @@ import type { CalendarView } from "./calendar-view";
 
 const useNativeDriver = Platform.OS !== "web";
 
-/** How long a move to another span waits for the shown paper to say where it lies, before the
- *  next view shows without growing or shrinking. */
 const measureWithinMilliseconds = 200;
 
-/** How long a new view waits, hidden, for its paper to say where it starts growing or shrinking
- *  from, before it shows anyway, while it's drawn and laid out. */
 const startWithinMilliseconds = 600;
 
-/** How long the next paper waits off the side it lies on, at most, for the view to be drawn. */
 const landWithinMilliseconds = 500;
 
-/** A move to a shorter or a longer span under way: what the old view's paper said, and the day the
- *  new view shows. */
 type Zoom = { kind: "in"; from: Rect; date: string } | { kind: "out"; area: Rect; date: string };
 
-/** The paper a view shows, such as a week's page, which says where it lies in the window and where
- *  one of its days lies on it, if it's on it. */
 type PaperOnScreen = {
   measure: (date: string, then: (paper: Rect, day: Rect | null) => void) => void;
 };
 
-type Moves = {
+/** How the views of the Calendar move, from `useCalendarMoves`. */
+export type Moves = {
   /** How far the view's papers lie to the right, in their own widths: the next slides in from 1 to
    *  0, and the shown one out from 0 to -1, or the other way for an earlier one. */
   along: Animated.Value;
@@ -100,11 +92,8 @@ export function useCalendarMoves(
 
 type Latest = { shown: CalendarView; wide: boolean };
 
-/** A view the Calendar goes to, and what shows it. */
 type Going = { view: CalendarView; show: () => void };
 
-/** What `useCalendarMoves` keeps between draws: the animated values, where a move is, and the
- *  view's papers. */
 class Mover {
   readonly along = new Animated.Value(0);
   readonly zoom = new Animated.Value(1);
@@ -127,7 +116,6 @@ class Mover {
     this.setZooming = setZooming;
   }
 
-  /** Moves to `next`, as `calendarMove` says, calling `show` to show it. */
   go = (next: CalendarView, show: () => void) => {
     const { shown, wide } = this.latest.current;
     this.#goes += 1;
@@ -177,8 +165,6 @@ class Mover {
     });
   };
 
-  /** Hears that the view shown has been drawn, so that the next paper, waiting off its side,
-   *  slides in without missing its first frames while the view is drawn. */
   drawn = (view: string) => {
     if (this.#phase === "landing" && view === this.#arrived) {
       requestAnimationFrame(() => this.#land());
@@ -229,7 +215,6 @@ class Mover {
     });
   }
 
-  /** Shows `next` off the side it lies on, until it's drawn. */
   #arrive(next: Going, way: 1 | -1) {
     const { shown, wide } = this.latest.current;
     const move = calendarMove(shown, next.view, wide);
@@ -320,7 +305,6 @@ class Mover {
   }
 }
 
-/** What says which view is drawn, to hear when the one a move arrives at has been. */
 function drawnKey(view: CalendarView): string {
   return `${view.span} ${view.date} ${view.page ?? false}`;
 }
@@ -366,10 +350,9 @@ export function Moving({ children }: { children: ReactNode }) {
   );
 }
 
-/** The page of the Calendar's view, `children`, inside the layout's `PageFitContext`, on a page of
- *  `size` whose days lie where `dayAt` says, if it has any. It slides off and on as the view moves
- *  along. Moving to a shorter span, the next view grows out of the day's box on it, and to a
- *  longer one, its day shrinks into where this page lay. */
+/** The Calendar's page, `children`, on a page of `size` whose days lie where `dayAt` says. It
+ *  slides off and on as the view moves along, and coming from another span it grows out of its
+ *  day's box there, or shrinks its day into where that page lay. */
 export function MovingPaper({
   size,
   dayAt,

@@ -106,12 +106,12 @@ test("slides the next week in from the right and the week before from the left, 
   const before = page.getByRole("button", { name: "Previous week" });
 
   const coming = await placesWhile(page, await describeWeekInBrowser(page, 1), () => next.click());
-  expect(furthestRight(coming)).toBeGreaterThan(rightEdge);
-  expect(furthestLeft(coming)).toBeGreaterThan(-rightEdge);
+  expect(furthestRight(coming)).toBeGreaterThan(offItsPlace);
+  expect(furthestLeft(coming)).toBeGreaterThan(-offItsPlace);
 
   const going = await placesWhile(page, await describeWeekInBrowser(page, 0), () => before.click());
-  expect(furthestLeft(going)).toBeLessThan(-rightEdge);
-  expect(furthestRight(going)).toBeLessThan(rightEdge);
+  expect(furthestLeft(going)).toBeLessThan(-offItsPlace);
+  expect(furthestRight(going)).toBeLessThan(offItsPlace);
 
   await next.click();
   await next.click();
@@ -138,9 +138,6 @@ test("grows a day's page out of its column on the week, and shrinks the week bac
   await expect(shownPage(page, week)).toBeVisible();
 });
 
-/** Where the page labelled `label` lay, once laid out, in each frame drawn for a while from when
- *  `act` starts, against where it came to rest: how far right of there, in its widths, and how
- *  wide. */
 async function placesWhile(page: Page, label: string, act: () => Promise<void>) {
   const recording = page.evaluate(
     ([label, milliseconds]) =>
@@ -158,7 +155,7 @@ async function placesWhile(page: Page, label: string, act: () => Promise<void>) 
         };
         requestAnimationFrame(record);
       }),
-    [label, recordedMilliseconds] as const,
+    [label, moveEndsWithinMilliseconds] as const,
   );
   await act();
   const places = await recording;
@@ -170,11 +167,9 @@ async function placesWhile(page: Page, label: string, act: () => Promise<void>) 
   }));
 }
 
-/** Long enough for a move to end, even while the app is built for development. */
-const recordedMilliseconds = 3_000;
+const moveEndsWithinMilliseconds = 3_000;
 
-/** How far a page, in its widths, lies off its place at most while it comes in from a side. */
-const rightEdge = 0.25;
+const offItsPlace = 0.25;
 
 type Place = { right: number; width: number };
 const furthestRight = (places: Place[]) => Math.max(...places.map(({ right }) => right));
