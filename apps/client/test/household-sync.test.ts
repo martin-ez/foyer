@@ -900,6 +900,28 @@ describe("losing the connection", () => {
     expect(household()).not.toBe(quiet);
   });
 
+  it("says nothing on a connection until the household welcomes it", () => {
+    sync.start();
+
+    vi.advanceTimersByTime(keepAliveInterval);
+    expect(household().texts).toEqual([]);
+
+    household().welcome(2);
+    vi.advanceTimersByTime(keepAliveInterval);
+    expect(household().texts).toEqual(["ping"]);
+  });
+
+  it("connects again when a connection never opens", () => {
+    sync.start();
+    const unopened = household();
+
+    vi.advanceTimersByTime(silenceLimit + keepAliveInterval);
+    expect(unopened.texts).toEqual([]);
+    expect(unopened.closedByDevice).toBe(true);
+    vi.advanceTimersByTime(longestReconnectDelay);
+    expect(household()).not.toBe(unopened);
+  });
+
   it("stays connected while the household answers", () => {
     startUpToDate();
 
