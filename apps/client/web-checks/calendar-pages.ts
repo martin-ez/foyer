@@ -130,7 +130,7 @@ export function dayLabel(page: Page, day: string): Locator {
  *  its label: up to about 12 stays on the page. Waits for a page sliding in to come to rest. */
 export async function tapInDay(page: Page, day: string, down: number) {
   await columnInView(page, day);
-  const label = await settledBoxOf(page, dayLabel(page, day));
+  const label = await restingBoxOf(page, dayLabel(page, day));
   await page.mouse.click(label.x + label.width / 3, label.y + label.height * (1 + down));
 }
 
@@ -141,7 +141,7 @@ export async function columnInView(page: Page, day: string) {
   const label = dayLabel(page, day);
   const width = page.viewportSize()?.width ?? 0;
   for (let tries = 0; tries < 3; tries += 1) {
-    const box = await settledBoxOf(page, label);
+    const box = await restingBoxOf(page, label);
     if (box.x >= besideTheHours && box.x + box.width <= width) return;
     await page.mouse.move(width / 2, box.y + box.height * 2);
     await page.mouse.wheel(box.x - besideTheHours, 0);
@@ -151,7 +151,9 @@ export async function columnInView(page: Page, day: string) {
 
 const besideTheHours = 48;
 
-async function settledBoxOf(page: Page, locator: Locator) {
+/** Where `locator` lies once it has stopped moving, as a page sliding or growing into place comes
+ *  to rest. */
+export async function restingBoxOf(page: Page, locator: Locator) {
   let last = await boxOf(locator);
   await expect
     .poll(async () => {
@@ -283,7 +285,7 @@ export function describeHourInBrowser(page: Page, minutes: number): Promise<stri
  *  page growing into place has come to rest. */
 export async function hourOnTimeline(page: Page, day: string, minutes: number) {
   const name = await describeHourInBrowser(page, minutes);
-  const hour = await settledBoxOf(page, dayPage(page, day).getByText(name, { exact: true }));
+  const hour = await restingBoxOf(page, dayPage(page, day).getByText(name, { exact: true }));
   return { x: hour.x + hour.width, y: hour.y + hour.height / 2 };
 }
 

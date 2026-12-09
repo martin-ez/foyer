@@ -429,7 +429,7 @@ export function MovingPaper({
 
   const zooming = moves?.zooming ?? null;
   const start = moves?.start;
-  const waitsForFit = fitted === null;
+  const waitsForFit = zooming?.kind === "out" && fitted === null;
   useEffect(() => {
     if (!zooming || startedFrom.current === zooming) return;
     grow(grows, unmoved);
