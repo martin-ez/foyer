@@ -40,10 +40,9 @@ const words = {
 
 const pictureReach = (sizes.touchTarget - sizes.icon.large) / 2;
 
-/** The bar above a page, such as one beside a list, `width` points wide and `inset` as the page is,
- *  or else as wide as its room: what it is, `where` it is, its tools, `turning`'s arrows and, where
- *  it can have it, the button that gives it the whole width. The tools wrap under the rest when
- *  they don't fit, and the text's tools take the whole bar. */
+/** The bar above a page, `width` points wide and `inset` as the page is, or else stretched: what it
+ *  is, `where` it is, its tools, `turning`'s arrows and any button for the whole width. The tools
+ *  wrap under the rest when they don't fit, and the text's tools take the whole bar. */
 export function PageBar({
   kind,
   where,

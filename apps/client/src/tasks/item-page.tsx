@@ -25,9 +25,8 @@ import { useTick } from "./ticking";
 type Changing = "details" | "space" | null;
 
 /** A task or an event on its own page, as a layer: its head, with a task's tick, its title, when it
- *  is, its space and its page's tools, over its page. The line under the title opens its details on
- *  a sheet, its space asks where to move it, and a task turned into a note shows its space's
- *  notebook. On a phone, the page's tools are behind one picture. */
+ *  is, its space and its page's tools, over its page. The line opens its details on a sheet, its
+ *  space asks where to move it, and a task turned into a note shows its space's notebook. */
 export function ItemPage({ itemId }: { itemId: string }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
@@ -105,9 +104,6 @@ function ItemOnPage({ item }: { item: Item }) {
   );
 }
 
-/** An item's head, `scale` times its size on the boards: a task's tick, its title over when it is,
- *  which opens its details, its space, which asks where to move it, and its page's tools, which
- *  take the whole head while its text is placed or edited. */
 function ItemHead({
   item,
   space,

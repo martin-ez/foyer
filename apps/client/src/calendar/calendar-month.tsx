@@ -21,8 +21,7 @@ import { useOpenedOnDay } from "./opened-on-day";
 
 /** The Calendar on a month, with the view's day ringed and its page under it on a phone, which a tap
  *  lays over its list, or beside it on a desktop; tapping a day picks it and tapping it again opens
- *  it. On the iPad the month fills the view, and tapping a day opens it. On a wide screen, the
- *  month's tools are in the title row. */
+ *  it. On the iPad the month fills the view, and tapping a day opens it. */
 export function CalendarMonth({
   view,
   today,

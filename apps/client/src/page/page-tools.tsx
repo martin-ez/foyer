@@ -42,10 +42,9 @@ type Holder = { store: PageToolsStore; inTitle: boolean; compact: boolean };
 
 const PageToolsContext = createContext<Holder | null>(null);
 
-/** Holds the tools of the page inside it, for what's around the page to show with
- *  `usePageTools`: its bar, or the view's title row while `inTitle`, such as once the page has
- *  spread to the whole width or on a phone, or an item's head. While `compact`, as on a phone,
- *  they show behind one picture. A page outside any holder shows no tools. */
+/** Holds the tools of the page inside it, for its bar, the view's title row while `inTitle`, or an
+ *  item's head to show with `usePageTools`; while `compact`, as on a phone, behind one picture. A
+ *  page outside any holder shows no tools. */
 export function PageToolsHolder({
   inTitle,
   compact = false,

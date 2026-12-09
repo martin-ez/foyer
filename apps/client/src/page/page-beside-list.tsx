@@ -37,8 +37,7 @@ type Spread = { width: number; byLayout: boolean };
 
 /** A view's page, `children`, beside its list on a wide screen, under its bar, which holds the
  *  page's tools, with sheets over the list. Spreading it widens its column until it has the whole
- *  width, and its tools move to the title row. On a phone, or unless it's `beside` its list, the
- *  title, holding the page's tools, the list and the page stack. */
+ *  width. Otherwise, the title, which then holds the tools, the list and the page stack. */
 export function PageBesideList({
   kind,
   beside = true,

@@ -253,3 +253,31 @@ test("can't change text while offline", { tag: oneViewport }, async ({ page }, t
   await upToDate(page, 40_000);
   await expect(written).toBeEnabled();
 });
+
+test("says in a phone's page tools menu that text can't be added while offline", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone keeps a page's tools in a menu.");
+  let online = true;
+  let connection: WebSocketRoute | undefined;
+  await page.routeWebSocket(/\/sync$/, (socket) => {
+    if (!online) return socket.close();
+    socket.connectToServer();
+    connection = socket;
+  });
+  await openSpaceOfItsOwn(page);
+  const task = await addTask(page, `Offline ${Date.now()}`);
+  await taskRow(page, task).click();
+  const menu = pageToolsMenu(page);
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Add text" })).toBeVisible();
+  await menu.click();
+
+  online = false;
+  await connection?.close();
+
+  await menu.click();
+  await expect(page.getByText("Text can't be changed while offline.")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Add text" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Stick something here" })).toBeVisible();
+});

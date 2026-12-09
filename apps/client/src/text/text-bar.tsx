@@ -45,10 +45,9 @@ export function AddText({ editing }: { editing: TextEditing }) {
   );
 }
 
-/** The text's tools across the whole of what holds a page's tools, in their place, while text is
- *  placed or a group is edited: the kind of the block the cursor is in, its nesting, bold and
- *  italic, splitting the group before that block, joining the group below onto it, and deleting
- *  it, on one line that scrolls sideways, with Done at its end. */
+/** The text's tools in place of a page's other tools while text is placed or a group is edited: the
+ *  block's kind, its nesting, bold, italic, splitting, joining and deleting, on one line that
+ *  scrolls sideways, with Done at its end. */
 export function TextAcross({ editing, focusedKind, onSplit }: TextToolsProps) {
   if (editing.placing) {
     return (

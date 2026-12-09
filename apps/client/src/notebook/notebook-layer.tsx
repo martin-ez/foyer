@@ -9,10 +9,9 @@ import { deskMargin } from "../page/sheet-camera";
 import { useOpenItem } from "../shell/layers";
 import { useNotebook } from "./use-notebook";
 
-/** The notebook of the space `spaceId` as a layer in front of the view, open at the first page of
- *  the note `noteId`, as wide as the layer, right under its bar, which holds the page's tools,
- *  behind one picture on a phone: a sideways swipe turns its pages, and what's tapped on them
- *  opens on top of it. */
+/** The notebook of the space `spaceId` as a layer, open at the first page of the note `noteId`,
+ *  under a bar holding the page's tools: a sideways swipe turns its pages, and what's tapped on
+ *  them opens on top of it. */
 export function NotebookLayer({ spaceId, noteId }: { spaceId: string; noteId: string }) {
   const { wide } = useLayout();
   return (
