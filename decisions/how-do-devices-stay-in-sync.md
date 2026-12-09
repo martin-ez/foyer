@@ -1,5 +1,5 @@
 # How do devices stay in sync with the household?
-Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291, #334, #268, #56 and #256
+Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291, #334, #268, #56, #256 and #317
 
 **Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or of row to sync, making something people do send several changes, deciding which devices receive something, changing how devices connect, catch up or send their changes, or restoring the household.
 
@@ -57,6 +57,7 @@ Decided in #14, #21, #25, #26, #151, #147, #107, #18, #20, #89, #220, #291, #334
   - While online, the iPad pulls each kept page's ink on catching up, from that page's cursor, and then keeps the new strokes on every kept page as they're committed.
 - **Offline on the iPad:** pages whose ink it keeps open, and can be written on and erased. Stickers can be placed and moved, and items changed, anywhere, since that data is all on the iPad. Everything queues and syncs when the connection returns. Typed text stays read-only.
   - A page whose ink the iPad doesn't keep can't be opened offline. The app says it isn't on this iPad and opens it once back online, so nobody writes over ink they can't see.
+  - A page that nobody else can have written on yet opens offline as well: a fresh note's page, or a page the iPad made, with its item or added to a note, until the household has it. So a note can be started offline. Calendar pages never count, since every device names them by their date.
 
 **Why:**
 - Catching up grows with what exists, not with everything ever done, and a new device downloads the household as it is now.

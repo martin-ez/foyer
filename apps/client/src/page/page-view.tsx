@@ -12,7 +12,7 @@ import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useCovered, useInFront } from "../shell/in-front";
-import { archivedSpaceOf, canOpenPage } from "../sync/household-sync";
+import { archivedSpaceOf } from "../sync/household-sync";
 import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
@@ -88,9 +88,9 @@ export function PageView(props: PageViewProps) {
 }
 
 function PageIfOnDevice(props: PageViewProps) {
-  const { state } = useHousehold();
+  const { sync } = useHousehold();
   const pageId = pageIdOf(props.page);
-  return canOpenPage(state, pageId) ? <ShownPage {...props} /> : <PageNotOnDevice {...props} />;
+  return sync.canOpenPage(pageId) ? <ShownPage {...props} /> : <PageNotOnDevice {...props} />;
 }
 
 function PageNotOnDevice({ page, on = true }: PageViewProps) {

@@ -39,7 +39,6 @@ import {
   archivedSpaceOf,
   type Connect,
   type ConnectionEvents,
-  canOpenPage,
   eraseLimit,
   type HouseholdStore,
   HouseholdSync,
@@ -268,6 +267,17 @@ const connect: Connect = (events) => {
   connections.push(end);
   return end;
 };
+
+class KeptChanges implements UnsentChanges {
+  kept: KeptChange[] = [];
+  load = async () => [...this.kept];
+  keep = (changes: KeptChange[]) => {
+    this.kept.push(...changes);
+  };
+  forget = (changeIds: string[]) => {
+    this.kept = this.kept.filter(({ changeId }) => !changeIds.includes(changeId));
+  };
+}
 
 function household(): HouseholdEnd {
   const end = connections.at(-1);
@@ -1031,17 +1041,6 @@ describe("a restored household", () => {
 });
 
 describe("keeping unsent changes between launches", () => {
-  class KeptChanges implements UnsentChanges {
-    kept: KeptChange[] = [];
-    load = async () => [...this.kept];
-    keep = (changes: KeptChange[]) => {
-      this.kept.push(...changes);
-    };
-    forget = (changeIds: string[]) => {
-      this.kept = this.kept.filter(({ changeId }) => !changeIds.includes(changeId));
-    };
-  }
-
   let unsent: KeptChanges;
 
   function launch() {
@@ -4051,7 +4050,7 @@ describe("keeping the household on the device", () => {
     expect(strokeIds()).toEqual([first]);
     expect([...store.rows.keys()]).toContain(`stroke ${first}`);
     expect(store.cursors.get(dayAfter)).toBe(10n);
-    expect(canOpenPage(sync.getState(), dayAfter)).toBe(true);
+    expect(sync.canOpenPage(dayAfter)).toBe(true);
     launch();
     await started();
     expect(strokeIds()).toEqual([first]);
@@ -4117,17 +4116,22 @@ describe("keeping the household on the device", () => {
   it("opens without a connection only the pages whose ink it holds", async () => {
     sync.followInk(day);
     await started();
-    expect(canOpenPage(sync.getState(), day)).toBe(false);
+    expect(sync.canOpenPage(day)).toBe(false);
     household().welcome(2);
     household().reply([spaceRow(1, inbox), spaceRow(2, home)], 2);
-    expect(canOpenPage(sync.getState(), farAhead)).toBe(true);
+    expect(sync.canOpenPage(farAhead)).toBe(true);
     answerInkPulls();
 
     household().closeWith(1006);
 
-    expect(canOpenPage(sync.getState(), day)).toBe(true);
-    expect(canOpenPage(sync.getState(), farAhead)).toBe(false);
-    expect(canOpenPage({ status: "offline", inkHeld: null }, farAhead)).toBe(true);
+    expect(sync.canOpenPage(day)).toBe(true);
+    expect(sync.canOpenPage(farAhead)).toBe(false);
+  });
+
+  it("opens any page without a connection on a device that keeps no ink", () => {
+    const keepsNothing = new HouseholdSync({ memberId: me, connect });
+
+    expect(keepsNothing.canOpenPage(farAhead)).toBe(true);
   });
 
   it("opens any page until it has read what it kept", async () => {
@@ -4138,11 +4142,93 @@ describe("keeping the household on the device", () => {
       });
 
     sync.start();
-    expect(canOpenPage(sync.getState(), farAhead)).toBe(true);
+    expect(sync.canOpenPage(farAhead)).toBe(true);
     loaded({ rows: [], cursors: new Map(), opened: new Map(), generation: "" });
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(canOpenPage(sync.getState(), farAhead)).toBe(false);
+    expect(sync.canOpenPage(farAhead)).toBe(false);
+  });
+
+  it("opens without a connection a fresh note's page, and pages it made that aren't sent yet", async () => {
+    const known = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: home.id, title: "Ideas" };
+    await caughtUp([spaceRow(1, inbox), spaceRow(2, home), itemRow(3, known)]);
+    household().closeWith(1006);
+    const freshNote = newId();
+
+    sync.startFreshNote({ noteId: freshNote, spaceId: home.id, title: "Note, 25 November 2026" });
+    const note = itemPageId(sync.addNote(home.id, "Garden plans"));
+    const task = itemPageId(sync.addTask(home.id, "Buy seeds"));
+    const added = sync.addNotePage(known.id);
+
+    expect(sync.canOpenPage(itemPageId(freshNote))).toBe(true);
+    expect(sync.canOpenPage(note)).toBe(true);
+    expect(sync.canOpenPage(task)).toBe(true);
+    expect(sync.canOpenPage(added)).toBe(true);
+    expect(sync.canOpenPage(itemPageId(known.id))).toBe(false);
+  });
+
+  it("opens what it made offline after a launch, until the household has it", async () => {
+    const unsent = new KeptChanges();
+    const launchKeepingChanges = () => {
+      sync.stop();
+      sync = new HouseholdSync({ memberId: me, connect, store, unsent, today: () => date });
+    };
+    launchKeepingChanges();
+    await caughtUp();
+    household().closeWith(1006);
+    const noteId = newId();
+    const page = itemPageId(noteId);
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 25 November 2026" });
+    sync.addStroke(page, { drawnAt: Date.now(), ...drawn });
+
+    launchKeepingChanges();
+    await started();
+    expect(sync.canOpenPage(page)).toBe(true);
+
+    household().welcome(2);
+    household().reply([], 2);
+    const note = { id: noteId, spaceId: home.id, title: "Note, 25 November 2026" };
+    household().update(
+      { seq: 3n, row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } },
+      pageRow(4, { id: page, kind: PageKind.ITEM, itemId: noteId }),
+    );
+    household().commit(household().lastPush(), {}, 3);
+    household().closeWith(1006);
+
+    expect(sync.canOpenPage(page)).toBe(false);
+  });
+
+  it("stops opening what it made offline once the household has sent it, before it's committed", async () => {
+    const known = { id: "019a8f4e-5c00-7000-8000-0000000000c1", spaceId: home.id, title: "Ideas" };
+    await caughtUp([spaceRow(1, inbox), spaceRow(2, home), itemRow(3, known)]);
+    household().closeWith(1006);
+    const noteId = newId();
+    const note = { id: noteId, spaceId: home.id, title: "Note, 25 November 2026" };
+    sync.startFreshNote({ noteId, spaceId: home.id, title: note.title });
+    sync.addStroke(itemPageId(noteId), { drawnAt: Date.now(), ...drawn });
+    const added = sync.addNotePage(known.id);
+
+    vi.advanceTimersByTime(longestReconnectDelay);
+    household().welcome(3);
+    household().reply([], 3);
+    household().update(
+      { seq: 4n, row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } },
+      pageRow(5, { id: added, kind: PageKind.ITEM, itemId: known.id }),
+    );
+    household().closeWith(1006);
+
+    expect(sync.getState().unsaved).toBeGreaterThan(0);
+    expect(sync.canOpenPage(itemPageId(noteId))).toBe(false);
+    expect(sync.canOpenPage(added)).toBe(false);
+  });
+
+  it("never counts a calendar page as made here, since every device names it by its date", async () => {
+    await caughtUp();
+    household().closeWith(1006);
+
+    sync.addStroke(farAhead, { drawnAt: Date.now(), ...drawn });
+
+    expect(sync.canOpenPage(farAhead)).toBe(false);
   });
 
   it("keeps its own strokes once committed, though it shows another page", async () => {
