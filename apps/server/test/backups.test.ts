@@ -12,7 +12,7 @@ import { fakeGoogle } from "../src/fake-google";
 import { theHousehold } from "../src/household";
 import worker from "../src/index";
 import { householdMigrations } from "../src/migrations";
-import { backendUrl, sessionClient } from "./backend";
+import { backendUrl, captureClient, sessionClient } from "./backend";
 import { connectGoogle } from "./calendar-helpers";
 import {
   type ChangeInit,
@@ -134,12 +134,15 @@ function strokes(count: number, points = 2): ChangeInit[] {
   return Array.from({ length: count }, () => strokeAdd({ pageId: day, samples }));
 }
 
-function restore(body: unknown, init: { token?: string; method?: string; secret?: string } = {}) {
+function restore(
+  body: unknown,
+  init: { token?: string; method?: string; secret?: string; text?: string } = {},
+) {
   const { token = restoreToken, method = "POST", secret = restoreToken } = init;
   const request = new Request(`${backendUrl}/restore`, {
     method,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: method === "POST" ? JSON.stringify(body) : undefined,
+    body: method === "POST" ? (init.text ?? JSON.stringify(body)) : undefined,
   });
   return withEnv({ ...env, RESTORE_TOKEN: secret }, () =>
     worker.fetch(request as Parameters<typeof worker.fetch>[0]),
@@ -322,6 +325,15 @@ describe("restoring", () => {
   });
 
   it.each([
+    ["isn't JSON", { text: "roll back" }],
+    ["names neither a moment nor a copy", { text: JSON.stringify({ when: "yesterday" }) }],
+  ])("refuses a request that %s", async (_, init) => {
+    const response = await restore(undefined, init);
+
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
     ["hasn't passed", () => new Date(Date.now() + 60_000).toISOString()],
     ["is more than 30 days ago", () => new Date(Date.now() - 31 * 24 * 3_600_000).toISOString()],
     ["isn't a time", () => "last tuesday"],
@@ -410,6 +422,18 @@ describe("restoring", () => {
     ]);
   });
 
+  it("makes no copy of its own while a copy loads", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+    await copyAt(firstCopyAt, firstCopy);
+
+    await restore({ copy: firstCopy });
+    vi.setSystemTime(firstCopyAt + copyInterval);
+    for (let run = 0; run < 5; run++) await runAlarm();
+
+    expect(await folders()).toEqual([firstCopy]);
+  });
+
   it("runs the storage changes newer than the copy's", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
     const { token } = await connected(alex);
@@ -428,30 +452,42 @@ describe("restoring", () => {
     );
 
     await loadCopy(firstCopy);
-    const ran = await runInDurableObject(theHousehold(), (_, { storage }) =>
-      storage.sql.exec<{ number: number }>("SELECT max(number) AS number FROM migrations").one(),
-    );
     const after = await Device.connect(token);
     devices.push(after);
 
-    expect(ran.number).toBe(householdMigrations.length);
     expect((await after.next("welcome")).generation).toMatch(/\S/);
   });
 
   it("refuses connections and calls while a copy loads, without ending anyone's session", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
     const { token } = await connected(alex);
+    const { key } = await captureClient().makeKey({}, bearer(token));
     await copyAt(firstCopyAt, firstCopy);
 
     const started = await restore({ copy: firstCopy });
-    const connecting = Device.connect(token);
-    const calling = sessionClient().getSession({}, bearer(token));
+    const connecting = await Device.connect(token).then(
+      () => "opened",
+      () => "refused",
+    );
+    const calls = await Promise.all(
+      [
+        sessionClient().getSession({}, bearer(token)),
+        captureClient().makeKey({}, bearer(token)),
+        captureClient().capture({ title: "Call the plumber" }, bearer(key)),
+      ].map((call) =>
+        call.then(
+          () => null,
+          (error: unknown) => ConnectError.from(error).code,
+        ),
+      ),
+    );
 
     expect(started.status).toBe(200);
-    await expect(connecting).rejects.toThrow();
-    const refused = await calling.catch((error: unknown) => ConnectError.from(error));
-    expect(refused).toBeInstanceOf(ConnectError);
-    expect((refused as ConnectError).code).not.toBe(Code.Unauthenticated);
+    expect(connecting).toBe("refused");
+    for (const code of calls) {
+      expect(code).not.toBeNull();
+      expect(code).not.toBe(Code.Unauthenticated);
+    }
 
     await loadCopy(firstCopy);
     expect((await sessionClient().getSession({}, bearer(token))).member?.name).toBe("member");

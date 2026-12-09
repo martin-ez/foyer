@@ -618,8 +618,6 @@ export class Household extends DurableObject<Env> {
   }
 }
 
-/** The household's one alarm, set for the earliest time anything asks for. An alarm that's due
- *  stays until it has run: only its own run can set a later one in its place, once. */
 class EarliestAlarm {
   readonly #storage: DurableObjectStorage;
   #setting = Promise.resolve();

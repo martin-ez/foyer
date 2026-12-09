@@ -150,7 +150,6 @@ function foreignKeys(sql: SqlStorage, table: string): ForeignKey[] {
     .filter((key) => key.table !== table);
 }
 
-/** Orders tables so that each comes after the tables its rows refer to. */
 function referredToFirst(sql: SqlStorage, tables: readonly string[]): string[] {
   const waiting = new Map(
     tables.map((table) => [
