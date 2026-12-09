@@ -1475,7 +1475,7 @@ export class HouseholdSync {
       this.#closed(0);
       return;
     }
-    this.#connection?.send("ping");
+    if (this.#status !== "connecting") this.#connection?.send("ping");
   }
 
   #heard(): void {
