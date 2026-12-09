@@ -2579,6 +2579,17 @@ describe("notes", () => {
     ).toEqual([party.id]);
   });
 
+  it("sticks a note on a task's body page at its top margin, as it prints no head", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.stickOnPage(itemPageId(party.id), ideas.id);
+
+    const placed = changesIn(household().lastPush()).find(
+      (change) => change.case === "stickerPlace",
+    );
+    expect(placed?.value).toMatchObject({ x: pageMargin, y: pageMargin });
+  });
+
   it("sticks a task on a fresh page below its head", () => {
     startUpToDate(withNote(), 8);
     const noteId = newId();

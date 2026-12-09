@@ -5,6 +5,7 @@ import {
   calendarStickerSize,
   itemPageId,
   itemStickerSize,
+  noteHeadRoom,
   noteStickerSize,
   pageMargin,
   stickerGap,
@@ -91,6 +92,13 @@ describe("spotOnPage", () => {
     expect(spotOnPage(body, StickerKind.TASK, made, stickers, a4Portrait)).toEqual({
       at: { x: pageMargin, y: 100 + itemStickerSize.height + stickerGap },
       isNewPage: false,
+    });
+  });
+
+  it("goes no higher than it's told, as below a note's head", () => {
+    expect(spotOnPage(body, StickerKind.TASK, made, [], a4Portrait, noteHeadRoom).at).toEqual({
+      x: pageMargin,
+      y: noteHeadRoom,
     });
   });
 
