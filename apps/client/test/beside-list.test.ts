@@ -4,6 +4,7 @@ import { layoutFor, sizes, spacing } from "../src/design/tokens";
 import {
   backCoverEdge,
   besideList,
+  deskBeside,
   nextPageEdge,
   pageBarHeight,
   pageSpread,
@@ -73,6 +74,12 @@ describe("a page beside a list", () => {
     const view = { width: 1194, height: 834 };
 
     expect(besideList(view, a4Portrait, iPad, 4)).toEqual(besideList(view, a4Portrait, iPad));
+  });
+
+  it("keeps the desk's margin beside a page's left edge, or the room printed there needs when that's more", () => {
+    expect(deskBeside()).toBe(deskMargin);
+    expect(deskBeside(4)).toBe(deskMargin);
+    expect(deskBeside(deskMargin + 20)).toBe(deskMargin + 20);
   });
 
   it("gives a page no room on a view that has none yet", () => {

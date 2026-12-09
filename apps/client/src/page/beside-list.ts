@@ -66,24 +66,24 @@ export function deskBeside(aside: number = deskMargin): number {
 /** Where a page lies across a view, in points from the view's left edge. */
 export type Span = { left: number; width: number };
 
-/** How a page beside a list spreads to the whole width: where the page itself lies beside the
- *  list and with the whole width, where the page's column, with the desk around the page, lies
- *  beside the list, `column`, and with the whole width, `wholeColumn`, and where the list's
- *  column lies. */
+/** How a page beside a list spreads to the whole width. */
 export type PageSpread = {
+  /** Where the page lies beside the list, in the middle of the room its column keeps for it. */
   beside: Span;
+  /** Where the page lies with the whole width. */
   whole: Span;
+  /** Where the page's column, with the desk around the page, lies beside the list. */
   column: Span;
+  /** Where the page's column lies with the whole width, with as much desk at the page's right as
+   *  at its left, so the page lies in its middle. */
   wholeColumn: Span;
+  /** Where the list's column lies. */
   list: Span;
 };
 
 /** How a page of `page`'s size spreads across a view `view` points large laid out as `layout`:
- *  from beside the list, `besideWidth` wide as it's fitted there, in the middle of its column, to
- *  the whole width, from the view's margin to the next page's edge, keeping the room `aside` a
- *  layout needs beside the page's left edge, such as for a day's hours, after the margin. With the
- *  whole width, its column keeps as much desk at the page's right as at its left, so the page lies
- *  in its middle. */
+ *  from beside the list, `besideWidth` wide as it's fitted there, to the whole width, from the
+ *  view's margin and the room `aside` a layout needs beside the page to the next page's edge. */
 export function pageSpread(
   view: Size,
   page: PageSize,

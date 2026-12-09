@@ -127,8 +127,7 @@ export type SpreadWidths = { beside: number; whole: number; room: number };
 
 /** Where a page beside a list lies, `width` points wide on the screen: in the middle of its column
  *  up to the whole width, with its top where `camera` has it, as far as the page can go, and
- *  wider than that wherever `camera` puts it on the desk, from the room beside its left edge at
- *  the furthest right. */
+ *  wider than that where `camera` puts it, no further right than the room beside its left edge. */
 export function spreadCamera(
   camera: Camera,
   view: Desk,
