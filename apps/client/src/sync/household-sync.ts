@@ -1126,7 +1126,7 @@ export class HouseholdSync {
   }
 
   #countOpened(pageId: string): void {
-    if (!this.#store) return;
+    if (!this.#store || this.#pageGone(pageId)) return;
     const at = Date.now();
     this.#opened.set(pageId, at);
     this.#store.keepOpened(pageId, at);
@@ -1205,7 +1205,27 @@ export class HouseholdSync {
   }
 
   #keepsInk(pageId: string): boolean {
+    if (this.#pageGone(pageId)) return false;
     return !this.#store || this.#receivesInk(pageId);
+  }
+
+  #pageGone(pageId: string): boolean {
+    return !this.#pages.has(pageId) && this.#deleted.has(`page ${pageId}`);
+  }
+
+  #forgetInkOf(pageIds: ReadonlySet<string>): void {
+    for (const [id, { stroke }] of this.#strokes) {
+      if (pageIds.has(stroke.pageId)) this.#strokes.delete(id);
+    }
+    for (const pageId of pageIds) {
+      this.#inkCursors.delete(pageId);
+      this.#inkCaughtUp.delete(pageId);
+      this.#opened.delete(pageId);
+    }
+    this.#inkQueue = this.#inkQueue.filter((pageId) => !pageIds.has(pageId));
+    this.#store?.forgetPages([...pageIds]);
+    this.#updateKeptPages();
+    this.#pullNextInk();
   }
 
   #setInkCursor(pageId: string, cursor: bigint): void {
@@ -1641,6 +1661,7 @@ export class HouseholdSync {
   }
 
   #apply(rows: Row[], from: "household" | "pull" | "own" | "store" = "household"): void {
+    const gonePages = new Set<string>();
     for (const received of rows) {
       const { seq, row } = received;
       const key = keyOf(row);
@@ -1682,6 +1703,7 @@ export class HouseholdSync {
         case "deleted":
           known.delete(key.id);
           this.#deleted.set(`${key.kind} ${key.id}`, seq);
+          if (key.kind === "page") gonePages.add(key.id);
           break;
       }
       if (from === "store" || !this.#store) continue;
@@ -1691,6 +1713,7 @@ export class HouseholdSync {
         this.#store.keepRow({ ...key, pageId, row: received });
       }
     }
+    if (gonePages.size > 0) this.#forgetInkOf(gonePages);
   }
 
   #takesStroke(pageId: string, from: "household" | "pull" | "own" | "store"): boolean {
