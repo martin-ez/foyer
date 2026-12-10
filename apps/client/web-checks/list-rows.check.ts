@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
 import { chooseFromNoteMenu, newNote, notebookLayer, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -7,9 +8,14 @@ import {
   addDatedTask,
   addTask,
   bundleBuildTimeout,
+  closeDetails,
+  createSpaceOfItsOwn,
   dayInBrowser,
+  detailsOf,
+  itemLayer,
   openSpace,
   openSpaceOfItsOwn,
+  todayInBrowser,
 } from "./tasks";
 
 let space = "";
@@ -76,4 +82,55 @@ test("lists a note under its task, and opens it", async ({ page }, testInfo) => 
 
   await expect(notebookLayer(page, space)).toBeVisible();
   await expect(notePage(page, ideas, 1)).toBeVisible();
+});
+
+test("changes a task's date from its row's second line, and its space from its row in Today", async ({
+  page,
+}, testInfo) => {
+  const later = await dayInBrowser(page, 3);
+  const after = await dayInBrowser(page, 5);
+  const dated = await addDatedTask(page, later.date);
+
+  await rowOf(page, space, dated).getByRole("button", { name: later.said }).click();
+  const details = detailsOf(page, dated);
+  await expect(details).toBeVisible();
+  await expect(itemLayer(page, dated)).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "list-row-details");
+  await details.getByLabel("Date", { exact: true }).fill(after.date);
+  await details.getByRole("button", { name: "Save" }).click();
+  await closeDetails(page, dated);
+  await expect(rowOf(page, space, dated)).toContainText(after.said);
+  await saved(page);
+
+  const today = await addDatedTask(page, await todayInBrowser(page));
+  const other = await createSpaceOfItsOwn(page);
+  await openToday(page);
+  await rowOf(page, "Tasks", today)
+    .getByRole("button", { name: `In ${space}` })
+    .click();
+  const move = page.getByRole("dialog", { name: `Move “${today}”` });
+  await expect(move).toBeVisible();
+  await expect(itemLayer(page, today)).toHaveCount(0);
+  await saveScreenshot(page, testInfo, "list-row-move");
+  await move.getByRole("button", { name: `Move to ${other}`, exact: true }).click();
+
+  await expect(move).toBeHidden();
+  await expect(rowOf(page, "Tasks", today)).toContainText(other);
+  await saved(page);
+});
+
+test("closes the details a row opened once its task is deleted from them", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const later = await dayInBrowser(page, 3);
+  const dated = await addDatedTask(page, later.date);
+
+  await rowOf(page, space, dated).getByRole("button", { name: later.said }).click();
+  const details = detailsOf(page, dated);
+  await details.getByRole("button", { name: "Delete task" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+
+  await expect(details).toBeHidden();
+  await expect(rowOf(page, space, dated)).toHaveCount(0);
+  await expect(itemLayer(page, dated)).toHaveCount(0);
 });
