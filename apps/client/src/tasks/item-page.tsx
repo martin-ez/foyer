@@ -2,7 +2,6 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { EventEditor, spacesWithCalendar } from "../calendar/event-editor";
 import { Button } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text, useLayout } from "../design/styles";
@@ -15,14 +14,11 @@ import { deskMargin } from "../page/sheet-camera";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { type Opened, useCloseLayer, useLayerHandle, useOpenItem } from "../shell/layers";
-import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
 import { headLine } from "./item-head";
-import { TaskEditor } from "./task-editor";
-import { canMoveTo, doneTasks, whoTicked } from "./task-lists";
+import { ChangeSheet, type Changing } from "./item-sheets";
+import { whoTicked } from "./task-lists";
 import { useTick } from "./ticking";
-
-type Changing = "details" | "space" | null;
 
 /** A task or an event on its own page, as a layer: its head, with a task's tick, its title, when it
  *  is, its space and its page's tools, over its page. The line opens its details on a sheet, its
@@ -42,14 +38,13 @@ export function ItemPage({ itemId }: { itemId: string }) {
 }
 
 function ItemOnPage({ item }: { item: Item }) {
-  const { state, sync } = useHousehold();
+  const { state } = useHousehold();
   const open = useOpenItem();
   const close = useCloseLayer();
   const [width, setWidth] = useState(0);
-  const [changing, setChanging] = useState<Changing>(null);
+  const [changing, setChanging] = useState<Changing | null>(null);
   const fitting = useMemo<PageFitting>(() => ({ fit: "width" }), []);
   const space = [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === item.spaceId);
-  const task = item.kind === ItemKind.TASK;
   const stopChanging = () => setChanging(null);
 
   return (
@@ -67,38 +62,8 @@ function ItemOnPage({ item }: { item: Item }) {
           <PageView page={{ kind: "item", itemId: item.id }} onOpenItem={open} />
         </PageFitContext>
       </View>
-      {changing === "details" ? (
-        <Sheet label={`${kindName(item)}: ${item.title}`} onClose={stopChanging}>
-          <SheetHeading title={kindName(item)} label onClose={stopChanging} />
-          <SheetBody>
-            {task ? (
-              <TaskEditor
-                task={item}
-                done={doneTasks(state.items, state.completions.values()).has(item.id)}
-                state={state}
-                sync={sync}
-                onOpenTask={open}
-                onDeleted={close}
-              />
-            ) : (
-              <EventEditor
-                event={item}
-                spaces={spacesWithCalendar(state.spaces)}
-                onSheet
-                onOpenTask={open}
-                onClose={close}
-              />
-            )}
-          </SheetBody>
-        </Sheet>
-      ) : null}
-      {changing === "space" && space ? (
-        <Sheet label={`Move “${item.title}”`} onClose={stopChanging}>
-          <SheetHeading title={`Move “${item.title}”`} onClose={stopChanging} />
-          <SheetBody>
-            <MoveTo item={item} state={state} onMoved={stopChanging} />
-          </SheetBody>
-        </Sheet>
+      {changing ? (
+        <ChangeSheet item={item} changing={changing} onClose={stopChanging} onDeleted={close} />
       ) : null}
     </View>
   );
@@ -209,46 +174,6 @@ function ItemHead({
   );
 }
 
-function MoveTo({ item, state, onMoved }: { item: Item; state: SyncState; onMoved: () => void }) {
-  const { sync } = useHousehold();
-  const event = item.kind === ItemKind.EVENT;
-  const others = event
-    ? spacesWithCalendar(state.spaces).filter(({ id }) => id !== item.spaceId)
-    : state.spaces.filter(
-        ({ id }) => id !== item.spaceId && canMoveTo(item, id, state.items, state.spaces),
-      );
-  if (event && item.seriesId !== "") {
-    return (
-      <Text style={text.detail}>A repeating event moves with its series, in Google Calendar.</Text>
-    );
-  }
-  if (others.length === 0) {
-    return (
-      <Text style={text.detail}>
-        {event
-          ? "No other space has a Google calendar for it."
-          : "No other space can take it with the items under it."}
-      </Text>
-    );
-  }
-  return (
-    <View style={styles.choices}>
-      {others.map((space) => (
-        <Button
-          key={space.id}
-          title={nameOf(space)}
-          accessibilityLabel={`Move to ${nameOf(space)}`}
-          onPress={() => {
-            if (event) sync.moveEvent(item.id, space.id);
-            else sync.moveTask(item.id, space.id);
-            onMoved();
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
 function HeadTick({
   title,
   ticked,
@@ -305,10 +230,6 @@ export function layerLabel(opened: Opened, state: SyncState): string {
   return `${space ? nameOf(space) : "Space"} notebook`;
 }
 
-function kindName(item: Item): string {
-  return item.kind === ItemKind.EVENT ? "Event" : "Task";
-}
-
 function nameOf(space: Space): string {
   return space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
 }
@@ -326,6 +247,5 @@ const styles = StyleSheet.create({
   tick: { borderRadius: radii.round, borderColor: colours.faint },
   tickMark: { position: "absolute" },
   desk: { flex: 1, marginHorizontal: -deskMargin, marginTop: -deskMargin },
-  choices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
   gone: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.medium },
 });

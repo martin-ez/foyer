@@ -1,4 +1,4 @@
-import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -10,15 +10,16 @@ import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
 import { foldedBy, onFoldsChanged, toggleFold } from "./folds";
+import { ChangeSheet, type Changing } from "./item-sheets";
 import { dropAfter, type LaidOutRow, stepAfter } from "./list-moves";
 import { ListRow, type RowMoving } from "./list-row";
 import { rowDetails } from "./row-details";
 import type { Point } from "./row-gestures";
 import { shownTree } from "./task-lists";
 
-/** A list named by its heading, of tasks and the items under them as rows, with what it says when
- *  it's `empty`. Items under an item fold away, as this device remembers for the member. Given their
- *  `spaces`, rows name their space, and in a list of one `day` they leave its date out. */
+/** A list named by its heading, of tasks and the items under them as rows, or `empty`. Items under
+ *  an item fold away, as this device remembers. Given `spaces`, rows name their space, and in a
+ *  list of one `day` leave its date out. A row's second line and space change it on a sheet. */
 export function TaskList({
   heading,
   headingShown = true,
@@ -59,6 +60,7 @@ export function TaskList({
   const folded = useSyncExternalStore(onFoldsChanged, () => foldedBy(member.id));
   const [held, setHeld] = useState<{ id: string; by: number; away: boolean } | null>(null);
   const [settling, setSettling] = useState<string | null>(null);
+  const [changing, setChanging] = useState<{ itemId: string; what: Changing } | null>(null);
   const pickedUp = useRef<Point>({ x: 0, y: 0 });
   const laidOut = useRef(new Map<string, { y: number; height: number }>());
   const carrying = useCarrying();
@@ -71,6 +73,8 @@ export function TaskList({
     return by === "" ? colours.black : memberColour(by, members);
   };
   const fold = (itemId: string) => toggleFold(member.id, itemId, state.items.values());
+  const changed = changing ? state.items.get(changing.itemId) : undefined;
+  const stopChanging = () => setChanging(null);
   const rows = shownTree(tasks, folded);
   const carriedId = held?.id ?? settling;
   const heldAt = carriedId === null ? -1 : rows.findIndex(({ item }) => item.id === carriedId);
@@ -181,8 +185,21 @@ export function TaskList({
           onLayout={({ nativeEvent: { layout } }) => laidOut.current.set(item.id, layout)}
           onTick={(done) => onTick(item.id, done)}
           onOpen={() => onOpenTask(item.id)}
+          onChange={
+            item.kind === ItemKind.NOTE
+              ? undefined
+              : (what) => setChanging({ itemId: item.id, what })
+          }
         />
       ))}
+      {changing && changed ? (
+        <ChangeSheet
+          item={changed}
+          changing={changing.what}
+          onClose={stopChanging}
+          onDeleted={stopChanging}
+        />
+      ) : null}
     </View>
   );
 }

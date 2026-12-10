@@ -4,6 +4,7 @@ import {
   type AccessibilityActionEvent,
   Platform,
   Pressable,
+  type PressableProps,
   StyleSheet,
   Text,
   View,
@@ -13,6 +14,7 @@ import { NotePicture, Picture } from "../design/pictures";
 import { lifted, text, textState } from "../design/styles";
 import { colours, liftedHold, lines, radii, sizes, spacing } from "../design/tokens";
 import { SpaceName } from "../spaces/space-tab";
+import type { Changing } from "./item-sheets";
 import type { RowDetail } from "./row-details";
 import { useRowDrag } from "./row-drag";
 import { holdToLift, type RowGestures } from "./row-gestures";
@@ -34,9 +36,9 @@ export type RowMoving = {
   onMoveDown?: () => void;
 };
 
-/** An item as a row in a list, indented by its depth: its tick, ticket or page, its title and its
- *  second line, after its `space` where spaces meet. A ticked task is crossed out in `ticked`, the
- *  colour of whoever ticked it. Tapping the row opens it, and `moving` lets it be held and moved. */
+/** An item as a row, indented by its depth: its tick, ticket or page, its title, crossed out in
+ *  `ticked` once ticked, and its second line, after its `space` where spaces meet. Tapping it opens
+ *  it, but with `onChange` its second line and space change it in place. `moving` lets it move. */
 export function ListRow({
   item,
   depth,
@@ -48,6 +50,7 @@ export function ListRow({
   onLayout,
   onTick,
   onOpen,
+  onChange,
 }: {
   item: Item;
   depth: number;
@@ -60,6 +63,7 @@ export function ListRow({
   onLayout?: ViewProps["onLayout"];
   onTick: (done: boolean) => void;
   onOpen: () => void;
+  onChange?: (changing: Changing) => void;
 }) {
   const drag = useRowDrag(moving?.gestures ?? stays, moving !== undefined);
   const actions = [
@@ -92,6 +96,8 @@ export function ListRow({
         ? `Note: ${item.title}`
         : undefined;
   const strike = ticked === null ? null : [textState.done, { textDecorationColor: ticked }];
+  const inPlace = onChange !== undefined && (space !== undefined || details.length > 0);
+  const hold: Hold = moving && Platform.OS !== "web" ? holdsStill : {};
   return (
     <View
       role="listitem"
@@ -104,19 +110,24 @@ export function ListRow({
       ) : (
         <KindMark kind={item.kind} />
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label === undefined ? undefined : withDetails(label, space, details)}
-        accessibilityActions={actions.length > 0 ? actions : undefined}
-        onAccessibilityAction={act}
-        onPress={onOpen}
-        onLongPress={moving && Platform.OS !== "web" ? () => {} : undefined}
-        delayLongPress={holdToLift}
-        style={styles.lines}
-      >
-        <Text style={[text.entry, strike]}>{item.title}</Text>
-        <SecondLine space={space} details={details} />
-      </Pressable>
+      <View style={styles.lines}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            label === undefined || inPlace ? label : withDetails(label, space, details)
+          }
+          accessibilityActions={actions.length > 0 ? actions : undefined}
+          onAccessibilityAction={act}
+          onPress={onOpen}
+          {...hold}
+        >
+          <Text style={[text.entry, strike]}>{item.title}</Text>
+          {inPlace ? null : <SecondLine space={space} details={details} />}
+        </Pressable>
+        {onChange && inPlace ? (
+          <LineToChange space={space} details={details} hold={hold} onChange={onChange} />
+        ) : null}
+      </View>
       {under ? <FoldControl title={item.title} under={under} /> : null}
     </View>
   );
@@ -134,18 +145,69 @@ export function SecondLine({
   details: readonly RowDetail[];
   numberOfLines?: number;
 }) {
-  const parts = details.map(({ text: said, overdue }, index) => (
-    <Text key={said} style={overdue ? textState.alert : null}>
-      {index > 0 || space ? " · " : ""}
-      {said}
-    </Text>
-  ));
+  const parts = detailParts(details, space !== undefined);
   if (space) return <SpaceName space={space}>{parts}</SpaceName>;
   return parts.length > 0 ? (
     <Text style={text.detail} numberOfLines={numberOfLines}>
       {parts}
     </Text>
   ) : null;
+}
+
+function detailParts(details: readonly RowDetail[], afterSpace: boolean) {
+  return details.map(({ text: said, overdue }, index) => (
+    <Text key={said} style={overdue ? textState.alert : null}>
+      {index > 0 || afterSpace ? " · " : ""}
+      {said}
+    </Text>
+  ));
+}
+
+type Hold = Pick<PressableProps, "onLongPress" | "delayLongPress">;
+
+const holdsStill: Hold = { onLongPress: () => {}, delayLongPress: holdToLift };
+
+function LineToChange({
+  space,
+  details,
+  hold,
+  onChange,
+}: {
+  space?: Pick<Space, "kind" | "name" | "colour">;
+  details: readonly RowDetail[];
+  hold: Hold;
+  onChange: (changing: Changing) => void;
+}) {
+  return (
+    <View style={styles.secondLine}>
+      {space ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`In ${spaceName(space)}`}
+          accessibilityHint="Asks which space to move it to"
+          hitSlop={{ bottom: spacing.small }}
+          onPress={() => onChange("space")}
+          style={styles.space}
+          {...hold}
+        >
+          <SpaceName space={space} />
+        </Pressable>
+      ) : null}
+      {details.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={details.map(({ text: said }) => said).join(", ")}
+          accessibilityHint="Opens its details, to change them"
+          hitSlop={{ bottom: spacing.small }}
+          onPress={() => onChange("details")}
+          style={styles.details}
+          {...hold}
+        >
+          <Text style={text.detail}>{detailParts(details, space !== undefined)}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 /** What kind an item is, drawn before its title where it can't be ticked: a task's round box,
@@ -219,8 +281,12 @@ function withDetails(
   space: Pick<Space, "kind" | "name" | "colour"> | undefined,
   details: readonly RowDetail[],
 ): string {
-  const named = space ? [space.kind === SpaceKind.INBOX ? "Inbox" : space.name] : [];
+  const named = space ? [spaceName(space)] : [];
   return [label, ...named, ...details.map(({ text: said }) => said)].join(", ");
+}
+
+function spaceName(space: Pick<Space, "kind" | "name">): string {
+  return space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
 }
 
 const stays: RowGestures = {
@@ -249,6 +315,9 @@ const styles = StyleSheet.create({
   tickMark: { position: "absolute", top: -lines.stroke, left: -lines.stroke },
   mark: { width: sizes.row.tick, alignItems: "center" },
   lines: { flex: 1 },
+  secondLine: { flexDirection: "row", alignItems: "center" },
+  space: { flexShrink: 1 },
+  details: { flexGrow: 1, flexShrink: 1 },
   fold: {
     flexDirection: "row",
     alignItems: "center",
