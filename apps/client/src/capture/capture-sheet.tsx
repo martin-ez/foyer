@@ -3,7 +3,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ComponentRef, useRef, useState } from "react";
 import { StyleSheet, Text, type TextInput, View } from "react-native";
 import { EventEditor, spacesWithCalendar } from "../calendar/event-editor";
-import { type EventTimeDraft, nextHourDraft } from "../calendar/events";
+import { nextHourDraft } from "../calendar/events";
 import { Button, DroppablePill, PillChoice, RoundButton } from "../design/buttons";
 import { Field } from "../design/field";
 import { NotePicture, Picture } from "../design/pictures";
@@ -25,7 +25,7 @@ const kinds: { kind: CaptureKind; title: string }[] = [
 
 /** The capture, on a sheet, opening as a task: a line that adds a task, says where it went and
  *  clears, starting from `start`'s space and day, each in a pill that drops it. As a note, Return
- *  opens the note in its notebook; as an event, the line carries into the event's fields. */
+ *  opens it in its notebook; as an event, the line carries into an event that day, or today. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openNotebook = useOpenNotebook();
@@ -34,7 +34,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const [title, setTitle] = useState("");
   const [added, setAdded] = useState<string | null>(null);
   const [dropped, setDropped] = useState({ from: start, space: false, date: false });
-  const [newEvent, setNewEvent] = useState<{ key: number; time: EventTimeDraft } | null>(null);
+  const [newEvent, setNewEvent] = useState<{ key: number; at: Date } | null>(null);
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const today = useToday();
   const inbox = state.spaces.find(({ kind }) => kind === SpaceKind.INBOX);
@@ -63,7 +63,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
     if (chosen === kind) return;
     setKind(chosen);
     setAdded(null);
-    if (chosen === "event") setNewEvent({ key: 0, time: nextHourDraft() });
+    if (chosen === "event") setNewEvent({ key: 0, at: new Date() });
     else field.current?.focus();
   };
   const said = !into ? "Waiting for the household's spaces…" : (added ?? "");
@@ -92,7 +92,11 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
             key={newEvent.key}
             event={undefined}
             spaces={spacesWithCalendar(state.spaces)}
-            start={{ title, time: newEvent.time, spaceId: space?.id }}
+            start={{
+              title,
+              time: nextHourDraft(newEvent.at, date ?? undefined),
+              spaceId: space?.id,
+            }}
             onSheet
             onTitle={(changed) => {
               setTitle(changed);
@@ -105,7 +109,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
             onOpenTask={openItem}
             onClose={() => {
               setTitle("");
-              setNewEvent({ key: newEvent.key + 1, time: nextHourDraft() });
+              setNewEvent({ key: newEvent.key + 1, at: new Date() });
             }}
           />
         ) : (

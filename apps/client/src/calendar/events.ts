@@ -78,9 +78,12 @@ export function newEventDraft(today = localToday()): EventTimeDraft {
 }
 
 /** A captured event's time: an hour from the next whole hour after `now`, by the device's clock,
- *  such as 15:00 to 16:00 at 14:20, which after 23:00 is tomorrow. */
-export function nextHourDraft(now = new Date()): EventTimeDraft {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
+ *  such as 15:00 to 16:00 at 14:20, which after 23:00 is tomorrow. On a `day` other than today, it
+ *  starts that day, at the time the next whole hour would be today. */
+export function nextHourDraft(now = new Date(), day = localToday(now)): EventTimeDraft {
+  const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+  const hour = now.getHours() + 1;
+  const start = new Date(year, month - 1, date, day === localToday(now) ? hour : hour % 24);
   const end = new Date(
     start.getFullYear(),
     start.getMonth(),

@@ -28,6 +28,7 @@ import {
   bundleBuildTimeout,
   closeItem,
   createSpaceOfItsOwn,
+  dayInBrowser,
   openSpace,
   openSpaceOfItsOwn,
   taskRow,
@@ -197,7 +198,7 @@ test("captures a note, which opens on its first page in the notebook of where it
   await saved(page);
 });
 
-test("captures an event in its editor, from the next whole hour, in the space it's captured from or else the one last picked", async ({
+test("captures an event in its editor, from the next whole hour, on the day the Calendar shows or else today, in the space it's captured from or else the one last picked", async ({
   page,
 }, testInfo) => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -245,7 +246,26 @@ test("captures an event in its editor, from the next whole hour, in the space it
   await openCapture(page);
   await chooseKind(page, "Event");
   await expect(sheet.getByRole("checkbox", { name: "In Personal" })).toBeChecked();
+  const fromWeek = await dayInBrowser(page, await capturedEventDay(page));
+  await expect(sheet.getByLabel("First day")).toHaveValue(fromWeek.date);
   await closeCapture(page);
+
+  const ahead = await dayInBrowser(page, 3);
+  const aheadPage = await openDayFromToday(page, 3);
+  const plumber = `Plumber ${Date.now()}`;
+  await openCapture(page);
+  await chooseKind(page, "Event");
+  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
+  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
+    await nextHourInBrowser(page),
+  );
+  await title.fill(plumber);
+  await saveScreenshot(page, testInfo, "capture-event-on-another-day");
+  await sheet.getByRole("button", { name: "Add event" }).click();
+  await expect(sheet.getByRole("status")).toHaveText(`Added “${plumber}” to Personal`);
+  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
+  await closeCapture(page);
+  await expect(aheadPage.getByRole("button", { name: `Event: ${plumber}` })).toBeVisible();
 });
 
 test("won't capture an event while no space has a Google calendar", { tag: oneViewport }, async ({
