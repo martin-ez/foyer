@@ -7,13 +7,15 @@ import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
+import { useHousehold } from "../shell/household";
 import { Question } from "../shell/question";
 import type { HouseholdSync, ItemsUnderDeleted, SyncState } from "../sync/household-sync";
+import { unfold } from "./folds";
 import { canMoveTo, itemsUnder } from "./task-lists";
 
 /** Where a task sits among others: the task it's under, which can be opened, with a way to take it
- *  out, a way to add a task under it, and a search for another task to put it under, in a space
- *  the household lets it move to with what's under it. */
+ *  out, a way to add a task under it, which unfolds it in lists, and a search for another task to
+ *  put it under, in a space the household lets it move to with what's under it. */
 export function TaskNesting({
   task,
   state,
@@ -25,11 +27,13 @@ export function TaskNesting({
   sync: HouseholdSync;
   onOpenTask: (itemId: string) => void;
 }) {
+  const { member } = useHousehold();
   const [newTitle, setNewTitle] = useState("");
   const blocked = sync.titleProblem(newTitle) !== null;
   const add = () => {
     if (blocked) return;
     sync.addTaskUnder(task.id, newTitle);
+    unfold(member.id, task.id, state.items);
     setNewTitle("");
   };
 
@@ -164,6 +168,7 @@ function PutUnderTask({
   label: string;
   canGoIn?: (spaceId: string) => boolean;
 }) {
+  const { member } = useHousehold();
   const [search, setSearch] = useState("");
   const excluded = new Set([item.id, item.parentId, ...itemsUnder(item.id, state.items.values())]);
   const wanted = search.trim().toLowerCase();
@@ -199,6 +204,7 @@ function PutUnderTask({
             title={`Put under “${task.title}”${elsewhere}`}
             onPress={() => {
               sync.putUnder(item.id, task.id);
+              unfold(member.id, task.id, state.items);
               setSearch("");
             }}
           />
@@ -240,7 +246,8 @@ export function DeleteTask({
 }
 
 /** Asks on a sheet whether to delete a task or a note, and what becomes of the items under it, as
- *  `DeleteTask` does, for what asks it elsewhere, such as a note's menu. */
+ *  `DeleteTask` does, for what asks it elsewhere, such as a note's menu. Items moved up to its
+ *  parent unfold it in lists. */
 export function DeleteQuestion({
   task,
   state,
@@ -254,10 +261,12 @@ export function DeleteQuestion({
   onDeleted: () => void;
   onKept: () => void;
 }) {
+  const { member } = useHousehold();
   const under = [...state.items.values()].filter(({ parentId }) => parentId === task.id).length;
   const parent = task.parentId ? state.items.get(task.parentId) : undefined;
   const remove = (what: ItemsUnderDeleted) => {
     sync.deleteTask(task.id, what);
+    if (what === "move-up" && parent) unfold(member.id, parent.id, state.items);
     onDeleted();
   };
   const noun = task.kind === ItemKind.NOTE ? "note" : "task";

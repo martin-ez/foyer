@@ -7,9 +7,11 @@ import { type EventTimeDraft, timeFromDraft } from "../calendar/events";
 import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
+import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
+import { unfold } from "./folds";
 import {
   changesIntoEvent,
   changesIntoNote,
@@ -87,6 +89,7 @@ function TurnIntoEvent({
 }) {
   const withCalendar = spacesWithCalendar(state.spaces);
   const staysInSpace = withCalendar.some(({ id }) => id === task.spaceId);
+  const { member } = useHousehold();
   const today = useToday();
   const [draft, setDraft] = useState<EventTimeDraft>(() => eventDraftOfTask(task, today));
   const [chosenSpace, setChosenSpace] = useState<string | null>(null);
@@ -100,6 +103,7 @@ function TurnIntoEvent({
   const turn = () => {
     if (problem || "problem" in time) return;
     sync.turnIntoEvent(task.id, { time, spaceId, under: parent ? under : "to-top" });
+    if (parent && holds && under === "move-up") unfold(member.id, parent.id, state.items);
   };
   const spaceName = (id: string) => {
     const space = state.spaces.find((each) => each.id === id);

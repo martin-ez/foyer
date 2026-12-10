@@ -138,6 +138,39 @@ describe("the editor's fields", () => {
     });
   });
 
+  it("start a captured event on the day shown, at the time the next whole hour would be today", () => {
+    expect(nextHourDraft(new Date(2026, 11, 8, 14, 20), "2026-12-15")).toEqual({
+      allDay: false,
+      startsOn: "2026-12-15",
+      endsOn: "2026-12-15",
+      startTime: "15:00",
+      endTime: "16:00",
+    });
+    expect(nextHourDraft(new Date(2026, 11, 8, 14, 20), "2026-12-01")).toMatchObject({
+      startsOn: "2026-12-01",
+      startTime: "15:00",
+    });
+    expect(nextHourDraft(new Date(2026, 11, 8, 14, 20), "2026-12-08")).toEqual(
+      nextHourDraft(new Date(2026, 11, 8, 14, 20)),
+    );
+  });
+
+  it("start a captured event at midnight on the day shown after the last hour of today", () => {
+    expect(nextHourDraft(new Date(2026, 11, 8, 23, 5), "2026-12-15")).toEqual({
+      allDay: false,
+      startsOn: "2026-12-15",
+      endsOn: "2026-12-15",
+      startTime: "00:00",
+      endTime: "01:00",
+    });
+    expect(nextHourDraft(new Date(2026, 11, 8, 22, 40), "2026-12-15")).toMatchObject({
+      startsOn: "2026-12-15",
+      endsOn: "2026-12-16",
+      startTime: "23:00",
+      endTime: "00:00",
+    });
+  });
+
   it("show an event's times in the device's time zone, and read them back", () => {
     const time = timeOf(event("Dinner", { at: ["2026-11-20T23:00:00Z", "2026-11-21T01:00:00Z"] }));
     if (!time) throw new Error("Not an event");

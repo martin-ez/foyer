@@ -23,9 +23,11 @@ function item(id: string, parentId = "") {
 
 const party = item("party");
 const cake = item("cake", "party");
+const candles = item("candles", "cake");
 const shopping = item("shopping");
 const milk = item("milk", "shopping");
-const items = [party, cake, shopping, milk];
+const items = [party, cake, candles, shopping, milk];
+const byId = new Map(items.map((each) => [each.id, each]));
 
 async function launchApp(): Promise<typeof Folds> {
   vi.resetModules();
@@ -95,6 +97,46 @@ describe("folding the items under an item", () => {
     app.toggleFold(alex, shopping.id, [party, shopping, milk]);
 
     expect([...app.foldedBy(alex)]).toEqual([shopping.id]);
+  });
+
+  it("unfolds an item that an item is put under, and the items it's under, remembering it", async () => {
+    const app = await launchApp();
+    app.toggleFold(alex, party.id, items);
+    app.toggleFold(alex, cake.id, items);
+    app.toggleFold(alex, shopping.id, items);
+    const heard = vi.fn();
+    app.onFoldsChanged(heard);
+
+    app.unfold(alex, cake.id, byId);
+
+    expect([...app.foldedBy(alex)]).toEqual([shopping.id]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await expectKeptFor(alex, [shopping.id]);
+  });
+
+  it("leaves the folds as they are when neither the item nor those it's under is folded", async () => {
+    const app = await launchApp();
+    app.toggleFold(alex, shopping.id, items);
+    const before = app.foldedBy(alex);
+    const heard = vi.fn();
+    app.onFoldsChanged(heard);
+
+    app.unfold(alex, candles.id, byId);
+
+    expect(app.foldedBy(alex)).toBe(before);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("unfolds only the member's own folds", async () => {
+    const app = await launchApp();
+    app.toggleFold(alex, party.id, items);
+    await expectKeptFor(alex, [party.id]);
+    app.toggleFold(sam, party.id, items);
+
+    app.unfold(sam, cake.id, byId);
+
+    await expectKeptFor(sam, []);
+    await expectKeptFor(alex, [party.id]);
   });
 
   it.each(["not JSON", '{"party":true}'])(
