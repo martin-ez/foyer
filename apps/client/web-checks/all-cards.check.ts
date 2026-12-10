@@ -169,6 +169,27 @@ async function centreOfOneInside(locator: Locator, box: Box): Promise<{ x: numbe
 
 type Box = { x: number; y: number; width: number; height: number };
 
+test("moves the keyboard from the view shrunk into its card on to the cards", async ({
+  page,
+}, testInfo) => {
+  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  const nextDay = page.getByRole("button", { name: "Next day", includeHidden: true });
+  await expect(nextDay).toBeVisible();
+  await titleHandle(page).focus();
+  await page.keyboard.press("Enter");
+  await cardsCameIn(page);
+
+  const close = page.getByRole("button", { name: "Close", exact: true });
+  for (let tabs = 0; tabs < 12; tabs += 1) {
+    await page.keyboard.press("Tab");
+    await expect(nextDay).not.toBeFocused();
+    if (await close.evaluate((button) => button === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached Close among the cards.");
+});
+
 test("opens a card when two fingers spread on it", async ({ page }, testInfo) => {
   await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
   await upToDate(page);
