@@ -6,7 +6,7 @@ Decided in #24 and #26
 **Answer:**
 - **Dates** are ISO 8601 dates with no time zone, such as `2026-11-16`.
 - **Times of day** are ISO 8601 local times with no offset, such as `19:00`, so 7 pm means 7 pm wherever someone is.
-- **Moments,** such as an event's start and end, are instants: milliseconds since 1970 in storage, timestamps in the contracts. Each device shows them in its own time zone.
+- **Moments,** such as the start and end of an event with times, are instants: milliseconds since 1970 in storage, timestamps in the contracts. Each device shows them in its own time zone.
 - **The household stores no time zone of its own.** Each device works out "today", and the day a moment falls on, from its own clock and zone.
 - **An event's day is the exception:** the household stores as its `date` the day it starts in its Google calendar's time zone (for an all-day event, its first day), so every device shows it on the same day. A calendar takes the zone of the device its holder connected from (`where-do-calendar-events-live.md`).
 - **Features the server runs at a local time,** such as reminders, take the zone of the device that set them up.

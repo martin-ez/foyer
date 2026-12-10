@@ -13,7 +13,7 @@ Decided in #10, #13, #30, #72, #98 and #328
 - **Calendar pages are the exception:** their ink and typed text are always the whole household's, while the stickers under them keep their own space's visibility. Private handwriting belongs in a personal notebook or on an item's body page.
 - **Archiving** replaces deleting: a finished space is archived, and can be restored.
   - An archived space and its items leave every list and space picker for everyone, until restored. Everything is kept, and devices keep receiving it, so restoring is instant.
-  - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.": its items, items moved in or out, its items' stickers on any page, its pages and its items' pages, and its name. In an archived space a member does not see, a change is refused as for any space they do not see.
+  - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.": changing its items, creating items in it or moving them in or out, changing its items' stickers on any page, making or writing on its pages and its items' pages, and renaming it. In an archived space a member does not see, a change is refused as for any space they do not see.
   - Its items' stickers stay on calendar pages, read-only and fixed, so the calendar keeps its history. The household's ink and text there can still change around them.
   - Its Google calendar stays in Google, unread and unwritten until restored (`where-do-calendar-events-live.md`).
   - Its name still counts: creating a space with it adds a number, and renaming to it is refused with "An archived space is called “Home”." Restoring never renames.
@@ -48,8 +48,8 @@ Decided in #10, #13, #30, #72, #98 and #328
 - Archiving tidies lists without loss, and can be undone. Read-only keeps a restore exact, stickers on the calendar keep its history, and counting archived names means restoring never renames.
 
 **Rejected:**
-- Visibility for each item: more complexity now.
-- Chosen members for each shared space: every change of members sends or removes a whole space on their devices. It can come later as an optional field, where no list means everyone.
+- Visibility for each item: it may be useful later, but adds complexity now.
+- Chosen members for each shared space: every change of members sends or removes a whole space on their devices. It can come later as an optional field, where no list means everyone, with no migration.
 - One personal space for each person: it cannot keep projects apart.
 - Captures kept in a personal space with an "unfiled" mark: every view of it would have to leave them out.
 - A calendar board for each person or space: hopping between boards.

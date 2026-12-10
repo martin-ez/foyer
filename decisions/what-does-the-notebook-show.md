@@ -9,7 +9,7 @@ Decided in #29, #329, #335 and #362
 - **Where it opens:** on the page anyone last changed today, by the device's own day: of its pages, the one whose `changed_at` is latest that day. If nobody changed one today, on a fresh page at its end, headed with the space and today's date.
 - **That is worked out only when the notebook opens.** An open notebook stays on its page, whatever anyone changes meanwhile.
 - **A fresh page** is a new note not made until something is put on it: its `ItemCreate`, its first page's `PageCreate` and the first stroke, text or sticker go in one action, so leaving it empty makes nothing. It is titled with the day, as any new note (`what-is-an-item.md`). New note opens the same fresh page, at the notebook's end.
-- **A captured note** is made at once, titled with what was captured, and its notebook opens on its first page, before the fresh page (`how-does-capture-work.md`).
+- **A captured note** is made at once, titled with what was captured, since the title is what someone meant to keep, and its notebook opens on its first page, before the fresh page (`how-does-capture-work.md`).
 - **Turning:** pages turn one by one in order. After the last note's last page, a writable notebook always has its fresh page, counted among its pages, then its back cover. An archived space's notebook ends at its last page.
 - **Two people writing offline on the same day** make two notes, not one note with a page each.
 - **Filing a note** from the Inbox moves it to another space's notebook, as moving any item does.

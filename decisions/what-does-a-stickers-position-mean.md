@@ -4,11 +4,11 @@ Decided in #10, #27, #28, #60, #148, #152, #333, #345 and #434
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
 **Answer:**
-- **Every sticker has a fixed spot on its page,** the same for everyone.
+- **Every sticker has a fixed spot on its page,** the same for everyone. Each kind of page adds its own placing rules, set in `@foyer/shared` and shared by the devices and the household.
 - **On free pages** (notebook and body pages), position means nothing: a sticker is placed by hand.
-  - An item put under another gets its sticker at the next free spot on the parent's body page: at the left margin, below the lowest sticker, and on a note's first page below its title.
+  - When an item is put under another, its device places its sticker at the next free spot on the parent's body page: at the left margin, below the lowest sticker, and on a note's first page below its title.
   - When an item is deleted with children its device did not move, such as ones added offline elsewhere, the household moves them up to its parent and places their stickers there by the same rules, in the same change, so no device has to repair a missing sticker. Children moved up to the top of the space go to the end of its list, with no sticker.
-- **On calendar pages,** stickers are only on day pages, where height means time. Weeks and months draw their days from the day pages (`what-is-a-page.md`). Shared rules in `@foyer/shared` set every spot, for devices and the household alike.
+- **On calendar pages,** stickers are only on day pages, where height means time. Weeks and months draw their days from the day pages (`what-is-a-page.md`).
 - **What gets a calendar sticker:** every event, on each of its days, and every task with a date and a time.
   - A task gets its sticker when it gets a time, loses it when its time or date is cleared, and moves with them. An untimed task is on no calendar page; the list beside the day holds all its tasks.
   - An event's days are those it covers in its calendar's time zone (`how-are-dates-and-times-stored.md`), up to a year from its first. Each occurrence of a repeating event is an event of its own.

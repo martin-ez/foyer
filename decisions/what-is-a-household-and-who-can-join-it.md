@@ -9,7 +9,7 @@ Decided in #54 and #155
   - It is set on the household's Worker, in the previews' base configuration, and locally in `apps/server/.dev.vars`, never in the repository.
   - Changes take effect at once, with no deploy. A missing or malformed list lets nobody in.
   - Removing an email stops that person signing in and ends their sessions (`how-do-people-sign-in.md`). Their member record and everything they made stay. The household disconnects their Google account and hands the shared spaces' calendars they held to a remaining member (`where-do-calendar-events-live.md`).
-- **A member is a person who has signed in at least once,** created at first sign-in, not from the allowlist. Members are in the `members` table:
+- **A member is a person who has signed in at least once,** created at first sign-in, not from the allowlist. Members are in the household's SQLite storage, in the `members` table:
   - `id`: Foyer's own id for the person, by which everything else refers to them.
   - `email`: the Google address they signed in with, which must be on the allowlist.
   - `google_subject`: Google's stable account id, so a member stays the same person if their address changes.

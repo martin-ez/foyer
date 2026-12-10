@@ -19,7 +19,7 @@ Decided in #29, #60, #80, #332, #334 and #419
 - Children in their parent's space keep one rule for who sees what, so nobody sees a parent with children they cannot open.
 - Stickers on the body page leave room to write around them.
 - A task under a note belongs with it, so the note's row keeps it there, movable, while notes without tasks stay in their notebook and the list stays one of things to do.
-- Which items are folded is how one person likes to see a list on one device, not part of the household.
+- Folding keeps a long list short without hiding anything for good. Which items are folded is how one person likes to see a list on one device, not part of the household.
 - Asking before ticking or deleting a parent stops one tap changing things the person cannot see.
 
 **Rejected:**

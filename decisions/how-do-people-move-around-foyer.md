@@ -55,11 +55,11 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447 and #454
 - Pinch belongs to writing, which is central. Giving a page the whole width is zooming in on it, so it uses the same gesture.
 
 **Rejected:**
-- A line above a phone's space list that raised its notebook, with a back arrow (#454): the corner already holds the Calendar's papers.
+- A line above a phone's space list that raised its notebook, with a back arrow (#454): the corner already holds the Calendar's papers, so a space's notebook waits there and lies over the list the same way.
 - A day, week and month switch in a phone's title row, and a line there that opened the day's page (#447): they crowded the row, and did not feel like paper.
 - Today and the Calendar as two cards (#446): two cards showing the same day.
 - The Calendar opening on this week each time: it holds Today, so it opens on today and then keeps its place.
-- A first screen chosen on each device (#34): one starting place is simpler, and Today holds what the others showed.
+- A first screen chosen on each device, between today's day page, the Today list and an Overview (#34): one starting place is simpler, and Today holds what the Overview did.
 - A space order each member arranges: it can come later as an optional field, with no migration.
 - Opening an item in place of the page it came from, with a way back: it takes people away from where they were.
 - A sheet holding an item's page on a phone: a container inside a container.

@@ -5,7 +5,7 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #64, #80, #327, #333, #334, #335, 
 
 **Answer:**
 - **A page is a sheet of paper with a fixed shape,** where everything in Foyer happens: calendar pages (month, week and day), notebook pages and items' body pages. It never stretches, and looks the same on every device, so ink and stickers land in the same place everywhere. A long note gets more pages. Zoom and moving between pages are in `how-do-people-move-around-foyer.md`.
-- **Stacking:** things stack in the order they were placed, as on paper, and a move brings a thing to the top. The order is by the time each thing was placed or last moved, by the device's clock, with equal times settled by id: `placed_at` for stickers and text groups, `drawn_at` for strokes. The eraser removes only ink.
+- **Stacking:** things stack in the order they were placed, as on paper, and a move brings a thing to the top. The order is by the time each thing was placed or last moved, by the device's clock, with equal times settled by id: `placed_at` for stickers and text groups, `drawn_at` for strokes. All store the same kind of time, so stacking them together needs no conversion. The eraser removes only ink.
   - Not built yet: this stacking, #40. Until then, ink is drawn above stickers and text, and text below stickers.
 - **Sizes:** A4 portrait, 595.28 × 841.89 points, except:
   - **A week page:** seven columns of 270 points (a day page's left column), 10 points apart, and a band of 200 points below: 1950 × 1041.89 points.
@@ -14,7 +14,7 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #64, #80, #327, #333, #334, #335, 
 - **Positions** are decimal numbers in points (1/72 inch) from the page's top-left corner, with y down. Stored positions keep at least a hundredth of a point.
 - **Week and month pages** hold only their own ink and text, no stickers. Their views draw their days under it, from the day pages (`what-does-a-stickers-position-mean.md`).
   - A week shows each day page's left column in that day's column: its stickers, its ink under the week's ink, and its text, laid out as on the day page and stacked with the week's text by `placed_at`. All are cut off at the column's edges.
-  - A stroke wholly inside one day's column goes on that day's page, at the same spot of its left column. Any other stroke is the week's.
+  - A stroke wholly inside one day's column goes on that day's page, at the same spot of its left column, so it shows wherever the day does. Any other stroke is the week's.
   - Text typed in a day's column goes on that day's page, at the same spot. The device makes the day's page in the same action if needed. Text typed elsewhere is the week's.
   - On a week, a day's text can be edited block by block, and its groups moved and widened only within the column. A week's group moved over a column stays the week's.
   - The eraser on a week erases any ink it crosses, the days' or the week's.
@@ -41,7 +41,7 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #64, #80, #327, #333, #334, #335, 
   - `PageCreate`: sent when a device first puts something on a page, so an empty page viewed creates nothing; when someone adds a page to a note; and when someone chooses a body page's guides. A fresh note's page keeps its guides on the device until something is on it, since creating it makes the note.
     - Creating a page that exists, or was deleted, has no effect. So two devices that create the same calendar or body page offline write on one page.
     - It accepts a note's first page (named by the note) and added pages (a new id). The household refuses an added page for a task or an event, or one named by another note's page id.
-    - It carries an item page's guides. Offline, the first `PageCreate` to arrive sets them. An unknown value, or none, is stored as `blank`.
+    - It carries an item page's guides, and `Page` carries them back. Offline, the first `PageCreate` to arrive sets them. An unknown value, or none, is stored as `blank`.
   - `PageSetGuides {page_id, guides}`, refused on calendar pages and for unknown values.
   - `PageDelete {page_id}` deletes a note's added page with its ink, text and stickers, leaving tombstones. Anyone who sees the note can do it. Refused on a note's first page and on other kinds of page. The app asks first when the page holds something.
   - Devices receive the pages they see as `Page`, and a page's ink when they open it (`how-do-devices-stay-in-sync.md`).
@@ -57,11 +57,11 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #64, #80, #327, #333, #334, #335, 
 - Stacking by the device's clock follows the real order, also offline, and sync already keeps that time.
 - A fixed first weekday names every week page the same way, so no week page ever moves.
 - Devices name calendar and body pages without the household, so offline writing on the same day or body page lands on one page, and people can share a page before anything is on it.
-- Ids made by devices let two people who add a page offline each keep their writing. Id order needs no order field; a later one can be filled from the ids. A note's first page, named by the note, gives its children one page that nobody can delete.
+- Ids made by devices let two people who add a page offline each keep their writing. Id order needs no order field; one added later, to insert or reorder pages, can be filled from the ids. A note's first page, named by the note, gives its children one page that nobody can delete.
 
 **Rejected:**
 - An infinite canvas, where people get lost; pages that grow with their content, which moves ink.
-- A3 for months and weeks (a day is about 60 × 45 mm); A2 months with A3 weeks; A2 landscape for both: ink would not line up with the days drawn under it.
+- A3 for months and weeks: a month's day would be about 60 × 45 mm. A2 months with A3 weeks. A2 landscape for both, like a wall planner: ink would not line up with the days drawn under it.
 - Millimetres (conversions for text and PDF), a 0-to-1 range (stretches ink on other shapes), screen pixels (differ by device).
 - A stored size name, such as `A4`, which an older app cannot draw once a size is added.
 - Space pages as each space's main view, with tasks as stickers: the design shows a list with a notebook beside it.

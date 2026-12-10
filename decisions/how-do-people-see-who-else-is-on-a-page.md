@@ -21,9 +21,9 @@ Decided in #15, #58 and #341
   - `Here {page_id, members[]}`: the other members on the page, to every device on it, whenever someone enters or leaves. Each member is listed once, with their last position from whichever of their devices pointed last, or none. A device never receives its own member.
   - `Pointed {member_id, x, y}`: a `Point` passed on to the other members' devices on the page. Positions sent faster than 4 a second are dropped.
   - `LiveLimit {}`: the day's limit is reached. Sent to every device then, and to any device that enters or points while it holds.
-- **Who receives it:** only members who can see the page (`what-is-a-space-and-who-can-see-it.md`), even before anything is on it. A device that enters a page its member cannot see is on no page, and nobody is told.
+- **Who receives it:** only members who can see the page (`what-is-a-space-and-who-can-see-it.md`), even before anything is on it. A device that enters a page its member cannot see is on no page, and nobody is told. Nobody learns that someone is on a page they cannot see.
 - **Lost connections:** a device not heard from for a minute, by a message or the "ping" keep-alive, is taken off its page, the others get a new `Here`, and its connection is closed, so a device still there reconnects and enters again.
-- **Daily limit:** at 33,333 positions, a third of the free plan's 100,000 daily requests, the household stops passing positions on and leaves them out of `Here` until midnight UTC, and devices stop sending them. `Enter` and `Leave` keep working. Only the day's count is stored, so the limit holds while the household sleeps.
+- **Daily limit:** every position a device sends counts. At 33,333 positions, a third of the free plan's 100,000 daily requests, the household stops passing positions on and leaves them out of `Here` until midnight UTC, and devices stop sending them. `Enter` and `Leave` keep working. Only the day's count is stored, so the limit holds while the household sleeps.
 
 Not built yet: following the hovering Pencil, #126.
 
@@ -34,7 +34,7 @@ Not built yet: following the hovering Pencil, #126.
 - Each message a device sends is one request against the free plan's 100,000 a day, shared with the preview; messages from the household, and keep-alives the runtime answers, are free (#4). At 4 positions a second, two people moving on one page for an hour use about 29% of a day; ten minutes a day, about 5%.
 - A device alone on a page, or with a still pointer, sends nothing, so requests are spent only when someone can see them.
 - 4 positions a second, with gliding markers, looks live within the budget (#58).
-- The household can keep listing a dead connection after a drop (#4), so presence depends on hearing from each device, not on its connection looking open.
+- The household can keep listing a dead connection after a drop (#4), so presence depends on hearing from each device, not on its connection looking open. Waiting a minute keeps short drops from making people flicker.
 - State kept with the connection survives the household sleeping; storing it would cost a write for something stale within a second.
 
 **Rejected:**

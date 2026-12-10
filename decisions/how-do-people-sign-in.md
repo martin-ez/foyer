@@ -23,7 +23,7 @@ Decided in #8, #12, #25, #89 and #291
   - `SignOut {}` ends the current session.
   - `member` is `foyer.member.v1.Member {id, name}`.
 - **When a session ends,** found by `GetSession` or by the household closing the sync connection, the app signs out. What the iPad keeps then, and how it opens offline, is in `what-do-devices-keep-offline.md`.
-- **Locally, people can sign in without Google.** When `apps/server/.dev.vars` sets `DEV_SIGN_IN=1`, `/auth/dev?email=…` signs in as an email on the allowlist. The Worker allows it only on `localhost`, and deployments never turn it on. A real iPad, which cannot reach `localhost`, signs in to the local backend with a one-time code from it, which `pnpm sign-in-ipad` shows as a QR code; the iPad's development build opens it as `foyer://dev/sign-in?code=…`, which release builds ignore.
+- **Locally, people can sign in without Google.** When `apps/server/.dev.vars` sets `DEV_SIGN_IN=1`, `/auth/dev?email=…` signs in as an email on the allowlist. The Worker allows it only on `localhost`, and deployments never turn it on. A real iPad, which cannot reach `localhost`, signs in to the local backend with a one-time code that sign-in without Google gives the Mac for it, which `pnpm sign-in-ipad` shows as a QR code; the iPad's development build opens it as `foyer://dev/sign-in?code=…`, which release builds ignore.
 
 **Why:**
 - One flow for both platforms, and no Google SDK in the app.

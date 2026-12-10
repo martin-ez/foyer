@@ -12,7 +12,7 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165 and #329
   - The holder never changes, because the permission cannot move a calendar to another account, except when the holder leaves the household (below).
   - The holder shares a shared space's calendar with the household in Google Calendar's own settings, which the permission cannot change. Foyer reminds them.
   - Inboxes have no calendar: a captured event goes to a space with one.
-  - A calendar has its space's name, such as "Foyer · Groceries", and is renamed with it. It takes the time zone of the device its holder connected from. A space made before anyone connects gets its calendar when someone does.
+  - A calendar has its space's name, such as "Foyer · Groceries", and is renamed with it. It takes the time zone of the device its holder connected from. A space made before its holder connects gets its calendar when they do.
 - **What members see,** set only by the household and sent through sync:
   - Members who see a space see its calendar's holder (`Space.calendar_member_id`) and state (`calendar_state`): `none` until it exists, `syncing`, or `paused` when the holder's access stopped working or they disconnected.
   - Each member alone receives their own connection (`GoogleConnection`): `connected`, or `needs_reconnecting` when Google stops accepting the access. A member who never connected, or disconnected, has none.
@@ -23,7 +23,7 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165 and #329
   - `space_calendars`, one row per space: the holder, Google's calendar id, the name and time zone Google has, the sync token, and when it was last read or found deleted.
   - `google_events`, one row per event in Google, occurrences included: the calendar's and the event's Google ids, the etag, and the fields as Google last had them.
   - `google_series`, one row per repeating series: the calendar's and the series' Google ids, the `series_id` its occurrences share, and how far ahead occurrences are made.
-- **Fields:** Foyer keeps an event's title, description and time (`what-is-an-item.md`). It leaves all else in Google, such as location, guests, reminders and colour, and its writes change only the fields it keeps. So a field added later needs no migration.
+- **Fields:** Foyer keeps an event's title, description and time (`what-is-an-item.md`). It leaves all else in Google, such as location, guests, reminders and colour, and its writes change only the fields it keeps. So a field added later needs no migration: reading Google again fills it in.
   - A title that Google leaves blank is "(No title)".
   - A description is plain text. HTML from Google is read as text: line breaks, paragraphs and list items on lines of their own, each link's address after its text when they differ, other tags dropped, entities decoded. A description without tags stays as it is.
 - **Sync with Google,** done by the household with each holder's access:
@@ -36,7 +36,7 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165 and #329
   - **Refused for good:** if Google refuses a change as invalid, the household takes Google's version back into Foyer, as a change made then. If Google refuses to create an event, the household deletes it in Foyer.
   - **Paused spaces:** changes save in Foyer and go to Google when the holder connects again, settled as any conflict.
   - **A calendar deleted in Google** is made again in the same account, and the space's events are written back into it.
-  - **Archived spaces** (`what-is-a-space-and-who-can-see-it.md`): the household stops reading and writing the calendar, which stays in Google. It does not make, rename or remake it, or make occurrences, and writes wait. A restore reads it again and settles, as for a paused space. An event Foyer knew in an archived space's calendar that Google reports in another Foyer calendar is taken as moved, without asking Google. An event moved into an archived space's calendar is followed there.
+  - **Archived spaces** (`what-is-a-space-and-who-can-see-it.md`): the household stops reading and writing the calendar, which stays in Google. It does not make, rename or remake it, or make occurrences, and writes wait. A restore reads it again and settles, as for a paused space. An event Foyer knew in an archived or paused space's calendar that Google reports in another Foyer calendar is taken as moved, without asking Google. An event moved into an archived space's calendar is followed there.
   - **Call budget:** one run of the household makes at most 40 calls to Google, token refreshes included, within the free plan's 50 calls to other hosts. In order: revoke departed members' access, make or rename calendars, the writes waiting longest, the calendars due a read (longest unread first), then series' occurrences. The rest waits for the next run, which starts at once.
 - **Repeating events stay Google's.** People make them, and change whole series, in Google Calendar. In Foyer, each occurrence is an event of its own, with its own stickers on its own day.
   - **Occurrences:** the household makes an event for each occurrence Google lists for a series, from the start of last month to 18 months ahead (both at midnight UTC), moving the window on one day at a time. Nothing in Foyer works out repeat rules. Each occurrence has its series' `series_id` (`what-is-an-item.md`) and its own row in `google_events`. Past occurrences stay. A series read for the first time starts from the start of last month.
@@ -73,7 +73,7 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165 and #329
 - Waiting for a shared space's creator to connect: their space might never hold events.
 - Showing each member only their own connection: a shared space would stop updating without a reason.
 - Events that exist only in Foyer: a second calendar to keep in step.
-- Keeping a departed member's access, or leaving their shared spaces paused for good.
+- Keeping a departed member's access, which goes on using their account without telling anyone, or leaving their shared spaces paused for good.
 - One Foyer calendar for the household: every personal event shows to everyone in Google.
-- Access to all of a person's calendars.
+- Access to all of a person's calendars, which Foyer does not need.
 - One shared "hub" Google account: personal calendars do not fit it.
