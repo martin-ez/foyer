@@ -7,7 +7,7 @@ export type CaptureKind = "task" | "note" | "event";
 
 /** Where a capture of a `kind` goes from `start`, once the parts someone `dropped` are gone: the
  *  space, unless it's the Inbox or not among the member's `spaces` any more, such as once it's
- *  archived, and for a task, the date. Null means the Inbox, or no date. */
+ *  archived, and unless it's a note, the date. Null means the Inbox, or no date. */
 export function startOfCapture(
   start: CaptureStart,
   spaces: readonly Space[],
@@ -17,7 +17,7 @@ export function startOfCapture(
   const space = dropped.space
     ? undefined
     : spaces.find(({ id, kind }) => id === start.spaceId && kind !== SpaceKind.INBOX);
-  const date = kind === "task" && !dropped.date ? start.date : undefined;
+  const date = kind !== "note" && !dropped.date ? start.date : undefined;
   return { space: space ?? null, date: date || null };
 }
 
