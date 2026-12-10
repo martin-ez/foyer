@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
 import { chooseFromNoteMenu, newNote, notebookLayer, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -116,4 +117,20 @@ test("changes a task's date from its row's second line, and its space from its r
   await expect(move).toBeHidden();
   await expect(rowOf(page, "Tasks", today)).toContainText(other);
   await saved(page);
+});
+
+test("closes the details a row opened once its task is deleted from them", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const later = await dayInBrowser(page, 3);
+  const dated = await addDatedTask(page, later.date);
+
+  await rowOf(page, space, dated).getByRole("button", { name: later.said }).click();
+  const details = detailsOf(page, dated);
+  await details.getByRole("button", { name: "Delete task" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+
+  await expect(details).toBeHidden();
+  await expect(rowOf(page, space, dated)).toHaveCount(0);
+  await expect(itemLayer(page, dated)).toHaveCount(0);
 });
