@@ -149,6 +149,12 @@ test(
     await page.getByLabel("New task under it").fill(socks);
     await page.getByRole("button", { name: "Add under it" }).click();
     await expect(stickerOf(page, socks)).toBeAttached();
+    await closeItem(page, packing);
+    await closeItem(page, trip);
+    await page.getByRole("button", { name: `Hide the item in ${trip}` }).click();
+    await taskRow(page, trip).click();
+    await stickerOf(page, packing).click();
+    await openDetails(page, packing);
     await page.getByRole("button", { name: "Turn into an event" }).click();
     await page.getByLabel("First day").fill("someday");
     await expect(page.getByText("Days are dates, as in 2026-11-17.")).toBeVisible();
@@ -168,6 +174,7 @@ test(
     await expect(page.getByRole("button", { name: `Event: ${packing}` })).toBeVisible();
     await expect(stickerOf(page, socks)).toBeVisible();
     await closeItem(page, trip);
+    await expect(taskRow(page, socks)).toBeVisible();
 
     await openSpace(page, "Inbox");
     const party = await addTask(page, `Party ${stamp}`);

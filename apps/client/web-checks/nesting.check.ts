@@ -121,6 +121,38 @@ test("folds the items under a task in a list away, remembers it after a reload, 
 });
 
 test(
+  "unfolds a folded task in its list when a task is added under it or put under it",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const party = await addTask(page, `Party ${Date.now()}`);
+    const balloons = await addTask(page, `Balloons ${Date.now()}`);
+    const cake = `Cake ${Date.now()}`;
+    const drinks = `Drinks ${Date.now()}`;
+    await addTaskUnder(page, party, cake);
+    const list = page.getByRole("list", { name: space });
+    await list.getByRole("button", { name: `Hide the item in ${party}` }).click();
+    await expect(list.getByRole("button", { name: cake })).toBeHidden();
+
+    await addTaskUnder(page, party, drinks);
+
+    await expect(list.getByRole("button", { name: drinks })).toBeVisible();
+    await expect(list.getByRole("button", { name: cake })).toBeVisible();
+
+    await list.getByRole("button", { name: `Hide the 2 items in ${party}` }).click();
+    await openTaskDetails(page, balloons);
+    await page.getByLabel("Put it under another task").fill(party);
+    await page.getByRole("button", { name: `Put under “${party}”` }).click();
+    await closeItem(page, balloons);
+
+    await expect(list.getByRole("button", { name: balloons })).toBeVisible();
+    await saveScreenshot(page, testInfo, "unfolded-for-item-put-under");
+    await page.reload();
+    await upToDate(page);
+    await expect(list.getByRole("button", { name: balloons })).toBeVisible();
+  },
+);
+
+test(
   "asks before ticking a task with an open task under it",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
@@ -191,21 +223,26 @@ test("moves the tasks under a deleted task to the top of its space", { tag: oneV
   await saved(page);
 });
 
-test("moves the tasks under a deleted task up to its own parent", { tag: oneViewport }, async ({
-  page,
-}) => {
+test("moves the tasks under a deleted task up to its own parent, which unfolds in its list", {
+  tag: oneViewport,
+}, async ({ page }) => {
   const party = await addTask(page, `Party ${Date.now()}`);
   const food = `Food ${Date.now()}`;
   const cake = `Cake ${Date.now()}`;
   await addTaskUnder(page, party, food);
   await addTaskUnder(page, food, cake);
-  await openTaskDetails(page, food);
+  const list = page.getByRole("list", { name: space });
+  await list.getByRole("button", { name: `Hide the item in ${party}` }).click();
+  await taskRow(page, party).click();
+  await stickerOf(page, food).click();
+  await openDetails(page, food);
 
   await deleteTaskWithItemsUnder(page, food, `Move them up to “${party}”`);
 
-  await taskRow(page, party).click();
   await expect(stickerOf(page, cake)).toBeVisible();
   await expect(stickerOf(page, food)).toBeHidden();
+  await closeItem(page, party);
+  await expect(list.getByRole("button", { name: cake })).toBeVisible();
   await saved(page);
 });
 
