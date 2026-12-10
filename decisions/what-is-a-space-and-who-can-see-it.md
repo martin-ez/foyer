@@ -1,0 +1,64 @@
+# What is a space, and who can see what?
+Decided in #10, #13, #30, #72, #98 and #328
+
+**Applies when:** creating, renaming, colouring, archiving or restoring a space, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
+
+**Answer:**
+- **Spaces decide who sees what.** Every task, event and note lives in exactly one space, and every member who can see a space can see and edit its items. There are no rules for single items. Moving an item to another space changes who sees it.
+- **Three kinds of space:**
+  - **The Inbox:** one for each member, private to them, holding their captures until they file them into another space. It is made when they join, has no name, and cannot be created, renamed, deleted or archived.
+  - **Personal spaces:** only their owner sees them. A member can have several, each named, such as "Work". Each member gets one named "Personal" on joining. Only the owner can rename, recolour, archive or restore one.
+  - **Shared spaces:** every member sees them, including members who join later. Any member can create, rename, recolour, archive or restore one.
+- **Hidden items:** a member who cannot see an item still sees its stickers, with their contents hidden (`what-is-a-sticker.md`).
+- **Calendar pages are the exception:** their ink and typed text are always the whole household's, while the stickers under them keep their own space's visibility. Private handwriting belongs in a personal notebook or on an item's body page.
+- **Archiving** replaces deleting: a finished space is archived, and can be restored.
+  - An archived space and its items leave every list and space picker for everyone, until restored. Everything is kept, and devices keep receiving it, so restoring is instant.
+  - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.": its items, items moved in or out, its items' stickers on any page, its pages and its items' pages, and its name. In an archived space a member does not see, a change is refused as for any space they do not see.
+  - Its items' stickers stay on calendar pages, read-only and fixed, so the calendar keeps its history. The household's ink and text there can still change around them.
+  - Its Google calendar stays in Google, unread and unwritten until restored (`where-do-calendar-events-live.md`).
+  - Its name still counts: creating a space with it adds a number, and renaming to it is refused with "An archived space is called “Home”." Restoring never renames.
+- **Names,** checked by the household on `SpaceCreate` and `SpaceRename`, and by the app before saving:
+  - Trimmed before they are checked or stored.
+  - Not blank, and at most 120 Unicode code points. The app stops typing at 120.
+  - Unique, ignoring case, among the spaces the member making the change sees: every shared space and their own personal spaces, archived ones included. Other members' personal spaces do not count.
+  - A create that clashes is numbered, not refused, since a space made offline can already hold items: the household adds the first free number, as in "Groceries 2", shortening the name to fit 120. The "Personal" space made on joining is numbered the same way.
+  - A rename that clashes is refused, and the device undoes it. A space may take its own name in another case. A rename that loses to a later one is not checked.
+- **Colours:** each space has a colour, shown as a small tab beside its name wherever items from several spaces meet.
+  - **The palette:** eight muted notebook-cover colours, stored by name, in this order: `terracotta`, `sage`, `berry`, `slate`, `ochre`, `plum`, `teal`, `moss`. The names are the contract; how they look is design. An unknown or empty name is drawn neutral grey.
+  - **A new space** takes the first colour that no space its creator sees uses, archived ones left out; once all eight are used, the least used, the earliest on a tie. The device sends it in `SpaceCreate`'s `colour`, so a space made offline has it at once. The household stores an empty or unknown colour as the one it works out the same way. The "Personal" space made on joining gets its colour the same way.
+  - **Changing it:** whoever can rename a space. The household refuses names outside the palette, the Inbox (always grey), and archived spaces. Restoring keeps the colour.
+- **Storage:** the `spaces` table holds:
+  - `id`: a UUID version 7, made by the creating device, or by the server for the Inbox and "Personal" space it makes on joining;
+  - `kind`: `inbox`, `personal` or `shared`;
+  - `owner_id`: the member whose Inbox or personal space it is, empty for shared spaces;
+  - `name`, empty for the Inbox;
+  - `created_by`, `created_at`;
+  - `archived`, with `archived_at` and `archived_change_id`;
+  - `colour`, with `colour_at` and `colour_change_id`, empty for the Inbox.
+- **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived` and `colour`.
+
+**Why:**
+- One rule per container is easier to understand and enforce than permissions on each item.
+- In a household of a few people, "shared" means the household. A shared space's audience never changes, so sync never sends a space's history to someone new or takes it back from someone removed.
+- Several personal spaces keep a person's projects apart.
+- An Inbox of its own keeps unfiled captures out of every personal space's views, and every item in one space.
+- The calendar is the household's board, like one on the fridge; one shared layer of ink avoids separate boards or layers.
+- Unique names keep spaces apart in every list without revealing anyone's private spaces.
+- A colour tells spaces apart where their items meet, such as on Today. Storing it lets people choose it and keeps it the same everywhere; storing a name lets the palette change without conversion.
+- Archiving tidies lists without loss, and can be undone. Read-only keeps a restore exact, stickers on the calendar keep its history, and counting archived names means restoring never renames.
+
+**Rejected:**
+- Visibility for each item: more complexity now.
+- Chosen members for each shared space: every change of members sends or removes a whole space on their devices. It can come later as an optional field, where no list means everyone.
+- One personal space for each person: it cannot keep projects apart.
+- Captures kept in a personal space with an "unfiled" mark: every view of it would have to leave them out.
+- A calendar board for each person or space: hopping between boards.
+- Transparent ink layers for each space: more scope.
+- Duplicate names: the owner wants them unique among what each person sees.
+- Refusing a create whose name clashes: it would also refuse the items added to it offline.
+- Checking names against every member's personal spaces: it reveals that a private name exists.
+- A limit of 60 characters, or none.
+- Deleting a space for good: it cannot be undone. It can come later, beside archiving.
+- An archived space that can still change: changes nobody sees in any list.
+- Taking an archived space's stickers off calendar pages: the ink around them would lose its context.
+- Colours worked out from the space's id: nobody could choose them, and neighbours could match.

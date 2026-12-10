@@ -1,29 +1,50 @@
 # How do people see who else is on a page?
-Decided in #58, #341
+Decided in #15, #58 and #341
 
-**Applies when:** showing who else is on a page or where they point, or changing how a person is shown live, such as their colour, their initial, or when their marker appears and goes. What devices send for it is `what-does-the-live-lane-send.md`.
+**Applies when:** showing who else is on a page or where they point, changing how a person is shown live, or sending anything short-lived between devices that is not stored, such as presence, text locks, live sticker drags or live strokes.
 
 **Answer:**
-- **Who is shown:** the other members on the page you're on. Where people are elsewhere isn't shown, and you never see yourself, even from another of your devices.
-- **How a person is shown:** a marker with their first-name initial, in their colour. Members take six colours in the order they joined the household: the first member the first colour, and a seventh starts again from the first. The order is worked out from the members' ids, which are UUIDs version 7 and so sort by when each member joined, and members who leave stay on the list (`what-is-a-household-and-who-can-join-it.md`), so nothing is stored or sent and nobody's colour ever shifts. The iPad and the web app work it out with the same code, and changing how changes everyone's colour. The same colour fills the member's chip wherever they're named, and draws their ticks.
-  - Ticks in the member's colour aren't built yet: #342 on stickers and #343 in lists.
-- **Where:** where they point on the page: a finger, the Pencil touching or hovering, or a mouse on the web. Markers are drawn in the page's own coordinates, so they stay on the same spot of paper at any zoom.
-  - The marker glides to each new position, which arrive up to 4 times a second.
-  - When they stop moving, the marker stays where they last pointed.
-  - Before they first point, it waits at the page's top edge, beside anyone else who hasn't pointed. It goes back there once the household's daily limit for positions is reached.
-  - The hovering Pencil isn't followed yet: #126.
-- **Leaving:** leaving the page, or putting the app in the background, removes their marker at once.
-- **Lost connections:** a dropped connection removes the marker after about a minute without the keep-alive, so short drops don't make people flicker.
+- **Who is shown:** the other members on your page. Nothing shows where people are elsewhere, and you never see yourself, even from your other devices.
+- **Markers:** a person is a marker with their first initial, in their colour.
+  - Members take six colours in the order they joined: the first member the first colour, and a seventh starts again. The order comes from the members' ids, UUIDs version 7 that sort by joining, and members who leave stay in it (`what-is-a-household-and-who-can-join-it.md`), so nothing is stored or sent and no colour ever shifts. The iPad and the web share the code, so changing it changes everyone's colour.
+  - The same colour fills the member's chip wherever they are named, and draws their ticks.
+- **Where:** where they point, with a finger, the Pencil or a mouse, in page coordinates (`what-is-a-page.md`), so the marker stays on the same spot of paper at any zoom.
+  - It glides to each new position; positions arrive up to 4 times a second. When they stop, it stays where they last pointed.
+  - Before they point, it waits at the page's top edge beside anyone else who has not pointed, and it returns there once the day's limit for positions is reached.
+  - It goes at once when they leave the page or put the app in the background, and about a minute after a dropped connection.
+- **The live lane** carries this over the sync connection (`how-do-devices-stay-in-sync.md`), as Protocol Buffers messages in `foyer.sync.v1`, in `live.proto`. The household keeps it in memory with each connection, which survives the household sleeping, and never stores it. After a restart, devices send `Enter` again when they reconnect.
+- **A device sends:**
+  - `Enter {page_id}`: on opening a page, on returning from the background, and on reconnecting.
+  - `Leave {}`: on leaving its page or going to the background.
+  - `Point {x, y}`: only while the household says someone else is on the page, and only while the pointer moves, at most 4 a second, the latest position last.
+- **The household sends:**
+  - `Here {page_id, members[]}`: the other members on the page, to every device on it, whenever someone enters or leaves. Each member is listed once, with their last position from whichever of their devices pointed last, or none. A device never receives its own member.
+  - `Pointed {member_id, x, y}`: a `Point` passed on to the other members' devices on the page. Positions sent faster than 4 a second are dropped.
+  - `LiveLimit {}`: the day's limit is reached. Sent to every device then, and to any device that enters or points while it holds.
+- **Who receives it:** only members who can see the page (`what-is-a-space-and-who-can-see-it.md`), even before anything is on it. A device that enters a page its member cannot see is on no page, and nobody is told.
+- **Lost connections:** a device not heard from for a minute, by a message or the "ping" keep-alive, is taken off its page, the others get a new `Here`, and its connection is closed, so a device still there reconnects and enters again.
+- **Daily limit:** at 33,333 positions, a third of the free plan's 100,000 daily requests, the household stops passing positions on and leaves them out of `Here` until midnight UTC, and devices stop sending them. `Enter` and `Leave` keep working. Only the day's count is stored, so the limit holds while the household sleeps.
+
+Not built yet: following the hovering Pencil, #126.
 
 **Why:**
-- Presence is the first taste of Foyer's multiplayer feel, before live sticker drags (#38) and live strokes (#43) build on it, so it shows where people are, not only that they're there.
-- An initial and a colour worked out from the members' ids need no stored field and no setting. Taking the colours in the order members joined gives each member of a household of up to six a colour of their own, which a colour worked out from each id alone can't promise.
-- Markers in page coordinates point at the same thing on every device, whatever each person's zoom.
+- Presence is the first taste of Foyer's multiplayer feel, before live sticker drags (#38) and live strokes (#43), so it shows where people are, not only that they are there.
+- An initial and a colour worked out from ids need no stored field or setting. Colours in joining order give each member of a household of up to six their own, which a colour from each id alone cannot promise.
+- Page coordinates point at the same thing on every device, whatever the zoom.
+- Each message a device sends is one request against the free plan's 100,000 a day, shared with the preview; messages from the household, and keep-alives the runtime answers, are free (#4). At 4 positions a second, two people moving on one page for an hour use about 29% of a day; ten minutes a day, about 5%.
+- A device alone on a page, or with a still pointer, sends nothing, so requests are spent only when someone can see them.
+- 4 positions a second, with gliding markers, looks live within the budget (#58).
+- The household can keep listing a dead connection after a drop (#4), so presence depends on hearing from each device, not on its connection looking open.
+- State kept with the connection survives the household sleeping; storing it would cost a write for something stale within a second.
 
 **Rejected:**
-- A strip showing who's in Foyer now and where, which is more to design and show.
-- Google profile photos, which would store a photo address for each member.
-- A colour each member picks, which needs a stored field and a setting. It can be added later as an optional field.
-- A colour worked out from each member's id alone, which could give two members the same or nearly the same colour.
-- Markers along the page's edge only, which would have cost less but don't show where people are.
+- A strip of who is in Foyer and where: more to design and show.
+- Google profile photos: a photo address stored for each member.
+- A colour each member picks: a stored field and a setting. It can come later as an optional field.
+- A colour from each id alone: two members could get the same or nearly the same colour.
+- Markers only along the page's edge: cheaper, but they do not show where people are.
 - Fading a marker when someone stops moving.
+- 10 positions a second, too costly; or one, which makes markers jump (#58).
+- Counting open connections, which overstates presence after drops (#4).
+- Storing who is on which page, or where they point.
+- Keeping the day's count only in memory, lost whenever the household sleeps.

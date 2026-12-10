@@ -1,25 +1,24 @@
 # How do the apps and the backend talk to each other?
 Decided in #6, #22 and #62
 
-**Applies when:** adding or changing a message, field or call that the apps and the backend send each other or store, or deciding how an app asks the backend for something or changes household data.
+**Applies when:** adding or changing a message, field or call the apps and the backend send or store, or deciding how an app asks the backend for something or changes household data.
 
 **Answer:**
-- **Contracts are written in Protocol Buffers**, in `.proto` files in `packages/shared/proto`. protobuf-es generates the TypeScript for the iPad app, the web app and the Worker. Buf checks the contracts on every pull request with its standard lint rules, its formatting and a breaking-change check against `main`, which enforces:
+- **Contracts are Protocol Buffers,** in `.proto` files in `packages/shared/proto`. protobuf-es generates the TypeScript for the iPad app, the web app and the Worker. On every pull request, Buf checks them with its standard lint rules, its formatting and a breaking-change check against `main`, which enforces:
   - Fields are added, never renumbered, renamed or reused.
-  - A removed field's number and name stay reserved. The name counts because calls can travel in JSON, which uses names.
-  - Calls, services and packages are never removed, because an older app may still make them.
-- **Request/response calls use Connect RPC**, for what happens outside a household's sync, such as signing in, connecting Google Calendar, search, uploading images and the backend's status. Calls are declared as services next to the messages in the contracts. The generated code gives the iPad and web apps a typed client, and the Worker a typed handler. Calls travel as plain HTTP POST, in JSON or binary.
-- **Changes to household data go through the sync protocol, even when they look like a request.** A quick capture in the app is a change pushed through sync, like a stroke. The answer comes back as the change being committed or refused, not as a reply.
-  - **The one exception is a capture from an iOS Shortcut,** `foyer.capture.v1.CaptureService.Capture`, a call that adds a task to the Inbox of the member whose capture key it carries. The household makes the change as if their device had pushed it, and devices receive it through sync (`how-do-tasks-work.md`).
+  - A removed field's number and name stay reserved; the name counts because calls can travel as JSON.
+  - Calls, services and packages are never removed, as an older app may still make them.
+- **Calls use Connect RPC,** for what happens outside a household's sync, such as signing in, connecting Google Calendar, search, uploading images and the backend's status. They are declared as services beside the messages, giving the apps a typed client and the Worker a typed handler, and travel as plain HTTP POST, in JSON or binary.
+- **Changes to household data go through sync** (`how-do-devices-stay-in-sync.md`), even when they look like a request, such as a capture in the app. The answer is the change committed or refused, not a reply.
+  - The one exception is a capture from an iOS Shortcut, `foyer.capture.v1.CaptureService.Capture`, which the household turns into a change as if the member's device had pushed it (`how-does-capture-work.md`).
 
 **Why:**
-- The iPad app is reinstalled at most every 7 days, so it can run behind the backend. Buf's breaking-change check catches a change to a message or a call that an older app or stored data can't read.
-- The binary encoding keeps strokes compact: about 1 KB each in #4.
-- Connect's calls are plain HTTP, so they work in browsers, React Native and on Workers.
-- A change that goes through sync waits in the same offline queue as every other change, reaches every device the same way and is safe to resend.
-- A Shortcut has no sync connection and no offline queue to share, so going through sync gives it nothing, and Connect's calls are plain HTTP that the Shortcuts app can send.
+- The iPad app is reinstalled at most every 7 days, so it can run behind the backend. The breaking-change check catches what an older app or stored data cannot read.
+- The binary encoding keeps strokes compact: about 1 KB each (#4).
+- Connect's calls are plain HTTP, so they work in browsers, React Native, Workers and the Shortcuts app.
+- A change through sync waits in the same offline queue as every other, reaches every device the same way, and is safe to resend.
 
 **Rejected:**
-- TypeScript types checked at runtime with a library such as Zod. JSON on the wire makes strokes larger, nothing checks that older apps still match, and any non-TypeScript code would need its own copy.
-- Plain HTTP endpoints, where each client call and its errors would be written by hand and nothing would check that an older app still matches.
-- Request/response calls for the apps' own actions, such as quick capture in the app, which would mean building offline queuing and resending a second time.
+- TypeScript types checked at runtime with a library such as Zod: JSON makes strokes larger, nothing checks that older apps still match, and other languages need their own copy.
+- Plain HTTP endpoints: every client call and error written by hand, and nothing checks older apps.
+- Calls for the apps' own actions, such as a capture in the app: offline queueing and resending built a second time.
