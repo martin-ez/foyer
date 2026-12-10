@@ -4,7 +4,7 @@ import { oneViewport } from "./browser";
 import { notePage } from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { saved } from "./sync-status";
+import { offline, saved, upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -166,6 +166,34 @@ test("opens again only the items the member sees among those the address names",
   await expect.poll(() => openInAddress(page)).toEqual([opened]);
   await closeItem(page, title);
   await expect(taskRow(page, title)).toBeVisible();
+});
+
+test("keeps the items the address names while the household can't be reached, and opens them once it can", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  let online = true;
+  let refused = 0;
+  await page.routeWebSocket(/\/sync$/, (socket) => {
+    if (online) return socket.connectToServer();
+    refused += 1;
+    socket.close();
+  });
+  const title = await addTask(page);
+  await taskRow(page, title).click();
+  await expect(itemLayer(page, title)).toBeVisible();
+  await expect.poll(() => openInAddress(page)).toHaveLength(1);
+  const opened = openInAddress(page);
+  online = false;
+
+  await page.reload();
+
+  await expect.poll(() => refused, { timeout: bundleBuildTimeout }).toBeGreaterThan(0);
+  await offline(page);
+  expect(openInAddress(page)).toEqual(opened);
+  online = true;
+  await upToDate(page, 40_000);
+  await expect(itemLayer(page, title)).toBeVisible();
+  expect(openInAddress(page)).toEqual(opened);
 });
 
 test("changes a task's details from its head", async ({ page }, testInfo) => {
