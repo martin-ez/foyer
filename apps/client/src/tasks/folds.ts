@@ -19,6 +19,23 @@ export function toggleFold(memberId: string, itemId: string, items: Iterable<Ite
   for (const { parentId } of items) if (parentId) parents.add(parentId);
   const folded = new Set([...foldedBy(memberId)].filter((id) => parents.has(id)));
   if (!folded.delete(itemId)) folded.add(itemId);
+  keep(memberId, folded);
+}
+
+/** Unfolds an item and every item it's under, where they're folded, so that an item just put under
+ *  it shows in lists, and keeps which items are folded on this device. */
+export function unfold(memberId: string, itemId: string, items: ReadonlyMap<string, Item>): void {
+  const was = foldedBy(memberId);
+  const folded = new Set(was);
+  const seen = new Set<string>();
+  for (let id = itemId; id !== "" && !seen.has(id); id = items.get(id)?.parentId ?? "") {
+    seen.add(id);
+    folded.delete(id);
+  }
+  if (folded.size < was.size) keep(memberId, folded);
+}
+
+function keep(memberId: string, folded: ReadonlySet<string>): void {
   held = { memberId, folded };
   void keepFoldedItems(memberId, [...folded]);
   for (const listener of listeners) listener();
