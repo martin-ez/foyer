@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { notePage } from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { saved } from "./sync-status";
+import { offline, saved, upToDate } from "./sync-status";
 import {
   addTask,
   boxOf,
@@ -117,6 +119,81 @@ test("opens a sticker's task on top of the layer it's on, and closes back to tha
   await tapAround(page);
   await expect(itemLayer(page, parent)).toBeHidden();
   await expect(taskRow(page, title)).toBeVisible();
+});
+
+function openInAddress(page: Page): string[] {
+  return new URL(page.url()).searchParams.getAll("open");
+}
+
+test("keeps the items open in front of a view in its address, so a reload opens them again in their order", async ({
+  page,
+}, testInfo) => {
+  const { parent, title } = await taskWithOneUnder(page);
+  await taskRow(page, parent).click();
+  await stickerOf(page, title).click();
+  await expect(itemLayer(page, title)).toBeVisible();
+  await expect.poll(() => openInAddress(page)).toHaveLength(2);
+
+  await page.reload();
+
+  await expect(itemLayer(page, title)).toBeVisible();
+  await saveScreenshot(page, testInfo, "item-layers-reloaded");
+  await page.getByRole("button", { name: `Close ${title}`, exact: true }).click();
+  await expect(itemLayer(page, title)).toBeHidden();
+  await expect(itemLayer(page, parent)).toBeVisible();
+  await expect.poll(() => openInAddress(page)).toHaveLength(1);
+  await tapAround(page);
+  await expect(itemLayer(page, parent)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText(space);
+  await expect.poll(() => openInAddress(page)).toEqual([]);
+});
+
+test("opens again only the items the member sees among those the address names", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const title = await addTask(page);
+  await taskRow(page, title).click();
+  await expect(itemLayer(page, title)).toBeVisible();
+  await expect.poll(() => openInAddress(page)).toHaveLength(1);
+  const [opened = ""] = openInAddress(page);
+  const address = new URL(page.url());
+  address.searchParams.set("open", randomUUID());
+  address.searchParams.append("open", opened);
+
+  await page.goto(address.toString());
+
+  await expect(itemLayer(page, title)).toBeVisible();
+  await expect.poll(() => openInAddress(page)).toEqual([opened]);
+  await closeItem(page, title);
+  await expect(taskRow(page, title)).toBeVisible();
+});
+
+test("keeps the items the address names while the household can't be reached, and opens them once it can", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  let online = true;
+  let refused = 0;
+  await page.routeWebSocket(/\/sync$/, (socket) => {
+    if (online) return socket.connectToServer();
+    refused += 1;
+    socket.close();
+  });
+  const title = await addTask(page);
+  await taskRow(page, title).click();
+  await expect(itemLayer(page, title)).toBeVisible();
+  await expect.poll(() => openInAddress(page)).toHaveLength(1);
+  const opened = openInAddress(page);
+  online = false;
+
+  await page.reload();
+
+  await expect.poll(() => refused, { timeout: bundleBuildTimeout }).toBeGreaterThan(0);
+  await offline(page);
+  expect(openInAddress(page)).toEqual(opened);
+  online = true;
+  await upToDate(page, 40_000);
+  await expect(itemLayer(page, title)).toBeVisible();
+  expect(openInAddress(page)).toEqual(opened);
 });
 
 test("changes a task's details from its head", async ({ page }, testInfo) => {

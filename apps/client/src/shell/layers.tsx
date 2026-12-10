@@ -1,4 +1,4 @@
-import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { router, useGlobalSearchParams } from "expo-router";
 import {
   createContext,
   type ReactNode,
@@ -27,6 +27,15 @@ import { moveEasing, moveMilliseconds } from "./cards-move";
 import { useHousehold } from "./household";
 import { CoveredContext, KeptWhileHidden } from "./in-front";
 import { grownFrom, layerPlace } from "./layer-place";
+import {
+  itemIn,
+  type LayersParams,
+  layersParams,
+  openedFor,
+  openIn,
+  reopened,
+  sameOpen,
+} from "./layers-address";
 import { pulledAway } from "./sheet-place";
 import { useSheetsOverList } from "./sheets";
 
@@ -40,7 +49,7 @@ export type Opened =
   | { kind: "item"; itemId: string }
   | { kind: "notebook"; spaceId: string; noteId: string };
 
-type Layer = { id: number; opened: Opened; from: Point | null; closing: boolean };
+type Layer = { id: number; opened: Opened; from: Point | null; closing: boolean; atOnce: boolean };
 
 type Layers = ReadonlyMap<string, readonly Layer[]>;
 
@@ -64,8 +73,19 @@ class LayersStore {
   open(place: string, opened: Opened) {
     const touch = this.#touch && Date.now() - this.#touch.time < touchLasts ? this.#touch.at : null;
     this.#touch = null;
-    const layer = { id: this.#next++, opened, from: touch, closing: false };
+    const layer = { id: this.#next++, opened, from: touch, closing: false, atOnce: false };
     this.#set(place, [...(this.#layers.get(place) ?? []), layer]);
+  }
+
+  reopen(place: string, opened: readonly Opened[]) {
+    const reopened = opened.map((each) => ({
+      id: this.#next++,
+      opened: each,
+      from: null,
+      closing: false,
+      atOnce: true,
+    }));
+    this.#set(place, [...reopened, ...(this.#layers.get(place) ?? [])]);
   }
 
   close(place: string, id: number) {
@@ -108,10 +128,11 @@ function useStore(): LayersStore {
 }
 
 /** Lets the views inside it open items as layers in front of them, each view's own: `inFront` is
- *  the address of the view in front, whose layers show. Touches inside are heard, so that a layer
- *  grows out of what was tapped to open it. */
+ *  the address of the view in front, whose layers show and which names them, so that a reload
+ *  opens them again. Touches inside are heard, so that a layer grows out of what was tapped. */
 export function LayersProvider({ inFront, children }: { inFront: string; children: ReactNode }) {
   const [store] = useState(() => new LayersStore());
+  useLayersInAddress(store, inFront);
   useEffect(() => {
     if (Platform.OS !== "web") return;
     const heard = (event: PointerEvent) => store.touched({ x: event.clientX, y: event.clientY });
@@ -123,6 +144,32 @@ export function LayersProvider({ inFront, children }: { inFront: string; childre
       <PlaceContext value={inFront}>{children}</PlaceContext>
     </StoreContext>
   );
+}
+
+function useLayersInAddress(store: LayersStore, inFront: string) {
+  const params = useGlobalSearchParams<LayersParams>();
+  const { state } = useHousehold();
+  const all = useSyncExternalStore(store.subscribe, store.snapshot);
+  const [waiting, setWaiting] = useState(() => {
+    const ids = openIn(params);
+    return ids.length > 0 ? { place: inFront, ids } : null;
+  });
+  const caughtUp = state.status === "up-to-date";
+  useEffect(() => {
+    if (!waiting || !caughtUp) return;
+    store.reopen(waiting.place, reopened(waiting.ids, state.items));
+    setWaiting(null);
+  }, [store, waiting, caughtUp, state.items]);
+
+  const open = [
+    ...(waiting?.place === inFront ? waiting.ids : []),
+    ...(all.get(inFront) ?? [])
+      .filter(({ closing }) => !closing)
+      .map(({ opened }) => itemIn(opened)),
+  ];
+  useEffect(() => {
+    if (!sameOpen(open, openIn(params))) router.setParams(layersParams(open));
+  });
 }
 
 /** What hears where a touch starts on the iPad, for the view around everything layers grow out
@@ -144,13 +191,7 @@ export function useOpenItem(): (itemId: string) => void {
   const { state } = useHousehold();
   return (itemId) => {
     const item = state.items.get(itemId);
-    if (!item) return;
-    store.open(
-      place,
-      item.kind === ItemKind.NOTE
-        ? { kind: "notebook", spaceId: item.spaceId, noteId: item.id }
-        : { kind: "item", itemId },
-    );
+    if (item) store.open(place, openedFor(item));
   };
 }
 
@@ -323,7 +364,10 @@ function OpenLayer({
 }) {
   const place = layerPlace({ view, wide, page: pageShape, depth });
   const grown = grownFrom(place.page, from);
-  const [motion] = useState(() => ({ open: new Animated.Value(0), pull: new Animated.Value(0) }));
+  const [motion] = useState(() => ({
+    open: new Animated.Value(layer.atOnce ? 1 : 0),
+    pull: new Animated.Value(0),
+  }));
   const latest = useRef({ onClose, onGone, height: place.page.height });
   latest.current = { onClose, onGone, height: place.page.height };
   const boxRef = useRef<HostInstance>(null);
