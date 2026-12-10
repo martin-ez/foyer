@@ -236,22 +236,6 @@ test("captures an event in its editor, from the next whole hour, on the day the 
   await expect(captureField(page)).toHaveValue(haircut);
   await closeCapture(page);
 
-  const ahead = await dayInBrowser(page, 3);
-  const aheadPage = await openDayFromToday(page, 3);
-  const plumber = `Plumber ${Date.now()}`;
-  await openCapture(page);
-  await chooseKind(page, "Event");
-  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
-  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
-    await nextHourInBrowser(page),
-  );
-  await title.fill(plumber);
-  await saveScreenshot(page, testInfo, "capture-event-on-another-day");
-  await sheet.getByRole("button", { name: "Add event" }).click();
-  await expect(sheet.getByRole("status")).toHaveText(`Added “${plumber}” to ${space}`);
-  await closeCapture(page);
-  await expect(aheadPage.getByRole("button", { name: `Event: ${plumber}` })).toBeVisible();
-
   await openWeek(page, 1);
   const wednesday = await describeWeekday(page, 1, 2);
   await tapInDay(page, wednesday, 4);
@@ -265,6 +249,23 @@ test("captures an event in its editor, from the next whole hour, on the day the 
   const fromWeek = await dayInBrowser(page, await capturedEventDay(page));
   await expect(sheet.getByLabel("First day")).toHaveValue(fromWeek.date);
   await closeCapture(page);
+
+  const ahead = await dayInBrowser(page, 3);
+  const aheadPage = await openDayFromToday(page, 3);
+  const plumber = `Plumber ${Date.now()}`;
+  await openCapture(page);
+  await chooseKind(page, "Event");
+  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
+  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
+    await nextHourInBrowser(page),
+  );
+  await title.fill(plumber);
+  await saveScreenshot(page, testInfo, "capture-event-on-another-day");
+  await sheet.getByRole("button", { name: "Add event" }).click();
+  await expect(sheet.getByRole("status")).toHaveText(`Added “${plumber}” to Personal`);
+  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
+  await closeCapture(page);
+  await expect(aheadPage.getByRole("button", { name: `Event: ${plumber}` })).toBeVisible();
 });
 
 test("won't capture an event while no space has a Google calendar", { tag: oneViewport }, async ({
