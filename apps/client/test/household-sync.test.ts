@@ -3859,6 +3859,17 @@ describe("ink on pages", () => {
 
       expect(household().inkPulls().at(-1)).toEqual({ pageId: added, cursor: 0 });
     });
+
+    it("doesn't pull the page's ink when it was waiting to", () => {
+      startUpToDate(withAdded);
+      sync.followInk(day);
+      sync.showInk(added);
+
+      household().update(pageGoneRow(3, added));
+      household().inkReply(day, [], 3);
+
+      expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
+    });
   });
 
   it("adds a stroke at once, with its page when nobody has put anything on it yet", () => {
