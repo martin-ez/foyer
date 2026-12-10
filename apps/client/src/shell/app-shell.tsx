@@ -17,6 +17,7 @@ import { CaptureInCorner, CapturePlaceContext, useCapturePlace } from "./capture
 import { CardsHandleContext } from "./cards-handle";
 import { useCardsMove } from "./cards-move";
 import { useHousehold } from "./household";
+import { inertOnWeb } from "./inert";
 import { CoveredByLayers, LayersInFront, LayersProvider, useTouchesHeard } from "./layers";
 import { placeAt, placeHref } from "./places";
 import { SheetLayer, SheetsAway } from "./sheets";
@@ -36,6 +37,7 @@ export function AppShell() {
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
   const moving = stage.at !== "view";
+  const touchable = stage.at === "view" || stage.at === "pulled";
 
   return (
     <Tabs
@@ -67,8 +69,9 @@ export function AppShell() {
       <LayersProvider inFront={placeHref(inFront)}>
         <Animated.View
           style={moving ? looks.view : StyleSheet.absoluteFill}
-          pointerEvents={stage.at === "view" || stage.at === "pulled" ? "auto" : "none"}
+          pointerEvents={touchable ? "auto" : "none"}
           aria-hidden={stage.at === "shown"}
+          {...inertOnWeb(!touchable)}
         >
           <Paper
             style={[
