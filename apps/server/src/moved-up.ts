@@ -1,6 +1,7 @@
 import {
   itemPageId,
   newId,
+  noteHeadRoom,
   type PageSize,
   pageSizeFor,
   type StickerKindName,
@@ -18,8 +19,8 @@ export type MovedUp = { id: string; kind: StickerKindName; created_by: string | 
 export type Placer = { by: string | null; at: number };
 
 /** Places a sticker for each item moved up under another item, in the next free spot of its new
- *  parent's first page, made if need be. Items moved up to the top of their space get none, as a
- *  space shows its items as a list. Returns the rows it changed, as part of change `seq`. */
+ *  parent's first page, made if need be, below a note's head. Items moved up to the top of their
+ *  space get none, as a space shows its items as a list. Returns the rows changed, in change `seq`. */
 export function stickMovedUp(
   sql: SqlStorage,
   moved: readonly MovedUp[],
@@ -31,13 +32,17 @@ export function stickMovedUp(
   if (parentId === null) return [];
   const changeId = newId();
   const pageId = itemPageId(parentId);
+  const [parent] = sql
+    .exec<{ kind: string }>("SELECT kind FROM items WHERE id = ?", parentId)
+    .toArray();
+  const top = parent?.kind === "note" ? noteHeadRoom : undefined;
   return moved.flatMap((item): RowKey[] => {
     const by = placer.by ?? memberFor(sql, { ...item, space_id: to.spaceId });
     const [made] = sql
       .exec<PageSize>("SELECT width, height FROM pages WHERE id = ?", pageId)
       .toArray();
     const size = made ?? pageSizeFor("item");
-    const at = stickerSpotOnPage(size, stickersOnPage(sql, pageId), item.kind);
+    const at = stickerSpotOnPage(size, stickersOnPage(sql, pageId), item.kind, top);
     const changed: RowKey[] = [];
     if (!made) {
       sql.exec(

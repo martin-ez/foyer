@@ -11,6 +11,7 @@ import {
   itemPageId,
   itemStickerSize,
   newId,
+  noteHeadRoom,
   pageMargin,
   signedOutCloseCode,
   stickerGap,
@@ -2548,7 +2549,7 @@ describe("notes", () => {
     expect(sync.getState().items.get(ideas.id)?.spaceId).toBe(home.id);
   });
 
-  it("sticks a task on a note's first page, making the page in the same push, and shows it at once", () => {
+  it("sticks a task on a note's first page below its head, making the page in the same push, and shows it at once", () => {
     startUpToDate(withNote(), 8);
 
     sync.stickOnPage(itemPageId(ideas.id), party.id);
@@ -2567,7 +2568,7 @@ describe("notes", () => {
         value: expect.objectContaining({
           pageId: itemPageId(ideas.id),
           x: pageMargin,
-          y: pageMargin,
+          y: noteHeadRoom,
           kind: StickerKind.TASK,
           itemId: party.id,
         }),
@@ -2576,6 +2577,59 @@ describe("notes", () => {
     expect(
       stickersOn(itemPageId(ideas.id), sync.getState().stickers.values()).map((s) => s.itemId),
     ).toEqual([party.id]);
+  });
+
+  it("sticks a note on a task's body page at its top margin, as it prints no head", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.stickOnPage(itemPageId(party.id), ideas.id);
+
+    const placed = changesIn(household().lastPush()).find(
+      (change) => change.case === "stickerPlace",
+    );
+    expect(placed?.value).toMatchObject({ x: pageMargin, y: pageMargin });
+  });
+
+  it("sticks a task on a fresh page below its head", () => {
+    startUpToDate(withNote(), 8);
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+
+    sync.stickOnPage(itemPageId(noteId), party.id);
+
+    const placed = changesIn(household().lastPush()).find(
+      (change) => change.case === "stickerPlace",
+    );
+    expect(placed?.value).toMatchObject({ x: pageMargin, y: noteHeadRoom });
+  });
+
+  it("sticks a task on an empty page added to a note at its top margin, as it prints no head", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.stickOnPage(added, party.id);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "stickerPlace",
+        value: expect.objectContaining({ pageId: added, x: pageMargin, y: pageMargin }),
+      },
+    ]);
+  });
+
+  it("puts a task under a note, with its sticker below the head of the note's first page", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.putUnder(party.id, ideas.id);
+
+    const placed = changesIn(household().lastPush()).find(
+      (change) => change.case === "stickerPlace",
+    );
+    expect(placed?.value).toMatchObject({
+      pageId: itemPageId(ideas.id),
+      itemId: party.id,
+      x: pageMargin,
+      y: noteHeadRoom,
+    });
   });
 
   it("sticks a note on a page added to a note, below what's already stuck there", () => {
