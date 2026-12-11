@@ -1,9 +1,18 @@
 import { limitItemDescription, limitItemTitle } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
+  type HostInstance,
   Keyboard,
   Platform,
   Pressable,
@@ -19,18 +28,21 @@ import { type EventTimeDraft, nextHourDraft, timeFromDraft } from "../calendar/e
 import { keepLastSpace } from "../calendar/last-space";
 import { Button, Chip, PictureButton, SendButton } from "../design/buttons";
 import { Field } from "../design/field";
-import { moveAt } from "../design/motion";
+import { moveAt, reducingMotion } from "../design/motion";
 import { Picture, type PictureName } from "../design/pictures";
 import { text, textState, unseen, useLayout } from "../design/styles";
 import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "../design/tokens";
+import type { Box } from "../page/beside-list";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useOpenItem, useOpenNotebook } from "../shell/layers";
+import { Question } from "../shell/question";
 import { Sheet } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
 import { describeRepeat } from "../tasks/repeats";
 import {
+  addedSeveralTo,
   addedTo,
   type CaptureKind,
   captureSpace,
@@ -43,6 +55,9 @@ import {
   taskWhenChip,
   whenProblem,
 } from "./capture-start";
+import { type SpaceChip, useLandings } from "./landings";
+import { listenForPastes } from "./pastes";
+import { addedQuickly, asOneLine, changedBetween, listedLines, pastedLines } from "./sending";
 import { EventWhenPanel, TaskWhenPanel } from "./when-panel";
 
 const kinds: Record<CaptureKind, { title: string; picture: PictureName; writes: string }> = {
@@ -58,7 +73,11 @@ type Opened = "kinds" | "spaces" | "when";
 
 type Picked = { from: CaptureStart; spaceId?: string; when?: TaskWhen; event?: EventTimeDraft };
 
-type Added = { itemId: string; kind: CaptureKind; said: string };
+type Added = { itemIds: readonly string[]; kind: CaptureKind; said: string };
+
+type Pasted = { lines: readonly string[]; before: string; after: string };
+
+const sent = sizes.captureSheet.sent;
 
 /** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
  *  Return. Once something's written, or from the start for what the view gives, chips say where it
@@ -67,6 +86,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const { state, sync } = useHousehold();
   const openNotebook = useOpenNotebook();
   const openItem = useOpenItem();
+  const landings = useLandings();
   const today = useToday();
   const [kind, setKind] = useState<CaptureKind>("task");
   const [title, setTitle] = useState("");
@@ -75,7 +95,12 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const [opened, setOpened] = useState<Opened | null>(null);
   const [picked, setPicked] = useState<Picked>({ from: start });
   const [added, setAdded] = useState<Added | null>(null);
+  const [sentAny, setSentAny] = useState(false);
+  const [inChip, setInChip] = useState<ReadonlyMap<string, number>>(new Map());
+  const [pasted, setPasted] = useState<Pasted | null>(null);
   const [openedAt] = useState(() => new Date());
+  const [dip] = useState(() => new Animated.Value(0));
+  const lastSent = useRef<number | null>(null);
   const lastEvent = useLastEventSpace(kind === "event");
   const { wide } = useLayout();
   const counts = useMemo(
@@ -84,6 +109,24 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   );
   const line = useRef<ComponentRef<typeof TextInput>>(null);
   const detailsLine = useRef<ComponentRef<typeof TextInput>>(null);
+  const sheetBox = useRef<HostInstance>(null);
+  const chipBox = useRef<HostInstance>(null);
+  const kindNow = useRef(kind);
+  kindNow.current = kind;
+  const lineRef = useCallback((input: ComponentRef<typeof TextInput> | null) => {
+    line.current = input;
+    if (!input) return;
+    const stop = listenForPastes(input, (text, before, after) => {
+      const lines = pastedLines(text);
+      if (kindNow.current !== "task" || lines.length < 2) return false;
+      setPasted({ lines, before, after });
+      return true;
+    });
+    return () => {
+      stop();
+      line.current = null;
+    };
+  }, []);
 
   const now = picked.from === start ? picked : { from: start };
   const inbox = state.spaces.find(({ kind }) => kind === SpaceKind.INBOX);
@@ -117,12 +160,17 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const shows = {
     space:
       space !== null &&
-      (written || kind === "event" || space.kind !== SpaceKind.INBOX || now.spaceId !== undefined),
+      (written ||
+        sentAny ||
+        kind === "event" ||
+        space.kind !== SpaceKind.INBOX ||
+        now.spaceId !== undefined),
     when: kind !== "note" && (written || whenSaid !== null || now.when !== undefined),
     details: kind !== "note" && (written || details || description !== ""),
   };
   const repeats = kind === "task" && when.repeat.rule !== null && datedFor(when) !== null;
   const choice = kinds[kind];
+  const countedIn = space ? (inChip.get(space.id) ?? 0) : 0;
 
   const focusLine = () => line.current?.focus();
   const pick = (more: Omit<Picked, "from">) => setPicked({ ...now, ...more, from: start });
@@ -142,6 +190,47 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const closeWhenOnPhone = () => {
     if (!wide && opened === "when") setOpened(null);
   };
+  const countInto =
+    (spaceId: string) =>
+    (by: 1 | -1): void => {
+      setInChip((was) => new Map(was).set(spaceId, Math.max(0, (was.get(spaceId) ?? 0) + by)));
+      if (reducingMotion()) return;
+      dip.stopAnimation();
+      dip.setValue(0);
+      Animated.sequence([
+        moveAt(dip, 1, paces.touch, useNativeDriver),
+        moveAt(dip, 0, paces.settle, useNativeDriver),
+      ]).start();
+    };
+  const chipOf = (spaceId: string): SpaceChip => ({
+    measure: (then) => {
+      const chip = chipBox.current;
+      if (!chip) {
+        then(null);
+        return;
+      }
+      chip.measureInWindow((left, top, width, height) =>
+        then(width > 0 ? { left, top, width, height } : null),
+      );
+    },
+    count: countInto(spaceId),
+  });
+  const send = (itemIds: readonly string[], titles: readonly string[], spaceId: string) => {
+    const at = Date.now();
+    const quickly = itemIds.length > 1 || addedQuickly(at, lastSent.current);
+    lastSent.current = at;
+    setSentAny(true);
+    if (!landings) return;
+    const chip = chipOf(spaceId);
+    itemIds.forEach((itemId, index) => {
+      landings.send({ itemId, title: titles[index] ?? "", quickly, chip });
+    });
+    measure(sheetBox.current, (sheet) =>
+      measure(line.current, (words) => {
+        for (const itemId of itemIds) landings.measured(itemId, words, sheet);
+      }),
+    );
+  };
   const add = () => {
     if (!space || blocked) return;
     if (kind === "note") {
@@ -155,33 +244,70 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       if ("problem" in eventTime) return;
       void keepLastSpace("event", space.id);
       itemId = sync.addEvent(space.id, { title, description, time: eventTime });
+      setSentAny(true);
     } else {
       itemId = sync.addTask(space.id, title, {
         ...datedFor(when),
         description,
         repeat: when.repeat,
       });
+      send([itemId], [title.trim()], space.id);
     }
-    setAdded({ itemId, kind, said: addedTo(title, space) });
+    setAdded({ itemIds: [itemId], kind, said: addedTo(title, space) });
     setTitle("");
     setDescription("");
     setDetails(false);
     setOpened(null);
     focusLine();
   };
+  const keepAsOne = () => {
+    if (!pasted) return;
+    setTitle(limitItemTitle(pasted.before + asOneLine(pasted.lines) + pasted.after));
+    setAdded(null);
+    setPasted(null);
+    focusLine();
+  };
+  const addPasted = () => {
+    if (!pasted || !space || timeProblem !== null || spaceProblem !== null) {
+      keepAsOne();
+      return;
+    }
+    const titles = pasted.lines.map(limitItemTitle);
+    const itemIds = sync.addTasks(space.id, titles, { ...datedFor(when), repeat: when.repeat });
+    send(itemIds, titles, space.id);
+    setAdded({ itemIds, kind: "task", said: addedSeveralTo(itemIds.length, space) });
+    setTitle(limitItemTitle(pasted.before + pasted.after));
+    setPasted(null);
+    focusLine();
+  };
   const undo = () => {
     if (!added) return;
-    if (state.items.has(added.itemId)) {
-      if (added.kind === "event") sync.deleteEvent(added.itemId);
-      else sync.deleteTask(added.itemId);
+    const { itemIds } = added;
+    if (added.kind === "event") {
+      for (const itemId of itemIds) if (state.items.has(itemId)) sync.deleteEvent(itemId);
+    } else {
+      const remove = () => sync.deleteTasks(itemIds);
+      if (landings) landings.takeBack(itemIds, remove);
+      else remove();
     }
     setAdded(null);
     focusLine();
   };
   const openAdded = () => {
-    if (!added) return;
+    const [itemId] = added?.itemIds ?? [];
+    if (!itemId) return;
     onClose();
-    openItem(added.itemId);
+    openItem(itemId);
+  };
+  const typed = (now: string) => {
+    if (!/[\r\n]/.test(now)) return now;
+    const { before, between, after } = changedBetween(title, now);
+    const lines = pastedLines(between);
+    if (kind === "task" && lines.length > 1) {
+      setPasted({ lines, before, after });
+      return null;
+    }
+    return before + asOneLine(lines) + after;
   };
   const closeOnEscape = ({ nativeEvent }: TextInputKeyPressEvent) => {
     if (nativeEvent.key !== "Escape") return;
@@ -210,7 +336,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       </View>
     ) : null;
 
-  return (
+  const capture = (
     <Sheet
       label="Capture"
       width="capture"
@@ -230,7 +356,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       }
       below={opened === "when" && !wide ? whenPanel : null}
     >
-      <View style={styles.capture}>
+      <View ref={sheetBox} style={styles.capture}>
         <View style={styles.line}>
           <Pressable
             accessibilityRole="button"
@@ -249,15 +375,17 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
             </View>
           </Pressable>
           <Field
-            ref={line}
+            ref={lineRef}
             label="Title"
             labelHidden
             plain
             look="capture"
             style={styles.title}
             value={title}
-            onChangeText={(typed) => {
-              setTitle(limitItemTitle(typed));
+            onChangeText={(changed) => {
+              const now = typed(changed);
+              if (now === null) return;
+              setTitle(limitItemTitle(now));
               setAdded(null);
             }}
             onKeyPress={closeOnEscape}
@@ -313,12 +441,47 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           <View style={styles.chips}>
             {shows.space && space ? (
               <FadeIn>
-                <Chip
-                  title={spaceName(space)}
-                  label={`Where it goes: ${spaceName(space)}`}
-                  before={<SpaceTab colour={space.colour} />}
-                  onPress={() => toggle("spaces")}
-                />
+                <Animated.View
+                  ref={chipBox}
+                  style={{
+                    transform: [
+                      {
+                        translateY: dip.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0, sent.dip],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <Chip
+                    title={spaceName(space)}
+                    label={`Where it goes: ${spaceName(space)}${countedIn ? `, ${countedIn} added here` : ""}`}
+                    before={<SpaceTab colour={space.colour} />}
+                    counted={
+                      countedIn ? (
+                        <Animated.Text
+                          style={[
+                            text.tag,
+                            {
+                              transform: [
+                                {
+                                  scale: dip.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [1, sent.grow],
+                                  }),
+                                },
+                              ],
+                            },
+                          ]}
+                        >
+                          +{countedIn}
+                        </Animated.Text>
+                      ) : null
+                    }
+                    onPress={() => toggle("spaces")}
+                  />
+                </Animated.View>
               </FadeIn>
             ) : null}
             {shows.when ? (
@@ -367,13 +530,41 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           </Text>
           {added ? (
             <>
-              <Button title="Open" look="bare" small onPress={openAdded} />
+              {added.itemIds.length === 1 ? (
+                <Button title="Open" look="bare" small onPress={openAdded} />
+              ) : null}
               <Button title="Undo" look="bare" small onPress={undo} />
             </>
           ) : null}
         </View>
       </View>
     </Sheet>
+  );
+  return (
+    <>
+      {capture}
+      {pasted && space ? (
+        <Question
+          question={`Add ${pasted.lines.length} tasks to ${spaceName(space)}?`}
+          detail={listedLines(pasted.lines)}
+          keep={{ title: "Keep it as one", onPress: keepAsOne }}
+          go={{ title: `Add ${pasted.lines.length} tasks`, onPress: addPasted }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function measure(
+  view: Pick<HostInstance, "measureInWindow"> | null,
+  then: (box: Box | null) => void,
+) {
+  if (!view) {
+    then(null);
+    return;
+  }
+  view.measureInWindow((left, top, width, height) =>
+    then(width > 0 || height > 0 ? { left, top, width, height } : null),
   );
 }
 

@@ -97,6 +97,15 @@ import { keptPages } from "./kept-pages";
  *  its own parent, or to the top of its space. */
 export type ItemsUnderDeleted = "delete" | "move-up" | "to-top";
 
+/** What a task is added with besides its title: a date, and on it a time in minutes after midnight
+ *  and how it repeats, and a description. */
+export type AddedTask = {
+  date?: string;
+  time?: number | null;
+  description?: string;
+  repeat?: { rule: RepeatRule | null; from: RepeatFrom };
+};
+
 /** Where an item lies: its space, the item it's under, or empty at the top of its space, and its
  *  position among those beside it. */
 export type ItemPlace = { spaceId: string; parentId: string; position: string };
@@ -476,46 +485,56 @@ export class HouseholdSync {
   /** Adds a task, its title trimmed, at the end of a space's list with any `description`; given a
    *  date, a time in minutes after midnight puts it on that day's page, and a `repeat` rule repeats
    *  it. Returns the task's id. */
-  addTask(
-    spaceId: string,
-    title: string,
-    more?: {
-      date?: string;
-      time?: number | null;
-      description?: string;
-      repeat?: { rule: RepeatRule | null; from: RepeatFrom };
-    },
-  ): string {
-    const itemId = newId();
-    const trimmed = title.trim();
+  addTask(spaceId: string, title: string, more?: AddedTask): string {
+    const [itemId = ""] = this.addTasks(spaceId, [title], more);
+    return itemId;
+  }
+
+  /** Adds tasks in one action, in the order of their `titles`, each trimmed, at the end of a
+   *  space's list, each with the same `more`, as `addTask` adds one. Returns their ids. */
+  addTasks(spaceId: string, titles: readonly string[], more?: AddedTask): string[] {
     const date = more?.date ?? "";
     const description = more?.description ?? "";
-    const create: ChangeInit = {
-      case: "itemCreate",
-      value: { itemId, kind: ItemKind.TASK, spaceId, title: trimmed, description, date },
-    };
     const time = more?.time ?? null;
-    const timed: ChangeInit[] =
-      date !== "" && time !== null
-        ? [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }]
-        : [];
     const rule = date !== "" ? (more?.repeat?.rule ?? null) : null;
-    const repeating: ChangeInit[] = rule
-      ? [
-          {
-            case: "itemSetRepeat",
-            value: {
-              itemId,
-              repeat: formatRepeat(rule),
-              repeatFrom: repeatFromKind(more?.repeat?.from ?? "schedule"),
+    const calendar = date !== "" ? this.#calendarPlanner() : null;
+    const itemIds: string[] = [];
+    const changes = titles.flatMap((title): ChangeInit[] => {
+      const itemId = newId();
+      itemIds.push(itemId);
+      const create: ChangeInit = {
+        case: "itemCreate",
+        value: { itemId, kind: ItemKind.TASK, spaceId, title: title.trim(), description, date },
+      };
+      const timed: ChangeInit[] =
+        date !== "" && time !== null
+          ? [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }]
+          : [];
+      const repeating: ChangeInit[] = rule
+        ? [
+            {
+              case: "itemSetRepeat",
+              value: {
+                itemId,
+                repeat: formatRepeat(rule),
+                repeatFrom: repeatFromKind(more?.repeat?.from ?? "schedule"),
+              },
             },
-          },
-        ]
-      : [];
-    const calendar =
-      date !== "" ? this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time }) : [];
-    this.#make(`adding “${trimmed}”`, create, ...timed, ...repeating, ...calendar);
-    return itemId;
+          ]
+        : [];
+      const stickers = calendar
+        ? calendar.plan(itemId, StickerKind.TASK, { kind: "task", date, time }, new Set())
+        : [];
+      return [create, ...timed, ...repeating, ...stickers];
+    });
+    if (changes.length === 0) return itemIds;
+    const [first = ""] = titles;
+    const describe =
+      titles.length > 1
+        ? `adding “${first.trim()}” and ${titles.length - 1} more`
+        : `adding “${first.trim()}”`;
+    this.#make(describe, ...changes);
+    return itemIds;
   }
 
   /** Why the household would refuse this title for an item of `kind`, a task unless it says
@@ -879,6 +898,24 @@ export class HouseholdSync {
       }
     }
     this.#make(`deleting “${title}”`, ...deletions, { case: "itemDelete", value: { itemId } });
+  }
+
+  /** Deletes tasks in one action, each with everything under it, as `deleteTask` deletes one. */
+  deleteTasks(itemIds: readonly string[]): void {
+    const known = itemIds.filter((itemId) => this.#state.items.has(itemId));
+    const deepestFirst = known.flatMap((itemId) => [
+      ...itemsUnder(itemId, this.#state.items.values()).reverse(),
+      itemId,
+    ]);
+    const deletions = [...new Set(deepestFirst)].map(
+      (itemId): ChangeInit => ({ case: "itemDelete", value: { itemId } }),
+    );
+    if (deletions.length === 0) return;
+    const first = this.#state.items.get(known[0] ?? "");
+    const title = first ? titleOf(first) : "a task";
+    const describe =
+      known.length > 1 ? `deleting “${title}” and ${known.length - 1} more` : `deleting “${title}”`;
+    this.#make(describe, ...deletions);
   }
 
   /** Ticks a task, which adds a completion unless it's already done. A repeating task's tick is

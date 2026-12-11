@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CaptureSheet } from "../capture/capture-sheet";
+import { CaptureLandings } from "../capture/landings";
 import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
 import { Card } from "../cards/card";
@@ -81,76 +82,78 @@ export function AppShell() {
           />
         </Animated.View>
       ) : null}
-      <LayersProvider inFront={placeHref(inFront)}>
-        <Animated.View
-          style={moving ? looks.view : StyleSheet.absoluteFill}
-          pointerEvents={touchable ? "auto" : "none"}
-          aria-hidden={stage.at === "shown"}
-          {...inertOnWeb(!touchable)}
-        >
-          <Paper
-            paperRef={cards.paper}
-            style={[
-              styles.fill,
-              styles.paper,
-              {
-                paddingTop: insets.top,
-                paddingBottom: insets.bottom,
-                paddingLeft: insets.left,
-                paddingRight: insets.right,
-              },
-            ]}
+      <CaptureLandings>
+        <LayersProvider inFront={placeHref(inFront)}>
+          <Animated.View
+            style={moving ? looks.view : StyleSheet.absoluteFill}
+            pointerEvents={touchable ? "auto" : "none"}
+            aria-hidden={stage.at === "shown"}
+            {...inertOnWeb(!touchable)}
           >
-            <CardsHandleContext value={cards.handle}>
-              <CardHomesContext value={cards.homes}>
-                <CapturePlaceContext value={capture}>
-                  <SheetsAway away={moving}>
-                    <OffersUndo>
-                      <CarriesToSpaces>
-                        {capture.shown ? (
-                          <CaptureSheet start={start} onClose={capture.toggle} />
-                        ) : null}
-                        <Problems />
-                        <CoveredByLayers>
-                          <ViewBoundary>
-                            <TabSlot style={styles.fill} />
-                            {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                          </ViewBoundary>
-                        </CoveredByLayers>
-                        {cornerHeld ? null : (
-                          <View style={[styles.inCorner, sizes.captureCorner[device]]}>
-                            <CaptureInCorner capture={capture} />
-                          </View>
-                        )}
-                        <LayersInFront
-                          content={(opened) =>
-                            opened.kind === "item" ? (
-                              <ItemPage itemId={opened.itemId} />
-                            ) : (
-                              <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
-                            )
-                          }
-                          label={(opened) => layerLabel(opened, state)}
-                        />
-                      </CarriesToSpaces>
-                      {UndoForChecks ? <UndoForChecks /> : null}
-                      {CardsGallery ? <CardsGallery /> : null}
-                      {__DEV__ ? <SyncForChecks /> : null}
-                    </OffersUndo>
-                  </SheetsAway>
-                </CapturePlaceContext>
-              </CardHomesContext>
-            </CardsHandleContext>
-          </Paper>
-        </Animated.View>
-      </LayersProvider>
-      {cards.flying ? (
-        <FlyingCard place={cards.flying.place} way={cards.flying.way} progress={cards.progress} />
-      ) : null}
-      {moving && stage.at !== "shown" && cards.catcher ? (
-        <View style={StyleSheet.absoluteFill} {...cards.catcher} />
-      ) : null}
-      <SheetLayer />
+            <Paper
+              paperRef={cards.paper}
+              style={[
+                styles.fill,
+                styles.paper,
+                {
+                  paddingTop: insets.top,
+                  paddingBottom: insets.bottom,
+                  paddingLeft: insets.left,
+                  paddingRight: insets.right,
+                },
+              ]}
+            >
+              <CardsHandleContext value={cards.handle}>
+                <CardHomesContext value={cards.homes}>
+                  <CapturePlaceContext value={capture}>
+                    <SheetsAway away={moving}>
+                      <OffersUndo>
+                        <CarriesToSpaces>
+                          {capture.shown ? (
+                            <CaptureSheet start={start} onClose={capture.toggle} />
+                          ) : null}
+                          <Problems />
+                          <CoveredByLayers>
+                            <ViewBoundary>
+                              <TabSlot style={styles.fill} />
+                              {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                            </ViewBoundary>
+                          </CoveredByLayers>
+                          {cornerHeld ? null : (
+                            <View style={[styles.inCorner, sizes.captureCorner[device]]}>
+                              <CaptureInCorner capture={capture} />
+                            </View>
+                          )}
+                          <LayersInFront
+                            content={(opened) =>
+                              opened.kind === "item" ? (
+                                <ItemPage itemId={opened.itemId} />
+                              ) : (
+                                <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
+                              )
+                            }
+                            label={(opened) => layerLabel(opened, state)}
+                          />
+                        </CarriesToSpaces>
+                        {UndoForChecks ? <UndoForChecks /> : null}
+                        {CardsGallery ? <CardsGallery /> : null}
+                        {__DEV__ ? <SyncForChecks /> : null}
+                      </OffersUndo>
+                    </SheetsAway>
+                  </CapturePlaceContext>
+                </CardHomesContext>
+              </CardsHandleContext>
+            </Paper>
+          </Animated.View>
+        </LayersProvider>
+        {cards.flying ? (
+          <FlyingCard place={cards.flying.place} way={cards.flying.way} progress={cards.progress} />
+        ) : null}
+        {moving && stage.at !== "shown" && cards.catcher ? (
+          <View style={StyleSheet.absoluteFill} {...cards.catcher} />
+        ) : null}
+        <SheetLayer />
+      </CaptureLandings>
     </Tabs>
   );
 }

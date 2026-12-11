@@ -3,6 +3,7 @@ import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { LandsHere } from "../capture/landings";
 import { useCarrying } from "../cards/space-tray";
 import { feel } from "../design/motion";
 import { text } from "../design/styles";
@@ -171,28 +172,35 @@ export function TaskList({
       ) : null}
       {tasks.length === 0 ? <Text style={styles.line}>{empty}</Text> : null}
       {rows.map(({ item, depth, under }, index) => (
-        <ListRow
+        <LandsHere
           key={item.id}
-          item={item}
-          depth={depth}
-          details={rowDetails(item, { today, day })}
-          space={spaceOf(item)}
-          ticked={tickedIn(item.id)}
-          under={
-            under === 0
-              ? undefined
-              : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
-          }
-          moving={onMove || carry ? moving(item, depth, index, onMove) : undefined}
+          itemId={item.id}
+          wash={memberColour(item.createdBy, members)}
+          gap={rowGap}
+          above={held?.id === item.id}
           onLayout={({ nativeEvent: { layout } }) => laidOut.current.set(item.id, layout)}
-          onTick={(done) => onTick(item.id, done)}
-          onOpen={() => onOpenTask(item.id)}
-          onChange={
-            item.kind === ItemKind.NOTE
-              ? undefined
-              : (what) => setChanging({ itemId: item.id, what })
-          }
-        />
+        >
+          <ListRow
+            item={item}
+            depth={depth}
+            details={rowDetails(item, { today, day })}
+            space={spaceOf(item)}
+            ticked={tickedIn(item.id)}
+            under={
+              under === 0
+                ? undefined
+                : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
+            }
+            moving={onMove || carry ? moving(item, depth, index, onMove) : undefined}
+            onTick={(done) => onTick(item.id, done)}
+            onOpen={() => onOpenTask(item.id)}
+            onChange={
+              item.kind === ItemKind.NOTE
+                ? undefined
+                : (what) => setChanging({ itemId: item.id, what })
+            }
+          />
+        </LandsHere>
       ))}
       {changing && changed ? (
         <ChangeSheet
@@ -206,8 +214,10 @@ export function TaskList({
   );
 }
 
+const rowGap = spacing.extraSmall;
+
 const styles = StyleSheet.create({
-  list: { gap: spacing.extraSmall, marginBottom: spacing.medium },
+  list: { gap: rowGap, marginBottom: spacing.medium },
   heading: text.heading,
   line: text.detail,
 });

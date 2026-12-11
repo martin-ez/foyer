@@ -217,6 +217,7 @@ export function Chip({
   before,
   picture,
   after,
+  counted,
   faint = false,
   chosen,
   expanded,
@@ -228,6 +229,8 @@ export function Chip({
   picture?: PictureName;
   /** A mark after its words, such as that a task repeats. */
   after?: PictureName;
+  /** What it counts, after its words, such as how many tasks the capture has sent into it. */
+  counted?: ReactNode;
   faint?: boolean;
   /** Makes it a choice of a radio group, filled while chosen. */
   chosen?: boolean;
@@ -261,6 +264,7 @@ export function Chip({
       >
         {title}
       </Text>
+      {counted}
       {after ? <Picture picture={after} size={sizes.mark.small} colour={ink} /> : null}
     </Sinking>
   );
