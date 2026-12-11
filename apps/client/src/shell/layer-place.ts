@@ -52,13 +52,39 @@ export function layerPlace({
   };
 }
 
-/** How far a layer lying at `place` moves, and how much smaller it is, as it grows out of the
- *  point `from` that opened it, such as the sticker or row tapped, at the start of its growing:
- *  its middle on `from`, `scale` times its size. Without a point, it grows from its own middle. */
-export function grownFrom(place: Box, from: Point | null): { x: number; y: number; scale: number } {
-  const middle = { x: place.left + place.width / 2, y: place.top + place.height / 2 };
-  const at = from ?? middle;
-  return { x: at.x - middle.x, y: at.y - middle.y, scale: openingScale };
+/** Where a layer lying at `place` starts growing out of `from` and ends shrinking back into it:
+ *  moved by `x` and `y` onto the box's top-left corner, scaled to its width and cut off `height` of
+ *  its points down. A point is the middle of the page in small; without one, its own middle is. */
+export function grownFrom(
+  place: Box,
+  from: Box | Point | null,
+): { x: number; y: number; scale: number; height: number } {
+  const start = from === null || !("width" in from) ? inSmall(place, from) : from;
+  const scale = place.width > 0 ? start.width / place.width : 1;
+  const height = scale > 0 ? Math.min(place.height, start.height / scale) : place.height;
+  return { x: start.left - place.left, y: start.top - place.top, scale, height };
+}
+
+/** How a layer pulled `pulled` points down and let go, the finger moving down `speed` points a
+ *  millisecond, shrinks straight back to `from`, as `grownFrom` gives it: `distance` points away,
+ *  at first `speed` shares of that a second, the finger's speed its way, or none if that's up. */
+export function shrinkingBack(
+  from: { x: number; y: number },
+  pulled: number,
+  speed: number,
+): { distance: number; speed: number } {
+  const down = from.y - pulled;
+  const distance = Math.hypot(from.x, down);
+  if (distance < 1) return { distance, speed: 0 };
+  const along = (speed * down) / distance;
+  return { distance, speed: (Math.max(0, along) * 1000) / distance };
+}
+
+function inSmall(place: Box, around: Point | null): Box {
+  const middle = around ?? { x: place.left + place.width / 2, y: place.top + place.height / 2 };
+  const width = place.width * openingScale;
+  const height = place.height * openingScale;
+  return { left: middle.x - width / 2, top: middle.y - height / 2, width, height };
 }
 
 const openingScale = 0.1;

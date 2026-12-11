@@ -158,6 +158,18 @@ describe("letting go of paper", () => {
     expect(flicked.lying() - 0.4).toBeGreaterThan(2 * (still.lying() - 0.4));
   });
 
+  it("tells how fast the finger holding it moves, in its units, and nothing once it's let go", () => {
+    const { drag } = paper();
+    drag.hold(100, 0, 0);
+    drag.follow(20, 16);
+    drag.follow(40, 32);
+
+    expect(drag.fingerSpeed(32)).toBeCloseTo(0.4 / 32);
+    expect(drag.fingerSpeed(32 + 200)).toBe(0);
+    drag.letGo(32);
+    expect(drag.fingerSpeed(32)).toBe(0);
+  });
+
   it("lands on its rest without passing it, however fast it was flicked", () => {
     const { drag, lying } = paper();
     drag.hold(100, 0, 0);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { View, ViewProps } from "react-native";
 import { usePageScale } from "./page-scale";
+import type { Point } from "./sheet-camera";
 import type { StickerGestures } from "./sticker-drag";
 
 export type { StickerGestures } from "./sticker-drag";
@@ -22,7 +23,7 @@ export function useStickerDrag(
 
   useEffect(() => {
     if (!element || !enabled) return;
-    let held: { pointerId: number; x: number; y: number } | null = null;
+    let held: { pointerId: number; x: number; y: number; corner: Point } | null = null;
     const moved = (event: PointerEvent) => {
       const by = { x: event.clientX - (held?.x ?? 0), y: event.clientY - (held?.y ?? 0) };
       return { screen: Math.hypot(by.x, by.y), page: { x: by.x / scale(), y: by.y / scale() } };
@@ -36,7 +37,13 @@ export function useStickerDrag(
           if (event.button !== 0 || held) return;
           event.stopPropagation();
           element.setPointerCapture(event.pointerId);
-          held = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+          const { left, top } = element.getBoundingClientRect();
+          held = {
+            pointerId: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            corner: { x: left, y: top },
+          };
           latest.current.pressed?.();
         },
       ],
@@ -49,10 +56,11 @@ export function useStickerDrag(
       [
         "pointerup",
         (event) => {
-          if (!isHeld(event)) return;
+          if (!held || !isHeld(event)) return;
           const { screen, page } = moved(event);
+          const { corner } = held;
           held = null;
-          if (screen < tapSlop) latest.current.tapped();
+          if (screen < tapSlop) latest.current.tapped(corner);
           else latest.current.dropped(page);
         },
       ],

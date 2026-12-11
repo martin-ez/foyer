@@ -1,7 +1,7 @@
 import type { Box, PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-native";
-import { moveAt, reducingMotion, useReduceMotion } from "../design/motion";
+import { afterNextPaint, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
 import { paces, travelPace } from "../design/tokens";
 import {
   type FittedPage,
@@ -328,10 +328,6 @@ class Mover {
     this.#heading = null;
     this.#byFinger(false);
   }
-}
-
-function afterNextPaint(then: () => void) {
-  requestAnimationFrame(() => requestAnimationFrame(then));
 }
 
 function drawnKey(view: CalendarView): string {
