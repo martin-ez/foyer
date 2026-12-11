@@ -18,10 +18,10 @@ import { Group, RoundedRect } from "react-native-skia";
 import { describe, expect, it } from "vitest";
 import { colours, lines, radii } from "../src/design/tokens";
 import { PageDrawing } from "../src/page/page-drawing";
-import { StackedDrawing } from "../src/page/stacked-drawing";
-import { stackOnPage } from "../src/page/stacking";
+import { holdsInk, StackedDrawing, sameDrawn } from "../src/page/stacked-drawing";
+import { cutTo, grown, inStackingOrder, stackOnPage } from "../src/page/stacking";
 import { stickerBounds } from "../src/page/sticker-layout";
-import { thingsOnPage } from "../src/page/things-on-page";
+import { inkAndText, thingsOnPage } from "../src/page/things-on-page";
 import { layOutGroup } from "../src/text/text-layout";
 import { expectToMatchGoldenImage } from "./golden-image";
 import { textFonts } from "./text-fonts";
@@ -225,6 +225,114 @@ describe("stackOnPage", () => {
   });
 });
 
+describe("inStackingOrder", () => {
+  it("orders things by when they were placed, then by id", () => {
+    const ordered = inStackingOrder([
+      { at: 3, id: "a" },
+      { at: 1, id: "c" },
+      { at: 1, id: "b" },
+    ]);
+
+    expect(ordered.map(({ id }) => id)).toEqual(["b", "c", "a"]);
+  });
+});
+
+describe("grown and cutTo", () => {
+  const box = { x: 10, y: 20, width: 30, height: 40 };
+
+  it("grows a box on every side", () => {
+    expect(grown(box, 2)).toEqual({ x: 8, y: 18, width: 34, height: 44 });
+  });
+
+  it("cuts a box to the part inside another, or to nothing where they don't meet", () => {
+    expect(cutTo(box, { x: 0, y: 30, width: 25, height: 100 })).toEqual({
+      x: 10,
+      y: 30,
+      width: 15,
+      height: 30,
+    });
+    expect(cutTo(box, { x: 100, y: 100, width: 10, height: 10 })).toMatchObject({
+      width: 0,
+      height: 0,
+    });
+  });
+});
+
+describe("thingsOnPage", () => {
+  it("puts another page's ink shown in a box at the box, cut off at its edges", () => {
+    const column = { x: 100, y: 10, width: 50, height: 60 };
+    const day = stroke("day", 1, { x: 10, y: 20 }, { x: 200, y: 20 });
+    const [shown] = thingsOnPage({
+      pageId,
+      stickers: [],
+      placeOf: (sticker) => sticker,
+      reachOf: () => null,
+      strokes: [],
+      strokesFrom: [{ pageId: "day:2026-12-10", box: column, strokes: [day] }],
+      text: [],
+    });
+
+    const bounds = shown?.bounds();
+    expect(bounds?.x).toBeCloseTo(106);
+    expect(bounds?.y).toBeCloseTo(26);
+    expect(bounds?.width).toBeCloseTo(44);
+    expect(bounds?.height).toBeCloseTo(8);
+    expect(shown?.drawn).toEqual({ stroke: day, box: column });
+  });
+
+  it("draws the page's own text in its points, and another page's within its box", () => {
+    const own = textGroup("own", 1, { x: 10, y: 10 }, "Here");
+    const column = { x: 160, y: 0, width: 100, height: 100 };
+    const other = { ...textGroup("other", 2, { x: 10, y: 10 }, "There"), box: column };
+    other.group = { ...other.group, pageId: "day:2026-12-10" };
+    const things = thingsOnPage({
+      pageId,
+      stickers: [],
+      placeOf: (sticker) => sticker,
+      reachOf: () => null,
+      strokes: [],
+      strokesFrom: [],
+      text: [own, other],
+    });
+
+    expect(things.map(({ drawn }) => drawn)).toEqual([{ text: own }, { text: other, box: column }]);
+    expect(things[1]?.bounds().x).toBeGreaterThanOrEqual(column.x);
+  });
+});
+
+describe("inkAndText", () => {
+  it("draws a page's ink and text in the order they were placed", () => {
+    const first = stroke("first", 1, { x: 10, y: 10 });
+    const text = textGroup("note", 2, { x: 10, y: 10 }, "Over the first");
+    const last = stroke("last", 3, { x: 10, y: 10 });
+
+    expect(inkAndText([last, first], [text])).toEqual([
+      { stroke: first },
+      { text },
+      { stroke: last },
+    ]);
+  });
+});
+
+describe("holdsInk and sameDrawn", () => {
+  const line = stroke("line", 1, { x: 10, y: 10 });
+  const text = textGroup("note", 2, { x: 10, y: 10 }, "Words");
+  const box = { x: 0, y: 0, width: 10, height: 10 };
+
+  it("tells ink from text alone", () => {
+    expect(holdsInk([{ text }, { stroke: line }])).toBe(true);
+    expect(holdsInk([{ text }])).toBe(false);
+  });
+
+  it("finds the same strokes and text in the same boxes the same, and anything else different", () => {
+    expect(sameDrawn([{ stroke: line }, { text }], [{ stroke: line }, { text }])).toBe(true);
+    expect(sameDrawn([{ stroke: line }], [{ stroke: line, box }])).toBe(false);
+    expect(sameDrawn([{ text }], [{ text, by: { x: 1, y: 0 } }])).toBe(false);
+    expect(sameDrawn([{ stroke: line }, { text }], [{ text }, { stroke: line }])).toBe(false);
+    expect(sameDrawn([{ stroke: line }], [])).toBe(false);
+  });
+});
+
 describe("stickerBounds", () => {
   it("holds a sticker's paper and the shadow it casts", () => {
     const bounds = stickerBounds(StickerKind.TASK, { x: 40, y: 40 }, itemStickerSize, null);
@@ -271,6 +379,18 @@ describe("Stacked ink, text and stickers", () => {
     await expectToMatchGoldenImage(
       "stacking-sticker-over-ink",
       <StackedPage stacking={stacking} stickers={stickers} />,
+      page,
+    );
+  });
+
+  it("draws text being moved where it's dragged to", async () => {
+    const text = textGroup("note", 1, { x: 20, y: 20 }, "Moved along");
+
+    await expectToMatchGoldenImage(
+      "stacking-text-moved",
+      <PageDrawing size={page}>
+        <StackedDrawing skia={Skia} drawn={[{ text, by: { x: 120, y: 60 } }]} page={page} />
+      </PageDrawing>,
       page,
     );
   });

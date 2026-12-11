@@ -12,7 +12,6 @@ import {
   addUnderOpenTask,
   boxOf,
   bundleBuildTimeout,
-  drag,
   itemPage,
   openSpace,
   openSpaceOfItsOwn,
@@ -65,7 +64,9 @@ test("draws the ink another device writes above the page's stickers, moving with
   await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
 });
 
-test("stacks a sticker moved after the ink was written over it", async ({ page }, testInfo) => {
+test("lifts a sticker held over the ink written after it, and keeps it there once moved", async ({
+  page,
+}, testInfo) => {
   const sent = framesSentBy(page);
   await openSpaceOfItsOwn(page);
   const party = await addTask(page, `Party ${Date.now()}`);
@@ -82,8 +83,15 @@ test("stacks a sticker moved after the ink was written over it", async ({ page }
     { samples: line(fromSticker, { x: 500, y: 640 }), tool: Tool.MONOLINE, size: 12 },
   ]);
   await expectOnAnotherDevice.poll(() => inkPixels(page, sticker)).toBeGreaterThan(20);
+  const title = sticker.getByText(cake);
+  expect(await inkPixels(page, title)).toBeGreaterThan(0);
 
-  await drag(page, sticker, { x: 12, y: 0 });
+  const box = await boxOf(sticker);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2, { steps: 8 });
+  await expect.poll(() => inkPixels(page, title)).toBe(0);
+  await page.mouse.up();
 
   await saved(page);
   await expect.poll(() => inkPixels(page, sticker)).toBe(0);
