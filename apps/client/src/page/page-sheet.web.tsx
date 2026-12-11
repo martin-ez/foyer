@@ -1,5 +1,5 @@
 import type { PageSize } from "@foyer/shared";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { colours } from "../design/tokens";
@@ -231,6 +231,11 @@ export function PageSheet({
     transform: [{ translateX: camera.x }, { translateY: camera.y }, { scale: camera.scale }],
   };
   const frame = opening.scale > 0 ? { camera: opening, size } : null;
+  const bare = turning !== null;
+  const deskDrawing = useMemo(
+    () => <DeskDrawing page={size} ruling={ruling} bound={bound} camera={camera} bare={bare} />,
+    [size, ruling, bound, camera, bare],
+  );
   return (
     <View
       ref={keepHost}
@@ -240,15 +245,7 @@ export function PageSheet({
     >
       <UnderTheLeaf turning={turning} frame={frame} />
       <TurningLeaf turning={turning} frame={frame}>
-        <Canvas style={styles.fill}>
-          <DeskDrawing
-            page={size}
-            ruling={ruling}
-            bound={bound}
-            camera={camera}
-            bare={turning !== null}
-          />
-        </Canvas>
+        <Canvas style={styles.fill}>{deskDrawing}</Canvas>
         <View style={[styles.above, onCamera]}>
           <PageScale value={scale}>{children}</PageScale>
           {camera.scale > 0
