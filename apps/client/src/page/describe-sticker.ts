@@ -6,7 +6,7 @@ import { timeOf } from "../calendar/events";
 import { spokenNote } from "../notebook/notes";
 import { describeTime } from "./calendar-date";
 
-/** What a sticker says to VoiceOver's users: what its item is called, with a task's time and next date
+/** What a sticker says to VoiceOver's users: its item's name, with a task's time and next date
  *  when it repeats, or when an event with times starts and ends on the device's clock, or that it's
  *  hidden when the member can't see its item. */
 export function describeSticker(sticker: Sticker, item: Item | undefined, locale?: string): string {

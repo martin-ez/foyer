@@ -23,8 +23,8 @@ export function referencesOn(
   });
 }
 
-/** The tasks, events and notes the member could stick on a free page, whose titles, as `titleOf`
- *  names them, hold `search`, ignoring case, newest first and at most `limit` of them: those in the spaces given, other than
+/** The tasks, events and notes the member could stick on a free page, whose names hold `search`,
+ *  ignoring case, newest first and at most `limit` of them: those in the spaces given, other than
  *  the page's own item and the items already on the page. None until something is searched for. */
 export function stickable(
   search: string,

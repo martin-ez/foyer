@@ -26,8 +26,7 @@ const kinds: { kind: CaptureKind; title: string }[] = [
 
 /** The capture, on a sheet, opening as a task: a line that adds a task, says where it went and
  *  clears, starting from `start`'s space and day, each in a pill that drops it. As a note, Return
- *  opens it in its notebook, titled by the line or untitled when it's empty; as an event, the line
- *  carries into an event that day, or today. */
+ *  opens it in its notebook; as an event, the line carries into an event that day, or today. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openNotebook = useOpenNotebook();

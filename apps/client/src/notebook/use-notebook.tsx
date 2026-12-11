@@ -243,8 +243,6 @@ function freshPageOf(fresh: FreshNote): NotePage {
   return { noteId: fresh.noteId, pageId: itemPageId(fresh.noteId), number: 1 };
 }
 
-/** The page someone opens, naming a `fresh` page's note as it will be named once it's made
- *  `today`. */
 function openPageOf(
   { noteId, pageId, number }: NotePage,
   fresh: FreshNote | null,

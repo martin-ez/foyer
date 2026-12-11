@@ -56,9 +56,8 @@ const badTime = "A task's time must be hours and minutes, as in “19:00”.";
 export type ItemKindName = "task" | "event" | "note";
 
 /** Creates a task, an event or a note in a space the member sees, with a trimmed title that isn't
- *  too long, and isn't blank but on a note, which can be untitled. A task's date is a day or empty,
- *  and a note has none. An event needs a time and a space with a Google calendar, whose time zone
- *  dates it. */
+ *  too long, or blank but on a note. A task's date is a day or empty, and a note has none. An event
+ *  needs a time and a space with a Google calendar, whose time zone dates it. */
 export function createItem(
   sql: SqlStorage,
   memberId: string,
@@ -333,9 +332,8 @@ type ItemRow = {
 type Field = "title" | "description" | "date" | "time";
 
 /** Changes an item's title, description, date or time, unless a later change to it won, refusing
- *  values `checkField` refuses. Only a note's title can be emptied, which leaves it untitled. Only
- *  a task with a date can have a time, and clearing its date clears its time. Changing a deleted
- *  item has no effect. */
+ *  values `checkField` refuses and a blank title but on a note. Only a dated task can have a time,
+ *  and clearing its date clears its time. Changing a deleted item has no effect. */
 export function setItemField(
   sql: SqlStorage,
   memberId: string,
