@@ -144,6 +144,17 @@ async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
   return other;
 }
 
+/** Pastes `text` into the capture's line, as the browser does from the clipboard. */
+async function paste(page: Page, text: string) {
+  await captureField(page).evaluate((input, pasted) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", pasted);
+    input.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, text);
+}
+
 async function openInboxList(page: Page) {
   await openCard(page, "Inbox");
   return page.getByRole("list", { name: "Inbox" });
@@ -637,6 +648,62 @@ test("says which task it added even when the next is the same", { tag: oneViewpo
   await page.keyboard.press("Enter");
 
   await expect(status(page)).toHaveText(`“${title}” is in Inbox`);
+});
+
+test("sends a task to its list in sight, or else counts it into the space chip, and Undo counts it back out", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwn(page);
+  await openCapture(page);
+  const landed = `Picture hooks ${Date.now()}`;
+  await capture(page, landed, space);
+
+  const list = page.getByRole("list", { name: space });
+  await expect(list.getByRole("button", { name: landed })).toBeVisible();
+  await expect(spaceChip(page, space)).toHaveAccessibleName(`Where it goes: ${space}`);
+
+  await pickSpace(page, "Inbox");
+  const counted = `Book the turkey ${Date.now()}`;
+  await capture(page, counted);
+
+  await expect(spaceChip(page, "Inbox")).toHaveAccessibleName("Where it goes: Inbox, 1 added here");
+  await expect(spaceChip(page, "Inbox")).toContainText("+1");
+  await saveScreenshot(page, testInfo, "capture-counted-in-chip");
+
+  await captureSheet(page).getByRole("button", { name: "Undo" }).click();
+
+  await expect(spaceChip(page, "Inbox")).toHaveAccessibleName("Where it goes: Inbox");
+  await closeCapture(page);
+  const inbox = await openInboxList(page);
+  await expect(inbox.getByRole("button", { name: counted })).toHaveCount(0);
+});
+
+test("asks once before adding several pasted lines as tasks, or keeps them as one line", async ({
+  page,
+}, testInfo) => {
+  await open(page);
+  await openCapture(page);
+  const stamp = Date.now();
+  const lines = [`Milk ${stamp}`, `Eggs ${stamp}`, `Bread ${stamp}`];
+  const question = page.getByRole("dialog", { name: "Add 3 tasks to Inbox?" });
+
+  await paste(page, lines.join("\n"));
+  await expect(question).toBeVisible();
+  await saveScreenshot(page, testInfo, "capture-pasted-lines");
+  await question.getByRole("button", { name: "Keep it as one" }).click();
+
+  await expect(question).toBeHidden();
+  await expect(captureField(page)).toHaveValue(lines.join(" "));
+
+  await captureField(page).fill("");
+  await paste(page, `${lines.join("\n")}\n`);
+  await question.getByRole("button", { name: "Add 3 tasks" }).click();
+
+  await expect(status(page)).toHaveText("3 tasks are in Inbox");
+  await expect(captureField(page)).toHaveValue("");
+  await closeCapture(page);
+  const inbox = await openInboxList(page);
+  for (const line of lines) await expect(inbox.getByRole("button", { name: line })).toBeVisible();
 });
 
 test("won't capture a blank title", { tag: oneViewport }, async ({ page }) => {

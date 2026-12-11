@@ -125,3 +125,8 @@ export function eventWhenChip(
 export function addedTo(title: string, space: Pick<Space, "kind" | "name">): string {
   return `“${title.trim()}” is in ${spaceName(space)}`;
 }
+
+/** What the capture says once it has added several tasks at once to `space`. */
+export function addedSeveralTo(count: number, space: Pick<Space, "kind" | "name">): string {
+  return `${count} tasks are in ${spaceName(space)}`;
+}

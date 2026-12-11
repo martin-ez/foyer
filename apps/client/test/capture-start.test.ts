@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describe, expect, it } from "vitest";
 import {
+  addedSeveralTo,
   addedTo,
   captureSpace,
   captureSpaces,
@@ -181,5 +182,12 @@ describe("addedTo", () => {
   it("says where what was added is, the Inbox by its name", () => {
     expect(addedTo(" Picture hooks ", home)).toBe("“Picture hooks” is in Home");
     expect(addedTo("Bins out", inbox)).toBe("“Bins out” is in Inbox");
+  });
+});
+
+describe("addedSeveralTo", () => {
+  it("says how many tasks were added, and where", () => {
+    expect(addedSeveralTo(4, inbox)).toBe("4 tasks are in Inbox");
+    expect(addedSeveralTo(2, home)).toBe("2 tasks are in Home");
   });
 });

@@ -19,6 +19,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { OutOfSight } from "../capture/landings";
 import { moveAt, reducingMotion } from "../design/motion";
 import { PaperDrag } from "../design/paper-drag";
 import { onSurface } from "../design/styles";
@@ -251,7 +252,7 @@ export function PapersOverList<Paper extends string>({
         aria-hidden={listCovered}
         pointerEvents={listCovered ? "none" : undefined}
       >
-        {list}
+        <OutOfSight when={listCovered}>{list}</OutOfSight>
       </View>
       {desk.layers.map((layer) =>
         layer === rising ? null : (
