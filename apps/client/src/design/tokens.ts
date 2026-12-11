@@ -178,6 +178,15 @@ export const sizes = {
   row: { tick: 22, indent: 28 },
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 56, wide: 60 },
+  /** The capture's sheet: the kind at its line's start, `overhang` points into the sheet's margin,
+   *  with a chevron; the round send button; the chips under the line; and the menu of kinds, turned
+   *  `turn` degrees as it's lifted, with a tick beside the one chosen. */
+  captureSheet: {
+    kind: { width: 34, height: 40, overhang: 6, chevron: 12 },
+    send: 40,
+    chip: 30,
+    menu: { width: 180, tick: 14, turn: -1 },
+  },
   /** Where the capture button sits in the corner of a view, in from its right edge and up from its
    *  foot, on each device. */
   captureCorner: {
@@ -248,6 +257,8 @@ export const textLooks = {
   heading: { family: "printed", weight: "medium", size: 16, colour: "strong" },
   /** What people wrote, at full size: an item's title, and what they type in a field. */
   entry: { family: "typed", weight: "regular", size: 16, colour: "black" },
+  /** What people write in the capture's line, larger than an entry so nothing competes with it. */
+  capture: { family: "typed", weight: "regular", size: 18, colour: "black" },
   /** Questions, messages, and the names of choices and tools. */
   message: { family: "printed", weight: "regular", size: 14, colour: "strong" },
   /** The words on a button, set as what people type. */
@@ -359,6 +370,11 @@ export const radii = {
   cover: 6,
   /** The corners of the message at the foot of a view that offers Undo. */
   message: 8,
+  /** The corners of the capture's sheet, a slip of sticker paper lifted over the view. */
+  capture: 6,
+  /** The corners of a small menu lifted out of what opens it, such as the capture's kinds, and of
+   *  what opens it while it's open. */
+  menu: 8,
   /** The corners of a row held up off its list. */
   held: 6,
   /** The top corners of the tray of spaces that slides up while a row is held. */

@@ -179,7 +179,9 @@ export function EventEditor({
   );
 }
 
-function useLastEventSpace(wanted: boolean): string | null {
+/** The space last picked for a new event on this device, read once it's `wanted`, or null until
+ *  it's read, or when there's none. */
+export function useLastEventSpace(wanted: boolean): string | null {
   const [last, setLast] = useState<string | null>(null);
   useEffect(() => {
     if (!wanted) return;

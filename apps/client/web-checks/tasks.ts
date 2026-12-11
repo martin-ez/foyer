@@ -103,7 +103,7 @@ export async function captureTask(page: Page, title: string) {
   await captureField(page).fill(title);
   await captureField(page).press("Enter");
   await expect(captureSheet(page).getByRole("status")).toHaveText(
-    new RegExp(`^Added “${escaped(title)}” to `),
+    new RegExp(`^“${escaped(title)}” is in `),
   );
   await closeCapture(page);
 }

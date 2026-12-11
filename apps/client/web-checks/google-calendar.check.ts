@@ -18,7 +18,7 @@ import {
   tapOnTimeline,
   toHour,
 } from "./calendar-pages";
-import { addCapturedEvent, captureEvent } from "./capture";
+import { addCapturedEvent, captureEvent, pickSpace, sendButton } from "./capture";
 import { connectAtFakeGoogle, readGoogleNow } from "./google-calendar";
 import { allCardsHeading, card, closeAllCards, openCard, showAllCards } from "./moving";
 import { describeWeekInBrowser } from "./pages";
@@ -168,17 +168,16 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
 
   await captureEvent(page);
   const blank = page.getByText("A title can't be blank.");
-  await expect(page.getByRole("button", { name: "Add event" })).toBeDisabled();
-  await expect(blank).toBeHidden();
+  await expect(sendButton(page)).toBeDisabled();
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("First day").fill(itsDate);
   await page.getByLabel("Starts at").fill("7pm");
   await expect(page.getByText("Times are as in 19:00.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add event" })).toBeDisabled();
+  await expect(sendButton(page)).toBeDisabled();
   await page.getByLabel("Starts at").fill("10:00");
   await page.getByLabel("Last day").fill(itsDate);
   await page.getByLabel("Ends at").fill("11:00");
-  await page.getByRole("checkbox", { name: "In Work" }).click();
+  await pickSpace(page, "Work");
   await saveScreenshot(page, testInfo, "event-editor");
   await addCapturedEvent(page, title);
   const itsPage = await openWeekdayPage(page, itsWeeks, 3);
