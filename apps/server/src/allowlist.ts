@@ -1,34 +1,41 @@
 import { env } from "cloudflare:workers";
 import { isLocalBackend } from "./local";
 
-/** Whether the email is on the household's allowlist, the `HOUSEHOLD_MEMBERS` secret. Emails are
- *  compared ignoring case and surrounding spaces. A missing or malformed allowlist lets nobody in,
- *  and logs why without logging its contents. */
-export function isOnAllowlist(email: string): boolean {
+/** Whether the email is on the allowlist of a household, named by its id: the `HOUSEHOLD_MEMBERS`
+ *  secret. Emails are compared ignoring case and surrounding spaces. A missing or malformed
+ *  allowlist lets nobody in, and logs why without logging its contents. */
+export function isOnAllowlist(email: string, household: string): boolean {
   const allowlist = readAllowlist(env.HOUSEHOLD_MEMBERS);
   if ("problem" in allowlist) {
     console.error(`${allowlist.problem}, so nobody can sign in. ${expectedFormat}`);
     return false;
   }
-  return allowlist.members.has(normalize(email)) && !removedLocally.has(normalize(email));
+  return allowlist.members.has(normalize(email)) && !wasRemovedLocally(email, household);
 }
 
-/** Whether the email has left the household's allowlist, so its member leaves the household.
- *  Unlike `isOnAllowlist`, which then lets nobody in, a missing, malformed or empty allowlist has
- *  nobody leave, since leaving gives away their shared spaces' calendars for good. */
-export function hasLeftAllowlist(email: string): boolean {
+/** Whether the email has left the allowlist of a household, named by its id, so its member leaves
+ *  the household. Unlike `isOnAllowlist`, which then lets nobody in, a missing, malformed or empty
+ *  allowlist has nobody leave, since leaving gives away their shared spaces' calendars for good. */
+export function hasLeftAllowlist(email: string, household: string): boolean {
   const allowlist = readAllowlist(env.HOUSEHOLD_MEMBERS);
   if ("problem" in allowlist || allowlist.members.size === 0) return false;
-  return !allowlist.members.has(normalize(email)) || removedLocally.has(normalize(email));
+  return !allowlist.members.has(normalize(email)) || wasRemovedLocally(email, household);
 }
 
-/** Takes an email off the allowlist of a local backend until it restarts, as if it were taken out
- *  of `HOUSEHOLD_MEMBERS`, so web checks can have a member leave. Does nothing on a deployed one. */
-export function removeFromAllowlistLocally(email: string): void {
-  if (isLocalBackend()) removedLocally.add(normalize(email));
+/** Takes an email off the allowlist of one household of a local backend, named by its id, until
+ *  the backend restarts, as if it were taken out of `HOUSEHOLD_MEMBERS`, so web checks can have a
+ *  member leave. Does nothing on a deployed one. */
+export function removeFromAllowlistLocally(email: string, household: string): void {
+  if (!isLocalBackend()) return;
+  const removed = removedLocally.get(household) ?? new Set<string>();
+  removedLocally.set(household, removed.add(normalize(email)));
 }
 
-const removedLocally = new Set<string>();
+const removedLocally = new Map<string, Set<string>>();
+
+function wasRemovedLocally(email: string, household: string): boolean {
+  return removedLocally.get(household)?.has(normalize(email)) ?? false;
+}
 
 const expectedFormat = 'It should be a JSON list of email addresses, such as ["name@example.com"].';
 

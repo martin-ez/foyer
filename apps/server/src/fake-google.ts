@@ -1,12 +1,14 @@
 import { newId } from "@foyer/shared";
 import { type FakeOccurrence, fakeOccurrences } from "./fake-series";
+import { theHouseholdName } from "./households";
 import { toBase64Url } from "./secrets";
 
-/** A calendar that the fake Google holds: the account it's in, its name, its time zone and its
- *  events by id, including those deleted. `version` counts its events' changes, and sync tokens
- *  from before `droppedBefore` are no longer accepted. */
+/** A calendar that the fake Google holds: the account it's in, the household whose access made it,
+ *  its name, its time zone and its events by id, including those deleted. `version` counts its
+ *  events' changes, and sync tokens from before `droppedBefore` are no longer accepted. */
 export type FakeCalendar = {
   subject: string;
+  household: string;
   name: string;
   timeZone: string;
   events: Map<string, FakeEvent>;
@@ -46,8 +48,8 @@ export type FakeEventFields = Partial<
 export const fakeOtherAccount = "fake-google-other-account";
 
 /** Stands in for Google's token and revocation endpoints and Calendar API, so agents, web checks
- *  and tests connect without Google. Its codes and tokens name their account, so they survive a
- *  restart; calendars, events and revoked access are only kept in memory. */
+ *  and tests connect without Google. Its codes and tokens name their account and household, so
+ *  they survive a restart; calendars, events and revoked access are only kept in memory. */
 export class FakeGoogle {
   /** The calendars it holds, by id. */
   readonly calendars = new Map<string, FakeCalendar>();
@@ -59,9 +61,9 @@ export class FakeGoogle {
   readonly #revoked = new Set<string>();
 
   /** A code that the token endpoint exchanges for access to an account, with the permissions in
-   *  `scope`, separated by spaces. */
-  codeFor(subject: string, scope: string): string {
-    return `fake-code.${encode(JSON.stringify({ subject, scope }))}`;
+   *  `scope`, separated by spaces, given to a household: the one household unless named. */
+  codeFor(subject: string, scope: string, household = theHouseholdName): string {
+    return `fake-code.${encode(JSON.stringify({ subject, scope, household }))}`;
   }
 
   /** Stops accepting every access given to an account so far, as when its owner removes Foyer's
@@ -258,9 +260,9 @@ export class FakeGoogle {
         .concat("fake-signature")
         .join(".");
       return Response.json({
-        access_token: token("access", granted.subject, grant),
+        access_token: token("access", granted, grant),
         expires_in: accessLifetimeSeconds,
-        refresh_token: token("refresh", granted.subject, grant),
+        refresh_token: token("refresh", granted, grant),
         scope: granted.scope,
         token_type: "Bearer",
         id_token: idToken,
@@ -270,7 +272,7 @@ export class FakeGoogle {
       const held = this.#accepted(form.get("refresh_token") ?? "", "refresh");
       if (!held) return Response.json({ error: "invalid_grant" }, { status: 400 });
       return Response.json({
-        access_token: token("access", held.subject, held.grant),
+        access_token: token("access", held, held.grant),
         expires_in: accessLifetimeSeconds,
         token_type: "Bearer",
       });
@@ -299,6 +301,7 @@ export class FakeGoogle {
       const id = `fake-${newId()}@group.calendar.google.com`;
       const calendar: FakeCalendar = {
         subject: held.subject,
+        household: held.household,
         name: String(body.summary ?? ""),
         timeZone: String(body.timeZone ?? "UTC"),
         events: new Map(),
@@ -470,7 +473,7 @@ export class FakeGoogle {
     return null;
   }
 
-  #accepted(text: string, kind: "access" | "refresh"): { subject: string; grant: string } | null {
+  #accepted(text: string, kind: "access" | "refresh"): ({ grant: string } & Holder) | null {
     const read = readToken(text);
     if (!read || read.kind !== kind || this.#revoked.has(read.grant)) return null;
     return read.expiresAt > Date.now() ? read : null;
@@ -488,7 +491,7 @@ export function answerAsFakeGoogle(request: Request): Promise<Response> {
 /** The fake Google's page that asks for calendar access, where the backend sends people to connect
  *  locally. It offers to continue as the account asked for, as another account, or without calendar
  *  access, and to cancel. Each returns to the backend as Google would. */
-export function fakeConsentPage(url: URL): Response {
+export function fakeConsentPage(url: URL, household: string): Response {
   const redirectUri = url.searchParams.get("redirect_uri") ?? "";
   if (!redirectUri.startsWith(`${url.origin}/`)) return new Response(null, { status: 400 });
   const state = url.searchParams.get("state") ?? "";
@@ -501,10 +504,11 @@ export function fakeConsentPage(url: URL): Response {
     }
     return escapeHtml(address.toString());
   };
+  const code = (subject: string, scopes: string) => fakeGoogle.codeFor(subject, scopes, household);
   const choices = [
-    [`Continue as ${account}`, back({ code: fakeGoogle.codeFor(account, scope) })],
-    ["Continue with another account", back({ code: fakeGoogle.codeFor(fakeOtherAccount, scope) })],
-    ["Continue without calendar access", back({ code: fakeGoogle.codeFor(account, "openid") })],
+    [`Continue as ${account}`, back({ code: code(account, scope) })],
+    ["Continue with another account", back({ code: code(fakeOtherAccount, scope) })],
+    ["Continue without calendar access", back({ code: code(account, "openid") })],
     ["Cancel", back({ error: "access_denied" })],
   ];
   const page = `<!doctype html>
@@ -521,10 +525,10 @@ export function fakeConsentPage(url: URL): Response {
   });
 }
 
-/** The fake Google's calendars and their events, on a page of the backend, to change them locally
- *  as if in Google Calendar: add an event, change its title or delete it, delete a calendar, or
- *  drop a calendar's sync tokens. Each change returns to the page. */
-export async function fakeCalendarPage(request: Request): Promise<Response> {
+/** The fake Google's calendars that a household made, and their events, on a page of the backend,
+ *  to change them locally as if in Google Calendar: add an event, change its title or delete it,
+ *  delete a calendar, or drop a calendar's sync tokens. Each change returns to the page. */
+export async function fakeCalendarPage(request: Request, household: string): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "POST") {
     const form = await formIn(request);
@@ -564,7 +568,8 @@ export async function fakeCalendarPage(request: Request): Promise<Response> {
 <input type="hidden" name="calendar" value="${escapeHtml(calendarId)}">
 <input type="hidden" name="event" value="${escapeHtml(eventId)}">
 ${fields}<button>${escapeHtml(label)}</button></form>`;
-  const calendars = [...fakeGoogle.calendars].map(([id, calendar]) => {
+  const made = [...fakeGoogle.calendars].filter(([, calendar]) => calendar.household === household);
+  const calendars = made.map(([id, calendar]) => {
     const name = `${calendar.name} (${calendar.subject})`;
     const events = fakeGoogle.eventsOf(id).map((event) => {
       const [from, to] = [event.start, event.end].map((time) => time.date ?? time.dateTime);
@@ -690,28 +695,45 @@ function idClaims(subject: string, clientId: string) {
 
 const accessLifetimeSeconds = 3600;
 
-function token(kind: "access" | "refresh", subject: string, grant: string): string {
-  const parts = [`fake-${kind}`, encode(subject), grant];
+type Holder = { subject: string; household: string };
+
+function token(kind: "access" | "refresh", holder: Holder, grant: string): string {
+  const parts = [`fake-${kind}`, encode(JSON.stringify([holder.subject, holder.household])), grant];
   const expiresAt = Date.now() + accessLifetimeSeconds * 1000;
   return (kind === "access" ? [...parts, String(expiresAt), newId()] : parts).join(".");
 }
 
 function readToken(
   text: string,
-): { kind: string; subject: string; grant: string; expiresAt: number } | null {
-  const [prefix = "", subject = "", grant = "", expiresAt = ""] = text.split(".");
+): ({ kind: string; grant: string; expiresAt: number } & Holder) | null {
+  const [prefix = "", held = "", grant = "", expiresAt = ""] = text.split(".");
   const kind = prefix.replace(/^fake-/, "");
   if (!prefix.startsWith("fake-") || !grant) return null;
-  const decoded = decode(subject);
+  const holder = holderIn(held);
   const expiry = kind === "access" ? Number(expiresAt) : Number.POSITIVE_INFINITY;
-  return decoded === null ? null : { kind, subject: decoded, grant, expiresAt: expiry };
+  return holder === null ? null : { kind, ...holder, grant, expiresAt: expiry };
 }
 
-function decodeCode(code: string): { subject: string; scope: string } | null {
+function holderIn(text: string): Holder | null {
+  const decoded = decode(text);
+  if (decoded === null) return null;
+  try {
+    const [subject, household] = JSON.parse(decoded);
+    if (typeof subject === "string" && typeof household === "string") return { subject, household };
+  } catch {}
+  return { subject: decoded, household: theHouseholdName };
+}
+
+function decodeCode(code: string): ({ scope: string } & Holder) | null {
   if (!code.startsWith("fake-code.")) return null;
   try {
-    const { subject, scope } = JSON.parse(decode(code.slice("fake-code.".length)) ?? "");
-    return typeof subject === "string" && typeof scope === "string" ? { subject, scope } : null;
+    const { subject, scope, household } = JSON.parse(decode(code.slice("fake-code.".length)) ?? "");
+    if (typeof subject !== "string" || typeof scope !== "string") return null;
+    return {
+      subject,
+      scope,
+      household: typeof household === "string" ? household : theHouseholdName,
+    };
   } catch {
     return null;
   }

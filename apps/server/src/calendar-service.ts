@@ -1,8 +1,7 @@
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { App, type CalendarService } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { type ConnectingApp, startConnecting } from "./connecting";
-import { theHousehold } from "./household";
-import { signedInMember } from "./signed-in";
+import { householdOfCall, signedInMember } from "./signed-in";
 
 const apps: Partial<Record<App, ConnectingApp>> = { [App.WEB]: "web", [App.IPAD]: "ipad" };
 
@@ -17,7 +16,12 @@ export const calendarService: ServiceImpl<typeof CalendarService> = {
     if (!isTimeZone(timeZone)) {
       throw new ConnectError(`“${timeZone}” isn't a time zone Foyer knows.`, Code.InvalidArgument);
     }
-    const address = await startConnecting(new URL(context.url), member.id, returnTo, timeZone);
+    const address = await startConnecting(new URL(context.url), {
+      household: householdOfCall(context),
+      memberId: member.id,
+      app: returnTo,
+      timeZone,
+    });
     if (!address) {
       throw new ConnectError(
         "Google isn't set up on this backend, so Google Calendar can't be connected.",
@@ -29,7 +33,7 @@ export const calendarService: ServiceImpl<typeof CalendarService> = {
 
   async disconnect(_, context) {
     const member = await signedInMember(context);
-    await theHousehold().disconnectGoogle(member.id);
+    await householdOfCall(context).disconnectGoogle(member.id);
     return {};
   },
 };

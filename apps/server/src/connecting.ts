@@ -1,7 +1,7 @@
 import type { ConnectingResult } from "./calendars";
 import { type GoogleClient, googleCallbackPath } from "./google";
 import { calendarClient, connectingAddress } from "./google-calendar";
-import { theHousehold } from "./household";
+import type { Household } from "./household";
 import { newSecret, sha256, toBase64Url } from "./secrets";
 
 /** The app a person connects Google Calendar from, which they return to. */
@@ -18,9 +18,17 @@ type Connecting = { memberId: string; app: ConnectingApp; timeZone: string; expi
  *  so it works from the iPad's sign-in sheet, which carries no session. */
 export async function startConnecting(
   url: URL,
-  memberId: string,
-  app: ConnectingApp,
-  timeZone: string,
+  {
+    household,
+    memberId,
+    app,
+    timeZone,
+  }: {
+    household: DurableObjectStub<Household>;
+    memberId: string;
+    app: ConnectingApp;
+    timeZone: string;
+  },
 ): Promise<string | null> {
   const client = calendarClient();
   if (!client) return null;
@@ -39,7 +47,7 @@ export async function startConnecting(
     redirectUri: `${url.origin}${googleCallbackPath}`,
     state,
     codeChallenge: toBase64Url(await sha256(codeVerifier)),
-    accountHint: (await theHousehold().googleSubjectOf(memberId)) ?? "",
+    accountHint: (await household.googleSubjectOf(memberId)) ?? "",
   });
 }
 
@@ -52,7 +60,10 @@ export function isConnecting(url: URL): boolean {
 /** Finishes connecting Google Calendar once Google returns to the backend, and returns to the app
  *  the person connected from: with `google-calendar-error` to the web app's first page, or with
  *  `error` to `foyer://google-calendar` on the iPad, unless it connected or the person cancelled. */
-export async function finishConnecting(url: URL): Promise<Response> {
+export async function finishConnecting(
+  url: URL,
+  household: DurableObjectStub<Household>,
+): Promise<Response> {
   const client = calendarClient();
   const state = url.searchParams.get("state") ?? "";
   const connecting = client ? await readState(client, state) : null;
@@ -62,7 +73,7 @@ export async function finishConnecting(url: URL): Promise<Response> {
   if (!code) return returnToApp(url, connecting.app, "failed");
 
   const payload = state.slice(statePrefix.length).split(".")[0] ?? "";
-  const result = await theHousehold().connectGoogle(connecting.memberId, {
+  const result = await household.connectGoogle(connecting.memberId, {
     code,
     codeVerifier: await sign(await signingKey(client), `verifier.${payload}`),
     redirectUri: `${url.origin}${googleCallbackPath}`,

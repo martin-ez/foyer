@@ -26,24 +26,37 @@ export function requestBackend(url: string, init: RequestInit = {}): Promise<Res
 export async function requestBackendWith(
   settings: Partial<Cloudflare.Env>,
   url: string,
+  init: RequestInit = {},
 ): Promise<Response> {
-  return (await withEnv({ ...env, ...settings }, () => worker.fetch(new Request(url)))) as Response;
+  return (await withEnv({ ...env, ...settings }, () =>
+    worker.fetch(new Request(url, init) as Parameters<typeof worker.fetch>[0]),
+  )) as Response;
 }
 
+/** Where a test calls the backend: at the deployed backend's address unless `baseUrl` gives
+ *  another, with some of the Worker's settings changed in `settings`. */
+export type CalledAt = { baseUrl?: string; settings?: Partial<Cloudflare.Env> };
+
 /** Calls the backend's session service. */
-export function sessionClient() {
-  return createClient(SessionService, backendTransport());
+export function sessionClient(at: CalledAt = {}) {
+  return createClient(SessionService, backendTransport(at));
 }
 
 /** Calls the backend's capture service. */
-export function captureClient() {
-  return createClient(CaptureService, backendTransport());
+export function captureClient(at: CalledAt = {}) {
+  return createClient(CaptureService, backendTransport(at));
 }
 
-function backendTransport() {
+function backendTransport({ baseUrl = backendUrl, settings }: CalledAt = {}) {
   return createConnectTransport({
-    baseUrl: backendUrl,
-    fetch: (input, init) => requestBackend(input.toString(), init),
+    baseUrl,
+    fetch: (input, init) =>
+      settings
+        ? requestBackendWith(settings, input.toString(), {
+            ...init,
+            redirect: redirectModeTheWorkersRuntimeAccepts,
+          })
+        : requestBackend(input.toString(), init),
   });
 }
 

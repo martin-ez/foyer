@@ -3,9 +3,9 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday, openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
-import { movingMembers, signIn } from "./sign-in";
+import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addDatedTask,
@@ -109,8 +109,8 @@ test("moves a task to another space by dropping it on that space's card, and Und
 
 test("moves a task from a day's list to another space, where the list still shows it", async ({
   page,
-}, testInfo) => {
-  await signIn(page, memberOfItsOwn(movingMembers, testInfo));
+}) => {
+  await signIn(page);
   await upToDate(page);
   const from = await createSpaceOfItsOwn(page);
   const to = await createSpaceOfItsOwn(page);
@@ -135,7 +135,7 @@ test(
   "leaves a task holding an event where it was when it's dropped on the Inbox, which has no Google calendar, and says why",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
-    await signIn(page, memberOfItsOwn(movingMembers, testInfo));
+    await signIn(page);
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
     await openSpace(page, "Personal");

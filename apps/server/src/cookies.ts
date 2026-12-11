@@ -14,6 +14,25 @@ export function removedSessionCookie(url: URL): string {
   return cookie(sessionCookieName, "", { path: "/", maxAge: 0, url });
 }
 
+/** The cookie that names the household a local web session belongs to, beside the session's
+ *  cookie, when it isn't the one household. */
+export const householdCookieName = "foyer_household";
+
+/** Sets the cookie that names a local web session's household, for as long as its session cookie
+ *  lasts. */
+export function householdCookie(name: string, url: URL): string {
+  return cookie(householdCookieName, name, {
+    path: "/",
+    maxAge: sessionCookieLifetimeSeconds,
+    url,
+  });
+}
+
+/** Removes the cookie that names a local web session's household. */
+export function removedHouseholdCookie(url: URL): string {
+  return cookie(householdCookieName, "", { path: "/", maxAge: 0, url });
+}
+
 /** Writes a cookie that scripts can't read and other sites can't send. It's marked secure whenever
  *  the backend is reached over HTTPS. */
 export function cookie(

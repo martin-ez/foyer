@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { memberOfItsOwn } from "./google-calendar";
 import { openCard } from "./moving";
 import {
   freshPage,
@@ -10,7 +9,7 @@ import {
   typeOn,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { inboxMembers, signIn } from "./sign-in";
+import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import { addDatedTask, addTask, bundleBuildTimeout, dayInBrowser, viewTitle } from "./tasks";
 
@@ -25,7 +24,7 @@ function inboxRow(page: Page, title: string) {
 test("shows the Inbox as the member's own, with what waits to be sorted and since when it's overdue, its notebook beside the list or on a phone as a pad in the corner, and the capture button", async ({
   page,
 }, testInfo) => {
-  await signIn(page, memberOfItsOwn(inboxMembers, testInfo));
+  await signIn(page);
   await upToDate(page);
   await openCard(page, "Inbox");
 

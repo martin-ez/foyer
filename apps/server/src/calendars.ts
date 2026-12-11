@@ -65,6 +65,7 @@ type Done = "done" | "failed" | "access-stopped" | "postponed";
  *  holder's account, and those calendars' events in step with Foyer's. The household's alarm runs
  *  `work`; it reads more often while `devicesConnected` says a device is connected. */
 export class Calendars {
+  readonly #household: string;
   readonly #storage: DurableObjectStorage;
   readonly #changed: (keys: RowKey[]) => void;
   readonly #wake: (at: number) => void;
@@ -77,11 +78,13 @@ export class Calendars {
   #running: Promise<void> = Promise.resolve();
 
   constructor(
+    household: string,
     storage: DurableObjectStorage,
     changed: (keys: RowKey[]) => void,
     wake: (at: number) => void,
     devicesConnected: () => boolean,
   ) {
+    this.#household = household;
     this.#storage = storage;
     this.#changed = changed;
     this.#wake = wake;
@@ -106,7 +109,7 @@ export class Calendars {
       )
       .toArray();
     const client = calendarClient();
-    if (!member || !client || !isOnAllowlist(member.email)) return "failed";
+    if (!member || !client || !isOnAllowlist(member.email, this.#household)) return "failed";
 
     let granted: Awaited<ReturnType<typeof grantedAccessFor>>;
     try {
@@ -573,7 +576,9 @@ export class Calendars {
     const members = this.#storage.sql
       .exec<{ id: string; email: string }>("SELECT id, email FROM members")
       .toArray();
-    return new Set(members.filter(({ email }) => hasLeftAllowlist(email)).map(({ id }) => id));
+    return new Set(
+      members.filter(({ email }) => hasLeftAllowlist(email, this.#household)).map(({ id }) => id),
+    );
   }
 
   #leaversConnected(): string[] {

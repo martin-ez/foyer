@@ -2,11 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { describeWeekday, isInColumn, openWeek } from "./calendar-pages";
-import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
+import { connectAtFakeGoogle, readGoogleNow } from "./google-calendar";
 import { openCard } from "./moving";
 import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { repeatingEventMembers, signIn } from "./sign-in";
+import { member, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
 import {
   addTask,
@@ -38,7 +38,7 @@ test(
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 120_000);
-    const email = memberOfItsOwn(repeatingEventMembers, testInfo);
+    const email = member;
     const stamp = Date.now();
     const title = `Choir ${stamp}`;
     const daily = `Walk ${stamp}`;

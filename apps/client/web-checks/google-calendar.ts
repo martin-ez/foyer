@@ -1,13 +1,6 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openCard } from "./moving";
 import { upToDate } from "./sync-status";
-
-/** The member of `members` for the check's viewport. */
-export function memberOfItsOwn(members: Readonly<Record<string, string>>, testInfo: TestInfo) {
-  const email = members[testInfo.project.name];
-  if (email === undefined) throw new Error(`No member of its own for ${testInfo.project.name}.`);
-  return email;
-}
 
 /** Connects Google Calendar at the fake Google, from the Calendar's prompt unless the button is
  *  already shown, choosing the link that matches `choice`, and waits until the household is up to

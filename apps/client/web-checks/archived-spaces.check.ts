@@ -11,11 +11,11 @@ import {
   weekdayDateInBrowser,
 } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { card, closeAllCards, openCard, showAllCards, showArchivedSpaces } from "./moving";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { archivedEventMembers, housemate, signIn } from "./sign-in";
+import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
@@ -159,7 +159,7 @@ test(
   "opens an archived space's events read-only on the Calendar, and as they were once it's restored",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
-    await signIn(page, memberOfItsOwn(archivedEventMembers, testInfo));
+    await signIn(page);
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
     const itsWeeks = 33;

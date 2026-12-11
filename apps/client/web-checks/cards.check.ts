@@ -1,10 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openToday } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { newNote, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { cardsMembers, signIn } from "./sign-in";
+import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
@@ -42,7 +42,7 @@ async function showCards(page: Page) {
 test("shows each place's card with what's there now, and each state a card takes", async ({
   page,
 }, testInfo) => {
-  await signIn(page, memberOfItsOwn(cardsMembers, testInfo));
+  await signIn(page);
   await upToDate(page);
   await connectAtFakeGoogle(page, /^Continue as /);
   const space = await createSpaceOfItsOwn(page);
@@ -82,8 +82,8 @@ test("shows each place's card with what's there now, and each state a card takes
   await expect(page.getByRole("heading", { name: "Every card" })).toBeHidden();
 });
 
-test("keeps a card's face up to date as things change", async ({ page }, testInfo) => {
-  await signIn(page, memberOfItsOwn(cardsMembers, testInfo));
+test("keeps a card's face up to date as things change", async ({ page }) => {
+  await signIn(page);
   await upToDate(page);
   await openSpace(page, "Inbox");
   await showCards(page);

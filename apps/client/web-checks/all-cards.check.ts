@@ -1,6 +1,5 @@
-import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { restingBoxOf, show } from "./calendar-pages";
-import { memberOfItsOwn } from "./google-calendar";
 import {
   allCardsHeading,
   card,
@@ -12,7 +11,7 @@ import {
 } from "./moving";
 import { notebookOnItsOwn, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { allCardsMembers, signIn } from "./sign-in";
+import { member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   boxOf,
@@ -27,11 +26,8 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
 });
 
-async function signInAndMakeTwoSpacesLastInTheRow(
-  page: Page,
-  testInfo: TestInfo,
-): Promise<[string, string]> {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+async function signInAndMakeTwoSpacesLastInTheRow(page: Page): Promise<[string, string]> {
+  await signIn(page);
   await upToDate(page);
   return [await createSpaceOfItsOwn(page), await createSpaceOfItsOwn(page)];
 }
@@ -48,7 +44,7 @@ async function expectCentredAndChosen(page: Page, name: string) {
 test("lays every card in the row's order, from the card of the view it came from", async ({
   page,
 }, testInfo) => {
-  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
   await openCard(page, second);
 
   await showAllCards(page);
@@ -85,7 +81,7 @@ test("lays every card in the row's order, from the card of the view it came from
 test("shrinks a view into its card as its title is pulled down, and springs back when let go early", async ({
   page,
 }, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  await signIn(page);
   await upToDate(page);
   await openCard(page, "Calendar");
   const title = await boxOf(titleHandle(page));
@@ -122,7 +118,7 @@ test("shrinks a view into its card as its title is pulled down, and springs back
 test("opens a card when it's tapped, bringing it to the front first on a phone", async ({
   page,
 }, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  await signIn(page);
   await upToDate(page);
   await openCard(page, "Inbox");
   await showAllCards(page);
@@ -141,8 +137,8 @@ test("opens a card when it's tapped, bringing it to the front first on a phone",
 
 test("opens the card a view shrank into when it's tapped where the view takes taps, such as on a week's day", async ({
   page,
-}, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+}) => {
+  await signIn(page);
   await upToDate(page);
   await openCard(page, "Calendar");
   await show(page, "Week");
@@ -169,10 +165,8 @@ async function centreOfOneInside(locator: Locator, box: Box): Promise<{ x: numbe
 
 type Box = { x: number; y: number; width: number; height: number };
 
-test("moves the keyboard from the view shrunk into its card on to the cards", async ({
-  page,
-}, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+test("moves the keyboard from the view shrunk into its card on to the cards", async ({ page }) => {
+  await signIn(page);
   await upToDate(page);
   await openCard(page, "Calendar");
   const nextDay = page.getByRole("button", { name: "Next day", includeHidden: true });
@@ -191,7 +185,7 @@ test("moves the keyboard from the view shrunk into its card on to the cards", as
 });
 
 test("opens a card when two fingers spread on it", async ({ page }, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  await signIn(page);
   await upToDate(page);
   await titleHandle(page).tap();
   await cardsCameIn(page);
@@ -226,8 +220,8 @@ async function spreadTwoFingers(
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
-test("keeps each view as it was left while another is in front", async ({ page }, testInfo) => {
-  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
+test("keeps each view as it was left while another is in front", async ({ page }) => {
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
   await openNotebookOf(page, first);
 
   await openCard(page, second);
@@ -242,7 +236,7 @@ test("swipes along the cards on a phone, and jumps to one by its name", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone swipes through the cards.");
-  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
   await openCard(page, second);
   await showAllCards(page);
   await expectCentredAndChosen(page, second);
@@ -262,7 +256,7 @@ test("swipes along the cards on a phone, and jumps to one by its name", async ({
 });
 
 test("makes a space from the cards, and its card comes forward", async ({ page }, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+  await signIn(page);
   await upToDate(page);
   await showAllCards(page);
 
@@ -283,8 +277,8 @@ test("makes a space from the cards, and its card comes forward", async ({ page }
   await expect(viewTitle(page)).toHaveText(name);
 });
 
-test("cancels a new space without making it", async ({ page }, testInfo) => {
-  await signIn(page, memberOfItsOwn(allCardsMembers, testInfo));
+test("cancels a new space without making it", async ({ page }) => {
+  await signIn(page);
   await upToDate(page);
   await showAllCards(page);
   const name = `Space ${Date.now()}`;
@@ -301,7 +295,7 @@ test("cancels a new space without making it", async ({ page }, testInfo) => {
 test("lists archived spaces, to open them read-only and to restore them", async ({
   page,
 }, testInfo) => {
-  const [space] = await signInAndMakeTwoSpacesLastInTheRow(page, testInfo);
+  const [space] = await signInAndMakeTwoSpacesLastInTheRow(page);
   await openCard(page, space);
   await spaceMenu(page).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
@@ -342,7 +336,7 @@ test("lists archived spaces, to open them read-only and to restore them", async 
 test("shows the member's chip and how the device stands, and opens their account's menu", async ({
   page,
 }, testInfo) => {
-  const email = memberOfItsOwn(allCardsMembers, testInfo);
+  const email = member;
   await signIn(page, email);
   await upToDate(page);
   await showAllCards(page);

@@ -3,11 +3,11 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { dayPage, describeTimeInBrowser, openToday, tapOnTimeline } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { signIn, todayMembers } from "./sign-in";
+import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
@@ -247,7 +247,7 @@ test("puts a repeating task ticked on Today back on today when it's unticked the
 test("says when today has nothing to do, and shows today's event, the one on now first on a phone and on the day's page on a wide screen", async ({
   page,
 }, testInfo) => {
-  await signIn(page, memberOfItsOwn(todayMembers, testInfo));
+  await signIn(page);
   await upToDate(page);
   await expect(page.getByText("No tasks today.", { exact: true })).toBeVisible();
   await connectAtFakeGoogle(page, /^Continue as /);

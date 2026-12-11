@@ -2,10 +2,10 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openDayFromToday } from "./calendar-pages";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { freshPage, noteMenu, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { signIn, turningMembers } from "./sign-in";
+import { member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
@@ -50,7 +50,7 @@ test(
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 90_000);
-    await signIn(page, memberOfItsOwn(turningMembers, testInfo));
+    await signIn(page);
     await upToDate(page);
     await openSpace(page, "Inbox");
     const title = await addTask(page, `Gift ideas ${Date.now()}`);
@@ -95,7 +95,7 @@ test(
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 180_000);
-    const email = memberOfItsOwn(turningMembers, testInfo);
+    const email = member;
     await signIn(page, email);
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);

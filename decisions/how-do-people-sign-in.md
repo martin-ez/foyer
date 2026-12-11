@@ -1,5 +1,5 @@
 # How do people sign in, and how long do they stay signed in?
-Decided in #8, #12, #25, #89 and #291
+Decided in #8, #12, #25, #89, #291 and #401
 
 **Applies when:** signing people in or out, checking who makes a call or opens the sync connection, storing anything about sessions, or asking Google for anything about a person.
 
@@ -24,6 +24,9 @@ Decided in #8, #12, #25, #89 and #291
   - `member` is `foyer.member.v1.Member {id, name}`.
 - **When a session ends,** found by `GetSession` or by the household closing the sync connection, the app signs out. What the iPad keeps then, and how it opens offline, is in `what-do-devices-keep-offline.md`.
 - **Locally, people can sign in without Google.** When `apps/server/.dev.vars` sets `DEV_SIGN_IN=1`, `/auth/dev?email=…` signs in as an email on the allowlist. The Worker allows it only on `localhost`, and deployments never turn it on. A real iPad, which cannot reach `localhost`, signs in to the local backend with a one-time code that sign-in without Google gives the Mac for it, which `pnpm sign-in-ipad` shows as a QR code; the iPad's development build opens it as `foyer://dev/sign-in?code=…`, which release builds ignore.
+  - **A household for each web check:** `/auth/dev?email=…&household=<name>` signs in to the household of that name, which it makes if it's new, instead of the one household, `household`. The name is letters, digits and hyphens; anything else is refused. The web checks pass their check's id, so each starts in an empty household of its own, and a check that needs two people signs both in to the same one.
+  - The Worker then sets a cookie naming the household, `foyer_household`, beside the session's, and sends the session's calls and sync connection to that household. Signing in to the one household removes the cookie. The other `/auth/dev/…` routes, such as `remove-from-allowlist` and `take-offline`, take `household` too, or else read the cookie.
+  - The Worker reads `household` and the cookie only while `DEV_SIGN_IN=1`, and on `localhost`, so deployed backends keep one household and ignore both. The iPad app, and so the iPad's flows and `pnpm sign-in-ipad`, keep the one household.
 
 **Why:**
 - One flow for both platforms, and no Google SDK in the app.
@@ -31,8 +34,10 @@ Decided in #8, #12, #25, #89 and #291
 - Connecting Google Calendar reuses the flow, which the Worker needs for itself anyway.
 - A stored session can end on its own, so one device can be signed out, and a copied token stops working once it is.
 - Agents and automated checks cannot sign in to Google.
+- Web checks that share one household see what the others made, in whatever order they ran: shared spaces, every member and their Google calendars. A household for each check lets a check expect only what it made, and check states such as an empty household or a space made while another member watches.
 
 **Rejected:**
 - Google's sign-in SDK on the iPad and Google's button on the web, returning a token the Worker checks with a library such as `jose`: two flows, a third-party native module, and Google Calendar still needing the Worker's flow.
 - Signed tokens checked without storing them: no lookup, but no signing out one device, and a copied token works until it expires.
 - No local sign-in: every check of a signed-in view would need the owner to sign in by hand.
+- One household for every web check, each working around what the others add: most failures of a full run came from it, and some checks couldn't be written.

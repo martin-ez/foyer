@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
+import { connectAtFakeGoogle, readGoogleNow } from "./google-calendar";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { signIn, stickerMembers } from "./sign-in";
+import { member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
@@ -94,7 +94,7 @@ test("draws a task's sticker with its tick, its title and its date under it, tic
 test("draws an event's sticker as a ticket, saying it's all day with its days", async ({
   page,
 }, testInfo) => {
-  const email = memberOfItsOwn(stickerMembers, testInfo);
+  const email = member;
   const away = `Ana away ${Date.now()}`;
   await signIn(page, email);
   await upToDate(page);
