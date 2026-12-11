@@ -1,4 +1,4 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Locator, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { oneViewport } from "./browser";
 import {
   capturedEventDay,
@@ -7,6 +7,7 @@ import {
   openDayFromToday,
   openToday,
   openWeek,
+  restingBoxOf,
   show,
   tapInDay,
 } from "./calendar-pages";
@@ -90,6 +91,51 @@ function chipDayInBrowser(page: Page, days: number): Promise<string> {
     const part = (type: string) => parts.find((found) => found.type === type)?.value;
     return `${part("weekday")} ${part("day")}`;
   }, days);
+}
+
+function monthsInBrowser(page: Page) {
+  return page.evaluate(() => {
+    const now = new Date();
+    const says = (date: Date) =>
+      new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+    return {
+      thisMonth: says(now),
+      nextMonth: says(new Date(now.getFullYear(), now.getMonth() + 1, 1)),
+      thisYear: String(now.getFullYear()),
+      nextYear: String(now.getFullYear() + 1),
+    };
+  });
+}
+
+async function dragAcross(page: Page, target: Locator, share: number, pause = 0) {
+  const box = await restingBoxOf(page, target);
+  const y = box.y + box.height / 2;
+  const from = box.x + box.width * (share < 0 ? 0.8 : 0.2);
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 20; step += 1) {
+    await page.mouse.move(from + (box.width * share * step) / 20, y);
+    if (pause > 0) await page.waitForTimeout(pause);
+  }
+  await page.mouse.up();
+}
+
+async function pinchIn(page: Page, target: Locator) {
+  const box = await restingBoxOf(page, target);
+  const touch = await page.context().newCDPSession(page);
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const fingers = (apart: number) => [
+    { x: middle.x - apart, y: middle.y, id: 1 },
+    { x: middle.x + apart, y: middle.y, id: 2 },
+  ];
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(80) });
+  for (let apart = 70; apart >= 20; apart -= 10) {
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: fingers(apart),
+    });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
 async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
@@ -378,6 +424,11 @@ test(
     await openCapture(page);
     await whenChip(page).click();
     await captureSheet(page).getByRole("button", { name: "Clear" }).click();
+    await captureSheet(page).getByLabel("Time", { exact: true }).fill("19:00");
+    await expect(whenChip(page)).toHaveAccessibleName(
+      `When: ${await chipDayInBrowser(page, 0)} · ${await describeTimeInBrowser(page, 19 * 60)}`,
+    );
+    await captureSheet(page).getByRole("button", { name: "Clear" }).click();
     await whenChip(page).click();
     await expect(whenChip(page)).toHaveAccessibleName("When: no date");
     await capture(page, undated);
@@ -413,6 +464,88 @@ test(
       await expect(list.getByRole("button", { name: title })).toBeVisible();
   },
 );
+
+test("turns the month a capture's day is picked from with its arrows or a swipe, goes out to the year by its name or a pinch, comes back with Today, and gives way to the keyboard on a phone", async ({
+  page,
+}, testInfo) => {
+  await open(page);
+  await openCapture(page);
+  await whenChip(page).click();
+  const sheet = captureSheet(page);
+  const { thisMonth, nextMonth, thisYear, nextYear } = await monthsInBrowser(page);
+  const month = (name: string) => sheet.getByRole("radiogroup", { name, exact: true });
+  const shown = sheet.getByRole("radiogroup", { name: /^\S+ \d{4}$/ });
+  const today = sheet.getByRole("button", { name: "Today", exact: true });
+  await expect(month(thisMonth)).toBeVisible();
+  await expect(today).toBeHidden();
+
+  await sheet.getByRole("button", { name: "Next month" }).click();
+  await expect(month(nextMonth)).toBeVisible();
+  await expect(today).toBeVisible();
+  await sheet.getByRole("button", { name: "Previous month" }).click();
+  await expect(month(thisMonth)).toBeVisible();
+  await dragAcross(page, shown, -0.4);
+  await expect(month(nextMonth)).toBeVisible();
+  await dragAcross(page, shown, 0.1, 40);
+  await restingBoxOf(page, shown);
+  await expect(shown).toHaveAccessibleName(nextMonth);
+  await today.click();
+  await expect(month(thisMonth)).toBeVisible();
+
+  await sheet.getByRole("button", { name: `${thisMonth}: show the year` }).click();
+  await expect(sheet.getByRole("heading", { name: thisYear })).toBeVisible();
+  await sheet.getByRole("button", { name: "Next year" }).click();
+  await expect(sheet.getByRole("heading", { name: nextYear })).toBeVisible();
+  await today.click();
+  await expect(month(thisMonth)).toBeVisible();
+  await pinchIn(page, shown);
+  await expect(sheet.getByRole("heading", { name: thisYear })).toBeVisible();
+  await sheet.getByRole("button", { name: new RegExp(`^${thisMonth}`) }).click();
+  await expect(month(thisMonth)).toBeVisible();
+
+  await captureField(page).click();
+  if (testInfo.project.name === "phone") await expect(shown).toBeHidden();
+  else await expect(shown).toBeVisible();
+  await expect(captureField(page)).toBeFocused();
+});
+
+test("repeats a captured task in a way worded from its day, or a way of its own made with Custom", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await open(page);
+  await openToday(page);
+  const title = `Bins out ${Date.now()}`;
+  const weekday = await page.evaluate(() =>
+    new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(new Date()),
+  );
+  await openCapture(page);
+  await captureField(page).fill(title);
+  await whenChip(page).click();
+  const sheet = captureSheet(page);
+  const offers = sheet.getByRole("radiogroup", { name: "Repeat", exact: true });
+  await sheet.getByRole("button", { name: "Repeat: Repeat" }).click();
+  await expect(offers.getByRole("radio", { name: "Never" })).toBeChecked();
+  await offers.getByRole("radio", { name: `Every week on ${weekday}` }).click();
+
+  await expect(sheet.getByRole("button", { name: "Repeat: Weekly" })).toBeVisible();
+  await expect(whenChip(page)).toHaveAccessibleName(
+    `When: ${await chipDayInBrowser(page, 0)}, Every week on ${weekday}`,
+  );
+  await sheet.getByRole("button", { name: "Repeat: Weekly" }).click();
+  await expect(offers.getByRole("radio", { name: `Every week on ${weekday}` })).toBeChecked();
+  await offers.getByRole("radio", { name: "Custom…" }).click();
+  await sheet.getByLabel("Repeat every how many weeks").fill("2");
+  await sheet.getByRole("button", { name: "Back to Repeat" }).click();
+  await expect(offers.getByRole("radio", { name: "Custom…" })).toBeChecked();
+  await sheet.getByRole("button", { name: "Back to the month" }).click();
+  await expect(sheet.getByRole("button", { name: "Repeat: Every 2 weeks" })).toBeVisible();
+  await sendButton(page).click();
+  await expect(status(page)).toHaveText(`“${title}” is in Inbox`);
+  await closeCapture(page);
+  await expect(page.getByRole("listitem").filter({ hasText: title })).toContainText(
+    "every 2 weeks",
+  );
+});
 
 test(
   "adds a task's details from the smaller line under its title",
