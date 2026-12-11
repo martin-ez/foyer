@@ -36,9 +36,7 @@ type StartedSignIn = { state?: string; codeVerifier?: string; app: App };
 
 /** Answers the browser navigations under `/auth/` that sign people in, with Google or, locally,
  *  without it. They return to the web app with a session cookie, or, opened with `?app=ipad`, to
- *  `foyer://signed-in` with a one-time code. Someone who isn't let in returns with an error. The
- *  local backend's own routes, under `/auth/dev`, are for the household `household` names, or else
- *  the one the household cookie names. */
+ *  `foyer://signed-in` with a one-time code. Someone who isn't let in returns with an error. */
 export async function handleSignIn(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const local = url.pathname === "/auth/dev" || url.pathname.startsWith("/auth/dev/");
@@ -108,8 +106,6 @@ async function finishGoogleSignIn(request: Request, url: URL): Promise<Response>
   }
 }
 
-/** Signs in without Google to the household `household` names, which it makes if it's new, or else
- *  to the one household. The iPad app only signs in to the one household. */
 async function signInWithoutGoogle(url: URL): Promise<Response> {
   const named = url.searchParams.get("household");
   if (named !== null && !isHouseholdName(named)) return notAHouseholdName();
@@ -151,8 +147,6 @@ async function takeOffline(request: Request, url: URL): Promise<Response> {
   });
 }
 
-/** Answers a request to one of the local backend's own routes for the household `household` in its
- *  address names, or else the one its household cookie names, refusing a name that isn't one. */
 function inLocalHousehold(
   request: Request,
   url: URL,
@@ -167,9 +161,6 @@ function notAHouseholdName(): Response {
   return new Response("A household's name is letters, digits and hyphens.", { status: 400 });
 }
 
-/** Starts a session for a member who was let in, in `household`, the one household unless the
- *  local backend signed them in to another. On the local backend, the web app's household cookie
- *  then names the session's household, or is removed for the one household. */
 async function signIn(
   url: URL,
   app: App,

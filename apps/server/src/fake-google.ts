@@ -48,9 +48,8 @@ export type FakeEventFields = Partial<
 export const fakeOtherAccount = "fake-google-other-account";
 
 /** Stands in for Google's token and revocation endpoints and Calendar API, so agents, web checks
- *  and tests connect without Google. Its codes and tokens name their account and the household
- *  they were given to, so they survive a restart; calendars, events and revoked access are only
- *  kept in memory. */
+ *  and tests connect without Google. Its codes and tokens name their account and household, so
+ *  they survive a restart; calendars, events and revoked access are only kept in memory. */
 export class FakeGoogle {
   /** The calendars it holds, by id. */
   readonly calendars = new Map<string, FakeCalendar>();
@@ -490,9 +489,8 @@ export function answerAsFakeGoogle(request: Request): Promise<Response> {
 }
 
 /** The fake Google's page that asks for calendar access, where the backend sends people to connect
- *  locally, for the household they're signed in to. It offers to continue as the account asked
- *  for, as another account, or without calendar access, and to cancel. Each returns to the backend
- *  as Google would. */
+ *  locally. It offers to continue as the account asked for, as another account, or without calendar
+ *  access, and to cancel. Each returns to the backend as Google would. */
 export function fakeConsentPage(url: URL, household: string): Response {
   const redirectUri = url.searchParams.get("redirect_uri") ?? "";
   if (!redirectUri.startsWith(`${url.origin}/`)) return new Response(null, { status: 400 });
@@ -697,7 +695,6 @@ function idClaims(subject: string, clientId: string) {
 
 const accessLifetimeSeconds = 3600;
 
-/** The account a fake token gives access to, and the household it was given to. */
 type Holder = { subject: string; household: string };
 
 function token(kind: "access" | "refresh", holder: Holder, grant: string): string {
@@ -717,8 +714,6 @@ function readToken(
   return holder === null ? null : { kind, ...holder, grant, expiresAt: expiry };
 }
 
-/** Reads a token's holder. A token from before tokens named their household names only its
- *  account, and was given to the one household. */
 function holderIn(text: string): Holder | null {
   const decoded = decode(text);
   if (decoded === null) return null;

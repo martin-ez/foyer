@@ -4,8 +4,8 @@ import { type Household, syncConnectionHeaders } from "./household";
 import { householdOf } from "./households";
 import { sessionTokenIn } from "./signed-in";
 
-/** Opens a device's sync connection to its household once its request carries a live session,
- *  taking the web app's cookie only from the backend's own site. Without one, it opens and closes at once with
+/** Opens a device's sync connection once its request carries a live session, taking the web app's
+ *  cookie only from the backend's own site. Without one, it opens and closes at once with
  *  `signedOutCloseCode`, unlike a network failure. Refused while the household can't check it. */
 export async function handleSyncConnection(request: Request): Promise<Response> {
   const url = new URL(request.url);

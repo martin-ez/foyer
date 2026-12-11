@@ -29,7 +29,6 @@ afterEach(async () => {
   await reset();
 });
 
-/** Signs in without Google as the web checks do, and returns the cookies the web app then sends. */
 async function signInTo(household: string, email = "member@example.com"): Promise<string> {
   const returned = await requestBackend(
     `${localBackendUrl}/auth/dev?email=${email}&household=${household}`,
@@ -38,7 +37,6 @@ async function signInTo(household: string, email = "member@example.com"): Promis
   return cookiesOf(returned);
 }
 
-/** The cookies a browser sends after a response set them. */
 function cookiesOf(response: Response): string {
   return cookiesSetBy(response)
     .map((cookie) => cookie.split(";")[0])
@@ -52,7 +50,6 @@ function sessionWith(cookies: string) {
   );
 }
 
-/** Opens a sync connection as the web app does, with its cookies, once the household welcomes it. */
 async function connectWith(cookies: string): Promise<Device> {
   const device = Device.from(
     await openConnection({ Cookie: cookies, Origin: localBackendUrl }, localBackendUrl),
@@ -73,7 +70,6 @@ async function rowsSeenBy(device: Device) {
   return (await device.catchUp()).flatMap(({ rows }) => rows.map(({ row }) => row));
 }
 
-/** The names of the members a device's household holds, in alphabetical order. */
 async function membersSeenBy(device: Device): Promise<string[]> {
   const rows = await rowsSeenBy(device);
   return rows.flatMap((row) => (row.case === "member" ? [row.value.name] : [])).sort();

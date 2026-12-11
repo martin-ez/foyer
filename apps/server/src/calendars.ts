@@ -62,9 +62,8 @@ type HeldCalendar = {
 type Done = "done" | "failed" | "access-stopped" | "postponed";
 
 /** Keeps members' Google connections, a Google calendar for each space except the Inbox in its
- *  holder's account, and those calendars' events in step with Foyer's, for the household with the
- *  id `household`. The household's alarm runs `work`; it reads more often while `devicesConnected`
- *  says a device is connected. */
+ *  holder's account, and those calendars' events in step with Foyer's. The household's alarm runs
+ *  `work`; it reads more often while `devicesConnected` says a device is connected. */
 export class Calendars {
   readonly #household: string;
   readonly #storage: DurableObjectStorage;

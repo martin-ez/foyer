@@ -57,10 +57,9 @@ export function isConnecting(url: URL): boolean {
   return url.searchParams.get("state")?.startsWith(statePrefix) ?? false;
 }
 
-/** Finishes connecting Google Calendar in `household` once Google returns to the backend, and
- *  returns to the app the person connected from: with `google-calendar-error` to the web app's
- *  first page, or with `error` to `foyer://google-calendar` on the iPad, unless it connected or the
- *  person cancelled. */
+/** Finishes connecting Google Calendar once Google returns to the backend, and returns to the app
+ *  the person connected from: with `google-calendar-error` to the web app's first page, or with
+ *  `error` to `foyer://google-calendar` on the iPad, unless it connected or the person cancelled. */
 export async function finishConnecting(
   url: URL,
   household: DurableObjectStub<Household>,

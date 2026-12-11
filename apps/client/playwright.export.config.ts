@@ -15,9 +15,8 @@ const vars = Object.entries(settings)
   .join(" ");
 
 /** Checks the web app as deploys export it, served as the deployed Worker serves it, against a
- *  backend of the checks' own that keeps an empty household for each check. Checks run one at a
- *  time, since each deploys the version it needs to that backend. `check-web-export` exports them
- *  first. */
+ *  backend of the checks' own with an empty household for each check. Checks run one at a time,
+ *  since each deploys the version it needs to that backend. `check-web-export` exports them first. */
 export default defineConfig({
   testDir: "web-export-checks",
   testMatch: "*.check.ts",
