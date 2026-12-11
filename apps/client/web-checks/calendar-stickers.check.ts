@@ -24,6 +24,7 @@ import {
   createSpaceOfItsOwn,
   drag,
   itemGone,
+  lyingStill,
   openApp,
   openDetails,
   openSpaceOfItsOwn,
@@ -122,6 +123,7 @@ test("keeps a sticker on a week page where it is when dragged, since it moves on
   await drag(page, sticker, { x: column, y: before.height * 3 });
 
   await expect(page.getByRole("dialog")).toBeHidden();
+  await lyingStill(sticker);
   expect(await boxOf(sticker)).toMatchObject({ x: before.x, y: before.y });
   expect(await isInColumn(page, sticker, wednesday)).toBe(true);
 

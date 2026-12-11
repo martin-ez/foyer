@@ -1,7 +1,7 @@
 import { calendarPageOf, type PageSize } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { feel, useLift } from "../design/motion";
 import { Scribble } from "../design/pictures";
@@ -9,11 +9,13 @@ import { notchShade, stuck, text } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
 import { NoteInSmall } from "../notebook/note-in-small";
 import { titleOf } from "../notebook/notes";
+import { useGrowFrom, useOpenFrom } from "../shell/layers";
 import { useToday } from "../shell/today";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
 import { RingTick, StruckTitle, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { describeSticker, stickerClock } from "./describe-sticker";
+import { usePageScale } from "./page-scale";
 import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
 import { keepOnPage, stickerSize } from "./sticker-layout";
@@ -29,8 +31,8 @@ const shapes: Partial<Record<StickerKind, Shape>> = {
 type Look = (typeof sizes.sticker)["twoLines" | "oneLine"];
 
 /** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. One
- *  whose item the member sees can be dragged and tapped, and a task's ticked; one whose item they
- *  can't see is drawn in its spot and shape, its contents scribbled over, and stays put. */
+ *  whose item the member sees can be dragged, ticked if a task, and tapped to grow its item's layer
+ *  out of it; one they can't see is drawn in its spot and shape, scribbled over, and stays put. */
 export function PageStickers({
   pageId,
   stickers,
@@ -138,18 +140,29 @@ function StickerView({
   top: number;
 }) {
   const [dragged, setDragged] = useState<Point | null>(null);
+  const [pressed, setPressed] = useState(false);
   const [pressing, setPressing] = useState(false);
   const ink = useTickInk(ticked);
   const lifted = useRef(false);
+  const key = useId();
+  const growFrom = useGrowFrom();
+  const openFromHere = useOpenFrom(key);
+  const scale = usePageScale();
+  const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
   const drop = () => {
     lifted.current = false;
     setDragged(null);
+    setPressed(false);
   };
   const drag = useStickerDrag(
     {
+      pressed: () => setPressed(true),
       dragged: (by) => {
-        if (fixed || pinned) return;
+        if (fixed || pinned) {
+          setPressed(false);
+          return;
+        }
         if (!lifted.current) feel("lift");
         lifted.current = true;
         setDragged(by);
@@ -158,8 +171,11 @@ function StickerView({
         drop();
         if (!fixed && !pinned) onMove(to(by));
       },
-      tapped: () => {
+      tapped: (corner) => {
         drop();
+        const shown = scale();
+        const box = { width: drawn.width * shown, height: drawn.height * shown };
+        growFrom({ box: { left: corner.x, top: corner.y, ...box }, key });
         onSelect();
       },
       cancelled: drop,
@@ -170,10 +186,11 @@ function StickerView({
   const shape = shapes[sticker.kind];
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
-  const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
   const zIndex = dragged ? top : level;
   const slip = shape === "slip";
-  const lift = useLift(dragged !== null, { turn: slip ? sizes.sticker.slip.turn : 0 });
+  const lift = useLift(dragged !== null || pressed || openFromHere, {
+    turn: slip ? sizes.sticker.slip.turn : 0,
+  });
 
   return (
     <>

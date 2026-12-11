@@ -114,6 +114,13 @@ export class PaperDrag {
     this.#lay(points);
   }
 
+  /** How fast the finger holding it moves at `time`, in its units a millisecond: nothing while no
+   *  finger holds it, or once the finger has rested. */
+  fingerSpeed(time: number): number {
+    const held = this.#held;
+    return held ? held.speed.at(time) / held.pointsPerUnit : 0;
+  }
+
   /** Lets go of it at `time`, at the finger's speed: it goes on to the rest its let-go point gives,
    *  which this gives at once. */
   letGo(time: number): number {
