@@ -107,6 +107,31 @@ describe("a task sent from the capture's line", () => {
     expect(counted).toEqual([1]);
   });
 
+  it("tells its listeners as the task moves on, until they stop listening", () => {
+    const heard = vi.fn();
+    const stop = landings.subscribe(heard);
+    send("hooks");
+    const once = heard.mock.calls.length;
+    stop();
+    landings.measured("hooks", words, sheet);
+
+    expect(once).toBeGreaterThan(0);
+    expect(heard).toHaveBeenCalledTimes(once);
+  });
+
+  it("comes to rest when its row goes out of sight as it lands", () => {
+    send("hooks");
+    landings.waiting("hooks", row);
+    const hide = landings.shown("hooks");
+    landings.measured("hooks", words, sheet);
+    landings.lifted("hooks");
+    landings.arrived("hooks");
+
+    hide();
+
+    expect(landings.landingOf("hooks")).toBeNull();
+  });
+
   it("lands with no flight when the line's words were never measured", () => {
     send("hooks");
     landings.waiting("hooks", row);
@@ -206,6 +231,21 @@ describe("taking back what was sent", () => {
 
     expect(counted).toEqual([1, -1]);
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes at once a task taken back while its sticker flies, and takes the sticker away", () => {
+    send("hooks");
+    landings.waiting("hooks", row);
+    landings.measured("hooks", words, sheet);
+    landings.lifted("hooks");
+    const remove = vi.fn();
+
+    landings.takeBack(["hooks"], remove);
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(landings.stickers()).toEqual([]);
+    expect(landings.landingOf("hooks")).toBeNull();
+    expect(counted).toEqual([]);
   });
 
   it("removes at once a task whose row isn't in sight, or one it never sent", () => {

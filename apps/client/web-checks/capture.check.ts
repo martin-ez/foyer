@@ -4,6 +4,7 @@ import {
   capturedEventDay,
   describeTimeInBrowser,
   describeWeekday,
+  layPaper,
   openDayFromToday,
   openToday,
   openWeek,
@@ -144,7 +145,6 @@ async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
   return other;
 }
 
-/** Pastes `text` into the capture's line, as the browser does from the clipboard. */
 async function paste(page: Page, text: string) {
   await captureField(page).evaluate((input, pasted) => {
     const clipboardData = new DataTransfer();
@@ -676,6 +676,42 @@ test("sends a task to its list in sight, or else counts it into the space chip, 
   await closeCapture(page);
   const inbox = await openInboxList(page);
   await expect(inbox.getByRole("button", { name: counted })).toHaveCount(0);
+});
+
+test("counts a task into the space chip while the day's page lies over the day's list, on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone lays the day's page over its list.");
+  await open(page);
+  await layPaper(page, "Day page");
+  await openCapture(page);
+
+  await capture(page, `Seed trays ${Date.now()}`);
+
+  await expect(spaceChip(page, "Inbox")).toHaveAccessibleName("Where it goes: Inbox, 1 added here");
+});
+
+test("takes back every task of a paste with one Undo, offering no Open for them", async ({
+  page,
+}) => {
+  await open(page);
+  await openCapture(page);
+  const stamp = Date.now();
+  const lines = [`Milk ${stamp}`, `Eggs ${stamp}`];
+  await paste(page, lines.join("\n"));
+  await page
+    .getByRole("dialog", { name: "Add 2 tasks to Inbox?" })
+    .getByRole("button", { name: "Add 2 tasks" })
+    .click();
+  await expect(status(page)).toHaveText("2 tasks are in Inbox");
+  await expect(captureSheet(page).getByRole("button", { name: "Open" })).toBeHidden();
+
+  await captureSheet(page).getByRole("button", { name: "Undo" }).click();
+
+  await expect(status(page)).toHaveText("");
+  await closeCapture(page);
+  const inbox = await openInboxList(page);
+  for (const line of lines) await expect(inbox.getByRole("button", { name: line })).toHaveCount(0);
 });
 
 test("asks once before adding several pasted lines as tasks, or keeps them as one line", async ({

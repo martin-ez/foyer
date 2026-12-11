@@ -81,9 +81,7 @@ const sent = sizes.captureSheet.sent;
 
 /** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
  *  Return. Once something's written, or from the start for what the view gives, chips say where it
- *  goes and when and open a line for details. A task added flies to its row in a list in sight, or
- *  into the space chip, which counts it; then a line says where it went. Pasting several lines asks
- *  whether to add them as tasks. */
+ *  goes and when and open a line for details; once added, a line says where it went. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openNotebook = useOpenNotebook();

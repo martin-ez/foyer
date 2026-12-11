@@ -39,9 +39,8 @@ import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
 /** The frame around Foyer's views: the view in front, with its layers, Capture, sync's problems,
- *  the tray of spaces that rows are carried to, Undo and sheets over it, the tasks Capture sends
- *  flying over everything, and all the cards, which its title takes it out to and which open the
- *  view of the card tapped. */
+ *  the tray of spaces that rows are carried to, Undo and sheets over it, and all the cards, which
+ *  its title takes it out to and which open the view of the card tapped. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
