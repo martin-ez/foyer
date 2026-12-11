@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PictureButton, Tab } from "../design/buttons";
+import { letGo, reducingMotion } from "../design/motion";
 import { unseen, useLayout } from "../design/styles";
 import { cards, colours, type Device, sizes, spacing } from "../design/tokens";
 import { type Frame, spread } from "../shell/card-frames";
@@ -28,7 +29,6 @@ const swipeAfterPoints = 8;
 const flickPointsPerMillisecond = 0.2;
 const shareOfASwipePastTheEnds = 0.3;
 const spreadToOpenPoints = 40;
-const spring = { speed: 16, bounciness: 4 };
 
 type Sheet = "account" | "new-space" | "archived";
 
@@ -244,12 +244,17 @@ function Carousel({
   );
 
   const bring = useCallback(
-    (index: number) => {
+    (index: number, swiped?: { velocity: number }) => {
       const place = places[index];
       if (!place) return;
       heading.current = index;
       setInFront(place);
-      Animated.spring(position, { toValue: index, useNativeDriver: false, ...spring }).start();
+      if (!swiped && reducingMotion()) {
+        position.stopAnimation();
+        position.setValue(index);
+        return;
+      }
+      letGo(position, index, swiped?.velocity ?? 0, false).start();
     },
     [places, position],
   );
@@ -287,7 +292,7 @@ function Carousel({
           : vx > flickPointsPerMillisecond
             ? Math.floor(at)
             : Math.round(at);
-      bring(Math.min(Math.max(to, 0), last));
+      bring(Math.min(Math.max(to, 0), last), { velocity: (-vx * 1000) / step });
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) =>

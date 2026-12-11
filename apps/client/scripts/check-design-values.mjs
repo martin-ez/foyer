@@ -1,6 +1,6 @@
 // `pnpm --filter @foyer/client check-design-values [folder]`, which `pnpm check` runs, fails when
-// code in src/, or in the folder given, writes a colour, a font, a type size, a spacing, a corner or
-// a line width of its own outside its design/ folder, in place of the design's tokens and styles.
+// code in src/, or the folder given, writes a colour, font, type size, spacing, corner, line width,
+// or a move's duration, curve or spring of its own outside its design/ folder, in place of tokens.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -24,6 +24,9 @@ const rules = [
     pattern: /\b(border\w*(Radius|Width)|outlineWidth)\s*:\s*-?(0*[1-9]|0*\.[0-9]*[1-9])/,
   },
   { name: "a line width", pattern: /\bstrokeWidth=\{\s*[0-9.]/ },
+  { name: "a move's duration", pattern: /\bduration\s*:\s*[0-9.]|\bAnimated\.timing\(/ },
+  { name: "a move's curve", pattern: /\bEasing\./ },
+  { name: "a spring", pattern: /\bAnimated\.spring\(/ },
 ];
 
 function sourceFiles(directory) {

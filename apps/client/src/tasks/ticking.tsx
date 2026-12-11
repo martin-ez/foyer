@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, use, useState } from "react";
+import { feel } from "../design/motion";
 import { useHousehold } from "../shell/household";
 import { Question } from "../shell/question";
 import { doneTasks, openTasksUnder } from "./task-lists";
@@ -20,13 +21,20 @@ export function TickingProvider({ children }: { children: ReactNode }) {
     }
     const { items, completions } = sync.getState();
     const under = openTasksUnder(itemId, items, doneTasks(items, completions.values()));
-    if (under.length === 0) sync.tickTask(itemId);
-    else setAsking({ itemId, under: under.map(({ id }) => id) });
+    if (under.length > 0) {
+      setAsking({ itemId, under: under.map(({ id }) => id) });
+      return;
+    }
+    sync.tickTask(itemId);
+    feel("tick");
   };
   const title = asking ? (sync.getState().items.get(asking.itemId)?.title ?? "this task") : "";
   const count = asking?.under.length ?? 0;
   const answer = (ticking: string[]) => {
-    if (ticking.length > 0) sync.tickTasks(ticking);
+    if (ticking.length > 0) {
+      sync.tickTasks(ticking);
+      feel("tick");
+    }
     setAsking(null);
   };
 

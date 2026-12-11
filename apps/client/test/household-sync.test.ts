@@ -1457,6 +1457,20 @@ describe("tasks and stickers", () => {
     expect(state.unsaved).toBe(1);
   });
 
+  it("adds a task with its description in the same change", () => {
+    startUpToDate([spaceRow(1, inbox)], 1);
+
+    const itemId = sync.addTask(inbox.id, "Picture hooks", { description: "Two, for the hall" });
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({ itemId, description: "Two, for the hall", date: "" }),
+      },
+    ]);
+    expect(sync.getState().items.get(itemId)).toMatchObject({ description: "Two, for the hall" });
+  });
+
   it("moves a sticker at once, bringing it to the top, until the household says otherwise", () => {
     vi.setSystemTime(Date.UTC(2026, 10, 17, 9));
     const other = { ...sticker, id: "019a8f4e-5c00-7000-8000-0000000000d2", placedAt: 1000 };

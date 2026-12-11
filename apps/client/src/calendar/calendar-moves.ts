@@ -1,4 +1,5 @@
 import type { Box, PageSize } from "@foyer/shared";
+import { paces } from "../design/tokens";
 import { pageIdOf } from "../page/open-page";
 import type { FittedPage } from "../page/page-fit";
 import { type CalendarSpan, type CalendarView, calendarPage } from "./calendar-view";
@@ -17,10 +18,6 @@ export type Moved = { x: number; y: number; scale: number };
 
 /** How a view lies at rest. */
 export const unmoved: Moved = { x: 0, y: 0, scale: 1 };
-
-/** How long moving along takes: the shown paper slides off, then the next slides in. Together
- *  they take as long as any other change of place. */
-export const alongMilliseconds = { out: 120, in: 200 };
 
 const leastOutShare = 0.3;
 
@@ -43,9 +40,9 @@ export function calendarMove(
 }
 
 /** How long a paper slides out that a finger let go of `share` of its width the way it leaves,
- *  from `alongMilliseconds.out` for a paper at rest. */
+ *  from the whole of `paces.alongOut` for a paper at rest. */
 export function outMilliseconds(share: number): number {
-  return alongMilliseconds.out * Math.max(leastOutShare, Math.min(1, 1 - share));
+  return paces.alongOut.duration * Math.max(leastOutShare, Math.min(1, 1 - share));
 }
 
 /** How a view lying at `rest` is moved and scaled around its middle so that what lies at `from`

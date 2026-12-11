@@ -1,11 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+type Kind = "Task" | "Note" | "Event";
+
 /** The capture's sheet, open over the view. */
 export function captureSheet(page: Page): Locator {
   return page.getByRole("dialog", { name: "Capture" });
 }
 
-/** The capture's line, which names what it adds, and an event's title once it adds an event. */
+/** The capture's line, which is only ever the title of what it adds. */
 export function captureField(page: Page): Locator {
   return captureSheet(page).getByRole("textbox", { name: "Title" });
 }
@@ -15,44 +17,90 @@ export function captureButton(page: Page, expanded?: boolean): Locator {
   return page.getByRole("button", { name: "Capture", exact: true, expanded });
 }
 
+/** The send button at the end of the capture's line, which adds what it holds. */
+export function sendButton(page: Page): Locator {
+  return captureSheet(page).getByRole("button", { name: "Add", exact: true });
+}
+
 /** Opens the capture from the view in front, on Task, with its line focused. */
 export async function openCapture(page: Page) {
   await captureButton(page, false).click();
   await expect(captureButton(page, true)).toBeVisible();
   await expect(captureField(page)).toBeFocused();
-  await expect(kindChoice(page, "Task")).toBeChecked();
+  await expect(kindButton(page, "Task")).toBeVisible();
 }
 
-/** Closes the capture with its Close button. */
+/** Closes the capture with Escape, from its line, while nothing under it is open: Escape closes
+ *  that first, such as an event's days and times. */
 export async function closeCapture(page: Page) {
-  await captureSheet(page).getByRole("button", { name: "Close" }).click();
+  await captureField(page).press("Escape");
   await expect(captureSheet(page)).toBeHidden();
 }
 
-/** The choice of what the capture makes. */
-export function kindChoice(page: Page, kind: "Task" | "Note" | "Event"): Locator {
-  return captureSheet(page).getByRole("radio", { name: kind, exact: true });
+/** The kind at the start of the capture's line, which says what it makes and lifts the kinds out
+ *  of it. */
+export function kindButton(page: Page, kind?: Kind): Locator {
+  return captureSheet(page).getByRole("button", { name: kind ? `Kind: ${kind}` : /^Kind: / });
 }
 
-/** Chooses what the capture makes. */
-export async function chooseKind(page: Page, kind: "Task" | "Note" | "Event") {
+/** A kind, among those lifted out of the kind at the capture line's start. */
+export function kindChoice(page: Page, kind: Kind): Locator {
+  return captureSheet(page)
+    .getByRole("radiogroup", { name: "Kind" })
+    .getByRole("radio", { name: kind, exact: true });
+}
+
+/** Chooses what the capture makes, from the kinds lifted out of its line's start. */
+export async function chooseKind(page: Page, kind: Kind) {
+  await kindButton(page).click();
   await kindChoice(page, kind).click();
-  await expect(kindChoice(page, kind)).toBeChecked();
+  await expect(kindButton(page, kind)).toBeVisible();
 }
 
-/** Opens the capture on Event, from the view in front, where a new event's fields are, and gives
- *  its sheet. */
+/** The chip that says where the capture goes, and opens the spaces. */
+export function spaceChip(page: Page, space?: string): Locator {
+  return captureSheet(page).getByRole("button", {
+    name: space ? `Where it goes: ${space}` : /^Where it goes: /,
+  });
+}
+
+/** The chip that says when what the capture adds is, and opens its day and time. */
+export function whenChip(page: Page): Locator {
+  return captureSheet(page).getByRole("button", { name: /^When: / });
+}
+
+/** Puts the capture in `space`, from the spaces its chip opens, once the chip shows: from the
+ *  start for an event or a space the view gives, else once something is written. */
+export async function pickSpace(page: Page, space: string) {
+  await spaceChip(page).click();
+  await captureSheet(page)
+    .getByRole("radiogroup", { name: "Where it goes" })
+    .getByRole("radio", { name: space, exact: true })
+    .click();
+  await expect(spaceChip(page, space)).toBeVisible();
+}
+
+/** Opens the capture on Event, from the view in front, with its days and times open under its
+ *  line, and gives its sheet. */
 export async function captureEvent(page: Page): Promise<Locator> {
   await openCapture(page);
   await chooseKind(page, "Event");
+  await whenChip(page).click();
+  await expect(captureSheet(page).getByLabel("First day")).toBeVisible();
   return captureSheet(page);
+}
+
+/** Adds what the capture holds, titled `title`, and waits for the line under it to say it went
+ *  to `space`, or anywhere. */
+export async function sendCapture(page: Page, title: string, space?: string) {
+  await sendButton(page).click();
+  const said = `“${escaped(title)}” is in ${space ? `${escaped(space)}$` : ""}`;
+  await expect(captureSheet(page).getByRole("status")).toHaveText(new RegExp(`^${said}`));
 }
 
 /** Adds the event the capture holds, titled `title`, and closes the capture. */
 export async function addCapturedEvent(page: Page, title: string) {
-  const sheet = captureSheet(page);
-  await sheet.getByRole("button", { name: "Add event" }).click();
-  await expect(sheet.getByRole("status")).toHaveText(new RegExp(`^Added “${escaped(title)}” to `));
+  await sendCapture(page, title);
   await closeCapture(page);
 }
 

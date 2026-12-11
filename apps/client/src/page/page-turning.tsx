@@ -1,6 +1,7 @@
 import type { PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, useContext } from "react";
 import { Animated, StyleSheet, View } from "react-native";
+import { useReduceMotion } from "../design/motion";
 import { boxShadow, colours, depth, pageTurn } from "../design/tokens";
 import { type NextPage, PrintedOnNext } from "./page-bar";
 import { leafAngle, turnSteps } from "./page-turn";
@@ -14,6 +15,9 @@ export type PageTurning = {
   turn: Animated.Value;
   /** Whether the page is turning, or held by a swipe. */
   moving: boolean;
+  /** Whether a finger turns the page, rather than a button: with Reduce Motion on, it then slides
+   *  flat, where a button's turn dissolves. */
+  byFinger: boolean;
   previous?: NextPage;
   next?: NextPage;
   canGoBack: boolean;
@@ -57,9 +61,35 @@ export function TurningLeaf({
   frame: PageFrame | null;
   children: ReactNode;
 }) {
+  const reduce = useReduceMotion();
   if (!turning) return <View style={styles.fill}>{children}</View>;
   const { turn } = turning;
   const box = frame ? boxOf(frame) : null;
+  if (reduce) {
+    const away =
+      !turning.moving || !box
+        ? null
+        : turning.byFinger
+          ? {
+              transform: [
+                {
+                  translateX: turn.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, -(box.left + box.width)],
+                    extrapolate: "clamp",
+                  }),
+                },
+              ],
+            }
+          : {
+              opacity: turn.interpolate({
+                inputRange: [0, 1],
+                outputRange: [1, 0],
+                extrapolate: "clamp",
+              }),
+            };
+    return <Animated.View style={[styles.leaf, away]}>{children}</Animated.View>;
+  }
   const rotateY = turn.interpolate({
     inputRange: [-1, ...turnSteps],
     outputRange: [flat, ...turnSteps.map((step) => liftedRotateY(1 - step))],
@@ -98,7 +128,7 @@ export function TurningLeaf({
 }
 
 /** The next page, lying under the shown one as it turns on, with what's printed on it, shaded by
- *  the page over it. */
+ *  the page over it, unless Reduce Motion is on. */
 export function UnderTheLeaf({
   turning,
   frame,
@@ -106,6 +136,7 @@ export function UnderTheLeaf({
   turning: PageTurning | null;
   frame: PageFrame | null;
 }) {
+  const reduce = useReduceMotion();
   if (!turning?.moving || !turning.next || !frame) return null;
   const { turn, next } = turning;
   const box = boxOf(frame, next.size);
@@ -124,19 +155,21 @@ export function UnderTheLeaf({
       ]}
     >
       <PrintedOnNext next={next} scale={frame.camera.scale} />
-      <Animated.View
-        style={[
-          styles.shade,
-          styles.whole,
-          {
-            opacity: turn.interpolate({
-              inputRange: [0, 1],
-              outputRange: [pageTurn.shade, 0],
-              extrapolate: "clamp",
-            }),
-          },
-        ]}
-      />
+      {reduce ? null : (
+        <Animated.View
+          style={[
+            styles.shade,
+            styles.whole,
+            {
+              opacity: turn.interpolate({
+                inputRange: [0, 1],
+                outputRange: [pageTurn.shade, 0],
+                extrapolate: "clamp",
+              }),
+            },
+          ]}
+        />
+      )}
     </Animated.View>
   );
 }
@@ -151,9 +184,41 @@ export function LeafComingBack({
   turning: PageTurning | null;
   frame: PageFrame | null;
 }) {
+  const reduce = useReduceMotion();
   if (!turning?.moving || !turning.previous || !frame) return null;
   const { turn, previous } = turning;
   const box = boxOf(frame, previous.size);
+  if (reduce) {
+    const back = turning.byFinger
+      ? {
+          opacity: turn.interpolate({
+            inputRange: [-0.001, 0],
+            outputRange: [1, 0],
+            extrapolate: "clamp",
+          }),
+          transform: [
+            {
+              translateX: turn.interpolate({
+                inputRange: [-1, 0],
+                outputRange: [0, -(box.left + box.width)],
+                extrapolate: "clamp",
+              }),
+            },
+          ],
+        }
+      : {
+          opacity: turn.interpolate({
+            inputRange: [-1, 0],
+            outputRange: [1, 0],
+            extrapolate: "clamp",
+          }),
+        };
+    return (
+      <Animated.View style={[styles.page, box, back]}>
+        <PrintedOnNext next={previous} scale={frame.camera.scale} />
+      </Animated.View>
+    );
+  }
   const back = turnSteps.map((step) => -step).reverse();
   const rotateY = turn.interpolate({
     inputRange: [...back, 1],

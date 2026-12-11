@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { View, ViewProps } from "react-native";
+import { holdToLift } from "../design/tokens";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
-import { holdToLift, type RowGestures } from "./row-gestures";
+import type { RowGestures } from "./row-gestures";
 
 const slop = 6;
 

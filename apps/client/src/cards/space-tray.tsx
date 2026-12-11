@@ -2,7 +2,6 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  Easing,
   type HostInstance,
   ScrollView,
   type ScrollViewInstance,
@@ -11,8 +10,19 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { feel, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
 import { text, useLayout } from "../design/styles";
-import { boxShadow, colours, depth, liftedHold, radii, sizes, spacing } from "../design/tokens";
+import {
+  boxShadow,
+  colours,
+  depth,
+  liftedHold,
+  type Pace,
+  paces,
+  radii,
+  sizes,
+  spacing,
+} from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
@@ -65,8 +75,6 @@ type CardLaidOut = { x: number; y: number; width: number; height: number };
 const CarryingContext = createContext<Carrying | null>(null);
 
 const useNativeDriver = false;
-const moveMilliseconds = 260;
-const easing = Easing.out(Easing.cubic);
 const shrunkInCard = 0.3;
 
 /** Carries rows picked up off the lists inside it to the spaces' cards, or null outside one. */
@@ -92,6 +100,7 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
   const [labelHeight, setLabelHeight] = useState(0);
   const list = useHeldList(layerRef, shown !== null);
   const place = trayPlace({ layer, layout, list: list.box });
+  const reduce = useReduceMotion();
   const [motion] = useState(() => ({
     point: new Animated.ValueXY({ x: 0, y: 0 }),
     narrow: new Animated.Value(0),
@@ -123,8 +132,13 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
 
   const carrying = useMemo<Carrying>(() => {
     const now = live.current;
-    const animate = (value: Animated.Value | Animated.ValueXY, toValue: number | Point) =>
-      Animated.timing(value, { toValue, duration: moveMilliseconds, easing, useNativeDriver });
+    const animate = (
+      value: Animated.Value | Animated.ValueXY,
+      toValue: number | Point,
+      pace: Pace,
+    ) => moveAt(value, toValue, pace, useNativeDriver);
+    const travel = (way: "in" | "out") =>
+      reducingMotion() ? paces.dissolve : way === "in" ? paces.settle : paces.travelOut;
     const row = (): TrayRow => ({
       inset: 0,
       scrolled: now.scrolled,
@@ -139,8 +153,8 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
       if (over !== now.overTray) {
         now.overTray = over;
         setOverTray(over);
-        animate(motion.narrow, over ? 1 : 0).start();
-        animate(motion.dim, over && !latest.current.wide ? 1 : 0).start();
+        animate(motion.narrow, over ? 1 : 0, paces.touch).start();
+        animate(motion.dim, over && !latest.current.wide ? 1 : 0, paces.touch).start();
       }
       if (index !== now.under) {
         now.under = index;
@@ -155,7 +169,7 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
     };
     const leave = () => {
       show((was) => (was ? { ...was, phase: "leaving" } : was));
-      animate(motion.tray, 0).start(({ finished }) => {
+      animate(motion.tray, 0, travel("out")).start(({ finished }) => {
         if (finished) show((was) => (was?.phase === "leaving" ? null : was));
       });
     };
@@ -167,13 +181,13 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
     const settling = () => {
       show((was) => (was ? { ...was, phase: "settling" } : was));
       motion.dim.stopAnimation();
-      animate(motion.dim, 0).start();
+      animate(motion.dim, 0, paces.travelOut).start();
     };
     const goBack = (carried: Carried, then?: () => void) => {
       settling();
       Animated.parallel([
-        animate(motion.point, inLayer(carried.from)),
-        animate(motion.narrow, 0),
+        animate(motion.point, inLayer(carried.from), paces.settle),
+        animate(motion.narrow, 0, paces.settle),
       ]).start(() => settled(carried, then));
     };
     const goInto = (carried: Carried, index: number, then: () => void) => {
@@ -193,9 +207,13 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
         x: centre.x + ghost.grab.x * (ghost.narrowed / ghost.width) - ghost.narrowed / 2,
         y: centre.y + ghost.grab.y + liftedHold.raise - ghost.height / 2,
       };
-      Animated.parallel([animate(motion.point, target), animate(motion.into, 1)]).start(() =>
-        settled(carried, then),
-      );
+      const pace = reducingMotion() ? paces.dissolve : paces.travelOut;
+      const moves = [animate(motion.into, 1, pace)];
+      if (pace !== paces.dissolve) moves.push(animate(motion.point, target, pace));
+      Animated.parallel(moves).start(() => {
+        feel("land");
+        settled(carried, then);
+      });
     };
     return {
       lift: (carried) => {
@@ -219,7 +237,7 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
         setUnder(null);
         scrollRef.current?.scrollTo({ x: 0, animated: false });
         show(() => ({ carried, cards, phase: "carrying" }));
-        animate(motion.tray, 1).start();
+        animate(motion.tray, 1, travel("in")).start();
       },
       move: (at) => {
         if (now.shown?.phase !== "carrying") return false;
@@ -321,12 +339,15 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
                   left: place.left,
                   width: place.width,
                   paddingBottom: insets.bottom + spacing.large,
+                  opacity: reduce ? motion.tray : 1,
                   transform: [
                     {
-                      translateY: motion.tray.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [awayBelow, 0],
-                      }),
+                      translateY: reduce
+                        ? 0
+                        : motion.tray.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [awayBelow, 0],
+                          }),
                     },
                   ],
                 },
@@ -395,13 +416,15 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
                           ],
                         }),
                       },
-                      { translateY: -ghost.grab.y - liftedHold.raise },
-                      { rotate: `${liftedHold.turn}deg` },
+                      { translateY: -ghost.grab.y - (reduce ? 0 : liftedHold.raise) },
+                      { rotate: `${reduce ? 0 : liftedHold.turn}deg` },
                       {
-                        scale: motion.into.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [liftedHold.scale, shrunkInCard],
-                        }),
+                        scale: reduce
+                          ? 1
+                          : motion.into.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [liftedHold.scale, shrunkInCard],
+                            }),
                       },
                     ],
                   },

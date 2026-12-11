@@ -182,6 +182,7 @@ export function useNotebook(
           value={{
             turn: turn.turn,
             moving: turn.moving,
+            byFinger: turn.byFinger,
             previous,
             next,
             canGoBack,

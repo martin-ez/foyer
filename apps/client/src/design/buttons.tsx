@@ -1,13 +1,33 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, type ViewStyle } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+  Animated,
+  Platform,
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  type ViewStyle,
+} from "react-native";
+import { moveAt } from "./motion";
 import { Picture, type PictureName } from "./pictures";
 import { text, textState, useLayout } from "./styles";
-import { boxShadow, colours, depth, lines, pressedSink, radii, sizes, spacing } from "./tokens";
+import {
+  boxShadow,
+  colours,
+  depth,
+  lines,
+  paces,
+  pressedSink,
+  radii,
+  sizes,
+  spacing,
+} from "./tokens";
 
-/** How a button looks: ink, filled dark, for the one thing to do where people look; pencil,
- *  outlined, for every other choice; and reversed, words in paper with no outline, on something
- *  filled dark, such as Undo on the message that offers it. */
-export type ButtonLook = "ink" | "pencil" | "reversed" | "paper";
+/** How a button looks: ink, filled dark, for the one thing to do; pencil, outlined, for any other;
+ *  reversed, words in paper, on something filled dark, such as Undo on its message; and bare,
+ *  heavier words alone among other words, such as Open and Undo once a capture is added. */
+export type ButtonLook = "ink" | "pencil" | "reversed" | "paper" | "bare";
 
 /** What a round button shows in place of words. */
 export type ButtonPicture = "add" | "close";
@@ -46,7 +66,7 @@ export function Button({
   const pictureSize =
     picture === "add" || picture === "close" ? sizes.icon.round : sizes.icon.button;
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       aria-disabled={disabled}
@@ -58,7 +78,7 @@ export function Button({
       onHoverOut={onHeld && (() => onHeld(false))}
       onFocus={onHeld && (() => onHeld(true))}
       onBlur={onHeld && (() => onHeld(false))}
-      style={({ pressed }) => [
+      look={(pressed) => [
         styles.words,
         small ? styles.small : null,
         picture ? styles.withPicture : null,
@@ -69,14 +89,14 @@ export function Button({
       <Text
         style={[
           small ? text.smallButton : text.button,
-          look === "pencil" ? null : textState.reversed,
-          look === "reversed" ? textState.chosen : null,
+          look === "pencil" || look === "bare" ? null : textState.reversed,
+          look === "reversed" || look === "bare" ? textState.chosen : null,
           disabled ? textState.off : null,
         ]}
       >
         {title}
       </Text>
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -98,49 +118,59 @@ export function RoundButton({
 }) {
   const ink = disabled ? colours.faint : look === "ink" ? colours.sticker : colours.strong;
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-disabled={disabled}
       disabled={disabled}
       focusable={!disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.round, ...looksFor(look, pressed, disabled)]}
+      look={(pressed) => [styles.round, ...looksFor(look, pressed, disabled)]}
     >
       <Picture picture={picture} size={sizes.icon.round} colour={ink} />
-    </Pressable>
+    </Sinking>
   );
 }
 
 /** A picture alone in a touch target, with no outline, named by `label` for screen readers, such
- *  as Close above all the cards. Faint and off while `disabled`. */
+ *  as Close above all the cards, or `small`, as a chip's height among the capture's chips. Faint
+ *  and off while `disabled`; `expanded` says whether what it opens is open. */
 export function PictureButton({
   label,
   picture,
+  small = false,
   disabled = false,
+  expanded,
   onPress,
 }: {
   label: string;
   picture: PictureName;
+  small?: boolean;
   disabled?: boolean;
+  expanded?: boolean;
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-disabled={disabled}
+      aria-expanded={expanded}
       disabled={disabled}
       focusable={!disabled}
+      hitSlop={small ? (sizes.touchTarget - sizes.captureSheet.chip) / 2 : undefined}
       onPress={onPress}
-      style={({ pressed }) => [styles.bare, pressed ? pressedIn : null]}
+      look={() => [
+        small ? styles.bareSmall : styles.bare,
+        small && expanded ? styles.bareOpen : null,
+      ]}
     >
       <Picture
         picture={picture}
-        size={sizes.icon.large}
-        colour={disabled ? colours.faint : colours.strong}
+        size={small ? sizes.icon.button : sizes.icon.large}
+        colour={disabled ? colours.faint : small ? colours.label : colours.strong}
       />
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -157,89 +187,98 @@ export function Tab({
 }) {
   const look = selected ? "ink" : "pencil";
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="tab"
       aria-selected={selected}
       hitSlop={(sizes.touchTarget - sizes.smallButton) / 2}
       onPress={onPress}
-      style={({ pressed }) => [styles.words, styles.small, ...looksFor(look, pressed, false)]}
+      look={(pressed) => [styles.words, styles.small, ...looksFor(look, pressed, false)]}
     >
       <Text style={[text.smallButton, selected ? textState.reversed : null]}>{title}</Text>
-    </Pressable>
+    </Sinking>
   );
 }
 
-/** A small pencil pill naming something chosen for someone, such as the space a capture goes to,
- *  after a mark `before` it, such as the space's tab, with a cross after it: tapping it drops what
- *  it names. Named by `label` for screen readers, which should hold the `title`. */
-export function DroppablePill({
+/** A chip printed under the capture's line, naming what's chosen, such as where it goes, after a
+ *  mark `before` it or a `picture`; a tap opens what changes it, `expanded` while open. `faint`
+ *  while it names nothing yet; named by `label` for screen readers, holding the `title`. */
+export function Chip({
   title,
   label,
   before,
-  onDrop,
+  picture,
+  faint = false,
+  chosen,
+  expanded,
+  onPress,
 }: {
   title: string;
   label: string;
   before?: ReactNode;
-  onDrop: () => void;
+  picture?: PictureName;
+  faint?: boolean;
+  /** Makes it a choice of a radio group, filled while chosen. */
+  chosen?: boolean;
+  expanded?: boolean;
+  onPress: () => void;
 }) {
+  const choice = chosen !== undefined;
+  const ink = chosen ? colours.sticker : faint ? colours.faint : colours.strong;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Sinking
+      accessibilityRole={choice ? "radio" : "button"}
+      aria-checked={chosen}
+      aria-expanded={expanded}
       accessibilityLabel={label}
-      hitSlop={(sizes.touchTarget - sizes.smallButton) / 2}
-      onPress={onDrop}
-      style={({ pressed }) => [
-        styles.words,
-        styles.small,
-        styles.pill,
-        ...looksFor("pencil", pressed, false),
+      hitSlop={(sizes.touchTarget - sizes.captureSheet.chip) / 2}
+      onPress={onPress}
+      look={(pressed) => [
+        styles.chip,
+        faint ? styles.chipFaint : null,
+        chosen ? styles.chosen : pressed || expanded ? looks.pencil.pressed : null,
       ]}
     >
       {before}
-      <Text style={[text.message, styles.pillTitle]} numberOfLines={1}>
+      {picture ? <Picture picture={picture} size={sizes.mark.small} colour={ink} /> : null}
+      <Text
+        style={[
+          text.smallButton,
+          chosen ? textState.reversed : faint ? styles.chipFaintText : null,
+        ]}
+        numberOfLines={1}
+      >
         {title}
       </Text>
-      <Picture picture="close" size={sizes.icon.round} colour={colours.strong} />
-    </Pressable>
+    </Sinking>
   );
 }
 
-/** One of a row of small pills to choose between, such as the kinds of item a capture makes,
- *  filled while it's `chosen`: its `title` after a mark `before` it, which is drawn in `ink`, the
- *  colour of the words. A row of them is a radio group. */
-export function PillChoice({
-  title,
-  chosen,
-  before,
+/** The round ink button at the end of the capture's line that sends what's written, named by
+ *  `label` for screen readers: grey and off while there's nothing to send. */
+export function SendButton({
+  label,
+  disabled,
   onPress,
 }: {
-  title: string;
-  chosen: boolean;
-  before?: (ink: string) => ReactNode;
+  label: string;
+  disabled: boolean;
   onPress: () => void;
 }) {
-  const ink = chosen ? colours.sticker : colours.strong;
   return (
-    <Pressable
-      accessibilityRole="radio"
-      aria-checked={chosen}
-      accessibilityLabel={title}
-      hitSlop={(sizes.touchTarget - sizes.smallButton) / 2}
+    <Sinking
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-disabled={disabled}
+      disabled={disabled}
+      hitSlop={(sizes.touchTarget - sizes.captureSheet.send) / 2}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.words,
-        styles.small,
-        styles.pill,
-        styles.choice,
-        ...(chosen ? [styles.chosen] : looksFor("pencil", pressed, false)),
+      look={(pressed) => [
+        styles.send,
+        disabled ? looks.ink.off : pressed ? looks.ink.pressed : null,
       ]}
     >
-      {before?.(ink)}
-      <Text style={[text.smallButton, chosen ? textState.reversed : null]} numberOfLines={1}>
-        {title}
-      </Text>
-    </Pressable>
+      <Picture picture="send" size={sizes.mark.small} colour={colours.sticker} />
+    </Sinking>
   );
 }
 
@@ -258,19 +297,55 @@ export function CaptureButton({
   const { wide } = useLayout();
   const size = wide ? sizes.capture.wide : sizes.capture.phone;
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-expanded={expanded}
       onPress={onPress}
-      style={({ pressed }) => [
+      look={(pressed) => [
         styles.capture,
         { width: size, height: size },
         pressed ? looks.ink.pressed : null,
       ]}
     >
       <Picture picture="add" size={sizes.icon.capture} colour={colours.sticker} />
-    </Pressable>
+    </Sinking>
+  );
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const useNativeDriver = Platform.OS !== "web";
+
+/** Something pressed like a button, such as a round button lying over a page: it sinks
+ *  `pressedSink` into the paper as it's pressed and rises again once it's let go, both at the Touch
+ *  pace, and looks as `look` gives while it's `pressed` or not. */
+export function Sinking({
+  look,
+  onPressIn,
+  onPressOut,
+  ...props
+}: Omit<PressableProps, "style"> & { look: (pressed: boolean) => StyleProp<ViewStyle> }) {
+  const [pressed, setPressed] = useState(false);
+  const [sink] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const moving = moveAt(sink, pressed ? pressedSink : 0, paces.touch, useNativeDriver);
+    moving.start();
+    return () => moving.stop();
+  }, [sink, pressed]);
+  return (
+    <AnimatedPressable
+      {...props}
+      onPressIn={(event) => {
+        setPressed(true);
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        setPressed(false);
+        onPressOut?.(event);
+      }}
+      style={[look(pressed), { transform: [{ translateY: sink }] }]}
+    />
   );
 }
 
@@ -279,22 +354,25 @@ function looksFor(look: ButtonLook, pressed: boolean, disabled: boolean): (ViewS
   return [looking.rest, disabled ? looking.off : pressed ? looking.pressed : null];
 }
 
-const pressedIn: ViewStyle = { transform: [{ translateY: pressedSink }] };
-
 const looks = {
   ink: StyleSheet.create({
     rest: { backgroundColor: colours.black, borderColor: colours.black },
-    pressed: { ...pressedIn, boxShadow: boxShadow(depth.pressed) },
+    pressed: { boxShadow: boxShadow(depth.pressed) },
     off: { backgroundColor: colours.rule, borderColor: colours.rule },
   }),
   pencil: StyleSheet.create({
     rest: { borderColor: colours.outline },
-    pressed: { ...pressedIn, backgroundColor: colours.shade, borderColor: colours.faint },
+    pressed: { backgroundColor: colours.shade, borderColor: colours.faint },
     off: { borderColor: colours.rule },
   }),
   reversed: StyleSheet.create({
     rest: { borderColor: "transparent" },
-    pressed: { ...pressedIn, boxShadow: boxShadow(depth.pressed) },
+    pressed: { boxShadow: boxShadow(depth.pressed) },
+    off: {},
+  }),
+  bare: StyleSheet.create({
+    rest: { borderColor: "transparent" },
+    pressed: { backgroundColor: colours.shade },
     off: {},
   }),
   paper: StyleSheet.create({
@@ -303,7 +381,7 @@ const looks = {
       borderColor: colours.page,
       boxShadow: boxShadow(depth.overPage),
     },
-    pressed: { ...pressedIn, backgroundColor: colours.shade, borderColor: colours.shade },
+    pressed: { backgroundColor: colours.shade, borderColor: colours.shade },
     off: { borderColor: colours.rule },
   }),
 };
@@ -323,16 +401,42 @@ const styles = StyleSheet.create({
     height: sizes.smallButton,
     paddingHorizontal: spacing.medium,
   },
-  pill: { flexDirection: "row", gap: spacing.small, maxWidth: "100%" },
-  pillTitle: { flexShrink: 1 },
-  choice: { paddingLeft: spacing.small },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: sizes.spaceTab.gap,
+    maxWidth: "100%",
+    height: sizes.captureSheet.chip,
+    paddingHorizontal: spacing.medium,
+    borderWidth: lines.hairline,
+    borderColor: colours.outline,
+    borderRadius: radii.round,
+  },
+  chipFaint: { borderColor: colours.rule },
+  chipFaintText: { color: colours.label },
   chosen: { backgroundColor: colours.strong, borderColor: colours.strong },
+  send: {
+    width: sizes.captureSheet.send,
+    height: sizes.captureSheet.send,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.round,
+    backgroundColor: colours.black,
+  },
   bare: {
     width: sizes.touchTarget,
     height: sizes.touchTarget,
     alignItems: "center",
     justifyContent: "center",
   },
+  bareSmall: {
+    width: sizes.captureSheet.chip,
+    height: sizes.captureSheet.chip,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.round,
+  },
+  bareOpen: { backgroundColor: colours.shade },
   round: {
     width: sizes.touchTarget,
     height: sizes.touchTarget,

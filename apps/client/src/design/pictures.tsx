@@ -2,9 +2,9 @@ import { StyleSheet, View } from "react-native";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
-/** What a picture shows: a plus to add, crosses to close, a title's chevron, arrows, a menu's dots,
- *  a day, a week and a month, corners out and in, a pen's tick, an event's ticket, a page with a
- *  plus, and a page's tools: a letter for text, a sticker, its guides and the Pencil's tools. */
+/** What a picture shows: a plus, crosses, a chevron, arrows, dots, a day, a week and a month,
+ *  corners out and in, ticks, a task's ring, an event's ticket, a note's page, a page with a plus,
+ *  a page's tools, and in the capture, its send arrow, a calendar and a description's lines. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -30,7 +30,12 @@ export type PictureName =
   | "lines"
   | "pen"
   | "evenLine"
-  | "eraser";
+  | "eraser"
+  | "note"
+  | "send"
+  | "calendar"
+  | "details"
+  | "chosen";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number] }
@@ -47,7 +52,7 @@ const pageOutline: Mark[] = [
   { line: [18, 21, 7, 21] },
   { line: [7, 21, 7, 3] },
 ];
-const marks = { stroke: 2, outline: 1.6, tick: 2.9 };
+const marks = { stroke: 2, outline: 1.6, tick: 2.9, arrow: 2.7 };
 
 const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; marks: Mark[] }> = {
   cross: {
@@ -205,6 +210,39 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { line: [14, 4, 4, 14] },
       { line: [7.5, 10.5, 13.5, 16.5] },
     ],
+  },
+  note: {
+    stroke: marks.outline,
+    marks: [...pageOutline, { line: [9.5, 12, 15.5, 12] }, { line: [9.5, 15.5, 13.5, 15.5] }],
+  },
+  send: {
+    stroke: marks.arrow,
+    marks: [
+      { line: [12, 19.5, 12, 4.5] },
+      { line: [5.25, 11.25, 12, 4.5] },
+      { line: [12, 4.5, 18.75, 11.25] },
+    ],
+  },
+  calendar: {
+    stroke: marks.stroke,
+    marks: [
+      { box: [2.6, 4.3, 18.8, 17.1, 2.6] },
+      { line: [2.6, 9.4, 21.4, 9.4] },
+      { line: [7.7, 1.7, 7.7, 6] },
+      { line: [16.3, 1.7, 16.3, 6] },
+    ],
+  },
+  details: {
+    stroke: marks.stroke,
+    marks: [
+      { line: [4, 6.7, 20, 6.7] },
+      { line: [4, 12, 20, 12] },
+      { line: [4, 17.3, 13.3, 17.3] },
+    ],
+  },
+  chosen: {
+    stroke: marks.arrow,
+    marks: [{ line: [4.3, 12.9, 9.4, 18] }, { line: [9.4, 18, 19.7, 6] }],
   },
   month: {
     stroke: marks.outline,

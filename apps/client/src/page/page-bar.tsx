@@ -2,10 +2,10 @@ import type { PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, use, useState } from "react";
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import { Canvas, Group } from "react-native-skia";
-import { PictureButton } from "../design/buttons";
+import { PictureButton, Sinking } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text } from "../design/styles";
-import { boxShadow, colours, depth, pressedSink, radii, sizes, spacing } from "../design/tokens";
+import { boxShadow, colours, depth, radii, sizes, spacing } from "../design/tokens";
 import { Arrows } from "../shell/title-row";
 import { Printed, type Ruling } from "./page-drawing";
 import { usePageTools } from "./page-tools";
@@ -167,15 +167,15 @@ export function TurningEdge({
       </Pressable>
       {button ? (
         <View style={styles.middle}>
-          <Pressable
+          <Sinking
             accessibilityRole="button"
             accessibilityLabel={`Turn to ${words[kind].next}`}
             hitSlop={(sizes.touchTarget - sizes.nextPage.button) / 2}
             onPress={onTurn}
-            style={({ pressed }) => [styles.turn, pressed ? styles.pressed : null]}
+            look={() => styles.turn}
           >
             <Picture picture="next" size={sizes.icon.small} colour={colours.strong} />
-          </Pressable>
+          </Sinking>
         </View>
       ) : null}
     </View>
@@ -284,5 +284,4 @@ const styles = StyleSheet.create({
     backgroundColor: colours.sticker,
     boxShadow: boxShadow(depth.overPage),
   },
-  pressed: { transform: [{ translateY: pressedSink }] },
 });

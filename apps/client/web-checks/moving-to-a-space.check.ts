@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday, openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
-import { addCapturedEvent, captureEvent } from "./capture";
+import { addCapturedEvent, captureEvent, pickSpace } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -147,7 +147,7 @@ test(
     const date = await weekdayDateInBrowser(page, 31, 3);
     await page.getByLabel("First day").fill(date);
     await page.getByLabel("Last day").fill(date);
-    await page.getByRole("checkbox", { name: "In Personal" }).click();
+    await pickSpace(page, "Personal");
     await addCapturedEvent(page, dinner);
     const itsDay = await openWeekdayPage(page, 31, 3);
     await itsDay.getByRole("button", { name: `Event: ${dinner}` }).click();

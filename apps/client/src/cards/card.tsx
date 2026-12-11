@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { moveAt, useReduceMotion } from "../design/motion";
 import { useLayout } from "../design/styles";
-import { cardShadow, cards, cardTextStyle } from "../design/tokens";
+import { cardShadow, cards, cardTextStyle, type Pace, paces } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
 import { type CardContents, cardContents, cardLabel, type Place } from "./card-contents";
@@ -13,7 +14,6 @@ import { CardFace, paperOf } from "./card-faces";
 export type CardState = "front" | "beside" | "opening" | "tray" | "risen";
 
 const useNativeDriver = Platform.OS !== "web";
-const spring = { speed: 16, bounciness: 4 };
 
 /** The card of `place`, showing what's there now, `width` points wide: by default the width of
  *  a card in the row on this device, or of a card in the tray. Tapping it calls `onOpen`; without
@@ -71,17 +71,23 @@ export function CardView({
   width: number;
   onOpen?: () => void;
 }) {
-  const look = lookOf(state);
+  const look = lookOf(state, useReduceMotion());
   const [motion] = useState(() => ({
     scale: new Animated.Value(look.scale),
     opacity: new Animated.Value(look.opacity),
     raise: new Animated.Value(look.raise),
   }));
+  const was = useRef(state);
+  const pace = useRef<Pace>(paces.settle);
+  if (was.current !== state) {
+    pace.current = lifts(state) || lifts(was.current) ? paces.touch : paces.settle;
+    was.current = state;
+  }
   useEffect(() => {
     const moving = Animated.parallel([
-      Animated.spring(motion.scale, { toValue: look.scale, useNativeDriver, ...spring }),
-      Animated.spring(motion.opacity, { toValue: look.opacity, useNativeDriver, ...spring }),
-      Animated.spring(motion.raise, { toValue: look.raise, useNativeDriver, ...spring }),
+      moveAt(motion.scale, look.scale, pace.current, useNativeDriver),
+      moveAt(motion.opacity, look.opacity, pace.current, useNativeDriver),
+      moveAt(motion.raise, look.raise, pace.current, useNativeDriver),
     ]);
     moving.start();
     return () => moving.stop();
@@ -141,17 +147,26 @@ export function CardView({
   );
 }
 
-function lookOf(state: CardState): { scale: number; opacity: number; raise: number } {
+function lookOf(
+  state: CardState,
+  reduceMotion: boolean,
+): { scale: number; opacity: number; raise: number } {
   switch (state) {
     case "beside":
       return { scale: cards.beside.scale, opacity: cards.beside.opacity, raise: 0 };
     case "opening":
-      return { scale: cards.opening.scale, opacity: 1, raise: 0 };
+      return { scale: reduceMotion ? 1 : cards.opening.scale, opacity: 1, raise: 0 };
     case "risen":
-      return { scale: cards.risen.scale, opacity: 1, raise: cards.risen.raise };
+      return reduceMotion
+        ? { scale: 1, opacity: 1, raise: 0 }
+        : { scale: cards.risen.scale, opacity: 1, raise: cards.risen.raise };
     default:
       return { scale: 1, opacity: 1, raise: 0 };
   }
+}
+
+function lifts(state: CardState): boolean {
+  return state === "opening" || state === "risen";
 }
 
 function sheetsOf(contents: CardContents): number {
