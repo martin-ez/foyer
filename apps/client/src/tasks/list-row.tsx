@@ -2,6 +2,7 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import {
   type AccessibilityActionEvent,
+  Animated,
   Platform,
   Pressable,
   type PressableProps,
@@ -10,14 +11,15 @@ import {
   View,
   type ViewProps,
 } from "react-native";
+import { useLift } from "../design/motion";
 import { NotePicture, Picture } from "../design/pictures";
-import { lifted, text, textState } from "../design/styles";
-import { colours, liftedHold, lines, radii, sizes, spacing } from "../design/tokens";
+import { text, textState } from "../design/styles";
+import { colours, holdToLift, lines, radii, sizes, spacing } from "../design/tokens";
 import { SpaceName } from "../spaces/space-tab";
 import type { Changing } from "./item-sheets";
 import type { RowDetail } from "./row-details";
 import { useRowDrag } from "./row-drag";
-import { holdToLift, type RowGestures } from "./row-gestures";
+import type { RowGestures } from "./row-gestures";
 
 /** The items under an item in a list: how many there are, whether they're folded away, and what
  *  folds or unfolds them. */
@@ -74,19 +76,15 @@ export function ListRow({
     if (nativeEvent.actionName === "moveUp") moving?.onMoveUp?.();
     if (nativeEvent.actionName === "moveDown") moving?.onMoveDown?.();
   };
-  const shifted = moving?.held
+  const lift = useLift(moving?.held ?? false, { rest: "printed" });
+  const by = moving?.by ?? 0;
+  const shifted = lift
     ? [
         styles.held,
-        {
-          transform: [
-            { translateY: moving.by - liftedHold.raise },
-            { rotate: `${liftedHold.turn}deg` },
-            { scale: liftedHold.scale },
-          ],
-        },
+        { boxShadow: lift.boxShadow, transform: [{ translateY: by }, ...lift.transform] },
       ]
-    : moving?.by
-      ? { transform: [{ translateY: moving.by }] }
+    : by
+      ? { transform: [{ translateY: by }] }
       : null;
   const hidden = moving?.hidden ? styles.hidden : null;
   const label =
@@ -99,7 +97,7 @@ export function ListRow({
   const inPlace = onChange !== undefined && (space !== undefined || details.length > 0);
   const hold: Hold = moving && Platform.OS !== "web" ? holdsStill : {};
   return (
-    <View
+    <Animated.View
       role="listitem"
       {...drag}
       onLayout={onLayout}
@@ -129,7 +127,7 @@ export function ListRow({
         ) : null}
       </View>
       {under ? <FoldControl title={item.title} under={under} /> : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -303,7 +301,7 @@ const styles = StyleSheet.create({
     gap: spacing.medium,
     paddingVertical: spacing.small,
   },
-  held: { ...lifted, backgroundColor: colours.surface, zIndex: 1 },
+  held: { backgroundColor: colours.surface, zIndex: 1 },
   hidden: { opacity: 0 },
   tick: {
     width: sizes.row.tick,

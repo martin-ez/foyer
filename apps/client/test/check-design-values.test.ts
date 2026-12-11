@@ -62,6 +62,34 @@ describe("check-design-values", () => {
     }
   });
 
+  it("fails on each move a view times, eases or springs itself", () => {
+    const { passed, report } = check({
+      "shell/sheet.tsx": [
+        "Animated.timing(shown, { toValue: 1, duration: 260, easing }).start();",
+        "const easing = Easing.out(Easing.cubic);",
+        "Animated.spring(pull, { toValue: 0 }).start();",
+      ].join("\n"),
+    });
+    expect(passed).toBe(false);
+    for (const found of [
+      "shell/sheet.tsx:1 writes a move's duration",
+      "shell/sheet.tsx:2 writes a move's curve",
+      "shell/sheet.tsx:3 writes a spring",
+    ]) {
+      expect(report).toContain(found);
+    }
+  });
+
+  it("passes views that move at the design's paces", () => {
+    const { passed } = check({
+      "shell/sheet.tsx": [
+        "moveAt(shown, 1, paces.settle, useNativeDriver).start();",
+        "letGo(pull, 0, velocity, useNativeDriver).start();",
+      ].join("\n"),
+    });
+    expect(passed).toBe(true);
+  });
+
   it("leaves comments alone", () => {
     const { passed } = check({
       "tasks/row.tsx": "// The row's colour was #2B2823, with padding: 12.\n",

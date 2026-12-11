@@ -1,10 +1,11 @@
 import { calendarPageOf, type PageSize } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
+import { feel, useLift } from "../design/motion";
 import { Picture, Scribble } from "../design/pictures";
-import { lifted, notchShade, stuck, text, textState } from "../design/styles";
+import { notchShade, stuck, text, textState } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
 import { NoteInSmall } from "../notebook/note-in-small";
 import { useToday } from "../shell/today";
@@ -135,21 +136,29 @@ function StickerView({
   top: number;
 }) {
   const [dragged, setDragged] = useState<Point | null>(null);
+  const lifted = useRef(false);
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
+  const drop = () => {
+    lifted.current = false;
+    setDragged(null);
+  };
   const drag = useStickerDrag(
     {
       dragged: (by) => {
-        if (!fixed && !pinned) setDragged(by);
+        if (fixed || pinned) return;
+        if (!lifted.current) feel("lift");
+        lifted.current = true;
+        setDragged(by);
       },
       dropped: (by) => {
-        setDragged(null);
+        drop();
         if (!fixed && !pinned) onMove(to(by));
       },
       tapped: () => {
-        setDragged(null);
+        drop();
         onSelect();
       },
-      cancelled: () => setDragged(null),
+      cancelled: drop,
     },
     item !== undefined,
   );
@@ -159,10 +168,12 @@ function StickerView({
   const task = sticker.kind === StickerKind.TASK;
   const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
   const zIndex = dragged ? top : level;
+  const slip = shape === "slip";
+  const lift = useLift(dragged !== null, { turn: slip ? sizes.sticker.slip.turn : 0 });
 
   return (
     <>
-      <View
+      <Animated.View
         {...drag}
         accessible
         accessibilityRole="button"
@@ -172,8 +183,8 @@ function StickerView({
           styles.sticker,
           { left: at.x, top: at.y, zIndex, ...drawn },
           shape === undefined ? styles.outline : styles[shape],
-          shape === undefined ? null : dragged ? lifted : stuck,
-          shape === "slip" && !dragged ? styles.slipTurned : null,
+          shape === undefined ? null : (lift ?? stuck),
+          slip && !lift ? styles.slipTurned : null,
         ]}
       >
         {shape === "ticket" ? (
@@ -194,7 +205,7 @@ function StickerView({
         {shape && !item ? (
           <Scribble width={drawn.width} height={drawn.height} colour={colours.faint} />
         ) : null}
-      </View>
+      </Animated.View>
       {task && item ? (
         <TickTarget
           title={item.title}

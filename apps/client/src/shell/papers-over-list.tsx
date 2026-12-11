@@ -17,12 +17,11 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { moveAt, reducingMotion } from "../design/motion";
 import { onSurface } from "../design/styles";
-import { colours, pile } from "../design/tokens";
+import { colours, holdToLift, paces, pile, travelPace } from "../design/tokens";
 import { type PaperPull, PaperPullContext } from "../page/paper-pull";
-import { holdToLift } from "../tasks/row-gestures";
 import { CaptureAside } from "./capture-place";
-import { moveEasing, moveMilliseconds } from "./cards-move";
 import { type CardPlace, cardAt, cardPlaces, pileOf } from "./pile-places";
 import { pulledAway } from "./sheet-place";
 
@@ -32,6 +31,8 @@ type Layer<Paper> = {
   key: number;
   paper: Paper;
   y: Animated.Value;
+  shown: Animated.Value;
+  offScreen: boolean;
   leaving: boolean;
   resting: boolean;
 };
@@ -292,7 +293,7 @@ function PaperLayer<Paper>({
 }) {
   return (
     <Animated.View
-      style={[styles.paper, { transform: [{ translateY: layer.y }] }]}
+      style={[styles.paper, { opacity: layer.shown, transform: [{ translateY: layer.y }] }]}
       aria-hidden={!lying}
       pointerEvents={lying ? undefined : "none"}
       onAccessibilityEscape={lying ? onPutBack : undefined}
@@ -319,6 +320,8 @@ class Desk<Paper> {
       key: this.#keys,
       paper,
       y: new Animated.Value(y),
+      shown: new Animated.Value(1),
+      offScreen: y === this.height && y > 0,
       leaving: false,
       resting: y === 0,
     };
@@ -340,6 +343,7 @@ class Desk<Paper> {
   }
 
   follow(layer: Layer<Paper>, y: number): void {
+    layer.offScreen = false;
     if (layer.resting) {
       layer.resting = false;
       this.#redraw();
@@ -354,12 +358,22 @@ class Desk<Paper> {
 
   move(layer: Layer<Paper>, to: number): void {
     layer.resting = false;
-    Animated.timing(layer.y, {
-      toValue: to,
-      duration: moveMilliseconds,
-      easing: moveEasing,
-      useNativeDriver,
-    }).start(({ finished }) => {
+    const reduce = reducingMotion();
+    const pace = travelPace(to === 0 ? "in" : "out", reduce);
+    let moving = moveAt(layer.y, to, pace, useNativeDriver);
+    if (reduce && layer.leaving) {
+      moving = moveAt(layer.shown, 0, pace, useNativeDriver);
+    } else if (reduce) {
+      if (layer.offScreen) {
+        layer.y.setValue(to);
+        layer.shown.setValue(0);
+      }
+      moving = Animated.parallel([moving, moveAt(layer.shown, 1, pace, useNativeDriver)]);
+    } else {
+      layer.shown.setValue(1);
+    }
+    layer.offScreen = false;
+    moving.start(({ finished }) => {
       if (!finished) return;
       if (layer.leaving) this.layers = this.layers.filter((other) => other !== layer);
       else layer.resting = true;
@@ -411,13 +425,11 @@ function MovingCard({
     turn: new Animated.Value(target.turn),
   }));
   useEffect(() => {
-    const to = (value: Animated.Value, toValue: number) =>
-      Animated.timing(value, {
-        toValue,
-        duration: moveMilliseconds,
-        easing: moveEasing,
-        useNativeDriver: false,
-      });
+    const reduce = reducingMotion();
+    const to = (value: Animated.Value, toValue: number) => {
+      if (reduce) value.setValue(toValue);
+      return moveAt(value, toValue, paces.settle, false);
+    };
     const moving = Animated.parallel([
       to(at.left, target.left),
       to(at.width, target.width),
