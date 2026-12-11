@@ -34,6 +34,7 @@ import {
   RowSchema,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { untitledNoteTitle } from "../src/notebook/notes";
 import { localToday } from "../src/page/calendar-date";
 import { stickersOn } from "../src/page/sticker-layout";
 import {
@@ -556,6 +557,26 @@ describe("changing things", () => {
       "Couldn't save renaming a space to “Our house”: No.",
       "Couldn't save adding “Water the plants”: No.",
       "Couldn't save adding “Feed the cat”: No.",
+    ]);
+  });
+
+  it("names an untitled note by its day in the changes it couldn't save", () => {
+    startUpToDate();
+    household().closeWith(1006);
+    const noteId = sync.addNote(home.id, "");
+    sync.addNotePage(noteId);
+    sync.setTitle(noteId, "");
+    vi.advanceTimersByTime(1000);
+    household().welcome(2);
+    const push = household().lastPush();
+
+    const refused = Object.fromEntries(push.changes.map(({ changeId }) => [changeId, "No."]));
+    household().commit(push, refused);
+
+    expect(sync.getState().problems).toEqual([
+      "Couldn't save adding a note: No.",
+      `Couldn't save adding a page to “${untitledNoteTitle(localToday())}”: No.`,
+      "Couldn't save clearing a note's title: No.",
     ]);
   });
 

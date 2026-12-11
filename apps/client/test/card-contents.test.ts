@@ -13,6 +13,7 @@ import {
   cardLabel,
   monthDays,
 } from "../src/cards/card-contents";
+import { untitledNoteTitle } from "../src/notebook/notes";
 
 const zone = process.env.TZ;
 
@@ -200,6 +201,15 @@ describe("the Inbox's card", () => {
       { id: "a", title: "Task a", kind: "task" },
       { id: "n", title: "Note n", kind: "note" },
     ]);
+  });
+
+  it("lists an untitled note by the day it was made on the device's clock", () => {
+    const madeAt = timestampFromMs(Date.parse("2026-12-11T02:00:00Z"));
+    const items = [note("n", inbox.id, { title: "", createdAt: madeAt })];
+
+    const card = contentsOf("inbox", cardContents({ kind: "inbox" }, source({ items }), today));
+
+    expect(card.items).toEqual([{ id: "n", title: untitledNoteTitle("2026-12-10"), kind: "note" }]);
   });
 });
 

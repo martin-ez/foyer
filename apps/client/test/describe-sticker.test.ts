@@ -27,6 +27,15 @@ describe("describeSticker", () => {
     expect(describeSticker(sticker(StickerKind.NOTE), undefined)).toBe("Note, hidden");
   });
 
+  it("names an untitled note's sticker by the day it was made", () => {
+    const madeAt = timestampFromMs(Date.parse("2026-12-10T12:00:00Z"));
+    const note = { ...task, kind: ItemKind.NOTE, title: "", createdAt: madeAt };
+
+    expect(describeSticker(sticker(StickerKind.NOTE), note, "en-GB")).toBe(
+      "Note, 10 December 2026",
+    );
+  });
+
   it("names a task's sticker by its title", () => {
     expect(describeSticker(sticker(StickerKind.TASK), task)).toBe("Task: Buy milk");
   });
