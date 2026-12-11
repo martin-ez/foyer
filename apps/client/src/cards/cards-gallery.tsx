@@ -26,7 +26,7 @@ function Gallery() {
 function EveryCard({ onClose }: { onClose: () => void }) {
   const { state } = useHousehold();
   const { margin } = useLayout();
-  const [opening, setOpening] = useState<string | null>(null);
+  const [lifted, setLifted] = useState<string | null>(null);
   const [risen, setRisen] = useState(0);
   const spaces = state.spaces.filter(({ kind }) => kind !== SpaceKind.INBOX);
   const places: { key: string; place: Place }[] = [
@@ -34,7 +34,7 @@ function EveryCard({ onClose }: { onClose: () => void }) {
     { key: "inbox", place: { kind: "inbox" } },
     ...spaces.map(({ id }) => ({ key: id, place: { kind: "space", spaceId: id } as const })),
   ];
-  const faceState = (key: string): CardState => (opening === key ? "opening" : "front");
+  const faceState = (key: string): CardState => (lifted === key ? "lifted" : "front");
 
   return (
     <View style={styles.over}>
@@ -48,7 +48,7 @@ function EveryCard({ onClose }: { onClose: () => void }) {
               key={key}
               place={place}
               state={faceState(key)}
-              onOpen={() => setOpening(opening === key ? null : key)}
+              onOpen={() => setLifted(lifted === key ? null : key)}
             />
           ))}
         </Section>
@@ -59,10 +59,10 @@ function EveryCard({ onClose }: { onClose: () => void }) {
           <Figure caption="Beside">
             <Card place={{ kind: "inbox" }} state="beside" onOpen={() => {}} />
           </Figure>
-          <Figure caption="Opening" grows>
+          <Figure caption="Lifted" grows>
             <Card
               place={places.at(-1)?.place ?? { kind: "calendar" }}
-              state="opening"
+              state="lifted"
               onOpen={() => {}}
             />
           </Figure>
@@ -106,7 +106,7 @@ function Figure({
 }) {
   const { device } = useLayout();
   const front = cards.front[device];
-  const growth = grows ? (cards.opening.scale - 1) / 2 : 0;
+  const growth = grows ? (cards.lifted.scale - 1) / 2 : 0;
   const across = front * growth;
   const down = front * cards.tallness * growth;
   return (

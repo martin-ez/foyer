@@ -1,19 +1,31 @@
 import { usePathname } from "expo-router";
 import { TabList, TabSlot, Tabs, TabTrigger } from "expo-router/ui";
-import type { ReactNode } from "react";
-import { Animated, type StyleProp, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import type { ReactNode, Ref } from "react";
+import {
+  Animated,
+  type HostInstance,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CaptureSheet } from "../capture/capture-sheet";
 import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
+import { Card } from "../cards/card";
+import type { Place } from "../cards/card-contents";
 import { CardsGallery } from "../cards/cards-gallery";
 import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
-import { text, textState, useLayout } from "../design/styles";
+import { clipped, text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { ItemPage, layerLabel } from "../tasks/item-page";
 import { CaptureInCorner, CapturePlaceContext, useCapturePlace } from "./capture-place";
+import type { CardWay } from "./card-frames";
+import { CardHomesContext } from "./card-home";
 import { CardsHandleContext } from "./cards-handle";
 import { useCardsMove } from "./cards-move";
 import { useHousehold } from "./household";
@@ -27,7 +39,8 @@ import { ViewBoundary } from "./view-boundary";
 
 /** The frame around Foyer's views: the view in front, with its layers, Capture, sync's problems,
  *  the tray of spaces that rows are carried to, Undo and sheets over it, and all the cards, which
- *  its title shrinks into and which grow into the view of the card tapped. */
+ *  its title takes it out to, its place's card rising out of its paper into the row, and which
+ *  open the view of the card tapped, the card going back to its paper. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
@@ -59,6 +72,9 @@ export function AppShell() {
         >
           <AllCards
             from={stage.from}
+            hidden={cards.hidden}
+            arrival={looks.arrival}
+            settled={cards.settled}
             onFromCard={cards.setFromCard}
             onOpen={cards.open}
             onOpenArchived={cards.openArchived}
@@ -74,8 +90,9 @@ export function AppShell() {
           {...inertOnWeb(!touchable)}
         >
           <Paper
+            paperRef={cards.paper}
             style={[
-              moving ? looks.inside : styles.fill,
+              styles.fill,
               styles.paper,
               {
                 paddingTop: insets.top,
@@ -86,46 +103,51 @@ export function AppShell() {
             ]}
           >
             <CardsHandleContext value={cards.handle}>
-              <CapturePlaceContext value={capture}>
-                <SheetsAway away={moving}>
-                  <OffersUndo>
-                    <CarriesToSpaces>
-                      {capture.shown ? (
-                        <CaptureSheet start={start} onClose={capture.toggle} />
-                      ) : null}
-                      <Problems />
-                      <CoveredByLayers>
-                        <ViewBoundary>
-                          <TabSlot style={styles.fill} />
-                          {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                        </ViewBoundary>
-                      </CoveredByLayers>
-                      {cornerHeld ? null : (
-                        <View style={[styles.inCorner, sizes.captureCorner[device]]}>
-                          <CaptureInCorner capture={capture} />
-                        </View>
-                      )}
-                      <LayersInFront
-                        content={(opened) =>
-                          opened.kind === "item" ? (
-                            <ItemPage itemId={opened.itemId} />
-                          ) : (
-                            <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
-                          )
-                        }
-                        label={(opened) => layerLabel(opened, state)}
-                      />
-                    </CarriesToSpaces>
-                    {UndoForChecks ? <UndoForChecks /> : null}
-                    {CardsGallery ? <CardsGallery /> : null}
-                    {__DEV__ ? <SyncForChecks /> : null}
-                  </OffersUndo>
-                </SheetsAway>
-              </CapturePlaceContext>
+              <CardHomesContext value={cards.homes}>
+                <CapturePlaceContext value={capture}>
+                  <SheetsAway away={moving}>
+                    <OffersUndo>
+                      <CarriesToSpaces>
+                        {capture.shown ? (
+                          <CaptureSheet start={start} onClose={capture.toggle} />
+                        ) : null}
+                        <Problems />
+                        <CoveredByLayers>
+                          <ViewBoundary>
+                            <TabSlot style={styles.fill} />
+                            {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                          </ViewBoundary>
+                        </CoveredByLayers>
+                        {cornerHeld ? null : (
+                          <View style={[styles.inCorner, sizes.captureCorner[device]]}>
+                            <CaptureInCorner capture={capture} />
+                          </View>
+                        )}
+                        <LayersInFront
+                          content={(opened) =>
+                            opened.kind === "item" ? (
+                              <ItemPage itemId={opened.itemId} />
+                            ) : (
+                              <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
+                            )
+                          }
+                          label={(opened) => layerLabel(opened, state)}
+                        />
+                      </CarriesToSpaces>
+                      {UndoForChecks ? <UndoForChecks /> : null}
+                      {CardsGallery ? <CardsGallery /> : null}
+                      {__DEV__ ? <SyncForChecks /> : null}
+                    </OffersUndo>
+                  </SheetsAway>
+                </CapturePlaceContext>
+              </CardHomesContext>
             </CardsHandleContext>
           </Paper>
         </Animated.View>
       </LayersProvider>
+      {cards.flying ? (
+        <FlyingCard place={cards.flying.place} way={cards.flying.way} progress={cards.progress} />
+      ) : null}
       {moving && stage.at !== "shown" && cards.catcher ? (
         <View style={StyleSheet.absoluteFill} {...cards.catcher} />
       ) : null}
@@ -134,11 +156,61 @@ export function AppShell() {
   );
 }
 
-function Paper({ style, children }: { style: StyleProp<ViewStyle>; children: ReactNode }) {
+function Paper({
+  paperRef,
+  style,
+  children,
+}: {
+  paperRef: Ref<HostInstance>;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
   return (
-    <View style={style} {...useTouchesHeard()}>
+    <View ref={paperRef} style={style} {...useTouchesHeard()}>
       {children}
     </View>
+  );
+}
+
+/** A place's card on its way between its paper and the row, along `way` as `progress` goes from
+ *  its paper, at 0, to the row, at 1. Only a picture: the row's own card takes taps. */
+function FlyingCard({
+  place,
+  way,
+  progress,
+}: {
+  place: Place;
+  way: CardWay;
+  progress: Animated.Value;
+}) {
+  const along = (values: readonly number[]) =>
+    progress.interpolate({ inputRange: way.at, outputRange: [...values], extrapolate: "clamp" });
+  return (
+    <Animated.View
+      aria-hidden
+      pointerEvents="none"
+      style={[
+        styles.flying,
+        {
+          width: way.width,
+          opacity: along(way.opacity),
+          transform: [
+            { translateX: along(way.x) },
+            { translateY: along(way.y) },
+            {
+              rotate: progress.interpolate({
+                inputRange: way.at,
+                outputRange: way.turn.map((turn) => `${turn}deg`),
+                extrapolate: "clamp",
+              }),
+            },
+            { scale: along(way.scale) },
+          ],
+        },
+      ]}
+    >
+      <Card place={place} width={way.width} />
+    </Animated.View>
   );
 }
 
@@ -160,11 +232,12 @@ function Problems() {
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1, overflow: "hidden", backgroundColor: colours.surface },
+  frame: { flex: 1, ...clipped, backgroundColor: colours.surface },
   fill: { flex: 1 },
   paper: { backgroundColor: colours.surface },
   hidden: { display: "none" },
   inCorner: { position: "absolute" },
+  flying: { position: "absolute", top: 0, left: 0 },
   problems: {
     flexDirection: "row",
     alignItems: "center",

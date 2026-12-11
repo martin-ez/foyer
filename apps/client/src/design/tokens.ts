@@ -539,10 +539,10 @@ export const paces = {
   /** Something small coming to rest: a sticker let go, a sheet, the tray of spaces, the Undo
    *  message. */
   settle: { duration: 260, curve: "arrive" },
-  /** A whole page or view arriving: a card opening into its view, an item's page growing, a paper
-   *  laid over the list, a page turning. */
+  /** A whole page or view on its way: a view going out to its card or opening from it, an item's
+   *  page growing, a paper laid over the list, a page turning. */
   travelIn: { duration: 320, curve: "arrive" },
-  /** Anything going away: a view shrinking into its card, an item's page closing, a paper put
+  /** Anything going away: the other cards as one opens, an item's page closing, a paper put
    *  back, a sheet or the tray going down. */
   travelOut: { duration: 200, curve: "leave" },
   /** Moving along days, weeks and months, which is done so often that it's quicker: the shown page
@@ -572,10 +572,11 @@ export const letGoSpring = { stiffness: 300, mass: 1 } as const;
  *  millisecond finishes the move however far it went. */
 export type LetGoPoint = { readonly goesOnAt: number; readonly flick: number };
 
-/** The let-go points of Foyer's drags: a `pull`, of a paper laid over the list or put back and of
- *  a view into its card, and a `turn`, of a notebook's page or along the row of cards. */
+/** The let-go points of Foyer's drags: a `pull`, of a paper laid over the list or put back, a
+ *  quarter of its height, and of a view's title out to the cards, a quarter of the screen's; and a
+ *  `turn`, of a notebook's page or along the row of cards. */
 export const letGoPoints = {
-  pull: { goesOnAt: 0.3, flick: 0.5 },
+  pull: { goesOnAt: 0.25, flick: 0.5 },
   turn: { goesOnAt: 0.5, flick: 0.2 },
 } as const satisfies Record<string, LetGoPoint>;
 
@@ -670,10 +671,11 @@ export const cards = {
   /** How wide a card is in the row of all the cards, on each device, and in the tray. */
   front: { phone: 262, iPad: 300, desktop: 330 },
   tray: 100,
-  /** A card beside the one in front is smaller and faded, `gap` points from it; one opening
-   *  grows; and in the tray, the card under a task rises and grows to meet it. */
+  /** A card beside the one in front is smaller and faded, `gap` points from it; one tapped
+   *  lifts a little under the finger; and in the tray, the card under a task rises and grows to
+   *  meet it. */
   beside: { scale: 0.86, opacity: 0.75, gap: 12 },
-  opening: { scale: 1.16 },
+  lifted: { scale: 1.03 },
   risen: { raise: 14, scale: 1.08 },
   /** On a wide screen, each card in the row lies over the one before by `overlap`, turned by the
    *  next of `tilts` in degrees, and the card someone came from lies straight, `lift` higher, on

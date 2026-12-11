@@ -53,6 +53,12 @@ export const joinedChoices: ViewStyle = {
   overflow: "hidden",
 };
 
+/** Something that cuts off whatever reaches past its edges, and that nothing scrolls, not even a
+ *  browser bringing something inside it into view. */
+export const clipped: ViewStyle = {
+  overflow: Platform.OS === "web" ? ("clip" as string as ViewStyle["overflow"]) : "hidden",
+};
+
 /** Something stuck to the paper, such as a sticker or a sheet. */
 export const stuck: ViewStyle = { boxShadow: boxShadow(depth.stuck) };
 

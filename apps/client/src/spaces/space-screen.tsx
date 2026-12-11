@@ -167,6 +167,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
       <CaptureFrom spaceId={spaceId} />
       <PapersOverList
         papers={notebookPaper}
+        home="notebook"
         onDesk={notebookShown ? "notebook" : null}
         words={{ notebook: { name: "Notebook", line } }}
         card={(_, width) => <NotebookCard cover={cover} line={line} width={width} />}

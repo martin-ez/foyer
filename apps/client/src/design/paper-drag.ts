@@ -13,6 +13,8 @@ export type PaperDragOptions = {
   ends?: "stop" | "slow";
   /** Whether a phone clicks as a drag crosses its let-go point, either way. */
   felt?: boolean;
+  /** Whether a flick carries it on past several rests, as along a row, rather than to the next. */
+  carries?: boolean;
   /** How many points on the screen one of its units spans, to tell when a move Foyer makes on its
    *  own has come to rest. A drag gives its own when it's held. */
   pointsPerUnit?: number;
@@ -122,9 +124,16 @@ export class PaperDrag {
     this.#held = null;
     const { pointsPerUnit } = held;
     const speed = held.speed.at(time) / pointsPerUnit;
-    const { rests, letGoAt } = this.#options;
+    const { rests, letGoAt, carries } = this.#options;
     const flick = letGoAt.flick / Math.abs(pointsPerUnit);
-    const rest = restAfterLetGo(rests(), held.from, held.last, speed, { ...letGoAt, flick });
+    const rest = restAfterLetGo(
+      rests(),
+      held.from,
+      held.last,
+      speed,
+      { ...letGoAt, flick },
+      carries,
+    );
     this.#start(rest, letGo(this.value, rest, speed * 1000, false, pointsPerUnit));
     return rest;
   }

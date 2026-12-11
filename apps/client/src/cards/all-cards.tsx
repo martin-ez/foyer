@@ -14,10 +14,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PictureButton, Tab } from "../design/buttons";
-import { reducingMotion } from "../design/motion";
+import { moveAt, reducingMotion } from "../design/motion";
 import { PaperDrag } from "../design/paper-drag";
-import { unseen, useLayout } from "../design/styles";
-import { cards, colours, type Device, letGoPoints, sizes, spacing } from "../design/tokens";
+import { clipped, unseen, useLayout } from "../design/styles";
+import { cards, colours, type Device, letGoPoints, paces, sizes, spacing } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { type Frame, spread } from "../shell/card-frames";
 import { useHousehold } from "../shell/household";
@@ -34,15 +34,23 @@ type Sheet = "account" | "new-space" | "archived";
 
 /** Every card in the row's order, opened from `from`'s: swiped along on a phone, and overlapping
  *  in one row on a wide screen. Above them are the member's chip, which opens their account's menu,
- *  the sync status, New space, the archived spaces and Close, which calls `onClose`. */
+ *  the sync status, New space, the archived spaces and Close, which calls `onClose`. The card of
+ *  `hidden` is left out while it travels on its own, and the others slide in beside it as
+ *  `arrival` goes from 0 to 1. On a phone, the names under the row print once it has `settled`. */
 export function AllCards({
   from,
+  hidden = null,
+  arrival = null,
+  settled = true,
   onFromCard,
   onOpen,
   onOpenArchived,
   onClose,
 }: {
   from: Place;
+  hidden?: Place | null;
+  arrival?: Animated.AnimatedInterpolation<number> | null;
+  settled?: boolean;
   /** Says where `from`'s card lies once laid out, or null when it has none. */
   onFromCard?: (card: Frame | null) => void;
   /** Opens a card, tapped or spread with two fingers, given where it lies. */
@@ -123,6 +131,8 @@ export function AllCards({
         <Row
           places={places}
           from={from}
+          hidden={hidden}
+          arrival={arrival}
           toFront={toFront}
           device={layout.device}
           margin={layout.margin}
@@ -135,6 +145,9 @@ export function AllCards({
           places={places}
           names={names}
           from={from}
+          hidden={hidden}
+          arrival={arrival}
+          settled={settled}
           toFront={toFront}
           margin={layout.margin}
           archived={archived.length > 0 ? sheet === "archived" : null}
@@ -197,6 +210,9 @@ function Carousel({
   places,
   names,
   from,
+  hidden,
+  arrival,
+  settled,
   toFront,
   margin,
   archived,
@@ -209,6 +225,9 @@ function Carousel({
   places: Place[];
   names: string[];
   from: Place;
+  hidden: Place | null;
+  arrival: Animated.AnimatedInterpolation<number> | null;
+  settled: boolean;
   toFront: Place | null;
   margin: number;
   archived: boolean | null;
@@ -234,6 +253,7 @@ function Carousel({
         rests: () => Array.from({ length: latestLast.current + 1 }, (_, index) => index),
         letGoAt: letGoPoints.turn,
         ends: "slow",
+        carries: true,
         pointsPerUnit: step,
       }),
   );
@@ -329,6 +349,7 @@ function Carousel({
             });
           const key = keyOf(place);
           const opened = () => onOpen(place, views.current.get(key) ?? null);
+          const along = Animated.multiply(Animated.subtract(index, position), step);
           return (
             <Animated.View
               key={key}
@@ -341,9 +362,12 @@ function Carousel({
                 {
                   left: (across - width) / 2,
                   zIndex: places.length - Math.abs(index - front),
-                  opacity: beside(cards.beside.opacity),
+                  opacity:
+                    hidden !== null && samePlace(place, hidden) ? 0 : beside(cards.beside.opacity),
                   transform: [
-                    { translateX: Animated.multiply(Animated.subtract(index, position), step) },
+                    {
+                      translateX: comingIn(along, arrival, Math.sign(index - front) * across),
+                    },
                     { scale: beside(cards.beside.scale) },
                   ],
                 },
@@ -364,24 +388,63 @@ function Carousel({
           );
         })}
       </View>
-      <Names
-        names={names}
-        keys={places.map(keyOf)}
-        chosen={front}
-        margin={margin}
-        archived={archived}
-        onChoose={bring}
-        onArchived={onArchived}
-      />
-      {underNames}
+      <Printed shown={settled}>
+        <Names
+          names={names}
+          keys={places.map(keyOf)}
+          position={position}
+          front={front}
+          margin={margin}
+          archived={archived}
+          onChoose={bring}
+          onArchived={onArchived}
+        />
+        {underNames}
+      </Printed>
     </View>
   );
+}
+
+/** Where a card lies `along` the row, moved off by `off` points until `arrival` has come to 1, as
+ *  the cards beside the one coming in slide in from the edges. */
+function comingIn(
+  along: ReturnType<typeof Animated.multiply>,
+  arrival: Animated.AnimatedInterpolation<number> | null,
+  off: number,
+) {
+  if (!arrival || off === 0) return along;
+  return Animated.add(along, Animated.multiply(Animated.subtract(1, arrival), off));
+}
+
+/** The rest nearest where `position` lies, among those from 0 to `last`, starting at `at`, which
+ *  follows it as a row is swiped, so that a card's name darkens as it reaches the middle. */
+function useNearest(position: Animated.Value, at: number, last: number): number {
+  const [nearest, setNearest] = useState(at);
+  useEffect(() => {
+    const listening = position.addListener(({ value }) =>
+      setNearest(Math.min(Math.max(Math.round(value), 0), last)),
+    );
+    return () => position.removeListener(listening);
+  }, [position, last]);
+  return Math.min(nearest, last);
+}
+
+/** What's printed under the row of cards, printing at Touch once the row has settled. */
+function Printed({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const [printed] = useState(() => new Animated.Value(shown ? 1 : 0));
+  useEffect(() => {
+    const printing = moveAt(printed, shown ? 1 : 0, paces.touch, false);
+    printing.start();
+    return () => printing.stop();
+  }, [printed, shown]);
+  return <Animated.View style={{ opacity: printed }}>{children}</Animated.View>;
 }
 
 function Names({
   names,
   keys,
-  chosen,
+  position,
+  front,
   margin,
   archived,
   onChoose,
@@ -389,12 +452,14 @@ function Names({
 }: {
   names: string[];
   keys: string[];
-  chosen: number;
+  position: Animated.Value;
+  front: number;
   margin: number;
   archived: boolean | null;
   onChoose: (index: number) => void;
   onArchived: () => void;
 }) {
+  const chosen = useNearest(position, front, names.length - 1);
   const scroller = useRef<ScrollViewInstance>(null);
   const spots = useRef<{ x: number; width: number }[]>([]);
   const across = useRef(0);
@@ -441,6 +506,8 @@ function Names({
 function Row({
   places,
   from,
+  hidden,
+  arrival,
   toFront,
   device,
   margin,
@@ -450,6 +517,8 @@ function Row({
 }: {
   places: Place[];
   from: Place;
+  hidden: Place | null;
+  arrival: Animated.AnimatedInterpolation<number> | null;
   toFront: Place | null;
   device: Device;
   margin: number;
@@ -517,23 +586,34 @@ function Row({
           const tilt = up ? 0 : (tilts[index % tilts.length] ?? 0);
           const key = keyOf(place);
           const opened = () => onOpen(place, views.current.get(key) ?? null);
+          const off = Math.sign(index - lifted) * across;
           return (
-            <View
+            <Animated.View
               key={key}
-              ref={(view) => {
+              ref={(view: HostInstance | null) => {
                 if (view) views.current.set(key, view);
                 else views.current.delete(key);
               }}
               style={{
                 marginLeft: index === 0 ? 0 : -overlap,
                 zIndex: up ? places.length : index,
-                transform: [{ translateY: up ? -lift : 0 }, { rotate: `${tilt}deg` }],
+                opacity: hidden !== null && samePlace(place, hidden) ? 0 : 1,
+                transform: [
+                  {
+                    translateX:
+                      arrival && off !== 0
+                        ? Animated.multiply(Animated.subtract(1, arrival), off)
+                        : 0,
+                  },
+                  { translateY: up ? -lift : 0 },
+                  { rotate: `${tilt}deg` },
+                ],
               }}
             >
               <SpreadToOpen onSpread={opened}>
                 <Card place={place} width={width} onOpen={opened} />
               </SpreadToOpen>
-            </View>
+            </Animated.View>
           );
         })}
       </ScrollView>
@@ -577,7 +657,7 @@ function keyOf(place: Place): string {
 const styles = StyleSheet.create({
   view: {
     ...StyleSheet.absoluteFill,
-    overflow: "hidden",
+    ...clipped,
     backgroundColor: colours.surface,
   },
   header: {

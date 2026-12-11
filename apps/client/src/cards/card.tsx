@@ -8,17 +8,17 @@ import { useToday } from "../shell/today";
 import { type CardContents, cardContents, cardLabel, type Place } from "./card-contents";
 import { CardFace, paperOf } from "./card-faces";
 
-/** Where a card is: in front, in the middle of the row; beside it, smaller and faded; opening,
- *  grown as it opens into its view; in the tray, small, while a task is dragged; or risen there
+/** Where a card is: in front, in the middle of the row; beside it, smaller and faded; lifted a
+ *  little under a finger tapping it; in the tray, small, while a task is dragged; or risen there
  *  to meet the task over it. */
-export type CardState = "front" | "beside" | "opening" | "tray" | "risen";
+export type CardState = "front" | "beside" | "lifted" | "tray" | "risen";
 
 const useNativeDriver = Platform.OS !== "web";
 
 /** The card of `place`, showing what's there now, `width` points wide: by default the width of
- *  a card in the row on this device, or of a card in the tray. Tapping it calls `onOpen`; without
- *  it, the card is only a picture of the place, as in the tray. Moving from one state to another
- *  is animated. */
+ *  a card in the row on this device, or of a card in the tray. Tapping it calls `onOpen`, lifting
+ *  it under the finger as it's pressed; without it, the card is only a picture of the place, as in
+ *  the tray. Moving from one state to another is animated. */
 export function Card({
   place,
   state = "front",
@@ -71,17 +71,19 @@ export function CardView({
   width: number;
   onOpen?: () => void;
 }) {
-  const look = lookOf(state, useReduceMotion());
+  const [pressed, setPressed] = useState(false);
+  const shownState = pressed && state === "front" ? "lifted" : state;
+  const look = lookOf(shownState, useReduceMotion());
   const [motion] = useState(() => ({
     scale: new Animated.Value(look.scale),
     opacity: new Animated.Value(look.opacity),
     raise: new Animated.Value(look.raise),
   }));
-  const was = useRef(state);
+  const was = useRef(shownState);
   const pace = useRef<Pace>(paces.settle);
-  if (was.current !== state) {
-    pace.current = lifts(state) || lifts(was.current) ? paces.touch : paces.settle;
-    was.current = state;
+  if (was.current !== shownState) {
+    pace.current = lifts(shownState) || lifts(was.current) ? paces.touch : paces.settle;
+    was.current = shownState;
   }
   useEffect(() => {
     const moving = Animated.parallel([
@@ -121,6 +123,8 @@ export function CardView({
             accessibilityRole="button"
             accessibilityLabel={label}
             onPress={onOpen}
+            onPressIn={() => setPressed(true)}
+            onPressOut={() => setPressed(false)}
             style={paper}
           >
             {face}
@@ -154,8 +158,8 @@ function lookOf(
   switch (state) {
     case "beside":
       return { scale: cards.beside.scale, opacity: cards.beside.opacity, raise: 0 };
-    case "opening":
-      return { scale: reduceMotion ? 1 : cards.opening.scale, opacity: 1, raise: 0 };
+    case "lifted":
+      return { scale: reduceMotion ? 1 : cards.lifted.scale, opacity: 1, raise: 0 };
     case "risen":
       return reduceMotion
         ? { scale: 1, opacity: 1, raise: 0 }
@@ -166,7 +170,7 @@ function lookOf(
 }
 
 function lifts(state: CardState): boolean {
-  return state === "opening" || state === "risen";
+  return state === "lifted" || state === "risen";
 }
 
 function sheetsOf(contents: CardContents): number {

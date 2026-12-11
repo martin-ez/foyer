@@ -58,6 +58,21 @@ describe("where paper let go of comes to rest", () => {
     expect(restAfterLetGo(row, 1, 1.8, -0.3, turn)).toBe(1);
   });
 
+  it("carries a quick flick along a row past several rests, where the row carries", () => {
+    const cards = [0, 1, 2, 3, 4, 5];
+    const along = { goesOnAt: 0.5, flick: 0.001 };
+    expect(restAfterLetGo(cards, 1, 1.2, 0.0075, along, true)).toBe(4);
+    expect(restAfterLetGo(cards, 4, 3.8, -0.0075, along, true)).toBe(1);
+    expect(restAfterLetGo(cards, 1, 1.2, 0.03, along, true)).toBe(5);
+    expect(restAfterLetGo(cards, 1, 1.2, 0.0075, along)).toBe(2);
+  });
+
+  it("still goes on to the next rest at least when a slow flick of a row carries it", () => {
+    const along = { goesOnAt: 0.5, flick: 0.001 };
+    expect(restAfterLetGo([0, 1, 2, 3], 1, 1.1, 0.001, along, true)).toBe(2);
+    expect(restAfterLetGo([0, 1, 2, 3], 1, 0.9, -0.001, along, true)).toBe(0);
+  });
+
   it("comes back to its first or last rest from past it", () => {
     expect(restAfterLetGo([0, 1, 2], 0, -0.3, 0, turn)).toBe(0);
     expect(restAfterLetGo([0, 1, 2], 2, 2.3, 0, turn)).toBe(2);
