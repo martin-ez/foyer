@@ -71,32 +71,36 @@ export function useCardsMove(inFront: Place) {
 
   const paper = useRef<HostInstance>(null);
   const homesSaid = useRef(new Map<number, HomeView>());
-  const [said, setSaid] = useState<HomeView | null>(null);
-  const say = useCallback((id: number, home: HomeView | null) => {
-    homesSaid.current.delete(id);
-    if (home) homesSaid.current.set(id, home);
-    setSaid([...homesSaid.current.values()].at(-1) ?? null);
-  }, []);
+  const [measureHome] = useState(() => () => {
+    const said = [...homesSaid.current.values()].at(-1);
+    const relativeTo = paper.current;
+    if (!said || !relativeTo) return;
+    said.view.measureLayout(
+      relativeTo,
+      (x, y, width, height) => {
+        if (latest.current.stage.at === "view") return;
+        setHome({ frame: { x, y, width, height }, lies: said.lies, turn: said.turn });
+      },
+      () => {},
+    );
+  });
+  const say = useCallback(
+    (id: number, home: HomeView | null) => {
+      homesSaid.current.delete(id);
+      if (home) homesSaid.current.set(id, home);
+      if (latest.current.stage.at !== "view") requestAnimationFrame(measureHome);
+    },
+    [measureHome],
+  );
 
   const moving = stage.at !== "view";
   useEffect(
     function measureWhereTheCardsPaperLies() {
-      if (!moving || !said) return;
-      const frame = requestAnimationFrame(() => {
-        const relativeTo = paper.current;
-        if (!relativeTo) return;
-        said.view.measureLayout(
-          relativeTo,
-          (x, y, width, height) => {
-            if (latest.current.stage.at === "view") return;
-            setHome({ frame: { x, y, width, height }, lies: said.lies, turn: said.turn });
-          },
-          () => {},
-        );
-      });
+      if (!moving) return;
+      const frame = requestAnimationFrame(measureHome);
       return () => cancelAnimationFrame(frame);
     },
-    [moving, said],
+    [moving, measureHome],
   );
 
   const setFromCard = useCallback(
