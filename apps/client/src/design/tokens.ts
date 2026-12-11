@@ -600,24 +600,27 @@ export const letGoSpring = { stiffness: 300, mass: 1 } as const;
 export type LetGoPoint = { readonly goesOnAt: number; readonly flick: number };
 
 /** The let-go points of Foyer's drags: a `pull`, of a paper laid over the list or put back, a
- *  quarter of its height, and of a view's title out to the cards, a quarter of the screen's; and a
- *  `turn`, of a notebook's page or along the row of cards. */
+ *  quarter of its height, and of a view's title out to the cards, a quarter of a phone's screen;
+ *  and a `turn`, of a notebook's page or along the row of cards. */
 export const letGoPoints = {
   pull: { goesOnAt: 0.25, flick: 0.5 },
   turn: { goesOnAt: 0.5, flick: 0.2 },
 } as const satisfies Record<string, LetGoPoint>;
 
-/** What a phone's taps are felt for: something lifting into the hand, landing on a space, a task
- *  ticked, a pull crossing the point where it lets go, either way, and something refused. */
-export type Felt = "lift" | "land" | "tick" | "cross" | "refused";
+/** What a phone's taps are felt for: something lifting into the hand, landing on a space or opened,
+ *  a task ticked, a pull crossing the point where it lets go, either way, a card passing the
+ *  middle of the row or the finger, and something refused. */
+export type Felt = "lift" | "land" | "tick" | "cross" | "pass" | "refused";
 
 /** How long each tap shakes the phone, in milliseconds, or the pattern of a warning, shaking and
- *  still in turn: soft for a lift, light for a landing or a tick, a click for a crossing. */
+ *  still in turn: soft for a lift, light for a landing or a tick, a click for a crossing or a card
+ *  passing. */
 export const taps: Record<Felt, number | readonly number[]> = {
   lift: 8,
   land: 12,
   tick: 12,
   cross: 5,
+  pass: 5,
   refused: [24, 72, 24],
 };
 
@@ -710,6 +713,12 @@ export const cards = {
   row: { overlap: 134, lift: 22, tilts: [-1.5, 1, -0.5, 0.5, -1, 1.5] },
   /** How far the cards' names are under the row on a phone. */
   namesGap: 30,
+  /** How far a view's title is pulled down on a wide screen before it lets go to the cards, in
+   *  points rather than a share of the screen, so the pull is as short as on a phone. */
+  pullOnWide: 100,
+  /** How a finger holding the row keeps it moving near the screen's edge: from `within` points of
+   *  it, faster the closer the finger is, up to `fastest` points a second at the edge. */
+  edge: { within: 56, fastest: 900 },
   /** How far a card's name is under it in the tray. */
   nameGap: 8,
   /** How many sheets lie under each kind of card, their edges showing one point apart: a wall

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { oneViewport } from "./browser";
 import { restingBoxOf, show } from "./calendar-pages";
 import {
   allCardsHeading,
@@ -7,6 +8,7 @@ import {
   cardsCameIn,
   fingerOn,
   middleOf,
+  onPhone,
   openCard,
   showAllCards,
   stopTheClock,
@@ -99,18 +101,21 @@ test("slides a view's list down as its title is pulled, and springs it back when
     expect(Math.abs(back.y - title.y)).toBeLessThan(1);
   }).toPass();
 
-  const quarter = (page.viewportSize()?.height ?? 0) / 4;
+  const lettingGo =
+    testInfo.project.name === "phone" ? (page.viewportSize()?.height ?? 0) / 4 : 100;
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   for (let step = 1; step <= 12; step++) {
-    await page.mouse.move(start.x, start.y + (step * (quarter + 40)) / 12);
+    await page.mouse.move(start.x, start.y + (step * (lettingGo - 20)) / 12);
   }
   await saveScreenshot(page, testInfo, "all-cards-pulling");
   expect((await boxOf(titleHandle(page))).y).toBeGreaterThan(pulledALittle.y);
-  await page.waitForTimeout(120);
+  for (let step = 1; step <= 4; step++) {
+    await page.mouse.move(start.x, start.y + lettingGo - 20 + step * 15);
+  }
+  await cardsCameIn(page);
   await page.mouse.up();
   await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
-  await expect(titleHandle(page)).toBeHidden();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(allCardsHeading(page)).toBeHidden();
   await expect(page).toHaveURL(/\/calendar$/);
@@ -146,6 +151,165 @@ test("stops a view under a finger that touches it on its way out to the cards, t
     expect(Math.abs(back.y - title.y)).toBeLessThan(1);
   }).toPass();
   await expect(allCardsHeading(page)).toBeHidden();
+});
+
+async function pullTitlePastLettingGo(page: Page, finger: Awaited<ReturnType<typeof fingerOn>>) {
+  const title = await boxOf(titleHandle(page));
+  const start = { x: title.x + 10, y: title.y + title.height / 2 };
+  const down = onPhone(page) ? (page.viewportSize()?.height ?? 0) / 4 + 40 : 140;
+  await finger.down(start);
+  for (let step = 1; step <= 10; step++) {
+    await finger.move({ x: start.x, y: start.y + (step * down) / 10 });
+  }
+  await expect(allCardsHeading(page)).toBeAttached();
+  return { x: start.x, y: start.y + down };
+}
+
+async function slideFinger(
+  finger: Awaited<ReturnType<typeof fingerOn>>,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
+  for (let step = 1; step <= 12; step++) {
+    await finger.move({
+      x: from.x + ((to.x - from.x) * step) / 12,
+      y: from.y + ((to.y - from.y) * step) / 12,
+    });
+  }
+}
+
+test("opens another place in one motion: its title pulled down, slid to a card and let go", async ({
+  page,
+}, testInfo) => {
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+  const finger = await fingerOn(page);
+
+  const held = await pullTitlePastLettingGo(page, finger);
+  const to = onPhone(page)
+    ? { x: held.x + 280, y: held.y }
+    : { x: (await restingBoxOf(page, card(page, "Inbox"))).x + 40, y: held.y };
+  await slideFinger(finger, held, to);
+  if (onPhone(page)) {
+    await expect(cardNames(page).getByRole("tab", { name: first, selected: true })).toBeVisible();
+  }
+  await saveScreenshot(page, testInfo, "all-cards-one-motion");
+  await finger.up();
+
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText(onPhone(page) ? first : "Inbox");
+});
+
+test("leaves the cards laid out when a title pulled out to them is let go without sliding", async ({
+  page,
+}) => {
+  const [, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+  const finger = await fingerOn(page);
+
+  await pullTitlePastLettingGo(page, finger);
+  await finger.up();
+
+  await cardsCameIn(page);
+  await expect(card(page, second)).toBeVisible();
+});
+
+test("keeps the view as it was when a title pulled out to the cards slides back up before letting go", async ({
+  page,
+}) => {
+  const [, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+  const finger = await fingerOn(page);
+
+  const held = await pullTitlePastLettingGo(page, finger);
+  const aside = { x: held.x + (onPhone(page) ? 280 : 300), y: held.y };
+  await slideFinger(finger, held, aside);
+  await slideFinger(finger, aside, { x: aside.x, y: held.y - 120 });
+  await finger.up();
+
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText(second);
+});
+
+test("carries the row of cards on while a finger holding it rests near the screen's edge", async ({
+  page,
+}) => {
+  await signIn(page);
+  await upToDate(page);
+  const last = [
+    await createSpaceOfItsOwn(page),
+    await createSpaceOfItsOwn(page),
+    await createSpaceOfItsOwn(page),
+  ][2];
+  await openCard(page, last ?? "");
+  const finger = await fingerOn(page);
+
+  const held = await pullTitlePastLettingGo(page, finger);
+  const edge = { x: onPhone(page) ? (page.viewportSize()?.width ?? 0) - 4 : 4, y: held.y };
+  await slideFinger(finger, held, edge);
+  if (onPhone(page)) {
+    await expect(
+      cardNames(page).getByRole("tab", { name: "Calendar", selected: true }),
+    ).toBeVisible();
+  } else {
+    await expect(async () => {
+      expect((await boxOf(card(page, "Calendar"))).x).toBeGreaterThan(0);
+    }).toPass({ timeout: 5000 });
+  }
+  await finger.up();
+
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText("Today");
+});
+
+test("leaves a view's title where it is when a pen pulls it down", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await signIn(page);
+  await upToDate(page);
+  const title = await boxOf(titleHandle(page));
+  const pen = await page.context().newCDPSession(page);
+  const x = title.x + 10;
+  const y = title.y + title.height / 2;
+  const send = (type: "mousePressed" | "mouseMoved" | "mouseReleased", down: number) =>
+    pen.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y: y + down,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+      pointerType: "pen",
+    });
+
+  await send("mousePressed", 0);
+  for (let step = 1; step <= 3; step++) await send("mouseMoved", step * 10);
+  expect((await boxOf(titleHandle(page))).y).toBeCloseTo(title.y, 0);
+  for (let step = 4; step <= 15; step++) await send("mouseMoved", step * 10);
+  await send("mouseReleased", 150);
+
+  await expect(allCardsHeading(page)).not.toBeAttached();
+  expect((await boxOf(titleHandle(page))).y).toBeCloseTo(title.y, 0);
+});
+
+test("opens the places in the row's order with ⌘ and their number", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const [, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+
+  await page.keyboard.press("Meta+2");
+  await expect(viewTitle(page)).toHaveText("Inbox");
+  await page.keyboard.press("Meta+1");
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(allCardsHeading(page)).toBeHidden();
+  await page.keyboard.press("Control+2");
+  await expect(viewTitle(page)).toHaveText("Inbox");
+
+  await showAllCards(page);
+  await page.keyboard.press("Meta+2");
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText("Inbox");
 });
 
 test("opens a card when it's tapped, bringing it to the front first on a phone", async ({

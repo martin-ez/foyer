@@ -14,18 +14,20 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PictureButton, Tab } from "../design/buttons";
-import { moveAt, reducingMotion } from "../design/motion";
+import { moveAt, reducingMotion, useReduceMotion } from "../design/motion";
 import { PaperDrag } from "../design/paper-drag";
 import { clipped, unseen, useLayout } from "../design/styles";
 import { cards, colours, type Device, letGoPoints, paces, sizes, spacing } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { type Frame, spread } from "../shell/card-frames";
+import type { HeldRow } from "../shell/cards-handle";
 import { useHousehold } from "../shell/household";
 import { Account, AccountMenu } from "./account";
 import { Card } from "./card";
 import type { Place } from "./card-contents";
 import { cardPlaces, placeName, samePlace } from "./card-order";
 import { ArchivedSheet, NewSpaceSheet } from "./space-sheets";
+import { usePointUnderFinger, useSlideUnderFinger } from "./use-row-under-finger";
 
 const swipeAfterPoints = 8;
 const spreadToOpenPoints = 40;
@@ -40,12 +42,15 @@ export function AllCards({
   hidden = null,
   arrival = null,
   settled = true,
+  heldRow = null,
   onFromCard,
   onOpen,
   onOpenArchived,
   onClose,
 }: {
   from: Place;
+  /** Where the frame finds the row while a finger holds it. */
+  heldRow?: HeldRow | null;
   /** The place whose card is left out while it travels on its own. */
   hidden?: Place | null;
   /** How far the cards have come in, from 0 to 1, the others sliding in beside the first. */
@@ -137,6 +142,7 @@ export function AllCards({
           toFront={toFront}
           device={layout.device}
           margin={layout.margin}
+          heldRow={heldRow}
           measure={measure}
           onFromCard={onFromCard}
           onOpen={open}
@@ -149,6 +155,7 @@ export function AllCards({
           hidden={hidden}
           arrival={arrival}
           settled={settled}
+          heldRow={heldRow}
           toFront={toFront}
           margin={layout.margin}
           archived={archived.length > 0 ? sheet === "archived" : null}
@@ -214,6 +221,7 @@ function Carousel({
   hidden,
   arrival,
   settled,
+  heldRow,
   toFront,
   margin,
   archived,
@@ -229,6 +237,7 @@ function Carousel({
   hidden: Place | null;
   arrival: Animated.AnimatedInterpolation<number> | null;
   settled: boolean;
+  heldRow: HeldRow | null;
   toFront: Place | null;
   margin: number;
   archived: boolean | null;
@@ -307,6 +316,18 @@ function Carousel({
 
   const latestPlaces = useRef(places);
   latestPlaces.current = places;
+  const lifted = useSlideUnderFinger({
+    heldRow,
+    drag,
+    step,
+    count: places.length,
+    from: fromIndex >= 0 ? fromIndex : front,
+    bring,
+    open: (index) => {
+      const place = latestPlaces.current[index];
+      if (place) onOpen(place, views.current.get(keyOf(place)) ?? null);
+    },
+  });
   const responder = useMemo(() => {
     const settle = ({ nativeEvent }: GestureResponderEvent) => {
       setTimeout(() => {
@@ -378,6 +399,7 @@ function Carousel({
                 <Card
                   place={place}
                   width={width}
+                  state={lifted === index ? "lifted" : "front"}
                   onOpen={() => {
                     if (ignoreTheClickAfterASwipe.current) return;
                     if (index === front) opened();
@@ -507,6 +529,7 @@ function Row({
   toFront,
   device,
   margin,
+  heldRow,
   measure,
   onFromCard,
   onOpen,
@@ -518,6 +541,7 @@ function Row({
   toFront: Place | null;
   device: Device;
   margin: number;
+  heldRow: HeldRow | null;
   measure: (view: HostInstance | null, then: (card: Frame | null) => void) => void;
   onFromCard?: (card: Frame | null) => void;
   onOpen: (place: Place, view: HostInstance | null) => void;
@@ -528,10 +552,39 @@ function Row({
   const shadowRoom = (surface?.y ?? 0) + (surface?.blur ?? 0);
   const lifted = places.findIndex((place) => samePlace(place, from));
   const scroller = useRef<ScrollViewInstance>(null);
+  const middle = useRef<HostInstance>(null);
   const shown = useRef(false);
   const [across, setAcross] = useState(0);
   const views = useRef(new Map<string, HostInstance>());
   const content = margin * 2 + width + Math.max(places.length - 1, 0) * (width - overlap);
+  const scrolled = useRef(0);
+  const leftEdge = useRef(0);
+
+  const pointed = usePointUnderFinger({
+    heldRow,
+    row: () =>
+      across === 0
+        ? null
+        : {
+            start:
+              leftEdge.current + margin + Math.max(0, (across - content) / 2) - scrolled.current,
+            width,
+            overlap,
+            count: places.length,
+            scrolls: content > across,
+          },
+    scrollBy: (points) => {
+      const x = Math.min(Math.max(scrolled.current + points, 0), Math.max(content - across, 0));
+      scrolled.current = x;
+      scroller.current?.scrollTo({ x, animated: false });
+    },
+    from: lifted,
+    open: (index) => {
+      const place = places[index];
+      if (place) onOpen(place, views.current.get(keyOf(place)) ?? null);
+    },
+  });
+  const up = pointed ?? lifted;
 
   const scrollToShow = useCallback(
     (index: number, animated: boolean) => {
@@ -565,7 +618,7 @@ function Row({
   }, [comingToFront, scrollToShow]);
 
   return (
-    <View style={styles.middle}>
+    <View ref={middle} style={styles.middle}>
       <ScrollView
         ref={scroller}
         horizontal
@@ -575,24 +628,27 @@ function Row({
           styles.row,
           { paddingHorizontal: margin, paddingTop: lift + shadowRoom, paddingBottom: shadowRoom },
         ]}
-        onLayout={(event) => setAcross(event.nativeEvent.layout.width)}
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          scrolled.current = event.nativeEvent.contentOffset.x;
+        }}
+        onLayout={(event) => {
+          setAcross(event.nativeEvent.layout.width);
+          middle.current?.measureInWindow((x) => {
+            leftEdge.current = x;
+          });
+        }}
       >
         {places.map((place, index) => {
-          const up = index === lifted;
-          const tilt = up ? 0 : (tilts[index % tilts.length] ?? 0);
           const key = keyOf(place);
           const opened = () => onOpen(place, views.current.get(key) ?? null);
           const off = Math.sign(index - lifted) * across;
           return (
             <Animated.View
               key={key}
-              ref={(view: HostInstance | null) => {
-                if (view) views.current.set(key, view);
-                else views.current.delete(key);
-              }}
               style={{
                 marginLeft: index === 0 ? 0 : -overlap,
-                zIndex: up ? places.length : index,
+                zIndex: index === up ? places.length : index,
                 opacity: hidden !== null && samePlace(place, hidden) ? 0 : 1,
                 transform: [
                   {
@@ -601,19 +657,70 @@ function Row({
                         ? Animated.multiply(Animated.subtract(1, arrival), off)
                         : 0,
                   },
-                  { translateY: up ? -lift : 0 },
-                  { rotate: `${tilt}deg` },
                 ],
               }}
             >
-              <SpreadToOpen onSpread={opened}>
-                <Card place={place} width={width} onOpen={opened} />
-              </SpreadToOpen>
+              <UpInRow
+                up={index === up}
+                tilt={tilts[index % tilts.length] ?? 0}
+                cardRef={(view) => {
+                  if (view) views.current.set(key, view);
+                  else views.current.delete(key);
+                }}
+              >
+                <SpreadToOpen onSpread={opened}>
+                  <Card place={place} width={width} onOpen={opened} />
+                </SpreadToOpen>
+              </UpInRow>
             </Animated.View>
           );
         })}
       </ScrollView>
     </View>
+  );
+}
+
+function UpInRow({
+  up,
+  tilt,
+  cardRef,
+  children,
+}: {
+  up: boolean;
+  tilt: number;
+  cardRef: (view: HostInstance | null) => void;
+  children: ReactNode;
+}) {
+  const reduce = useReduceMotion();
+  const [raised] = useState(() => new Animated.Value(up ? 1 : 0));
+  useEffect(() => {
+    if (reduce) {
+      raised.setValue(up ? 1 : 0);
+      return;
+    }
+    const moving = moveAt(raised, up ? 1 : 0, paces.touch, false);
+    moving.start();
+    return () => moving.stop();
+  }, [raised, up, reduce]);
+  return (
+    <Animated.View
+      ref={cardRef}
+      style={{
+        transform: [
+          {
+            translateY: raised.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, -cards.row.lift],
+            }),
+          },
+          {
+            rotate: raised.interpolate({ inputRange: [0, 1], outputRange: [`${tilt}deg`, "0deg"] }),
+          },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
   );
 }
 

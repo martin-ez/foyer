@@ -38,6 +38,16 @@ describe("dragging paper", () => {
     expect(lying()).toBeCloseTo(0.6);
   });
 
+  it("says where it lies under the finger while held, and nothing once let go", () => {
+    const { drag } = paper();
+    expect(drag.heldAt).toBeNull();
+    drag.hold(100, 0, 0);
+    drag.follow(40, 16);
+    expect(drag.heldAt).toBeCloseTo(0.4);
+    drag.letGo(200);
+    expect(drag.heldAt).toBeNull();
+  });
+
   it("lies under the finger at once when it takes hold after the finger has moved", () => {
     const { drag, lying } = paper();
     drag.hold(100, 12, 50, 0);

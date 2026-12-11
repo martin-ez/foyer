@@ -18,7 +18,7 @@ const pullAfterPoints = 8;
 
 /** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
  *  line under it, its page's tools and the view's controls, which wrap when they don't fit. Inside
- *  the frame, tapping the title or pulling it down takes the view out to all the cards. */
+ *  the frame, a finger tapping or pulling down the title takes the view out to all the cards. */
 export function TitleRow({
   title,
   subtitle,
@@ -98,6 +98,7 @@ function Handle({
   children: ReactNode;
 }) {
   const ignoreTheClickAfterAPull = useRef(false);
+  const pencil = useRef(false);
   const latest = useRef(cards);
   latest.current = cards;
   const responder = useMemo(() => {
@@ -109,21 +110,25 @@ function Handle({
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-        dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
+        !pencil.current && dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
       onPanResponderGrant: (event) => {
         ignoreTheClickAfterAPull.current = true;
-        const { dy, since } = fingerOf(event);
-        latest.current.hold(dy, event.nativeEvent.timestamp, since);
+        latest.current.hold(fingerOf(event), event.nativeEvent.timestamp);
       },
       onPanResponderMove: (event) =>
-        latest.current.pull(fingerOf(event).dy, event.nativeEvent.timestamp),
+        latest.current.pull(fingerOf(event), event.nativeEvent.timestamp),
       onPanResponderRelease: letGo,
       onPanResponderTerminate: letGo,
       onPanResponderTerminationRequest: () => false,
     });
   }, []);
   return (
-    <View {...responder.panHandlers}>
+    <View
+      {...responder.panHandlers}
+      onPointerDown={({ nativeEvent }) => {
+        pencil.current = nativeEvent.pointerType === "pen";
+      }}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}

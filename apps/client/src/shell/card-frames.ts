@@ -1,4 +1,4 @@
-import type { LetGoPoint } from "../design/tokens";
+import { cards, type LetGoPoint, letGoPoints } from "../design/tokens";
 
 /** Where something lies on the screen, in points from the frame's top-left corner. */
 export type Frame = { x: number; y: number; width: number; height: number };
@@ -32,19 +32,24 @@ export function coverOn(frame: Frame, tallness: number): Frame {
   };
 }
 
+/** How far down a view's title is pulled before it lets go to the cards, in a frame `height` points
+ *  tall: a quarter of a phone's screen, and a fixed distance on a wide one. */
+export function titleLetsGoAfter(height: number, wide: boolean): number {
+  return wide ? cards.pullOnWide : height * letGoPoints.pull.goesOnAt;
+}
+
 const latestLetGoShareOfThePull = 0.85;
 
 /** How far pulling a view's title down slides its list, point for point with the finger, until it
- *  meets its card, at `card` in the row, in a frame `height` points tall; and where it lets go:
- *  `letGoAt`'s share of the frame's height down, as a share of that way. */
+ *  meets its card, at `card` in the row; and where it lets go: `after` points down, as a share of
+ *  that way, flicked as fast as `letGoAt` says. */
 export function titlePull(
-  height: number,
+  after: number,
   card: Frame,
   letGoAt: LetGoPoint,
 ): { distance: number; letGoAt: LetGoPoint } {
-  const letGoPoints = height * letGoAt.goesOnAt;
-  const distance = Math.max(card.y, letGoPoints / latestLetGoShareOfThePull, 1);
-  return { distance, letGoAt: { ...letGoAt, goesOnAt: letGoPoints / distance } };
+  const distance = Math.max(card.y, after / latestLetGoShareOfThePull, 1);
+  return { distance, letGoAt: { ...letGoAt, goesOnAt: after / distance } };
 }
 
 /** The share of the way out to the cards that a paper lying open takes to close into its cover,

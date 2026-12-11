@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { cards } from "../src/design/tokens";
 import {
   cardWay,
   closesBy,
   coverOn,
   middleFrame,
   spread,
+  titleLetsGoAfter,
   titlePull,
 } from "../src/shell/card-frames";
 
@@ -39,24 +41,35 @@ describe("coverOn", () => {
   });
 });
 
+describe("titleLetsGoAfter", () => {
+  it("lets a phone's title go a quarter of the screen down", () => {
+    expect(titleLetsGoAfter(800, false)).toBe(200);
+  });
+
+  it("lets a wide screen's title go the same distance down however tall the screen", () => {
+    expect(titleLetsGoAfter(768, true)).toBe(cards.pullOnWide);
+    expect(titleLetsGoAfter(1200, true)).toBe(cards.pullOnWide);
+  });
+});
+
 describe("titlePull", () => {
   const pull = { goesOnAt: 0.25, flick: 0.5 };
 
   it("slides the list down until it meets the card in the middle", () => {
-    const { distance } = titlePull(800, { x: 0, y: 300, width: 200, height: 300 }, pull);
+    const { distance } = titlePull(200, { x: 0, y: 300, width: 200, height: 300 }, pull);
     expect(distance).toBe(300);
   });
 
-  it("lets go a quarter of the screen down, however far the list slides", () => {
+  it("lets go as far down as it's told, however far the list slides", () => {
     for (const y of [240, 300, 420]) {
-      const { distance, letGoAt } = titlePull(800, { x: 0, y, width: 200, height: 300 }, pull);
+      const { distance, letGoAt } = titlePull(200, { x: 0, y, width: 200, height: 300 }, pull);
       expect(distance * letGoAt.goesOnAt).toBeCloseTo(200);
       expect(letGoAt.flick).toBe(pull.flick);
     }
   });
 
   it("slides the list further than the card where the card lies high, so it lets go short of the end", () => {
-    const { distance, letGoAt } = titlePull(800, { x: 0, y: 60, width: 200, height: 300 }, pull);
+    const { distance, letGoAt } = titlePull(200, { x: 0, y: 60, width: 200, height: 300 }, pull);
     expect(distance).toBeGreaterThan(200);
     expect(letGoAt.goesOnAt).toBeLessThan(1);
   });
