@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { layPaper } from "./calendar-pages";
+import { layPaper, paperPile } from "./calendar-pages";
 import { openCard } from "./moving";
 import {
   addNotePage,
@@ -208,59 +208,61 @@ test("zooms a day's page in steps with two fingers: across the width once past i
   const dayBar = bar(page, "The day's page");
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
   const stripBack = page.getByRole("button", { name: "Lay the day's page back across the width" });
+  const zoom = hourApart(page);
   await expect(dayBar).toBeVisible();
-  const beside = await stillAfterFingers(pageIn(sheet));
+  const beside = await still(zoom);
   await dayBar.getByRole("button", { name: "Give the page the whole width" }).click();
   await expect(bringBack).toBeVisible();
-  const across = await stillAfterFingers(pageIn(sheet));
+  const across = await still(zoom);
   await bringBack.click();
   await expect(dayBar).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(sheet)), beside);
+  expectAt(await still(zoom), beside);
 
-  await zoomTo(page, sheet, between(beside, across, 0.2));
+  await zoomTo(page, sheet, zoom, between(beside, across, 0.2));
   await expect(dayBar).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(sheet)), beside);
+  expectAt(await still(zoom), beside);
 
-  await zoomTo(page, sheet, between(beside, across, 0.5));
+  await zoomTo(page, sheet, zoom, between(beside, across, 0.5));
   await expect(bringBack).toBeVisible();
   await expect(dayBar).toHaveCount(0);
   await expect(list).toBeHidden();
-  expectWidth(await stillAfterFingers(pageIn(sheet)), across);
+  expectAt(await still(zoom), across);
   await saveScreenshot(page, testInfo, "page-zoom-day-across");
 
+  const capture = page.getByRole("button", { name: "Capture" });
+  await expect(capture).toBeVisible();
   await sheet.dblclick();
   await expect(stripBack).toBeVisible();
-  const edge = await stillAfterFingers(pageIn(sheet));
-  expect(edge.width).toBeGreaterThan(across.width);
-  expect(edge.x).toBeLessThan(across.x);
+  await expect(capture).toHaveCount(0);
+  const edge = await still(zoom);
+  expect(edge).toBeGreaterThan(across);
+  expect((await boxOf(sheet)).width).toBeCloseTo(page.viewportSize()?.width ?? 0);
   await saveScreenshot(page, testInfo, "page-zoom-day-edge");
 
-  await zoomTo(page, sheet, between(across, edge, 0.5));
+  await zoomTo(page, sheet, zoom, between(across, edge, 0.5));
   await expect(stripBack).toHaveCount(0);
-  expectWidth(await stillAfterFingers(pageIn(sheet)), across);
+  expectAt(await still(zoom), across);
 
-  await zoomTo(page, sheet, between(across, edge, 0.5));
+  await zoomTo(page, sheet, zoom, between(across, edge, 0.5));
   await expect(stripBack).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(sheet)), edge);
+  expectAt(await still(zoom), edge);
 
-  await zoomTo(page, sheet, edge.width * 1.5);
+  await zoomTo(page, sheet, zoom, edge * 1.5);
   await expect(stripBack).toBeVisible();
-  const closer = await stillAfterFingers(pageIn(sheet));
-  expect(Math.abs(closer.width - edge.width * 1.5)).toBeLessThan(2);
+  expectAt(await still(zoom), edge * 1.5);
   await saveScreenshot(page, testInfo, "page-zoom-day-closer");
 
   await stripBack.click();
   await expect(stripBack).toHaveCount(0);
   await expect(bringBack).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(sheet)), across);
+  await expect(capture).toBeVisible();
+  expectAt(await still(zoom), across);
 
-  await zoomTo(page, sheet, between(beside, across, 0.5));
+  await zoomTo(page, sheet, zoom, between(beside, across, 0.5));
   await expect(list).toBeVisible();
   await expect(dayBar).toBeVisible();
   await expect(bringBack).toHaveCount(0);
-  const back = await stillAfterFingers(pageIn(sheet));
-  expect(Math.abs(back.x - beside.x)).toBeLessThan(1);
-  expectWidth(back, beside);
+  expectAt(await still(zoom), beside);
 });
 
 test("takes a space's notebook edge to edge with a double tap and back to where it lay, and opens it next time as it was left", async ({
@@ -270,40 +272,40 @@ test("takes a space's notebook edge to edge with a double tap and back to where 
   const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   await expectOnFreshPage(page);
-  const sheet = freshPage(page);
   const notebookBar = bar(page, "The notebook");
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the notebook" });
   const stripBack = page.getByRole("button", { name: "Lay the notebook back across the width" });
+  const zoom = headWidth(page, space);
   await expect(bringBack).toBeVisible();
-  const across = await stillAfterFingers(pageIn(sheet));
+  const across = await still(zoom);
 
   await bringBack.click();
   await expect(notebookBar).toBeVisible();
-  const beside = await stillAfterFingers(pageIn(sheet));
-  await zoomTo(page, sheet, between(beside, across, 0.5));
+  const beside = await still(zoom);
+  await zoomTo(page, freshPage(page), zoom, between(beside, across, 0.5));
   await expect(bringBack).toBeVisible();
   await expect(notebookBar).toHaveCount(0);
-  expectWidth(await stillAfterFingers(pageIn(sheet)), across);
+  expectAt(await still(zoom), across);
 
-  await zoomTo(page, sheet, between(beside, across, 0.5));
+  await zoomTo(page, freshPage(page), zoom, between(beside, across, 0.5));
   await expect(notebookBar).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(sheet)), beside);
+  expectAt(await still(zoom), beside);
 
-  await sheet.dblclick();
+  await freshPage(page).dblclick();
   await expect(stripBack).toBeVisible();
   await expect(stripBack).toContainText(space);
-  const edge = await stillAfterFingers(pageIn(sheet));
-  expect(edge.width).toBeGreaterThan(across.width);
+  const edge = await still(zoom);
+  expect(edge).toBeGreaterThan(across);
   await saveScreenshot(page, testInfo, "page-zoom-notebook-edge");
 
   await page.reload();
   await expect(stripBack).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(freshPage(page))), edge);
+  expectAt(await still(zoom), edge);
 
   await freshPage(page).dblclick();
   await expect(stripBack).toHaveCount(0);
   await expect(bringBack).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(freshPage(page))), across);
+  expectAt(await still(zoom), across);
 });
 
 test("spreads a day's page on a phone over the title to the screen's edges, and pinches it back over the list", async ({
@@ -315,30 +317,37 @@ test("spreads a day's page on a phone over the title to the screen's edges, and 
   await layPaper(page, "Day page");
   const sheet = page.getByLabel(await describeDayInBrowser(page, 0));
   const stripBack = page.getByRole("button", { name: "Lay the day's page back over the list" });
-  const fitted = await stillAfterFingers(pageIn(sheet));
-
-  await zoomTo(page, sheet, fitted.width * 1.01);
-  expectWidth(await stillAfterFingers(pageIn(sheet)), fitted);
-  await expect(stripBack).toHaveCount(0);
+  const zoom = hourApart(page);
+  const capture = page.getByRole("button", { name: "Capture" });
+  const fitted = await still(zoom);
+  const laid = await boxOf(sheet);
+  await expect(paperPile(page)).toBeVisible();
+  await expect(capture).toBeVisible();
 
   await sheet.dblclick();
   await expect(stripBack).toBeVisible();
-  const edge = await stillAfterFingers(pageIn(sheet));
-  expect(edge.height).toBeGreaterThan(fitted.height);
-  expect(edge.y).toBeLessThan(fitted.y);
+  await expect(paperPile(page)).toHaveCount(0);
+  await expect(capture).toHaveCount(0);
+  const edge = await still(zoom);
+  expect(edge).toBeGreaterThan(fitted);
+  const spread = await boxOf(sheet);
+  expect(spread.y).toBeLessThan(laid.y);
+  expect(spread.height).toBeCloseTo(page.viewportSize()?.height ?? 0);
   await saveScreenshot(page, testInfo, "page-zoom-day-edge");
 
-  await zoomTo(page, sheet, between(fitted, edge, 0.5));
+  await zoomTo(page, sheet, zoom, between(fitted, edge, 0.2));
   await expect(stripBack).toHaveCount(0);
-  expectWidth(await stillAfterFingers(pageIn(sheet)), fitted);
+  expectAt(await still(zoom), fitted);
 
-  await zoomTo(page, sheet, between(fitted, edge, 0.5));
+  await zoomTo(page, sheet, zoom, between(fitted, edge, 0.6));
   await expect(stripBack).toBeVisible();
-  expectWidth(await stillAfterFingers(pageIn(sheet)), edge);
+  expectAt(await still(zoom), edge);
 
   await stripBack.click();
   await expect(stripBack).toHaveCount(0);
-  expectWidth(await stillAfterFingers(pageIn(sheet)), fitted);
+  await expect(paperPile(page)).toBeVisible();
+  await expect(capture).toBeVisible();
+  expectAt(await still(zoom), fitted);
 });
 
 test("spreads a space's notebook on a phone over its title to the screen's edges, and lays it back over the list", async ({
@@ -348,42 +357,67 @@ test("spreads a space's notebook on a phone over its title to the screen's edges
   const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   await expectOnFreshPage(page);
-  const sheet = freshPage(page);
   const stripBack = page.getByRole("button", { name: "Lay the notebook back over the list" });
-  const fitted = await stillAfterFingers(pageIn(sheet));
+  const zoom = headWidth(page, space);
+  const fitted = await still(zoom);
 
-  await zoomTo(page, sheet, page.viewportSize()?.width ?? fitted.width);
+  await freshPage(page).dblclick();
   await expect(stripBack).toBeVisible();
-  const edge = await stillAfterFingers(pageIn(sheet));
-  expect(edge.x).toBeLessThan(fitted.x);
-  expect(Math.abs(edge.x)).toBeLessThan(1);
-  expect(Math.abs(edge.width - (page.viewportSize()?.width ?? 0))).toBeLessThan(1);
+  const edge = await still(zoom);
+  expect(edge).toBeGreaterThan(fitted);
+  const spread = await boxOf(freshPage(page));
+  expect(spread.x).toBeCloseTo(0);
+  expect(spread.width).toBeCloseTo(page.viewportSize()?.width ?? 0);
   await saveScreenshot(page, testInfo, "page-zoom-notebook-edge");
 
-  await zoomTo(page, sheet, between(fitted, edge, 0.2));
+  await zoomTo(page, freshPage(page), zoom, between(fitted, edge, 0.2));
   await expect(stripBack).toHaveCount(0);
-  expectWidth(await stillAfterFingers(pageIn(sheet)), fitted);
+  expectAt(await still(zoom), fitted);
   await expect(page.getByRole("button", { name: "Previous page" })).toBeVisible();
+
+  await zoomTo(page, freshPage(page), zoom, between(fitted, edge, 0.6));
+  await expect(stripBack).toBeVisible();
+  expectAt(await still(zoom), edge);
 });
 
-type Box = { x: number; y: number; width: number; height: number };
+type Measure = () => Promise<number>;
 
-function between(from: Box, to: Box, share: number): number {
-  return from.width + (to.width - from.width) * share;
+function hourApart(page: Page): Measure {
+  const hour = (label: string) => boxOf(page.getByText(new RegExp(`^${label}\\sAM$`)));
+  return async () => (await hour("11")).y - (await hour("10")).y;
 }
 
-function expectWidth(box: Box, like: Box) {
-  expect(Math.abs(box.width - like.width)).toBeLessThan(1);
+function headWidth(page: Page, space: string): Measure {
+  return async () => (await boxOf(page.getByText(new RegExp(`^${space} · `)))).width;
 }
 
-function pageIn(sheet: Locator): Locator {
-  return sheet.locator('div[style*="translateX"]').first();
+async function still(measure: Measure): Promise<number> {
+  let was = Number.NaN;
+  await expect
+    .poll(
+      async () => {
+        const now = await measure();
+        const steady = Math.abs(now - was) < 0.01;
+        was = now;
+        return steady;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  return was;
 }
 
-async function zoomTo(page: Page, sheet: Locator, width: number) {
-  const { width: now } = await boxOf(pageIn(sheet));
-  const from = 60;
-  await moveFingersApart(page, sheet, from, (from * width) / now);
+function between(from: number, to: number, share: number): number {
+  return from + (to - from) * share;
+}
+
+function expectAt(now: number, like: number) {
+  expect(Math.abs(now - like) / like).toBeLessThan(0.01);
+}
+
+async function zoomTo(page: Page, sheet: Locator, measure: Measure, to: number) {
+  const now = await measure();
+  await moveFingersApart(page, sheet, 60, (60 * to) / now);
 }
 
 async function moveFingersApart(page: Page, sheet: Locator, from: number, to: number) {
@@ -410,20 +444,4 @@ async function moveFingersApart(page: Page, sheet: Locator, from: number, to: nu
     });
   }
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-}
-
-async function stillAfterFingers(sheet: Locator) {
-  let was = "";
-  await expect
-    .poll(
-      async () => {
-        const now = JSON.stringify(await boxOf(sheet));
-        const still = now === was;
-        was = now;
-        return still;
-      },
-      { intervals: [300] },
-    )
-    .toBe(true);
-  return boxOf(sheet);
 }

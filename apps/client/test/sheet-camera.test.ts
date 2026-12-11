@@ -83,6 +83,28 @@ describe("opening a page by its width", () => {
   });
 });
 
+describe("opening a page on a desk with a margin of its own", () => {
+  it("fits the page to the desk's edges where it has no margin, as edge to edge", () => {
+    const edge = { width: 1000, height: 500, margin: 0 };
+
+    expect(openingCamera(edge, page, "width")).toEqual({ x: 0, y: 0, scale: 1000 / 600 });
+    expect(zoomLimits(edge, page).smallest).toBeCloseTo(500 / 800);
+  });
+
+  it("keeps the room beside the page's left edge whatever the margin", () => {
+    const edge = { width: 400, height: 848, aside: 64, margin: 0 };
+
+    expect(openingCamera(edge, page, "height")).toEqual({ x: 64, y: 0, scale: 848 / 800 });
+  });
+
+  it("can move the page sideways once it's wider than the desk's edges", () => {
+    const edge = { width: 600, height: 900, margin: 0 };
+
+    expect(fitsAcross(edge, page, 1)).toBe(true);
+    expect(fitsAcross(edge, page, 1.01)).toBe(false);
+  });
+});
+
 describe("opening a part of a page across the desk", () => {
   const column = { width: 400, height: 500, aside: 64, across: 168 };
 
