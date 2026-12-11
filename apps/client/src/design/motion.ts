@@ -1,0 +1,174 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  AccessibilityInfo,
+  Animated,
+  Dimensions,
+  Easing,
+  type EasingFunction,
+  Platform,
+  Vibration,
+} from "react-native";
+import {
+  boxShadow,
+  type Curve,
+  depth,
+  type Felt,
+  feltOn,
+  layoutFor,
+  letGoSpring,
+  liftedHold,
+  type Pace,
+  paces,
+  taps,
+} from "./tokens";
+
+const curves: Record<Curve, EasingFunction> = {
+  arrive: Easing.out(Easing.cubic),
+  leave: Easing.in(Easing.cubic),
+  even: Easing.linear,
+};
+
+/** Moves `value` to `toValue` at `pace`. */
+export function moveAt(
+  value: Animated.Value | Animated.ValueXY,
+  toValue: number | { x: number; y: number },
+  pace: Pace,
+  useNativeDriver: boolean,
+): Animated.CompositeAnimation {
+  return Animated.timing(value, {
+    toValue,
+    duration: pace.duration,
+    easing: curves[pace.curve],
+    useNativeDriver,
+  });
+}
+
+/** Carries `value` on to `toValue` once a finger lets it go, starting at the finger's `velocity`,
+ *  in the value's units a second, and slowing into place without passing it. */
+export function letGo(
+  value: Animated.Value,
+  toValue: number,
+  velocity: number,
+  useNativeDriver: boolean,
+): Animated.CompositeAnimation {
+  const { stiffness, mass } = letGoSpring;
+  return Animated.spring(value, {
+    toValue,
+    velocity,
+    stiffness,
+    mass,
+    damping: 2 * Math.sqrt(stiffness * mass),
+    overshootClamping: true,
+    useNativeDriver,
+  });
+}
+
+let reduced = false;
+let asked = false;
+const listeners = new Set<() => void>();
+
+function hear(now: boolean) {
+  if (now === reduced) return;
+  reduced = now;
+  for (const listener of listeners) listener();
+}
+
+function askOnce() {
+  if (asked) return;
+  asked = true;
+  AccessibilityInfo.isReduceMotionEnabled().then(hear, () => {});
+  AccessibilityInfo.addEventListener("reduceMotionChanged", hear);
+}
+
+function subscribe(listener: () => void) {
+  askOnce();
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Whether the system's setting to reduce motion is on now, for code outside React. */
+export function reducingMotion(): boolean {
+  askOnce();
+  return reduced;
+}
+
+/** Whether the system's setting to reduce motion is on: moves that only travel then dissolve where
+ *  they end, and what's lifted changes only its shadow. Moves made with a finger stay. */
+export function useReduceMotion(): boolean {
+  return useSyncExternalStore(subscribe, reducingMotion, reducingMotion);
+}
+
+/** Gives the tap felt for `what` on a phone whose browser can tap, and nothing elsewhere. */
+export function feel(what: Felt): void {
+  const app = Platform.OS === "web" ? "web" : "iPad";
+  if (!feltOn(layoutFor(Dimensions.get("window").width, app).device, app)) return;
+  const tap = taps[what];
+  Vibration.vibrate(typeof tap === "number" ? tap : [...tap]);
+}
+
+const liftWhereShadowHasDropped = 0.35;
+
+const noShadowShapedAsLifted = depth.lifted.map((shadow) => ({
+  ...shadow,
+  x: 0,
+  y: 0,
+  blur: 0,
+  colour: "rgba(60, 48, 30, 0)",
+}));
+
+/** How something lifted lies at a moment: its shadow, and how it's raised, turned and grown. */
+export type Lift = {
+  boxShadow: Animated.AnimatedInterpolation<string>;
+  transform: (
+    | { translateY: Animated.AnimatedInterpolation<number> }
+    | { rotate: Animated.AnimatedInterpolation<string> | string }
+    | { scale: Animated.AnimatedInterpolation<number> }
+  )[];
+};
+
+/** How something lies at rest, before it's lifted and once it has landed. */
+export type AtRest = {
+  /** Its shadow: none, as ink printed on paper, or as a sticker stuck on it. */
+  rest?: "printed" | "stuck";
+  /** How far it's turned, in degrees. */
+  turn?: number;
+};
+
+/** How something lifts into the hand while `held`: it rises, turns and grows at Touch as its shadow
+ *  drops away, and lands at Settle, its shadow tightening last, or with Reduce Motion on changes
+ *  only its shadow. Gives how it lies while it's lifted or landing, and null once it has landed. */
+export function useLift(held: boolean, { rest = "stuck", turn = 0 }: AtRest = {}): Lift | null {
+  const reduce = useReduceMotion();
+  const [lift] = useState(() => new Animated.Value(held ? 1 : 0));
+  const [active, setActive] = useState(held);
+  if (held && !active) setActive(true);
+  useEffect(() => {
+    const moving = moveAt(lift, held ? 1 : 0, held ? paces.touch : paces.settle, false);
+    moving.start(({ finished }) => {
+      if (finished && !held) setActive(false);
+    });
+    return () => moving.stop();
+  }, [lift, held]);
+  if (!active) return null;
+  const atRest = rest === "printed" ? noShadowShapedAsLifted : depth.stuck;
+  const boxShadowOf = lift.interpolate({
+    inputRange: [0, liftWhereShadowHasDropped, 1],
+    outputRange: [boxShadow(atRest), boxShadow(depth.lifted), boxShadow(depth.lifted)],
+  });
+  if (reduce) return { boxShadow: boxShadowOf, transform: [{ rotate: `${turn}deg` }] };
+  return {
+    boxShadow: boxShadowOf,
+    transform: [
+      { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -liftedHold.raise] }) },
+      {
+        rotate: lift.interpolate({
+          inputRange: [0, 1],
+          outputRange: [`${turn}deg`, `${liftedHold.turn}deg`],
+        }),
+      },
+      { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, liftedHold.scale] }) },
+    ],
+  };
+}

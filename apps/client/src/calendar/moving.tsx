@@ -1,15 +1,15 @@
 import type { Box, PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, type HostInstance, Platform, StyleSheet, View } from "react-native";
+import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-native";
+import { moveAt, reducingMotion, useReduceMotion } from "../design/motion";
+import { paces, travelPace } from "../design/tokens";
 import {
   type FittedPage,
   PageFitContext,
   type PageFitting,
   usePageFitting,
 } from "../page/page-fit";
-import { moveEasing, moveMilliseconds } from "../shell/cards-move";
 import {
-  alongMilliseconds,
   type CalendarMove,
   calendarMove,
   carried,
@@ -43,6 +43,9 @@ export type Moves = {
   /** How far the new view has grown or shrunk into place, from 0 to 1, at rest. */
   zoom: Animated.Value;
   zooming: Zoom | null;
+  /** Whether the papers dissolve in place rather than move, as with Reduce Motion on, unless a
+   *  finger moves them. */
+  dissolves: boolean;
   ahead: (view: CalendarView) => CalendarView;
   /** Starts `zoom` from where the new view's paper says it starts, unless it has started without
    *  it, and gives whether it did. */
@@ -69,9 +72,11 @@ export function useCalendarMoves(
   wide: boolean,
 ): { go: (next: CalendarView, show: () => void) => void; moves: Moves } {
   const [zooming, setZooming] = useState<Zoom | null>(null);
+  const [fingered, setFingered] = useState(false);
+  const dissolves = useReduceMotion() && !fingered;
   const latest = useRef({ shown, wide });
   latest.current = { shown, wide };
-  const [mover] = useState(() => new Mover(latest, setZooming));
+  const [mover] = useState(() => new Mover(latest, setZooming, setFingered));
   const drawn = drawnKey(shown);
   useEffect(() => mover.drawn(drawn), [mover, drawn]);
   const moves = useMemo<Moves>(
@@ -79,6 +84,7 @@ export function useCalendarMoves(
       along: mover.along,
       zoom: mover.zoom,
       zooming,
+      dissolves,
       ahead: mover.ahead,
       start: mover.start,
       paper: mover.paper,
@@ -86,7 +92,7 @@ export function useCalendarMoves(
       follow: mover.follow,
       release: mover.release,
     }),
-    [mover, zooming],
+    [mover, zooming, dissolves],
   );
   return { go: mover.go, moves };
 }
@@ -111,12 +117,25 @@ class Mover {
   #landing: ReturnType<typeof setTimeout> | null = null;
   #arrived = "";
   #goes = 0;
+  #fingered = false;
   readonly latest: { current: Latest };
   readonly setZooming: (zoom: Zoom | null) => void;
+  readonly setFingered: (fingered: boolean) => void;
 
-  constructor(latest: { current: Latest }, setZooming: (zoom: Zoom | null) => void) {
+  constructor(
+    latest: { current: Latest },
+    setZooming: (zoom: Zoom | null) => void,
+    setFingered: (fingered: boolean) => void,
+  ) {
     this.latest = latest;
     this.setZooming = setZooming;
+    this.setFingered = setFingered;
+  }
+
+  #byFinger(fingered: boolean) {
+    if (this.#fingered === fingered) return;
+    this.#fingered = fingered;
+    this.setFingered(fingered);
   }
 
   go = (next: CalendarView, show: () => void) => {
@@ -150,14 +169,11 @@ class Mover {
     this.zoom.stopAnimation();
     afterNextPaint(() => {
       if (this.#zooming !== zoom) return;
-      Animated.timing(this.zoom, {
-        toValue: 1,
-        duration: moveMilliseconds,
-        easing: moveEasing,
-        useNativeDriver,
-      }).start(({ finished }) => {
-        if (finished && this.#zooming === zoom) this.#endZoom();
-      });
+      moveAt(this.zoom, 1, travelPace("in", reducingMotion()), useNativeDriver).start(
+        ({ finished }) => {
+          if (finished && this.#zooming === zoom) this.#endZoom();
+        },
+      );
     });
     return true;
   };
@@ -183,6 +199,7 @@ class Mover {
   follow = (share: number) => {
     if (this.#phase === "out" || this.#phase === "landing") return;
     this.along.stopAnimation();
+    this.#byFinger(true);
     this.#phase = "held";
     this.#heldAt = share;
     this.along.setValue(share);
@@ -201,15 +218,13 @@ class Mover {
     }
     this.#target = next;
     if (this.#phase === "out") return;
-    const from = this.#phase === "held" ? this.#heldAt : 0;
+    const held = this.#phase === "held";
+    const from = held ? this.#heldAt : 0;
+    if (!held) this.#byFinger(false);
     this.#phase = "out";
     this.along.stopAnimation();
-    Animated.timing(this.along, {
-      toValue: -way,
-      duration: outMilliseconds(-way * from),
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver,
-    }).start(({ finished }) => {
+    const pace = { ...paces.alongOut, duration: outMilliseconds(-way * from) };
+    moveAt(this.along, -way, pace, useNativeDriver).start(({ finished }) => {
       const target = this.#target;
       if (!finished || this.#phase !== "out" || !target) return;
       this.#target = null;
@@ -251,15 +266,11 @@ class Mover {
 
   #settle() {
     this.#phase = "in";
-    Animated.timing(this.along, {
-      toValue: 0,
-      duration: alongMilliseconds.in,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver,
-    }).start(({ finished }) => {
+    moveAt(this.along, 0, paces.alongIn, useNativeDriver).start(({ finished }) => {
       if (!finished || this.#phase !== "in") return;
       this.#phase = "rest";
       this.#heading = null;
+      this.#byFinger(false);
     });
   }
 
@@ -315,6 +326,7 @@ class Mover {
     this.#phase = "rest";
     this.#target = null;
     this.#heading = null;
+    this.#byFinger(false);
   }
 }
 
@@ -476,6 +488,10 @@ function grow(grows: Grows, { x, y, scale }: Moved) {
 
 function movedStyle(moves: Moves, width: number, grows?: Grows) {
   const { along, zoom } = moves;
+  if (moves.dissolves) {
+    const shown = along.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
+    return { opacity: Animated.multiply(shown, zoom) };
+  }
   const slid = {
     translateX: along.interpolate({ inputRange: [-1, 1], outputRange: [-width, width] }),
   };

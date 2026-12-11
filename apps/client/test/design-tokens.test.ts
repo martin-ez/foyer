@@ -6,6 +6,7 @@ import {
   cardTextStyle,
   colours,
   depth,
+  feltOn,
   layoutFor,
   memberColours,
   notebookPrint,
@@ -13,8 +14,36 @@ import {
   sheetEdges,
   textLooks,
   textStyle,
+  travelPace,
   turnedPages,
 } from "../src/design/tokens";
+
+describe("travelPace", () => {
+  it("brings a page or view in coming to rest, and takes it away quicker, gone at speed", () => {
+    const coming = travelPace("in", false);
+    const going = travelPace("out", false);
+    expect(coming.curve).toBe("arrive");
+    expect(going.curve).toBe("leave");
+    expect(going.duration).toBeLessThan(coming.duration);
+  });
+
+  it("dissolves evenly, the same either way, with Reduce Motion on", () => {
+    expect(travelPace("in", true).curve).toBe("even");
+    expect(travelPace("out", true)).toEqual(travelPace("in", true));
+  });
+});
+
+describe("feltOn", () => {
+  it("taps on a phone, on the web", () => {
+    expect(feltOn("phone", "web")).toBe(true);
+  });
+
+  it("gives no taps on an iPad, even laid out as a phone, nor on a desktop", () => {
+    expect(feltOn("phone", "iPad")).toBe(false);
+    expect(feltOn("iPad", "iPad")).toBe(false);
+    expect(feltOn("desktop", "web")).toBe(false);
+  });
+});
 
 describe("layoutFor", () => {
   it("lays a window narrower than 700 points out as a phone, in the iPad app and on the web", () => {

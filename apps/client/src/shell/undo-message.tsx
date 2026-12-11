@@ -10,7 +10,6 @@ import {
 import {
   AccessibilityInfo,
   Animated,
-  Easing,
   type HostInstance,
   Platform,
   StyleSheet,
@@ -18,8 +17,9 @@ import {
   View,
 } from "react-native";
 import { Button } from "../design/buttons";
+import { moveAt, useReduceMotion } from "../design/motion";
 import { text, textState, useLayout } from "../design/styles";
-import { boxShadow, colours, depth, radii, sizes, spacing } from "../design/tokens";
+import { boxShadow, colours, depth, paces, radii, sizes, spacing } from "../design/tokens";
 import type { Size } from "../page/sheet-camera";
 import { useKeyboardHeight } from "./keyboard-height";
 import { useHeldList } from "./sheets";
@@ -35,8 +35,6 @@ type Offered = { offer: UndoOffer; id: number; shown: boolean };
 
 const shownMilliseconds = 6_000;
 const withScreenReaderMilliseconds = 15_000;
-const moveMilliseconds = 260;
-const easing = Easing.out(Easing.cubic);
 const useNativeDriver = Platform.OS !== "web";
 
 const OfferUndoContext = createContext<((offer: UndoOffer) => void) | null>(null);
@@ -118,6 +116,7 @@ function UndoMessage({
   const [frame, setFrame] = useState<Size>({ width: 0, height: 0 });
   const [height, setHeight] = useState<number>(sizes.message.height);
   const [motion] = useState(() => new Animated.Value(0));
+  const reduce = useReduceMotion();
   const present = offered !== null;
   const shown = offered?.shown ?? false;
   const list = useHeldList(layerRef, true);
@@ -133,17 +132,13 @@ function UndoMessage({
   latestGone.current = onGone;
   useEffect(() => {
     if (!present) return;
-    const moving = Animated.timing(motion, {
-      toValue: shown ? 1 : 0,
-      duration: moveMilliseconds,
-      easing,
-      useNativeDriver,
-    });
+    const pace = reduce ? paces.dissolve : shown ? paces.settle : paces.travelOut;
+    const moving = moveAt(motion, shown ? 1 : 0, pace, useNativeDriver);
     moving.start(({ finished }) => {
       if (finished && !shown) latestGone.current();
     });
     return () => moving.stop();
-  }, [motion, present, shown]);
+  }, [motion, present, shown, reduce]);
 
   return (
     <View
@@ -167,10 +162,12 @@ function UndoMessage({
             opacity: motion,
             transform: [
               {
-                translateY: motion.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [place.bottom + height, 0],
-                }),
+                translateY: reduce
+                  ? 0
+                  : motion.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [place.bottom + height, 0],
+                    }),
               },
             ],
           },

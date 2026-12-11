@@ -8,8 +8,9 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { moveAt, reducingMotion } from "../design/motion";
 import { useLayout } from "../design/styles";
-import { moveEasing, moveMilliseconds } from "../shell/cards-move";
+import { paces } from "../design/tokens";
 import { useSheetsOverList } from "../shell/sheets";
 import {
   type Box,
@@ -113,14 +114,13 @@ export function PageBesideList({
     motion.current?.stop();
     if (!widths) return;
     const toWidth = to === "whole" ? widths.whole.width : widths.beside.width;
+    if (reducingMotion()) {
+      spreadTo(to === "beside" ? null : { width: toWidth, byLayout: true });
+      return;
+    }
     const moving = new Animated.Value(width);
     moving.addListener(({ value }) => spreadTo({ width: value, byLayout: true }));
-    const animation = Animated.timing(moving, {
-      toValue: toWidth,
-      duration: moveMilliseconds,
-      easing: moveEasing,
-      useNativeDriver: false,
-    });
+    const animation = moveAt(moving, toWidth, paces.travelIn, false);
     motion.current = animation;
     animation.start(({ finished }) => {
       moving.removeAllListeners();

@@ -1,8 +1,28 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, type ViewStyle } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+  Animated,
+  Platform,
+  Pressable,
+  type PressableProps,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  type ViewStyle,
+} from "react-native";
+import { moveAt } from "./motion";
 import { Picture, type PictureName } from "./pictures";
 import { text, textState, useLayout } from "./styles";
-import { boxShadow, colours, depth, lines, pressedSink, radii, sizes, spacing } from "./tokens";
+import {
+  boxShadow,
+  colours,
+  depth,
+  lines,
+  paces,
+  pressedSink,
+  radii,
+  sizes,
+  spacing,
+} from "./tokens";
 
 /** How a button looks: ink, filled dark, for the one thing to do; pencil, outlined, for any other;
  *  reversed, words in paper, on something filled dark, such as Undo on its message; and bare,
@@ -46,7 +66,7 @@ export function Button({
   const pictureSize =
     picture === "add" || picture === "close" ? sizes.icon.round : sizes.icon.button;
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       aria-disabled={disabled}
@@ -58,7 +78,7 @@ export function Button({
       onHoverOut={onHeld && (() => onHeld(false))}
       onFocus={onHeld && (() => onHeld(true))}
       onBlur={onHeld && (() => onHeld(false))}
-      style={({ pressed }) => [
+      look={(pressed) => [
         styles.words,
         small ? styles.small : null,
         picture ? styles.withPicture : null,
@@ -76,7 +96,7 @@ export function Button({
       >
         {title}
       </Text>
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -98,17 +118,17 @@ export function RoundButton({
 }) {
   const ink = disabled ? colours.faint : look === "ink" ? colours.sticker : colours.strong;
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-disabled={disabled}
       disabled={disabled}
       focusable={!disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.round, ...looksFor(look, pressed, disabled)]}
+      look={(pressed) => [styles.round, ...looksFor(look, pressed, disabled)]}
     >
       <Picture picture={picture} size={sizes.icon.round} colour={ink} />
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -131,7 +151,7 @@ export function PictureButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-disabled={disabled}
@@ -140,9 +160,8 @@ export function PictureButton({
       focusable={!disabled}
       hitSlop={small ? (sizes.touchTarget - sizes.captureSheet.chip) / 2 : undefined}
       onPress={onPress}
-      style={({ pressed }) => [
+      look={() => [
         small ? styles.bareSmall : styles.bare,
-        pressed ? pressedIn : null,
         small && expanded ? styles.bareOpen : null,
       ]}
     >
@@ -151,7 +170,7 @@ export function PictureButton({
         size={small ? sizes.icon.button : sizes.icon.large}
         colour={disabled ? colours.faint : small ? colours.label : colours.strong}
       />
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -168,15 +187,15 @@ export function Tab({
 }) {
   const look = selected ? "ink" : "pencil";
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="tab"
       aria-selected={selected}
       hitSlop={(sizes.touchTarget - sizes.smallButton) / 2}
       onPress={onPress}
-      style={({ pressed }) => [styles.words, styles.small, ...looksFor(look, pressed, false)]}
+      look={(pressed) => [styles.words, styles.small, ...looksFor(look, pressed, false)]}
     >
       <Text style={[text.smallButton, selected ? textState.reversed : null]}>{title}</Text>
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -206,14 +225,14 @@ export function Chip({
   const choice = chosen !== undefined;
   const ink = chosen ? colours.sticker : faint ? colours.faint : colours.strong;
   return (
-    <Pressable
+    <Sinking
       accessibilityRole={choice ? "radio" : "button"}
       aria-checked={chosen}
       aria-expanded={expanded}
       accessibilityLabel={label}
       hitSlop={(sizes.touchTarget - sizes.captureSheet.chip) / 2}
       onPress={onPress}
-      style={({ pressed }) => [
+      look={(pressed) => [
         styles.chip,
         faint ? styles.chipFaint : null,
         chosen ? styles.chosen : pressed || expanded ? looks.pencil.pressed : null,
@@ -230,7 +249,7 @@ export function Chip({
       >
         {title}
       </Text>
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -246,20 +265,20 @@ export function SendButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-disabled={disabled}
       disabled={disabled}
       hitSlop={(sizes.touchTarget - sizes.captureSheet.send) / 2}
       onPress={onPress}
-      style={({ pressed }) => [
+      look={(pressed) => [
         styles.send,
         disabled ? looks.ink.off : pressed ? looks.ink.pressed : null,
       ]}
     >
       <Picture picture="send" size={sizes.mark.small} colour={colours.sticker} />
-    </Pressable>
+    </Sinking>
   );
 }
 
@@ -278,19 +297,55 @@ export function CaptureButton({
   const { wide } = useLayout();
   const size = wide ? sizes.capture.wide : sizes.capture.phone;
   return (
-    <Pressable
+    <Sinking
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-expanded={expanded}
       onPress={onPress}
-      style={({ pressed }) => [
+      look={(pressed) => [
         styles.capture,
         { width: size, height: size },
         pressed ? looks.ink.pressed : null,
       ]}
     >
       <Picture picture="add" size={sizes.icon.capture} colour={colours.sticker} />
-    </Pressable>
+    </Sinking>
+  );
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const useNativeDriver = Platform.OS !== "web";
+
+/** Something pressed like a button, such as a round button lying over a page: it sinks
+ *  `pressedSink` into the paper as it's pressed and rises again once it's let go, both at the Touch
+ *  pace, and looks as `look` gives while it's `pressed` or not. */
+export function Sinking({
+  look,
+  onPressIn,
+  onPressOut,
+  ...props
+}: Omit<PressableProps, "style"> & { look: (pressed: boolean) => StyleProp<ViewStyle> }) {
+  const [pressed, setPressed] = useState(false);
+  const [sink] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const moving = moveAt(sink, pressed ? pressedSink : 0, paces.touch, useNativeDriver);
+    moving.start();
+    return () => moving.stop();
+  }, [sink, pressed]);
+  return (
+    <AnimatedPressable
+      {...props}
+      onPressIn={(event) => {
+        setPressed(true);
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        setPressed(false);
+        onPressOut?.(event);
+      }}
+      style={[look(pressed), { transform: [{ translateY: sink }] }]}
+    />
   );
 }
 
@@ -299,27 +354,25 @@ function looksFor(look: ButtonLook, pressed: boolean, disabled: boolean): (ViewS
   return [looking.rest, disabled ? looking.off : pressed ? looking.pressed : null];
 }
 
-const pressedIn: ViewStyle = { transform: [{ translateY: pressedSink }] };
-
 const looks = {
   ink: StyleSheet.create({
     rest: { backgroundColor: colours.black, borderColor: colours.black },
-    pressed: { ...pressedIn, boxShadow: boxShadow(depth.pressed) },
+    pressed: { boxShadow: boxShadow(depth.pressed) },
     off: { backgroundColor: colours.rule, borderColor: colours.rule },
   }),
   pencil: StyleSheet.create({
     rest: { borderColor: colours.outline },
-    pressed: { ...pressedIn, backgroundColor: colours.shade, borderColor: colours.faint },
+    pressed: { backgroundColor: colours.shade, borderColor: colours.faint },
     off: { borderColor: colours.rule },
   }),
   reversed: StyleSheet.create({
     rest: { borderColor: "transparent" },
-    pressed: { ...pressedIn, boxShadow: boxShadow(depth.pressed) },
+    pressed: { boxShadow: boxShadow(depth.pressed) },
     off: {},
   }),
   bare: StyleSheet.create({
     rest: { borderColor: "transparent" },
-    pressed: { ...pressedIn, backgroundColor: colours.shade },
+    pressed: { backgroundColor: colours.shade },
     off: {},
   }),
   paper: StyleSheet.create({
@@ -328,7 +381,7 @@ const looks = {
       borderColor: colours.page,
       boxShadow: boxShadow(depth.overPage),
     },
-    pressed: { ...pressedIn, backgroundColor: colours.shade, borderColor: colours.shade },
+    pressed: { backgroundColor: colours.shade, borderColor: colours.shade },
     off: { borderColor: colours.rule },
   }),
 };

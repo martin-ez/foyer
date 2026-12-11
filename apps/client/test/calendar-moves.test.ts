@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  alongMilliseconds,
   calendarMove,
   carried,
   onScreen,
@@ -8,6 +7,7 @@ import {
   type Rect,
   unmoved,
 } from "../src/calendar/calendar-moves";
+import { paces } from "../src/design/tokens";
 
 describe("calendarMove", () => {
   it("moves along to a later day, week or month, which comes in from the right", () => {
@@ -110,8 +110,8 @@ describe("calendarMove", () => {
 
 describe("outMilliseconds", () => {
   it("takes the whole time from rest, and less the further a finger took the paper", () => {
-    expect(outMilliseconds(0)).toBe(alongMilliseconds.out);
-    expect(outMilliseconds(0.5)).toBe(alongMilliseconds.out / 2);
+    expect(outMilliseconds(0)).toBe(paces.alongOut.duration);
+    expect(outMilliseconds(0.5)).toBe(paces.alongOut.duration / 2);
   });
 
   it("never leaves in a jump", () => {

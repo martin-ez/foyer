@@ -3,7 +3,6 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,9 +16,10 @@ import { type EventTimeDraft, nextHourDraft, timeFromDraft } from "../calendar/e
 import { keepLastSpace } from "../calendar/last-space";
 import { Button, Chip, PictureButton, SendButton } from "../design/buttons";
 import { Field } from "../design/field";
+import { moveAt } from "../design/motion";
 import { Picture, type PictureName } from "../design/pictures";
 import { text, textState, unseen } from "../design/styles";
-import { boxShadow, colours, depth, lines, radii, sizes, spacing } from "../design/tokens";
+import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "../design/tokens";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useOpenItem, useOpenNotebook } from "../shell/layers";
@@ -48,7 +48,6 @@ const kinds: Record<CaptureKind, { title: string; picture: PictureName; writes: 
 const kindsInOrder: CaptureKind[] = ["task", "note", "event"];
 
 const useNativeDriver = Platform.OS !== "web";
-const chipsMilliseconds = 120;
 
 type Opened = "kinds" | "spaces" | "when";
 
@@ -426,12 +425,7 @@ function WhenDone({ onClear, onDone }: { onClear?: () => void; onDone: () => voi
 function FadeIn({ children }: { children: ReactNode }) {
   const [opacity] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    const fading = Animated.timing(opacity, {
-      toValue: 1,
-      duration: chipsMilliseconds,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver,
-    });
+    const fading = moveAt(opacity, 1, paces.touch, useNativeDriver);
     fading.start();
     return () => fading.stop();
   }, [opacity]);

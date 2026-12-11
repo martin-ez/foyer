@@ -4,6 +4,7 @@ import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useCarrying } from "../cards/space-tray";
+import { feel } from "../design/motion";
 import { text } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
 import { memberColour } from "../people/members";
@@ -118,6 +119,7 @@ export function TaskList({
       gestures: {
         lifted: (at, row) => {
           pickedUp.current = at;
+          feel("lift");
           setHeld({ id, by: 0, away: false });
           onHolding?.(true);
           const indent = depth * sizes.row.indent;

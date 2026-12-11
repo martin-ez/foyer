@@ -6,7 +6,6 @@ import {
   depth,
   type Layout,
   layoutFor,
-  liftedHold,
   lines,
   radii,
   sizes,
@@ -72,16 +71,6 @@ export const band: ViewStyle = {
   backgroundColor: colours.sticker,
   borderBottomColor: colours.rule,
   borderBottomWidth: lines.hairline,
-};
-
-/** Something held: raised, turned and a little larger, with a deeper shadow. */
-export const lifted: ViewStyle = {
-  boxShadow: boxShadow(depth.lifted),
-  transform: [
-    { translateY: -liftedHold.raise },
-    { rotate: `${liftedHold.turn}deg` },
-    { scale: liftedHold.scale },
-  ],
 };
 
 /** Text there for the checks to read, too small and clear for anyone to see. */
