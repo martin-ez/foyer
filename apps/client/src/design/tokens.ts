@@ -537,7 +537,8 @@ export const paces = {
   /** A press: a button sinking under the finger and rising again, or something lifting into the
    *  hand. */
   touch: { duration: 120, curve: "arrive" },
-  /** Each stroke of a mark Foyer draws, such as a task's tick. */
+  /** Each stroke of a mark Foyer draws, such as a task's tick, or what it prints on a fresh page
+   *  turned to, such as a notebook's head. */
   ink: { duration: 260, curve: "arrive" },
   /** The line drawn through a ticked task's title, after its tick, quicker as it's straight. */
   strike: { duration: 200, curve: "arrive" },

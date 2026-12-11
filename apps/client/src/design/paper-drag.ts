@@ -1,5 +1,5 @@
 import { Animated } from "react-native";
-import { crossesLetGo, FingerSpeed, pastTheEnds, restAfterLetGo } from "./letting-go";
+import { crossesLetGo, type Ends, FingerSpeed, pastTheEnds, restAfterLetGo } from "./letting-go";
 import { feel, letGo, moveAt } from "./motion";
 import type { LetGoPoint, Pace } from "./tokens";
 
@@ -9,8 +9,9 @@ export type PaperDragOptions = {
   rests: () => readonly number[];
   /** Where it's let go, and how fast a flick is. */
   letGoAt: LetGoPoint;
-  /** Whether a drag past its first or last rest `stop`s there, or `slow`s down past it. */
-  ends?: "stop" | "slow";
+  /** Whether a drag past its first or last rest `stop`s there, or `slow`s down past it: at both
+   *  ends, or at each as it says. */
+  ends?: Ends;
   /** Whether a phone clicks as a drag crosses its let-go point, either way. */
   felt?: boolean;
   /** How many points on the screen one of its units spans, to tell when a move Foyer makes on its
