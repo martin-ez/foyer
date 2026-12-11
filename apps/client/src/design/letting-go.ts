@@ -44,15 +44,23 @@ export function crossesLetGo(
 /** How much of a drag past the first or last rest moves the paper, where it `slows`. */
 export const shareOfADragPastTheEnds = 0.3;
 
+/** What a drag does past an end of its rests: `stop` there, or `slow` down past it. */
+export type End = "stop" | "slow";
+
+/** What a drag does past both its first and last rests, or past each of them. */
+export type Ends = End | { readonly first: End; readonly last: End };
+
 /** Where paper dragged to `at` lies, past its first or last rest: stopped at it, or slowed down
- *  past it. */
-export function pastTheEnds(rests: readonly number[], at: number, ends: "stop" | "slow"): number {
+ *  past it, as `ends` says for that end. */
+export function pastTheEnds(rests: readonly number[], at: number, ends: Ends): number {
   if (rests.length === 0) return at;
   const first = Math.min(...rests);
   const last = Math.max(...rests);
-  const slowed = ends === "slow" ? shareOfADragPastTheEnds : 0;
-  if (at < first) return first + (at - first) * slowed;
-  if (at > last) return last + (at - last) * slowed;
+  const { first: beforeFirst, last: pastLast } =
+    typeof ends === "string" ? { first: ends, last: ends } : ends;
+  const slowed = (end: End) => (end === "slow" ? shareOfADragPastTheEnds : 0);
+  if (at < first) return first + (at - first) * slowed(beforeFirst);
+  if (at > last) return last + (at - last) * slowed(pastLast);
   return at;
 }
 

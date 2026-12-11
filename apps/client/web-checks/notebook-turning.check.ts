@@ -103,7 +103,9 @@ test("on a phone, turns a notebook's page with a swipe that it follows, and lets
   await expect(freshPage(page)).toBeVisible();
   await expect(saysPage(page, 2, 2)).toBeVisible();
 
-  await swipe(page, freshPage(page), -0.7);
+  await swipe(page, freshPage(page), -0.7, {
+    meanwhile: () => saveScreenshot(page, testInfo, "notebook-turning-back-cover"),
+  });
   await expect(saysPage(page, 2, 2)).toBeVisible();
 
   await swipe(page, freshPage(page), 0.4, {
