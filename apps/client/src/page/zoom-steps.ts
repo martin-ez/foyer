@@ -86,6 +86,13 @@ export function doubleTapped(widths: StepWidths, width: number, before: ZoomStep
   return before === "across" && widths.across === undefined ? "fitted" : before;
 }
 
+/** The step a page `width` wide steps back to: the widest step narrower than it, edge to edge
+ *  from closer than that, or fitted where none is. */
+export function stepBackFrom(widths: StepWidths, width: number): ZoomStep {
+  const narrower = stepsOf(widths).filter(([, at]) => at < width - stepSlop);
+  return narrower[narrower.length - 1]?.[0] ?? "fitted";
+}
+
 /** The step a page opens at, from what the device kept, `kept`: fitted when it kept nothing it
  *  knows. A screen without across lays a page kept across as it's fitted. */
 export function keptStep(kept: string | null): ZoomStep {

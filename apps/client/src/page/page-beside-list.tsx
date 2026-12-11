@@ -245,10 +245,10 @@ export function PageBesideList({
               <PageStrip
                 name={name}
                 where={where}
-                back={stepBackLabel[kind]}
+                back={stepBackLabel[kind][zoom.back === "edge" ? "edge" : "across"]}
                 shown={toEdge}
                 writing={zoom.writing}
-                onBack={() => zoom.moveTo("across")}
+                onBack={zoom.stepBack}
               />
             ) : null}
           </View>
@@ -258,9 +258,15 @@ export function PageBesideList({
   );
 }
 
-const stepBackLabel: Record<PageKind, string> = {
-  notebook: "Lay the notebook back across the width",
-  day: "Lay the day's page back across the width",
+const stepBackLabel: Record<PageKind, Record<"across" | "edge", string>> = {
+  notebook: {
+    across: "Lay the notebook back across the width",
+    edge: "Lay the notebook back edge to edge",
+  },
+  day: {
+    across: "Lay the day's page back across the width",
+    edge: "Lay the day's page back edge to edge",
+  },
 };
 
 function placed(box: Box | undefined): ViewStyle {

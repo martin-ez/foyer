@@ -6,6 +6,7 @@ import {
   keptStep,
   restAfterZoom,
   spreadOf,
+  stepBackFrom,
   stepSlop,
   widthAt,
 } from "../src/page/zoom-steps";
@@ -128,6 +129,33 @@ describe("a finger's double tap", () => {
     expect(doubleTapped(wide, 1100, "edge")).toBe("across");
     expect(doubleTapped(phone, 390, "edge")).toBe("fitted");
     expect(doubleTapped(phone, 390, "across")).toBe("fitted");
+  });
+});
+
+describe("stepping a page back", () => {
+  it("takes a page closer than edge to edge back to edge to edge", () => {
+    expect(stepBackFrom(wide, 2500)).toBe("edge");
+    expect(stepBackFrom(phone, 800)).toBe("edge");
+  });
+
+  it("takes a page back to the step before the one it lies at", () => {
+    expect(stepBackFrom(wide, 1100)).toBe("across");
+    expect(stepBackFrom(wide, 900)).toBe("fitted");
+    expect(stepBackFrom(phone, 390)).toBe("fitted");
+  });
+
+  it("takes a page between two steps back to the narrower one", () => {
+    expect(stepBackFrom(wide, 1000)).toBe("across");
+    expect(stepBackFrom(wide, 600)).toBe("fitted");
+  });
+
+  it("counts a page within the slop of a step as at that step", () => {
+    expect(stepBackFrom(wide, 1100 + stepSlop / 2)).toBe("across");
+    expect(stepBackFrom(wide, 900 + stepSlop / 2)).toBe("fitted");
+  });
+
+  it("leaves a fitted page fitted", () => {
+    expect(stepBackFrom(wide, 400)).toBe("fitted");
   });
 });
 

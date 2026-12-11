@@ -208,6 +208,7 @@ test("zooms a day's page in steps with two fingers: across the width once past i
   const dayBar = bar(page, "The day's page");
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
   const stripBack = page.getByRole("button", { name: "Lay the day's page back across the width" });
+  const stripToEdge = page.getByRole("button", { name: "Lay the day's page back edge to edge" });
   const zoom = hourApart(page);
   await expect(dayBar).toBeVisible();
   const beside = await still(zoom);
@@ -248,9 +249,13 @@ test("zooms a day's page in steps with two fingers: across the width once past i
   expectAt(await still(zoom), edge);
 
   await zoomTo(page, sheet, zoom, edge * 1.5);
-  await expect(stripBack).toBeVisible();
+  await expect(stripToEdge).toBeVisible();
   expectAt(await still(zoom), edge * 1.5);
   await saveScreenshot(page, testInfo, "page-zoom-day-closer");
+
+  await stripToEdge.click();
+  await expect(stripBack).toBeVisible();
+  expectAt(await still(zoom), edge);
 
   await stripBack.click();
   await expect(stripBack).toHaveCount(0);
@@ -350,7 +355,7 @@ test("spreads a day's page on a phone over the title to the screen's edges, and 
   expectAt(await still(zoom), fitted);
 });
 
-test("spreads a space's notebook on a phone over its title to the screen's edges, and lays it back over the list", async ({
+test("spreads a space's notebook on a phone over its title to the screen's edges and closer, and lays it back a step at a time", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone lays the notebook over its list.");
@@ -378,6 +383,19 @@ test("spreads a space's notebook on a phone over its title to the screen's edges
   await zoomTo(page, freshPage(page), zoom, between(fitted, edge, 0.6));
   await expect(stripBack).toBeVisible();
   expectAt(await still(zoom), edge);
+
+  const stripToEdge = page.getByRole("button", { name: "Lay the notebook back edge to edge" });
+  await zoomTo(page, freshPage(page), zoom, edge * 1.5);
+  await expect(stripToEdge).toBeVisible();
+  expectAt(await still(zoom), edge * 1.5);
+
+  await stripToEdge.click();
+  await expect(stripBack).toBeVisible();
+  expectAt(await still(zoom), edge);
+
+  await stripBack.click();
+  await expect(stripBack).toHaveCount(0);
+  expectAt(await still(zoom), fitted);
 });
 
 type Measure = () => Promise<number>;

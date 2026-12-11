@@ -152,10 +152,10 @@ export function PageOnPhone({
           <PageStrip
             name={name}
             where={where}
-            back={stepBackLabel[kind]}
+            back={stepBackLabel[kind][zoom.back === "edge" ? "edge" : "fitted"]}
             shown={out}
             writing={zoom.writing}
-            onBack={() => zoom.moveTo("fitted")}
+            onBack={zoom.stepBack}
           />
         ) : (
           corner
@@ -167,9 +167,15 @@ export function PageOnPhone({
 
 const noInset = { left: 0, right: 0 };
 
-const stepBackLabel: Record<PageKind, string> = {
-  notebook: "Lay the notebook back over the list",
-  day: "Lay the day's page back over the list",
+const stepBackLabel: Record<PageKind, Record<"fitted" | "edge", string>> = {
+  notebook: {
+    fitted: "Lay the notebook back over the list",
+    edge: "Lay the notebook back edge to edge",
+  },
+  day: {
+    fitted: "Lay the day's page back over the list",
+    edge: "Lay the day's page back edge to edge",
+  },
 };
 
 type Frame = { left: number; top: number; width: number; height: number };

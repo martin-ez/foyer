@@ -11,6 +11,7 @@ import {
   keptStep,
   restAfterZoom,
   type StepWidths,
+  stepBackFrom,
   stepSlop,
   widthAt,
   type ZoomStep,
@@ -28,8 +29,12 @@ export type ZoomSteps = {
   byLayout: boolean;
   /** The widest the fingers zoom it to, once its steps are known. */
   largest: number | null;
+  /** The step `stepBack` settles the page at. */
+  back: ZoomStep;
   /** Settles the page at `step`. */
   moveTo: (step: ZoomStep) => void;
+  /** Settles the page one step back from where it is. */
+  stepBack: () => void;
   onWidth: (width: number) => void;
   onLetGo: () => void;
   onCatch: () => void;
@@ -103,6 +108,12 @@ export function useZoomSteps(kind: PageKind, widths: StepWidths | null): ZoomSte
     };
     return {
       moveTo: (step: ZoomStep) => moveTo(step),
+      stepBack: () => {
+        const { widths } = latest.current;
+        const width = widthNow();
+        if (!widths || width === null) return;
+        moveTo(stepBackFrom(widths, width));
+      },
       onWidth: (width: number) => {
         stop();
         setZoom({ step: latest.current.zoom.step, width, byLayout: false });
@@ -157,9 +168,11 @@ export function useZoomSteps(kind: PageKind, widths: StepWidths | null): ZoomSte
     [],
   );
 
+  const width = widths ? (zoom.width ?? widthAt(widths, zoom.step)) : null;
   return {
-    width: widths ? (zoom.width ?? widthAt(widths, zoom.step)) : null,
+    width,
     step: zoom.step,
+    back: widths && width !== null ? stepBackFrom(widths, width) : "fitted",
     byLayout: zoom.byLayout,
     largest: widths ? closestWidth(widths) : null,
     ...moves,

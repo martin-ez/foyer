@@ -53,11 +53,18 @@ name: Zooms a day's page and a notebook in steps as fingers do, settling at each
 
 - openLink: foyer://dev/zoom?scale=${output.edge * 1.5}${output.at}
 - waitForAnimationToEnd
-- assertVisible: Lay the day's page back across the width
+- assertVisible: Lay the day's page back edge to edge
 - copyTextFrom:
     id: page-rest
 - assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.edge * 1.5) < 0.02}
 - takeScreenshot: zoom-steps-day-closer-ipad
+
+- tapOn: Lay the day's page back edge to edge
+- waitForAnimationToEnd
+- assertVisible: Lay the day's page back across the width
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.edge) < 0.01}
 
 - doubleTapOn:
     point: 70%, 60%
