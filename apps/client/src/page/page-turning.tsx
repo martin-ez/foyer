@@ -138,7 +138,7 @@ export function TurningLeaf({
 
 /** The next page, lying under the shown one as it turns on, with what's printed on it, or after the
  *  last page the back cover, in its colour, shaded by the page over it, unless Reduce Motion is
- *  on. */
+ *  on. It lies flat, so it's cut off at the desk's edges, as the shown page is. */
 export function UnderTheLeaf({
   turning,
   frame,
@@ -152,37 +152,39 @@ export function UnderTheLeaf({
   if (!next && !cover) return null;
   const box = boxOf(frame, next?.size);
   return (
-    <Animated.View
-      style={[
-        styles.page,
-        box,
-        next ? null : [styles.cover, { backgroundColor: cover }],
-        {
-          opacity: turn.interpolate({
-            inputRange: [0, 0.001],
-            outputRange: [0, 1],
-            extrapolate: "clamp",
-          }),
-        },
-      ]}
-    >
-      {next ? <PrintedOnNext next={next} scale={frame.camera.scale} /> : null}
-      {reduce ? null : (
-        <Animated.View
-          style={[
-            styles.shade,
-            styles.whole,
-            {
-              opacity: turn.interpolate({
-                inputRange: [0, 1],
-                outputRange: [pageTurn.shade, 0],
-                extrapolate: "clamp",
-              }),
-            },
-          ]}
-        />
-      )}
-    </Animated.View>
+    <View style={styles.onTheDesk}>
+      <Animated.View
+        style={[
+          styles.page,
+          box,
+          next ? null : [styles.cover, { backgroundColor: cover }],
+          {
+            opacity: turn.interpolate({
+              inputRange: [0, 0.001],
+              outputRange: [0, 1],
+              extrapolate: "clamp",
+            }),
+          },
+        ]}
+      >
+        {next ? <PrintedOnNext next={next} scale={frame.camera.scale} /> : null}
+        {reduce ? null : (
+          <Animated.View
+            style={[
+              styles.shade,
+              styles.whole,
+              {
+                opacity: turn.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [pageTurn.shade, 0],
+                  extrapolate: "clamp",
+                }),
+              },
+            ]}
+          />
+        )}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -292,6 +294,15 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   leaf: { flex: 1, overflow: "hidden" },
   whole: { left: 0, top: 0, right: 0, bottom: 0 },
+  onTheDesk: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    overflow: "hidden",
+    pointerEvents: "none",
+  },
   page: {
     position: "absolute",
     overflow: "hidden",
