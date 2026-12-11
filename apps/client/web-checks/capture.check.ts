@@ -18,6 +18,8 @@ import {
   closeCapture,
   kindButton,
   openCapture,
+  pickDay,
+  pickedDay,
   pickSpace,
   sendButton,
   spaceChip,
@@ -26,6 +28,7 @@ import {
 import { connectAtFakeGoogle } from "./google-calendar";
 import { closeAllCards, openCard, showAllCards } from "./moving";
 import { notebookLayer, notePage } from "./notes";
+import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
@@ -116,8 +119,7 @@ test("starts with the kind, the line and the send button, and shows the chips fr
   page,
 }, testInfo) => {
   await open(page);
-  await openToday(page);
-  await show(page, "Week");
+  await openCard(page, "Inbox");
   await openCapture(page);
   await expect(captureField(page)).toHaveAttribute("placeholder", "Capture a task");
   await expect(sendButton(page)).toBeDisabled();
@@ -169,13 +171,16 @@ test("starts the capture from the view in front: a space, the Calendar's day, or
 
   await show(page, "Week");
   const onWeek = `Captured on a week ${Date.now()}`;
+  const firstNotPast = await page.evaluate(() => (new Date().getDay() === 0 ? 1 : 0));
   await openCapture(page);
-  await expect(whenChip(page)).toHaveCount(0);
+  await expect(whenChip(page)).toHaveAccessibleName(
+    `When: ${await chipDayInBrowser(page, firstNotPast)}`,
+  );
   await capture(page, onWeek);
   await closeCapture(page);
   await show(page, "Month");
   await openCapture(page);
-  await expect(whenChip(page)).toHaveCount(0);
+  await expect(whenChip(page)).toHaveAccessibleName(`When: ${await chipDayInBrowser(page, 1)}`);
   await closeCapture(page);
   await saved(page);
 
@@ -274,9 +279,7 @@ test("captures an event, from the next whole hour, on the day the Calendar shows
   await expect(captureField(page)).toHaveValue(dentist);
   await expect(spaceChip(page, space)).toBeVisible({ timeout: 30_000 });
   await whenChip(page).click();
-  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
-    await nextHourInBrowser(page),
-  );
+  await expect(sheet.getByLabel("Starts at")).toHaveValue(await nextHourInBrowser(page));
   await saveScreenshot(page, testInfo, "capture-event");
   await sendButton(page).click();
   await expect(status(page)).toHaveText(`“${dentist}” is in ${space}`);
@@ -296,29 +299,25 @@ test("captures an event, from the next whole hour, on the day the Calendar shows
   await chooseKind(page, "Event");
   await expect(spaceChip(page, "Personal")).toBeVisible();
   await whenChip(page).click();
-  const fromWeek = await dayInBrowser(page, await capturedEventDay(page));
-  await expect(sheet.getByLabel("First day")).toHaveValue(fromWeek.date);
-  await captureField(page).press("Escape");
-  await expect(sheet.getByLabel("First day")).toBeHidden();
+  await expect(pickedDay(page, await describeWeekday(page, 1, 0))).toBeChecked();
+  await whenChip(page).click();
+  await expect(sheet.getByRole("checkbox", { name: "All day" })).toBeHidden();
   await closeCapture(page);
 
-  const ahead = await dayInBrowser(page, 3);
   const aheadPage = await openDayFromToday(page, 3);
   const plumber = `Plumber ${Date.now()}`;
   await openCapture(page);
   await chooseKind(page, "Event");
   await whenChip(page).click();
-  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
-  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
-    await nextHourInBrowser(page),
-  );
+  await expect(pickedDay(page, await describeDayInBrowser(page, 3))).toBeChecked();
+  await expect(sheet.getByLabel("Starts at")).toHaveValue(await nextHourInBrowser(page));
   await captureField(page).fill(plumber);
   await saveScreenshot(page, testInfo, "capture-event-on-another-day");
   await sendButton(page).click();
   await expect(status(page)).toHaveText(`“${plumber}” is in Personal`);
   await whenChip(page).click();
-  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
-  await captureField(page).press("Escape");
+  await expect(pickedDay(page, await describeDayInBrowser(page, 3))).toBeChecked();
+  await whenChip(page).click();
   await closeCapture(page);
   await expect(aheadPage.getByRole("button", { name: `Event: ${plumber}` })).toBeVisible();
 
@@ -379,7 +378,7 @@ test(
     await openCapture(page);
     await whenChip(page).click();
     await captureSheet(page).getByRole("button", { name: "Clear" }).click();
-    await captureSheet(page).getByRole("button", { name: "Done" }).click();
+    await whenChip(page).click();
     await expect(whenChip(page)).toHaveAccessibleName("When: no date");
     await capture(page, undated);
     await closeCapture(page);
@@ -396,10 +395,10 @@ test(
     await captureField(page).fill(dated);
     await pickSpace(page, space);
     await whenChip(page).click();
-    await captureSheet(page).getByLabel("Date", { exact: true }).fill(day.date);
+    await pickDay(page, day.date);
     await captureSheet(page).getByLabel("Time", { exact: true }).fill("19:00");
     await saveScreenshot(page, testInfo, "capture-when");
-    await captureSheet(page).getByRole("button", { name: "Done" }).click();
+    await whenChip(page).click();
     await expect(whenChip(page)).toHaveAccessibleName(
       `When: ${await chipDayInBrowser(page, 2)} · ${seven}`,
     );

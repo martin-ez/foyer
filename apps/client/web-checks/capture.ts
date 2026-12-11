@@ -80,14 +80,56 @@ export async function pickSpace(page: Page, space: string) {
   await expect(spaceChip(page, space)).toBeVisible();
 }
 
-/** Opens the capture on Event, from the view in front, with its days and times open under its
- *  line, and gives its sheet. */
+/** Opens the capture on Event, from the view in front, with its month and times open, and gives
+ *  its sheet. */
 export async function captureEvent(page: Page): Promise<Locator> {
   await openCapture(page);
   await chooseKind(page, "Event");
   await whenChip(page).click();
-  await expect(captureSheet(page).getByLabel("First day")).toBeVisible();
+  await expect(captureSheet(page).getByRole("checkbox", { name: "All day" })).toBeVisible();
   return captureSheet(page);
+}
+
+/** The day named `day` on the month the when chip opened, as the app describes it, such as
+ *  "Tuesday, December 15, 2026". */
+export function pickedDay(page: Page, day: string): Locator {
+  return captureSheet(page).getByRole("radio", { name: new RegExp(`^${escaped(day)}`) });
+}
+
+/** Picks `date`, as in 2026-12-15, on the month the when chip opens, opening it when it's closed
+ *  and going out to the year and into the date's month when another month is shown. */
+export async function pickDay(page: Page, date: string) {
+  const sheet = captureSheet(page);
+  const { day, month, year } = await page.evaluate((date) => {
+    const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+    const at = new Date(year, month - 1, day);
+    const says = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(undefined, options).format(at);
+    return {
+      day: says({ weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+      month: says({ month: "long", year: "numeric" }),
+      year,
+    };
+  }, date);
+  if ((await whenChip(page).getAttribute("aria-expanded")) !== "true") {
+    await whenChip(page).click();
+  }
+  const toYear = sheet.getByRole("button", { name: /: show the year$/ });
+  await expect(toYear.or(sheet.getByRole("heading", { name: /^\d{4}$/ }))).toBeVisible();
+  const days = sheet.getByRole("radiogroup", { name: month, exact: true });
+  if (!(await days.isVisible())) {
+    if (await toYear.isVisible()) await toYear.click();
+    const shown = Number(await sheet.getByRole("heading", { name: /^\d{4}$/ }).textContent());
+    const way = Math.sign(year - shown);
+    for (let at = shown; at !== year; at += way) {
+      await sheet.getByRole("button", { name: way > 0 ? "Next year" : "Previous year" }).click();
+      await expect(sheet.getByRole("heading", { name: String(at + way) })).toBeVisible();
+    }
+    await sheet.getByRole("button", { name: new RegExp(`^${escaped(month)}`) }).click();
+    await expect(days).toBeVisible();
+  }
+  await pickedDay(page, day).click();
+  await expect(pickedDay(page, day)).toBeChecked();
 }
 
 /** Adds what the capture holds, titled `title`, and waits for the line under it to say it went

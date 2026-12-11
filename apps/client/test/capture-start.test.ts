@@ -8,6 +8,7 @@ import {
   chipDay,
   datedFor,
   eventWhenChip,
+  neverRepeats,
   spaceName,
   startingWhen,
   taskWhenChip,
@@ -95,9 +96,9 @@ describe("spaceName", () => {
 });
 
 describe("when a captured task is", () => {
-  it("starts on the day the view says, with no time", () => {
-    expect(startingWhen({ date: today })).toEqual({ date: today, time: "" });
-    expect(startingWhen({})).toEqual({ date: "", time: "" });
+  it("starts on the day the view says, with no time and no repeat", () => {
+    expect(startingWhen({ date: today })).toEqual({ date: today, time: "", repeat: neverRepeats });
+    expect(startingWhen({})).toEqual({ date: "", time: "", repeat: neverRepeats });
   });
 
   it("refuses a day that isn't a date, a time that isn't hours and minutes, and a time without a day", () => {

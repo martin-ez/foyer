@@ -1,9 +1,10 @@
 import { limitItemDescription, limitItemTitle } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,14 +13,15 @@ import {
   type TextInputKeyPressEvent,
   View,
 } from "react-native";
-import { EventTimeFields, useLastEventSpace } from "../calendar/event-editor";
+import { countsByDay } from "../calendar/day-stickers";
+import { useLastEventSpace } from "../calendar/event-editor";
 import { type EventTimeDraft, nextHourDraft, timeFromDraft } from "../calendar/events";
 import { keepLastSpace } from "../calendar/last-space";
 import { Button, Chip, PictureButton, SendButton } from "../design/buttons";
 import { Field } from "../design/field";
 import { moveAt } from "../design/motion";
 import { Picture, type PictureName } from "../design/pictures";
-import { text, textState, unseen } from "../design/styles";
+import { text, textState, unseen, useLayout } from "../design/styles";
 import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "../design/tokens";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
@@ -27,6 +29,7 @@ import { useOpenItem, useOpenNotebook } from "../shell/layers";
 import { Sheet } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
+import { describeRepeat } from "../tasks/repeats";
 import {
   addedTo,
   type CaptureKind,
@@ -40,6 +43,7 @@ import {
   taskWhenChip,
   whenProblem,
 } from "./capture-start";
+import { EventWhenPanel, TaskWhenPanel } from "./when-panel";
 
 const kinds: Record<CaptureKind, { title: string; picture: PictureName; writes: string }> = {
   task: { title: "Task", picture: "task", writes: "Capture a task" },
@@ -73,6 +77,11 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const [added, setAdded] = useState<Added | null>(null);
   const [openedAt] = useState(() => new Date());
   const lastEvent = useLastEventSpace(kind === "event");
+  const { wide } = useLayout();
+  const counts = useMemo(
+    () => countsByDay(state.items.values(), state.stickers.values()),
+    [state.items, state.stickers],
+  );
   const line = useRef<ComponentRef<typeof TextInput>>(null);
   const detailsLine = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -112,11 +121,27 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
     when: kind !== "note" && (written || whenSaid !== null || now.when !== undefined),
     details: kind !== "note" && (written || details || description !== ""),
   };
+  const repeats = kind === "task" && when.repeat.rule !== null && datedFor(when) !== null;
   const choice = kinds[kind];
 
   const focusLine = () => line.current?.focus();
   const pick = (more: Omit<Picked, "from">) => setPicked({ ...now, ...more, from: start });
   const toggle = (which: Opened) => setOpened(opened === which ? null : which);
+  const toggleWhen = () => {
+    if (opened === "when") {
+      setOpened(null);
+      focusLine();
+      return;
+    }
+    setOpened("when");
+    if (wide) return;
+    line.current?.blur();
+    detailsLine.current?.blur();
+    Keyboard.dismiss();
+  };
+  const closeWhenOnPhone = () => {
+    if (!wide && opened === "when") setOpened(null);
+  };
   const add = () => {
     if (!space || blocked) return;
     if (kind === "note") {
@@ -131,7 +156,11 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       void keepLastSpace("event", space.id);
       itemId = sync.addEvent(space.id, { title, description, time: eventTime });
     } else {
-      itemId = sync.addTask(space.id, title, { ...datedFor(when), description });
+      itemId = sync.addTask(space.id, title, {
+        ...datedFor(when),
+        description,
+        repeat: when.repeat,
+      });
     }
     setAdded({ itemId, kind, said: addedTo(title, space) });
     setTitle("");
@@ -160,6 +189,27 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
     else onClose();
   };
 
+  const whenPanel =
+    kind === "task" ? (
+      <View style={wide ? styles.whenInline : styles.whenBelow}>
+        <TaskWhenPanel
+          when={when}
+          today={today}
+          counts={counts}
+          onChange={(changed) => pick({ when: changed })}
+        />
+      </View>
+    ) : kind === "event" ? (
+      <View style={wide ? styles.whenInline : styles.whenBelow}>
+        <EventWhenPanel
+          draft={event}
+          today={today}
+          counts={counts}
+          onChange={(changed) => pick({ event: changed })}
+        />
+      </View>
+    ) : null;
+
   return (
     <Sheet
       label="Capture"
@@ -178,6 +228,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           />
         ) : null
       }
+      below={opened === "when" && !wide ? whenPanel : null}
     >
       <View style={styles.capture}>
         <View style={styles.line}>
@@ -210,6 +261,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
               setAdded(null);
             }}
             onKeyPress={closeOnEscape}
+            onFocus={closeWhenOnPhone}
             onSubmitEditing={add}
             submitBehavior="submit"
             blurOnSubmit={false}
@@ -229,6 +281,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
             value={description}
             onChangeText={(typed) => setDescription(limitItemDescription(typed))}
             onKeyPress={closeOnEscape}
+            onFocus={closeWhenOnPhone}
             onSubmitEditing={add}
             submitBehavior="submit"
             blurOnSubmit={false}
@@ -272,11 +325,12 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
               <FadeIn>
                 <Chip
                   title={whenSaid ?? "Date"}
-                  label={`When: ${whenSaid ?? "no date"}`}
+                  label={`When: ${whenSaid ?? "no date"}${repeats ? `, ${describeRepeat(when.repeat)}` : ""}`}
                   picture="calendar"
+                  after={repeats ? "repeat" : undefined}
                   faint={whenSaid === null}
                   expanded={opened === "when"}
-                  onPress={() => toggle("when")}
+                  onPress={toggleWhen}
                 />
               </FadeIn>
             ) : null}
@@ -296,30 +350,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
             ) : null}
           </View>
         ) : null}
-        {opened === "when" && kind === "task" ? (
-          <TaskWhenFields
-            when={when}
-            onChange={(changed) => pick({ when: changed })}
-            onDone={() => {
-              setOpened(null);
-              focusLine();
-            }}
-          />
-        ) : null}
-        {opened === "when" && kind === "event" ? (
-          <View style={styles.when}>
-            <EventTimeFields
-              draft={event}
-              onChange={(changed) => pick({ event: { ...event, ...changed } })}
-            />
-            <WhenDone
-              onDone={() => {
-                setOpened(null);
-                focusLine();
-              }}
-            />
-          </View>
-        ) : null}
+        {opened === "when" && wide ? whenPanel : null}
         {(spaceProblem ?? timeProblem) ? (
           <Text style={[text.detail, kind === "event" || timeProblem ? textState.alert : null]}>
             {spaceProblem ?? timeProblem}
@@ -385,47 +416,6 @@ function KindsMenu({
   );
 }
 
-function TaskWhenFields({
-  when,
-  onChange,
-  onDone,
-}: {
-  when: TaskWhen;
-  onChange: (when: TaskWhen) => void;
-  onDone: () => void;
-}) {
-  return (
-    <View style={styles.when}>
-      <View style={styles.whenRow}>
-        <Field
-          label="Date"
-          style={styles.half}
-          value={when.date}
-          onChangeText={(date) => onChange({ ...when, date })}
-          placeholder="As in 2026-11-17"
-        />
-        <Field
-          label="Time"
-          style={styles.half}
-          value={when.time}
-          onChangeText={(time) => onChange({ ...when, time })}
-          placeholder="As in 19:00"
-        />
-      </View>
-      <WhenDone onClear={() => onChange({ date: "", time: "" })} onDone={onDone} />
-    </View>
-  );
-}
-
-function WhenDone({ onClear, onDone }: { onClear?: () => void; onDone: () => void }) {
-  return (
-    <View style={styles.whenRow}>
-      {onClear ? <Button title="Clear" small onPress={onClear} /> : null}
-      <Button title="Done" look="ink" small onPress={onDone} />
-    </View>
-  );
-}
-
 function FadeIn({ children }: { children: ReactNode }) {
   const [opacity] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -460,9 +450,17 @@ const styles = StyleSheet.create({
   title: { flex: 1, minWidth: 0 },
   details: { marginTop: -spacing.medium, marginLeft: kindInset },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
-  when: { gap: spacing.small },
-  whenRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: spacing.small },
-  half: { flex: 1, minWidth: 140 },
+  whenInline: {
+    marginTop: spacing.extraSmall,
+    paddingTop: spacing.small,
+    borderTopColor: colours.surface,
+    borderTopWidth: lines.hairline,
+  },
+  whenBelow: {
+    paddingTop: spacing.medium,
+    paddingHorizontal: spacing.large,
+    paddingBottom: spacing.medium,
+  },
   added: {
     flexDirection: "row",
     alignItems: "center",

@@ -46,6 +46,7 @@ type Shown = {
   close: () => void;
   content: ReactNode;
   above: ReactNode;
+  below: ReactNode;
   inView: boolean;
   away: boolean;
   leaving: boolean;
@@ -133,6 +134,7 @@ export function Sheet({
   besideCloses = false,
   onClose,
   above = null,
+  below = null,
   children,
 }: {
   /** What the sheet is, for screen readers. */
@@ -146,6 +148,10 @@ export function Sheet({
   onClose: () => void;
   /** Lies over its top edge and moves with it, such as a menu lifted out of it. */
   above?: ReactNode;
+  /** On a phone, lies across the foot of the screen under it, in the keyboard's place, and the
+   *  sheet rises to hold it there, such as the capture's month: drawn only on a phone, so a view
+   *  draws what it holds in the sheet itself on a wide screen. */
+  below?: ReactNode;
   children: ReactNode;
 }) {
   const store = useSheets();
@@ -166,6 +172,7 @@ export function Sheet({
         close: () => latestClose.current(),
         content: children,
         above,
+        below,
         inView: away !== null,
         away: away === true,
       });
@@ -276,14 +283,18 @@ export function SheetLayer() {
         <PlacedSheet
           key={shown.id}
           shown={shown}
-          place={sheetPlace({
-            layer,
-            layout,
-            width: shown.width,
-            keyboard,
-            insets,
-            list: shown.inView ? listBox : null,
-          })}
+          placeOver={(under) =>
+            sheetPlace({
+              layer,
+              layout,
+              width: shown.width,
+              keyboard: Math.max(keyboard, under),
+              insets,
+              list: shown.inView ? listBox : null,
+            })
+          }
+          layerWidth={layer.width}
+          footInset={insets.bottom}
           dimmed={!layout.wide || shown.asking}
           pullable={!layout.wide}
           onGone={() => store.remove(shown.id)}
@@ -295,13 +306,17 @@ export function SheetLayer() {
 
 function PlacedSheet({
   shown,
-  place,
+  placeOver,
+  layerWidth,
+  footInset,
   dimmed,
   pullable,
   onGone,
 }: {
   shown: Shown;
-  place: SheetPlace;
+  placeOver: (under: number) => SheetPlace;
+  layerWidth: number;
+  footInset: number;
   dimmed: boolean;
   pullable: boolean;
   onGone: () => void;
@@ -310,13 +325,42 @@ function PlacedSheet({
     in: new Animated.Value(0),
     away: new Animated.Value(10_000),
     pull: new Animated.Value(0),
+    shift: new Animated.Value(0),
   }));
   const [height, setHeight] = useState(0);
   const reduce = useReduceMotion();
+  const down = shown.leaving || shown.away;
+  const held = pullable && !down ? shown.below : null;
+  const [underHeight, setUnderHeight] = useState(0);
+  const [lingering, setLingering] = useState<ReactNode>(null);
+  const wasHeld = useRef<ReactNode>(null);
+  const under = held !== null ? underHeight : 0;
+  const place = placeOver(under);
   const latest = useRef({ shown, height, onGone });
   latest.current = { shown, height, onGone };
   const below = height + place.bottom;
-  const down = shown.leaving || shown.away;
+  const bottomWas = useRef(place.bottom);
+  const underWas = useRef(under);
+
+  useLayoutEffect(() => {
+    if (held === null && wasHeld.current !== null) setLingering(wasHeld.current);
+    if (held !== null) setLingering(null);
+    wasHeld.current = held;
+  }, [held]);
+
+  useLayoutEffect(() => {
+    const moved = place.bottom - bottomWas.current;
+    const changedUnder = under !== underWas.current;
+    bottomWas.current = place.bottom;
+    underWas.current = under;
+    if (!changedUnder || moved === 0) return;
+    motion.shift.stopAnimation();
+    motion.shift.setValue(moved);
+    const pace = reduce ? paces.dissolve : under > 0 ? paces.settle : paces.travelOut;
+    moveAt(motion.shift, 0, pace, useNativeDriver).start(({ finished }) => {
+      if (finished && under === 0) setLingering(null);
+    });
+  }, [motion, place.bottom, under, reduce]);
 
   useEffect(() => {
     if (height === 0) return;
@@ -353,9 +397,13 @@ function PlacedSheet({
     });
   }, [motion]);
 
-  const lowered = reduce
-    ? motion.pull
-    : Animated.add(Animated.multiply(Animated.subtract(1, motion.in), motion.away), motion.pull);
+  const lowered = Animated.add(
+    reduce
+      ? motion.pull
+      : Animated.add(Animated.multiply(Animated.subtract(1, motion.in), motion.away), motion.pull),
+    motion.shift,
+  );
+  const drawnUnder = held ?? lingering;
   const blocking = (dimmed || shown.besideCloses) && !down;
   const beside = blocking ? (
     <Pressable
@@ -419,6 +467,19 @@ function PlacedSheet({
           </ScrollView>
         </View>
         {shown.above ? <View style={styles.above}>{shown.above}</View> : null}
+        {drawnUnder ? (
+          <View
+            onLayout={({ nativeEvent }) => {
+              if (held !== null) setUnderHeight(nativeEvent.layout.height);
+            }}
+            style={[
+              styles.below,
+              { left: -place.left, width: layerWidth, paddingBottom: footInset },
+            ]}
+          >
+            {drawnUnder}
+          </View>
+        ) : null}
       </Animated.View>
     </View>
   );
@@ -442,6 +503,13 @@ const styles = StyleSheet.create({
   sheet: { ...sheet, overflow: "hidden" },
   capture: { borderRadius: radii.capture, boxShadow: boxShadow(depth.lifted) },
   above: { position: "absolute", left: 0, right: 0, bottom: "100%", pointerEvents: "box-none" },
+  below: {
+    position: "absolute",
+    top: "100%",
+    marginTop: spacing.small,
+    backgroundColor: colours.page,
+    boxShadow: boxShadow(depth.tray),
+  },
   scroll: { flexGrow: 0 },
   content: { flexGrow: 0 },
   heading: {

@@ -3,9 +3,9 @@ import { type Line, strokeSpans } from "./strokes";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
-/** What a picture shows: a plus, crosses, a chevron, arrows, dots, a day, a week and a month,
- *  corners out and in, ticks, a task's ring, an event's ticket, a note's page, a page with a plus,
- *  a page's tools, and in the capture, its send arrow, a calendar and a description's lines. */
+/** What a picture shows: a plus, crosses, a chevron, arrows, dots, a calendar's spans, corners,
+ *  ticks, a task's ring, an event's ticket, a note's page, a page's tools, and in the capture, its
+ *  send arrow, a calendar, a description's lines, a clock and the mark of a task that repeats. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -36,7 +36,9 @@ export type PictureName =
   | "send"
   | "calendar"
   | "details"
-  | "chosen";
+  | "chosen"
+  | "clock"
+  | "repeat";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number] }
@@ -54,6 +56,21 @@ const pageOutline: Mark[] = [
   { line: [7, 21, 7, 3] },
 ];
 const marks = { stroke: 2, outline: 1.6, tick: 2.9, arrow: 2.7 };
+
+function arc(x: number, y: number, radius: number, from: number, to: number): Mark[] {
+  const steps = Math.max(Math.ceil(Math.abs(to - from) / arcStep), 1);
+  const at = (step: number) => {
+    const angle = ((from + ((to - from) * step) / steps) * Math.PI) / 180;
+    return [x + radius * Math.cos(angle), y - radius * Math.sin(angle)] as const;
+  };
+  return Array.from({ length: steps }, (_, step) => {
+    const [x1, y1] = at(step);
+    const [x2, y2] = at(step + 1);
+    return { line: [x1, y1, x2, y2] as const };
+  });
+}
+
+const arcStep = 20;
 
 const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; marks: Mark[] }> = {
   cross: {
@@ -245,6 +262,21 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
     stroke: marks.arrow,
     marks: [{ line: [4.3, 12.9, 9.4, 18] }, { line: [9.4, 18, 19.7, 6] }],
   },
+  clock: {
+    stroke: marks.stroke,
+    marks: [{ box: [3, 3, 18, 18, 9] }, { line: [12, 7, 12, 12] }, { line: [12, 12, 15.4, 14.6] }],
+  },
+  repeat: {
+    stroke: marks.stroke,
+    marks: [
+      ...arc(12, 12, 7.7, 190, 35),
+      { line: [18.7, 2.7, 18.7, 7.4] },
+      { line: [18.7, 7.4, 14.1, 7.4] },
+      ...arc(12, 12, 7.7, 10, -145),
+      { line: [5.3, 21.3, 5.3, 16.6] },
+      { line: [5.3, 16.6, 9.9, 16.6] },
+    ],
+  },
   month: {
     stroke: marks.outline,
     marks: [
@@ -434,6 +466,49 @@ function markStyle(mark: Mark, scale: number, width: number, colour: string) {
     backgroundColor: colour,
   } as const;
 }
+
+/** A ring drawn around something as if by pen, such as around today, `width` by `height` points:
+ *  a loop that starts at its top, goes round once and a little more, closing a little inside where
+ *  it began. Screen readers skip it. */
+export function HandRing({
+  width,
+  height,
+  colour,
+}: {
+  width: number;
+  height: number;
+  colour: string;
+}) {
+  const points = Array.from({ length: ringSteps + 1 }, (_, step) => {
+    const along = step / ringSteps;
+    const angle = ringStart + along * ringTurn;
+    const reach = 1 - ringCloses * along + ringWobble * Math.sin(3 * angle);
+    return [
+      width / 2 + (width / 2 - lines.stroke) * reach * Math.cos(angle),
+      height / 2 + (height / 2 - lines.stroke) * reach * Math.sin(angle),
+    ] as const;
+  });
+  return (
+    <View aria-hidden style={[styles.over, { width, height }]}>
+      {points.slice(1).map(([x2, y2], step) => {
+        const [x1, y1] = points[step] ?? [x2, y2];
+        return (
+          <View
+            // biome-ignore lint/suspicious/noArrayIndexKey: a ring's lines never change order.
+            key={step}
+            style={markStyle({ line: [x1, y1, x2, y2] }, 1, lines.stroke, colour)}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+const ringSteps = 40;
+const ringStart = -Math.PI * 0.42;
+const ringTurn = Math.PI * 2.3;
+const ringCloses = 0.07;
+const ringWobble = 0.025;
 
 /** A scribble over what can't be seen, such as a hidden sticker's contents: a zigzag across a box
  *  `width` by `height` points, as deep and as dense as the box is tall. Screen readers skip it. */

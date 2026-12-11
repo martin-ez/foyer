@@ -20,15 +20,18 @@ export const text = Object.fromEntries(
   Object.entries(textLooks).map(([name, look]) => [name, textStyle(look)]),
 ) as Record<keyof typeof textLooks, TextStyle>;
 
-/** The states text can be in, each changing one thing about its kind: done is faint, under the
- *  line drawn through a ticked task's title, off is faint, alert is red, chosen is heavier, and
- *  reversed is set in paper on a filled mark. */
+/** The states text can be in: done is faint, under the line drawn through a ticked task's title,
+ *  off is faint, alert is red, chosen is heavier, reversed is paper on a filled mark, linked is the
+ *  Pencil's blue, quiet is the labels' colour, and past, for a day or month gone by, is lighter. */
 export const textState = {
   done: { color: colours.faint },
   off: { color: colours.faint },
   alert: { color: colours.red },
   chosen: { fontWeight: weights.semiBold },
   reversed: { color: colours.sticker },
+  linked: { color: colours.blue },
+  quiet: { color: colours.label },
+  past: { color: colours.label, fontWeight: weights.light },
 } as const satisfies Record<string, TextStyle>;
 
 /** One of a set of choices, such as the views or the kinds of text, at least a touch target high. */
