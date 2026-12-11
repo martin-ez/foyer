@@ -20,10 +20,10 @@ import {
   type ViewProps,
 } from "react-native";
 import { RoundButton } from "../design/buttons";
+import { letGo, moveAt, useReduceMotion } from "../design/motion";
 import { useLayout } from "../design/styles";
-import { boxShadow, colours, layers as layerLooks } from "../design/tokens";
+import { boxShadow, colours, layers as layerLooks, travelPace } from "../design/tokens";
 import type { Point, Size } from "../page/sheet-camera";
-import { moveEasing, moveMilliseconds } from "./cards-move";
 import { useHousehold } from "./household";
 import { CoveredContext, KeptWhileHidden } from "./in-front";
 import { grownFrom, layerPlace } from "./layer-place";
@@ -364,6 +364,7 @@ function OpenLayer({
 }) {
   const place = layerPlace({ view, wide, page: pageShape, depth });
   const grown = grownFrom(place.page, from);
+  const reduce = useReduceMotion();
   const [motion] = useState(() => ({
     open: new Animated.Value(layer.atOnce ? 1 : 0),
     pull: new Animated.Value(0),
@@ -374,26 +375,22 @@ function OpenLayer({
   useSheetsOverList(boxRef, top);
 
   useEffect(() => {
-    const moving = Animated.timing(motion.open, {
-      toValue: layer.closing ? 0 : 1,
-      duration: moveMilliseconds,
-      easing: moveEasing,
-      useNativeDriver,
-    });
+    const pace = travelPace(layer.closing ? "out" : "in", reduce);
+    const moving = moveAt(motion.open, layer.closing ? 0 : 1, pace, useNativeDriver);
     moving.start(({ finished }) => {
       if (finished && layer.closing) latest.current.onGone();
     });
     return () => moving.stop();
-  }, [motion, layer.closing]);
+  }, [motion, layer.closing, reduce]);
 
   const pulled = useRef(false);
   const pull = useMemo(() => {
-    const letGo = (dy: number, speed: number) => {
+    const release = (dy: number, speed: number) => {
       setTimeout(() => {
         pulled.current = false;
       });
       if (pulledAway(dy, latest.current.height, speed)) latest.current.onClose();
-      else Animated.spring(motion.pull, { toValue: 0, useNativeDriver }).start();
+      else letGo(motion.pull, 0, speed * 1000, useNativeDriver).start();
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
@@ -403,8 +400,8 @@ function OpenLayer({
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, { dy }) => motion.pull.setValue(Math.max(0, dy)),
-      onPanResponderRelease: (_, { dy, vy }) => letGo(dy, vy),
-      onPanResponderTerminate: (_, { dy, vy }) => letGo(dy, vy),
+      onPanResponderRelease: (_, { dy, vy }) => release(dy, vy),
+      onPanResponderTerminate: (_, { dy, vy }) => release(dy, vy),
     });
   }, [motion]);
   const context = useMemo(
@@ -415,19 +412,23 @@ function OpenLayer({
     [wide, pull],
   );
 
-  const grow = {
-    transform: [
-      { translateX: motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.x, 0] }) },
-      {
-        translateY: Animated.add(
-          motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.y, 0] }),
-          motion.pull,
-        ),
-      },
-      { scale: motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.scale, 1] }) },
-    ],
-    opacity: motion.open.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
-  };
+  const grow = reduce
+    ? { transform: [{ translateY: motion.pull }], opacity: motion.open }
+    : {
+        transform: [
+          {
+            translateX: motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.x, 0] }),
+          },
+          {
+            translateY: Animated.add(
+              motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.y, 0] }),
+              motion.pull,
+            ),
+          },
+          { scale: motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.scale, 1] }) },
+        ],
+        opacity: motion.open.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+      };
   const closeAt = {
     transform: [{ translateY: motion.pull }],
     opacity: motion.open,

@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing } from "react-native";
+import { Animated } from "react-native";
+import { moveAt, reducingMotion } from "../design/motion";
+import { paces, travelPace } from "../design/tokens";
 import { turnLetGo } from "../page/page-turn";
-
-const wholeTurnMs = 320;
 
 const turnedPageWaitMs = 500;
 
@@ -13,6 +13,8 @@ export type PageTurn = {
   turn: Animated.Value;
   /** Whether the page is turning, or held by a swipe. */
   moving: boolean;
+  /** Whether a finger turns the page, rather than a button. */
+  byFinger: boolean;
   /** Turns the page back or on, from where it lies to the page that way. */
   step: (steps: -1 | 1) => void;
   /** Holds the page turned as far as a swipe has turned it. */
@@ -38,6 +40,7 @@ export function usePageTurn({
 }): PageTurn {
   const [turn] = useState(() => new Animated.Value(0));
   const [moving, setMoving] = useState(false);
+  const [byFinger, setByFinger] = useState(false);
   const latest = useRef({ canGoBack, canGoOn, onTurned });
   latest.current = { canGoBack, canGoOn, onTurned };
   const heading = useRef<-1 | 0 | 1 | null>(null);
@@ -63,14 +66,11 @@ export function usePageTurn({
   );
 
   return useMemo(() => {
-    const settle = (to: -1 | 0 | 1, from: number) => {
+    const settle = (to: -1 | 0 | 1, from: number, fingered: boolean) => {
       heading.current = to;
-      Animated.timing(turn, {
-        toValue: to,
-        duration: wholeTurnMs * Math.max(0.3, Math.abs(to - from)),
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }).start(({ finished }) => {
+      const whole = fingered ? paces.travelIn : travelPace("in", reducingMotion());
+      const pace = { ...whole, duration: whole.duration * Math.max(0.3, Math.abs(to - from)) };
+      moveAt(turn, to, pace, false).start(({ finished }) => {
         if (!finished || heading.current !== to) return;
         if (to === 0) {
           heading.current = null;
@@ -86,23 +86,26 @@ export function usePageTurn({
     return {
       turn,
       moving,
+      byFinger,
       step: (steps) => {
         if (heading.current !== null || !can(steps)) return;
         setMoving(true);
-        settle(steps, 0);
+        setByFinger(false);
+        settle(steps, 0, false);
       },
       drag: (value) => {
         if (heading.current !== null && heading.current !== 0) return;
         heading.current = null;
         turn.stopAnimation();
         setMoving(true);
+        setByFinger(true);
         turn.setValue(can(value) ? value : 0);
       },
       letGo: (value, velocity) => {
         if (heading.current !== null) return;
         const to = turnLetGo(can(value) ? value : 0, velocity);
-        settle(to, value);
+        settle(to, value, true);
       },
     };
-  }, [turn, moving, lieOpen]);
+  }, [turn, moving, byFinger, lieOpen]);
 }

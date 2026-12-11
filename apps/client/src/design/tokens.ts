@@ -465,6 +465,72 @@ export const depth = {
 /** How something lifted is held: raised, turned and a little larger. */
 export const liftedHold = { raise: 8, turn: -3, scale: 1.04 } as const;
 
+/** The curves a move takes: `arrive`, a fast start and a long soft stop, for anything coming to
+ *  rest; `leave`, a slow start and gone at speed, for anything put away or turned past; and `even`,
+ *  for a dissolve. Nothing bounces. */
+export type Curve = "arrive" | "leave" | "even";
+
+/** How a move that Foyer makes on its own goes: how long it takes, in milliseconds, and its curve. */
+export type Pace = { readonly duration: number; readonly curve: Curve };
+
+/** The paces of Foyer's moves. What leaves goes quicker than what arrives. */
+export const paces = {
+  /** A press: a button sinking under the finger and rising again, or something lifting into the
+   *  hand. */
+  touch: { duration: 120, curve: "arrive" },
+  /** Each stroke of a mark Foyer draws, such as a tick and then the line through a title. */
+  ink: { duration: 260, curve: "arrive" },
+  /** Something small coming to rest: a sticker let go, a sheet, the tray of spaces, the Undo
+   *  message. */
+  settle: { duration: 260, curve: "arrive" },
+  /** A whole page or view arriving: a card opening into its view, an item's page growing, a paper
+   *  laid over the list, a page turning. */
+  travelIn: { duration: 320, curve: "arrive" },
+  /** Anything going away: a view shrinking into its card, an item's page closing, a paper put
+   *  back, a sheet or the tray going down. */
+  travelOut: { duration: 200, curve: "leave" },
+  /** Moving along days, weeks and months, which is done so often that it's quicker: the shown page
+   *  slides `alongOut`, then the next `alongIn`. */
+  alongOut: { duration: 120, curve: "leave" },
+  alongIn: { duration: 200, curve: "arrive" },
+  /** A move that only travels, with Reduce Motion on: it dissolves where it ends instead. */
+  dissolve: { duration: 200, curve: "even" },
+} as const satisfies Record<string, Pace>;
+
+/** The pace of a whole page or view arriving, `in`, or going away, `out`: a dissolve in place with
+ *  Reduce Motion on. */
+export function travelPace(way: "in" | "out", reduceMotion: boolean): Pace {
+  if (reduceMotion) return paces.dissolve;
+  return way === "in" ? paces.travelIn : paces.travelOut;
+}
+
+/** How long something is held still, in milliseconds, before it lifts into the hand. */
+export const holdToLift = 400;
+
+/** The spring a move goes on with once a finger lets it go: it starts at the finger's speed and is
+ *  damped just enough never to pass its mark, coming to rest in about a third of a second. */
+export const letGoSpring = { stiffness: 300, mass: 1 } as const;
+
+/** What a phone's taps are felt for: something lifting into the hand, landing on a space, a task
+ *  ticked, a pull crossing the point where it lets go, either way, and something refused. */
+export type Felt = "lift" | "land" | "tick" | "cross" | "refused";
+
+/** How long each tap shakes the phone, in milliseconds, or the pattern of a warning, shaking and
+ *  still in turn: soft for a lift, light for a landing or a tick, a click for a crossing. */
+export const taps: Record<Felt, number | readonly number[]> = {
+  lift: 8,
+  land: 12,
+  tick: 12,
+  cross: 5,
+  refused: [24, 72, 24],
+};
+
+/** Whether the device gives taps: only a phone, on the web, where its browser can. An iPad and a
+ *  desktop give none, so there the move itself is what's felt. */
+export function feltOn(device: Device, app: "iPad" | "web"): boolean {
+  return device === "phone" && app === "web";
+}
+
 /** How a notebook's page turns: lifted around its bound edge, seen from `perspective` times its
  *  width away, and shaded by up to `shade` of the fold's colour as it rises, and so is the page
  *  under it. */

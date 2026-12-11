@@ -14,7 +14,6 @@ import {
 } from "react";
 import {
   Animated,
-  Easing,
   type HostInstance,
   PanResponder,
   Platform,
@@ -26,8 +25,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RoundButton } from "../design/buttons";
+import { letGo, moveAt, useReduceMotion } from "../design/motion";
 import { sheet, text, useLayout } from "../design/styles";
-import { colours, lines, spacing } from "../design/tokens";
+import { colours, lines, paces, spacing } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
 import { useCovered, useInFront } from "./in-front";
@@ -35,8 +35,6 @@ import { useKeyboardHeight } from "./keyboard-height";
 import { pulledAway, type SheetPlace, type SheetWidth, sheetPlace } from "./sheet-place";
 
 const useNativeDriver = Platform.OS !== "web";
-const moveMilliseconds = 260;
-const easing = Easing.out(Easing.cubic);
 const pullAfterPoints = 8;
 
 type Shown = {
@@ -304,6 +302,7 @@ function PlacedSheet({
     pull: new Animated.Value(0),
   }));
   const [height, setHeight] = useState(0);
+  const reduce = useReduceMotion();
   const latest = useRef({ shown, height, onGone });
   latest.current = { shown, height, onGone };
   const below = height + place.bottom;
@@ -319,49 +318,34 @@ function PlacedSheet({
       if (shown.leaving) latest.current.onGone();
       return;
     }
-    const moves = [
-      Animated.timing(motion.in, {
-        toValue: down ? 0 : 1,
-        duration: moveMilliseconds,
-        easing,
-        useNativeDriver,
-      }),
-    ];
-    if (down)
-      moves.push(
-        Animated.timing(motion.pull, {
-          toValue: 0,
-          duration: moveMilliseconds,
-          easing,
-          useNativeDriver,
-        }),
-      );
+    const pace = reduce ? paces.dissolve : down ? paces.travelOut : paces.settle;
+    const moves = [moveAt(motion.in, down ? 0 : 1, pace, useNativeDriver)];
+    if (down && !reduce) moves.push(moveAt(motion.pull, 0, pace, useNativeDriver));
     const moving = Animated.parallel(moves);
     moving.start(({ finished }) => {
       if (finished && latest.current.shown.leaving) latest.current.onGone();
     });
     return () => moving.stop();
-  }, [motion, height, shown.leaving, down]);
+  }, [motion, height, shown.leaving, down, reduce]);
 
   const responder = useMemo(() => {
-    const letGo = (dy: number, speed: number) => {
+    const release = (dy: number, speed: number) => {
       if (pulledAway(dy, latest.current.height, speed)) latest.current.shown.close();
-      else Animated.spring(motion.pull, { toValue: 0, useNativeDriver }).start();
+      else letGo(motion.pull, 0, speed * 1000, useNativeDriver).start();
     };
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_, { dx, dy }) =>
         dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, { dy }) => motion.pull.setValue(Math.max(0, dy)),
-      onPanResponderRelease: (_, { dy, vy }) => letGo(dy, vy),
-      onPanResponderTerminate: (_, { dy, vy }) => letGo(dy, vy),
+      onPanResponderRelease: (_, { dy, vy }) => release(dy, vy),
+      onPanResponderTerminate: (_, { dy, vy }) => release(dy, vy),
     });
   }, [motion]);
 
-  const lowered = Animated.add(
-    Animated.multiply(Animated.subtract(1, motion.in), motion.away),
-    motion.pull,
-  );
+  const lowered = reduce
+    ? motion.pull
+    : Animated.add(Animated.multiply(Animated.subtract(1, motion.in), motion.away), motion.pull);
   const blocking = dimmed && !down;
 
   return (
@@ -403,6 +387,7 @@ function PlacedSheet({
             maxHeight: place.maxHeight,
             transform: [{ translateY: lowered }],
           },
+          reduce ? { opacity: motion.in } : null,
         ]}
       >
         <ScrollView

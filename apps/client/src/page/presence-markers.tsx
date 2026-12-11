@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { Animated, Easing, Platform, StyleSheet, Text } from "react-native";
+import { Animated, Platform, StyleSheet, Text } from "react-native";
+import { moveAt, useReduceMotion } from "../design/motion";
 import { initialStyle, stuck } from "../design/styles";
-import { boxShadow, depth, radii, sizes } from "../design/tokens";
+import { boxShadow, depth, type Pace, radii, sizes } from "../design/tokens";
 import { pointInterval } from "../sync/live-lane";
 import type { Marker } from "./presence";
 
 const useNativeDriver = Platform.OS !== "web";
 
+const glidePace: Pace = { duration: pointInterval, curve: "even" };
+
 /** The others on a page, each as a marker in their colour: pointing, with its tip on their spot,
- *  gliding to each new one; or waiting, round, until they first point. Drawn in the page's own
+ *  gliding to each new one, or jumping there with Reduce Motion on; or waiting, round, until they first point. Drawn in the page's own
  *  coordinates, so a `PageSheet` holds them, at `level` among what stacks on the page. */
 export function PresenceMarkers({
   markers,
@@ -25,16 +28,16 @@ export function PresenceMarkers({
 function PresenceMarker({ marker, level }: { marker: Marker; level: number }) {
   const { x, y } = marker.at;
   const [position] = useState(() => new Animated.ValueXY({ x, y }));
+  const reduce = useReduceMotion();
   useEffect(() => {
-    const glide = Animated.timing(position, {
-      toValue: { x, y },
-      duration: pointInterval,
-      easing: Easing.linear,
-      useNativeDriver,
-    });
+    if (reduce) {
+      position.setValue({ x, y });
+      return;
+    }
+    const glide = moveAt(position, { x, y }, glidePace, useNativeDriver);
     glide.start();
     return () => glide.stop();
-  }, [position, x, y]);
+  }, [position, x, y, reduce]);
   const look = marker.pointing ? "pointing" : "waiting";
 
   return (

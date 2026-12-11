@@ -1,17 +1,13 @@
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Animated, Easing, type ViewStyle } from "react-native";
+import { Animated, type ViewStyle } from "react-native";
 import type { Place } from "../cards/card-contents";
 import { samePlace } from "../cards/card-order";
-import { cards } from "../design/tokens";
+import { moveAt, reducingMotion, useReduceMotion } from "../design/motion";
+import { cards, travelPace } from "../design/tokens";
 import { type Frame, goesOnIntoTheCard, middleFrame, pulledShare, shrunkInto } from "./card-frames";
 import type { CardsHandle } from "./cards-handle";
 import { placeHref } from "./places";
-
-/** How long a change of place takes, such as a view shrinking into its card or a layer rising
- *  over a view, and how it eases in. */
-export const moveMilliseconds = 320;
-export const moveEasing = Easing.out(Easing.cubic);
 
 /** Where the views stand with all the cards: the view in front alone; `pulled` toward its card by a
  *  finger; `leaving` into its card, or `entering` out of a card into its view, on their own; or
@@ -29,29 +25,30 @@ export function useCardsMove(inFront: Place) {
   const [stage, setStage] = useState<CardsStage>({ at: "view" });
   const [card, setCard] = useState<Frame | null>(null);
   const [progress] = useState(() => new Animated.Value(0));
+  const [followed, setFollowed] = useState(false);
+  const dissolves = useReduceMotion() && !followed;
   const latest = useRef({ inFront, stage, size });
   latest.current = { inFront, stage, size };
 
   const move = useCallback(
     (to: 0 | 1, then: () => void) => {
       progress.stopAnimation();
-      Animated.timing(progress, {
-        toValue: to,
-        duration: moveMilliseconds,
-        easing: moveEasing,
-        useNativeDriver: false,
-      }).start(({ finished }) => {
-        if (finished) then();
-      });
+      moveAt(progress, to, travelPace(to === 1 ? "out" : "in", reducingMotion()), false).start(
+        ({ finished }) => {
+          if (finished) then();
+        },
+      );
     },
     [progress],
   );
   const arrive = useCallback(() => {
+    setFollowed(false);
     setStage((now) =>
       now.at === "leaving" || now.at === "pulled" ? { ...now, at: "shown" } : now,
     );
   }, []);
   const backInTheView = useCallback(() => {
+    setFollowed(false);
     setStage({ at: "view" });
     setCard(null);
   }, []);
@@ -71,6 +68,7 @@ export function useCardsMove(inFront: Place) {
       pull: (dy) => {
         const { stage, size } = latest.current;
         if (stage.at !== "view" && stage.at !== "pulled") return;
+        setFollowed(true);
         leave("pulled");
         progress.setValue(pulledShare(dy, size.height));
       },
@@ -108,6 +106,19 @@ export function useCardsMove(inFront: Place) {
   }, [card, open]);
 
   const looks = useMemo(() => {
+    const inside = { width: size.width, height: size.height };
+    if (dissolves) {
+      const view: Animated.WithAnimatedValue<ViewStyle> = {
+        position: "absolute",
+        top: 0,
+        left: 0,
+        width: size.width,
+        height: size.height,
+        overflow: "hidden",
+        opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+      };
+      return { view, inside, allCards: { opacity: progress } };
+    }
     const into = card ?? middleFrame(size, cards.front.phone, cards.tallness);
     const shrunk = shrunkInto(size, into);
     const along = (end: number, start = 0) =>
@@ -131,8 +142,8 @@ export function useCardsMove(inFront: Place) {
     const allCards: Animated.WithAnimatedValue<ViewStyle> = {
       opacity: progress.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 1, 1] }),
     };
-    return { view, inside: { width: size.width, height: size.height }, allCards };
-  }, [card, progress, size]);
+    return { view, inside, allCards };
+  }, [card, progress, size, dissolves]);
 
   return {
     stage,

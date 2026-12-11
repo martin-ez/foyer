@@ -5,8 +5,9 @@ import {
   PanResponder,
   type ViewProps,
 } from "react-native";
+import { holdToLift } from "../design/tokens";
 import type { Box } from "../page/beside-list";
-import { holdToLift, type Point, type RowGestures } from "./row-gestures";
+import type { Point, RowGestures } from "./row-gestures";
 
 const holdSlop = 6;
 

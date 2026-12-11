@@ -15,6 +15,3 @@ export type RowGestures = {
   /** The drag stopped without the row being let go, as when the system takes the touch. */
   cancelled(): void;
 };
-
-/** How long a finger holds a row still, in milliseconds, before it picks the row up. */
-export const holdToLift = 400;
