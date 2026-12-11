@@ -4,6 +4,7 @@ import {
   type ReactNode,
   use,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,13 +21,22 @@ import {
   type ViewProps,
 } from "react-native";
 import { RoundButton } from "../design/buttons";
-import { letGo, moveAt, useReduceMotion } from "../design/motion";
+import { afterNextPaint, letGo, moveAt, useReduceMotion } from "../design/motion";
+import { PaperDrag } from "../design/paper-drag";
 import { useLayout } from "../design/styles";
-import { boxShadow, colours, layers as layerLooks, travelPace } from "../design/tokens";
+import {
+  boxShadow,
+  colours,
+  layers as layerLooks,
+  letGoPoints,
+  travelPace,
+} from "../design/tokens";
+import { fingerOf } from "../design/touches";
+import type { Box } from "../page/beside-list";
 import type { Point, Size } from "../page/sheet-camera";
 import { useHousehold } from "./household";
 import { CoveredContext, KeptWhileHidden } from "./in-front";
-import { grownFrom, layerPlace } from "./layer-place";
+import { grownFrom, layerPlace, shrinkingBack } from "./layer-place";
 import {
   itemIn,
   type LayersParams,
@@ -36,10 +46,8 @@ import {
   reopened,
   sameOpen,
 } from "./layers-address";
-import { pulledAway } from "./sheet-place";
 import { useSheetsOverList } from "./sheets";
 
-const useNativeDriver = Platform.OS !== "web";
 const pullAfterPoints = 8;
 const touchLasts = 1500;
 
@@ -49,7 +57,18 @@ export type Opened =
   | { kind: "item"; itemId: string }
   | { kind: "notebook"; spaceId: string; noteId: string };
 
-type Layer = { id: number; opened: Opened; from: Point | null; closing: boolean; atOnce: boolean };
+/** What a layer grows out of and shrinks back into: the box of the sticker that opened it, in the
+ *  window's points, and `key`, which names that sticker while the layer is open. */
+export type GrowsFrom = { box: Box; key: string };
+
+type Layer = {
+  id: number;
+  opened: Opened;
+  from: Box | Point | null;
+  key: string | null;
+  closing: boolean;
+  atOnce: boolean;
+};
 
 type Layers = ReadonlyMap<string, readonly Layer[]>;
 
@@ -57,6 +76,7 @@ class LayersStore {
   #layers: Layers = new Map();
   #next = 1;
   #touch: { at: Point; time: number } | null = null;
+  #grows: (GrowsFrom & { time: number }) | null = null;
   #listeners = new Set<() => void>();
 
   subscribe = (listener: () => void) => {
@@ -68,12 +88,30 @@ class LayersStore {
 
   touched(at: Point) {
     this.#touch = { at, time: Date.now() };
+    this.#grows = null;
   }
 
+  growFrom(from: GrowsFrom) {
+    this.#grows = { ...from, time: Date.now() };
+  }
+
+  isOpenFrom = (key: string) =>
+    [...this.#layers.values()].some((layers) => layers.some((layer) => layer.key === key));
+
   open(place: string, opened: Opened) {
-    const touch = this.#touch && Date.now() - this.#touch.time < touchLasts ? this.#touch.at : null;
+    const now = Date.now();
+    const grows = this.#grows && now - this.#grows.time < touchLasts ? this.#grows : null;
+    const touch = this.#touch && now - this.#touch.time < touchLasts ? this.#touch.at : null;
     this.#touch = null;
-    const layer = { id: this.#next++, opened, from: touch, closing: false, atOnce: false };
+    this.#grows = null;
+    const layer = {
+      id: this.#next++,
+      opened,
+      from: grows?.box ?? touch,
+      key: grows?.key ?? null,
+      closing: false,
+      atOnce: false,
+    };
     this.#set(place, [...(this.#layers.get(place) ?? []), layer]);
   }
 
@@ -82,6 +120,7 @@ class LayersStore {
       id: this.#next++,
       opened: each,
       from: null,
+      key: null,
       closing: false,
       atOnce: true,
     }));
@@ -183,6 +222,23 @@ export function useTouchesHeard(): ViewProps {
   };
 }
 
+/** Says what the next layer opened grows out of, such as a sticker just tapped, rather than the
+ *  last touch: called before opening it. Does nothing outside a `LayersProvider`. */
+export function useGrowFrom(): (from: GrowsFrom) => void {
+  const store = use(StoreContext);
+  return (from) => store?.growFrom(from);
+}
+
+/** Whether a layer grown out of what `key` names is open, or still shrinking back into it. */
+export function useOpenFrom(key: string): boolean {
+  const store = use(StoreContext);
+  const subscribe = store?.subscribe ?? noSubscribe;
+  const openFrom = () => store?.isOpenFrom(key) ?? false;
+  return useSyncExternalStore(subscribe, openFrom, openFrom);
+}
+
+const noSubscribe = () => () => {};
+
 /** Opens an item as a layer in front of the view in front, or on top of the layers already open
  *  there: a task or an event on its own page, and a note in its space's notebook. */
 export function useOpenItem(): (itemId: string) => void {
@@ -208,8 +264,8 @@ export function useCloseLayer(): () => void {
   return use(LayerContext)?.close ?? noClose;
 }
 
-/** What lets a layer be pulled down to close it on a phone, for the part of it that takes the
- *  pull, such as its head: nothing on a wide screen, or outside a layer. */
+/** What lets a layer be pulled down to close it, for the part of it that takes the pull, such as
+ *  its head: nothing outside a layer. */
 export function useLayerHandle(): LayerHandle {
   return use(LayerContext)?.handle ?? noHandle;
 }
@@ -297,9 +353,12 @@ function LayerStack({
   };
   const measured = () =>
     stackRef.current?.measureInWindow((x, y, width, height) => {
-      setOffset({ x, y });
-      setSize({ width, height });
+      setOffset((was) => (was.x === x && was.y === y ? was : { x, y }));
+      setSize((was) => (was?.width === width && was.height === height ? was : { width, height }));
     });
+  const count = layers.length;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again as layers open and close
+  useLayoutEffect(measured, [count]);
 
   return (
     <PlaceContext value={place}>
@@ -313,7 +372,7 @@ function LayerStack({
                 top={layer === top}
                 view={size}
                 wide={wide}
-                from={layer.from && { x: layer.from.x - offset.x, y: layer.from.y - offset.y }}
+                from={inStack(layer.from, offset)}
                 under={
                   index > 0
                     ? layerPlace({ view: size, wide, page: pageShape, depth: index - 1 }).page
@@ -335,6 +394,12 @@ function LayerStack({
 
 const pageShape = { width: 595.28, height: 841.89 };
 
+function inStack(from: Box | Point | null, offset: Point): Box | Point | null {
+  if (from === null) return null;
+  if ("width" in from) return { ...from, left: from.left - offset.x, top: from.top - offset.y };
+  return { x: from.x - offset.x, y: from.y - offset.y };
+}
+
 function OpenLayer({
   layer,
   depth,
@@ -354,7 +419,7 @@ function OpenLayer({
   top: boolean;
   view: Size;
   wide: boolean;
-  from: Point | null;
+  from: Box | Point | null;
   under: { left: number; top: number; width: number; height: number } | null;
   label: string;
   onCloseTop: () => void;
@@ -365,83 +430,102 @@ function OpenLayer({
   const place = layerPlace({ view, wide, page: pageShape, depth });
   const grown = grownFrom(place.page, from);
   const reduce = useReduceMotion();
-  const [motion] = useState(() => ({
-    open: new Animated.Value(layer.atOnce ? 1 : 0),
-    pull: new Animated.Value(0),
-  }));
-  const latest = useRef({ onClose, onGone, height: place.page.height });
-  latest.current = { onClose, onGone, height: place.page.height };
+  const now = { onClose, onGone, height: place.page.height, closing: layer.closing, grown };
+  const latest = useRef(now);
+  latest.current = now;
+  const letGoAt = useRef<{ pulled: number; speed: number } | null>(null);
+  const [shown] = useState(() => new Animated.Value(layer.atOnce ? 1 : 0));
+  const [pull] = useState(
+    () =>
+      new PaperDrag(0, {
+        rests: () => [0, latest.current.height],
+        letGoAt: letGoPoints.pull,
+        felt: true,
+      }),
+  );
+  const [painted, setPainted] = useState(layer.atOnce);
   const boxRef = useRef<HostInstance>(null);
   useSheetsOverList(boxRef, top);
 
   useEffect(() => {
-    const pace = travelPace(layer.closing ? "out" : "in", reduce);
-    const moving = moveAt(motion.open, layer.closing ? 0 : 1, pace, useNativeDriver);
+    if (!painted && !layer.closing) return;
+    const pulled = layer.closing && !reduce ? letGoAt.current : null;
+    const back = pulled && shrinkingBack(latest.current.grown, pulled.pulled, pulled.speed);
+    const moving = back
+      ? letGo(shown, 0, -back.speed, false, Math.max(1, back.distance))
+      : moveAt(
+          shown,
+          layer.closing ? 0 : 1,
+          travelPace(layer.closing ? "out" : "in", reduce),
+          false,
+        );
     moving.start(({ finished }) => {
       if (finished && layer.closing) latest.current.onGone();
     });
     return () => moving.stop();
-  }, [motion, layer.closing, reduce]);
+  }, [shown, painted, layer.closing, reduce]);
+  useEffect(() => () => pull.value.stopAnimation(), [pull]);
 
   const pulled = useRef(false);
-  const pull = useMemo(() => {
-    const release = (dy: number, speed: number) => {
+  const pulling = useMemo(() => {
+    const release = (time: number) => {
       setTimeout(() => {
         pulled.current = false;
       });
-      if (pulledAway(dy, latest.current.height, speed)) latest.current.onClose();
-      else letGo(motion.pull, 0, speed * 1000, useNativeDriver).start();
+      const speed = pull.fingerSpeed(time);
+      if (pull.letGo(time) === 0) return;
+      pull.value.stopAnimation((at) => {
+        pull.restAt(at);
+        letGoAt.current = { pulled: at, speed };
+      });
+      latest.current.onClose();
     };
     return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => pull.moving && !latest.current.closing,
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-        dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
-      onPanResponderGrant: () => {
+        !latest.current.closing && dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
+      onPanResponderGrant: (event) => {
         pulled.current = true;
+        const { dy, since } = fingerOf(event);
+        pull.hold(1, dy, event.nativeEvent.timestamp, since);
       },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dy }) => motion.pull.setValue(Math.max(0, dy)),
-      onPanResponderRelease: (_, { dy, vy }) => release(dy, vy),
-      onPanResponderTerminate: (_, { dy, vy }) => release(dy, vy),
+      onPanResponderMove: (event) => pull.follow(fingerOf(event).dy, event.nativeEvent.timestamp),
+      onPanResponderRelease: ({ nativeEvent }) => release(nativeEvent.timestamp),
+      onPanResponderTerminate: ({ nativeEvent }) => release(nativeEvent.timestamp),
     });
-  }, [motion]);
+  }, [pull]);
   const context = useMemo(
     () => ({
       close: () => latest.current.onClose(),
-      handle: wide ? noHandle : { props: pull.panHandlers, justPulled: () => pulled.current },
+      handle: { props: pulling.panHandlers, justPulled: () => pulled.current },
     }),
-    [wide, pull],
+    [pulling],
   );
 
+  const along = (start: number, end: number) =>
+    shown.interpolate({ inputRange: [0, 1], outputRange: [start, end] });
+  const pulledDown = reduce ? pull.value : Animated.multiply(pull.value, shown);
   const grow = reduce
-    ? { transform: [{ translateY: motion.pull }], opacity: motion.open }
+    ? { transform: [{ translateY: pulledDown }], opacity: shown }
     : {
+        transformOrigin: "top left",
         transform: [
-          {
-            translateX: motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.x, 0] }),
-          },
-          {
-            translateY: Animated.add(
-              motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.y, 0] }),
-              motion.pull,
-            ),
-          },
-          { scale: motion.open.interpolate({ inputRange: [0, 1], outputRange: [grown.scale, 1] }) },
+          { translateX: along(grown.x, 0) },
+          { translateY: Animated.add(along(grown.y, 0), pulledDown) },
+          { scale: along(grown.scale, 1) },
         ],
-        opacity: motion.open.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+        opacity: shown.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
       };
-  const closeAt = {
-    transform: [{ translateY: motion.pull }],
-    opacity: motion.open,
-  };
-  const shown = !layer.closing;
+  const cutAt = { height: reduce ? place.page.height : along(grown.height, place.page.height) };
+  const closeAt = { transform: [{ translateY: pulledDown }], opacity: shown };
+  const open = !layer.closing;
+  const { left, top: pageTop, width, height } = place.page;
 
   return (
-    <View style={styles.over} pointerEvents={shown ? "box-none" : "none"}>
+    <View style={styles.over} pointerEvents={open ? "box-none" : "none"}>
       {under ? (
-        <Animated.View
-          style={[styles.at, under, styles.dimUnder, { opacity: motion.open }]}
-          aria-hidden
-        >
+        <Animated.View style={[styles.at, under, styles.dimUnder, { opacity: shown }]} aria-hidden>
           <Pressable
             style={styles.fill}
             accessible={false}
@@ -450,7 +534,7 @@ function OpenLayer({
           />
         </Animated.View>
       ) : (
-        <Animated.View style={[styles.over, styles.dim, { opacity: motion.open }]} aria-hidden>
+        <Animated.View style={[styles.over, styles.dim, { opacity: shown }]} aria-hidden>
           <Pressable
             style={styles.fill}
             accessible={false}
@@ -464,19 +548,28 @@ function OpenLayer({
         role="dialog"
         aria-label={label}
         aria-modal={top}
-        aria-hidden={!top || !shown}
-        style={[styles.at, styles.page, place.page, grow]}
+        aria-hidden={!top || !open}
+        pointerEvents="box-none"
+        style={[styles.at, { left, top: pageTop, width, height }, grow]}
       >
-        <View style={styles.inside}>
-          <LayerContext value={context}>
-            <CoveredContext value={!top}>{children}</CoveredContext>
-          </LayerContext>
-        </View>
+        <Animated.View style={[styles.paper, cutAt]} pointerEvents="none" />
+        <Animated.View style={[styles.cut, cutAt]}>
+          <View
+            style={{ width, height }}
+            onLayout={() => {
+              if (!painted) afterNextPaint(() => setPainted(true));
+            }}
+          >
+            <LayerContext value={context}>
+              <CoveredContext value={!top}>{children}</CoveredContext>
+            </LayerContext>
+          </View>
+        </Animated.View>
       </Animated.View>
       {top ? (
         <Animated.View
           style={[styles.at, { left: place.close.x, top: place.close.y }, closeAt]}
-          pointerEvents={shown ? "auto" : "none"}
+          pointerEvents={open ? "auto" : "none"}
         >
           <RoundButton label={`Close ${label}`} picture="close" look="paper" onPress={onClose} />
         </Animated.View>
@@ -492,6 +585,13 @@ const styles = StyleSheet.create({
   at: { position: "absolute" },
   dim: { backgroundColor: colours.dimmed },
   dimUnder: { backgroundColor: colours.dimmedUnder },
-  page: { backgroundColor: colours.page, boxShadow: boxShadow(layerLooks.shadow) },
-  inside: { flex: 1, overflow: "hidden" },
+  paper: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colours.page,
+    boxShadow: boxShadow(layerLooks.shadow),
+  },
+  cut: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
 });

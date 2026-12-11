@@ -14,8 +14,6 @@
   "durable_objects": {
     "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }]
   },
-  // The household's weekly copies. Previews have no binding, so they make none.
-  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }],
   "exports": {
     "Household": { "type": "durable-object", "storage": "sqlite" }
   },

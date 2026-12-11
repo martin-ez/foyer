@@ -111,7 +111,7 @@ export class Household extends DurableObject<Env> {
       wake,
       () => ctx.getWebSockets().length > 0,
     );
-    this.#backups = new Backups(ctx.storage, bindings.BACKUPS as R2Bucket | undefined, wake);
+    this.#backups = new Backups(ctx.storage, (bindings as { BACKUPS?: R2Bucket }).BACKUPS, wake);
     if (!this.#restoring()) this.#backups.schedule();
   }
 
@@ -529,7 +529,7 @@ export class Household extends DurableObject<Env> {
    *  the household, each next loads a chunk, and the last gives it a new generation. Until then,
    *  the household refuses everything else. Naming another copy starts again with it. */
   async loadCopy(name: string): Promise<LoadingCopy> {
-    const bucket = this.env.BACKUPS as R2Bucket | undefined;
+    const bucket = (this.env as { BACKUPS?: R2Bucket }).BACKUPS;
     if (!bucket) return { problem: "This backend keeps no copies." };
     const { storage } = this.ctx;
     const restoring = storage.kv.get<Restoring>(restoringKey);

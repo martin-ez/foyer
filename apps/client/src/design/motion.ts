@@ -108,6 +108,12 @@ export function useReduceMotion(): boolean {
   return useSyncExternalStore(subscribe, reducingMotion, reducingMotion);
 }
 
+/** Calls `then` once what was just laid out has been painted, so that a move started then isn't
+ *  held up by its first paint. */
+export function afterNextPaint(then: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(then));
+}
+
 /** Gives the tap felt for `what` on a phone whose browser can tap, and nothing elsewhere. */
 export function feel(what: Felt): void {
   const app = Platform.OS === "web" ? "web" : "iPad";

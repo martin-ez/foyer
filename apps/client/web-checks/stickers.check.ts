@@ -10,6 +10,7 @@ import {
   drag,
   itemLayer,
   itemPage,
+  lyingStill,
   openSpaceOfItsOwn,
   openTaskDetails,
   sameMemberOnAnotherDevice,
@@ -34,6 +35,7 @@ async function taskOnABodyPage(page: Page): Promise<{ parent: string; title: str
   await closeItem(page, parent);
   await taskRow(page, parent).click();
   await expect(stickerOf(page, title)).toBeVisible();
+  await lyingStill(itemLayer(page, parent));
   return { parent, title };
 }
 

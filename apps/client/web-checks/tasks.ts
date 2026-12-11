@@ -217,6 +217,20 @@ export async function boxOf(locator: Locator) {
   return box;
 }
 
+/** Waits until what `locator` finds lies still, such as an item's layer once it has grown into its
+ *  place or a sticker once it has landed. */
+export async function lyingStill(locator: Locator) {
+  let last = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await boxOf(locator));
+      const still = now === last;
+      last = now;
+      return still;
+    })
+    .toBe(true);
+}
+
 /** Drags a sticker by this many screen pixels, from its centre as it is just before the drag, and
  *  returns where it was then. */
 export async function drag(page: Page, sticker: Locator, by: { x: number; y: number }) {
