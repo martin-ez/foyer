@@ -106,6 +106,22 @@ describe("stickable", () => {
     ]);
   });
 
+  it("finds an untitled note by the day it's named by", () => {
+    const untitled = item("untitled", "", { kind: ItemKind.NOTE, madeAt: "2026-12-10T12:00:00Z" });
+    const items = byId(party, untitled);
+
+    const found = stickable(
+      "december",
+      { pageId: itemPageId(party.id), itemId: party.id },
+      {
+        ...known,
+        items,
+      },
+    );
+
+    expect(found.map(({ id }) => id)).toEqual([untitled.id]);
+  });
+
   it("leaves out the page's own item, the items already on the page and those in other spaces", () => {
     const found = stickable("a", page, known).map(({ id }) => id);
 

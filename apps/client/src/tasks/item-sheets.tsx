@@ -5,6 +5,7 @@ import { EventEditor, spacesWithCalendar } from "../calendar/event-editor";
 import { Button } from "../design/buttons";
 import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
+import { titleOf } from "../notebook/notes";
 import { useHousehold } from "../shell/household";
 import { useOpenItem } from "../shell/layers";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
@@ -75,7 +76,7 @@ function DetailsSheet({
 
 function MoveSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   const { state } = useHousehold();
-  const title = `Move “${item.title}”`;
+  const title = `Move “${titleOf(item)}”`;
   return (
     <Sheet label={title} onClose={onClose}>
       <SheetHeading title={title} onClose={onClose} />

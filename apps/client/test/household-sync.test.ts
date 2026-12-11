@@ -34,6 +34,7 @@ import {
   RowSchema,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { untitledNoteTitle } from "../src/notebook/notes";
 import { localToday } from "../src/page/calendar-date";
 import { stickersOn } from "../src/page/sticker-layout";
 import {
@@ -556,6 +557,26 @@ describe("changing things", () => {
       "Couldn't save renaming a space to “Our house”: No.",
       "Couldn't save adding “Water the plants”: No.",
       "Couldn't save adding “Feed the cat”: No.",
+    ]);
+  });
+
+  it("names an untitled note by its day in the changes it couldn't save", () => {
+    startUpToDate();
+    household().closeWith(1006);
+    const noteId = sync.addNote(home.id, "");
+    sync.addNotePage(noteId);
+    sync.setTitle(noteId, "");
+    vi.advanceTimersByTime(1000);
+    household().welcome(2);
+    const push = household().lastPush();
+
+    const refused = Object.fromEntries(push.changes.map(({ changeId }) => [changeId, "No."]));
+    household().commit(push, refused);
+
+    expect(sync.getState().problems).toEqual([
+      "Couldn't save adding a note: No.",
+      `Couldn't save adding a page to “${untitledNoteTitle(localToday())}”: No.`,
+      "Couldn't save clearing a note's title: No.",
     ]);
   });
 
@@ -1636,7 +1657,15 @@ describe("tasks and stickers", () => {
 
   it("says why a task's title would be refused", () => {
     expect(sync.titleProblem("   ")).toBe("A title can't be blank.");
+    expect(sync.titleProblem("   ", ItemKind.EVENT)).toBe("A title can't be blank.");
     expect(sync.titleProblem(" Buy milk ")).toBe(null);
+  });
+
+  it("takes an empty title on a note, which leaves it untitled, but not one too long", () => {
+    expect(sync.titleProblem("   ", ItemKind.NOTE)).toBe(null);
+    expect(sync.titleProblem("a".repeat(501), ItemKind.NOTE)).toBe(
+      "A title can't be longer than 500 characters.",
+    );
   });
 });
 
@@ -2284,6 +2313,26 @@ describe("notes", () => {
     { seq: 7n, row: { case: "textGroup", value: { ...group, width: 300 } } } satisfies RowInit,
   ];
 
+  it("makes an untitled note from an empty title, and clears a note's title", () => {
+    startUpToDate(withNote(), 8);
+
+    const noteId = sync.addNote(home.id, "  ");
+    const made = changesIn(household().lastPush());
+    sync.setTitle(noteId, "Garden plans");
+    sync.setTitle(noteId, " ");
+
+    expect(made).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({ itemId: noteId, kind: ItemKind.NOTE, title: "" }),
+      },
+    ]);
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemSetTitle", value: expect.objectContaining({ itemId: noteId, title: "" }) },
+    ]);
+    expect(sync.getState().items.get(noteId)?.title).toBe("");
+  });
+
   it("makes a note with its title at once, whose first page waits for what's put on it", () => {
     startUpToDate(withNote(), 8);
 
@@ -2323,11 +2372,11 @@ describe("notes", () => {
     const pushed = household().pushes().length;
 
     const noteId = newId();
-    sync.startFreshNote({ noteId, spaceId: home.id, title: " Note, 7 December 2026 " });
+    sync.startFreshNote({ noteId, spaceId: home.id });
 
     expect(household().pushes().length).toBe(pushed);
     expect(sync.getState().items.has(noteId)).toBe(false);
-    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id, title: "Note, 7 December 2026" });
+    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id });
   });
 
   it.each<[string, (pageId: string) => void, string[]]>([
@@ -2355,7 +2404,7 @@ describe("notes", () => {
     (_, put, kinds) => {
       startUpToDate(withNote(), 8);
       const noteId = newId();
-      sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+      sync.startFreshNote({ noteId, spaceId: home.id });
 
       put(itemPageId(noteId));
 
@@ -2369,7 +2418,7 @@ describe("notes", () => {
         itemId: noteId,
         kind: ItemKind.NOTE,
         spaceId: home.id,
-        title: "Note, 7 December 2026",
+        title: "",
       });
       expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
       expect(sync.getState().items.get(noteId)).toMatchObject({
@@ -2384,7 +2433,7 @@ describe("notes", () => {
   it("puts the next thing on a fresh page's note without making it again", () => {
     startUpToDate();
     const noteId = newId();
-    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+    sync.startFreshNote({ noteId, spaceId: home.id });
     sync.addText(itemPageId(noteId), { x: 40, y: 40 }, 300, "Seeds to swap");
 
     sync.addText(itemPageId(noteId), { x: 40, y: 200 }, 300, "Bulbs");
@@ -2611,7 +2660,7 @@ describe("notes", () => {
   it("sticks a task on a fresh page below its head", () => {
     startUpToDate(withNote(), 8);
     const noteId = newId();
-    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+    sync.startFreshNote({ noteId, spaceId: home.id });
 
     sync.stickOnPage(itemPageId(noteId), party.id);
 
@@ -2757,7 +2806,7 @@ describe("page guides", () => {
   it("starts a fresh page with the guides of the notebook's last page, and makes it with them", () => {
     startUpToDate(withNotebook("dots"), 6);
     const noteId = newId();
-    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+    sync.startFreshNote({ noteId, spaceId: home.id });
 
     expect(sync.guidesOf(itemPageId(noteId))).toBe("dots");
     sync.addText(itemPageId(noteId), { x: 40, y: 120 }, 300, "Seeds to swap");
@@ -2778,7 +2827,7 @@ describe("page guides", () => {
   it("starts the first page of an empty notebook, and a task's body page, blank", () => {
     startUpToDate([spaceRow(1, inbox), spaceRow(2, home), itemRow(3, party)], 3);
     const noteId = newId();
-    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+    sync.startFreshNote({ noteId, spaceId: home.id });
 
     expect(sync.guidesOf(itemPageId(noteId))).toBe("blank");
     expect(sync.guidesOf(itemPageId(party.id))).toBe("blank");
@@ -2818,7 +2867,7 @@ describe("page guides", () => {
     startUpToDate(withNotebook("dots"), 6);
     const pushed = household().pushes().length;
     const noteId = newId();
-    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 7 December 2026" });
+    sync.startFreshNote({ noteId, spaceId: home.id });
 
     sync.setPageGuides(itemPageId(noteId), "grid");
 
@@ -4337,7 +4386,7 @@ describe("keeping the household on the device", () => {
     household().closeWith(1006);
     const freshNote = newId();
 
-    sync.startFreshNote({ noteId: freshNote, spaceId: home.id, title: "Note, 25 November 2026" });
+    sync.startFreshNote({ noteId: freshNote, spaceId: home.id });
     const note = itemPageId(sync.addNote(home.id, "Garden plans"));
     const task = itemPageId(sync.addTask(home.id, "Buy seeds"));
     const added = sync.addNotePage(known.id);
@@ -4360,7 +4409,7 @@ describe("keeping the household on the device", () => {
     household().closeWith(1006);
     const noteId = newId();
     const page = itemPageId(noteId);
-    sync.startFreshNote({ noteId, spaceId: home.id, title: "Note, 25 November 2026" });
+    sync.startFreshNote({ noteId, spaceId: home.id });
     sync.addStroke(page, { drawnAt: Date.now(), ...drawn });
 
     launchKeepingChanges();
@@ -4369,7 +4418,7 @@ describe("keeping the household on the device", () => {
 
     household().welcome(2);
     household().reply([], 2);
-    const note = { id: noteId, spaceId: home.id, title: "Note, 25 November 2026" };
+    const note = { id: noteId, spaceId: home.id, title: "" };
     household().update(
       { seq: 3n, row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } },
       pageRow(4, { id: page, kind: PageKind.ITEM, itemId: noteId }),
@@ -4385,8 +4434,8 @@ describe("keeping the household on the device", () => {
     await caughtUp([spaceRow(1, inbox), spaceRow(2, home), itemRow(3, known)]);
     household().closeWith(1006);
     const noteId = newId();
-    const note = { id: noteId, spaceId: home.id, title: "Note, 25 November 2026" };
-    sync.startFreshNote({ noteId, spaceId: home.id, title: note.title });
+    const note = { id: noteId, spaceId: home.id, title: "" };
+    sync.startFreshNote({ noteId, spaceId: home.id });
     sync.addStroke(itemPageId(noteId), { drawnAt: Date.now(), ...drawn });
     const added = sync.addNotePage(known.id);
 

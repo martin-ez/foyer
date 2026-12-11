@@ -2,6 +2,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { itemPageId } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import { titleOf } from "../notebook/notes";
 import { stickersOn } from "./sticker-layout";
 
 /** A sticker on a page with the item it shows. */
@@ -22,7 +23,7 @@ export function referencesOn(
   });
 }
 
-/** The tasks, events and notes the member could stick on a free page, whose titles hold `search`,
+/** The tasks, events and notes the member could stick on a free page, whose names hold `search`,
  *  ignoring case, newest first and at most `limit` of them: those in the spaces given, other than
  *  the page's own item and the items already on the page. None until something is searched for. */
 export function stickable(
@@ -45,7 +46,7 @@ export function stickable(
         item.id !== page.itemId &&
         !onPage.has(item.id) &&
         spaceIds.has(item.spaceId) &&
-        item.title.toLowerCase().includes(wanted),
+        titleOf(item).toLowerCase().includes(wanted),
     )
     .sort((a, b) => made(b) - made(a) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
     .slice(0, limit);

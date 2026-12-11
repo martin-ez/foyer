@@ -1,5 +1,5 @@
 import { limitItemTitle } from "@foyer/shared";
-import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -11,6 +11,7 @@ import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { DeleteQuestion, NoteNesting } from "../tasks/task-nesting";
+import { titleOf } from "./notes";
 import type { Notebook } from "./use-notebook";
 
 type Opened = "closed" | "open" | "renaming" | "moving" | "nesting" | "deleting-page" | "deleting";
@@ -147,7 +148,7 @@ function RenameNote({
   onDone: () => void;
 }) {
   const [draft, setDraft] = useState(note.title);
-  const problem = sync.titleProblem(draft);
+  const problem = sync.titleProblem(draft, ItemKind.NOTE);
   const save = () => {
     if (problem) return;
     if (draft.trim() !== note.title) sync.setTitle(note.id, draft);
@@ -159,6 +160,7 @@ function RenameNote({
         label="Note title"
         value={draft}
         onChangeText={(text) => setDraft(limitItemTitle(text))}
+        placeholder={titleOf({ ...note, title: "" })}
         onSubmitEditing={save}
         problem={problem}
         autoFocus

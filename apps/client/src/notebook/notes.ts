@@ -64,10 +64,18 @@ export function pageChangedToday(
   return latest?.page ?? null;
 }
 
-/** The title a new note starts with: the day it was made, in the device's language unless
- *  `locale` says otherwise, such as "Note, November 30, 2026". */
-export function newNoteTitle(date: string, locale?: string): string {
+/** What an untitled note made on `date` is called, in the device's language unless `locale` says
+ *  otherwise, such as "Note, November 30, 2026". */
+export function untitledNoteTitle(date: string, locale?: string): string {
   return `Note, ${describeDate(date, locale)}`;
+}
+
+/** What an item is called wherever it's named: its title, or for an untitled note, the day it was
+ *  made in the device's days, as `untitledNoteTitle` says it. */
+export function titleOf(item: Pick<Item, "kind" | "title" | "createdAt">, locale?: string): string {
+  if (item.title !== "" || item.kind !== ItemKind.NOTE) return item.title;
+  const made = item.createdAt && localToday(new Date(timestampMs(item.createdAt)));
+  return made ? untitledNoteTitle(made, locale) : "Note";
 }
 
 /** The guides a page made at `at` among a notebook's `pages` starts with: those of the page before
@@ -85,8 +93,14 @@ export function guidesBefore(
   return "blank";
 }
 
+/** A note as screen readers name it: "Note:" and its title, such as "Note: Gift ideas", or what an
+ *  untitled note is called, which says it's a note already, such as "Note, 10 December 2026". */
+export function spokenNote(note: Pick<Item, "kind" | "title" | "createdAt">, locale?: string) {
+  return note.title === "" ? titleOf(note, locale) : `Note: ${note.title}`;
+}
+
 /** What a notebook's page prints at its head, in the device's days and language unless `locale`
- *  says otherwise: a note's first page, its `note`'s title and the day it was made; a `fresh` page,
+ *  says otherwise: a note's first page, its `note`'s name and the day it was made; a `fresh` page,
  *  `today` with its weekday, such as "Wednesday 2 December 2026"; an added page, nothing. */
 export function headOf(
   page: NotePage,
@@ -99,7 +113,7 @@ export function headOf(
   if (fresh) return { day: `${weekdayOf(today, locale)} ${describeDate(today, locale)}` };
   if (!note) return null;
   const made = note.createdAt && localToday(new Date(timestampMs(note.createdAt)));
-  return { title: note.title, ...(made ? { day: describeDate(made, locale) } : null) };
+  return { title: titleOf(note, locale), ...(made ? { day: describeDate(made, locale) } : null) };
 }
 
 /** What a notebook's card says under its name: how many `notes` it holds, then the title of the

@@ -1,3 +1,4 @@
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { a4Portrait, itemPageId, monthPageSize, weekPageSize } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Page, PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -82,6 +83,15 @@ describe("describePage", () => {
     );
     expect(describePage({ kind: "item", itemId: note.id, pageId, number: 2 }, known([note]))).toBe(
       "Gift ideas, page 2",
+    );
+  });
+
+  it("names an untitled note's pages by the day it was made", () => {
+    const made = timestampFromMs(Date.parse("2026-12-07T12:00:00Z"));
+    const note = { ...task, kind: ItemKind.NOTE, title: "", createdAt: made } as Item;
+
+    expect(describePage({ kind: "item", itemId: note.id, number: 1 }, known([note]), "en-GB")).toBe(
+      "Note, 7 December 2026, page 1",
     );
   });
 

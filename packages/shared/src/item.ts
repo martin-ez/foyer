@@ -13,6 +13,12 @@ export function itemTitleProblem(title: string): string | null {
   return null;
 }
 
+/** Why a note can't have this title, as a sentence, or null if it can: as for any item, but it can
+ *  be empty, which leaves the note untitled. Expects the title trimmed. */
+export function noteTitleProblem(title: string): string | null {
+  return title === "" ? null : itemTitleProblem(title);
+}
+
 /** The start of `title`, cut to at most `itemTitleLimit` characters, counted as code points. */
 export function limitItemTitle(title: string): string {
   return limitText(title, itemTitleLimit);

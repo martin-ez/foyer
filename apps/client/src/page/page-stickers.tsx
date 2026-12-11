@@ -8,6 +8,7 @@ import { Picture, Scribble } from "../design/pictures";
 import { notchShade, stuck, text, textState } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
 import { NoteInSmall } from "../notebook/note-in-small";
+import { titleOf } from "../notebook/notes";
 import { useToday } from "../shell/today";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
@@ -277,7 +278,7 @@ function SlipContents({ item, size }: { item: Item; size: PageSize }) {
         <NoteInSmall noteId={item.id} width={inside.width} height={inside.height} />
       </View>
       <Text style={text.slip} numberOfLines={1}>
-        {item.title}
+        {titleOf(item)}
       </Text>
     </View>
   );

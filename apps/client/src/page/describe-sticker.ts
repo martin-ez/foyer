@@ -3,9 +3,10 @@ import { minutesOf } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { timeOf } from "../calendar/events";
+import { spokenNote } from "../notebook/notes";
 import { describeTime } from "./calendar-date";
 
-/** What a sticker says to VoiceOver's users: its item's title, with a task's time and next date
+/** What a sticker says to VoiceOver's users: its item's name, with a task's time and next date
  *  when it repeats, or when an event with times starts and ends on the device's clock, or that it's
  *  hidden when the member can't see its item. */
 export function describeSticker(sticker: Sticker, item: Item | undefined, locale?: string): string {
@@ -16,7 +17,7 @@ export function describeSticker(sticker: Sticker, item: Item | undefined, locale
     const [start, end] = [item.startsAt, item.endsAt].map((at) => clock.format(timestampMs(at)));
     return `Event: ${item.title}, ${start} to ${end}`;
   }
-  if (sticker.kind === StickerKind.NOTE) return item ? `Note: ${item.title}` : "Note, hidden";
+  if (sticker.kind === StickerKind.NOTE) return item ? spokenNote(item, locale) : "Note, hidden";
   if (sticker.kind !== StickerKind.TASK) return "Sticker";
   if (!item) return "Task, hidden";
   const time = item.time === "" ? "" : `, at ${describeTime(minutesOf(item.time), locale)}`;

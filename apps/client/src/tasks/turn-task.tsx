@@ -7,6 +7,7 @@ import { type EventTimeDraft, timeFromDraft } from "../calendar/events";
 import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
+import { titleOf } from "../notebook/notes";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
@@ -138,10 +139,10 @@ function TurnIntoEvent({
         <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Items under it">
           <Checkbox
             checked={under === "move-up"}
-            label={`Move them up to “${parent.title}”`}
+            label={`Move them up to “${titleOf(parent)}”`}
             onChange={() => setUnder("move-up")}
           >
-            <Text style={styles.line}>Move them up to “{parent.title}”</Text>
+            <Text style={styles.line}>Move them up to “{titleOf(parent)}”</Text>
           </Checkbox>
           <Checkbox
             checked={under === "to-top"}

@@ -243,6 +243,17 @@ test("captures a note, which opens on its first page in the notebook of where it
   await expect(notebookLayer(page, space)).toBeVisible();
   await expect(notePage(page, inSpace, 1)).toBeVisible();
   await closeItem(page, `${space} notebook`);
+
+  await openCapture(page);
+  await chooseKind(page, "Note");
+  await expect(sendButton(page)).toBeDisabled();
+  await captureField(page).press("Enter");
+  const notebook = notebookLayer(page, space);
+  await expect(notebook).toBeVisible();
+  await expect(notebook.getByLabel(/^Note, .+, page 1$/).last()).toBeVisible();
+  await expect(notebook.getByText(/^Note, .+\d{4}$/)).toBeVisible();
+  await saveScreenshot(page, testInfo, "capture-note-untitled");
+  await closeItem(page, `${space} notebook`);
   await saved(page);
 });
 

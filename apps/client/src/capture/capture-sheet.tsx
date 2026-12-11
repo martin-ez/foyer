@@ -1,4 +1,5 @@
 import { limitItemDescription, limitItemTitle } from "@foyer/shared";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -93,7 +94,10 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       ? "Events go in spaces with a Google calendar."
       : null;
   const blocked =
-    !space || timeProblem !== null || spaceProblem !== null || sync.titleProblem(title) !== null;
+    !space ||
+    timeProblem !== null ||
+    spaceProblem !== null ||
+    sync.titleProblem(title, kind === "note" ? ItemKind.NOTE : ItemKind.TASK) !== null;
   const written = title !== "";
   const whenSaid =
     kind === "task"

@@ -4,7 +4,7 @@ import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Completion } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { timeOf } from "../calendar/events";
-import { notesInOrder } from "../notebook/notes";
+import { notesInOrder, titleOf } from "../notebook/notes";
 import { addDays, daysIn, describeMonth, localToday, monthOf } from "../page/calendar-date";
 import { whoSees } from "../spaces/who-sees";
 import { doneTasks, spaceTree } from "../tasks/task-lists";
@@ -144,7 +144,7 @@ function waitingIn(spaceId: string, items: readonly Item[], done: ReadonlySet<st
 }
 
 function asCardItem(item: Item): CardItem {
-  return { id: item.id, title: item.title, kind: item.kind === ItemKind.NOTE ? "note" : "task" };
+  return { id: item.id, title: titleOf(item), kind: item.kind === ItemKind.NOTE ? "note" : "task" };
 }
 
 function count(value: number, one: string, many: string): string {

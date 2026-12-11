@@ -133,6 +133,11 @@ describe("creating tasks", () => {
   it.each([
     ["a blank title", { title: "   " }, "A title can't be blank."],
     [
+      "an event with a blank title",
+      { kind: ItemKind.EVENT, title: "", startsOn: "2026-11-20", endsOn: "2026-11-20" },
+      "A title can't be blank.",
+    ],
+    [
       "a title over 500 characters",
       { title: "a".repeat(501) },
       "A title can't be longer than 500 characters.",

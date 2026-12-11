@@ -1,5 +1,5 @@
 # How does capture work?
-Decided in #22, #157, #329, #364, #498 and #584
+Decided in #22, #157, #329, #364, #498, #584 and #590
 
 **Applies when:** capturing anything in the app or from an iOS Shortcut, or changing capture keys.
 
@@ -12,7 +12,7 @@ Decided in #22, #157, #329, #364, #498 and #584
   - Return, or the send button, adds the task and clears the line for the next. It is the same change as adding a task to a list: an `ItemCreate` with its space, date, time and description, at the end of the list, pushed through sync, so offline it waits in sync's queue.
   - Once added, a slim line says where it went, such as "“Picture hooks” is in Home", with Open, which opens it in front of the view, and Undo, which deletes it. It goes once the next is typed.
 - **The kind's icon,** a ring for a task, a page for a note, a ticket for an event, lifts the three kinds out of it at a tap, and switches what is being written to the one picked. What's typed stays.
-  - **A note** takes the line as its title and is made where the capture goes, undated: an `ItemCreate` of a note, whose first page is made once something is put on it. It opens on its first page in its space's notebook (`what-does-the-notebook-show.md`), as a layer in front of the view, so closing it goes back there. #588 opens it from the capture as a whole page instead.
+  - **A note** takes the line as its title, or is untitled when Return is pressed on an empty line (`what-is-an-item.md`), and is made where the capture goes, undated: an `ItemCreate` of a note, whose first page is made once something is put on it. It opens on its first page in its space's notebook (`what-does-the-notebook-show.md`), as a layer in front of the view, so closing it goes back there. #588 opens it from the capture as a whole page instead.
   - **An event** takes the line as its title, from the next whole hour, for an hour, and its when chip says its start and its end. On a day the Calendar shows, other than today, it starts that day at the time the next whole hour would be today, so "Dentist" captured at 14:20 on next Tuesday's page is on Tuesday, 15:00 to 16:00; anywhere else, such as the Calendar's week or month, it starts today. From a space with a Google calendar it starts in that space; anywhere else, in the space last picked for an event, which each device keeps unsynced. Its space chip picks among the spaces with a Google calendar. Adding it says where it went and clears the line for the next.
 - **From an iOS Shortcut,** launched from a widget or the Action Button, the title goes straight to the household with a capture key, never a session: `foyer.capture.v1.CaptureService.Capture {title}`, a plain HTTP POST of JSON with `Authorization: Bearer <key>`.
   - The household makes the task as if the key's member had pushed it: an `ItemCreate` with an id it makes and its own time as `at`, at the end of their Inbox's list. Their devices receive it through sync.

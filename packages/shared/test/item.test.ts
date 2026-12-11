@@ -7,6 +7,7 @@ import {
   itemTitleProblem,
   limitItemDescription,
   limitItemTitle,
+  noteTitleProblem,
   positionAtEnd,
   positionsInOrder,
 } from "@foyer/shared";
@@ -21,6 +22,17 @@ describe("itemTitleProblem", () => {
     expect(itemTitleLimit).toBe(500);
     expect(itemTitleProblem("a".repeat(501))).toBe("A title can't be longer than 500 characters.");
     expect(itemTitleProblem(`${"a".repeat(499)}🧺`)).toBe(null);
+  });
+});
+
+describe("noteTitleProblem", () => {
+  it("takes an empty title, which leaves the note untitled", () => {
+    expect(noteTitleProblem("")).toBe(null);
+  });
+
+  it("refuses a title over the limit, as for any item", () => {
+    expect(noteTitleProblem("a".repeat(501))).toBe("A title can't be longer than 500 characters.");
+    expect(noteTitleProblem("Gift ideas")).toBe(null);
   });
 });
 

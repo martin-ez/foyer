@@ -1,10 +1,12 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { calendarPageId, itemPageId } from "@foyer/shared";
 import { type Item, ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { describe, expect, it } from "vitest";
+import { untitledNoteTitle } from "../src/notebook/notes";
 import {
   changesIntoEvent,
   changesIntoNote,
@@ -142,6 +144,20 @@ describe("changesIntoEvent", () => {
       "It goes on the calendar, on its first day.",
       "It's added to the Google calendar of Personal.",
     ]);
+  });
+
+  it("names an untitled note it comes out of by the day it was made", () => {
+    const madeAt = timestampFromMs(Date.parse("2026-12-10T12:00:00Z"));
+    const ideas = task({ id: "ideas", kind: ItemKind.NOTE, title: "", createdAt: madeAt });
+    const cake = task({ id: "cake", title: "Cake", parentId: ideas.id });
+
+    const changes = changesIntoEvent(
+      cake,
+      { spaceId: personal.id, under: "move-up" },
+      household([ideas, cake]),
+    );
+
+    expect(changes).toContain(`It comes out of “${untitledNoteTitle("2026-12-10")}”.`);
   });
 
   it("says a repeating task becomes one event, with its stickers staying on the calendar", () => {

@@ -8,11 +8,13 @@ import {
   describeNotebook,
   guidesBefore,
   headOf,
-  newNoteTitle,
   notebookPages,
   notesInOrder,
   pageChangedToday,
   pagesOfNote,
+  spokenNote,
+  titleOf,
+  untitledNoteTitle,
 } from "../src/notebook/notes";
 
 function item(id: string, kind: ItemKind, writtenAt: string) {
@@ -175,10 +177,53 @@ describe("pageChangedToday", () => {
   });
 });
 
-describe("newNoteTitle", () => {
-  it("names a new note by the day it was made, in the device's language", () => {
-    expect(newNoteTitle("2026-11-29", "en-GB")).toBe("Note, 29 November 2026");
-    expect(newNoteTitle("2026-11-29", "en-US")).toBe("Note, November 29, 2026");
+describe("untitledNoteTitle", () => {
+  it("names an untitled note by the day it was made, in the device's language", () => {
+    expect(untitledNoteTitle("2026-11-29", "en-GB")).toBe("Note, 29 November 2026");
+    expect(untitledNoteTitle("2026-11-29", "en-US")).toBe("Note, November 29, 2026");
+  });
+});
+
+describe("titleOf", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = zone;
+  });
+  const untitled = {
+    ...note("019a8f4e-5c00-7000-8000-0000000000f1", garden, "2026-11-29T23:30:00Z"),
+  };
+  untitled.title = "";
+
+  it("names an item by its title", () => {
+    const task = item(
+      "019a8f4e-5c00-7000-8000-0000000000f2",
+      ItemKind.TASK,
+      "2026-11-29T09:00:00Z",
+    );
+    expect(titleOf({ ...task, title: "Buy milk" })).toBe("Buy milk");
+    expect(titleOf({ ...untitled, title: "Gift ideas" })).toBe("Gift ideas");
+  });
+
+  it("names an untitled note by the day it was made, on the device's own clock", () => {
+    process.env.TZ = "Europe/London";
+    expect(titleOf(untitled, "en-GB")).toBe("Note, 29 November 2026");
+    process.env.TZ = "Pacific/Auckland";
+    expect(titleOf(untitled, "en-GB")).toBe("Note, 30 November 2026");
+  });
+
+  it("names an untitled note with no time it was made a note", () => {
+    expect(titleOf({ ...untitled, createdAt: undefined })).toBe("Note");
+  });
+});
+
+describe("spokenNote", () => {
+  it("says a titled note is a note, and an untitled one by its name, which already says so", () => {
+    const untitled = {
+      ...note("019a8f4e-5c00-7000-8000-0000000000f1", garden, "2026-11-29T12:00:00Z"),
+      title: "",
+    };
+    expect(spokenNote({ ...untitled, title: "Gift ideas" })).toBe("Note: Gift ideas");
+    expect(spokenNote(untitled, "en-GB")).toBe("Note, 29 November 2026");
   });
 });
 
@@ -204,6 +249,14 @@ describe("headOf", () => {
   it("heads a fresh page with today only, and its weekday, since its note has no title yet", () => {
     expect(headOf(first, undefined, true, today, "en-GB")).toEqual({
       day: "Wednesday 2 December 2026",
+    });
+  });
+
+  it("heads an untitled note's first page with the day it was made, as it's named", () => {
+    process.env.TZ = "Europe/London";
+    expect(headOf(first, { ...seeds, title: "" }, false, today, "en-GB")).toEqual({
+      title: "Note, 29 November 2026",
+      day: "29 November 2026",
     });
   });
 

@@ -80,6 +80,7 @@ export {
   itemTitleProblem,
   limitItemDescription,
   limitItemTitle,
+  noteTitleProblem,
   positionAtEnd,
   positionsInOrder,
 } from "./item";
