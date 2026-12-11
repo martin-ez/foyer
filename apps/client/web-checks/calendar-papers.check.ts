@@ -19,7 +19,6 @@ import {
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone lays papers over the day's list.");
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await page.clock.install();
   await signIn(page);
   await upToDate(page);
 });
@@ -127,6 +126,9 @@ test("springs a paper back over the list when it's pulled down only a little", a
 test("stops a paper flicked away under a finger that touches it, to lay it back or let it go on into the pile", async ({
   page,
 }) => {
+  await page.clock.install();
+  await page.reload();
+  await upToDate(page);
   await layPaper(page, "Week");
   const { width = 0, height = 0 } = page.viewportSize() ?? {};
   const at = { x: width * 0.85, y: height * 0.68 };
