@@ -9,7 +9,7 @@ import { NotebookCard } from "../notebook/notebook-card";
 import { NewNote, NotebookOnPhone, SpreadNotebookTitle } from "../notebook/notebook-screen";
 import { describeNotebook } from "../notebook/notes";
 import { useNotebook } from "../notebook/use-notebook";
-import { PageBesideList } from "../page/page-beside-list";
+import { PageBesideList, type Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { KeptWhileHidden } from "../shell/in-front";
@@ -60,7 +60,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const layout = useLayout();
   const { wide, margin } = layout;
   const [holding, setHolding] = useState(false);
-  const [spread, setSpread] = useState(false);
+  const [spread, setSpread] = useState<Spread>("beside");
   const [notebookShown, setNotebookShown] = useState(false);
   const tick = useTick();
   const open = useOpenItem();
@@ -84,7 +84,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
 
   const archived = shownSpace.archived;
   const name = shownSpace.kind === SpaceKind.INBOX ? "Inbox" : shownSpace.name;
-  const spreadNow = wide && spread && notebook.onPage;
+  const spreadNow = wide && spread !== "beside" && notebook.onPage;
   const saysWhoSees = !wide || shownSpace.kind === SpaceKind.INBOX;
   const subtitle = archived
     ? "Archived · restore it to change it"
@@ -146,6 +146,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
             </>
           }
           page={notebook.size}
+          name={notebook.name}
           where={notebook.where}
           turning={notebook.turning}
           onSpread={setSpread}
@@ -155,7 +156,9 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
         >
           {notebook.page}
         </PageBesideList>
-        {spreadNow && notebook.writable ? <NewNote notebook={notebook} /> : null}
+        {spreadNow && spread !== "edge" && notebook.writable ? (
+          <NewNote notebook={notebook} />
+        ) : null}
       </View>
     );
   }

@@ -1,0 +1,135 @@
+appId: io.github.martin-ez.foyer
+name: Zooms a day's page and a notebook in steps as fingers do, settling at each step, free beyond edge to edge, and back
+---
+- runFlow: steps/open-and-sign-in.yaml
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Calendar
+- runFlow:
+    when:
+      visible: Lay the day's page back across the width
+    commands:
+      - tapOn: Lay the day's page back across the width
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: Bring the list back beside the day's page
+    commands:
+      - tapOn: Bring the list back beside the day's page
+- waitForAnimationToEnd
+- assertVisible: Give the page the whole width
+- copyTextFrom:
+    id: page-rest
+- evalScript: ${output.page = JSON.parse(maestro.copiedText).page}
+- evalScript: ${output.fitted = JSON.parse(maestro.copiedText).zoom}
+- evalScript: ${output.at = '&x=' + output.page.width / 2 + '&y=' + output.page.height / 3 + '&animated=1&fingers=1'}
+
+- openLink: foyer://dev/zoom?scale=${output.fitted * 1.15}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Give the page the whole width
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.fitted) < 0.01}
+
+- openLink: foyer://dev/zoom?scale=${output.fitted * 1.6}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Bring the list back beside the day's page
+- assertNotVisible: Give the page the whole width
+- copyTextFrom:
+    id: page-rest
+- evalScript: ${output.across = JSON.parse(maestro.copiedText).zoom}
+- assertTrue: ${output.across > output.fitted * 1.6}
+- takeScreenshot: zoom-steps-day-across-ipad
+
+- openLink: foyer://dev/zoom?scale=${output.across * 1.06}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Lay the day's page back across the width
+- copyTextFrom:
+    id: page-rest
+- evalScript: ${output.edge = JSON.parse(maestro.copiedText).zoom}
+- assertTrue: ${output.edge > output.across * 1.06}
+- takeScreenshot: zoom-steps-day-edge-ipad
+
+- openLink: foyer://dev/zoom?scale=${output.edge * 1.5}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Lay the day's page back edge to edge
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.edge * 1.5) < 0.02}
+- takeScreenshot: zoom-steps-day-closer-ipad
+
+- tapOn: Lay the day's page back edge to edge
+- waitForAnimationToEnd
+- assertVisible: Lay the day's page back across the width
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.edge) < 0.01}
+
+- doubleTapOn:
+    point: 70%, 60%
+- waitForAnimationToEnd
+- assertVisible: Bring the list back beside the day's page
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.across) < 0.01}
+- doubleTapOn:
+    point: 70%, 60%
+- waitForAnimationToEnd
+- assertVisible: Lay the day's page back across the width
+
+- tapOn: Lay the day's page back across the width
+- waitForAnimationToEnd
+- assertVisible: Bring the list back beside the day's page
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.across) < 0.01}
+- openLink: foyer://dev/zoom?scale=${output.fitted * 1.2}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Give the page the whole width
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.fitted) < 0.01}
+
+- runFlow:
+    file: steps/open-card.yaml
+    env:
+      CARD: Inbox
+- runFlow:
+    when:
+      visible: Lay the notebook back across the width
+    commands:
+      - tapOn: Lay the notebook back across the width
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: Bring the list back beside the notebook
+    commands:
+      - tapOn: Bring the list back beside the notebook
+- waitForAnimationToEnd
+- assertVisible: Give the notebook the whole width
+- copyTextFrom:
+    id: page-rest
+- evalScript: ${output.page = JSON.parse(maestro.copiedText).page}
+- evalScript: ${output.fitted = JSON.parse(maestro.copiedText).zoom}
+- evalScript: ${output.at = '&x=' + output.page.width / 2 + '&y=' + output.page.height / 3 + '&animated=1&fingers=1'}
+- openLink: foyer://dev/zoom?scale=${output.fitted * 1.6}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Bring the list back beside the notebook
+- copyTextFrom:
+    id: page-rest
+- evalScript: ${output.across = JSON.parse(maestro.copiedText).zoom}
+- doubleTapOn:
+    point: 60%, 60%
+- waitForAnimationToEnd
+- assertVisible: Lay the notebook back across the width
+- takeScreenshot: zoom-steps-notebook-edge-ipad
+- openLink: foyer://dev/zoom?scale=${output.across * 0.9}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Bring the list back beside the notebook
+- copyTextFrom:
+    id: page-rest
+- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.across) < 0.01}
+- openLink: foyer://dev/zoom?scale=${output.fitted * 1.1}${output.at}
+- waitForAnimationToEnd
+- assertVisible: Give the notebook the whole width

@@ -13,6 +13,7 @@ import { pulledAway } from "../shell/sheet-place";
 import { DayTasks, listedItems } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
 import { TodayEventTicket } from "../today/today-event-ticket";
+import { todayTitle } from "../today/today-title";
 import { CalendarMonth } from "./calendar-month";
 import { weekDays } from "./calendar-title";
 import { CalendarTitleRow } from "./calendar-title-row";
@@ -83,27 +84,32 @@ function DayPaper({
   onView: (view: CalendarView) => void;
 }) {
   const opened = useOpenedOnDay();
+  const named = todayTitle(day, today);
   const show = (next: CalendarView) => {
     opened.stopAdding();
     onView(next);
   };
   return (
     <PageToolsHolder inTitle compact>
-      <View style={styles.fill}>
-        <CalendarTitleRow
-          view={{ span: "day", date: day, page: true }}
-          today={today}
-          onView={show}
-        />
-        {opened.shown}
-        <DayOnPhone
-          day={day}
-          today={today}
-          onOpenItem={opened.open}
-          onAddAt={opened.addAt}
-          onShow={(date) => show({ span: "day", date, page: true })}
-        />
-      </View>
+      <DayOnPhone
+        day={day}
+        today={today}
+        name={named.title}
+        where={named.subtitle}
+        above={
+          <>
+            <CalendarTitleRow
+              view={{ span: "day", date: day, page: true }}
+              today={today}
+              onView={show}
+            />
+            {opened.shown}
+          </>
+        }
+        onOpenItem={opened.open}
+        onAddAt={opened.addAt}
+        onShow={(date) => show({ span: "day", date, page: true })}
+      />
     </PageToolsHolder>
   );
 }

@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573 and #580
+Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573, #580 and #623
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
@@ -30,11 +30,12 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573 and 
   - A wide screen shows the notebook beside the list.
 - **Zoom:**
   - Pinch zooms within a page, for writing in detail. A separate control moves between month, week and day pages.
-  - On a wide screen, two fingers zoom a page beside a list out to the whole width and back: its column widens and pushes the list off until the page has the whole width, and spreading further zooms within it. Pinching runs back the same way. The buttons that give the page the whole width, or bring the list back, follow the same path.
-  - The page stays at whatever size the fingers leave it, with no snapping.
-  - Phones have no spread: a paper over the list already has the whole width.
+  - A page that takes ink zooms in steps, up to taking the screen edge to edge. The desk never zooms. On a wide screen: beside the list; across the width, where the page grows over the list, which stays where it lay underneath, and the title row becomes its page bar, with the next page peeking in; edge to edge, where the bar folds into a thin strip, ‹ with the view's name and where the page is, which fades while the Pencil writes; and closer, up to 3× its size edge to edge, where one finger pans and the Pencil writes. On a phone, a paper already lies over the list: spreading takes it over its title too, to the screen's edges, and pinching back lays it over the list again.
+  - Between steps the page follows two fingers point for point. Let go, it settles at the next step once past its let-go point, measured from the step it came from, and otherwise back at that step. Beyond edge to edge it stays wherever the fingers leave it.
+  - Pinching back, or the strip's ‹, steps back a step, and a finger's double tap goes between edge to edge and the step before it. The buttons that give the page the whole width, or bring the list back, move it the same way.
+  - A swipe from the screen's edge turns the page at any step. While the Pencil writes, only a swipe from the edge turns it.
   - Everything on a page moves with it as one sheet, in every frame, also while the view settles or bounces. On the iPad, the page and its ink are one sheet that iOS zooms, since separate views drifted apart during iOS's zoom animation (#2).
-  - Zoom and scroll position belong to each device, and are not stored.
+  - Zoom and scroll position belong to each device and never sync. Each device keeps the step each kind of paper last came to rest at, and opens it there.
 - **Where Foyer opens:**
   - On the Calendar on today whenever it starts.
   - Coming back while it still runs shows what was left: the view, the page, any layers, and the Calendar's day, week or month with the paper over a phone's list. Nothing is stored, so once the app is closed, by the person or by iOS, it starts on today.
@@ -57,6 +58,7 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573 and 
 - The account and sync status among the cards leave every view free for its paper.
 - On a phone's one screen, the list stays as the desk and papers lie on it, as on a table, so a switch never hides the list.
 - Pinch belongs to writing, which is central. Giving a page the whole width is zooming in on it, so it uses the same gesture.
+- Steps are places a page can rest and be found again, as paper is put down beside a list or picked up to write on. Edge to edge gives writing the whole screen, and zooming freely beyond it keeps detailed writing open.
 
 **Rejected:**
 - Only the top layer in the address (#469): after a reload, closing it would skip the layers that were under it.
@@ -68,5 +70,8 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573 and 
 - A space order each member arranges: it can come later as an optional field, with no migration.
 - Opening an item in place of the page it came from, with a way back: it takes people away from where they were.
 - A sheet holding an item's page on a phone: a container inside a container.
-- Snapping a page to its fitted size or the whole width when the fingers lift; or a spread to the whole width from the fitted size only, with a separate zoom after it.
+- A page that stays at whatever size the fingers leave it, with no snapping (#361): a page left between beside the list and the whole width covers part of the list and is no place to come back to.
+- Phones with no spread, since a paper over the list already has the whole width (#361): its title row still takes room that writing wants.
+- The page's column pushing the list off the view's left edge as it spreads (#361): the page grows over the list instead, which stays where it lay, as paper laid on it.
+- A spread to the whole width from the fitted size only, with a separate zoom after it.
 - Pinching to move between month, week and day: it clashes with zooming to write.

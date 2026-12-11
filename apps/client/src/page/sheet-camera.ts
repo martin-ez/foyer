@@ -17,6 +17,9 @@ export type Desk = Size & {
   /** The point across the page that a fit by its width or height opens at the room's edge, such as
    *  a day's column on a week. */
   from?: number;
+  /** The desk's margin around the page, `deskMargin` unless it shrinks as the page goes edge to
+   *  edge. */
+  margin?: number;
 };
 
 /** A point on the screen, in screen points from the sheet's top-left corner. */
@@ -35,8 +38,8 @@ export const largestScale = 4;
 /** How far a page can be zoomed: from fitting the desk with a margin around it, to `largestScale`. */
 export function zoomLimits(view: Desk, page: PageSize): { smallest: number; largest: number } {
   const room = {
-    width: view.width - leftMargin(view) - deskMargin,
-    height: view.height - deskMargin * 2,
+    width: view.width - leftMargin(view) - marginOf(view),
+    height: view.height - marginOf(view) * 2,
   };
   const fit = Math.max(0, Math.min(room.width / page.width, room.height / page.height));
   return { smallest: fit, largest: Math.max(largestScale, fit) };
@@ -67,9 +70,9 @@ export type Fit = "page" | "width" | "height";
 export function openingScale(view: Desk, page: PageSize, fit: Fit): number {
   const { smallest, largest } = zoomLimits(view, page);
   if (fit === "page" || !(page.width > 0) || !(page.height > 0)) return smallest;
-  const byWidth = (view.width - leftMargin(view) - deskMargin) / page.width;
+  const byWidth = (view.width - leftMargin(view) - marginOf(view)) / page.width;
   const down = view.down && view.down > 0 ? view.down : page.height;
-  const byHeight = (view.height - deskMargin * 2) / down;
+  const byHeight = (view.height - marginOf(view) * 2) / down;
   const across = view.across && view.across > 0 ? view.across : null;
   const byPart = across ? (view.width - leftMargin(view)) / across : byWidth;
   const wanted = fit === "width" ? byPart : Math.max(byWidth, byHeight);
@@ -82,7 +85,7 @@ export function openingCamera(view: Desk, page: PageSize, fit: Fit): Camera {
   if (fit === "page") return fittedCamera(view, page);
   const scale = openingScale(view, page, fit);
   const x = leftMargin(view) - (view.from ?? 0) * scale;
-  return keepOnDesk({ x, y: deskMargin, scale }, view, page);
+  return keepOnDesk({ x, y: marginOf(view), scale }, view, page);
 }
 
 /** The room the desk leaves beside the page's left edge: how wide it is on the screen, and the
@@ -120,39 +123,33 @@ export function zoomCamera(
   return keepOnDesk({ x, y, scale }, view, page);
 }
 
-/** How wide a page beside a list is on the screen fitted beside the list, `beside`, and with the
- *  whole width, `whole`, and how wide its column is inside the desk's margins beside the list,
- *  `room`, at least as wide as the page. */
-export type SpreadWidths = { beside: number; whole: number; room: number };
+/** How wide a page zoomed in steps can be on the screen, from `smallest`, fitted in its place, to
+ *  `largest`, and how far in from its desk's left edge its layout lays it, `left`, while it's
+ *  between its steps, so it lies where its column does in every frame. */
+export type SpreadWidths = { smallest: number; largest: number; left?: number };
 
-/** Where a page beside a list lies, `width` points wide on the screen: in the middle of its column
- *  up to the whole width, with its top where `camera` has it, as far as the page can go, and
- *  wider than that where `camera` puts it, no further right than the room beside its left edge. */
+/** Where a page zoomed in steps lies, `width` points wide on the screen: `left` points in from the
+ *  desk's left edge where its layout says, or else as far as `camera` puts it within the desk's
+ *  margins, with its top where `camera` has it, as far as the page can go. */
 export function spreadCamera(
   camera: Camera,
   view: Desk,
   page: PageSize,
   width: number,
-  { beside, whole, room }: SpreadWidths,
+  { left }: SpreadWidths,
 ): Camera {
   if (!(page.width > 0) || !(width > 0)) return camera;
   const placed = keepOnDesk({ ...camera, scale: width / page.width }, view, page);
-  if (width > whole + spreadSlop) {
-    const x = Math.min(leftMargin(view), Math.max(view.width - deskMargin - width, camera.x));
-    return { ...placed, x };
-  }
-  if (!(width > beside + spreadSlop)) return placed;
-  const left = whole > beside ? Math.min(1, (width - beside) / (whole - beside)) : 1;
-  return { ...placed, x: leftMargin(view) + (Math.max(room, beside) - beside) * (1 - left) * 0.5 };
+  return left === undefined ? placed : { ...placed, x: left };
 }
 
-/** How close, in points on the screen, a page's width must come to its width beside the list or
- *  with the whole width to count as that width. */
+/** How close, in points on the screen, a page's width must come to one of its steps' to count as
+ *  that width. */
 export const spreadSlop = 0.5;
 
-/** Zooms a page beside a list by `factor` around `focus`, then moves it by `pan`, as two fingers
- *  do: from its width beside the list, which its column follows, to the whole width, and then
- *  within it up to `largestScale`. Gives where it lies and how wide it is on the screen then. */
+/** Zooms a page that zooms in steps by `factor` around `focus`, then moves it by `pan`, as two
+ *  fingers do: from its width fitted in its place, which its layout follows, up to its largest.
+ *  Gives where it lies and how wide it is on the screen then. */
 export function zoomSpread(
   camera: Camera,
   view: Desk,
@@ -164,8 +161,7 @@ export function zoomSpread(
 ): { camera: Camera; width: number } {
   const before = page.width * camera.scale;
   if (!(before > 0)) return { camera, width: before };
-  const largest = Math.max(largestScale * page.width, widths.whole);
-  const width = Math.min(largest, Math.max(widths.beside, before * factor));
+  const width = Math.min(widths.largest, Math.max(widths.smallest, before * factor));
   const ratio = width / before;
   const moved = {
     x: focus.x - (focus.x - camera.x) * ratio + pan.x,
@@ -188,7 +184,7 @@ export function atTop(camera: Camera, view: Desk, page: PageSize): boolean {
 /** Whether a page, `scale` times its size, lies within the room the desk has across it, so it can't
  *  move sideways. */
 export function fitsAcross(view: Desk, page: PageSize, scale: number): boolean {
-  return page.width * scale <= view.width - leftMargin(view) - deskMargin + 0.5;
+  return page.width * scale <= view.width - leftMargin(view) - marginOf(view) + 0.5;
 }
 
 /** The point of the page under a point on the screen, in points from the page's top-left corner. */
@@ -213,19 +209,24 @@ export function resizeCamera(
 }
 
 function keepOnDesk(camera: Camera, view: Desk, page: PageSize): Camera {
+  const margin = marginOf(view);
   const along = (position: number, viewLength: number, pageLength: number, before: number) => {
     const length = pageLength * camera.scale;
-    const room = viewLength - before - deskMargin;
+    const room = viewLength - before - margin;
     if (length <= room) return before + (room - length) / 2;
-    return Math.min(before, Math.max(viewLength - deskMargin - length, position));
+    return Math.min(before, Math.max(viewLength - margin - length, position));
   };
   return {
     x: along(camera.x, view.width, page.width, leftMargin(view)),
-    y: along(camera.y, view.height, page.height, deskMargin),
+    y: along(camera.y, view.height, page.height, margin),
     scale: camera.scale,
   };
 }
 
+function marginOf(view: Desk): number {
+  return view.margin ?? deskMargin;
+}
+
 function leftMargin(view: Desk): number {
-  return Math.max(deskMargin, view.aside ?? 0);
+  return Math.max(marginOf(view), view.aside ?? 0);
 }

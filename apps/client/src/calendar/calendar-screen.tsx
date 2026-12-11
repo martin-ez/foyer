@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import { captureDayOf } from "../capture/when-picking";
 import { useLayout } from "../design/styles";
 import { BringListBack } from "../page/page-bar";
+import type { Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useInFront } from "../shell/in-front";
 import { useToday } from "../shell/today";
 import { DayTasks } from "../today/day-tasks";
+import { todayTitle } from "../today/today-title";
 import {
   type CalendarParams,
   calendarParams,
@@ -75,8 +77,9 @@ function CalendarDay({
   onView: (view: CalendarView) => void;
 }) {
   const { margin } = useLayout();
-  const [spread, setSpread] = useState(false);
+  const [spread, setSpread] = useState<Spread>("beside");
   const opened = useOpenedOnDay();
+  const named = todayTitle(day, today);
   const show = (next: CalendarView) => {
     opened.stopAdding();
     onView(next);
@@ -92,7 +95,7 @@ function CalendarDay({
         <CalendarTitleRow
           view={{ span: "day", date: day }}
           today={today}
-          before={spread ? <BringListBack kind="day" /> : undefined}
+          before={spread !== "beside" ? <BringListBack kind="day" /> : undefined}
           onView={show}
         />
       }
@@ -103,9 +106,11 @@ function CalendarDay({
             {opened.shown}
             <DayTasks day={day} today={today} onOpenItem={opened.open} />
           </Moving>
-          {spread ? null : <CaptureAtFoot inset={margin} />}
+          {spread !== "beside" ? null : <CaptureAtFoot inset={margin} />}
         </>
       }
+      name={named.title}
+      where={named.subtitle}
       onSpread={setSpread}
     />
   );
