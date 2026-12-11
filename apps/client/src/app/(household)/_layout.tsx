@@ -3,6 +3,7 @@ import { CheckingSession, SessionUnreachable, SignIn } from "../../session/sessi
 import { useSession } from "../../session/use-session";
 import { AppShell } from "../../shell/app-shell";
 import { HouseholdProvider } from "../../shell/household";
+import { useOpenings } from "../../shell/openings";
 import { SheetsProvider } from "../../shell/sheets";
 import { TickingProvider } from "../../tasks/ticking";
 
@@ -10,6 +11,7 @@ import { TickingProvider } from "../../tasks/ticking";
 export default function HouseholdLayout() {
   const { session, check, sessionEnded, anotherMember, signIn, signInWithoutGoogle, signOut } =
     useSession();
+  useOpenings();
 
   switch (session.status) {
     case "checking":

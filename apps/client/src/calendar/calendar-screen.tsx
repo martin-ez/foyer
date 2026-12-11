@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { captureDayOf } from "../capture/when-picking";
 import { useLayout } from "../design/styles";
 import { BringListBack } from "../page/page-bar";
@@ -34,7 +34,8 @@ export function CalendarScreen() {
   const [place, setPlace] = useState(() => calendarPlaceFrom(asked));
   const inFront = useInFront();
   const { wide } = useLayout();
-  const today = useToday();
+  const newToday = useToday();
+  const [today, setToday] = useState(newToday);
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
   const { go, moves } = useCalendarMoves(view, wide);
   const show = (next: CalendarView) => {
@@ -47,6 +48,14 @@ export function CalendarScreen() {
       router.setParams(params);
     }
   });
+  const latest = useRef({ today, view, place, inFront });
+  latest.current = { today, view, place, inFront };
+  useEffect(() => {
+    const { today, view, place, inFront } = latest.current;
+    if (today === newToday) return;
+    if (place.date !== null || !inFront) setToday(newToday);
+    else go({ ...view, date: newToday }, () => setToday(newToday), true);
+  }, [newToday, go]);
   return (
     <CalendarMoves moves={moves}>
       <CaptureFrom

@@ -1,11 +1,12 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573, #580 and #623
+Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573, #580, #581 and #623
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
 **Answer:**
 - **Principles:**
   - Where someone is changes only when they act. Changes from other devices and members show in place, and never move the view, page or list under a finger: a task ticked elsewhere stays on Today, crossed out, until the person leaves Today. An open view or notebook stays where it is; where it opens is worked out only when someone opens it.
+  - Nothing moves at midnight while Foyer is on the screen. The first time Foyer is opened on a new day, every view showing today moves on to it at once: yesterday's page turns over to today's, once, and the ring around today is drawn where yesterday's fades.
   - Every change of place is animated from start to end: a layer grows out of the sticker or row that opened it and shrinks back into it, a view shrinks into its card and grows out of it, and a page turns under the finger.
   - Gestures follow the fingers in every frame, point for point. A gesture that goes somewhere else, such as pulling a view into its card or a layer down, goes once pulled past its let-go point, measured from where it lay, and springs back if let go before it. Let go, it carries on at the finger's speed, so a quick flick finishes the move however short it was. A phone clicks as a pull crosses its let-go point, either way.
   - Anything moving can be caught: a touch while paper moves stops it under the finger, where it is, to drag again. Nothing waits for an animation to end. Pulling a sheet down to close it, and swiping the Calendar's days on a phone, don't keep the finger's speed or stop under a touch yet (#612).
@@ -50,7 +51,7 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573, #58
 
 **Why:**
 - Foyer is paper, and the cards are its notebooks and calendars laid side by side. Picking one up and putting it down is easier to learn than a bar of destinations, and shows where each view lives.
-- People glance at a household's paper, put it down and come back. If what they see changes without them asking, they lose their place, and someone else's change would move things under their finger.
+- People glance at a household's paper, put it down and come back. If what they see changes without them asking, they lose their place, and someone else's change would move things under their finger. A new day is the same: it's turned to when the paper is picked up again, as a paper diary's page is in the morning.
 - Animation shows where things came from and went, so people stay oriented without labels or back buttons.
 - Paper that moves with the finger, keeps its speed and stops under a touch feels held rather than played back, and nobody waits for a move they've changed their mind about.
 - A worked-out order puts each space in the same place on every device, with nothing to sync.

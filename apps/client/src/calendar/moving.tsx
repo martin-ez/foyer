@@ -1,14 +1,22 @@
-import type { Box, PageSize } from "@foyer/shared";
+import { type Box, calendarLayout, type PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-native";
 import { afterNextPaint, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
 import { paces, travelPace } from "../design/tokens";
+import { pageIdOf, sizeOf } from "../page/open-page";
 import {
   type FittedPage,
   PageFitContext,
   type PageFitting,
   usePageFitting,
 } from "../page/page-fit";
+import {
+  type PageTurning,
+  PageTurningContext,
+  UnderTheLeaf,
+  usePageTurning,
+} from "../page/page-turning";
+import { useHousehold } from "../shell/household";
 import {
   type CalendarMove,
   calendarMove,
@@ -19,7 +27,7 @@ import {
   type Rect,
   unmoved,
 } from "./calendar-moves";
-import type { CalendarView } from "./calendar-view";
+import { type CalendarView, calendarPage } from "./calendar-view";
 
 const useNativeDriver = Platform.OS !== "web";
 
@@ -43,6 +51,13 @@ export type Moves = {
   /** How far the new view has grown or shrunk into place, from 0 to 1, at rest. */
   zoom: Animated.Value;
   zooming: Zoom | null;
+  /** How far the shown page has turned over to the next one, from 0 to 1. */
+  turn: Animated.Value;
+  /** The shown page turning over to the next view's, from the start of the turn until that view's
+   *  page lies open in its place. */
+  turning: PageTurn | null;
+  /** How much the next page's rules show where the shown page lay, once it has turned over. */
+  ruled: Animated.Value;
   /** Whether the papers dissolve in place rather than move, as with Reduce Motion on, unless a
    *  finger moves them. */
   dissolves: boolean;
@@ -62,21 +77,29 @@ export type Moves = {
   release: () => void;
 };
 
+/** A page turning over to `view`'s: turning, then `turned` while that view's page is drawn under its
+ *  rules, then `lying` open as the rules fade from over it. */
+export type PageTurn = { view: CalendarView; stage: "turning" | "turned" | "lying" };
+
 const MovesContext = createContext<Moves | null>(null);
 
-/** Moves the Calendar from the view `shown` to the next one, as `go` is told, animating the move
- *  in every view that lays its papers in `Moving` and `MovingPaper` under the provider of `moves`,
- *  and calling the `show` it's given to show the next view where the move says. */
+/** Moves the Calendar from the view `shown` to the next one as `go` is told, in every view that
+ *  lays its papers in `Moving` and `MovingPaper` under `moves`, then calls `show` where the move
+ *  says. Told to turn over, as Foyer opens on a new day, the shown page turns over instead. */
 export function useCalendarMoves(
   shown: CalendarView,
   wide: boolean,
-): { go: (next: CalendarView, show: () => void) => void; moves: Moves } {
+): {
+  go: (next: CalendarView, show: () => void, turnOver?: boolean) => void;
+  moves: Moves;
+} {
   const [zooming, setZooming] = useState<Zoom | null>(null);
+  const [turning, setTurning] = useState<PageTurn | null>(null);
   const [fingered, setFingered] = useState(false);
   const dissolves = useReduceMotion() && !fingered;
   const latest = useRef({ shown, wide });
   latest.current = { shown, wide };
-  const [mover] = useState(() => new Mover(latest, setZooming, setFingered));
+  const [mover] = useState(() => new Mover(latest, setZooming, setTurning, setFingered));
   const drawn = drawnKey(shown);
   useEffect(() => mover.drawn(drawn), [mover, drawn]);
   const moves = useMemo<Moves>(
@@ -84,6 +107,9 @@ export function useCalendarMoves(
       along: mover.along,
       zoom: mover.zoom,
       zooming,
+      turn: mover.turn,
+      turning,
+      ruled: mover.ruled,
       dissolves,
       ahead: mover.ahead,
       start: mover.start,
@@ -92,7 +118,7 @@ export function useCalendarMoves(
       follow: mover.follow,
       release: mover.release,
     }),
-    [mover, zooming, dissolves],
+    [mover, zooming, turning, dissolves],
   );
   return { go: mover.go, moves };
 }
@@ -104,7 +130,11 @@ type Going = { view: CalendarView; show: () => void };
 class Mover {
   readonly along = new Animated.Value(0);
   readonly zoom = new Animated.Value(1);
-  #phase: "rest" | "held" | "out" | "landing" | "in" = "rest";
+  readonly turn = new Animated.Value(0);
+  readonly ruled = new Animated.Value(0);
+  #turningTo: Going | null = null;
+  #turnedTo: CalendarView | null = null;
+  #phase: "rest" | "held" | "out" | "landing" | "in" | "turned" = "rest";
   #heldAt = 0;
   #target: Going | null = null;
   #heading: CalendarView | null = null;
@@ -120,15 +150,18 @@ class Mover {
   #fingered = false;
   readonly latest: { current: Latest };
   readonly setZooming: (zoom: Zoom | null) => void;
+  readonly setTurning: (turning: PageTurn | null) => void;
   readonly setFingered: (fingered: boolean) => void;
 
   constructor(
     latest: { current: Latest },
     setZooming: (zoom: Zoom | null) => void,
+    setTurning: (turning: PageTurn | null) => void,
     setFingered: (fingered: boolean) => void,
   ) {
     this.latest = latest;
     this.setZooming = setZooming;
+    this.setTurning = setTurning;
     this.setFingered = setFingered;
   }
 
@@ -138,13 +171,17 @@ class Mover {
     this.setFingered(fingered);
   }
 
-  go = (next: CalendarView, show: () => void) => {
+  go = (next: CalendarView, show: () => void, turnOver = false) => {
+    this.#endTurn();
     const { shown, wide } = this.latest.current;
     this.#goes += 1;
     const move = calendarMove(this.#heading ?? shown, next, wide);
     if (move?.kind === "along") {
       this.#endZoom();
-      this.#goAlong({ view: next, show }, move.way);
+      if (turnOver && this.#papers.size > 0) {
+        this.#endAlong();
+        this.#goTurn({ view: next, show });
+      } else this.#goAlong({ view: next, show }, move.way);
       return;
     }
     this.#endAlong();
@@ -179,7 +216,7 @@ class Mover {
   };
 
   drawn = (view: string) => {
-    if (this.#phase !== "landing" || view !== this.#arrived) return;
+    if (!this.#arriving() || view !== this.#arrived) return;
     this.#drawnYet = true;
     this.#landOnceDrawn();
   };
@@ -197,7 +234,7 @@ class Mover {
   };
 
   follow = (share: number) => {
-    if (this.#phase === "out" || this.#phase === "landing") return;
+    if (this.#phase === "out" || this.#arriving()) return;
     this.along.stopAnimation();
     this.#byFinger(true);
     this.#phase = "held";
@@ -246,14 +283,22 @@ class Mover {
   }
 
   #landOnceDrawn() {
-    if (this.#phase !== "landing" || !this.#drawnYet || this.#unlaid.size > 0) return;
+    if (!this.#arriving() || !this.#drawnYet || this.#unlaid.size > 0) return;
     const arrived = this.#arrived;
     afterNextPaint(() => {
       if (this.#arrived === arrived) this.#land();
     });
   }
 
+  #arriving() {
+    return this.#phase === "landing" || this.#phase === "turned";
+  }
+
   #land() {
+    if (this.#phase === "turned") {
+      this.#lieOpen();
+      return;
+    }
     if (this.#phase !== "landing") return;
     this.#stopLanding();
     this.#settle();
@@ -302,6 +347,66 @@ class Mover {
         move.kind === "in" ? { kind: "in", from: day ?? area, date } : { kind: "out", area, date },
       ),
     );
+  }
+
+  #goTurn(next: Going) {
+    this.#turningTo = next;
+    this.turn.stopAnimation();
+    this.turn.setValue(0);
+    this.ruled.stopAnimation();
+    this.ruled.setValue(1);
+    this.setTurning({ view: next.view, stage: "turning" });
+    afterNextPaint(() => {
+      if (this.#turningTo !== next) return;
+      moveAt(this.turn, 1, travelPace("in", reducingMotion()), useNativeDriver).start(
+        ({ finished }) => {
+          if (finished && this.#turningTo === next) this.#turnedOver(next);
+        },
+      );
+    });
+  }
+
+  #turnedOver(next: Going) {
+    this.#turningTo = null;
+    this.#turnedTo = next.view;
+    this.#phase = "turned";
+    this.#arrived = drawnKey(next.view);
+    this.#drawnYet = false;
+    this.#unlaid = new Set(this.#papers);
+    next.show();
+    this.setTurning({ view: next.view, stage: "turned" });
+    this.#stopLanding();
+    this.#landing = setTimeout(() => this.#land(), landWithinMilliseconds);
+  }
+
+  #lieOpen() {
+    const view = this.#turnedTo;
+    this.#stopLanding();
+    this.#unlaid.clear();
+    this.#phase = "rest";
+    if (!view) return;
+    this.setTurning({ view, stage: "lying" });
+    moveAt(this.ruled, 0, paces.fade, useNativeDriver).start(({ finished }) => {
+      if (!finished || this.#turnedTo !== view) return;
+      this.#turnedTo = null;
+      this.setTurning(null);
+    });
+  }
+
+  #endTurn() {
+    const turning = this.#turningTo;
+    if (!turning && !this.#turnedTo) return;
+    this.#turningTo = null;
+    this.#turnedTo = null;
+    this.turn.stopAnimation();
+    this.ruled.stopAnimation();
+    if (this.#phase === "turned") {
+      this.#stopLanding();
+      this.#unlaid.clear();
+      this.#phase = "rest";
+    }
+    turning?.show();
+    this.setTurning(null);
   }
 
   #stopWaiting() {
@@ -387,6 +492,7 @@ export function MovingPaper({
 }) {
   const moves = use(MovesContext);
   const outer = usePageFitting();
+  const outerTurning = usePageTurning();
   const box = useRef<HostInstance>(null);
   const mine = useRef<PaperOnScreen | null>(null);
   const startedFrom = useRef<Zoom | null>(null);
@@ -459,7 +565,14 @@ export function MovingPaper({
     });
   }, [zooming, waitsForFit, width, start, grows]);
 
-  const content = <PageFitContext value={fitting}>{children}</PageFitContext>;
+  const turning = useTurningOver(moves) ?? outerTurning;
+  const ruledOver = useMemo(() => turning && { ...turning, moving: true }, [turning]);
+  const turn = moves?.turning ?? null;
+  const content = (
+    <PageTurningContext value={turning}>
+      <PageFitContext value={fitting}>{children}</PageFitContext>
+    </PageTurningContext>
+  );
   if (!moves) return <View style={styles.fill}>{content}</View>;
   return (
     <View
@@ -469,9 +582,48 @@ export function MovingPaper({
     >
       <Animated.View style={[styles.fill, movedStyle(moves, width, grows)]}>
         {content}
+        {turn && fitted ? (
+          <Animated.View
+            style={[styles.over, { opacity: turn.stage === "turning" ? 0 : moves.ruled }]}
+          >
+            <UnderTheLeaf
+              turning={ruledOver}
+              frame={{
+                camera: { x: fitted.left, y: fitted.top, scale: fitted.width / size.width },
+                size,
+              }}
+            />
+          </Animated.View>
+        ) : null}
       </Animated.View>
     </View>
   );
+}
+
+function useTurningOver(moves: Moves | null): PageTurning | null {
+  const { state } = useHousehold();
+  const to = moves?.turning?.view ?? null;
+  const moving = moves?.turning != null && moves.turning.stage !== "lying";
+  const turn = moves?.turn;
+  return useMemo(() => {
+    if (!turn) return null;
+    const page = to && calendarPage(to);
+    const size = page && sizeOf(page, state.pages);
+    const ruling = page && size ? calendarLayout(pageIdOf(page), size)?.ruling : undefined;
+    return {
+      turn,
+      moving,
+      byFinger: false,
+      next: size ? { size, ruling } : undefined,
+      canGoBack: false,
+      canGoOn: false,
+      swipes: false,
+      catches: () => false,
+      hold: () => {},
+      follow: () => {},
+      letGo: () => {},
+    };
+  }, [to, moving, turn, state.pages]);
 }
 
 type Grows = { x: Animated.Value; y: Animated.Value; scale: Animated.Value };
@@ -508,4 +660,5 @@ function movedStyle(moves: Moves, width: number, grows?: Grows) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   clipped: { overflow: "hidden" },
+  over: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
 });

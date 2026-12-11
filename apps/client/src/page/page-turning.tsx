@@ -71,7 +71,7 @@ export function TurningLeaf({
   children: ReactNode;
 }) {
   const reduce = useReduceMotion();
-  if (!turning) return <View style={styles.fill}>{children}</View>;
+  if (!turning) return <Animated.View style={styles.fill}>{children}</Animated.View>;
   const { turn } = turning;
   const box = frame ? boxOf(frame) : null;
   if (reduce) {
