@@ -62,12 +62,13 @@ The numbers are the whole account's, the preview's included, since the free plan
 
 ## Backups
 
-The household can be rolled back to any moment in the last 30 days, and copies itself every week to an R2 bucket, keeping the last 4 copies, as [the decision](../decisions/how-is-the-households-data-backed-up.md) says. Rolling back needs nothing set up. The weekly copies need the bucket, which the Worker is bound to in `apps/server/wrangler.jsonc`, so deploys fail until it exists:
+The household can be rolled back to any moment in the last 30 days, as [the decision](../decisions/how-is-the-households-data-backed-up.md) says, which needs nothing set up. It makes no weekly copies for now: they need an R2 bucket, and R2 isn't turned on in the Cloudflare account. Deploys fail while the Worker is bound to a bucket that doesn't exist, so it's bound to none. To turn the weekly copies on, which keep the last 4:
 
 1. In the Cloudflare dashboard, open R2 Object Storage and turn R2 on. It may ask for a payment method, though R2 stays free up to 10 GB of storage a month.
 2. Create a bucket named `foyer-backups`, in the dashboard or with `pnpm --filter @foyer/server exec wrangler r2 bucket create foyer-backups`. Leave it private: nothing in it is ever served.
+3. In a pull request, bind the Worker to it by adding `"r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }]` to `apps/server/wrangler.jsonc`, then run `pnpm --filter @foyer/server types`. Merge it only once the bucket exists.
 
-The preview has no bucket, so it makes no copies. The local backend and the backend's tests copy into a bucket that Wrangler keeps on the computer, in `apps/server/.wrangler/state`.
+The preview and the local backend have no bucket, so they make no copies. The backend's tests bind one of their own, in `apps/server/vitest.config.ts`, which Wrangler keeps on the computer.
 
 ### Restoring
 
@@ -77,7 +78,7 @@ Only the owner restores, from the command line, never from the app. A restore is
 2. Set `FOYER_BACKEND_URL` to the household's address, `https://foyer.<subdomain>.workers.dev`, and `RESTORE_TOKEN` to the same value, in your shell.
 3. Run one of:
    - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it.
-   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
+   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, once the household makes them. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
 
 The script asks before restoring; `--yes` skips the question. While a copy loads, the household refuses to sync and answers calls with an error, and nobody is signed out.
 

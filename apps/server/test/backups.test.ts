@@ -34,6 +34,7 @@ const restoreToken = "restore-token";
 const day = dayPageId("2036-11-15");
 
 const devices: Device[] = [];
+const backups = (env as unknown as { BACKUPS: R2Bucket }).BACKUPS;
 
 afterEach(async () => {
   for (const device of devices.splice(0)) device.close();
@@ -45,18 +46,18 @@ afterEach(async () => {
 
 async function emptyBucket(): Promise<void> {
   for (;;) {
-    const listed = await env.BACKUPS.list();
+    const listed = await backups.list();
     if (listed.objects.length === 0) return;
-    await env.BACKUPS.delete(listed.objects.map(({ key }) => key));
+    await backups.delete(listed.objects.map(({ key }) => key));
   }
 }
 
 async function keys(prefix = ""): Promise<string[]> {
-  return (await env.BACKUPS.list({ prefix })).objects.map(({ key }) => key).sort();
+  return (await backups.list({ prefix })).objects.map(({ key }) => key).sort();
 }
 
 async function folders(): Promise<string[]> {
-  return (await env.BACKUPS.list({ delimiter: "/" })).delimitedPrefixes.map((folder) =>
+  return (await backups.list({ delimiter: "/" })).delimitedPrefixes.map((folder) =>
     folder.slice(0, -1),
   );
 }
@@ -70,12 +71,12 @@ type Manifest = {
 };
 
 async function manifestOf(name: string): Promise<Manifest | null> {
-  const object = await env.BACKUPS.get(`${name}/manifest.json`);
+  const object = await backups.get(`${name}/manifest.json`);
   return object ? object.json<Manifest>() : null;
 }
 
 async function linesOf(key: string): Promise<Record<string, unknown>[]> {
-  const object = await env.BACKUPS.get(key);
+  const object = await backups.get(key);
   const text = (await object?.text()) ?? "";
   return text
     .split("\n")
@@ -252,7 +253,7 @@ describe("the household's weekly copy", () => {
     const chunks = (await manifestOf(firstCopy))?.tables.strokes ?? 0;
     const sizes = await Promise.all(
       Array.from({ length: chunks }, async (_, index) => {
-        const object = await env.BACKUPS.head(`${firstCopy}/strokes/${index + 1}.jsonl`);
+        const object = await backups.head(`${firstCopy}/strokes/${index + 1}.jsonl`);
         return object?.size ?? 0;
       }),
     );
@@ -289,10 +290,10 @@ describe("the household's weekly copy", () => {
     await connected(alex);
     const earlier = ["2036-10-12", "2036-10-19", "2036-10-26", "2036-11-02", "2036-11-09"];
     for (const name of earlier) {
-      await env.BACKUPS.put(`${name}/members/1.jsonl`, "{}\n");
-      await env.BACKUPS.put(`${name}/manifest.json`, "{}");
+      await backups.put(`${name}/members/1.jsonl`, "{}\n");
+      await backups.put(`${name}/manifest.json`, "{}");
     }
-    await env.BACKUPS.put("2036-11-12/members/1.jsonl", "{}\n");
+    await backups.put("2036-11-12/members/1.jsonl", "{}\n");
 
     await copyAt(firstCopyAt, firstCopy);
 
@@ -439,14 +440,14 @@ describe("restoring", () => {
     const { token } = await connected(alex);
     await copyAt(firstCopyAt, firstCopy);
     const manifest = (await manifestOf(firstCopy)) as Manifest;
-    await env.BACKUPS.put(
+    await backups.put(
       `${firstCopy}/manifest.json`,
       JSON.stringify({ ...manifest, migration: manifest.migration - 1 }),
     );
     const households = (await linesOf(`${firstCopy}/household/1.jsonl`)).map(
       ({ generation: _, ...household }) => household,
     );
-    await env.BACKUPS.put(
+    await backups.put(
       `${firstCopy}/household/1.jsonl`,
       `${households.map((household) => JSON.stringify(household)).join("\n")}\n`,
     );
