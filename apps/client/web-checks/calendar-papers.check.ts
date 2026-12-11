@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { dayPage, layPaper, paperPile, putPaperBack } from "./calendar-pages";
-import { openCard } from "./moving";
+import { fingerOn, openCard, stopTheClock } from "./moving";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -121,6 +121,50 @@ test("springs a paper back over the list when it's pulled down only a little", a
 
   await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page and month");
   await expect(viewTitle(page)).toHaveText("This week");
+});
+
+test("stops a paper flicked away under a finger that touches it, to lay it back or let it go on into the pile", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.reload();
+  await upToDate(page);
+  await layPaper(page, "Week");
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  const at = { x: width * 0.85, y: height * 0.68 };
+  const title = page.getByText("This week", { exact: true });
+  const lying = await boxOf(title);
+  const finger = await fingerOn(page);
+  const flickAndCatch = async () => {
+    await stopTheClock(page);
+    await finger.down(at);
+    for (let step = 1; step <= 3; step++) {
+      await page.clock.runFor(16);
+      await finger.move({ x: at.x, y: at.y + step * 40 });
+    }
+    await page.clock.runFor(8);
+    await finger.up(8);
+    await page.clock.runFor(70);
+    await finger.down(at);
+  };
+
+  await flickAndCatch();
+  const caught = await boxOf(title);
+  expect(caught.y).toBeGreaterThan(lying.y);
+  await page.clock.runFor(500);
+  expect(await boxOf(title)).toEqual(caught);
+  await page.clock.resume();
+  for (let step = 1; step <= 12; step++) await finger.move({ x: at.x, y: at.y - step * 40 }, 30);
+  await finger.up(300);
+  await expect.poll(async () => (await boxOf(title)).y).toBeCloseTo(lying.y, 0);
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page and month");
+
+  await flickAndCatch();
+  await page.clock.resume();
+  await finger.move({ x: at.x, y: at.y + 40 }, 200);
+  await finger.up(300);
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page, week and month");
+  await expect(viewTitle(page)).toHaveText("Today");
 });
 
 test("moves the list a day when it's swiped sideways", async ({ page }) => {

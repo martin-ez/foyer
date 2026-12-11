@@ -25,11 +25,17 @@ export type PageTurning = {
   /** Whether a sideways swipe turns the page, as on a phone, while it's too narrow to move
    *  sideways. */
   swipes: boolean;
-  /** Holds the page turned as far as a swipe has turned it. */
-  drag: (turn: number) => void;
-  /** Lets go of the page swiped to `turn`, moving `velocity` screen points a millisecond
-   *  sideways. */
-  letGo: (turn: number, velocity: number) => void;
+  /** Whether the page is turning on its own, so a touch would stop it where it is. */
+  catches: () => boolean;
+  /** Takes hold of the page where it lies, stopping it if it's turning, for a swipe across a page
+   *  `width` points wide on the screen that touched at `since` and has gone `dx` points by `time`,
+   *  in milliseconds, as the touch's events tell them. */
+  hold: (width: number, dx: number, time: number, since: number) => void;
+  /** Turns the page with the swipe, `dx` points sideways since the finger touched, at `time`. */
+  follow: (dx: number, time: number) => void;
+  /** Lets go of the page at `time`, at the finger's speed: it turns the rest of the way, or falls
+   *  back. */
+  letGo: (time: number) => void;
 };
 
 /** How the page inside turns, when it's a notebook's. */

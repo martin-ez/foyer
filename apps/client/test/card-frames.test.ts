@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  goesOnIntoTheCard,
-  middleFrame,
-  pulledShare,
-  shrunkInto,
-  spread,
-} from "../src/shell/card-frames";
+import { middleFrame, pullIntoTheCard, shrunkInto, spread } from "../src/shell/card-frames";
 
 describe("shrunkInto", () => {
   it("moves a view to its card's corner, scaled to the card's width and cut at its height", () => {
@@ -38,29 +32,24 @@ describe("middleFrame", () => {
   });
 });
 
-describe("pulledShare", () => {
-  it("takes a view all the way into its card over half the frame's height", () => {
-    expect(pulledShare(0, 800)).toBe(0);
-    expect(pulledShare(200, 800)).toBe(0.5);
-    expect(pulledShare(400, 800)).toBe(1);
+describe("pullIntoTheCard", () => {
+  const shrunk = { y: 300, scale: 0.5 };
+
+  it("keeps the point the finger holds under it, all the way into the card", () => {
+    const pull = pullIntoTheCard(shrunk, 100, 0);
+    expect(pull).toBe(250);
+    const at = (share: number) => shrunk.y * share + 100 * (1 + (shrunk.scale - 1) * share);
+    expect(at(1) - at(0)).toBe(pull);
   });
 
-  it("stays between nothing and all of the way", () => {
-    expect(pulledShare(-50, 800)).toBe(0);
-    expect(pulledShare(900, 800)).toBe(1);
-    expect(pulledShare(100, 0)).toBe(0);
-  });
-});
-
-describe("goesOnIntoTheCard", () => {
-  it("goes on once pulled far enough, and springs back before", () => {
-    expect(goesOnIntoTheCard(0.4, 0)).toBe(true);
-    expect(goesOnIntoTheCard(0.2, 0)).toBe(false);
+  it("goes on from where a view caught on its way lies, under the finger", () => {
+    const share = 0.5;
+    const fingerY = shrunk.y * share + 100 * (1 + (shrunk.scale - 1) * share);
+    expect(pullIntoTheCard(shrunk, fingerY, share)).toBe(250);
   });
 
-  it("follows a flick, whichever way it goes", () => {
-    expect(goesOnIntoTheCard(0.1, 1)).toBe(true);
-    expect(goesOnIntoTheCard(0.9, -1)).toBe(false);
+  it("pulls at least 48 points where the card lies barely below the finger", () => {
+    expect(pullIntoTheCard({ y: 40, scale: 0.5 }, 60, 0)).toBe(48);
   });
 });
 

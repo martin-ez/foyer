@@ -5,8 +5,12 @@ import {
   card,
   cardNames,
   cardsCameIn,
+  fingerOn,
+  middleOf,
   openCard,
   showAllCards,
+  stopTheClock,
+  tapOnStoppedClock,
   titleHandle,
 } from "./moving";
 import { notebookOnItsOwn, openNotebookOf } from "./notes";
@@ -89,7 +93,7 @@ test("shrinks a view into its card as its title is pulled down, and springs back
 
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  for (let step = 1; step <= 6; step++) await page.mouse.move(start.x, start.y + step * 10);
+  for (let step = 1; step <= 2; step++) await page.mouse.move(start.x, start.y + step * 10);
   await expect(allCardsHeading(page)).toBeAttached();
   const pulledALittle = await boxOf(titleHandle(page));
   expect(pulledALittle.y).toBeGreaterThan(title.y);
@@ -115,6 +119,38 @@ test("shrinks a view into its card as its title is pulled down, and springs back
   await expect(page).toHaveURL(/\/calendar$/);
 });
 
+test("stops a view under a finger that touches it on its way into its card, to pull it back", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  const title = await boxOf(titleHandle(page));
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  const at = { x: width / 2, y: height / 2 };
+  const finger = await fingerOn(page);
+
+  await stopTheClock(page);
+  await tapOnStoppedClock(page, finger, middleOf(title));
+  await page.clock.runFor(80);
+  await finger.down(at);
+  const caught = await boxOf(titleHandle(page));
+  expect(caught.width).toBeLessThan(title.width);
+  await page.clock.runFor(500);
+  expect(await boxOf(titleHandle(page))).toEqual(caught);
+
+  await page.clock.resume();
+  await finger.move({ x: at.x, y: at.y - 200 });
+  await page.waitForTimeout(200);
+  await finger.up();
+  await expect(async () => {
+    const back = await boxOf(titleHandle(page));
+    expect(Math.abs(back.width - title.width)).toBeLessThan(1);
+  }).toPass();
+  await expect(allCardsHeading(page)).toBeHidden();
+});
+
 test("opens a card when it's tapped, bringing it to the front first on a phone", async ({
   page,
 }, testInfo) => {
@@ -125,7 +161,9 @@ test("opens a card when it's tapped, bringing it to the front first on a phone",
 
   const calendar = card(page, "Calendar");
   if (testInfo.project.name === "phone") {
-    await calendar.click({ position: { x: (await boxOf(calendar)).width - 8, y: 40 } });
+    await calendar.click({
+      position: { x: (await boxOf(calendar)).width - 8, y: 40 },
+    });
     await expectCentredAndChosen(page, "Calendar");
     await expect(allCardsHeading(page)).toBeAttached();
   }
@@ -145,7 +183,10 @@ test("opens the card a view shrank into when it's tapped where the view takes ta
   await showAllCards(page);
 
   const calendar = await restingBoxOf(page, card(page, "Calendar"));
-  const days = page.getByRole("button", { name: /^Open /, includeHidden: true });
+  const days = page.getByRole("button", {
+    name: /^Open /,
+    includeHidden: true,
+  });
   const day = await centreOfOneInside(days, calendar);
   await page.mouse.click(day.x, day.y);
 
@@ -169,7 +210,10 @@ test("moves the keyboard from the view shrunk into its card on to the cards", as
   await signIn(page);
   await upToDate(page);
   await openCard(page, "Calendar");
-  const nextDay = page.getByRole("button", { name: "Next day", includeHidden: true });
+  const nextDay = page.getByRole("button", {
+    name: "Next day",
+    includeHidden: true,
+  });
   await expect(nextDay).toBeVisible();
   await titleHandle(page).focus();
   await page.keyboard.press("Enter");
@@ -210,14 +254,20 @@ async function spreadTwoFingers(
     { x: middle.x - apart, y: middle.y, id: 1 },
     { x: middle.x + apart, y: middle.y, id: 2 },
   ];
-  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(10) });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: fingers(10),
+  });
   for (let apart = 20; apart <= 60; apart += 10) {
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchMove",
       touchPoints: fingers(apart),
     });
   }
-  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
 }
 
 test("keeps each view as it was left while another is in front", async ({ page }) => {
@@ -253,6 +303,39 @@ test("swipes along the cards on a phone, and jumps to one by its name", async ({
   await cardNames(page).getByRole("tab", { name: "Calendar" }).click();
   await expectCentredAndChosen(page, "Calendar");
   await saveScreenshot(page, testInfo, "all-cards-calendar");
+});
+
+test("stops the row of cards under a finger while it slides on a phone, and brings the nearest card forward", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone swipes through the cards.");
+  await page.clock.install();
+  const [, last] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, "Calendar");
+  await showAllCards(page);
+  await expectCentredAndChosen(page, "Calendar");
+  const middle = (page.viewportSize()?.width ?? 0) / 2;
+  const at = middleOf(await boxOf(card(page, "Calendar")));
+  const row = await cardNames(page).getByRole("tab").allTextContents();
+  const tab = cardNames(page).getByRole("tab", { name: last });
+  await tab.scrollIntoViewIfNeeded();
+  const finger = await fingerOn(page);
+
+  await stopTheClock(page);
+  await tapOnStoppedClock(page, finger, middleOf(await boxOf(tab)));
+  await page.clock.runFor(150);
+  await finger.down(at);
+  const caught = await Promise.all(row.map((name) => boxOf(card(page, name))));
+  const offMiddle = caught.map((box) => Math.abs(box.x + box.width / 2 - middle));
+  const nearest = row[offMiddle.indexOf(Math.min(...offMiddle))] ?? "";
+  expect(offMiddle.every((off) => off > 2)).toBe(true);
+  await page.clock.runFor(500);
+  expect(await boxOf(card(page, "Inbox"))).toEqual(caught[1]);
+
+  await page.clock.resume();
+  await finger.up(200);
+  await expectCentredAndChosen(page, nearest);
+  await expect(allCardsHeading(page)).toBeAttached();
 });
 
 test("makes a space from the cards, and its card comes forward", async ({ page }, testInfo) => {

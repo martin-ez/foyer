@@ -1,8 +1,16 @@
 import { type ReactNode, useMemo, useRef } from "react";
-import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  type GestureResponderEvent,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Picture } from "../design/pictures";
 import { text, titleStyle, useLayout } from "../design/styles";
 import { colours, sizes, spacing } from "../design/tokens";
+import { fingerOf } from "../design/touches";
 import { usePageTools, useToolsCompact, useToolsInTitle } from "../page/page-tools";
 import { type CardsHandle, useCardsHandle } from "./cards-handle";
 
@@ -93,21 +101,25 @@ function Handle({
   const latest = useRef(cards);
   latest.current = cards;
   const responder = useMemo(() => {
-    const letGo = (dy: number, vy: number) => {
+    const letGo = ({ nativeEvent }: GestureResponderEvent) => {
       setTimeout(() => {
         ignoreTheClickAfterAPull.current = false;
       });
-      latest.current.letGo(dy, vy);
+      latest.current.letGo(nativeEvent.timestamp);
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
         dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
-      onPanResponderGrant: () => {
+      onPanResponderGrant: (event) => {
         ignoreTheClickAfterAPull.current = true;
+        const { y, dy, since } = fingerOf(event);
+        latest.current.hold(y, dy, event.nativeEvent.timestamp, since);
       },
-      onPanResponderMove: (_, { dy }) => latest.current.pull(dy),
-      onPanResponderRelease: (_, { dy, vy }) => letGo(dy, vy),
-      onPanResponderTerminate: (_, { dy, vy }) => letGo(dy, vy),
+      onPanResponderMove: (event) =>
+        latest.current.pull(fingerOf(event).dy, event.nativeEvent.timestamp),
+      onPanResponderRelease: letGo,
+      onPanResponderTerminate: letGo,
+      onPanResponderTerminationRequest: () => false,
     });
   }, []);
   return (

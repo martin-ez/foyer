@@ -188,7 +188,9 @@ export function useNotebook(
             canGoBack,
             canGoOn,
             swipes: swipes ?? !layout.wide,
-            drag: turn.drag,
+            catches: turn.catches,
+            hold: turn.hold,
+            follow: turn.follow,
             letGo: turn.letGo,
           }}
         >

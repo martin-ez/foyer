@@ -1,11 +1,12 @@
 import { createContext, use } from "react";
 
-/** A paper lying over a view's list on a phone, which a pan down that starts with its page at its
- *  top pulls off: `move` follows the pan `dy` points down so far, and `letGo` ends it, moving down at
- *  `speed` points a millisecond. */
+/** A paper over a view's list on a phone, which a pan down from its page's top pulls off: `hold`
+ *  once the pan, touched at `since`, has gone `dy` points down, `follow` as it goes on, and `letGo`
+ *  at the finger's speed, each at `time`, in milliseconds. */
 export type PaperPull = {
-  move: (dy: number) => void;
-  letGo: (dy: number, speed: number) => void;
+  hold: (dy: number, time: number, since: number) => void;
+  follow: (dy: number, time: number) => void;
+  letGo: (time: number) => void;
 };
 
 /** The pull of the paper the page lies on, given by the layout that laid the paper over a list. */

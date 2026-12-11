@@ -23,19 +23,19 @@ export function middleFrame(
   return { x: (size.width - width) / 2, y: (size.height - height) / 2, width, height };
 }
 
-/** The share of a pull down taken so far, from 0 to 1, when the finger has moved `dy` points down
- *  a frame `height` points tall: half its height takes the view all the way into its card. */
-export function pulledShare(dy: number, height: number): number {
-  if (height <= 0) return 0;
-  return Math.min(Math.max(dy / (height / 2), 0), 1);
-}
+const fewestPointsIntoTheCard = 48;
 
-/** Whether a pull let go at `share` of the way, moving down at `speed` points a millisecond, goes
- *  on into the card, rather than springing back. */
-export function goesOnIntoTheCard(share: number, speed: number): boolean {
-  if (speed > 0.5) return true;
-  if (speed < -0.5) return false;
-  return share > 0.3;
+/** How far a finger pulls down for the view to shrink, as `shrunk` says, all the way into its card,
+ *  keeping under it the point it holds `fingerY` points down the frame while the view is `share`
+ *  of the way there. At least 48 points. */
+export function pullIntoTheCard(
+  shrunk: { y: number; scale: number },
+  fingerY: number,
+  share: number,
+): number {
+  const scaleNow = 1 + (shrunk.scale - 1) * share;
+  const onTheView = scaleNow > 0 ? (fingerY - shrunk.y * share) / scaleNow : fingerY;
+  return Math.max(fewestPointsIntoTheCard, shrunk.y + onTheView * (shrunk.scale - 1));
 }
 
 /** How far apart two touches are. */

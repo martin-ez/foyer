@@ -126,6 +126,9 @@ export function AppShell() {
           </Paper>
         </Animated.View>
       </LayersProvider>
+      {moving && stage.at !== "shown" && cards.catcher ? (
+        <View style={StyleSheet.absoluteFill} {...cards.catcher} />
+      ) : null}
       <SheetLayer />
     </Tabs>
   );

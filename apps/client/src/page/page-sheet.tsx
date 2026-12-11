@@ -17,11 +17,12 @@ import { Canvas, Group } from "react-native-skia";
 import { type PageRest, SharpZoomView } from "../../modules/foyer-ink";
 import { onSurface, unseen } from "../design/styles";
 import { boxShadow, colours, depth, turnedPages } from "../design/tokens";
+import { fingerOf } from "../design/touches";
 import { handleDevLink } from "../shell/dev-links";
 import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetRoom, SheetScale } from "./page-scale";
-import { swipeAfterPoints, swipedTurn } from "./page-turn";
+import { swipeAfterPoints } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import { pullAfterPoints, usePaperPull } from "./paper-pull";
 import {
@@ -207,11 +208,7 @@ export function PageSheet({
   const swipeOrPull = useMemo(() => {
     let fromTop = false;
     let swiping = false;
-    const turned = (dx: number) => {
-      const turning = latestTurning.current;
-      const width = sized.current.width * scale();
-      return turning ? swipedTurn(dx, width, turning) : 0;
-    };
+    const width = () => sized.current.width * scale();
     const swipes = (dx: number, dy: number) => {
       const shown = shownView.current;
       return (
@@ -224,29 +221,37 @@ export function PageSheet({
     };
     const pulls = (dx: number, dy: number) =>
       pulling.current !== null && fromTop && dy > pullAfterPoints && dy > Math.abs(dx);
+    const letGo = ({ nativeEvent }: GestureResponderEvent) => {
+      if (swiping) latestTurning.current?.letGo(nativeEvent.timestamp);
+      else pulling.current?.letGo(nativeEvent.timestamp);
+    };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: () => {
         fromTop = shownFrom.current <= topSlop;
-        return false;
+        const turning = latestTurning.current;
+        swiping = turning?.swipes === true && turning.catches();
+        return swiping;
       },
       onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) => {
         if (numberActiveTouches !== 1) return false;
         swiping = swipes(dx, dy);
         return swiping || pulls(dx, dy);
       },
+      onPanResponderGrant: (event) => {
+        const { dx, dy, since } = fingerOf(event);
+        const time = event.nativeEvent.timestamp;
+        if (swiping) latestTurning.current?.hold(width(), dx, time, since);
+        else pulling.current?.hold(dy, time, since);
+      },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dx, dy }) => {
-        if (swiping) latestTurning.current?.drag(turned(dx));
-        else pulling.current?.move(dy);
+      onPanResponderMove: (event) => {
+        const { dx, dy } = fingerOf(event);
+        const time = event.nativeEvent.timestamp;
+        if (swiping) latestTurning.current?.follow(dx, time);
+        else pulling.current?.follow(dy, time);
       },
-      onPanResponderRelease: (_, { dx, dy, vx, vy }) => {
-        if (swiping) latestTurning.current?.letGo(turned(dx), vx);
-        else pulling.current?.letGo(dy, vy);
-      },
-      onPanResponderTerminate: () => {
-        if (swiping) latestTurning.current?.letGo(0, 0);
-        else pulling.current?.letGo(0, 0);
-      },
+      onPanResponderRelease: letGo,
+      onPanResponderTerminate: letGo,
     });
   }, [scale]);
   const frame = view && fit > 0 ? { camera: openingCamera(view, size, fitBy), size } : null;

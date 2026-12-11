@@ -12,25 +12,23 @@ import {
   type GestureResponderEvent,
   type HostInstance,
   PanResponder,
-  Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
 import { moveAt, reducingMotion } from "../design/motion";
+import { PaperDrag } from "../design/paper-drag";
 import { onSurface } from "../design/styles";
-import { colours, holdToLift, paces, pile, travelPace } from "../design/tokens";
+import { colours, holdToLift, letGoPoints, paces, pile, travelPace } from "../design/tokens";
+import { fingerOf } from "../design/touches";
 import { type PaperPull, PaperPullContext } from "../page/paper-pull";
 import { CaptureAside } from "./capture-place";
 import { type CardPlace, cardAt, cardPlaces, pileOf } from "./pile-places";
-import { pulledAway } from "./sheet-place";
-
-const useNativeDriver = Platform.OS !== "web";
 
 type Layer<Paper> = {
   key: number;
   paper: Paper;
-  y: Animated.Value;
+  drag: PaperDrag;
   shown: Animated.Value;
   offScreen: boolean;
   leaving: boolean;
@@ -52,8 +50,8 @@ type Fan<Paper> =
 export type CardWords = { name: string; line: string };
 
 /** A phone's `list` with the paper `onDesk` over it and the other `papers` piled in the corner as
- *  `card`s, `cardWidth` wide. A tap lays a lone card, or fans a pile to lay one; a hold lifts one
- *  to swipe up. Panning a paper down from its top puts it back. Every move is animated. */
+ *  `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, a hold lifts one to swipe up,
+ *  a pan down from a paper's top puts it back, and a touch stops a paper on its way. */
 export function PapersOverList<Paper extends string>({
   papers,
   onDesk,
@@ -102,13 +100,38 @@ export function PapersOverList<Paper extends string>({
   const pull = useMemo<PaperPull | null>(() => {
     if (!lying) return null;
     return {
-      move: (dy) => desk.follow(lying, Math.max(0, dy)),
-      letGo: (dy, speed) => {
-        if (pulledAway(dy, desk.height, speed)) latestLay.current(null);
-        else desk.move(lying, 0);
+      hold: (dy, time, since) => desk.hold(lying, dy, time, since),
+      follow: (dy, time) => lying.drag.follow(dy, time),
+      letGo: (time) => {
+        if (desk.letGo(lying, time) !== 0) latestLay.current(null);
       },
     };
   }, [desk, lying]);
+
+  const catcher = useMemo(() => {
+    let caught: Layer<Paper> | null = null;
+    const letGo = ({ nativeEvent }: GestureResponderEvent) => {
+      const layer = caught;
+      caught = null;
+      if (!layer) return;
+      const lays = desk.letGo(layer, nativeEvent.timestamp) === 0;
+      if (lays && layer.paper !== desk.onDesk) latestLay.current(layer.paper);
+      else if (!lays && layer.paper === desk.onDesk) latestLay.current(null);
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => desk.moving() !== null,
+      onPanResponderGrant: (event) => {
+        caught = desk.moving();
+        const { dy, since } = fingerOf(event);
+        if (caught) desk.hold(caught, dy, event.nativeEvent.timestamp, since);
+      },
+      onPanResponderMove: (event) =>
+        caught?.drag.follow(fingerOf(event).dy, event.nativeEvent.timestamp),
+      onPanResponderRelease: letGo,
+      onPanResponderTerminate: letGo,
+      onPanResponderTerminationRequest: () => false,
+    });
+  }, [desk]);
 
   const rising = fan.at === "held" ? fan.rising : null;
   const inPile = pileOf(papers, onDesk, rising?.paper ?? null);
@@ -120,13 +143,13 @@ export function PapersOverList<Paper extends string>({
   latestPile.current = { inPile, size, spreads, cardWidth };
 
   const hold = useMemo(() => {
-    const swipe = (dx: number, dy: number, fingerY: number) => {
+    const swipe = (dx: number, dy: number, fingerY: number, time: number) => {
       const held = latestFan.current;
       if (held.at !== "held") return;
       const { inPile, size, spreads, cardWidth } = latestPile.current;
       const top = size.height - pile.fanned.lifted;
       if (held.rising) {
-        desk.follow(held.rising, Math.max(0, top + dy - held.risesFrom));
+        held.rising.drag.follow(dy - held.risesFrom, time);
         return;
       }
       const lifted = cardAt(
@@ -139,16 +162,16 @@ export function PapersOverList<Paper extends string>({
         return;
       }
       latestTake.current?.(paper);
-      setFan({ ...held, lifted, rising: desk.add(paper, top), risesFrom: dy });
+      const rising = desk.add(paper, top, size.height);
+      desk.hold(rising, 0, time);
+      setFan({ ...held, lifted, rising, risesFrom: dy });
     };
-    const letGo = (dy: number, speed: number) => {
+    const letGo = ({ nativeEvent }: GestureResponderEvent) => {
       const held = latestFan.current;
       setFan({ at: "closed" });
       if (held.at !== "held" || !held.rising) return;
-      if (pulledAway(held.risesFrom - dy, desk.height, -speed)) {
+      if (desk.letGo(held.rising, nativeEvent.timestamp) === 0) {
         latestLay.current(held.rising.paper);
-      } else {
-        desk.putBack(held.rising);
       }
     };
     return PanResponder.create({
@@ -157,9 +180,12 @@ export function PapersOverList<Paper extends string>({
         return sliding.current;
       },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dx, dy, moveY }) => swipe(dx, dy, moveY),
-      onPanResponderRelease: (_, { dy, vy }) => letGo(dy, vy),
-      onPanResponderTerminate: () => letGo(0, 0),
+      onPanResponderMove: (event, { moveY }) => {
+        const { dx, dy } = fingerOf(event);
+        swipe(dx, dy, moveY, event.nativeEvent.timestamp);
+      },
+      onPanResponderRelease: letGo,
+      onPanResponderTerminate: letGo,
     });
   }, [desk, setFan]);
 
@@ -188,6 +214,7 @@ export function PapersOverList<Paper extends string>({
     <View
       ref={view}
       style={styles.fill}
+      {...catcher.panHandlers}
       onLayout={({ nativeEvent }) => {
         setSize({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
         view.current?.measureInWindow((x, y) => {
@@ -293,7 +320,10 @@ function PaperLayer<Paper>({
 }) {
   return (
     <Animated.View
-      style={[styles.paper, { opacity: layer.shown, transform: [{ translateY: layer.y }] }]}
+      style={[
+        styles.paper,
+        { opacity: layer.shown, transform: [{ translateY: layer.drag.value }] },
+      ]}
       aria-hidden={!lying}
       pointerEvents={lying ? undefined : "none"}
       onAccessibilityEscape={lying ? onPutBack : undefined}
@@ -306,20 +336,31 @@ function PaperLayer<Paper>({
 class Desk<Paper> {
   layers: Layer<Paper>[] = [];
   height = 0;
+  onDesk: Paper | null;
   #keys = 0;
   readonly #redraw: () => void;
 
   constructor(onDesk: Paper | null, redraw: () => void) {
     this.#redraw = redraw;
+    this.onDesk = onDesk;
     if (onDesk) this.add(onDesk, 0);
   }
 
-  add(paper: Paper, y: number): Layer<Paper> {
+  add(paper: Paper, y: number, from = y): Layer<Paper> {
     this.#keys += 1;
-    const layer = {
+    const layer: Layer<Paper> = {
       key: this.#keys,
       paper,
-      y: new Animated.Value(y),
+      drag: new PaperDrag(
+        y,
+        {
+          rests: () => [0, this.height],
+          letGoAt: letGoPoints.pull,
+          felt: true,
+          onRest: (rest) => this.#rested(layer, rest),
+        },
+        from,
+      ),
       shown: new Animated.Value(1),
       offScreen: y === this.height && y > 0,
       leaving: false,
@@ -330,10 +371,11 @@ class Desk<Paper> {
   }
 
   lay(onDesk: Paper | null): void {
+    this.onDesk = onDesk;
     for (const layer of this.layers) {
       if (layer.paper === onDesk && !(layer.leaving && this.#lies(onDesk))) {
         layer.leaving = false;
-        if (!layer.resting) this.move(layer, 0);
+        if (!layer.resting && !layer.drag.held && layer.drag.heading !== 0) this.move(layer, 0);
       } else if (!layer.leaving) {
         this.putBack(layer);
       }
@@ -342,13 +384,25 @@ class Desk<Paper> {
     this.#redraw();
   }
 
-  follow(layer: Layer<Paper>, y: number): void {
+  moving(): Layer<Paper> | null {
+    return this.layers.findLast((layer) => layer.drag.moving) ?? null;
+  }
+
+  hold(layer: Layer<Paper>, moved: number, time: number, since = time): void {
     layer.offScreen = false;
+    layer.shown.stopAnimation();
+    layer.shown.setValue(1);
+    layer.drag.hold(1, moved, time, since);
     if (layer.resting) {
       layer.resting = false;
       this.#redraw();
     }
-    layer.y.setValue(y);
+  }
+
+  letGo(layer: Layer<Paper>, time: number): number {
+    const rest = layer.drag.letGo(time);
+    layer.leaving = rest !== 0;
+    return rest;
   }
 
   putBack(layer: Layer<Paper>): void {
@@ -360,25 +414,32 @@ class Desk<Paper> {
     layer.resting = false;
     const reduce = reducingMotion();
     const pace = travelPace(to === 0 ? "in" : "out", reduce);
-    let moving = moveAt(layer.y, to, pace, useNativeDriver);
     if (reduce && layer.leaving) {
-      moving = moveAt(layer.shown, 0, pace, useNativeDriver);
-    } else if (reduce) {
+      moveAt(layer.shown, 0, pace, false).start(({ finished }) => {
+        if (finished) this.#rested(layer, to);
+      });
+      return;
+    }
+    if (reduce) {
       if (layer.offScreen) {
-        layer.y.setValue(to);
+        layer.drag.restAt(to);
         layer.shown.setValue(0);
       }
-      moving = Animated.parallel([moving, moveAt(layer.shown, 1, pace, useNativeDriver)]);
+      moveAt(layer.shown, 1, pace, false).start();
     } else {
       layer.shown.setValue(1);
     }
     layer.offScreen = false;
-    moving.start(({ finished }) => {
-      if (!finished) return;
-      if (layer.leaving) this.layers = this.layers.filter((other) => other !== layer);
-      else layer.resting = true;
-      this.#redraw();
-    });
+    layer.drag.moveTo(to, pace);
+  }
+
+  #rested(layer: Layer<Paper>, rest: number): void {
+    if (rest !== 0 && layer.leaving) {
+      this.layers = this.layers.filter((other) => other !== layer);
+    } else if (rest === 0) {
+      layer.resting = true;
+    }
+    this.#redraw();
   }
 
   #lies(paper: Paper | null): boolean {
