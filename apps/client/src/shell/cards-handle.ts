@@ -5,9 +5,8 @@ export type CardsHandle = {
   /** Shrinks the view into its card, among all the cards. */
   show: () => void;
   /** Takes hold of the view where a finger touched it, `y` points down the frame, at `since`, to
-   *  pull it toward its card, once the finger has moved `dy` points down by `time`, in
-   *  milliseconds, as the touch's events tell them. A view on its way there or back stops where it
-   *  is. */
+   *  pull it toward its card, once it has moved `dy` points down by `time`, in milliseconds. A view
+   *  on its way there or back stops where it is. */
   hold: (y: number, dy: number, time: number, since: number) => void;
   /** Follows a pull down, `dy` points since the finger touched, at `time`. */
   pull: (dy: number, time: number) => void;

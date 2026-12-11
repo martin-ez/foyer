@@ -33,11 +33,9 @@ function pointsOf(pointsPerUnit: number | ((at: number) => number), at: number):
   return (typeof pointsPerUnit === "number" ? pointsPerUnit : pointsPerUnit(at)) || 1;
 }
 
-/** Paper a finger drags along one line, as Foyer's paper moves: exactly with the finger while
- *  held, then on at the finger's speed once let go, on the let-go spring, to the rest its let-go
- *  point gives, and stopped where it is by a touch while it moves. `value` is where it lies, in
- *  the drag's own units, such as a page's turn or a card's place in a row. It's moved in
- *  JavaScript, so a touch can stop it in the same frame. */
+/** Paper a finger drags along one line: exactly with the finger, then on at its speed once let go,
+ *  to the rest its let-go point gives, and stopped where it is by a touch. `value` is where it
+ *  lies, in the drag's own units, such as a page's turn or a card's place in a row. */
 export class PaperDrag {
   readonly value: Animated.Value;
   #options: PaperDragOptions;
@@ -77,11 +75,9 @@ export class PaperDrag {
     return this.#held?.from ?? this.#from;
   }
 
-  /** Takes hold of it where it is, stopping it there if it's moving, for a drag where one of its
-   *  units is `pointsPerUnit` points along the finger's way, negative where it grows as the finger
-   *  moves back, or as many as it gives for where it was held. The finger touched at `since` and
-   *  has moved `moved` points by `time`, in milliseconds as the touch's events tell them, and the
-   *  paper moves at once to lie under it again. Gives where it was held. */
+  /** Takes hold of it where it is, stopping it if it moves, and lays it under a finger that touched
+   *  at `since` and moved `moved` points by `time`, in milliseconds. A unit spans `pointsPerUnit`
+   *  points of the finger's way, negative the other way. Gives where it was held. */
   hold(
     pointsPerUnit: number | ((at: number) => number),
     moved: number,

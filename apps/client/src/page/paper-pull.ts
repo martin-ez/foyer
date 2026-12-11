@@ -1,9 +1,8 @@
 import { createContext, use } from "react";
 
-/** A paper lying over a view's list on a phone, which a pan down that starts with its page at its
- *  top pulls off: `hold` takes hold of it once the pan, which touched at `since`, has gone `dy`
- *  points down, `follow` follows the pan, `dy` points down so far, and `letGo` lets go of it at the
- *  finger's speed, each at `time`, in milliseconds, as the touch's events tell it. */
+/** A paper over a view's list on a phone, which a pan down from its page's top pulls off: `hold`
+ *  once the pan, touched at `since`, has gone `dy` points down, `follow` as it goes on, and `letGo`
+ *  at the finger's speed, each at `time`, in milliseconds. */
 export type PaperPull = {
   hold: (dy: number, time: number, since: number) => void;
   follow: (dy: number, time: number) => void;

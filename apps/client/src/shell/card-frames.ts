@@ -25,10 +25,9 @@ export function middleFrame(
 
 const fewestPointsIntoTheCard = 48;
 
-/** How far a finger pulls down for the view, shrinking into its card as `shrunk` says, to go the
- *  whole way into it, so that the point it holds, `fingerY` points down the frame while the view
- *  is `share` of the way there, stays under it. Never fewer than 48 points, where the card lies
- *  barely below that point. */
+/** How far a finger pulls down for the view to shrink, as `shrunk` says, all the way into its card,
+ *  keeping under it the point it holds `fingerY` points down the frame while the view is `share`
+ *  of the way there. At least 48 points. */
 export function pullIntoTheCard(
   shrunk: { y: number; scale: number },
   fingerY: number,

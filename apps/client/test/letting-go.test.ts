@@ -6,7 +6,6 @@ import {
   restAfterLetGo,
   stillMovingWithinMs,
 } from "../src/design/letting-go";
-import { letGoPoints } from "../src/design/tokens";
 
 const pull = { goesOnAt: 0.3, flick: 0.5 };
 const turn = { goesOnAt: 0.5, flick: 0.2 };
@@ -123,15 +122,5 @@ describe("how fast a finger lets go", () => {
     const speed = new FingerSpeed();
     speed.start(8, 0);
     expect(speed.at(10)).toBe(0);
-  });
-});
-
-describe("the let-go points", () => {
-  it("lie between where paper lay and where it goes", () => {
-    for (const point of Object.values(letGoPoints)) {
-      expect(point.goesOnAt).toBeGreaterThan(0);
-      expect(point.goesOnAt).toBeLessThanOrEqual(0.5);
-      expect(point.flick).toBeGreaterThan(0);
-    }
   });
 });

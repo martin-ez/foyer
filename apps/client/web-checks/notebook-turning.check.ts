@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { fingerOn, middleOf, stopTheClock, tapOnStoppedClock } from "./moving";
 import {
   addNotePage,
   expectOnFreshPage,
@@ -118,6 +119,47 @@ test("on a phone, turns a notebook's page with a swipe that it follows, and lets
   await expectOnFreshPage(page);
 });
 
+test("on a phone, stops a turning page under a finger that touches it, to push it back or carry it on", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only phones turn pages with a swipe.");
+  await page.clock.install();
+  const space = await openSpaceOfItsOwn(page);
+  await openNotebookOf(page, space);
+  const title = `Seed swap ${Date.now()}`;
+  await newNote(page, title, "Saturday");
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+  const at = middleOf(await boxOf(notePage(page, title, 1)));
+  const written = page.getByText(title, { exact: true });
+  const lying = await boxOf(written);
+  const finger = await fingerOn(page);
+
+  await stopTheClock(page);
+  await tapOnStoppedClock(page, finger, middleOf(await boxOf(arrow(page, "Next"))));
+  await page.clock.runFor(60);
+  await finger.down(at);
+  const caught = await boxOf(written);
+  expect(caught).not.toEqual(lying);
+  await page.clock.runFor(500);
+  expect(await boxOf(written)).toEqual(caught);
+
+  await page.clock.resume();
+  for (let step = 1; step <= 6; step++) await finger.move({ x: at.x + step * 30, y: at.y }, 30);
+  await finger.up(300);
+  await expect(saysPage(page, 1, 2)).toBeVisible();
+  await expect.poll(() => boxOf(written)).toEqual(lying);
+
+  await stopTheClock(page);
+  await tapOnStoppedClock(page, finger, middleOf(await boxOf(arrow(page, "Next"))));
+  await page.clock.runFor(60);
+  await finger.down(at);
+  await page.clock.resume();
+  for (let step = 1; step <= 6; step++) await finger.move({ x: at.x - step * 30, y: at.y }, 30);
+  await finger.up(300);
+  await expect(freshPage(page)).toBeVisible();
+  await expect(saysPage(page, 2, 2)).toBeVisible();
+});
+
 test("doesn't turn a notebook's page with a swipe on an iPad, and moves it instead once a phone zooms in on it", async ({
   page,
 }, testInfo) => {
@@ -152,13 +194,19 @@ async function pinchOut(page: Page, sheet: Locator) {
     { x: middle.x - apart, y: middle.y, id: 1 },
     { x: middle.x + apart, y: middle.y, id: 2 },
   ];
-  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(20) });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: fingers(20),
+  });
   for (let apart = 30; apart <= 120; apart += 10) {
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchMove",
       touchPoints: fingers(apart),
     });
   }
-  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
   await touch.detach();
 }

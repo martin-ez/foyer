@@ -19,12 +19,9 @@ export type CardsStage =
   | { at: "pulled" | "leaving" | "shown"; from: Place }
   | { at: "entering"; from: Place };
 
-/** Moves between the view in front, at `inFront`, and all the cards: out, as the view shrinks into
- *  its card while the others come in around it, and in, as a card grows into its view. A pull
- *  follows the finger, goes on at its speed once let go, and a touch while the view moves stops it
- *  under the finger to pull again. Gives the view's handle, how the view and the cards look at each
- *  moment, what catches a touch while they move, or null while they dissolve with Reduce Motion
- *  on, and what the cards ask for. */
+/** Moves between the view in front, at `inFront`, and all the cards, as the view shrinks into its
+ *  card or a card grows into its view. Gives the view's handle, how they look at each moment, the
+ *  `catcher` of a touch that stops them, null while they dissolve, and what the cards ask. */
 export function useCardsMove(inFront: Place) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [stage, setStage] = useState<CardsStage>({ at: "view" });

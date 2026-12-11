@@ -1,10 +1,8 @@
 import type { LetGoPoint } from "./tokens";
 
-/** Where paper let go of at `at` comes to rest among the places it can lie, `rests`, all in the
- *  drag's own units, moving `speed` of them a millisecond, with `letGoAt`'s flick in the same
- *  units. A flick finishes the move, to the next rest the way it was flicked. Otherwise it goes on
- *  to the next rest once it's past the let-go point, measured from `from`, the rest it lay at or
- *  was moving away from, and falls back to the rest it came from before it. */
+/** Where paper let go of at `at` comes to rest among `rests`, moving `speed` drag units a
+ *  millisecond: flicked, at the next rest that way; past `letGoAt` of the way on from `from`, the
+ *  rest it came from, at the next one; otherwise back at `from`. */
 export function restAfterLetGo(
   rests: readonly number[],
   from: number,

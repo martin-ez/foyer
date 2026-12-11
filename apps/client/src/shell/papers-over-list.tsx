@@ -28,8 +28,6 @@ import { type CardPlace, cardAt, cardPlaces, pileOf } from "./pile-places";
 type Layer<Paper> = {
   key: number;
   paper: Paper;
-  /** Where it lies, in points down from over the list, at 0, to in the pile, at the desk's
-   *  height. */
   drag: PaperDrag;
   shown: Animated.Value;
   offScreen: boolean;
@@ -52,9 +50,8 @@ type Fan<Paper> =
 export type CardWords = { name: string; line: string };
 
 /** A phone's `list` with the paper `onDesk` over it and the other `papers` piled in the corner as
- *  `card`s, `cardWidth` wide. A tap lays a lone card, or fans a pile to lay one; a hold lifts one
- *  to swipe up. Panning a paper down from its top puts it back. Every move is animated: a paper
- *  follows the finger, goes on at its speed once let go, and a touch stops a paper on its way. */
+ *  `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, a hold lifts one to swipe up,
+ *  a pan down from a paper's top puts it back, and a touch stops a paper on its way. */
 export function PapersOverList<Paper extends string>({
   papers,
   onDesk,
@@ -339,7 +336,6 @@ function PaperLayer<Paper>({
 class Desk<Paper> {
   layers: Layer<Paper>[] = [];
   height = 0;
-  /** The paper lying over the list, or on its way there. */
   onDesk: Paper | null;
   #keys = 0;
   readonly #redraw: () => void;
@@ -350,8 +346,6 @@ class Desk<Paper> {
     if (onDesk) this.add(onDesk, 0);
   }
 
-  /** Adds `paper` at `y`, lying over the list at 0 or in the pile at the desk's height, `from`
-   *  where it came from. */
   add(paper: Paper, y: number, from = y): Layer<Paper> {
     this.#keys += 1;
     const layer: Layer<Paper> = {
@@ -390,13 +384,10 @@ class Desk<Paper> {
     this.#redraw();
   }
 
-  /** The paper on its way over the list or back to the pile, on top, which a touch would stop. */
   moving(): Layer<Paper> | null {
     return this.layers.findLast((layer) => layer.drag.moving) ?? null;
   }
 
-  /** Takes hold of `layer` where it lies, the finger having moved `moved` points by `time` since it
-   *  touched at `since`. */
   hold(layer: Layer<Paper>, moved: number, time: number, since = time): void {
     layer.offScreen = false;
     layer.shown.stopAnimation();
@@ -408,8 +399,6 @@ class Desk<Paper> {
     }
   }
 
-  /** Lets go of `layer` at `time`, which goes on at the finger's speed: over the list, at 0, or
-   *  back to the pile, where it leaves the desk. Gives where it goes. */
   letGo(layer: Layer<Paper>, time: number): number {
     const rest = layer.drag.letGo(time);
     layer.leaving = rest !== 0;

@@ -16,6 +16,52 @@ export async function pullPaperOff(page: Page) {
   await page.mouse.up();
 }
 
+/** A finger on the page's touch screen that touches, moves and lifts, each `afterMs` after the
+ *  last, as on a phone or an iPad. */
+export async function fingerOn(page: Page) {
+  const touch = await page.context().newCDPSession(page);
+  let time = Date.now();
+  const send = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    at: { x: number; y: number } | null,
+    afterMs: number,
+  ) => {
+    time += afterMs;
+    return touch.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: at ? [{ x: at.x, y: at.y, id: 1 }] : [],
+      timestamp: time / 1000,
+    });
+  };
+  return {
+    down: (at: { x: number; y: number }) => send("touchStart", at, 0),
+    move: (at: { x: number; y: number }, afterMs = 16) => send("touchMove", at, afterMs),
+    up: (afterMs = 16) => send("touchEnd", null, afterMs),
+  };
+}
+
+/** Stops the page's clock, installed with `page.clock.install()` before the app opened, so that
+ *  what moves stays where it is until the check moves the clock on with `page.clock.runFor`. */
+export async function stopTheClock(page: Page) {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
+}
+
+/** Taps `at` with `finger` while the page's clock is stopped, moving the clock on as it touches. */
+export async function tapOnStoppedClock(
+  page: Page,
+  finger: Awaited<ReturnType<typeof fingerOn>>,
+  at: { x: number; y: number },
+) {
+  await finger.down(at);
+  await page.clock.runFor(30);
+  await finger.up(30);
+}
+
+/** The middle of the box `box`, such as a button's, to touch it. */
+export function middleOf(box: { x: number; y: number; width: number; height: number }) {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 /** The heading of the view of all the cards, which screen readers find. */
 export function allCardsHeading(page: Page): Locator {
   return page.getByRole("heading", { name: "All the cards", exact: true });

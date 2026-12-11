@@ -31,10 +31,9 @@ export type PageTurn = {
   letGo: (time: number) => void;
 };
 
-/** Turns the page `shown` back, when `canGoBack`, or on, when `canGoOn`, from where it lies to the
- *  page that way, and then calls `onTurned` with the way it turned, to show that page. The turn
- *  lies open again once a new page is shown. A swipe turns it with the finger, and a touch while
- *  it turns stops it under the finger. */
+/** Turns the page `shown` back, when `canGoBack`, or on, when `canGoOn`, by a swipe or on its own,
+ *  then calls `onTurned` with the way it turned, to show that page, and lies open again once it's
+ *  shown. A touch while it turns stops it under the finger. */
 export function usePageTurn({
   canGoBack,
   canGoOn,
