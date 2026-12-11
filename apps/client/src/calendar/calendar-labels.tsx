@@ -19,9 +19,8 @@ import { FadingRing, TodayRing, useFirstLook } from "./today-ring";
 /** What a calendar page prints in words for each day, in its points: its date, which opens the day
  *  from a week or a month, its weekday on a day or a week, how many tasks and events it has on a
  *  week or a month, and its all-day events past its last slot. `DayHead` and `MonthDay` say how.
- *  Today's date is circled by hand, and days gone by are printed lighter; on the first look at a
- *  new day, the day before's ring fades and today's is drawn. Where a month has `onPickDay`, its
- *  date picks any other day of the month than the one `picked`, which it opens. */
+ *  Where a month has `onPickDay`, its date picks any other day of the month than the one `picked`,
+ *  which it opens. */
 export function CalendarLabels({
   layout,
   today,
@@ -106,8 +105,6 @@ function beside(day: Box, inSquare: boolean): Box {
   return { x: day.x + x, y: day.y + slot.y, width: right - x, height: calendarStickerSize.height };
 }
 
-/** How today's ring is drawn around a date: still, drawn on the first look at a new day, fading
- *  around the day before then, or not at all. */
 type Ring = "still" | "drawn" | "fading" | null;
 
 function DayHead({

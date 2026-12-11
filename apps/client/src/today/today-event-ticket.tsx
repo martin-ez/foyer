@@ -78,8 +78,6 @@ export function TodayEventTicket({
   );
 }
 
-/** The chip that says an event is on next or now: as it turns from next to now, the word turns,
- *  then ink fills the outline as the word turns to paper; once `ended`, it fades. */
 function NowOrNext({ now, ended }: { now: boolean; ended: boolean }) {
   const [inked] = useState(() => new Animated.Value(now ? 2 : 0));
   const [shown] = useState(() => new Animated.Value(1));

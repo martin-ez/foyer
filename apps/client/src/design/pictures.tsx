@@ -467,10 +467,9 @@ function markStyle(mark: Mark, scale: number, width: number, colour: string) {
   } as const;
 }
 
-/** A ring drawn around something as if by pen, such as around today, `width` by `height` points:
- *  a loop that starts at its top, goes round once and a little more, closing a little inside where
- *  it began, `stroke` points wide. Given `drawn`, it's drawn as a hand draws it, as `drawn` goes
- *  from 0 to 1. Screen readers skip it. */
+/** A ring drawn around something as if by pen, such as around today, `width` by `height` points
+ *  and `stroke` wide: a loop from its top, round once and a little more. Given `drawn`, it's drawn
+ *  as a hand draws it, as `drawn` goes from 0 to 1. Screen readers skip it. */
 export function HandRing({
   width,
   height,

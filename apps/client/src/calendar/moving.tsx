@@ -78,10 +78,9 @@ export type Moves = {
 
 const MovesContext = createContext<Moves | null>(null);
 
-/** Moves the Calendar from the view `shown` to the next one, as `go` is told, animating the move
- *  in every view that lays its papers in `Moving` and `MovingPaper` under the provider of `moves`,
- *  and calling the `show` it's given to show the next view where the move says. Told to turn over,
- *  as Foyer opens on a new day, the shown page turns over to the next one's, which then shows. */
+/** Moves the Calendar from the view `shown` to the next one as `go` is told, in every view that
+ *  lays its papers in `Moving` and `MovingPaper` under `moves`, then calls `show` where the move
+ *  says. Told to turn over, as Foyer opens on a new day, the shown page turns over instead. */
 export function useCalendarMoves(
   shown: CalendarView,
   wide: boolean,
@@ -576,8 +575,6 @@ export function MovingPaper({
   );
 }
 
-/** How the page turns over to the next view's, while `moves` turns it, with that page's rules
- *  under it, and lies still otherwise. */
 function useTurningOver(moves: Moves | null): PageTurning | null {
   const { state } = useHousehold();
   const to = moves?.turning ?? null;

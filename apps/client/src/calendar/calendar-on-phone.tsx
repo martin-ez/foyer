@@ -25,8 +25,9 @@ import { ConnectGooglePrompt } from "./google-calendar-views";
 import { Moving, useAhead, useSwipeAlong } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
-import { PileCard, type PileFace, paperNames, weekInSmall } from "./pile-card";
+import { PileCard, type PileFace, paperNames } from "./pile-card";
 import { useMinute } from "./use-minute";
+import { weekInSmall } from "./week-in-small";
 
 /** The Calendar on a phone: the list of the view's day, which swiping sideways moves a day, with
  *  the day's page, its week or its month laid over it from the pile in the corner. Whichever

@@ -337,12 +337,12 @@ export const textLooks = {
 
 /** What calendar pages print, in the page's own points, in a day's head and a month's square, and
  *  in the month's smaller squares on a phone: a larger date, and its counts beside a box for tasks
- *  and a bar for events, with the shape of its first all-day event. Today's date is printed in the
- *  middle of a `box`, with a ring drawn around it by hand, `width` by `height` and `stroke` wide,
- *  wider than tall around a square's two digits. */
+ *  and a bar for events, with the shape of its first all-day event. */
 export const calendarPrint = {
   head: {
     date: { family: "printed", weight: "medium", size: 32, colour: "strong", lineHeight: 1 },
+    /** Today's date, in the middle of a `box`, with a ring drawn around it by hand, `width` by
+     *  `height` and `stroke` wide: on a square, wider than tall around its two digits. */
     today: { box: 44, width: 53, height: 53, stroke: 2.75 },
     weekday: { family: "printed", weight: "medium", size: 14, colour: "label" },
     count: { family: "printed", weight: "regular", size: 14, colour: "label" },
@@ -870,8 +870,7 @@ export const pile = {
   drawingTop: 44,
   /** The paper in small: the day page's rules, `rule` apart from `ruleInset` in, its margin and
    *  how far it lies in, and its stickers; the days of a week or a month, `day` wide from `dayInset`
-   *  in, a month's weeks `week` tall, and today in the middle of a box `today` across with a ring
-   *  drawn around it by hand. */
+   *  in, a month's weeks `week` tall, and today in a box `today` across, ringed by hand. */
   drawing: {
     ruleInset: 6,
     ruleTop: 3,

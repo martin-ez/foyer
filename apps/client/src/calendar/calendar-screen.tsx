@@ -28,8 +28,7 @@ import { useOpenedOnDay } from "./opened-on-day";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
  *  it runs and in its address: on a wide screen, a day's tasks beside its page, or a week's or a
- *  month's page, and on a phone, the day's list with the paper laid over it. Showing today as Foyer
- *  opens on a new day, its page turns over to the new day's. */
+ *  month's page, and on a phone, the day's list with the paper laid over it. */
 export function CalendarScreen() {
   const asked = useLocalSearchParams<CalendarParams>();
   const [place, setPlace] = useState(() => calendarPlaceFrom(asked));

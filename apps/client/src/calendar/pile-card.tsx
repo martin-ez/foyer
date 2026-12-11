@@ -1,14 +1,13 @@
-import { firstDayOfWeek } from "@foyer/shared";
 import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { CardDay } from "../cards/card-contents";
 import { Writing } from "../design/pictures";
 import { stuck, textState } from "../design/styles";
 import { boxShadow, colours, lines, pile, radii, textStyle } from "../design/tokens";
-import { addDays, monthOf } from "../page/calendar-date";
 import { useInFront } from "../shell/in-front";
 import type { Paper } from "./paper-pile";
 import { FadingRing, TodayRing, useFirstLook } from "./today-ring";
+import type { WeekDay } from "./week-in-small";
 
 /** What a paper's card in the pile shows: its name, the line under it, and the paper in small. */
 export type PileFace =
@@ -16,42 +15,12 @@ export type PileFace =
   | { paper: "week"; line: string; days: WeekDay[] }
   | { paper: "month"; line: string; weekdays: string[]; days: CardDay[] };
 
-/** A day of the week in small: its number, whether it's today, gone by or in another month than the
- *  list's day, and how many stickers its column shows. */
-export type WeekDay = {
-  date: string;
-  today: boolean;
-  past: boolean;
-  faint: boolean;
-  stickers: number;
-};
-
 /** The name of each paper on its card. */
 export const paperNames: Readonly<Record<Paper, string>> = {
   page: "Day page",
   week: "Week",
   month: "Month",
 };
-
-/** The days of the week `date` falls in, in small, while it's `today`, with how many tasks and
- *  events `countOn` finds on each. */
-export function weekInSmall(
-  date: string,
-  today: string,
-  countOn: (date: string) => number,
-): WeekDay[] {
-  const monday = firstDayOfWeek(date);
-  return Array.from({ length: 7 }, (_, index) => {
-    const day = addDays(monday, index);
-    return {
-      date: day,
-      today: day === today,
-      past: day < today,
-      faint: monthOf(day) !== monthOf(date),
-      stickers: countOn(day),
-    };
-  });
-}
 
 /** A paper's card as it lies in the pile, `width` points wide: sticker paper with its name, the
  *  line under it and the paper in small, the month hanging from its rings, today circled by hand
