@@ -82,6 +82,22 @@ describe("dragging paper", () => {
     expect(lying()).toBeCloseTo(-0.3);
   });
 
+  it("slows down past one end only, when asked, and falls back to it when let go", () => {
+    const { drag, lying, rested } = paper(0, {
+      rests: () => [0, 0],
+      ends: { first: "stop", last: "slow" },
+    });
+    drag.hold(100, 0, 0);
+    drag.follow(-100, 16);
+    expect(lying()).toBe(0);
+    drag.follow(100, 32);
+    expect(lying()).toBeCloseTo(0.3);
+    drag.letGo(400);
+    vi.advanceTimersByTime(1000);
+    expect(lying()).toBe(0);
+    expect(rested).toEqual([0]);
+  });
+
   it("clicks on a phone as it crosses its let-go point, either way, when felt", () => {
     const { drag } = paper(0, { felt: true });
     drag.hold(100, 0, 0);

@@ -89,6 +89,7 @@ export function useNotebook(
     openNoteId === undefined ? null : itemPageId(openNoteId),
   );
   const [fresh, setFresh] = useState<FreshNote | null>(null);
+  const [printing, setPrinting] = useState<string | null>(null);
   const space = [...state.spaces, ...state.archivedSpaces].find(({ id }) => id === spaceId);
   const writable = space !== undefined && archivedSpaceOf(state, { spaceId }) === undefined;
   const notePages = notebookPages(state, spaceId);
@@ -133,7 +134,9 @@ export function useNotebook(
 
   const step = (steps: -1 | 1) => {
     const to = pages[at + steps];
-    if (to) setShownPageId(to.pageId);
+    if (!to) return;
+    setShownPageId(to.pageId);
+    if (isFresh(to)) setPrinting(to.pageId);
   };
   const canGoBack = at > 0;
   const canGoOn = at >= 0 && at < pages.length - 1;
@@ -144,7 +147,15 @@ export function useNotebook(
     const head = space && headOf(page, state.items.get(page.noteId), isFresh(page), today);
     if (!head) return null;
     const size = sizeOf(openPageOf(page, freshAtEnd, today), state.pages);
-    return <NotebookHead page={size} space={space} {...head} />;
+    return (
+      <NotebookHead
+        key={page.pageId}
+        page={size}
+        space={space}
+        printIn={isFresh(page) && printing === page.pageId}
+        {...head}
+      />
+    );
   };
   const before = at > 0 ? pages[at - 1] : undefined;
   const after = at >= 0 ? pages[at + 1] : undefined;
@@ -156,10 +167,11 @@ export function useNotebook(
   const previousRuling = useRulingOf(guidesOn(before), previousSize);
   const nextRuling = useRulingOf(guidesOn(after), nextSize);
   const printOf = (page: NotePage | undefined, size: PageSize | null, ruling?: Ruling) =>
-    page && size ? { size, ruling, printed: headOn(page) } : undefined;
+    page && size ? { size, ruling, printed: isFresh(page) ? undefined : headOn(page) } : undefined;
   const previous = printOf(before, previousSize, previousRuling);
   const next = printOf(after, nextSize, nextRuling);
   const onPage = shown !== undefined && (note !== undefined || shownFresh);
+  const cover = space && shown && !after ? spaceCoverColour(space.colour) : undefined;
   const leaveNote = () => {
     if (!shown) return;
     const first = pages.findIndex(({ noteId }) => noteId === shown.noteId);
@@ -174,7 +186,7 @@ export function useNotebook(
     turning,
     onTurn: canGoOn ? () => turn.step(1) : undefined,
     next,
-    cover: space && shown && !after ? spaceCoverColour(space.colour) : undefined,
+    cover,
     onPage,
     page:
       shown && onPage ? (
@@ -185,6 +197,7 @@ export function useNotebook(
             byFinger: turn.byFinger,
             previous,
             next,
+            cover,
             canGoBack,
             canGoOn,
             swipes: swipes ?? !layout.wide,
@@ -210,8 +223,11 @@ export function useNotebook(
     writable,
     shown: shown && note && !shownFresh ? { note, page: shown } : undefined,
     newNote: () => {
-      const page = freshAtEnd ?? (writable ? startFresh() : null);
-      if (page) showNote(page.noteId);
+      const started = freshAtEnd ?? (writable ? startFresh() : null);
+      if (!started) return;
+      const { pageId } = freshPageOf(started);
+      setShownPageId(pageId);
+      setPrinting(pageId);
     },
     addPage: () => {
       if (note && !shownFresh) setShownPageId(sync.addNotePage(note.id));
@@ -227,7 +243,10 @@ export function useNotebook(
       notes: notesInOrder(state.items.values()).filter((item) => item.spaceId === spaceId).length,
       changedToday: changedNote ? titleOf(changedNote) : null,
     },
-    reopen: () => setShownPageId(null),
+    reopen: () => {
+      setShownPageId(null);
+      setPrinting(null);
+    },
   };
 }
 

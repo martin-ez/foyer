@@ -57,6 +57,7 @@ export function usePageTurn({
       new PaperDrag(0, {
         rests: () => [latest.current.canGoBack ? -1 : 0, 0, latest.current.canGoOn ? 1 : 0],
         letGoAt: letGoPoints.turn,
+        ends: { first: "stop", last: "slow" },
         onRest: (rest) => {
           if (rest === 0) {
             setMoving(false);
