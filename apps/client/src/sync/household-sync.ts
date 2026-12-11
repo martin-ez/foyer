@@ -473,13 +473,18 @@ export class HouseholdSync {
     return nameClashProblem(trimmed, others);
   }
 
-  /** Adds a task at the end of a space's list, with a `description` when it's given, and given a
-   *  date, and a time in minutes after midnight, on that day's page at that time. Spaces at the
-   *  title's ends are dropped. Returns the task's id. */
+  /** Adds a task, its title trimmed, at the end of a space's list with any `description`; given a
+   *  date, a time in minutes after midnight puts it on that day's page, and a `repeat` rule repeats
+   *  it. Returns the task's id. */
   addTask(
     spaceId: string,
     title: string,
-    more?: { date?: string; time?: number | null; description?: string },
+    more?: {
+      date?: string;
+      time?: number | null;
+      description?: string;
+      repeat?: { rule: RepeatRule | null; from: RepeatFrom };
+    },
   ): string {
     const itemId = newId();
     const trimmed = title.trim();
@@ -494,9 +499,22 @@ export class HouseholdSync {
       date !== "" && time !== null
         ? [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }]
         : [];
+    const rule = date !== "" ? (more?.repeat?.rule ?? null) : null;
+    const repeating: ChangeInit[] = rule
+      ? [
+          {
+            case: "itemSetRepeat",
+            value: {
+              itemId,
+              repeat: formatRepeat(rule),
+              repeatFrom: repeatFromKind(more?.repeat?.from ?? "schedule"),
+            },
+          },
+        ]
+      : [];
     const calendar =
       date !== "" ? this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time }) : [];
-    this.#make(`adding “${trimmed}”`, create, ...timed, ...calendar);
+    this.#make(`adding “${trimmed}”`, create, ...timed, ...repeating, ...calendar);
     return itemId;
   }
 

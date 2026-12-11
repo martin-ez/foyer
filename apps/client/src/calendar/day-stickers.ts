@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import {
   a4Portrait,
+  calendarPageOf,
   dayColumn,
   dayPageId,
   dayTimeline,
@@ -145,6 +146,38 @@ export function countOnDay(
     else if (kind === ItemKind.TASK) tasks.add(sticker.itemId);
   }
   return { tasks: tasks.size, events: events.size };
+}
+
+/** What `countOnDay` counts on every day at once, by date, leaving out the days with nothing on
+ *  them. */
+export function countsByDay(
+  items: Iterable<Item>,
+  stickers: Iterable<Sticker>,
+): Map<string, { tasks: number; events: number }> {
+  const seen = new Map<string, Item>();
+  const onDays = new Map<string, { tasks: Set<string>; events: Set<string> }>();
+  const on = (date: string) => {
+    const found = onDays.get(date) ?? { tasks: new Set<string>(), events: new Set<string>() };
+    onDays.set(date, found);
+    return found;
+  };
+  for (const item of items) {
+    seen.set(item.id, item);
+    if (item.kind === ItemKind.TASK && item.date !== "") on(item.date).tasks.add(item.id);
+  }
+  for (const sticker of stickers) {
+    const page = calendarPageOf(sticker.pageId);
+    const kind = page?.kind === "day" ? seen.get(sticker.itemId)?.kind : undefined;
+    if (!page || kind === undefined) continue;
+    if (kind === ItemKind.EVENT) on(page.date).events.add(sticker.itemId);
+    else if (kind === ItemKind.TASK) on(page.date).tasks.add(sticker.itemId);
+  }
+  return new Map(
+    [...onDays].map(([date, { tasks, events }]) => [
+      date,
+      { tasks: tasks.size, events: events.size },
+    ]),
+  );
 }
 
 /** A day's counts as people read them, such as ["2 tasks", "1 event"], leaving out what it has

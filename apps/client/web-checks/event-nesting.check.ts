@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
 import { openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
-import { addCapturedEvent, captureEvent, pickSpace } from "./capture";
+import { addCapturedEvent, captureEvent, pickDay, pickSpace } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -32,10 +32,9 @@ const itsWeeks = 29;
 async function addEventOnItsDay(page: Page, title: string, space: string) {
   await captureEvent(page);
   await titleField(page).fill(title);
-  await page.getByRole("checkbox", { name: "All day" }).click();
   const date = await weekdayDateInBrowser(page, itsWeeks, 3);
-  await page.getByLabel("First day").fill(date);
-  await page.getByLabel("Last day").fill(date);
+  await pickDay(page, date);
+  await page.getByRole("checkbox", { name: "All day" }).click();
   await pickSpace(page, space);
   await addCapturedEvent(page, title);
   const itsDay = await openWeekdayPage(page, itsWeeks, 3);

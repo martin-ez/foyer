@@ -1,4 +1,4 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Locator, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { oneViewport } from "./browser";
 import {
   capturedEventDay,
@@ -7,6 +7,7 @@ import {
   openDayFromToday,
   openToday,
   openWeek,
+  restingBoxOf,
   show,
   tapInDay,
 } from "./calendar-pages";
@@ -18,6 +19,8 @@ import {
   closeCapture,
   kindButton,
   openCapture,
+  pickDay,
+  pickedDay,
   pickSpace,
   sendButton,
   spaceChip,
@@ -26,6 +29,7 @@ import {
 import { connectAtFakeGoogle } from "./google-calendar";
 import { closeAllCards, openCard, showAllCards } from "./moving";
 import { notebookLayer, notePage } from "./notes";
+import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
@@ -89,6 +93,51 @@ function chipDayInBrowser(page: Page, days: number): Promise<string> {
   }, days);
 }
 
+function monthsInBrowser(page: Page) {
+  return page.evaluate(() => {
+    const now = new Date();
+    const says = (date: Date) =>
+      new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+    return {
+      thisMonth: says(now),
+      nextMonth: says(new Date(now.getFullYear(), now.getMonth() + 1, 1)),
+      thisYear: String(now.getFullYear()),
+      nextYear: String(now.getFullYear() + 1),
+    };
+  });
+}
+
+async function dragAcross(page: Page, target: Locator, share: number, pause = 0) {
+  const box = await restingBoxOf(page, target);
+  const y = box.y + box.height / 2;
+  const from = box.x + box.width * (share < 0 ? 0.8 : 0.2);
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 20; step += 1) {
+    await page.mouse.move(from + (box.width * share * step) / 20, y);
+    if (pause > 0) await page.waitForTimeout(pause);
+  }
+  await page.mouse.up();
+}
+
+async function pinchIn(page: Page, target: Locator) {
+  const box = await restingBoxOf(page, target);
+  const touch = await page.context().newCDPSession(page);
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const fingers = (apart: number) => [
+    { x: middle.x - apart, y: middle.y, id: 1 },
+    { x: middle.x + apart, y: middle.y, id: 2 },
+  ];
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(80) });
+  for (let apart = 70; apart >= 20; apart -= 10) {
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: fingers(apart),
+    });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
 async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
   const other = await page.context().newPage();
   await open(other);
@@ -116,8 +165,7 @@ test("starts with the kind, the line and the send button, and shows the chips fr
   page,
 }, testInfo) => {
   await open(page);
-  await openToday(page);
-  await show(page, "Week");
+  await openCard(page, "Inbox");
   await openCapture(page);
   await expect(captureField(page)).toHaveAttribute("placeholder", "Capture a task");
   await expect(sendButton(page)).toBeDisabled();
@@ -169,13 +217,16 @@ test("starts the capture from the view in front: a space, the Calendar's day, or
 
   await show(page, "Week");
   const onWeek = `Captured on a week ${Date.now()}`;
+  const firstNotPast = await page.evaluate(() => (new Date().getDay() === 0 ? 1 : 0));
   await openCapture(page);
-  await expect(whenChip(page)).toHaveCount(0);
+  await expect(whenChip(page)).toHaveAccessibleName(
+    `When: ${await chipDayInBrowser(page, firstNotPast)}`,
+  );
   await capture(page, onWeek);
   await closeCapture(page);
   await show(page, "Month");
   await openCapture(page);
-  await expect(whenChip(page)).toHaveCount(0);
+  await expect(whenChip(page)).toHaveAccessibleName(`When: ${await chipDayInBrowser(page, 1)}`);
   await closeCapture(page);
   await saved(page);
 
@@ -274,9 +325,7 @@ test("captures an event, from the next whole hour, on the day the Calendar shows
   await expect(captureField(page)).toHaveValue(dentist);
   await expect(spaceChip(page, space)).toBeVisible({ timeout: 30_000 });
   await whenChip(page).click();
-  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
-    await nextHourInBrowser(page),
-  );
+  await expect(sheet.getByLabel("Starts at")).toHaveValue(await nextHourInBrowser(page));
   await saveScreenshot(page, testInfo, "capture-event");
   await sendButton(page).click();
   await expect(status(page)).toHaveText(`“${dentist}” is in ${space}`);
@@ -296,29 +345,25 @@ test("captures an event, from the next whole hour, on the day the Calendar shows
   await chooseKind(page, "Event");
   await expect(spaceChip(page, "Personal")).toBeVisible();
   await whenChip(page).click();
-  const fromWeek = await dayInBrowser(page, await capturedEventDay(page));
-  await expect(sheet.getByLabel("First day")).toHaveValue(fromWeek.date);
-  await captureField(page).press("Escape");
-  await expect(sheet.getByLabel("First day")).toBeHidden();
+  await expect(pickedDay(page, await describeWeekday(page, 1, 0))).toBeChecked();
+  await whenChip(page).click();
+  await expect(sheet.getByRole("checkbox", { name: "All day" })).toBeHidden();
   await closeCapture(page);
 
-  const ahead = await dayInBrowser(page, 3);
   const aheadPage = await openDayFromToday(page, 3);
   const plumber = `Plumber ${Date.now()}`;
   await openCapture(page);
   await chooseKind(page, "Event");
   await whenChip(page).click();
-  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
-  await expect(sheet.getByRole("textbox", { name: "Starts at" })).toHaveValue(
-    await nextHourInBrowser(page),
-  );
+  await expect(pickedDay(page, await describeDayInBrowser(page, 3))).toBeChecked();
+  await expect(sheet.getByLabel("Starts at")).toHaveValue(await nextHourInBrowser(page));
   await captureField(page).fill(plumber);
   await saveScreenshot(page, testInfo, "capture-event-on-another-day");
   await sendButton(page).click();
   await expect(status(page)).toHaveText(`“${plumber}” is in Personal`);
   await whenChip(page).click();
-  await expect(sheet.getByLabel("First day")).toHaveValue(ahead.date);
-  await captureField(page).press("Escape");
+  await expect(pickedDay(page, await describeDayInBrowser(page, 3))).toBeChecked();
+  await whenChip(page).click();
   await closeCapture(page);
   await expect(aheadPage.getByRole("button", { name: `Event: ${plumber}` })).toBeVisible();
 
@@ -379,7 +424,12 @@ test(
     await openCapture(page);
     await whenChip(page).click();
     await captureSheet(page).getByRole("button", { name: "Clear" }).click();
-    await captureSheet(page).getByRole("button", { name: "Done" }).click();
+    await captureSheet(page).getByLabel("Time", { exact: true }).fill("19:00");
+    await expect(whenChip(page)).toHaveAccessibleName(
+      `When: ${await chipDayInBrowser(page, 0)} · ${await describeTimeInBrowser(page, 19 * 60)}`,
+    );
+    await captureSheet(page).getByRole("button", { name: "Clear" }).click();
+    await whenChip(page).click();
     await expect(whenChip(page)).toHaveAccessibleName("When: no date");
     await capture(page, undated);
     await closeCapture(page);
@@ -396,10 +446,10 @@ test(
     await captureField(page).fill(dated);
     await pickSpace(page, space);
     await whenChip(page).click();
-    await captureSheet(page).getByLabel("Date", { exact: true }).fill(day.date);
+    await pickDay(page, day.date);
     await captureSheet(page).getByLabel("Time", { exact: true }).fill("19:00");
     await saveScreenshot(page, testInfo, "capture-when");
-    await captureSheet(page).getByRole("button", { name: "Done" }).click();
+    await whenChip(page).click();
     await expect(whenChip(page)).toHaveAccessibleName(
       `When: ${await chipDayInBrowser(page, 2)} · ${seven}`,
     );
@@ -414,6 +464,88 @@ test(
       await expect(list.getByRole("button", { name: title })).toBeVisible();
   },
 );
+
+test("turns the month a capture's day is picked from with its arrows or a swipe, goes out to the year by its name or a pinch, comes back with Today, and gives way to the keyboard on a phone", async ({
+  page,
+}, testInfo) => {
+  await open(page);
+  await openCapture(page);
+  await whenChip(page).click();
+  const sheet = captureSheet(page);
+  const { thisMonth, nextMonth, thisYear, nextYear } = await monthsInBrowser(page);
+  const month = (name: string) => sheet.getByRole("radiogroup", { name, exact: true });
+  const shown = sheet.getByRole("radiogroup", { name: /^\S+ \d{4}$/ });
+  const today = sheet.getByRole("button", { name: "Today", exact: true });
+  await expect(month(thisMonth)).toBeVisible();
+  await expect(today).toBeHidden();
+
+  await sheet.getByRole("button", { name: "Next month" }).click();
+  await expect(month(nextMonth)).toBeVisible();
+  await expect(today).toBeVisible();
+  await sheet.getByRole("button", { name: "Previous month" }).click();
+  await expect(month(thisMonth)).toBeVisible();
+  await dragAcross(page, shown, -0.4);
+  await expect(month(nextMonth)).toBeVisible();
+  await dragAcross(page, shown, 0.1, 40);
+  await restingBoxOf(page, shown);
+  await expect(shown).toHaveAccessibleName(nextMonth);
+  await today.click();
+  await expect(month(thisMonth)).toBeVisible();
+
+  await sheet.getByRole("button", { name: `${thisMonth}: show the year` }).click();
+  await expect(sheet.getByRole("heading", { name: thisYear })).toBeVisible();
+  await sheet.getByRole("button", { name: "Next year" }).click();
+  await expect(sheet.getByRole("heading", { name: nextYear })).toBeVisible();
+  await today.click();
+  await expect(month(thisMonth)).toBeVisible();
+  await pinchIn(page, shown);
+  await expect(sheet.getByRole("heading", { name: thisYear })).toBeVisible();
+  await sheet.getByRole("button", { name: new RegExp(`^${thisMonth}`) }).click();
+  await expect(month(thisMonth)).toBeVisible();
+
+  await captureField(page).click();
+  if (testInfo.project.name === "phone") await expect(shown).toBeHidden();
+  else await expect(shown).toBeVisible();
+  await expect(captureField(page)).toBeFocused();
+});
+
+test("repeats a captured task in a way worded from its day, or a way of its own made with Custom", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await open(page);
+  await openToday(page);
+  const title = `Bins out ${Date.now()}`;
+  const weekday = await page.evaluate(() =>
+    new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(new Date()),
+  );
+  await openCapture(page);
+  await captureField(page).fill(title);
+  await whenChip(page).click();
+  const sheet = captureSheet(page);
+  const offers = sheet.getByRole("radiogroup", { name: "Repeat", exact: true });
+  await sheet.getByRole("button", { name: "Repeat: Repeat" }).click();
+  await expect(offers.getByRole("radio", { name: "Never" })).toBeChecked();
+  await offers.getByRole("radio", { name: `Every week on ${weekday}` }).click();
+
+  await expect(sheet.getByRole("button", { name: "Repeat: Weekly" })).toBeVisible();
+  await expect(whenChip(page)).toHaveAccessibleName(
+    `When: ${await chipDayInBrowser(page, 0)}, Every week on ${weekday}`,
+  );
+  await sheet.getByRole("button", { name: "Repeat: Weekly" }).click();
+  await expect(offers.getByRole("radio", { name: `Every week on ${weekday}` })).toBeChecked();
+  await offers.getByRole("radio", { name: "Custom…" }).click();
+  await sheet.getByLabel("Repeat every how many weeks").fill("2");
+  await sheet.getByRole("button", { name: "Back to Repeat" }).click();
+  await expect(offers.getByRole("radio", { name: "Custom…" })).toBeChecked();
+  await sheet.getByRole("button", { name: "Back to the month" }).click();
+  await expect(sheet.getByRole("button", { name: "Repeat: Every 2 weeks" })).toBeVisible();
+  await sendButton(page).click();
+  await expect(status(page)).toHaveText(`“${title}” is in Inbox`);
+  await closeCapture(page);
+  await expect(page.getByRole("listitem").filter({ hasText: title })).toContainText(
+    "every 2 weeks",
+  );
+});
 
 test(
   "adds a task's details from the smaller line under its title",
