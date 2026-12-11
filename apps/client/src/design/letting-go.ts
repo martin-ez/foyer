@@ -1,14 +1,19 @@
 import type { LetGoPoint } from "./tokens";
 
+/** How long a flick of a row that `carries` goes on at its speed, in milliseconds, to find the
+ *  rest it comes to: a quick flick passes several. */
+export const flickCarriesMs = 400;
+
 /** Where paper let go of at `at` comes to rest among `rests`, moving `speed` drag units a
- *  millisecond: flicked, at the next rest that way; past `letGoAt` of the way on from `from`, the
- *  rest it came from, at the next one; otherwise back at `from`. */
+ *  millisecond: flicked, at the next rest that way, or further where it `carries`; past `letGoAt`
+ *  of the way on from `from`, the rest it came from, at the next one; otherwise back at `from`. */
 export function restAfterLetGo(
   rests: readonly number[],
   from: number,
   at: number,
   speed: number,
   letGoAt: LetGoPoint,
+  carries = false,
 ): number {
   const sorted = [...new Set(rests)].sort((a, b) => a - b);
   const first = sorted[0];
@@ -19,8 +24,15 @@ export function restAfterLetGo(
   const below = sorted.findLast((rest) => rest <= at) ?? first;
   const above = sorted.find((rest) => rest >= at) ?? last;
   if (below === above) return below;
-  if (speed >= letGoAt.flick) return above;
-  if (speed <= -letGoAt.flick) return below;
+  if (Math.abs(speed) >= letGoAt.flick) {
+    const next = speed > 0 ? above : below;
+    if (!carries) return next;
+    const carried = at + speed * flickCarriesMs;
+    const nearest = sorted.reduce((best, rest) =>
+      Math.abs(rest - carried) < Math.abs(best - carried) ? rest : best,
+    );
+    return speed > 0 ? Math.max(next, nearest) : Math.min(next, nearest);
+  }
   const across = above - below;
   const point =
     from <= below ? below + letGoAt.goesOnAt * across : above - letGoAt.goesOnAt * across;

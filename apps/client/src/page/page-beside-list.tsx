@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useLayout } from "../design/styles";
 import { CaptureAside } from "../shell/capture-place";
+import { useCardHome } from "../shell/card-home";
 import { useSheetsOverList } from "../shell/sheets";
 import {
   type Box,
@@ -113,6 +114,7 @@ export function PageBesideList({
   const spread: Spread = lies !== "spread" ? "beside" : toEdge > 0 ? "edge" : "spread";
   const listRef = useRef<HostInstance>(null);
   useSheetsOverList(listRef, lies === "beside");
+  const home = useCardHome("open", { on: layout.wide });
 
   const tell = useRef(onSpread);
   tell.current = onSpread;
@@ -195,6 +197,7 @@ export function PageBesideList({
               </View>
             </View>
             <View
+              ref={home.ref}
               style={[
                 lies === "beside" ? placed(at?.page) : styles.fill,
                 toEdge > 0 ? styles.overTitle : null,

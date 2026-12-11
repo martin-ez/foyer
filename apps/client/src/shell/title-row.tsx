@@ -18,7 +18,7 @@ const pullAfterPoints = 8;
 
 /** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
  *  line under it, its page's tools and the view's controls, which wrap when they don't fit. Inside
- *  the frame, tapping the title or pulling it down shrinks the view into its card. */
+ *  the frame, tapping the title or pulling it down takes the view out to all the cards. */
 export function TitleRow({
   title,
   subtitle,
@@ -112,8 +112,8 @@ function Handle({
         dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
       onPanResponderGrant: (event) => {
         ignoreTheClickAfterAPull.current = true;
-        const { y, dy, since } = fingerOf(event);
-        latest.current.hold(y, dy, event.nativeEvent.timestamp, since);
+        const { dy, since } = fingerOf(event);
+        latest.current.hold(dy, event.nativeEvent.timestamp, since);
       },
       onPanResponderMove: (event) =>
         latest.current.pull(fingerOf(event).dy, event.nativeEvent.timestamp),

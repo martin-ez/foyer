@@ -17,14 +17,7 @@ import { notebookOnItsOwn, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import {
-  boxOf,
-  bundleBuildTimeout,
-  createSpaceOfItsOwn,
-  drag,
-  spaceMenu,
-  viewTitle,
-} from "./tasks";
+import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, spaceMenu, viewTitle } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -82,7 +75,7 @@ test("lays every card in the row's order, from the card of the view it came from
   await expect(viewTitle(page)).toHaveText(second);
 });
 
-test("shrinks a view into its card as its title is pulled down, and springs back when let go early", async ({
+test("slides a view's list down as its title is pulled, and springs it back when let go early", async ({
   page,
 }, testInfo) => {
   await signIn(page);
@@ -93,24 +86,28 @@ test("shrinks a view into its card as its title is pulled down, and springs back
 
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  for (let step = 1; step <= 2; step++) await page.mouse.move(start.x, start.y + step * 10);
+  for (let step = 1; step <= 3; step++) await page.mouse.move(start.x, start.y + step * 10);
   await expect(allCardsHeading(page)).toBeAttached();
   const pulledALittle = await boxOf(titleHandle(page));
-  expect(pulledALittle.y).toBeGreaterThan(title.y);
-  expect(pulledALittle.width).toBeLessThan(title.width);
+  expect(pulledALittle.y).toBeGreaterThan(title.y + 10);
+  expect(pulledALittle.width).toBeCloseTo(title.width, 0);
+  await page.waitForTimeout(120);
   await page.mouse.up();
   await expect(allCardsHeading(page)).toBeHidden();
   await expect(async () => {
     const back = await boxOf(titleHandle(page));
     expect(Math.abs(back.y - title.y)).toBeLessThan(1);
-    expect(Math.abs(back.width - title.width)).toBeLessThan(1);
   }).toPass();
 
+  const quarter = (page.viewportSize()?.height ?? 0) / 4;
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  for (let step = 1; step <= 36; step++) await page.mouse.move(start.x, start.y + step * 10);
+  for (let step = 1; step <= 12; step++) {
+    await page.mouse.move(start.x, start.y + (step * (quarter + 40)) / 12);
+  }
   await saveScreenshot(page, testInfo, "all-cards-pulling");
-  expect((await boxOf(titleHandle(page))).width).toBeLessThan(pulledALittle.width);
+  expect((await boxOf(titleHandle(page))).y).toBeGreaterThan(pulledALittle.y);
+  await page.waitForTimeout(120);
   await page.mouse.up();
   await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
   await expect(titleHandle(page)).toBeHidden();
@@ -119,7 +116,7 @@ test("shrinks a view into its card as its title is pulled down, and springs back
   await expect(page).toHaveURL(/\/calendar$/);
 });
 
-test("stops a view under a finger that touches it on its way into its card, to pull it back", async ({
+test("stops a view under a finger that touches it on its way out to the cards, to pull it back", async ({
   page,
 }) => {
   await page.clock.install();
@@ -136,7 +133,7 @@ test("stops a view under a finger that touches it on its way into its card, to p
   await page.clock.runFor(80);
   await finger.down(at);
   const caught = await boxOf(titleHandle(page));
-  expect(caught.width).toBeLessThan(title.width);
+  expect(caught.y).toBeGreaterThan(title.y);
   await page.clock.runFor(500);
   expect(await boxOf(titleHandle(page))).toEqual(caught);
 
@@ -146,7 +143,7 @@ test("stops a view under a finger that touches it on its way into its card, to p
   await finger.up();
   await expect(async () => {
     const back = await boxOf(titleHandle(page));
-    expect(Math.abs(back.width - title.width)).toBeLessThan(1);
+    expect(Math.abs(back.y - title.y)).toBeLessThan(1);
   }).toPass();
   await expect(allCardsHeading(page)).toBeHidden();
 });
@@ -173,7 +170,7 @@ test("opens a card when it's tapped, bringing it to the front first on a phone",
   await expect(page).toHaveURL(/\/calendar$/);
 });
 
-test("opens the card a view shrank into when it's tapped where the view takes taps, such as on a week's day", async ({
+test("opens the card a view was gathered into when it's tapped where the view takes taps, such as on a week's day", async ({
   page,
 }) => {
   await signIn(page);
@@ -206,7 +203,9 @@ async function centreOfOneInside(locator: Locator, box: Box): Promise<{ x: numbe
 
 type Box = { x: number; y: number; width: number; height: number };
 
-test("moves the keyboard from the view shrunk into its card on to the cards", async ({ page }) => {
+test("moves the keyboard from the view gathered into its card on to the cards", async ({
+  page,
+}) => {
   await signIn(page);
   await upToDate(page);
   await openCard(page, "Calendar");
@@ -291,19 +290,105 @@ test("swipes along the cards on a phone, and jumps to one by its name", async ({
   await showAllCards(page);
   await expectCentredAndChosen(page, second);
 
-  await drag(page, card(page, second), { x: 150, y: 0 });
+  await swipeThenRest(page, card(page, second), 150);
   await expectCentredAndChosen(page, first);
 
-  await drag(page, card(page, first), { x: -150, y: 0 });
+  await swipeThenRest(page, card(page, first), -150);
   await expectCentredAndChosen(page, second);
 
-  await drag(page, card(page, second), { x: -150, y: 0 });
+  await swipeThenRest(page, card(page, second), -150);
   await expectCentredAndChosen(page, second);
 
   await cardNames(page).getByRole("tab", { name: "Calendar" }).click();
   await expectCentredAndChosen(page, "Calendar");
   await saveScreenshot(page, testInfo, "all-cards-calendar");
 });
+
+test("carries a quick flick of the row of cards on a phone past several cards", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone swipes through the cards.");
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+  await showAllCards(page);
+  await expectCentredAndChosen(page, second);
+  const row = await cardNames(page).getByRole("tab").allTextContents();
+
+  await flickInFewLongMoves(page, card(page, second), 150);
+
+  await expect(async () => {
+    const chosen = await cardNames(page).getByRole("tab", { selected: true }).textContent();
+    expect(row.indexOf(chosen ?? "")).toBeLessThan(row.indexOf(first));
+  }).toPass();
+});
+
+test("darkens the name of the card nearest the middle as the row of cards is swiped on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone swipes through the cards.");
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+  await showAllCards(page);
+  await expectCentredAndChosen(page, second);
+  const from = middleOf(await boxOf(card(page, second)));
+  const step = from.x - middleOf(await boxOf(card(page, first))).x;
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + step * 0.75, from.y, { steps: 8 });
+  await expect(cardNames(page).getByRole("tab", { name: first, selected: true })).toBeVisible();
+
+  await page.mouse.move(from.x + step * 0.25, from.y, { steps: 8 });
+  await expect(cardNames(page).getByRole("tab", { name: second, selected: true })).toBeVisible();
+  await page.waitForTimeout(120);
+  await page.mouse.up();
+  await expectCentredAndChosen(page, second);
+});
+
+test("keeps the cards in place on a phone when something brings a card into view while they come in", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "phone",
+    "Only a phone's row of cards reaches past its edges.",
+  );
+  await page.clock.install();
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  const title = middleOf(await boxOf(titleHandle(page)));
+  const finger = await fingerOn(page);
+
+  await stopTheClock(page);
+  await tapOnStoppedClock(page, finger, title);
+  await page.clock.runFor(100);
+  await card(page, "Inbox").evaluate((element) =>
+    element.scrollIntoView({ block: "nearest", inline: "nearest" }),
+  );
+  await page.clock.resume();
+
+  await cardsCameIn(page);
+  await expectCentredAndChosen(page, "Calendar");
+});
+
+async function flickInFewLongMoves(page: Page, card: Locator, by: number) {
+  const box = await boxOf(card);
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + by, start.y, { steps: 3 });
+  await page.mouse.up();
+}
+
+async function swipeThenRest(page: Page, card: Locator, by: number) {
+  const box = await boxOf(card);
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + by, start.y, { steps: 8 });
+  await page.waitForTimeout(120);
+  await page.mouse.up();
+}
 
 test("stops the row of cards under a finger while it slides on a phone, and brings the nearest card forward", async ({
   page,

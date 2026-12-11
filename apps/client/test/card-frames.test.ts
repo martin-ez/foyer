@@ -1,25 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { middleFrame, pullIntoTheCard, shrunkInto, spread } from "../src/shell/card-frames";
-
-describe("shrunkInto", () => {
-  it("moves a view to its card's corner, scaled to the card's width and cut at its height", () => {
-    const shrunk = shrunkInto(
-      { width: 1000, height: 800 },
-      { x: 40, y: 60, width: 250, height: 350 },
-    );
-
-    expect(shrunk).toEqual({ x: 40, y: 60, scale: 0.25, height: 1400 });
-  });
-
-  it("leaves a view that hasn't been measured yet at its own size", () => {
-    expect(shrunkInto({ width: 0, height: 0 }, { x: 0, y: 0, width: 250, height: 350 })).toEqual({
-      x: 0,
-      y: 0,
-      scale: 1,
-      height: 350,
-    });
-  });
-});
+import {
+  cardWay,
+  closesBy,
+  coverOn,
+  middleFrame,
+  spread,
+  titlePull,
+} from "../src/shell/card-frames";
 
 describe("middleFrame", () => {
   it("lays a card as tall as asked in the middle of the window", () => {
@@ -32,24 +19,81 @@ describe("middleFrame", () => {
   });
 });
 
-describe("pullIntoTheCard", () => {
-  const shrunk = { y: 300, scale: 0.5 };
-
-  it("keeps the point the finger holds under it, all the way into the card", () => {
-    const pull = pullIntoTheCard(shrunk, 100, 0);
-    expect(pull).toBe(250);
-    const at = (share: number) => shrunk.y * share + 100 * (1 + (shrunk.scale - 1) * share);
-    expect(at(1) - at(0)).toBe(pull);
+describe("coverOn", () => {
+  it("closes a tall paper into a cover as wide as it, in its middle", () => {
+    expect(coverOn({ x: 10, y: 20, width: 200, height: 500 }, 1.5)).toEqual({
+      x: 10,
+      y: 120,
+      width: 200,
+      height: 300,
+    });
   });
 
-  it("goes on from where a view caught on its way lies, under the finger", () => {
-    const share = 0.5;
-    const fingerY = shrunk.y * share + 100 * (1 + (shrunk.scale - 1) * share);
-    expect(pullIntoTheCard(shrunk, fingerY, share)).toBe(250);
+  it("closes a wide paper into a cover as tall as it, in its middle", () => {
+    expect(coverOn({ x: 0, y: 0, width: 600, height: 300 }, 1.5)).toEqual({
+      x: 200,
+      y: 0,
+      width: 200,
+      height: 300,
+    });
+  });
+});
+
+describe("titlePull", () => {
+  const pull = { goesOnAt: 0.25, flick: 0.5 };
+
+  it("slides the list down until it meets the card in the middle", () => {
+    const { distance } = titlePull(800, { x: 0, y: 300, width: 200, height: 300 }, pull);
+    expect(distance).toBe(300);
   });
 
-  it("pulls at least 48 points where the card lies barely below the finger", () => {
-    expect(pullIntoTheCard({ y: 40, scale: 0.5 }, 60, 0)).toBe(48);
+  it("lets go a quarter of the screen down, however far the list slides", () => {
+    for (const y of [240, 300, 420]) {
+      const { distance, letGoAt } = titlePull(800, { x: 0, y, width: 200, height: 300 }, pull);
+      expect(distance * letGoAt.goesOnAt).toBeCloseTo(200);
+      expect(letGoAt.flick).toBe(pull.flick);
+    }
+  });
+
+  it("slides the list further than the card where the card lies high, so it lets go short of the end", () => {
+    const { distance, letGoAt } = titlePull(800, { x: 0, y: 60, width: 200, height: 300 }, pull);
+    expect(distance).toBeGreaterThan(200);
+    expect(letGoAt.goesOnAt).toBeLessThan(1);
+  });
+});
+
+describe("cardWay", () => {
+  const tallness = 1.5;
+  const inRow = { x: 100, y: 250, width: 200, height: 300 };
+
+  it("rises out of the pile, turned as it lies there, into its place in the row", () => {
+    const way = cardWay(
+      { frame: { x: 20, y: 700, width: 100, height: 220 }, lies: "piled", turn: -4 },
+      inRow,
+      tallness,
+    );
+
+    expect(way.width).toBe(200);
+    expect(way.at).toEqual([0, 1]);
+    expect(way.scale).toEqual([0.5, 1]);
+    expect(way.turn).toEqual([-4, 0]);
+    expect(way.opacity).toEqual([1, 1]);
+    expect(way.x).toEqual([20 + 50 - 100, 100]);
+    expect(way.y).toEqual([700 + 75 - 150, 250]);
+  });
+
+  it("closes a paper lying open into its cover where it lies, showing it, then travels", () => {
+    const way = cardWay(
+      { frame: { x: 400, y: 0, width: 400, height: 900 }, lies: "open", turn: 0 },
+      inRow,
+      tallness,
+    );
+
+    expect(way.at).toEqual([0, closesBy, 1]);
+    expect(way.opacity).toEqual([0, 1, 1]);
+    expect(way.scale).toEqual([2, 2, 1]);
+    expect(way.x).toEqual([500, 500, 100]);
+    expect(way.y).toEqual([300, 300, 250]);
   });
 });
 

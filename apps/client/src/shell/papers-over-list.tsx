@@ -26,6 +26,7 @@ import { colours, holdToLift, letGoPoints, paces, pile, travelPace } from "../de
 import { fingerOf } from "../design/touches";
 import { type PaperPull, PaperPullContext } from "../page/paper-pull";
 import { CaptureAside } from "./capture-place";
+import { useCardHome } from "./card-home";
 import { type CardPlace, cardAt, cardPlaces, pileOf } from "./pile-places";
 
 type Layer<Paper> = {
@@ -67,6 +68,7 @@ export type CardWords = { name: string; line: string };
  *  a pan down from a paper's top puts it back, and a touch stops a paper on its way. */
 export function PapersOverList<Paper extends string>({
   papers,
+  home,
   onDesk,
   words,
   card,
@@ -78,6 +80,8 @@ export function PapersOverList<Paper extends string>({
 }: {
   /** The papers, in the order the pile holds them, front first. */
   papers: readonly Paper[];
+  /** The paper that is the place's card, rising out of the pile on its way out to the cards. */
+  home: Paper;
   onDesk: Paper | null;
   words: Readonly<Record<Paper, CardWords>>;
   card: (paper: Paper, width: number) => ReactNode;
@@ -153,6 +157,12 @@ export function PapersOverList<Paper extends string>({
   const fanned = fan.at !== "closed" && spreads;
   const lifted = fan.at === "held" ? fan.lifted : null;
   const places = cardPlaces(inPile.length, size.width, { fanned, lifted, cardWidth });
+  const homeInPile = inPile.indexOf(home);
+  const homeLies = homeInPile >= 0 ? "piled" : lying?.paper === home ? "open" : null;
+  const homeCard = useCardHome(homeLies ?? "piled", {
+    turn: homeLies === "piled" ? (places[homeInPile]?.turn ?? 0) : 0,
+    on: homeLies !== null && fan.at === "closed",
+  });
   const latestPile = useRef({ inPile, size, spreads, cardWidth });
   latestPile.current = { inPile, size, spreads, cardWidth };
 
@@ -247,6 +257,7 @@ export function PapersOverList<Paper extends string>({
         layer === rising ? null : (
           <PaperLayer
             key={layer.key}
+            layerRef={layer === lying && layer.paper === home ? homeCard.ref : undefined}
             layer={layer}
             lying={layer === lying}
             pull={pull}
@@ -286,7 +297,13 @@ export function PapersOverList<Paper extends string>({
               fanned ? Number(a.index === lifted) - Number(b.index === lifted) : b.index - a.index,
             )
             .map(({ paper, index }) => (
-              <MovingCard key={paper} place={places[index]} cardWidth={cardWidth}>
+              <MovingCard
+                key={paper}
+                cardRef={paper === home ? homeCard.ref : undefined}
+                away={paper === home && homeCard.away}
+                place={places[index]}
+                cardWidth={cardWidth}
+              >
                 {card(paper, places[index]?.width ?? cardWidth)}
               </MovingCard>
             ))}
@@ -331,12 +348,14 @@ export function PapersOverList<Paper extends string>({
 }
 
 function PaperLayer<Paper>({
+  layerRef,
   layer,
   lying,
   pull,
   onPutBack,
   children,
 }: {
+  layerRef?: (view: HostInstance | null) => void;
   layer: Layer<Paper>;
   lying: boolean;
   pull: PaperPull | null;
@@ -345,6 +364,7 @@ function PaperLayer<Paper>({
 }) {
   return (
     <Animated.View
+      ref={layerRef}
       style={[
         styles.paper,
         { opacity: layer.shown, transform: [{ translateY: layer.drag.value }] },
@@ -495,10 +515,14 @@ function pileArea(places: readonly CardPlace[]) {
 }
 
 function MovingCard({
+  cardRef,
+  away,
   place,
   cardWidth,
   children,
 }: {
+  cardRef?: (view: HostInstance | null) => void;
+  away: boolean;
   place: CardPlace | undefined;
   cardWidth: number;
   children: ReactNode;
@@ -526,24 +550,45 @@ function MovingCard({
     return () => moving.stop();
   }, [at, target.left, target.width, target.shows, target.turn]);
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.card,
-        {
-          left: at.left,
-          width: at.width,
-          bottom: Animated.subtract(at.shows, pile.card.height),
-          transform: [
+    <>
+      {cardRef ? (
+        <View
+          ref={cardRef}
+          pointerEvents="none"
+          style={[
+            styles.card,
+            styles.unseen,
             {
-              rotate: at.turn.interpolate({ inputRange: [-1, 1], outputRange: ["-1deg", "1deg"] }),
+              left: target.left,
+              width: target.width,
+              bottom: target.shows - pile.card.height,
             },
-          ],
-        },
-      ]}
-    >
-      {children}
-    </Animated.View>
+          ]}
+        />
+      ) : null}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.card,
+          {
+            opacity: away ? 0 : 1,
+            left: at.left,
+            width: at.width,
+            bottom: Animated.subtract(at.shows, pile.card.height),
+            transform: [
+              {
+                rotate: at.turn.interpolate({
+                  inputRange: [-1, 1],
+                  outputRange: ["-1deg", "1deg"],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </>
   );
 }
 
@@ -569,4 +614,5 @@ const styles = StyleSheet.create({
   pile: { position: "absolute" },
   card: { position: "absolute", height: pile.card.height, transformOrigin: "50% 100%" },
   hit: { position: "absolute" },
+  unseen: { opacity: 0 },
 });
