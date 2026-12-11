@@ -15,10 +15,9 @@ export type CardState = "front" | "beside" | "lifted" | "tray" | "risen";
 
 const useNativeDriver = Platform.OS !== "web";
 
-/** The card of `place`, showing what's there now, `width` points wide: by default the width of
- *  a card in the row on this device, or of a card in the tray. Tapping it calls `onOpen`, lifting
- *  it under the finger as it's pressed; without it, the card is only a picture of the place, as in
- *  the tray. Moving from one state to another is animated. */
+/** The card of `place`, showing what's there now, `width` points wide: by default as wide as a
+ *  card in the row on this device, or in the tray. Tapping it calls `onOpen`, lifting it as it's
+ *  pressed; without it, it's only a picture of the place. Moving between states is animated. */
 export function Card({
   place,
   state = "front",

@@ -32,9 +32,7 @@ export function coverOn(frame: Frame, tallness: number): Frame {
   };
 }
 
-/** The share of the title's pull by which its let-go point always comes, so that the list still
- *  has a way to go into the card once it's past it. */
-const letGoBy = 0.85;
+const latestLetGoShareOfThePull = 0.85;
 
 /** How far pulling a view's title down slides its list, point for point with the finger, until it
  *  meets its card, at `card` in the row, in a frame `height` points tall; and where it lets go:
@@ -45,7 +43,7 @@ export function titlePull(
   letGoAt: LetGoPoint,
 ): { distance: number; letGoAt: LetGoPoint } {
   const letGoPoints = height * letGoAt.goesOnAt;
-  const distance = Math.max(card.y, letGoPoints / letGoBy, 1);
+  const distance = Math.max(card.y, letGoPoints / latestLetGoShareOfThePull, 1);
   return { distance, letGoAt: { ...letGoAt, goesOnAt: letGoPoints / distance } };
 }
 

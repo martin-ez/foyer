@@ -5,9 +5,8 @@ import type { LetGoPoint } from "./tokens";
 export const flickCarriesMs = 400;
 
 /** Where paper let go of at `at` comes to rest among `rests`, moving `speed` drag units a
- *  millisecond: flicked, at the next rest that way, or, where it `carries`, at the rest nearest
- *  where its speed would take it, the next one at least; past `letGoAt` of the way on from `from`,
- *  the rest it came from, at the next one; otherwise back at `from`. */
+ *  millisecond: flicked, at the next rest that way, or further where it `carries`; past `letGoAt`
+ *  of the way on from `from`, the rest it came from, at the next one; otherwise back at `from`. */
 export function restAfterLetGo(
   rests: readonly number[],
   from: number,

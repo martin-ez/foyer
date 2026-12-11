@@ -32,13 +32,9 @@ export type CardsStage =
 /** A place's card on its way between its paper on the desk and the row of cards. */
 export type FlyingCard = { place: Place; way: CardWay };
 
-/** Moves between the view in front, at `inFront`, and all the cards. The desk never moves: going
- *  out, the view's list slides down with the finger, fading, as its place's paper rises out of its
- *  pile, or closes into its cover where it lies open, and travels into the row, the other cards
- *  coming in beside it; going in, the list rises out of the card as the card goes back to its
- *  paper and the others leave. Gives the view's handle, how they look at each moment, the card on
- *  its way, the `catcher` of a touch that stops them, null while they dissolve, and what the cards
- *  and the papers ask. */
+/** Moves between the view in front, at `inFront`, and all the cards: its list slides with a pull
+ *  as its place's paper travels between the desk and the row. Gives the view's handle, the looks,
+ *  the card on its way, and the `catcher` of a touch that stops them, null while they dissolve. */
 export function useCardsMove(inFront: Place) {
   const { wide, device } = useLayout();
   const insets = useSafeAreaInsets();
@@ -189,7 +185,7 @@ export function useCardsMove(inFront: Place) {
         ? stage.from
         : null;
   const fallback = useMemo(
-    (): CardHome => (wide ? openOn(size) : inPile(size, insets)),
+    (): CardHome => (wide ? likelyOpenHome(size) : likelyPileHome(size, insets)),
     [wide, size, insets],
   );
   const flyingHome = home ?? (stage.at === "entering" ? fallback : null);
@@ -251,9 +247,7 @@ function dragOptions(letGoAt: LetGoPoint, onRest?: (rest: number) => void): Pape
   return { rests: () => [0, 1], letGoAt, felt: true, onRest };
 }
 
-/** Where a phone's place's paper most likely lies before it has said so: the pile's front card in
- *  the corner of a view of `size`, inside the screen's `insets`. */
-function inPile(
+function likelyPileHome(
   size: { width: number; height: number },
   insets: { left: number; bottom: number },
 ): CardHome {
@@ -271,7 +265,6 @@ function inPile(
   };
 }
 
-/** Where a wide screen's place's paper lies before it has said so: open across the view. */
-function openOn(size: { width: number; height: number }): CardHome {
+function likelyOpenHome(size: { width: number; height: number }): CardHome {
   return { frame: { x: 0, y: 0, width: size.width, height: size.height }, lies: "open", turn: 0 };
 }

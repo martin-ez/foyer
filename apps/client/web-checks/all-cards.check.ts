@@ -170,7 +170,7 @@ test("opens a card when it's tapped, bringing it to the front first on a phone",
   await expect(page).toHaveURL(/\/calendar$/);
 });
 
-test("opens the card a view shrank into when it's tapped where the view takes taps, such as on a week's day", async ({
+test("opens the card a view was gathered into when it's tapped where the view takes taps, such as on a week's day", async ({
   page,
 }) => {
   await signIn(page);
@@ -290,13 +290,13 @@ test("swipes along the cards on a phone, and jumps to one by its name", async ({
   await showAllCards(page);
   await expectCentredAndChosen(page, second);
 
-  await swipeSlowly(page, card(page, second), 150);
+  await swipeThenRest(page, card(page, second), 150);
   await expectCentredAndChosen(page, first);
 
-  await swipeSlowly(page, card(page, first), -150);
+  await swipeThenRest(page, card(page, first), -150);
   await expectCentredAndChosen(page, second);
 
-  await swipeSlowly(page, card(page, second), -150);
+  await swipeThenRest(page, card(page, second), -150);
   await expectCentredAndChosen(page, second);
 
   await cardNames(page).getByRole("tab", { name: "Calendar" }).click();
@@ -314,7 +314,7 @@ test("carries a quick flick of the row of cards on a phone past several cards", 
   await expectCentredAndChosen(page, second);
   const row = await cardNames(page).getByRole("tab").allTextContents();
 
-  await flick(page, card(page, second), 150);
+  await flickInFewLongMoves(page, card(page, second), 150);
 
   await expect(async () => {
     const chosen = await cardNames(page).getByRole("tab", { selected: true }).textContent();
@@ -322,9 +322,56 @@ test("carries a quick flick of the row of cards on a phone past several cards", 
   }).toPass();
 });
 
-/** Flicks the row of cards `by` points from the middle of `card`, in a few long moves so that
- *  however busy the browser is, the finger is quick when it lets go. */
-async function flick(page: Page, card: Locator, by: number) {
+test("darkens the name of the card nearest the middle as the row of cards is swiped on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone swipes through the cards.");
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+  await showAllCards(page);
+  await expectCentredAndChosen(page, second);
+  const from = middleOf(await boxOf(card(page, second)));
+  const step = from.x - middleOf(await boxOf(card(page, first))).x;
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + step * 0.75, from.y, { steps: 8 });
+  await expect(cardNames(page).getByRole("tab", { name: first, selected: true })).toBeVisible();
+
+  await page.mouse.move(from.x + step * 0.25, from.y, { steps: 8 });
+  await expect(cardNames(page).getByRole("tab", { name: second, selected: true })).toBeVisible();
+  await page.waitForTimeout(120);
+  await page.mouse.up();
+  await expectCentredAndChosen(page, second);
+});
+
+test("keeps the cards in place on a phone when something brings a card into view while they come in", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "phone",
+    "Only a phone's row of cards reaches past its edges.",
+  );
+  await page.clock.install();
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  const title = middleOf(await boxOf(titleHandle(page)));
+  const finger = await fingerOn(page);
+
+  await stopTheClock(page);
+  await tapOnStoppedClock(page, finger, title);
+  await page.clock.runFor(100);
+  await card(page, "Inbox").evaluate((element) =>
+    element.scrollIntoView({ block: "nearest", inline: "nearest" }),
+  );
+  await page.clock.resume();
+
+  await cardsCameIn(page);
+  await expectCentredAndChosen(page, "Calendar");
+});
+
+async function flickInFewLongMoves(page: Page, card: Locator, by: number) {
   const box = await boxOf(card);
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(start.x, start.y);
@@ -333,9 +380,7 @@ async function flick(page: Page, card: Locator, by: number) {
   await page.mouse.up();
 }
 
-/** Swipes the row of cards `by` points from the middle of `card`, resting before letting go, so
- *  that it settles by where it lies rather than carrying on. */
-async function swipeSlowly(page: Page, card: Locator, by: number) {
+async function swipeThenRest(page: Page, card: Locator, by: number) {
   const box = await boxOf(card);
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(start.x, start.y);

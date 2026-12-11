@@ -34,9 +34,7 @@ type Sheet = "account" | "new-space" | "archived";
 
 /** Every card in the row's order, opened from `from`'s: swiped along on a phone, and overlapping
  *  in one row on a wide screen. Above them are the member's chip, which opens their account's menu,
- *  the sync status, New space, the archived spaces and Close, which calls `onClose`. The card of
- *  `hidden` is left out while it travels on its own, and the others slide in beside it as
- *  `arrival` goes from 0 to 1. On a phone, the names under the row print once it has `settled`. */
+ *  the sync status, New space, the archived spaces and Close, which calls `onClose`. */
 export function AllCards({
   from,
   hidden = null,
@@ -48,8 +46,11 @@ export function AllCards({
   onClose,
 }: {
   from: Place;
+  /** The place whose card is left out while it travels on its own. */
   hidden?: Place | null;
+  /** How far the cards have come in, from 0 to 1, the others sliding in beside the first. */
   arrival?: Animated.AnimatedInterpolation<number> | null;
+  /** Whether the row has settled, so that on a phone the names under it print. */
   settled?: boolean;
   /** Says where `from`'s card lies once laid out, or null when it has none. */
   onFromCard?: (card: Frame | null) => void;
@@ -388,7 +389,7 @@ function Carousel({
           );
         })}
       </View>
-      <Printed shown={settled}>
+      <PrintedOnceSettled shown={settled}>
         <Names
           names={names}
           keys={places.map(keyOf)}
@@ -400,13 +401,11 @@ function Carousel({
           onArchived={onArchived}
         />
         {underNames}
-      </Printed>
+      </PrintedOnceSettled>
     </View>
   );
 }
 
-/** Where a card lies `along` the row, moved off by `off` points until `arrival` has come to 1, as
- *  the cards beside the one coming in slide in from the edges. */
 function comingIn(
   along: ReturnType<typeof Animated.multiply>,
   arrival: Animated.AnimatedInterpolation<number> | null,
@@ -416,9 +415,7 @@ function comingIn(
   return Animated.add(along, Animated.multiply(Animated.subtract(1, arrival), off));
 }
 
-/** The rest nearest where `position` lies, among those from 0 to `last`, starting at `at`, which
- *  follows it as a row is swiped, so that a card's name darkens as it reaches the middle. */
-function useNearest(position: Animated.Value, at: number, last: number): number {
+function useRestNearest(position: Animated.Value, at: number, last: number): number {
   const [nearest, setNearest] = useState(at);
   useEffect(() => {
     const listening = position.addListener(({ value }) =>
@@ -429,8 +426,7 @@ function useNearest(position: Animated.Value, at: number, last: number): number 
   return Math.min(nearest, last);
 }
 
-/** What's printed under the row of cards, printing at Touch once the row has settled. */
-function Printed({ shown, children }: { shown: boolean; children: ReactNode }) {
+function PrintedOnceSettled({ shown, children }: { shown: boolean; children: ReactNode }) {
   const [printed] = useState(() => new Animated.Value(shown ? 1 : 0));
   useEffect(() => {
     const printing = moveAt(printed, shown ? 1 : 0, paces.touch, false);
@@ -459,7 +455,7 @@ function Names({
   onChoose: (index: number) => void;
   onArchived: () => void;
 }) {
-  const chosen = useNearest(position, front, names.length - 1);
+  const chosen = useRestNearest(position, front, names.length - 1);
   const scroller = useRef<ScrollViewInstance>(null);
   const spots = useRef<{ x: number; width: number }[]>([]);
   const across = useRef(0);

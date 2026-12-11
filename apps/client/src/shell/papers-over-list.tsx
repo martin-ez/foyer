@@ -52,9 +52,7 @@ export type CardWords = { name: string; line: string };
 
 /** A phone's `list` with the paper `onDesk` over it and the other `papers` piled in the corner as
  *  `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, a hold lifts one to swipe up,
- *  a pan down from a paper's top puts it back, and a touch stops a paper on its way. The paper
- *  `home` is the place's card, which rises out of the pile, or closes where it lies over the list,
- *  on its way out to all the cards. */
+ *  a pan down from a paper's top puts it back, and a touch stops a paper on its way. */
 export function PapersOverList<Paper extends string>({
   papers,
   home,
@@ -69,6 +67,7 @@ export function PapersOverList<Paper extends string>({
 }: {
   /** The papers, in the order the pile holds them, front first. */
   papers: readonly Paper[];
+  /** The paper that is the place's card, rising out of the pile on its way out to the cards. */
   home: Paper;
   onDesk: Paper | null;
   words: Readonly<Record<Paper, CardWords>>;

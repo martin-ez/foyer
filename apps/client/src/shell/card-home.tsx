@@ -20,10 +20,9 @@ export const CardHomesContext = createContext<CardHomes | null>(null);
 
 let lastId = 0;
 
-/** Says, while the calling view is in front and `on`, that the paper the given ref is put on is
- *  its place's card, lying in a pile, turned `turn` degrees, or open on the desk. Gives that ref,
- *  and whether the card is `away`, travelling between there and the row, so the pile leaves it
- *  out. */
+/** Says, while the calling view is in front and `on`, that the paper on the ref it gives is its
+ *  place's card, `lies` in a pile, turned `turn` degrees, or open on the desk; and whether the
+ *  card is `away`, travelling between there and the row, so that the pile leaves it out. */
 export function useCardHome(
   lies: "piled" | "open",
   { turn = 0, on = true }: { turn?: number; on?: boolean } = {},

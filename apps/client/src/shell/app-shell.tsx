@@ -39,8 +39,7 @@ import { ViewBoundary } from "./view-boundary";
 
 /** The frame around Foyer's views: the view in front, with its layers, Capture, sync's problems,
  *  the tray of spaces that rows are carried to, Undo and sheets over it, and all the cards, which
- *  its title takes it out to, its place's card rising out of its paper into the row, and which
- *  open the view of the card tapped, the card going back to its paper. */
+ *  its title takes it out to and which open the view of the card tapped. */
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
@@ -172,8 +171,6 @@ function Paper({
   );
 }
 
-/** A place's card on its way between its paper and the row, along `way` as `progress` goes from
- *  its paper, at 0, to the row, at 1. Only a picture: the row's own card takes taps. */
 function FlyingCard({
   place,
   way,
