@@ -43,8 +43,8 @@ export function sessionClient(at: CalledAt = {}) {
 }
 
 /** Calls the backend's capture service. */
-export function captureClient() {
-  return createClient(CaptureService, backendTransport());
+export function captureClient(at: CalledAt = {}) {
+  return createClient(CaptureService, backendTransport(at));
 }
 
 function backendTransport({ baseUrl = backendUrl, settings }: CalledAt = {}) {

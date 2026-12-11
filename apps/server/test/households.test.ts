@@ -1,13 +1,15 @@
 import { reset, runInDurableObject } from "cloudflare:test";
-import { createClient } from "@connectrpc/connect";
+import { Code, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
+import { a4Portrait, dayPageId, signedOutCloseCode } from "@foyer/shared";
 import { App, CalendarService } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
-import { type Household, theHousehold } from "../src/household";
 import { householdNamed } from "../src/households";
 import {
   backendUrl,
+  captureClient,
   cookieSetBy,
   cookiesSetBy,
   localBackendUrl,
@@ -17,7 +19,7 @@ import {
   sessionClient,
   sessionCookieSetBy,
 } from "./backend";
-import { Device, openConnection, signIn } from "./sync-device";
+import { Device, openConnection, pageCreate, signIn, strokeAdd } from "./sync-device";
 
 const devices: Device[] = [];
 
@@ -33,7 +35,12 @@ async function signInTo(household: string, email = "member@example.com"): Promis
     `${localBackendUrl}/auth/dev?email=${email}&household=${household}`,
   );
   expect(locationOf(returned).toString()).toBe(`${localBackendUrl}/`);
-  return cookiesSetBy(returned)
+  return cookiesOf(returned);
+}
+
+/** The cookies a browser sends after a response set them. */
+function cookiesOf(response: Response): string {
+  return cookiesSetBy(response)
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
 }
@@ -45,20 +52,42 @@ function sessionWith(cookies: string) {
   );
 }
 
-function emailsIn(household: DurableObjectStub<Household>): Promise<string[]> {
-  return runInDurableObject(household, (_, { storage }) =>
-    storage.sql
-      .exec<{ email: string }>("SELECT email FROM members")
-      .toArray()
-      .map(({ email }) => email),
+/** Opens a sync connection as the web app does, with its cookies, once the household welcomes it. */
+async function connectWith(cookies: string): Promise<Device> {
+  const device = Device.from(
+    await openConnection({ Cookie: cookies, Origin: localBackendUrl }, localBackendUrl),
   );
+  devices.push(device);
+  await device.welcome();
+  return device;
 }
+
+async function connectWithToken(token: string): Promise<Device> {
+  const device = await Device.connect(token);
+  devices.push(device);
+  await device.welcome();
+  return device;
+}
+
+async function rowsSeenBy(device: Device) {
+  return (await device.catchUp()).flatMap(({ rows }) => rows.map(({ row }) => row));
+}
+
+/** The names of the members a device's household holds, in alphabetical order. */
+async function membersSeenBy(device: Device): Promise<string[]> {
+  const rows = await rowsSeenBy(device);
+  return rows.flatMap((row) => (row.case === "member" ? [row.value.name] : [])).sort();
+}
+
+const day = dayPageId("2026-12-10");
 
 describe("a household for each web check, on the local backend", () => {
   it("signs in to the household `household` names, which starts empty, and its cookie names it", async () => {
     const returned = await requestBackend(
       `${localBackendUrl}/auth/dev?email=member@example.com&household=check-1`,
     );
+
+    const inTheOne = await signIn("housemate@example.com");
 
     expect(cookieSetBy(returned, "foyer_household")).toMatchObject({
       value: "check-1",
@@ -67,8 +96,8 @@ describe("a household for each web check, on the local backend", () => {
       httponly: true,
       samesite: "Lax",
     });
-    expect(await emailsIn(householdNamed("check-1"))).toEqual(["member@example.com"]);
-    expect(await emailsIn(theHousehold())).toEqual([]);
+    expect(await membersSeenBy(await connectWith(cookiesOf(returned)))).toEqual(["member"]);
+    expect(await membersSeenBy(await connectWithToken(inTheOne.token))).toEqual(["housemate"]);
   });
 
   it("reaches only that household with the session's calls and sync connection", async () => {
@@ -116,14 +145,63 @@ describe("a household for each web check, on the local backend", () => {
     );
 
     expect(returned.status).toBe(400);
-    expect(await emailsIn(householdNamed("check-1"))).toEqual([]);
+    expect(await returned.text()).toBe("The iPad app signs in to the one household.");
   });
 
   it("signs in to the one household without `household`, removing the household's cookie", async () => {
     const returned = await requestBackend(`${localBackendUrl}/auth/dev?email=member@example.com`);
 
+    const inTheOne = await signIn("housemate@example.com");
+
     expect(cookieSetBy(returned, "foyer_household")).toMatchObject({ value: "", "max-age": "0" });
-    expect(await emailsIn(theHousehold())).toEqual(["member@example.com"]);
+    expect(await membersSeenBy(await connectWithToken(inTheOne.token))).toEqual([
+      "housemate",
+      "member",
+    ]);
+    expect((await sessionWith(cookiesOf(returned))).member?.name).toBe("member");
+  });
+
+  it("signs out of the household the session is in", async () => {
+    const cookies = await signInTo("check-1");
+
+    await sessionClient({ baseUrl: localBackendUrl }).signOut({}, { headers: { Cookie: cookies } });
+
+    await expect(sessionWith(cookies)).rejects.toMatchObject({ rawMessage: "Nobody is signed in" });
+  });
+
+  it("captures with a key made in the household into that household", async () => {
+    const cookies = await signInTo("capture-check");
+    const capture = captureClient({ baseUrl: localBackendUrl });
+    const { key } = await capture.makeKey({}, { headers: { Cookie: cookies } });
+
+    await capture.capture(
+      { title: "Buy milk" },
+      { headers: { Authorization: `Bearer ${key}`, Cookie: cookies } },
+    );
+
+    const items = (await rowsSeenBy(await connectWith(cookies))).flatMap((row) =>
+      row.case === "item" ? [row.value.title] : [],
+    );
+    expect(items).toEqual(["Buy milk"]);
+  });
+
+  it("finds and removes the capture key in the household the session is in", async () => {
+    const cookies = await signInTo("capture-check");
+    const capture = captureClient({ baseUrl: localBackendUrl });
+    const withCookies = { headers: { Cookie: cookies } };
+    const { key } = await capture.makeKey({}, withCookies);
+
+    const made = await capture.getKey({}, withCookies);
+    await capture.removeKey({}, withCookies);
+    const removed = await capture.getKey({}, withCookies);
+    const captured = capture.capture(
+      { title: "Buy milk" },
+      { headers: { Authorization: `Bearer ${key}`, Cookie: cookies } },
+    );
+
+    expect(made.exists).toBe(true);
+    expect(removed.exists).toBe(false);
+    await expect(captured).rejects.toMatchObject({ code: Code.Unauthenticated });
   });
 
   it("takes a member off the allowlist of the household `household` names only", async () => {
@@ -138,6 +216,38 @@ describe("a household for each web check, on the local backend", () => {
     expect(removed.status).toBe(204);
     await expect(sessionWith(leaving)).rejects.toMatchObject({ rawMessage: "Nobody is signed in" });
     expect((await sessionWith(staying)).member?.name).toBe("member");
+  });
+
+  it("takes a member offline in the household `household` names only", async () => {
+    const offline = await connectWith(await signInTo("offline-check"));
+    const online = await connectWith(await signInTo("online-check"));
+
+    const taken = await requestBackend(
+      `${localBackendUrl}/auth/dev/take-offline?email=member@example.com&seconds=30&household=offline-check`,
+      { method: "POST" },
+    );
+
+    expect(taken.status).toBe(204);
+    expect((await offline.closed).code).not.toBe(signedOutCloseCode);
+    expect(await online.pull(0)).toBeDefined();
+  });
+
+  it("records the ink of the household `household` or its cookie names", async () => {
+    const cookies = await signInTo("ink-check");
+    const device = await connectWith(cookies);
+    await device.push(
+      pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait }),
+      strokeAdd({ pageId: day }),
+    );
+
+    const strokes = `${localBackendUrl}/auth/dev/strokes`;
+    const named = await requestBackend(`${strokes}?household=ink-check`);
+    const byCookie = await requestBackend(strokes, { headers: { Cookie: cookies } });
+    const inTheOne = await requestBackend(strokes);
+
+    expect((await named.json<{ pageId: string }>()).pageId).toBe(day);
+    expect((await byCookie.json<{ pageId: string }>()).pageId).toBe(day);
+    expect(inTheOne.status).toBe(404);
   });
 
   it("shows on the fake Google Calendar's page only the calendars the household made", async () => {
