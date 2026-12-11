@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
@@ -19,11 +19,11 @@ import {
   toHour,
 } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
-import { connectAtFakeGoogle, memberOfItsOwn, readGoogleNow } from "./google-calendar";
+import { connectAtFakeGoogle, readGoogleNow } from "./google-calendar";
 import { allCardsHeading, card, closeAllCards, openCard, showAllCards } from "./moving";
 import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { googleCalendarMembers, signIn } from "./sign-in";
+import { member, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
 import {
   boxOf,
@@ -41,10 +41,6 @@ import {
 } from "./tasks";
 
 const connectPrompt = "Connect Google Calendar to keep a Google calendar for each of your spaces.";
-
-function memberOfItsOwnFor(testInfo: TestInfo): string {
-  return memberOfItsOwn(googleCalendarMembers, testInfo);
-}
 
 async function openAccount(page: Page) {
   if ((await allCardsHeading(page).count()) === 0) await showAllCards(page);
@@ -79,7 +75,7 @@ test(
   "connects Google Calendar from the Calendar's week, back to the week, makes a calendar for each space, and disconnects",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
-    await signInDisconnected(page, memberOfItsOwnFor(testInfo));
+    await signInDisconnected(page, member);
     await expect(page.getByText(connectPrompt)).toBeVisible();
     await saveScreenshot(page, testInfo, "google-calendar-prompt");
     await page.getByRole("radio", { name: "Week" }).click();
@@ -120,7 +116,7 @@ test(
   "says so when someone connects another Google account",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
-    await signInDisconnected(page, memberOfItsOwnFor(testInfo));
+    await signInDisconnected(page, member);
 
     await connectAtFakeGoogle(page, /^Continue with another account$/);
 
@@ -134,19 +130,15 @@ test(
   },
 );
 
-test(
-  "returns without connecting when someone cancels",
-  { tag: oneViewport },
-  async ({ page }, testInfo) => {
-    await signInDisconnected(page, memberOfItsOwnFor(testInfo));
+test("returns without connecting when someone cancels", { tag: oneViewport }, async ({ page }) => {
+  await signInDisconnected(page, member);
 
-    await connectAtFakeGoogle(page, /^Cancel$/);
+  await connectAtFakeGoogle(page, /^Cancel$/);
 
-    await expect(page.getByText(connectPrompt)).toBeVisible();
-    await openAccount(page);
-    await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
-  },
-);
+  await expect(page.getByText(connectPrompt)).toBeVisible();
+  await openAccount(page);
+  await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
+});
 
 async function ensurePersonalSpace(page: Page, name: string) {
   await showAllCards(page);
@@ -166,7 +158,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   page,
 }, testInfo) => {
   test.setTimeout(bundleBuildTimeout + 180_000);
-  const email = memberOfItsOwnFor(testInfo);
+  const email = member;
   const itsWeeks = testInfo.project.name === "ipad" ? 27 : 28;
   const itsDate = weekdayFromToday(itsWeeks, 3);
   const title = `Dentist ${Date.now()}`;
@@ -298,7 +290,7 @@ test("puts an event on a day page's timeline when it starts, as long as it lasts
   test.setTimeout(bundleBuildTimeout + 120_000);
   const weeks = testInfo.project.name === "ipad" ? 9 : 10;
   const title = `Piano lesson ${Date.now()}`;
-  await signInDisconnected(page, memberOfItsOwnFor(testInfo));
+  await signInDisconnected(page, member);
   await connectAtFakeGoogle(page, /^Continue as /);
   await ensurePersonalSpace(page, "Work");
   await openCard(page, "Calendar");

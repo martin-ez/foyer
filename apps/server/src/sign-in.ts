@@ -1,6 +1,12 @@
 import { env } from "cloudflare:workers";
 import { finishConnecting, isConnecting } from "./connecting";
-import { cookie, readCookie, sessionCookie } from "./cookies";
+import {
+  cookie,
+  householdCookie,
+  readCookie,
+  removedHouseholdCookie,
+  sessionCookie,
+} from "./cookies";
 import { fakeCalendarPage, fakeConsentPage } from "./fake-google";
 import {
   googleCallbackPath as callbackPath,
@@ -9,6 +15,13 @@ import {
   googleSignInAddress,
 } from "./google";
 import { type Member, theHousehold } from "./household";
+import {
+  householdNamed,
+  householdNameOf,
+  householdOf,
+  isHouseholdName,
+  theHouseholdName,
+} from "./households";
 import { isLocalAddress } from "./local";
 import { newSecret, sha256, toBase64Url } from "./secrets";
 
@@ -23,11 +36,15 @@ type StartedSignIn = { state?: string; codeVerifier?: string; app: App };
 
 /** Answers the browser navigations under `/auth/` that sign people in, with Google or, locally,
  *  without it. They return to the web app with a session cookie, or, opened with `?app=ipad`, to
- *  `foyer://signed-in` with a one-time code. Someone who isn't let in returns with an error. */
+ *  `foyer://signed-in` with a one-time code. Someone who isn't let in returns with an error. The
+ *  local backend's own routes, under `/auth/dev`, are for the household `household` names, or else
+ *  the one the household cookie names. */
 export async function handleSignIn(request: Request): Promise<Response> {
   const url = new URL(request.url);
+  const local = url.pathname === "/auth/dev" || url.pathname.startsWith("/auth/dev/");
+  if (local && !isDevelopment(url)) return new Response(null, { status: 404 });
   if (url.pathname === "/auth/dev/google/calendar") {
-    return isDevelopment(url) ? fakeCalendarPage(request) : new Response(null, { status: 404 });
+    return inLocalHousehold(request, url, (name) => fakeCalendarPage(request, name));
   }
   if (url.pathname === "/auth/dev/remove-from-allowlist") return removeFromAllowlist(request, url);
   if (url.pathname === "/auth/dev/take-offline") return takeOffline(request, url);
@@ -40,9 +57,9 @@ export async function handleSignIn(request: Request): Promise<Response> {
     case "/auth/dev":
       return signInWithoutGoogle(url);
     case "/auth/dev/google":
-      return isDevelopment(url) ? fakeConsentPage(url) : new Response(null, { status: 404 });
+      return inLocalHousehold(request, url, (name) => fakeConsentPage(url, name));
     case "/auth/dev/strokes":
-      return strokesToRecord(url);
+      return inLocalHousehold(request, url, (name) => strokesToRecord(url, name));
     default:
       return new Response(null, { status: 404 });
   }
@@ -64,7 +81,7 @@ async function startGoogleSignIn(url: URL): Promise<Response> {
 }
 
 async function finishGoogleSignIn(request: Request, url: URL): Promise<Response> {
-  if (isConnecting(url)) return finishConnecting(url);
+  if (isConnecting(url)) return finishConnecting(url, householdOf(request.headers, url));
   const { state, codeVerifier, app } = startedSignIn(request);
   const done = cookie(startedSignInCookieName, "", { path: callbackPath, maxAge: 0, url });
 
@@ -84,58 +101,95 @@ async function finishGoogleSignIn(request: Request, url: URL): Promise<Response>
       redirectUri: callbackAddress(url),
     });
     const member = account.emailVerified ? await theHousehold().join(account) : null;
-    return await signIn(url, app, member, [done]);
+    return await signIn(url, app, member, { cookies: [done] });
   } catch (error) {
     console.error(`Signing in with Google failed: ${error}`);
     return returnToApp(url, app, { error: "failed" }, [done]);
   }
 }
 
+/** Signs in without Google to the household `household` names, which it makes if it's new, or else
+ *  to the one household. The iPad app only signs in to the one household. */
 async function signInWithoutGoogle(url: URL): Promise<Response> {
-  if (!isDevelopment(url)) return new Response(null, { status: 404 });
-  const member = await theHousehold().joinWithoutGoogle(url.searchParams.get("email") ?? "");
-  return signIn(url, appIn(url), member);
+  const named = url.searchParams.get("household");
+  if (named !== null && !isHouseholdName(named)) return notAHouseholdName();
+  const app = appIn(url);
+  if (named !== null && app === "ipad") {
+    return new Response("The iPad app signs in to the one household.", { status: 400 });
+  }
+  const household = named ?? theHouseholdName;
+  const email = url.searchParams.get("email") ?? "";
+  const member = await householdNamed(household).joinWithoutGoogle(email);
+  return signIn(url, app, member, { household });
 }
 
-async function strokesToRecord(url: URL): Promise<Response> {
-  if (!isDevelopment(url)) return new Response(null, { status: 404 });
-  const found = await theHousehold().strokesToRecord(url.searchParams.get("page"));
+async function strokesToRecord(url: URL, household: string): Promise<Response> {
+  const found = await householdNamed(household).strokesToRecord(url.searchParams.get("page"));
   if (!found) return new Response("There's no ink on that page.", { status: 404 });
   return Response.json(found, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function removeFromAllowlist(request: Request, url: URL): Promise<Response> {
-  if (!isDevelopment(url)) return new Response(null, { status: 404 });
   if (request.method !== "POST") return new Response(null, { status: 405 });
-  await theHousehold().removeFromAllowlistLocally(url.searchParams.get("email") ?? "");
-  return new Response(null, { status: 204 });
+  return inLocalHousehold(request, url, async (household) => {
+    const email = url.searchParams.get("email") ?? "";
+    await householdNamed(household).removeFromAllowlistLocally(email);
+    return new Response(null, { status: 204 });
+  });
 }
 
 async function takeOffline(request: Request, url: URL): Promise<Response> {
-  if (!isDevelopment(url)) return new Response(null, { status: 404 });
   if (request.method !== "POST") return new Response(null, { status: 405 });
   const seconds = Number(url.searchParams.get("seconds") || Number.NaN);
   const email = url.searchParams.get("email") ?? "";
   if (!email || !Number.isFinite(seconds) || seconds < 0) {
     return new Response("Give an email and a number of seconds.", { status: 400 });
   }
-  await theHousehold().takeOfflineLocally(email, seconds);
-  return new Response(null, { status: 204 });
+  return inLocalHousehold(request, url, async (household) => {
+    await householdNamed(household).takeOfflineLocally(email, seconds);
+    return new Response(null, { status: 204 });
+  });
 }
 
+/** Answers a request to one of the local backend's own routes for the household `household` in its
+ *  address names, or else the one its household cookie names, refusing a name that isn't one. */
+function inLocalHousehold(
+  request: Request,
+  url: URL,
+  answer: (household: string) => Response | Promise<Response>,
+): Response | Promise<Response> {
+  const named = url.searchParams.get("household");
+  if (named === null) return answer(householdNameOf(request.headers, url));
+  return isHouseholdName(named) ? answer(named) : notAHouseholdName();
+}
+
+function notAHouseholdName(): Response {
+  return new Response("A household's name is letters, digits and hyphens.", { status: 400 });
+}
+
+/** Starts a session for a member who was let in, in `household`, the one household unless the
+ *  local backend signed them in to another. On the local backend, the web app's household cookie
+ *  then names the session's household, or is removed for the one household. */
 async function signIn(
   url: URL,
   app: App,
   member: Member | null,
-  cookies: string[] = [],
+  { household = theHouseholdName, cookies = [] }: { household?: string; cookies?: string[] } = {},
 ): Promise<Response> {
   if (!member) return returnToApp(url, app, { error: "not-in-household" }, cookies);
   if (app === "ipad") {
-    const code = await theHousehold().issueSignInCode(member.id);
+    const code = await householdNamed(household).issueSignInCode(member.id);
     return returnToApp(url, app, { code }, cookies);
   }
-  const token = await theHousehold().startSession(member.id);
-  return returnToApp(url, app, {}, [...cookies, sessionCookie(token, url)]);
+  const token = await householdNamed(household).startSession(member.id);
+  const named = isDevelopment(url)
+    ? [
+        household === theHouseholdName
+          ? removedHouseholdCookie(url)
+          : householdCookie(household, url),
+      ]
+    : [];
+  return returnToApp(url, app, {}, [...cookies, sessionCookie(token, url), ...named]);
 }
 
 function returnToApp(

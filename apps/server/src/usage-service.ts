@@ -2,9 +2,8 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { ServiceImpl } from "@connectrpc/connect";
 import { liveLimitLiftsAt } from "@foyer/shared";
 import type { UsageService } from "@foyer/shared/gen/foyer/usage/v1/usage_pb";
-import { theHousehold } from "./household";
 import { dailyPointLimit } from "./live";
-import { signedInMember } from "./signed-in";
+import { householdOfCall, signedInMember } from "./signed-in";
 import { type AccountCount, freePlanLimits, readAccountUsage } from "./usage";
 
 /** Tells any member how much of the free plan the account has used: the household's own count of
@@ -14,7 +13,7 @@ export const usageService: ServiceImpl<typeof UsageService> = {
     await signedInMember(context);
     const now = Date.now();
     const [positions, account] = await Promise.all([
-      theHousehold().positionsToday(),
+      householdOfCall(context).positionsToday(),
       readAccountUsage(now),
     ]);
     return {

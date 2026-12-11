@@ -2,17 +2,10 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { memberOfItsOwn } from "./google-calendar";
-import {
-  newNote,
-  notebookLayer,
-  notePage,
-  openNotebookOf,
-  openSpaceOfItsOwnAsNotebookMember,
-} from "./notes";
+import { newNote, notebookLayer, notePage, openNotebookOf } from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { housemate, notebookMembers, signIn } from "./sign-in";
+import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
@@ -24,6 +17,7 @@ import {
   itemLayer,
   openDetails,
   openSpace,
+  openSpaceOfItsOwn,
   stickerOf,
   taskRow,
 } from "./tasks";
@@ -57,7 +51,7 @@ async function stickHere(page: Page, kind: "task" | "note", title: string, elsew
 test("sticks a task on a fresh page, which makes its note, and a note on it and on a task's body page, which another device sees, opens them, and takes one off without changing it", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   const task = await addTask(page, `Buy wrapping paper ${Date.now()}`);
   const otherTask = await addTask(page, `Order the cake ${Date.now()}`);
   await openNotebookOf(page, space);
@@ -126,7 +120,7 @@ test(
   "shows a reference to a note only its owner sees hidden to someone else on a shared task's body page",
   { tag: oneViewport },
   async ({ page, browser }, testInfo) => {
-    await signIn(page, memberOfItsOwn(notebookMembers, testInfo));
+    await signIn(page);
     await upToDate(page);
     const shared = `Shared ${randomUUID().slice(0, 8)}`;
     await createSpace(page, shared, "shared");
@@ -162,29 +156,25 @@ test(
   },
 );
 
-test(
-  "keeps a reference to a task in an archived space on the page, and doesn't take it off",
-  { tag: oneViewport },
-  async ({ page }, testInfo) => {
-    const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
-    const elsewhere = await createSpaceOfItsOwn(page);
-    await openSpace(page, elsewhere);
-    const task = await addTask(page, `Fix the fence ${Date.now()}`);
-    await openNotebookOf(page, space);
-    const note = `Garden ${Date.now()}`;
-    await newNote(page, note);
-    await stickHere(page, "task", task, ` in ${elsewhere}`);
-    await saved(page);
+test("keeps a reference to a task in an archived space on the page, and doesn't take it off", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const space = await openSpaceOfItsOwn(page);
+  const elsewhere = await createSpaceOfItsOwn(page);
+  await openSpace(page, elsewhere);
+  const task = await addTask(page, `Fix the fence ${Date.now()}`);
+  await openNotebookOf(page, space);
+  const note = `Garden ${Date.now()}`;
+  await newNote(page, note);
+  await stickHere(page, "task", task, ` in ${elsewhere}`);
+  await saved(page);
 
-    await archiveSpace(page, elsewhere);
-    await saved(page);
-    await openNotebookOf(page, space);
+  await archiveSpace(page, elsewhere);
+  await saved(page);
+  await openNotebookOf(page, space);
 
-    await expect(notePage(page, note, 1)).toBeVisible();
-    await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
-    await choosePageTool(page, "Stick something here");
-    await expect(
-      stuckHere(page).getByRole("button", { name: `Take off “${task}”` }),
-    ).toBeDisabled();
-  },
-);
+  await expect(notePage(page, note, 1)).toBeVisible();
+  await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
+  await choosePageTool(page, "Stick something here");
+  await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeDisabled();
+});

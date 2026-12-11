@@ -6,7 +6,6 @@ import {
   notebookInCorner,
   notebookOnItsOwn,
   openNotebookOf,
-  openSpaceOfItsOwnAsNotebookMember,
   putNotebookBack,
   typeOn,
 } from "./notes";
@@ -18,6 +17,7 @@ import {
   bundleBuildTimeout,
   dayInBrowser,
   itemPage,
+  openSpaceOfItsOwn,
   taskRow,
   viewTitle,
 } from "./tasks";
@@ -29,7 +29,7 @@ test.beforeEach(() => {
 test("shows a space's name with whoever sees it, its list and its notebook beside it, and captures from the list, or on a phone lays the notebook over the list from the corner, where its card says what's in it, and pulls it back off", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   const task = await addTask(page, `Plant the bulbs ${Date.now()}`);
   const capture = page.getByRole("button", { name: "Capture", exact: true });
   await expect(viewTitle(page)).toHaveText(space);
@@ -109,7 +109,7 @@ test("moves a space's list and its notebook's fresh page on to the next day at m
   await page.clock.install({
     time: new Date(real.getFullYear(), real.getMonth(), real.getDate(), 23, 57),
   });
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   const tomorrow = await dayInBrowser(page, 1);
   const task = await addDatedTask(page, tomorrow.date, {
     title: `Collect the parcel ${Date.now()}`,

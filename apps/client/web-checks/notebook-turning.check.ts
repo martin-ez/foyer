@@ -6,10 +6,9 @@ import {
   newNote,
   notePage,
   openNotebookOf,
-  openSpaceOfItsOwnAsNotebookMember,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { boxOf, bundleBuildTimeout } from "./tasks";
+import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -53,7 +52,7 @@ async function swipe(
 test("turns a notebook's pages with its arrows, through each note's pages to a fresh page at the end, then the back cover", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   await expectOnFreshPage(page);
   await expect(saysPage(page, 1, 1)).toBeVisible();
@@ -86,7 +85,7 @@ test("on a phone, turns a notebook's page with a swipe that it follows, and lets
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only phones turn pages with a swipe.");
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   const title = `Seed swap ${Date.now()}`;
   await newNote(page, title, "Saturday");
@@ -122,7 +121,7 @@ test("on a phone, turns a notebook's page with a swipe that it follows, and lets
 test("doesn't turn a notebook's page with a swipe on an iPad, and moves it instead once a phone zooms in on it", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   const title = `Bike repairs ${Date.now()}`;
   await newNote(page, title, "Chain");

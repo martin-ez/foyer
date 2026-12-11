@@ -9,12 +9,11 @@ import {
   newNote,
   notePage,
   openNotebookOf,
-  openSpaceOfItsOwnAsNotebookMember,
 } from "./notes";
 import { dayTitleInBrowser, describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { boxOf, bundleBuildTimeout, openApp } from "./tasks";
+import { boxOf, bundleBuildTimeout, openApp, openSpaceOfItsOwn } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -80,7 +79,7 @@ test("lays a day's page beside the Calendar's list under its bar, which holds it
 test("lays a notebook's page beside its space's list under a bar that says where it is and turns it, and gives it the whole width with its tools, where its edge and the title's arrows turn it", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   await expectOnFreshPage(page);
   const title = `Bar ${Date.now()}`;
@@ -147,7 +146,7 @@ test("holds a note page's tools in its bar beside the list, on an iPad held upri
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "phone", "Phones lay the notebook over the list.");
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   await expectOnFreshPage(page);
   const title = `Tools ${Date.now()}`;
@@ -236,7 +235,7 @@ test("pinches a space's notebook from the whole width back beside its list, and 
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "phone", "Phones have no spread.");
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   await expectOnFreshPage(page);
   const sheet = freshPage(page);

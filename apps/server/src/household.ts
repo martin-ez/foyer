@@ -21,6 +21,7 @@ import {
   useCaptureKey,
 } from "./capture";
 import { applyPush } from "./changes";
+import { theHouseholdName } from "./households";
 import { pullInk, strokesToRecord } from "./ink";
 import { type LiveConnection, LiveLane, newLiveConnection } from "./live";
 import {
@@ -83,6 +84,7 @@ export const rollbackLimit = 30 * day;
  *  hasn't run yet, before it answers anything. It keeps devices in sync over WebSockets, which stay
  *  open while it sleeps, and answers their "ping" with "pong" without waking. */
 export class Household extends DurableObject<Env> {
+  readonly #id: string;
   readonly #signInCodes = new Map<string, SignInCode>();
   readonly #alarm: EarliestAlarm;
   readonly #live: LiveLane;
@@ -91,6 +93,7 @@ export class Household extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
+    this.#id = ctx.id.toString();
     migrateHousehold(ctx.storage);
     runJobs(ctx.storage, householdJobs);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -102,6 +105,7 @@ export class Household extends DurableObject<Env> {
       wake,
     );
     this.#calendars = new Calendars(
+      this.#id,
       ctx.storage,
       (keys) => this.#changed(keys),
       wake,
@@ -271,7 +275,7 @@ export class Household extends DurableObject<Env> {
    *  Returns null for an account that isn't let in. */
   join(account: GoogleAccount): Member | null {
     this.#refuseWhileRestoring();
-    if (!isOnAllowlist(account.email)) return null;
+    if (!isOnAllowlist(account.email, this.#id)) return null;
     const { sql } = this.ctx.storage;
     const [existing] = sql
       .exec<Member>("SELECT id, name FROM members WHERE google_subject = ?", account.subject)
@@ -310,7 +314,7 @@ export class Household extends DurableObject<Env> {
   joinWithoutGoogle(email: string): Member | null {
     this.#refuseWhileRestoring();
     const address = email.trim().toLowerCase();
-    if (!isOnAllowlist(address)) return null;
+    if (!isOnAllowlist(address, this.#id)) return null;
     const [existing] = this.ctx.storage.sql
       .exec<Member>(
         "SELECT id, name FROM members WHERE lower(email) = ? ORDER BY joined_at LIMIT 1",
@@ -340,10 +344,10 @@ export class Household extends DurableObject<Env> {
     return this.#calendars.connect(memberId, answer);
   }
 
-  /** Takes an email off a local backend's allowlist until it restarts, and has its member leave the
-   *  household's Google calendars now. Does nothing on a deployed backend. */
+  /** Takes an email off this household's allowlist on a local backend until it restarts, and has
+   *  its member leave the household's Google calendars now. Does nothing on a deployed backend. */
   removeFromAllowlistLocally(email: string): void {
-    removeFromAllowlistLocally(email);
+    removeFromAllowlistLocally(email, this.#id);
     this.#calendars.soon();
   }
 
@@ -428,7 +432,7 @@ export class Household extends DurableObject<Env> {
         signInCode.memberId,
       )
       .toArray();
-    if (!member || !isOnAllowlist(member.email)) return null;
+    if (!member || !isOnAllowlist(member.email, this.#id)) return null;
     return {
       token: await this.startSession(member.id),
       member: { id: member.id, name: member.name },
@@ -479,7 +483,7 @@ export class Household extends DurableObject<Env> {
     const now = Date.now();
     const { sql } = this.ctx.storage;
     const used = await useCaptureKey(sql, key, now);
-    if (!used || !isOnAllowlist(used.email)) return "unauthenticated";
+    if (!used || !isOnAllowlist(used.email, this.#id)) return "unauthenticated";
     if (used.capturesToday >= dailyCaptureLimit) return "limited";
     const trimmed = title.trim();
     const problem = itemTitleProblem(trimmed);
@@ -597,7 +601,7 @@ export class Household extends DurableObject<Env> {
       sql.exec("DELETE FROM sessions WHERE id = ?", session.id);
       return null;
     }
-    if (!isOnAllowlist(session.email)) {
+    if (!isOnAllowlist(session.email, this.#id)) {
       sql.exec("DELETE FROM sessions WHERE member_id = ?", session.member_id);
       return null;
     }
@@ -648,7 +652,7 @@ class EarliestAlarm {
 
 /** The one household this deployment holds. */
 export function theHousehold(): DurableObjectStub<Household> {
-  return env.HOUSEHOLD.getByName("household");
+  return env.HOUSEHOLD.getByName(theHouseholdName);
 }
 
 function encode(message: HouseholdMessageInit): Uint8Array {

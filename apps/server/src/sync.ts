@@ -1,10 +1,11 @@
 import { signedOutCloseCode } from "@foyer/shared";
 import { sessionCookie } from "./cookies";
-import { type Household, syncConnectionHeaders, theHousehold } from "./household";
+import { type Household, syncConnectionHeaders } from "./household";
+import { householdOf } from "./households";
 import { sessionTokenIn } from "./signed-in";
 
-/** Opens a device's sync connection once its request carries a live session, taking the web app's
- *  cookie only from the backend's own site. Without one, it opens and closes at once with
+/** Opens a device's sync connection to its household once its request carries a live session,
+ *  taking the web app's cookie only from the backend's own site. Without one, it opens and closes at once with
  *  `signedOutCloseCode`, unlike a network failure. Refused while the household can't check it. */
 export async function handleSyncConnection(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -18,16 +19,17 @@ export async function handleSyncConnection(request: Request): Promise<Response> 
   if (carried?.inCookie && request.headers.get("Origin") !== url.origin) {
     return new Response(null, { status: 403 });
   }
+  const household = householdOf(request.headers, url);
   let session: Awaited<ReturnType<Household["sessionFor"]>> = null;
   try {
-    session = carried && (await theHousehold().sessionFor(carried.token));
+    session = carried && (await household.sessionFor(carried.token));
   } catch (error) {
     console.error(`Checking a sync connection's session failed: ${error}`);
     return new Response("The household can't be reached right now.", { status: 503 });
   }
   if (!carried || !session) return closedAtOnce(signedOutCloseCode, "Nobody is signed in.");
 
-  const opened = await theHousehold().fetch(
+  const opened = await household.fetch(
     new Request(url, {
       headers: {
         Upgrade: "websocket",

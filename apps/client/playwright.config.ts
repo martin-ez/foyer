@@ -20,8 +20,8 @@ const checksVars = Object.entries(checksSettings)
   .join(" ");
 
 /** Checks the web app in a browser, in an iPad's and a phone's viewport, against a backend of the
- *  checks' own that starts with an empty household of the checks' members on every run, with its
- *  own settings whatever `.dev.vars` says. Starts Expo's server, or reuses one already running. */
+ *  checks' own that keeps an empty household for each check, of the checks' members, with its own
+ *  settings whatever `.dev.vars` says. Starts Expo's server, or reuses one already running. */
 export default defineConfig({
   testDir: "web-checks",
   testMatch: "*.check.ts",

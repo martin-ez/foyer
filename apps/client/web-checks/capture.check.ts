@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { oneViewport } from "./browser";
 import {
   capturedEventDay,
@@ -17,11 +17,11 @@ import {
   closeCapture,
   openCapture,
 } from "./capture";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { closeAllCards, openCard, showAllCards } from "./moving";
 import { notebookLayer, notePage } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { captureMembers, housemate, member, signIn } from "./sign-in";
+import { signIn } from "./sign-in";
 import { notSavedYet, offline, saved, upToDate } from "./sync-status";
 import {
   boxOf,
@@ -83,10 +83,6 @@ async function sameMemberOnAnotherDevice(page: Page): Promise<Page> {
 async function openInboxList(page: Page) {
   await openCard(page, "Inbox");
   return page.getByRole("list", { name: "Inbox" });
-}
-
-function keyHolderOfItsOwnFor(testInfo: TestInfo): string {
-  return testInfo.project.name === "phone" ? housemate : member;
 }
 
 async function openShortcuts(page: Page) {
@@ -163,7 +159,7 @@ test("starts the capture from the view in front: a space, the Calendar's day, or
 test("captures a note, which opens on its first page in the notebook of where it's captured", async ({
   page,
 }, testInfo) => {
-  await open(page, memberOfItsOwn(captureMembers, testInfo));
+  await open(page);
   const sheet = captureSheet(page);
   const inInbox = `Garden plans ${Date.now()}`;
   await openCapture(page);
@@ -202,7 +198,7 @@ test("captures an event in its editor, from the next whole hour, on the day the 
   page,
 }, testInfo) => {
   test.setTimeout(bundleBuildTimeout + 120_000);
-  await open(page, memberOfItsOwn(captureMembers, testInfo));
+  await open(page);
   await connectAtFakeGoogle(page, /^Continue as /);
   const space = await createSpaceOfItsOwn(page);
   await openSpace(page, space);
@@ -377,7 +373,7 @@ test(
   "makes a capture key that a Shortcut captures with, then replaces and removes it",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
-    await open(page, keyHolderOfItsOwnFor(testInfo));
+    await open(page);
     await openShortcuts(page);
 
     const key = await makeKey(page);
@@ -513,26 +509,25 @@ test("can't capture until the household's spaces arrive", { tag: oneViewport }, 
   await context.close();
 });
 
-test(
-  "copies the capture address and a new key",
-  { tag: oneViewport },
-  async ({ page, context }, testInfo) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await open(page, keyHolderOfItsOwnFor(testInfo));
-    await openShortcuts(page);
-    const key = await makeKey(page);
-    const address = (await page.getByLabel("Capture address").textContent()) ?? "";
-    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+test("copies the capture address and a new key", { tag: oneViewport }, async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await openShortcuts(page);
+  const key = await makeKey(page);
+  const address = (await page.getByLabel("Capture address").textContent()) ?? "";
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 
-    await page.getByRole("button", { name: "Copy key" }).click();
-    await expect.poll(clipboard).toBe(key);
-    await page.getByRole("button", { name: "Copy address" }).click();
-    await expect.poll(clipboard).toBe(address);
+  await page.getByRole("button", { name: "Copy key" }).click();
+  await expect.poll(clipboard).toBe(key);
+  await page.getByRole("button", { name: "Copy address" }).click();
+  await expect.poll(clipboard).toBe(address);
 
-    await page.getByRole("button", { name: "Remove key" }).click();
-    await expect(page.getByText("You have no capture key.")).toBeVisible();
-  },
-);
+  await page.getByRole("button", { name: "Remove key" }).click();
+  await expect(page.getByText("You have no capture key.")).toBeVisible();
+});
 
 test("says when it can't check the capture key", { tag: oneViewport }, async ({ page }) => {
   await page.route("**/foyer.capture.v1.CaptureService/GetKey", (route) => route.abort());

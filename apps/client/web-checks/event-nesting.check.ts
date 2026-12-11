@@ -2,9 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
 import { openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
 import { addCapturedEvent, captureEvent } from "./capture";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
-import { eventNestingMembers, signIn } from "./sign-in";
+import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
@@ -47,7 +47,7 @@ test(
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 120_000);
-    await signIn(page, memberOfItsOwn(eventNestingMembers, testInfo));
+    await signIn(page);
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
     const stamp = Date.now();

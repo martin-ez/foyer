@@ -6,11 +6,10 @@ import {
   newNote,
   notePage,
   openNotebookOf,
-  openSpaceOfItsOwnAsNotebookMember,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout } from "./tasks";
+import { bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -19,7 +18,7 @@ test.beforeEach(() => {
 test("chooses a note page's guides, which stay after a reload, and a page added after it starts with them", async ({
   page,
 }, testInfo) => {
-  const space = await openSpaceOfItsOwnAsNotebookMember(page, testInfo);
+  const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   const title = `Garden plans ${Date.now()}`;
   await newNote(page, title, "East bed");

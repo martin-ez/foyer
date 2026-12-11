@@ -2,8 +2,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { CaptureService } from "@foyer/shared/gen/foyer/capture/v1/capture_pb";
 import { dailyCaptureLimit } from "./capture";
-import { theHousehold } from "./household";
-import { signedInMember } from "./signed-in";
+import { householdOfCall, signedInMember } from "./signed-in";
 
 const keyNotValid =
   "This capture key doesn't work. Make a new one in Foyer, under Shortcuts in the account menu.";
@@ -14,7 +13,7 @@ const keyLimited = `This key has made ${dailyCaptureLimit} captures today. Repla
 export const captureService: ServiceImpl<typeof CaptureService> = {
   async capture({ title }, context) {
     const key = context.requestHeader.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
-    const captured = key ? await theHousehold().capture(key, title) : "unauthenticated";
+    const captured = key ? await householdOfCall(context).capture(key, title) : "unauthenticated";
     if (captured === "unauthenticated") throw new ConnectError(keyNotValid, Code.Unauthenticated);
     if (captured === "limited") throw new ConnectError(keyLimited, Code.ResourceExhausted);
     if (captured !== "captured") throw new ConnectError(captured.problem, Code.InvalidArgument);
@@ -23,18 +22,18 @@ export const captureService: ServiceImpl<typeof CaptureService> = {
 
   async makeKey(_, context) {
     const member = await signedInMember(context);
-    return { key: await theHousehold().makeCaptureKey(member.id) };
+    return { key: await householdOfCall(context).makeCaptureKey(member.id) };
   },
 
   async removeKey(_, context) {
     const member = await signedInMember(context);
-    await theHousehold().removeCaptureKey(member.id);
+    await householdOfCall(context).removeCaptureKey(member.id);
     return {};
   },
 
   async getKey(_, context) {
     const member = await signedInMember(context);
-    const key = await theHousehold().captureKeyOf(member.id);
+    const key = await householdOfCall(context).captureKeyOf(member.id);
     if (!key) return { exists: false };
     return {
       exists: true,

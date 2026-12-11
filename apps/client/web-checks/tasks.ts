@@ -27,8 +27,8 @@ export async function createSpace(page: Page, name: string, kind: "shared" | "pe
   await expect(allCardsHeading(page)).toBeHidden();
 }
 
-/** Creates a personal space of the check's own, so that no other check adds to its list, and
- *  returns its name once it's saved. Leaves the view it was on in front. */
+/** Creates a personal space with a name of its own, and returns its name once it's saved. Leaves
+ *  the view it was on in front. */
 export async function createSpaceOfItsOwn(page: Page): Promise<string> {
   const name = `Space ${randomUUID().slice(0, 8)}`;
   await createSpace(page, name, "personal");

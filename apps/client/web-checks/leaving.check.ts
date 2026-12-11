@@ -3,9 +3,9 @@ import { calendarName } from "@foyer/shared";
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { connectAtFakeGoogle, memberOfItsOwn } from "./google-calendar";
+import { connectAtFakeGoogle } from "./google-calendar";
 import { saveScreenshot } from "./screenshot";
-import { leavingMembers, signIn, stayingMembers } from "./sign-in";
+import { checksHousehold, housemate, member, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
 import { archiveSpace, bundleBuildTimeout, createSpace, openSpace, openSpaceMenu } from "./tasks";
 
@@ -32,8 +32,8 @@ test(
   "reminds a shared space's calendar holder to share it, and hands the calendar to a remaining member once its holder leaves the allowlist",
   { tag: oneViewport },
   async ({ page, browser }, testInfo) => {
-    const leaving = memberOfItsOwn(leavingMembers, testInfo);
-    const staying = memberOfItsOwn(stayingMembers, testInfo);
+    const leaving = housemate;
+    const staying = member;
     const nameOf = (email: string) => email.split("@")[0];
     const space = `Shared ${randomUUID().slice(0, 8)}`;
     const reminder = `Share “${calendarName(space)}” with the household in Google Calendar's settings.`;
@@ -55,7 +55,7 @@ test(
     await expect(heldByLeaving.first()).toBeVisible();
 
     const removed = await page.request.post(
-      `/auth/dev/remove-from-allowlist?email=${encodeURIComponent(leaving)}`,
+      `/auth/dev/remove-from-allowlist?email=${encodeURIComponent(leaving)}&household=${checksHousehold()}`,
     );
 
     expect(removed.status()).toBe(204);

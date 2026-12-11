@@ -45,10 +45,14 @@ export async function signIn(email: string): Promise<{ memberId: string; token: 
   return { memberId: member.id, token: await theHousehold().startSession(member.id) };
 }
 
-/** Opens a sync connection to the backend, as a device would, with the request's headers. */
-export async function openConnection(headers: HeadersInit): Promise<Response> {
+/** Opens a sync connection to the backend, as a device would, with the request's headers, at the
+ *  deployed backend's address unless `baseUrl` gives another. */
+export async function openConnection(
+  headers: HeadersInit,
+  baseUrl = backendUrl,
+): Promise<Response> {
   return exports.default.fetch(
-    new Request(`${backendUrl}${syncPath}`, { headers: { Upgrade: "websocket", ...headers } }),
+    new Request(`${baseUrl}${syncPath}`, { headers: { Upgrade: "websocket", ...headers } }),
   );
 }
 

@@ -1,23 +1,8 @@
-import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { memberOfItsOwn } from "./google-calendar";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { onPhone, openCard, pullPaperOff } from "./moving";
 import { choosePageTool, pageToolsMenu } from "./pages";
-import { notebookMembers, signIn } from "./sign-in";
-import { saved, upToDate } from "./sync-status";
-import { boxOf, createSpaceOfItsOwn, openSpace, viewTitle } from "./tasks";
-
-/** Signs in as the Notebook's checks' member for this viewport, creates a space of the check's
- *  own and opens its list, and returns its name. */
-export async function openSpaceOfItsOwnAsNotebookMember(
-  page: Page,
-  testInfo: TestInfo,
-): Promise<string> {
-  await signIn(page, memberOfItsOwn(notebookMembers, testInfo));
-  await upToDate(page);
-  const space = await createSpaceOfItsOwn(page);
-  await openSpace(page, space);
-  return space;
-}
+import { saved } from "./sync-status";
+import { boxOf, viewTitle } from "./tasks";
 
 /** Opens the notebook of the space `space` on its own, unless its view was left on it: on a wide
  *  screen by giving it the whole width, and on a phone by tapping it in the corner, which lays it
