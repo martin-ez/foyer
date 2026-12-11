@@ -1,3 +1,5 @@
+# Points on the screen are for the iPad Pro 11-inch held upright, where today's day page lies beside
+# the list from 51% to 96% of the screen's width and 8% to 52% of its height.
 appId: io.github.martin-ez.foyer
 name: Draws a day page sharp at four times its size once it rests, then cleans it up
 ---
@@ -6,22 +8,31 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
     file: steps/open-card.yaml
     env:
       CARD: Calendar
+- copyTextFrom:
+    id: scene
+- evalScript: ${output.strokesBefore = JSON.parse(maestro.copiedText).strokes.map(s => s.id)}
+- evalScript: ${output.stickersBefore = JSON.parse(maestro.copiedText).stickers.map(s => s.id)}
 - tapOn:
-    point: 75%, 39%
+    label: Tap the day in the morning, left of where the strokes go
+    point: 75%, 21%
 - tapOn: Title
-- inputText: Sharp sticker
+- evalScript: ${output.title = 'Sharp sticker ' + Date.now().toString(36)}
+- runFlow:
+    file: steps/type.yaml
+    env:
+      TEXT: ${output.title}
 - pressKey: Enter
-- assertVisible: ".*Sharp sticker.*"
+- assertVisible: "Task: ${output.title}.*"
 - tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: Even line
 - swipe:
-    start: 35%, 47%
-    end: 70%, 52%
+    start: 56%, 19%
+    end: 76%, 23%
     duration: 800
 - swipe:
-    start: 40%, 55%
-    end: 60%, 45%
+    start: 58%, 25%
+    end: 74%, 19%
     duration: 800
 - tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
@@ -33,27 +44,31 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
     timeout: 10000
 - copyTextFrom:
     id: scene
-- assertTrue: ${JSON.parse(maestro.copiedText).strokes.length == 2}
-- assertTrue: ${JSON.parse(maestro.copiedText).stickers.length == 1}
-- assertVisible: Upcoming events
+- evalScript: ${output.strokes = JSON.parse(maestro.copiedText).strokes.map(s => s.id).filter(id => !output.strokesBefore.includes(id))}
+- evalScript: ${output.stickers = JSON.parse(maestro.copiedText).stickers.map(s => s.id).filter(id => !output.stickersBefore.includes(id))}
+- assertTrue: ${output.strokes.length == 2}
+- assertTrue: ${output.stickers.length == 1}
 - takeScreenshot: sharp-zoom-fitted-ipad
-- openLink: foyer://dev/zoom?scale=4&x=380&y=200
+- openLink: foyer://dev/zoom?scale=4&x=200&y=255
 - waitForAnimationToEnd
 - takeScreenshot: sharp-zoom-4x-ipad
-- openLink: foyer://dev/zoom?scale=0.1&x=300&y=420
+- openLink: foyer://dev/zoom?scale=0.1&x=300&y=420&animated=1&fingers=1
 - waitForAnimationToEnd
+- assertVisible: Give the page the whole width
 - tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: Eraser
 - swipe:
-    start: 50%, 42%
-    end: 50%, 60%
+    start: 66%, 16%
+    end: 66%, 26%
     duration: 800
 - tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: "The Pencil: .*"
-- tapOn: ".*Sharp sticker.*"
-- tapOn: "Sharp sticker, .*"
+- tapOn: "Task: ${output.title}.*"
+- waitForAnimationToEnd
+- tapOn: "${output.title}, .*"
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element: Delete task
 - tapOn: Delete task
@@ -65,5 +80,5 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
     timeout: 10000
 - copyTextFrom:
     id: scene
-- assertTrue: ${JSON.parse(maestro.copiedText).strokes.length == 0}
-- assertTrue: ${JSON.parse(maestro.copiedText).stickers.length == 0}
+- assertTrue: ${!JSON.parse(maestro.copiedText).strokes.some(s => output.strokes.includes(s.id))}
+- assertTrue: ${!JSON.parse(maestro.copiedText).stickers.some(s => output.stickers.includes(s.id))}

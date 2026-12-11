@@ -1,3 +1,5 @@
+# Points on the screen are for the iPad Pro 11-inch held upright, where today's day page lies beside
+# the list from 51% to 96% of the screen's width and 8% to 52% of its height.
 appId: io.github.martin-ez.foyer
 name: Draws on the day page with the mouse, keeps it, and erases it
 ---
@@ -6,6 +8,9 @@ name: Draws on the day page with the mouse, keeps it, and erases it
     file: steps/open-card.yaml
     env:
       CARD: Calendar
+- copyTextFrom:
+    id: scene
+- evalScript: ${output.before = JSON.parse(maestro.copiedText).strokes.map(s => s.id)}
 - tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: Even line
@@ -16,31 +21,41 @@ name: Draws on the day page with the mouse, keeps it, and erases it
 - tapOn: Blue ink
 - assertVisible: "The Pencil: Even line, Blue ink"
 - swipe:
-    start: 30%, 45%
-    end: 70%, 50%
+    start: 58%, 34%
+    end: 88%, 38%
     duration: 800
 - extendedWaitUntil:
     visible:
       id: sync-status
       text: Up to date
     timeout: 10000
+- copyTextFrom:
+    id: scene
+- evalScript: ${output.drawn = JSON.parse(maestro.copiedText).strokes.map(s => s.id).filter(id => !output.before.includes(id))}
+- assertTrue: ${output.drawn.length == 1}
 - takeScreenshot: ink-drawn-ipad
 - runFlow: steps/open-and-sign-in.yaml
 - runFlow:
     file: steps/open-card.yaml
     env:
       CARD: Calendar
+- copyTextFrom:
+    id: scene
+- assertTrue: ${JSON.parse(maestro.copiedText).strokes.some(s => s.id == output.drawn[0])}
 - takeScreenshot: ink-kept-ipad
 - tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: Eraser
 - swipe:
-    start: 50%, 40%
-    end: 50%, 55%
+    start: 73%, 30%
+    end: 73%, 42%
     duration: 800
 - extendedWaitUntil:
     visible:
       id: sync-status
       text: Up to date
     timeout: 10000
+- copyTextFrom:
+    id: scene
+- assertTrue: ${!JSON.parse(maestro.copiedText).strokes.some(s => s.id == output.drawn[0])}
 - takeScreenshot: ink-erased-ipad

@@ -1,0 +1,11 @@
+# Deletes the task titled TITLE, whose page is open, from its details.
+appId: io.github.martin-ez.foyer
+---
+- waitForAnimationToEnd
+- tapOn: "${TITLE}, .*"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: Delete task
+- tapOn: Delete task
+- tapOn: Delete
+- assertNotVisible: Close ${TITLE}

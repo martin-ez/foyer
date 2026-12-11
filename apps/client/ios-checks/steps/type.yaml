@@ -1,0 +1,11 @@
+# Types TEXT into the focused field one letter at a time, since a field that redraws as it's typed
+# into can lose a letter Maestro types quickly.
+appId: io.github.martin-ez.foyer
+---
+- evalScript: ${output.typed = 0}
+- repeat:
+    while:
+      true: ${output.typed < TEXT.length}
+    commands:
+      - inputText: ${TEXT[output.typed]}
+      - evalScript: ${output.typed = output.typed + 1}

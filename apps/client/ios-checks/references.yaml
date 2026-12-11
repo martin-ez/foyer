@@ -2,32 +2,38 @@ appId: io.github.martin-ez.foyer
 name: Sticks a task on a note's page and the note on the task's body page, opens them, and takes one off
 ---
 - runFlow: steps/open-and-sign-in.yaml
-- evalScript: ${output.task = 'Wrap presents ' + Date.now()}
-- evalScript: ${output.note = 'Party ideas ' + Date.now()}
 - runFlow:
     file: steps/open-card.yaml
     env:
       CARD: Inbox
-- tapOn: Capture
-- inputText: ${output.task}
-- tapOn: Add
-- assertVisible: Added “${output.task}” to Inbox
-- tapOn: Close
-- assertVisible: "Done: ${output.task}"
+- runFlow:
+    file: steps/capture-task.yaml
+    env:
+      TITLE: ${'Wrap presents ' + Date.now().toString(36)}
+- runFlow: steps/close-capture.yaml
+- runFlow:
+    file: steps/find-in-list.yaml
+    env:
+      TEXT: "Done: ${output.task}"
 - tapOn: Give the notebook the whole width
 - tapOn: New note
 - assertVisible: Note, .*, page 1
-- tapOn: Stick something here
-- tapOn: Find something to stick here
-- inputText: ${output.task}
-- tapOn: Stick task “${output.task}”
+- runFlow:
+    file: steps/stick-here.yaml
+    env:
+      KIND: task
+      TITLE: ${output.task}
 - tapOn: Close
 - assertVisible: "Task: ${output.task}"
 - tapOn: "This note: rename, move, put under another item or delete"
 - tapOn: Rename
 - tapOn: Note title
 - eraseText
-- inputText: ${output.note}
+- evalScript: ${output.note = 'Party ideas ' + Date.now().toString(36)}
+- runFlow:
+    file: steps/type.yaml
+    env:
+      TEXT: ${output.note}
 - tapOn: Save
 - assertVisible: ${output.note}, page 1
 - takeScreenshot: references-on-note-page-ipad
@@ -35,11 +41,17 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - assertVisible: Close ${output.task}
 - tapOn: Close ${output.task}
 - tapOn: Bring the list back beside the notebook
+- runFlow:
+    file: steps/find-in-list.yaml
+    env:
+      TEXT: ${output.task}
 - tapOn: ${output.task}
-- tapOn: Stick something here
-- tapOn: Find something to stick here
-- inputText: ${output.note}
-- tapOn: Stick note “${output.note}”
+- waitForAnimationToEnd
+- runFlow:
+    file: steps/stick-here.yaml
+    env:
+      KIND: note
+      TITLE: ${output.note}
 - assertVisible: "Note: ${output.note}"
 - extendedWaitUntil:
     visible:
@@ -56,3 +68,9 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: Close ${output.task}
 - assertVisible: ${output.note}, page 1
 - assertVisible: "Task: ${output.task}"
+- tapOn: "Task: ${output.task}"
+- runFlow:
+    file: steps/delete-open-task.yaml
+    env:
+      TITLE: ${output.task}
+- assertNotVisible: "Task: ${output.task}"

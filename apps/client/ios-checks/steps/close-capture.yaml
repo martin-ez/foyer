@@ -1,0 +1,6 @@
+# Closes the capture with a tap beside it, as people do on the iPad.
+appId: io.github.martin-ez.foyer
+---
+- tapOn:
+    point: 50%, 30%
+- assertNotVisible: Add

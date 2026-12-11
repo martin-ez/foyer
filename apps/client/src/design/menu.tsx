@@ -119,7 +119,7 @@ export function MenuItem({ title, onPress }: { title: string; onPress: () => voi
 export function MenuPanel({ heading, children }: { heading?: string; children: ReactNode }) {
   return (
     <View style={[styles.under, styles.panel]}>
-      <ScrollView contentContainerStyle={styles.inside}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.inside}>
         {heading ? <Text style={[text.message, textState.chosen]}>{heading}</Text> : null}
         {children}
       </ScrollView>

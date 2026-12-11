@@ -1,3 +1,5 @@
+# Points on the screen are for the iPad Pro 11-inch held upright, where a day's page other than
+# today's lies beside the list from 51% to 96% of the screen's width and 12% to 55% of its height.
 appId: io.github.martin-ez.foyer
 name: Draws and moves a sticker on a kept page offline, can't open a page it doesn't keep, and saves both once back online
 onFlowComplete:
@@ -7,7 +9,6 @@ onFlowComplete:
         SECONDS: 0
 ---
 - runFlow: steps/open-and-sign-in.yaml
-- evalScript: ${output.task = 'Water the plants ' + Date.now()}
 - runFlow:
     file: steps/open-card.yaml
     env:
@@ -22,10 +23,14 @@ onFlowComplete:
     id: scene
 - evalScript: ${output.before = JSON.parse(maestro.copiedText).stickers.map(s => s.id)}
 - tapOn:
-    label: Tap the day at 11:00, where the new task's sticker puts its corner
-    point: 75%, 55%
+    label: Tap the day at 11:00, where the new task's sticker goes
+    point: 75%, 25%
 - tapOn: Title
-- inputText: ${output.task}
+- evalScript: ${output.task = 'Water the plants ' + Date.now().toString(36)}
+- runFlow:
+    file: steps/type.yaml
+    env:
+      TEXT: ${output.task}
 - pressKey: Enter
 - assertVisible: "Task: ${output.task}.*"
 - extendedWaitUntil:
@@ -48,15 +53,16 @@ onFlowComplete:
       text: Offline.*
     timeout: 10000
 - swipe:
-    start: 78%, 56%
-    end: 78%, 70%
+    label: Move the sticker down the day
+    start: 60%, 29%
+    end: 60%, 41%
     duration: 1500
 - tapOn: "The Pencil: .*"
 - tapOn: Draw with the mouse
 - tapOn: "The Pencil: .*"
 - swipe:
-    start: 60%, 76%
-    end: 90%, 77%
+    start: 58%, 45%
+    end: 88%, 46%
     duration: 800
 - copyTextFrom:
     id: scene
@@ -129,8 +135,8 @@ onFlowComplete:
 - tapOn: Draw with the mouse
 - tapOn: Eraser
 - swipe:
-    start: 75%, 73%
-    end: 75%, 80%
+    start: 75%, 42%
+    end: 75%, 49%
     duration: 800
 - extendedWaitUntil:
     visible:
