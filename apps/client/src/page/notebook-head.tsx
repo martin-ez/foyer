@@ -10,8 +10,7 @@ const useNativeDriver = Platform.OS !== "web";
 
 /** What a note's first page prints at its top, in its points: the note's `title`, once it has one,
  *  and under it, beside its space's tab, the space and the `day` it was made, such as "Garden
- *  plans · 29 November 2026". With `printIn`, it's printed in as it first shows, as on a fresh
- *  page turned to, at the Ink pace. */
+ *  plans · 29 November 2026". */
 export function NotebookHead({
   page,
   title,
@@ -23,6 +22,7 @@ export function NotebookHead({
   title?: string;
   space: Pick<Space, "kind" | "name" | "colour">;
   day?: string;
+  /** Prints it in as it first shows, at the Ink pace, as on a fresh page turned to. */
   printIn?: boolean;
 }) {
   const [printed] = useState(() => new Animated.Value(printIn ? 0 : 1));

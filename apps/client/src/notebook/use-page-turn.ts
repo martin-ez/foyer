@@ -33,8 +33,7 @@ export type PageTurn = {
 
 /** Turns the page `shown` back, when `canGoBack`, or on, when `canGoOn`, by a swipe or on its own,
  *  then calls `onTurned` with the way it turned, to show that page, and lies open again once it's
- *  shown. A touch while it turns stops it under the finger. Swiped on past the last page, it gives
- *  only a share of the pull, over the back cover, and falls back. */
+ *  shown. A touch while it turns stops it under the finger. */
 export function usePageTurn({
   canGoBack,
   canGoOn,
