@@ -20,11 +20,11 @@ export const text = Object.fromEntries(
   Object.entries(textLooks).map(([name, look]) => [name, textStyle(look)]),
 ) as Record<keyof typeof textLooks, TextStyle>;
 
-/** The states text can be in, each changing one thing about its kind: done is faint and struck
- *  through, off is faint, alert is red, chosen is heavier, and reversed is set in paper on a filled
- *  mark. */
+/** The states text can be in, each changing one thing about its kind: done is faint, under the
+ *  line drawn through a ticked task's title, off is faint, alert is red, chosen is heavier, and
+ *  reversed is set in paper on a filled mark. */
 export const textState = {
-  done: { color: colours.faint, textDecorationLine: "line-through" },
+  done: { color: colours.faint },
   off: { color: colours.faint },
   alert: { color: colours.red },
   chosen: { fontWeight: weights.semiBold },

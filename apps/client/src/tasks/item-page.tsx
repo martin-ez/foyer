@@ -3,7 +3,6 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { Picture } from "../design/pictures";
 import { text, useLayout } from "../design/styles";
 import { colours, layers, radii, scaledTextStyle, sizes, spacing } from "../design/tokens";
 import { NotebookLayer } from "../notebook/notebook-layer";
@@ -18,6 +17,7 @@ import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
 import { headLine } from "./item-head";
 import { ChangeSheet, type Changing } from "./item-sheets";
 import { whoTicked } from "./task-lists";
+import { RingTick, useTickInk } from "./tick-ink";
 import { useTick } from "./ticking";
 
 /** A task or an event on its own page, as a layer: its head, with a task's tick, its title, when it
@@ -189,6 +189,7 @@ function HeadTick({
 }) {
   const { tick } = layers.head;
   const size = tick.size * scale;
+  const ink = useTickInk(ticked);
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -197,15 +198,10 @@ function HeadTick({
       disabled={disabled}
       hitSlop={Math.max(0, (sizes.touchTarget - size) / 2)}
       onPress={() => onTick(ticked === null)}
-      style={[
-        styles.tick,
-        { width: size, height: size, marginTop: tick.top * scale, borderWidth: tick.line * scale },
-      ]}
+      style={{ marginTop: tick.top * scale }}
     >
-      {ticked === null ? null : (
-        <View style={[styles.tickMark, { top: -tick.line * scale, left: -tick.line * scale }]}>
-          <Picture picture="tick" size={size} colour={ticked} />
-        </View>
+      {({ pressed }) => (
+        <RingTick size={size} line={tick.line * scale} ink={ink} pressed={pressed} />
       )}
     </Pressable>
   );
@@ -244,8 +240,6 @@ const styles = StyleSheet.create({
   lines: { flex: 1 },
   space: { borderRadius: radii.round, backgroundColor: colours.surface },
   pressed: { backgroundColor: colours.rule },
-  tick: { borderRadius: radii.round, borderColor: colours.faint },
-  tickMark: { position: "absolute" },
   desk: { flex: 1, marginHorizontal: -deskMargin, marginTop: -deskMargin },
   gone: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.medium },
 });

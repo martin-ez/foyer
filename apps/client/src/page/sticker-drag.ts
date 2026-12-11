@@ -5,6 +5,8 @@ import type { Point } from "./sheet-camera";
 
 /** What a sticker hears as someone drags or taps it, in points of the page. */
 export type StickerGestures = {
+  /** A finger went down on the sticker, before anyone knows whether it's a tap or a drag. */
+  pressed?(): void;
   /** The sticker is being dragged, `by` this far from where it started. */
   dragged(by: Point): void;
   /** The sticker was let go `by` this far from where it started. */
@@ -28,6 +30,7 @@ export function useStickerDrag(gestures: StickerGestures, enabled: boolean): Vie
     const onPage = (dx: number, dy: number) => ({ x: dx / scale(), y: dy / scale() });
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.enabled,
+      onPanResponderGrant: () => latest.current.gestures.pressed?.(),
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, { dx, dy }) => latest.current.gestures.dragged(onPage(dx, dy)),
       onPanResponderRelease: (_, { dx, dy }) => {

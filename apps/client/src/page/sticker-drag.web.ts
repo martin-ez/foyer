@@ -37,6 +37,7 @@ export function useStickerDrag(
           event.stopPropagation();
           element.setPointerCapture(event.pointerId);
           held = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+          latest.current.pressed?.();
         },
       ],
       [

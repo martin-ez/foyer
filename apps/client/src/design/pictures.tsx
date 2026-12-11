@@ -1,4 +1,5 @@
-import { StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
+import { type Line, strokeSpans } from "./strokes";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
@@ -297,6 +298,86 @@ export function Picture({
   );
 }
 
+/** Lines drawn as a hand draws them, `width` points wide with round ends, in `colour`: each from
+ *  its first end to its second, one after the other, as `drawn` goes from 0, nothing, to 1, all of
+ *  them. Lies over what holds it, from its top-left corner. Screen readers skip it. */
+export function DrawnLines({
+  lines,
+  width,
+  colour,
+  drawn,
+}: {
+  lines: readonly Line[];
+  width: number;
+  colour: string;
+  drawn: Animated.Value;
+}) {
+  return (
+    <View aria-hidden style={styles.over}>
+      {strokeSpans(lines).map(({ line: [x1, y1, x2, y2], length, from, to }, index) => {
+        const drawnLength = length + width;
+        return (
+          <View
+            // biome-ignore lint/suspicious/noArrayIndexKey: a line is only where it is in the set.
+            key={index}
+            style={[
+              styles.lineStart,
+              { left: x1, top: y1, transform: [{ rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` }] },
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.drawnLine,
+                {
+                  left: -width / 2,
+                  top: -width / 2,
+                  height: width,
+                  backgroundColor: colour,
+                  width:
+                    to > from
+                      ? drawn.interpolate({
+                          inputRange: [from, to],
+                          outputRange: [0, drawnLength],
+                          extrapolate: "clamp",
+                        })
+                      : drawnLength,
+                },
+              ]}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A picture of lines alone, such as a tick, drawn as a hand draws it, as `DrawnLines` draws its
+ *  lines, in `colour`, `size` points square on a grid of 24 points. */
+export function DrawnPicture({
+  picture,
+  size,
+  colour,
+  drawn,
+}: {
+  picture: "tick";
+  size: number;
+  colour: string;
+  drawn: Animated.Value;
+}) {
+  const drawing = drawings[picture];
+  const scale = size / grid;
+  const lines = drawing.marks.flatMap((mark): Line[] => {
+    if (!("line" in mark)) return [];
+    const [x1, y1, x2, y2] = mark.line;
+    return [[x1 * scale, y1 * scale, x2 * scale, y2 * scale]];
+  });
+  return (
+    <View style={{ width: size, height: size }}>
+      <DrawnLines lines={lines} width={drawing.stroke * scale} colour={colour} drawn={drawn} />
+    </View>
+  );
+}
+
 function markStyle(mark: Mark, scale: number, width: number, colour: string) {
   if ("line" in mark) {
     const [x1, y1, x2, y2] = mark.line;
@@ -460,6 +541,8 @@ const styles = StyleSheet.create({
   },
   centred: { alignItems: "center", justifyContent: "center" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },
+  lineStart: { position: "absolute", width: 0, height: 0 },
+  drawnLine: { position: "absolute", borderRadius: radii.round },
   turned: { transform: [{ rotate: "45deg" }] },
   stroke: { position: "absolute", height: lines.stroke, borderRadius: radii.round },
   upright: { transform: [{ rotate: "90deg" }] },
