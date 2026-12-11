@@ -3,7 +3,7 @@ import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_
 import { describe, expect, it } from "vitest";
 import { pageText } from "../src/design/tokens";
 import { PageDrawing } from "../src/page/page-drawing";
-import { TextDrawing } from "../src/text/text-drawing";
+import { StackedDrawing } from "../src/page/stacked-drawing";
 import { hasEmoji, layOutGroup } from "../src/text/text-layout";
 import { expectToMatchGoldenImage } from "./golden-image";
 import { textFonts } from "./text-fonts";
@@ -77,7 +77,7 @@ describe("hasEmoji", () => {
   });
 });
 
-describe("TextDrawing", () => {
+describe("StackedDrawing of text", () => {
   const size = { width: Math.ceil(a4Portrait.width), height: Math.ceil(a4Portrait.height) };
 
   it("draws a page's text groups in their fonts, with emoji in colour, marking one cut off at the bottom", async () => {
@@ -100,7 +100,7 @@ describe("TextDrawing", () => {
     ];
     const drawing = (
       <PageDrawing size={a4Portrait}>
-        <TextDrawing groups={groups} page={a4Portrait} />
+        <StackedDrawing skia={Skia} drawn={groups.map((text) => ({ text }))} page={a4Portrait} />
       </PageDrawing>
     );
     await expectToMatchGoldenImage("day-page-text", drawing, size);
@@ -144,7 +144,11 @@ describe("TextDrawing", () => {
         size={size}
         ruling={{ sheets: [tuesday, wednesday], lines: [], guides: [], margins: [] }}
       >
-        <TextDrawing groups={groups} page={size} />
+        <StackedDrawing
+          skia={Skia}
+          drawn={groups.map(({ box, ...text }) => ({ text, box }))}
+          page={size}
+        />
       </PageDrawing>
     );
     await expectToMatchGoldenImage("text-in-boxes", drawing, size);

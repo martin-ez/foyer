@@ -139,7 +139,11 @@ function DayPage({
   const page: OpenPage = { kind: "day", date: day };
   const pageId = pageIdOf(page);
   const size = sizeOf(page, state.pages);
-  const layout = calendarLayout(pageId, size);
+  const { width: pageWidth, height: pageHeight } = size;
+  const layout = useMemo(
+    () => calendarLayout(pageId, { width: pageWidth, height: pageHeight }),
+    [pageId, pageWidth, pageHeight],
+  );
   const tap = (at: Point) => {
     const tapped = tapOnCalendar(pageId, size, at);
     if (tapped !== null) onAddAt(tapped);

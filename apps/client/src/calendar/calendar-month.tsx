@@ -137,7 +137,11 @@ function MonthPage({
   const page: OpenPage = { kind: "month", month };
   const pageId = pageIdOf(page);
   const size = sizeOf(page, state.pages);
-  const layout = calendarLayout(pageId, size);
+  const { width: pageWidth, height: pageHeight } = size;
+  const layout = useMemo(
+    () => calendarLayout(pageId, { width: pageWidth, height: pageHeight }),
+    [pageId, pageWidth, pageHeight],
+  );
   const tap = (at: { x: number; y: number }) => {
     const tapped = tapOnCalendar(pageId, size, at);
     if (tapped !== null) onTapDay(tapped.date);

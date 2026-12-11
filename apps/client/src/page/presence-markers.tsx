@@ -9,12 +9,20 @@ const useNativeDriver = Platform.OS !== "web";
 
 /** The others on a page, each as a marker in their colour: pointing, with its tip on their spot,
  *  gliding to each new one; or waiting, round, until they first point. Drawn in the page's own
- *  coordinates, so a `PageSheet` holds them. */
-export function PresenceMarkers({ markers }: { markers: readonly Marker[] }) {
-  return markers.map((marker) => <PresenceMarker key={marker.memberId} marker={marker} />);
+ *  coordinates, so a `PageSheet` holds them, at `level` among what stacks on the page. */
+export function PresenceMarkers({
+  markers,
+  level = 0,
+}: {
+  markers: readonly Marker[];
+  level?: number;
+}) {
+  return markers.map((marker) => (
+    <PresenceMarker key={marker.memberId} marker={marker} level={level} />
+  ));
 }
 
-function PresenceMarker({ marker }: { marker: Marker }) {
+function PresenceMarker({ marker, level }: { marker: Marker; level: number }) {
   const { x, y } = marker.at;
   const [position] = useState(() => new Animated.ValueXY({ x, y }));
   useEffect(() => {
@@ -36,7 +44,11 @@ function PresenceMarker({ marker }: { marker: Marker }) {
       style={[
         styles.marker,
         styles[look],
-        { backgroundColor: marker.colour, transform: position.getTranslateTransform() },
+        {
+          backgroundColor: marker.colour,
+          transform: position.getTranslateTransform(),
+          zIndex: level,
+        },
       ]}
     >
       <Text style={initialStyle(look)}>{marker.initial}</Text>

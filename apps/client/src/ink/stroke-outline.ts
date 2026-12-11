@@ -1,4 +1,4 @@
-import { decodeSamples, type StrokeSamples } from "@foyer/shared";
+import { type Box, decodeSamples, type StrokeSamples } from "@foyer/shared";
 import type { Stroke } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import type { Skia, SkPath, SkPathBuilder, SkPoint } from "react-native-skia";
 import { inkWidth } from "./ink-width";
@@ -7,6 +7,7 @@ type Disc = { x: number; y: number; r: number };
 
 const decoded = new WeakMap<Uint8Array, StrokeSamples>();
 const outlines = new WeakMap<Uint8Array, SkPath>();
+const bounds = new WeakMap<Uint8Array, Box>();
 
 /** A stroke's samples, decoded once for each stroke. */
 export function samplesOf(stroke: Stroke): StrokeSamples {
@@ -27,6 +28,26 @@ export function outlineOf(skia: typeof Skia, stroke: Stroke): SkPath {
   outlines.set(stroke.samples, outline);
   return outline;
 }
+
+/** The smallest box that holds all of a stroke's outline, in its page's points, found once for each
+ *  stroke. */
+export function boundsOf(stroke: Stroke): Box {
+  const known = bounds.get(stroke.samples);
+  if (known) return known;
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y, r } of discsAlong(stroke)) {
+    left = Math.min(left, x - r);
+    top = Math.min(top, y - r);
+    right = Math.max(right, x + r);
+    bottom = Math.max(bottom, y + r);
+  }
+  const box =
+    left <= right ? { x: left, y: top, width: right - left, height: bottom - top } : noBox;
+  bounds.set(stroke.samples, box);
+  return box;
+}
+
+const noBox: Box = { x: 0, y: 0, width: 0, height: 0 };
 
 function discsAlong(stroke: Stroke): Disc[] {
   const { x, y, force } = samplesOf(stroke);

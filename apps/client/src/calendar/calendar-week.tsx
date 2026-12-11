@@ -37,7 +37,11 @@ export function CalendarWeek({
   const page = calendarPage(view);
   const pageId = pageIdOf(page);
   const size = sizeOf(page, state.pages);
-  const layout = calendarLayout(pageId, size);
+  const { width: pageWidth, height: pageHeight } = size;
+  const layout = useMemo(
+    () => calendarLayout(pageId, { width: pageWidth, height: pageHeight }),
+    [pageId, pageWidth, pageHeight],
+  );
   const open = (itemId: string) => {
     setAdding(null);
     openItem(itemId);

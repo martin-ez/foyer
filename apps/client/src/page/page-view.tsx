@@ -1,11 +1,10 @@
 import { dropOnDayPage, type PageSize } from "@foyer/shared";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
 import { spacing } from "../design/tokens";
-import { InkDrawing, InkFromPages } from "../ink/ink-drawing";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
@@ -18,7 +17,6 @@ import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
 import { PageText } from "../text/page-text";
 import { TextAcross, textTakesBar } from "../text/text-bar";
-import { TextDrawing } from "../text/text-drawing";
 import { useTextEditing } from "../text/text-editing";
 import { blocksIn, showsWithin } from "../text/text-groups";
 import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
@@ -39,8 +37,11 @@ import {
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
 import type { Point } from "./sheet-camera";
+import { type Drawn, holdsInk, StackedDrawing, sameDrawn } from "./stacked-drawing";
+import { type DrawnLayer, type Stacking, stackOnPage } from "./stacking";
 import { StickOnPage } from "./stick-on-page";
 import { stickersOn } from "./sticker-layout";
+import { type ThingOnPage, thingsOnPage } from "./things-on-page";
 
 const SceneHooks: typeof import("./scene-hooks").SceneHooks | null = __DEV__
   ? require("./scene-hooks").SceneHooks
@@ -112,7 +113,7 @@ function ShownPage({
   bound,
   onOpenItem,
   onTapPage,
-  borrowed = [],
+  borrowed = noBorrowed,
   inBoxes = noBoxes,
   children,
   around,
@@ -130,9 +131,9 @@ function ShownPage({
   useLivePage(sync.live, pageId, on);
   const live = useSyncExternalStore(sync.live.subscribe, sync.live.getState);
   const markers = live.pageId === pageId ? markersOn(live.here, state.members) : [];
-  const size = sizeOf(page, state.pages);
+  const { width, height } = sizeOf(page, state.pages);
+  const size = useMemo(() => ({ width, height }), [width, height]);
   const guides = page.kind === "item" ? sync.guidesOf(pageId) : null;
-  const { width, height } = size;
   const printed = useMemo(
     () => ruling ?? (guides ? notebookRuling(guides, { width, height }) : undefined),
     [ruling, guides, width, height],
@@ -152,15 +153,6 @@ function ShownPage({
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
   const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes);
   const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
-  const inkDrawing = useMemo(
-    () => (
-      <>
-        <InkFromPages skia={Skia} shown={ink.shownFrom} />
-        <InkDrawing skia={Skia} strokes={ink.shown} />
-      </>
-    ),
-    [ink.shown, ink.shownFrom],
-  );
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
   const editedBlocks = editing.groupId ? blocksIn(editing.groupId, state.textBlocks) : [];
   const focusedBlock = editedBlocks.find(({ id }) => id === editing.focusedBlockId);
@@ -178,10 +170,52 @@ function ShownPage({
   };
   const completions = [...state.completions.values()];
   const shown = new Map(borrowed.map((each) => [each.sticker.id, each]));
-  const drawn = (sticker: Sticker) =>
-    shown.get(sticker.id) === undefined
-      ? drawnOnPage(sticker, state.items.get(sticker.itemId), size)
-      : { at: sticker, reach: shown.get(sticker.id)?.reach ?? null };
+  const drawn = useMemo(() => {
+    const placed = new Map(borrowed.map((each) => [each.sticker.id, each]));
+    return (sticker: Sticker) => {
+      const borrowedHere = placed.get(sticker.id);
+      return borrowedHere === undefined
+        ? drawnOnPage(sticker, state.items.get(sticker.itemId), size)
+        : { at: sticker, reach: borrowedHere.reach ?? null };
+    };
+  }, [borrowed, state.items, size]);
+  const stickers = useMemo(
+    () => [
+      ...stickersOn(pageId, state.stickers.values()),
+      ...borrowed.map(({ sticker }) => sticker),
+    ],
+    [pageId, state.stickers, borrowed],
+  );
+  const movingId = moving?.groupId ?? null;
+  const stacking = useMemo(
+    () =>
+      stackOnPage(
+        thingsOnPage({
+          pageId,
+          stickers,
+          placeOf: (sticker) => drawn(sticker).at,
+          reachOf: (sticker) => drawn(sticker).reach,
+          strokes: ink.shown,
+          strokesFrom: ink.shownFrom,
+          text: text.filter(({ group }) => group.id !== editing.groupId && group.id !== movingId),
+        }),
+      ),
+    [pageId, stickers, drawn, ink.shown, ink.shownFrom, text, editing.groupId, movingId],
+  );
+  const runs = useKeptLayers(stacking, size);
+  const movedText = text.find(({ group }) => group.id === movingId);
+  const lifted = useMemo<DrawnLayer | null>(() => {
+    if (!movedText || !moving) return null;
+    const { box, group } = movedText;
+    const shown: Drawn =
+      group.pageId === pageId
+        ? { text: movedText, by: moving.by }
+        : { text: movedText, box, by: moving.by };
+    const drawn = <StackedDrawing skia={Skia} drawn={[shown]} page={size} />;
+    return { level: stacking.top, drawn, live: true };
+  }, [movedText, moving, pageId, size, stacking.top]);
+  const layers = useMemo(() => (lifted ? [...runs, lifted] : runs), [runs, lifted]);
+  const levelOf = (key: string) => stacking.levelOf.get(key) ?? 0;
   const select = (stickerId: string) => {
     const itemId = state.stickers.get(stickerId)?.itemId;
     if (itemId !== undefined) onOpenItem?.(itemId);
@@ -210,21 +244,10 @@ function ShownPage({
       size={size}
       ruling={printed}
       bound={open}
-      drawn={
-        <TextDrawing
-          groups={text
-            .filter(({ group }) => group.id !== editing.groupId)
-            .map(({ box, ...shown }) =>
-              shown.group.pageId === pageId ? shown : { ...shown, box },
-            )}
-          page={size}
-          moved={moving}
-        />
-      }
       label={describePage(page, state)}
       onPoint={({ x, y }) => (on ? sync.live.point(x, y) : onPointed?.())}
       onTap={tapPage}
-      ink={inkDrawing}
+      layers={layers}
       pencil={
         archived ? undefined : (
           <PagePencil
@@ -239,13 +262,17 @@ function ShownPage({
       around={around}
     >
       {children}
-      <PageText groups={text} blocks={editedBlocks} editing={editing} onDragging={setMoving} />
+      <PageText
+        groups={text}
+        blocks={editedBlocks}
+        editing={editing}
+        onDragging={setMoving}
+        levelOf={(groupId) => levelOf(`text ${groupId}`)}
+        top={stacking.top}
+      />
       <PageStickers
         pageId={pageId}
-        stickers={[
-          ...stickersOn(pageId, state.stickers.values()),
-          ...borrowed.map(({ sticker }) => sticker),
-        ]}
+        stickers={stickers}
         items={state.items}
         tickedBy={(sticker) => {
           const by = stickerTickedBy(sticker, state.items.get(sticker.itemId), completions);
@@ -262,8 +289,10 @@ function ShownPage({
         onSelect={select}
         onMove={move}
         onTick={tickSticker}
+        levelOf={(sticker) => levelOf(`sticker ${sticker.id}`)}
+        top={stacking.top}
       />
-      <PresenceMarkers markers={markers} />
+      <PresenceMarkers markers={markers} level={stacking.top + 1} />
     </PageSheet>
   );
 
@@ -314,6 +343,32 @@ function ShownPage({
 }
 
 const noBoxes: readonly PageInBox[] = [];
+
+const noBorrowed: readonly BorrowedSticker[] = [];
+
+function useKeptLayers(stacking: Stacking<ThingOnPage>, page: PageSize): DrawnLayer[] {
+  const kept = useRef(new Map<number, { drawn: readonly Drawn[]; layer: DrawnLayer }>());
+  return useMemo(() => {
+    const before = kept.current;
+    const now = new Map<number, { drawn: readonly Drawn[]; layer: DrawnLayer }>();
+    const layers = stacking.runs.map(({ level, things }) => {
+      const drawn = things.flatMap((thing) => (thing.drawn ? [thing.drawn] : []));
+      const same = before.get(level);
+      const layer =
+        same && sameDrawn(same.drawn, drawn)
+          ? same.layer
+          : {
+              level,
+              drawn: <StackedDrawing skia={Skia} drawn={drawn} page={page} />,
+              live: !holdsInk(drawn),
+            };
+      now.set(level, { drawn, layer });
+      return layer;
+    });
+    kept.current = now;
+    return layers;
+  }, [stacking, page]);
+}
 
 function shownText(
   laidOut: readonly LaidOutGroup[],

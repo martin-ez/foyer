@@ -39,6 +39,8 @@ export function PageText({
   blocks,
   editing,
   onDragging,
+  levelOf = () => 0,
+  top = 1,
 }: {
   groups: readonly ShownGroup[];
   /** The blocks of the group being edited, in their order. */
@@ -46,6 +48,10 @@ export function PageText({
   editing: TextEditing;
   /** Called as a group is dragged, with how far, and with null once it's let go. */
   onDragging: (moving: { groupId: string; by: Point } | null) => void;
+  /** The level a group stacks at, as its `zIndex`, by default the page's bottom. */
+  levelOf?: (groupId: string) => number;
+  /** The level above everything on the page, where the editor lies. */
+  top?: number;
 }) {
   const edited = groups.find(({ group }) => group.id === editing.groupId);
   return (
@@ -56,21 +62,26 @@ export function PageText({
           <TextTarget
             key={laidOut.group.id}
             laidOut={laidOut}
+            level={levelOf(laidOut.group.id)}
             editing={editing}
             onDragging={onDragging}
           />
         ))}
-      {edited ? <TextEditor laidOut={edited} blocks={blocks} editing={editing} /> : null}
+      {edited ? (
+        <TextEditor laidOut={edited} blocks={blocks} editing={editing} level={top} />
+      ) : null}
     </>
   );
 }
 
 function TextTarget({
   laidOut,
+  level,
   editing,
   onDragging,
 }: {
   laidOut: ShownGroup;
+  level: number;
   editing: TextEditing;
   onDragging: (moving: { groupId: string; by: Point } | null) => void;
 }) {
@@ -110,6 +121,7 @@ function TextTarget({
           top: box.y + group.y,
           width: Math.min(group.width, box.width - group.x),
           height: Math.max(Math.min(height, box.height - group.y), 4),
+          zIndex: level,
         },
       ]}
     />
@@ -120,10 +132,12 @@ function TextEditor({
   laidOut,
   blocks,
   editing,
+  level,
 }: {
   laidOut: ShownGroup;
   blocks: readonly TextBlock[];
   editing: TextEditing;
+  level: number;
 }) {
   const { group, box } = laidOut;
   const [widening, setWidening] = useState<number | null>(null);
@@ -152,6 +166,7 @@ function TextEditor({
           left: box.x + group.x,
           top: box.y + group.y,
           width: Math.min(width, widestGroup(group, box)),
+          zIndex: level,
         },
       ]}
     >

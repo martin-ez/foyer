@@ -41,6 +41,8 @@ export function PageStickers({
   onSelect,
   onMove,
   onTick,
+  levelOf = () => 0,
+  top = 1,
 }: {
   pageId: string;
   stickers: readonly Sticker[];
@@ -64,6 +66,10 @@ export function PageStickers({
   onMove: (stickerId: string, to: Point) => void;
   /** Called when a task's tick is tapped, with whether its task should now be done. */
   onTick: (sticker: Sticker, done: boolean) => void;
+  /** The level a sticker stacks at, as its `zIndex`, by default the page's bottom. */
+  levelOf?: (sticker: Sticker) => number;
+  /** The level above everything on the page, where a sticker is lifted while it's dragged. */
+  top?: number;
 }) {
   const oneLine = calendarPageOf(pageId) !== null;
   const today = useToday();
@@ -86,6 +92,8 @@ export function PageStickers({
         onSelect={() => onSelect(sticker.id)}
         onMove={(to) => onMove(sticker.id, to)}
         onTick={() => onTick(sticker, ticked === null)}
+        level={levelOf(sticker)}
+        top={top}
       />
     );
   });
@@ -106,6 +114,8 @@ function StickerView({
   onSelect,
   onMove,
   onTick,
+  level,
+  top,
 }: {
   sticker: Sticker;
   item: Item | undefined;
@@ -121,6 +131,8 @@ function StickerView({
   onSelect: () => void;
   onMove: (to: Point) => void;
   onTick: () => void;
+  level: number;
+  top: number;
 }) {
   const [dragged, setDragged] = useState<Point | null>(null);
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
@@ -146,6 +158,7 @@ function StickerView({
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
   const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
+  const zIndex = dragged ? top : level;
 
   return (
     <>
@@ -157,11 +170,10 @@ function StickerView({
         accessibilityState={{ disabled: item === undefined }}
         style={[
           styles.sticker,
-          { left: at.x, top: at.y, ...drawn },
+          { left: at.x, top: at.y, zIndex, ...drawn },
           shape === undefined ? styles.outline : styles[shape],
           shape === undefined ? null : dragged ? lifted : stuck,
           shape === "slip" && !dragged ? styles.slipTurned : null,
-          dragged ? styles.held : null,
         ]}
       >
         {shape === "ticket" ? (
@@ -190,7 +202,7 @@ function StickerView({
           fixed={fixed}
           at={at}
           size={size.height}
-          lifted={dragged !== null}
+          level={zIndex}
           onTick={onTick}
         />
       ) : null}
@@ -307,7 +319,7 @@ function TickTarget({
   fixed,
   at,
   size,
-  lifted: held,
+  level,
   onTick,
 }: {
   title: string;
@@ -315,7 +327,7 @@ function TickTarget({
   fixed: boolean;
   at: Point;
   size: number;
-  lifted: boolean;
+  level: number;
   onTick: () => void;
 }) {
   const press = useStickerDrag(
@@ -332,8 +344,7 @@ function TickTarget({
       aria-disabled={fixed}
       style={[
         styles.tickTarget,
-        { left: at.x, top: at.y, width: size, height: size },
-        held ? styles.aboveLifted : null,
+        { left: at.x, top: at.y, width: size, height: size, zIndex: level },
       ]}
     />
   );
@@ -396,7 +407,5 @@ const styles = StyleSheet.create({
   tickMark: { position: "absolute", left: 0, top: 0 },
   words: { flex: 1, minWidth: 0 },
   clock: { ...text.detail, fontSize: text.note.fontSize },
-  held: { zIndex: 1 },
-  aboveLifted: { zIndex: 2 },
   tickTarget: { position: "absolute", pointerEvents: "auto" },
 });

@@ -64,6 +64,41 @@ test("draws the ink another device writes above the page's stickers, moving with
   await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
 });
 
+test("lifts a sticker held over the ink written after it, and keeps it there once moved", async ({
+  page,
+}, testInfo) => {
+  const sent = framesSentBy(page);
+  await openSpaceOfItsOwn(page);
+  const party = await addTask(page, `Party ${Date.now()}`);
+  await taskRow(page, party).click();
+  const cake = `Cake ${Date.now()}`;
+  await addUnderOpenTask(page, party, cake);
+  const sticker = stickerOf(page, cake);
+  await expect(sticker).toBeVisible();
+  const sheet = sheetOf(page, party);
+  const pageId = await lastInkPulled(sent);
+  const iPad = await inkDevice(page);
+  const fromSticker = await middleOnPage(sheet, sticker);
+  await iPad.addStrokes(pageId, [
+    { samples: line(fromSticker, { x: 500, y: 640 }), tool: Tool.MONOLINE, size: 12 },
+  ]);
+  await expectOnAnotherDevice.poll(() => inkPixels(page, sticker)).toBeGreaterThan(20);
+  const title = sticker.getByText(cake);
+  expect(await inkPixels(page, title)).toBeGreaterThan(0);
+
+  const box = await boxOf(sticker);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2, { steps: 8 });
+  await expect.poll(() => inkPixels(page, title)).toBe(0);
+  await page.mouse.up();
+
+  await saved(page);
+  await expect.poll(() => inkPixels(page, sticker)).toBe(0);
+  expect(await inkPixels(page, sheet)).toBeGreaterThan(200);
+  await saveScreenshot(page, testInfo, "sticker-moved-over-ink");
+});
+
 test(
   "zooms a page holding hundreds of strokes",
   { tag: oneViewport },

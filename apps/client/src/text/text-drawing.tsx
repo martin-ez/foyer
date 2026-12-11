@@ -4,36 +4,30 @@ import { colours, pageText } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
 import type { LaidOutGroup } from "./text-layout";
 
-/** The Skia elements of a page's text groups, bottom first, in its points, cut off at its edges,
- *  or within a group's `box`, with its page's corner at the box's. A group past its page's bottom
- *  is marked there. `moved` draws one group moved by some distance, as while it's dragged. */
-export function TextDrawing({
-  groups,
+/** The Skia elements of one text group, in its page's points, or within `box`, with its page's
+ *  corner at the box's and cut off at the box's edges, `by` points from where it lies. A group past
+ *  its page's bottom is marked there. */
+export function TextGroupDrawing({
+  laidOut,
+  box,
   page,
-  moved,
+  by = still,
 }: {
-  groups: readonly (LaidOutGroup & { box?: Box })[];
+  laidOut: LaidOutGroup;
+  box?: Box;
   page: PageSize;
-  moved?: { groupId: string; by: Point } | null;
+  by?: Point;
 }) {
+  const drawn = <GroupDrawing laidOut={laidOut} by={by} bottom={box?.height ?? page.height} />;
+  if (!box) return <Group>{drawn}</Group>;
   return (
-    <Group clip={{ x: 0, y: 0, width: page.width, height: page.height }}>
-      {groups.map((laidOut) => {
-        const { group, box } = laidOut;
-        const by = moved?.groupId === group.id ? moved.by : { x: 0, y: 0 };
-        const drawn = (
-          <GroupDrawing laidOut={laidOut} by={by} bottom={box?.height ?? page.height} />
-        );
-        if (!box) return <Group key={group.id}>{drawn}</Group>;
-        return (
-          <Group key={group.id} clip={box}>
-            <Group transform={[{ translateX: box.x }, { translateY: box.y }]}>{drawn}</Group>
-          </Group>
-        );
-      })}
+    <Group clip={box}>
+      <Group transform={[{ translateX: box.x }, { translateY: box.y }]}>{drawn}</Group>
     </Group>
   );
 }
+
+const still: Point = { x: 0, y: 0 };
 
 function GroupDrawing({
   laidOut: { group, height, blocks },

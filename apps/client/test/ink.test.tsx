@@ -14,10 +14,12 @@ import { Group, type Skia } from "react-native-skia";
 import { getSkiaExports } from "react-native-skia/lib/commonjs/headless";
 import { describe, expect, it } from "vitest";
 import { strokesCrossed, strokesCrossedOn } from "../src/ink/eraser";
-import { InkDrawing, InkFromPages, inDrawingOrder } from "../src/ink/ink-drawing";
+import { InkDrawing, inDrawingOrder } from "../src/ink/ink-drawing";
 import { writtenOn } from "../src/ink/ink-from";
 import { inkWidth, pencilKitSizeFor } from "../src/ink/ink-width";
+import { boundsOf } from "../src/ink/stroke-outline";
 import { samplesInPieces } from "../src/ink/stroke-pieces";
+import { StackedDrawing } from "../src/page/stacked-drawing";
 import { expectToMatchGoldenImage } from "./golden-image";
 
 let nextId = 0;
@@ -68,6 +70,25 @@ describe("inkWidth", () => {
     expect(inkWidth(Tool.PEN, 2 * pencilKitSizeFor(3) - 4)).toBeCloseTo(
       2 * pencilKitSizeFor(3) - 4,
     );
+  });
+});
+
+describe("boundsOf", () => {
+  it("holds a stroke's whole outline, as wide as its ink", () => {
+    const line = stroke(
+      { x: [10, 60, 110], y: [20, 20, 20], time: [0, 8, 16] },
+      {
+        tool: Tool.MONOLINE,
+        size: 4,
+      },
+    );
+
+    const bounds = boundsOf(line);
+
+    expect(bounds.x).toBeCloseTo(8);
+    expect(bounds.y).toBeCloseTo(18);
+    expect(bounds.width).toBeCloseTo(104);
+    expect(bounds.height).toBeCloseTo(4);
   });
 });
 
@@ -163,7 +184,7 @@ describe("strokesCrossedOn", () => {
   });
 });
 
-describe("InkFromPages", () => {
+describe("StackedDrawing of other pages' ink", () => {
   it("draws each page's ink within its box, cut off at the box's edges", async () => {
     const shown = [
       {
@@ -180,7 +201,11 @@ describe("InkFromPages", () => {
 
     await expectToMatchGoldenImage(
       "ink-from-pages",
-      <InkFromPages skia={getSkiaExports().Skia as unknown as typeof Skia} shown={shown} />,
+      <StackedDrawing
+        skia={getSkiaExports().Skia as unknown as typeof Skia}
+        drawn={shown.flatMap(({ box, strokes }) => strokes.map((stroke) => ({ stroke, box })))}
+        page={{ width: 170, height: 100 }}
+      />,
       { width: 170, height: 100 },
     );
   });
