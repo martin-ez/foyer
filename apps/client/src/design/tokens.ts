@@ -494,8 +494,13 @@ export const paces = {
   /** A press: a button sinking under the finger and rising again, or something lifting into the
    *  hand. */
   touch: { duration: 120, curve: "arrive" },
-  /** Each stroke of a mark Foyer draws, such as a tick and then the line through a title. */
+  /** Each stroke of a mark Foyer draws, such as a task's tick. */
   ink: { duration: 260, curve: "arrive" },
+  /** The line drawn through a ticked task's title, after its tick, quicker as it's straight. */
+  strike: { duration: 200, curve: "arrive" },
+  /** A mark changing where it lies: a ticked task's title greying once its line is drawn, or its
+   *  tick and line fading as it's unticked. */
+  fade: { duration: 120, curve: "arrive" },
   /** Something small coming to rest: a sticker let go, a sheet, the tray of spaces, the Undo
    *  message. */
   settle: { duration: 260, curve: "arrive" },
@@ -554,6 +559,15 @@ export const pageTurn = { perspective: 4, shade: 0.6 } as const;
 
 /** How far a button sinks while it's pressed. */
 export const pressedSink = 1;
+
+/** How a task's round tick sinks into the paper while it's pressed: shrunk to `shrink` of its size
+ *  and filled with the rules' colour. */
+export const pressedRing = { shrink: 0.9, fill: colours.rule } as const;
+
+/** The line drawn through a ticked task's title, in whoever ticked it's colour: `width` points
+ *  wide, reaching `beyond` points past each end of each of the title's lines, and rising `rise`
+ *  points from its start, through their middles, as a hand draws it. */
+export const struckLine = { width: 1.8, beyond: 2, rise: 2 } as const;
 
 /** An item opened as a layer in front of a view: `edge` from the view's top and foot on a wide
  *  screen, Close `close.beside` its top-right corner or `close.above` it on a phone, each layer on

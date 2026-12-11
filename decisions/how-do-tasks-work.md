@@ -1,5 +1,5 @@
 # How do tasks work?
-Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334 and #431
+Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431 and #574
 
 **Applies when:** ticking, repeating, listing or ordering tasks, or building Today. Capture is in `how-does-capture-work.md`; turning a task into a note or an event is in `what-is-an-item.md`.
 
@@ -14,7 +14,7 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334 and #431
   - `TaskTick {completion_id, item_id, occurrence, next_date}` adds a completion, and does nothing if the occurrence has one. `TaskUntick {item_id, occurrence}` removes it, leaving a tombstone. Between a tick and an untick of the same occurrence, the one made last wins.
   - Anyone who sees a task can tick or untick it, whoever ticked it.
   - Devices receive `Completion {id, item_id, occurrence, done_at, done_by}`. Completions belong to their task's space: they reach the same members, move with the task and are deleted with it.
-  - A ticked task stays in its space's list, crossed out.
+  - A ticked task stays in its space's list, in its place, crossed out: ticking only adds the tick and the line through its title, and never moves it in the list.
 - **Repeats:** a repeating task is one task with a rule, as in Todoist. Ticking it completes that occurrence and moves the task to its next date.
   - **The rule** is an iCalendar RRULE, as Google Calendar uses, such as `FREQ=WEEKLY;BYDAY=TU`. Foyer accepts what its picker offers, each every N up to 999: daily; weekly on chosen days; monthly on a day of the month (counted from the end when negative) or on a weekday's place in the month, such as `BYDAY=-1FR`; yearly on a day and month. The household refuses anything else, and stores a rule as `formatRepeat` in `@foyer/shared` writes it. A part the rule leaves out comes from the task's date, and a month or year without the rule's day is skipped, as in iCalendar.
   - **The next date** follows each rule's `repeat_from`, as Todoist's "every" and "every!": with `schedule`, it is the rule's first date after both the occurrence ticked and today, counting from the occurrence, so Tuesday bins stay on Tuesdays; with `completion`, it counts from the day of the tick, so plants are watered 3 days after the last watering. A `completion` rule counts only days, weeks, months or years.
@@ -32,7 +32,7 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334 and #431
 - A chore missed for weeks should be ready for its next day, not the days already gone.
 - Anyone can untick, as anyone can edit what is in a space they see.
 - Today and the Calendar's days gather every space's dated tasks, and undated ones belong to their space, so no list of every space's tasks is needed.
-- Keeping ticked tasks in place on Today stops rows moving under a finger, shows what was done, and allows undoing a mistaken tick; a tick from another device must not move the list either.
+- Keeping ticked tasks in place, on Today and in a space's list, stops rows moving under a finger, shows what was done, and allows undoing a mistaken tick; a tick from another device must not move the list either. Lists keep the order people gave them.
 - Timed tasks first puts the next fixed thing, such as bins out at 19:00, near the top.
 - Nothing can work out the order people want, so it is stored. A position for each item means moves on two devices rarely clash.
 
