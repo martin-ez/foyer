@@ -47,6 +47,9 @@ export const colours = {
   underTray: "rgba(60, 48, 30, 0.16)",
   /** The lighter dimming over an item's page with another opened on top of it. */
   dimmedUnder: "rgba(31, 29, 26, 0.16)",
+  /** The thin strip a page's bar folds into once the page is edge to edge: its paper, letting a
+   *  little of the page under it through. */
+  strip: "rgba(251, 248, 241, 0.92)",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
@@ -240,6 +243,11 @@ export const sizes = {
     /** The shade along the back cover where it's bound. */
     coverShade: 14,
   },
+  /** The thin strip across the top of a page edge to edge, which its bar folds into, and how far
+   *  in from the screen's left or right edge a swipe that turns the page starts, where only such a
+   *  swipe turns it. */
+  strip: 28,
+  edgeSwipe: 24,
   /** What a view prints around a calendar page: the hours beside a day, in a column `width` wide,
    *  `gap` before the page, when they're at least `apart` on the screen; the weekdays over a month,
    *  `above` it and `inset` into each day; and the dot that starts the line of now. */
@@ -559,6 +567,11 @@ export function travelPace(way: "in" | "out", reduceMotion: boolean): Pace {
   if (reduceMotion) return paces.dissolve;
   return way === "in" ? paces.travelIn : paces.travelOut;
 }
+
+/** How a page that takes ink zooms past its steps: at most `closest` times as large as edge to
+ *  edge; how soon a finger's second tap must follow its first, in milliseconds, to toggle edge to
+ *  edge; and how long after the Pencil last wrote it counts as still writing, in milliseconds. */
+export const pageZoom = { closest: 3, doubleTap: 300, writing: 1500 } as const;
 
 /** How long something is held still, in milliseconds, before it lifts into the hand. */
 export const holdToLift = 400;

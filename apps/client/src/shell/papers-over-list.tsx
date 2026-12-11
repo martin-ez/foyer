@@ -1,7 +1,10 @@
 import {
+  createContext,
   type ReactNode,
+  use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -46,6 +49,16 @@ type Fan<Paper> =
       risesFrom: number;
     };
 
+const SpreadOverContext = createContext<((share: number) => void) | null>(null);
+
+/** Tells the papers over a phone's list how far the paper lying there has spread over the whole
+ *  screen, `share`, from 0 to 1, which fades the pile out of the corner until it lies back. */
+export function useSpreadOverPapers(share: number) {
+  const tell = use(SpreadOverContext);
+  useLayoutEffect(() => tell?.(share), [tell, share]);
+  useLayoutEffect(() => () => tell?.(0), [tell]);
+}
+
 /** What a paper's card in the pile says: its name, and the line under it. */
 export type CardWords = { name: string; line: string };
 
@@ -81,6 +94,7 @@ export function PapersOverList<Paper extends string>({
   const [desk] = useState(() => new Desk<Paper>(onDesk, redraw));
   desk.height = size.height;
   const [fan, setFanNow] = useState<Fan<Paper>>({ at: "closed" });
+  const [spreadOver, setSpreadOver] = useState(0);
   const latestFan = useRef(fan);
   const setFan = useCallback((next: Fan<Paper>) => {
     latestFan.current = next;
@@ -238,7 +252,9 @@ export function PapersOverList<Paper extends string>({
             pull={pull}
             onPutBack={() => onLay(null)}
           >
-            {paperView(layer.paper)}
+            <SpreadOverContext value={layer === lying ? setSpreadOver : null}>
+              {paperView(layer.paper)}
+            </SpreadOverContext>
           </PaperLayer>
         ),
       )}
@@ -254,7 +270,16 @@ export function PapersOverList<Paper extends string>({
         <View style={styles.dimmed} pointerEvents="none" />
       ) : null}
       {inPile.length > 0 || fan.at === "held" ? (
-        <View style={[styles.pile, pileArea(places)]} {...hold.panHandlers}>
+        <View
+          style={[
+            styles.pile,
+            pileArea(places),
+            spreadOver > 0 ? { opacity: 1 - spreadOver } : null,
+          ]}
+          aria-hidden={spreadOver > 0}
+          pointerEvents={spreadOver > 0 ? "none" : undefined}
+          {...hold.panHandlers}
+        >
           {inPile
             .map((paper, index) => ({ paper, index }))
             .sort((a, b) =>

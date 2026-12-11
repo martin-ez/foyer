@@ -1,6 +1,7 @@
 import type { PageSize } from "@foyer/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Dimensions,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -16,7 +17,7 @@ import {
 import { Canvas, Group } from "react-native-skia";
 import { type PageRest, SharpZoomView } from "../../modules/foyer-ink";
 import { onSurface, unseen } from "../design/styles";
-import { boxShadow, colours, depth, turnedPages } from "../design/tokens";
+import { boxShadow, colours, depth, pageZoom, sizes, turnedPages } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { handleDevLink } from "../shell/dev-links";
 import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
@@ -52,8 +53,11 @@ import {
 } from "./sheet-camera";
 import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
+import { useWriting } from "./writing";
 
 const topSlop = 0.5;
+
+const stillAfterLifting = 120;
 
 /** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet, so it
  *  all moves in every frame of a pinch, drawn sharp again once it rests. A touch that moves or zooms
@@ -94,9 +98,12 @@ export function PageSheet({
    *  `useSheetScale` as the page last came to rest. They take no touches. */
   around?: ReactNode;
 }) {
-  const { fit: fitBy, aside, across, down, from, onFitted, spread } = usePageFitting();
+  const { fit: fitBy, aside, across, down, from, margin, onFitted, spread } = usePageFitting();
   const spreading = useRef(spread);
   spreading.current = spread;
+  const writing = useWriting();
+  const latestWriting = useRef(writing);
+  latestWriting.current = writing;
   const turning = usePageTurning();
   const latestTurning = useRef(turning);
   latestTurning.current = turning;
@@ -104,8 +111,8 @@ export function PageSheet({
   sized.current = size;
   const [laidOut, setLaidOut] = useState<Size | null>(null);
   const view = useMemo<Desk | null>(
-    () => laidOut && { ...laidOut, aside, across, down, from },
-    [laidOut, aside, across, down, from],
+    () => laidOut && { ...laidOut, aside, across, down, from, margin },
+    [laidOut, aside, across, down, from, margin],
   );
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -115,15 +122,9 @@ export function PageSheet({
   const scroll = useRef<ScrollViewInstance>(null);
   const shownView = useRef(view);
   shownView.current = view;
-  useEffect(() => {
-    if (!__DEV__) return;
-    return handleDevLink("zoom", (params) =>
-      zoomWhenAsked(scroll.current, shownView.current, params),
-    );
-  }, []);
   const fit = view ? openingScale(view, size, fitBy) : 0;
   const spreadTo =
-    spread && size.width > 0 && spread.width > spread.beside + spreadSlop
+    spread && size.width > 0 && spread.width > spread.smallest + spreadSlop
       ? spread.width / size.width
       : null;
   const byLayout = spread?.byLayout ?? true;
@@ -133,7 +134,7 @@ export function PageSheet({
     followed.current = true;
     const now = zoomed.current ?? fitted.current;
     if (Math.abs(now - spreadTo) * size.width < spreadSlop) return;
-    const desk = { width: size.width * spreadTo + deskMargin * 2, height: view.height };
+    const desk = { width: view.width, height: view.height };
     const top = Math.max(0, shownFrom.current) / now;
     zoomTo(
       scroll.current,
@@ -145,11 +146,12 @@ export function PageSheet({
     const shown = shownView.current;
     if (!(fit > 0) || !shown) return;
     const spread = spreading.current;
-    if (spread && (!spread.byLayout || spread.width > spread.beside + spreadSlop)) return;
+    if (spread && (!spread.byLayout || spread.width > spread.smallest + spreadSlop)) return;
     followed.current = true;
-    const top = shown.height / fit / 2 - deskMargin / fit;
+    const margin = shown.margin ?? deskMargin;
+    const top = shown.height / fit / 2 - margin / fit;
     const fromLeft = {
-      x: (shown.width / 2 - Math.max(deskMargin, shown.aside ?? 0)) / fit + (from ?? 0),
+      x: (shown.width / 2 - Math.max(margin, shown.aside ?? 0)) / fit + (from ?? 0),
       y: top,
     };
     const middle =
@@ -174,15 +176,64 @@ export function PageSheet({
   const zoomed = useRef<number | null>(null);
   const scale = useCallback(() => zoomed.current ?? fitted.current, []);
   const shownFrom = useRef(0);
+  const fingers = useRef<{ on: boolean; still: ReturnType<typeof setTimeout> | null }>({
+    on: false,
+    still: null,
+  });
+  const lettingGo = useCallback(() => {
+    const held = fingers.current;
+    if (held.still) clearTimeout(held.still);
+    held.still = null;
+    if (!held.on) return;
+    held.on = false;
+    spreading.current?.onLetGo();
+  }, []);
+  useEffect(
+    () => () => {
+      if (fingers.current.still) clearTimeout(fingers.current.still);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!__DEV__) return;
+    return handleDevLink("zoom", (params) => {
+      if (params.get("fingers") === "1") {
+        fingers.current.on = true;
+        spreading.current?.onCatch();
+      }
+      zoomWhenAsked(scroll.current, shownView.current, params);
+    });
+  }, []);
   const followZoom = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { zoomScale, contentOffset } = nativeEvent;
     if (zoomScale !== undefined && zoomScale > 0) zoomed.current = zoomScale;
     shownFrom.current = contentOffset.y;
+    const held = fingers.current;
+    if (held.still) {
+      clearTimeout(held.still);
+      held.still = setTimeout(lettingGo, stillAfterLifting);
+    }
     const spread = spreading.current;
-    if (!spread || !followed.current || zoomScale === undefined || !(zoomScale > 0)) return;
+    if (!spread || !held.on || !followed.current || zoomScale === undefined || !(zoomScale > 0)) {
+      return;
+    }
     const width = zoomScale * sized.current.width;
-    const spreads = width > spread.beside + spreadSlop || spread.width > spread.beside + spreadSlop;
+    const spreads =
+      width > spread.smallest + spreadSlop || spread.width > spread.smallest + spreadSlop;
     if (spreads && Math.abs(width - spread.width) > spreadSlop) spread.onWidth(width);
+  };
+  const touchedDown = ({ nativeEvent }: GestureResponderEvent) => {
+    const held = fingers.current;
+    if (held.still) clearTimeout(held.still);
+    held.still = null;
+    held.on = nativeEvent.touches.length > 0;
+    spreading.current?.onCatch();
+  };
+  const lifted = ({ nativeEvent }: GestureResponderEvent) => {
+    const held = fingers.current;
+    if (nativeEvent.touches.length > 0 || !held.on) return;
+    if (held.still) clearTimeout(held.still);
+    held.still = setTimeout(lettingGo, stillAfterLifting);
   };
   const pull = usePaperPull();
   const pulling = useRef(pull);
@@ -191,9 +242,13 @@ export function PageSheet({
   const turned = bound?.turned;
   const paper = useMemo(() => paperOnDesk(turned), [turned]);
   const [sharp, setSharp] = useState(noSharpLayers);
-  const rested = useCallback(({ nativeEvent }: { nativeEvent: PageRest }) => {
-    setSharp((before) => restedAt(before, nativeEvent));
-  }, []);
+  const rested = useCallback(
+    ({ nativeEvent }: { nativeEvent: PageRest }) => {
+      setSharp((before) => restedAt(before, nativeEvent));
+      lettingGo();
+    },
+    [lettingGo],
+  );
   const drawnLayer = useCallback((key: number) => {
     setSharp((before) => layerDrawn(before, key));
   }, []);
@@ -209,15 +264,20 @@ export function PageSheet({
     let fromTop = false;
     let swiping = false;
     const width = () => sized.current.width * scale();
-    const swipes = (dx: number, dy: number) => {
+    const swipes = (dx: number, dy: number, x0: number) => {
       const shown = shownView.current;
-      return (
-        latestTurning.current?.swipes === true &&
-        shown !== null &&
-        Math.abs(dx) > swipeAfterPoints &&
-        Math.abs(dx) > Math.abs(dy) &&
-        fitsAcross(shown, sized.current, scale())
-      );
+      if (
+        latestTurning.current?.swipes !== true ||
+        shown === null ||
+        !(Math.abs(dx) > swipeAfterPoints) ||
+        !(Math.abs(dx) > Math.abs(dy))
+      ) {
+        return false;
+      }
+      const screen = Dimensions.get("window").width;
+      const fromEdge = x0 <= sizes.edgeSwipe || x0 >= screen - sizes.edgeSwipe;
+      if (latestWriting.current?.writing()) return fromEdge;
+      return fromEdge || fitsAcross(shown, sized.current, scale());
     };
     const pulls = (dx: number, dy: number) =>
       pulling.current !== null && fromTop && dy > pullAfterPoints && dy > Math.abs(dx);
@@ -232,9 +292,9 @@ export function PageSheet({
         swiping = turning?.swipes === true && turning.catches();
         return swiping;
       },
-      onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) => {
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy, x0, numberActiveTouches }) => {
         if (numberActiveTouches !== 1) return false;
-        swiping = swipes(dx, dy);
+        swiping = swipes(dx, dy, x0);
         return swiping || pulls(dx, dy);
       },
       onPanResponderGrant: (event) => {
@@ -260,19 +320,53 @@ export function PageSheet({
     if (at.x >= 0 && at.y >= 0 && at.x <= size.width && at.y <= size.height) onPoint?.(at);
   };
   const tapFrom = useRef<Point | null>(null);
+  const lastTap = useRef<{ at: Point; time: number; waiting: ReturnType<typeof setTimeout> }>(null);
+  useEffect(
+    () => () => {
+      if (lastTap.current) clearTimeout(lastTap.current.waiting);
+    },
+    [],
+  );
+  const tapping = useRef(onTap);
+  tapping.current = onTap;
   const tapped = ({ nativeEvent }: GestureResponderEvent) => {
     const from = tapFrom.current;
     tapFrom.current = null;
     if (!from || Math.hypot(nativeEvent.pageX - from.x, nativeEvent.pageY - from.y) >= tapSlop) {
       return;
     }
-    onTap?.({ x: nativeEvent.locationX, y: nativeEvent.locationY });
+    const onPage = { x: nativeEvent.locationX, y: nativeEvent.locationY };
+    const spread = spreading.current;
+    if (!spread) {
+      onTap?.(onPage);
+      return;
+    }
+    const at = { x: nativeEvent.pageX, y: nativeEvent.pageY };
+    const last = lastTap.current;
+    if (
+      last &&
+      nativeEvent.timestamp - last.time < pageZoom.doubleTap &&
+      Math.hypot(at.x - last.at.x, at.y - last.at.y) < tapSlop * 4
+    ) {
+      clearTimeout(last.waiting);
+      lastTap.current = null;
+      spread.onDoubleTap();
+      return;
+    }
+    if (last) clearTimeout(last.waiting);
+    const waiting = setTimeout(() => {
+      lastTap.current = null;
+      tapping.current?.(onPage);
+    }, pageZoom.doubleTap);
+    lastTap.current = { at, time: nativeEvent.timestamp, waiting };
   };
 
   return (
     <View
       style={styles.desk}
       onLayout={onLayout}
+      onTouchStart={touchedDown}
+      onTouchEnd={lifted}
       accessibilityLabel={label}
       {...(turning?.swipes || pull ? swipeOrPull.panHandlers : null)}
     >
@@ -286,9 +380,11 @@ export function PageSheet({
             bounces={pull === null}
             contentContainerStyle={sheet}
             minimumZoomScale={
-              spread && size.width > 0 ? spread.beside / size.width : limits.smallest
+              spread && size.width > 0 ? spread.smallest / size.width : limits.smallest
             }
-            maximumZoomScale={limits.largest}
+            maximumZoomScale={
+              spread && size.width > 0 ? spread.largest / size.width : limits.largest
+            }
             contentInset={aside ? { left: aside } : undefined}
             centerContent
             bouncesZoom
@@ -304,7 +400,7 @@ export function PageSheet({
             >
               <View
                 style={sheet}
-                onStartShouldSetResponder={() => onTap !== undefined}
+                onStartShouldSetResponder={() => onTap !== undefined || spread !== undefined}
                 onResponderGrant={({ nativeEvent }) => {
                   tapFrom.current = { x: nativeEvent.pageX, y: nativeEvent.pageY };
                 }}

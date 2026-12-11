@@ -12,6 +12,7 @@ import { useOpenItem } from "../shell/layers";
 import { AddToDay } from "./add-to-day";
 import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
+import { calendarTitle } from "./calendar-title";
 import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead, weekDayColumns, weekStickers } from "./day-stickers";
@@ -84,6 +85,7 @@ export function CalendarWeek({
     <PageBesideList
       kind="day"
       beside={false}
+      name={calendarTitle(view, today, wide).title}
       title={<CalendarTitleRow view={view} today={today} onView={onView} />}
       list={
         <>

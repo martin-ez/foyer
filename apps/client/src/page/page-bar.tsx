@@ -1,11 +1,12 @@
 import type { PageSize } from "@foyer/shared";
-import { createContext, type ReactNode, use, useState } from "react";
-import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import { Animated, type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { PictureButton, Sinking } from "../design/buttons";
+import { moveAt, reducingMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
 import { text } from "../design/styles";
-import { boxShadow, colours, depth, radii, sizes, spacing } from "../design/tokens";
+import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "../design/tokens";
 import { Arrows } from "../shell/title-row";
 import { Printed, type Ruling } from "./page-drawing";
 import { usePageTools } from "./page-tools";
@@ -128,6 +129,62 @@ export function BringListBack({ kind }: { kind: PageKind }) {
       picture="inward"
       onPress={bringListBack}
     />
+  );
+}
+
+/** The strip across the top a page's bar folds into edge to edge: ‹ with the view's `name`, which
+ *  steps back where `back` says, and `where` the page is. It shows `shown` of the way, from 0 to
+ *  1, and fades while the Pencil is `writing`. */
+export function PageStrip({
+  name,
+  where,
+  back,
+  shown,
+  writing,
+  onBack,
+}: {
+  name: string;
+  where?: string;
+  back: string;
+  shown: number;
+  writing: boolean;
+  onBack: () => void;
+}) {
+  const [faded] = useState(() => new Animated.Value(writing ? 0 : 1));
+  useEffect(() => {
+    const to = writing ? 0 : 1;
+    if (reducingMotion()) {
+      faded.setValue(to);
+      return;
+    }
+    const fading = moveAt(faded, to, paces.fade, false);
+    fading.start();
+    return () => fading.stop();
+  }, [faded, writing]);
+  const showing = Math.min(1, Math.max(0, shown));
+  return (
+    <Animated.View
+      style={[styles.strip, { opacity: Animated.multiply(faded, showing) }]}
+      pointerEvents={showing < 1 || writing ? "none" : "box-none"}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={back}
+        hitSlop={(sizes.touchTarget - sizes.strip) / 2}
+        onPress={onBack}
+        style={styles.back}
+      >
+        <Picture picture="previous" size={sizes.mark.small} colour={colours.label} />
+        <Text style={text.detail} numberOfLines={1}>
+          {name}
+        </Text>
+      </Pressable>
+      {where ? (
+        <Text style={text.detail} numberOfLines={1}>
+          {where}
+        </Text>
+      ) : null}
+    </Animated.View>
   );
 }
 
@@ -275,6 +332,23 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     pointerEvents: "box-none",
   },
+  strip: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    height: sizes.strip,
+    zIndex: 3,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.small,
+    paddingHorizontal: spacing.medium,
+    backgroundColor: colours.strip,
+    borderBottomWidth: lines.hairline,
+    borderBottomColor: colours.rule,
+  },
+  back: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   turn: {
     width: sizes.nextPage.button,
     height: sizes.nextPage.button,
