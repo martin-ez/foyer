@@ -187,6 +187,22 @@ export const sizes = {
     chip: 30,
     menu: { width: 180, tick: 14, turn: -1 },
   },
+  /** The month and year the capture's when opens: its chevron, rows of weekdays, days and the
+   *  Repeat list, dots, a month's square, the rings drawn around today and this month, and the
+   *  share of their first distance two fingers pinch in to, to go out to the year. */
+  whenPicker: {
+    chevron: 12,
+    weekdays: 16,
+    day: 36,
+    ring: 30,
+    dot: 3.5,
+    dotGap: 2,
+    month: 52,
+    monthGap: 10,
+    monthRing: { width: 64, height: 40 },
+    row: 40,
+    pinch: 0.75,
+  },
   /** Where the capture button sits in the corner of a view, in from its right edge and up from its
    *  foot, on each device. */
   captureCorner: {
@@ -293,6 +309,22 @@ export const textLooks = {
   hour: { family: "printed", weight: "regular", size: 11, colour: "faint" },
   /** The weekdays a view prints over a month's days. */
   weekday: { family: "printed", weight: "medium", size: 12, colour: "faint" },
+  /** A day's number on the month a day is picked from. */
+  pickerDay: { family: "typed", weight: "regular", size: 15, colour: "strong" },
+  /** A month's name among the year's, where a day is picked from. */
+  pickerMonth: { family: "typed", weight: "medium", size: 15, colour: "strong" },
+  /** The month or year shown where a day is picked from, and what's being chosen there, such as
+   *  Repeat. */
+  pickerHeading: {
+    family: "printed",
+    weight: "semiBold",
+    size: 13,
+    colour: "label",
+    letterSpacing: 0.1,
+    capitals: true,
+  },
+  /** The weekdays' letters over the month a day is picked from. */
+  pickerWeekday: { family: "printed", weight: "regular", size: 11, colour: "label" },
 } as const satisfies Record<string, TextLook>;
 
 /** What calendar pages print, in the page's own points, in a day's head and a month's square, and
@@ -379,6 +411,9 @@ export const radii = {
   held: 6,
   /** The top corners of the tray of spaces that slides up while a row is held. */
   tray: 18,
+  /** The corners of a day or a month picked on the month and year a day is picked from, and of
+   *  each month's square among the year's. */
+  picked: 8,
 } as const;
 
 /** How wide lines are, in points: hairline borders, and the strokes of the rules printed on pages,
@@ -494,8 +529,13 @@ export const paces = {
   /** A press: a button sinking under the finger and rising again, or something lifting into the
    *  hand. */
   touch: { duration: 120, curve: "arrive" },
-  /** Each stroke of a mark Foyer draws, such as a tick and then the line through a title. */
+  /** Each stroke of a mark Foyer draws, such as a task's tick. */
   ink: { duration: 260, curve: "arrive" },
+  /** The line drawn through a ticked task's title, after its tick, quicker as it's straight. */
+  strike: { duration: 200, curve: "arrive" },
+  /** A mark changing where it lies: a ticked task's title greying once its line is drawn, or its
+   *  tick and line fading as it's unticked. */
+  fade: { duration: 120, curve: "arrive" },
   /** Something small coming to rest: a sticker let go, a sheet, the tray of spaces, the Undo
    *  message. */
   settle: { duration: 260, curve: "arrive" },
@@ -566,6 +606,15 @@ export const pageTurn = { perspective: 4, shade: 0.6 } as const;
 
 /** How far a button sinks while it's pressed. */
 export const pressedSink = 1;
+
+/** How a task's round tick sinks into the paper while it's pressed: shrunk to `shrink` of its size
+ *  and filled with the rules' colour. */
+export const pressedRing = { shrink: 0.9, fill: colours.rule } as const;
+
+/** The line drawn through a ticked task's title, in whoever ticked it's colour: `width` points
+ *  wide, reaching `beyond` points past each end of each of the title's lines, and rising `rise`
+ *  points from its start, through their middles, as a hand draws it. */
+export const struckLine = { width: 1.8, beyond: 2, rise: 2 } as const;
 
 /** An item opened as a layer in front of a view: `edge` from the view's top and foot on a wide
  *  screen, Close `close.beside` its top-right corner or `close.above` it on a phone, each layer on

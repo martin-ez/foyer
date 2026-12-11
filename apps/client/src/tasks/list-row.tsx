@@ -21,6 +21,7 @@ import type { Changing } from "./item-sheets";
 import type { RowDetail } from "./row-details";
 import { useRowDrag } from "./row-drag";
 import type { RowGestures } from "./row-gestures";
+import { RingTick, StruckTitle, type TickInk, useTickInk } from "./tick-ink";
 
 /** The items under an item in a list: how many there are, whether they're folded away, and what
  *  folds or unfolds them. */
@@ -94,7 +95,7 @@ export function ListRow({
       : item.kind === ItemKind.NOTE
         ? spokenNote(item)
         : undefined;
-  const strike = ticked === null ? null : [textState.done, { textDecorationColor: ticked }];
+  const ink = useTickInk(ticked);
   const inPlace = onChange !== undefined && (space !== undefined || details.length > 0);
   const hold: Hold = moving && Platform.OS !== "web" ? holdsStill : {};
   return (
@@ -105,7 +106,7 @@ export function ListRow({
       style={[styles.row, { paddingLeft: depth * sizes.row.indent }, shifted, hidden]}
     >
       {item.kind === ItemKind.TASK ? (
-        <RoundTick title={item.title} ticked={ticked} onTick={onTick} />
+        <RoundTick title={item.title} done={ticked !== null} ink={ink} onTick={onTick} />
       ) : (
         <KindMark kind={item.kind} />
       )}
@@ -120,7 +121,7 @@ export function ListRow({
           onPress={onOpen}
           {...hold}
         >
-          <Text style={[text.entry, strike]}>{titleOf(item)}</Text>
+          <StruckTitle text={titleOf(item)} look={text.entry} ink={ink} />
           {inPlace ? null : <SecondLine space={space} details={details} />}
         </Pressable>
         {onChange && inPlace ? (
@@ -226,26 +227,25 @@ export function KindMark({ kind }: { kind: ItemKind }) {
 
 function RoundTick({
   title,
-  ticked,
+  done,
+  ink,
   onTick,
 }: {
   title: string;
-  ticked: string | null;
+  done: boolean;
+  ink: TickInk;
   onTick: (done: boolean) => void;
 }) {
   return (
     <Pressable
       accessibilityRole="checkbox"
-      aria-checked={ticked !== null}
+      aria-checked={done}
       accessibilityLabel={`Done: ${title}`}
       hitSlop={(sizes.touchTarget - sizes.row.tick) / 2}
-      onPress={() => onTick(ticked === null)}
-      style={styles.tick}
+      onPress={() => onTick(!done)}
     >
-      {ticked === null ? null : (
-        <View style={styles.tickMark}>
-          <Picture picture="tick" size={sizes.row.tick} colour={ticked} />
-        </View>
+      {({ pressed }) => (
+        <RingTick size={sizes.row.tick} line={lines.stroke} ink={ink} pressed={pressed} />
       )}
     </Pressable>
   );
@@ -311,7 +311,6 @@ const styles = StyleSheet.create({
     borderWidth: lines.stroke,
     borderColor: colours.faint,
   },
-  tickMark: { position: "absolute", top: -lines.stroke, left: -lines.stroke },
   mark: { width: sizes.row.tick, alignItems: "center" },
   lines: { flex: 1 },
   secondLine: { flexDirection: "row", alignItems: "center" },

@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
+import { captureDayOf } from "../capture/when-picking";
 import { useLayout } from "../design/styles";
 import { BringListBack } from "../page/page-bar";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
@@ -46,7 +47,11 @@ export function CalendarScreen() {
   });
   return (
     <CalendarMoves moves={moves}>
-      <CaptureFrom date={view.span === "day" ? view.date : undefined} />
+      <CaptureFrom
+        date={
+          view.span === "day" ? view.date : (captureDayOf(view.span, view.date, today) ?? undefined)
+        }
+      />
       {!wide ? (
         <CalendarOnPhone view={view} today={today} onView={show} />
       ) : view.span === "day" ? (

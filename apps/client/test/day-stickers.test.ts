@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import {
   allDayOn,
   countOnDay,
+  countsByDay,
   describeCounts,
   drawnOnPage,
   eventsOnDay,
@@ -203,6 +204,33 @@ describe("countOnDay", () => {
     ];
 
     expect(countOnDay(date, items, stickers)).toEqual({ tasks: 3, events: 1 });
+  });
+});
+
+describe("countsByDay", () => {
+  it("counts every day with something on it as countOnDay counts it, and leaves out the rest", () => {
+    const items = [
+      task("undated", ""),
+      task("timeless", date),
+      task("timed", date),
+      task("ticked", "2026-11-25"),
+      task("elsewhere", "2026-11-19"),
+      event("dentist", at(date, 9), at(date, 10)),
+    ];
+    const stickers = [
+      sticker({ itemId: "timed", kind: StickerKind.TASK, y: heightAt(9 * 60) }),
+      sticker({ itemId: "ticked", kind: StickerKind.TASK, y: heightAt(7 * 60) }),
+      sticker({ itemId: "dentist", y: 58 }),
+      sticker({ itemId: "hidden", y: heightAt(10 * 60) }),
+      sticker({ itemId: "elsewhere", pageId: dayPageId("2026-11-19") }),
+    ];
+
+    const counts = countsByDay(items, stickers);
+
+    expect([...counts.keys()].sort()).toEqual(["2026-11-18", "2026-11-19", "2026-11-25"]);
+    for (const day of counts.keys()) {
+      expect(counts.get(day)).toEqual(countOnDay(day, items, stickers));
+    }
   });
 });
 

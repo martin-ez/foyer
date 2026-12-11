@@ -25,15 +25,16 @@ import {
 } from "./tokens";
 
 /** How a button looks: ink, filled dark, for the one thing to do; pencil, outlined, for any other;
- *  reversed, words in paper, on something filled dark, such as Undo on its message; and bare,
- *  heavier words alone among other words, such as Open and Undo once a capture is added. */
-export type ButtonLook = "ink" | "pencil" | "reversed" | "paper" | "bare";
+ *  reversed, words in paper on something dark; bare, heavier words alone; link, words in the
+ *  Pencil's blue, for a way back; and quiet, words in the labels' colour, kept out of the way. */
+export type ButtonLook = "ink" | "pencil" | "reversed" | "paper" | "bare" | "link" | "quiet";
 
 /** What a round button shows in place of words. */
 export type ButtonPicture = "add" | "close";
 
-/** What a button shows before its words: a plus or a cross, or a page with a plus, to add one. */
-export type WordsPicture = ButtonPicture | "addPage";
+/** What a button shows before its words: a plus or a cross, or a page with a plus, to add one,
+ *  or a clock or the mark of repeating, for a time or how something repeats. */
+export type WordsPicture = ButtonPicture | "addPage" | "clock" | "repeat";
 
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
  *  and pencil, the default, for every other choice. A `small` one, such as Today among a view's
@@ -62,7 +63,11 @@ export function Button({
     ? colours.faint
     : look === "ink" || look === "reversed"
       ? colours.sticker
-      : colours.strong;
+      : look === "link"
+        ? colours.blue
+        : look === "quiet" || picture === "clock"
+          ? colours.label
+          : colours.strong;
   const pictureSize =
     picture === "add" || picture === "close" ? sizes.icon.round : sizes.icon.button;
   return (
@@ -82,6 +87,7 @@ export function Button({
         styles.words,
         small ? styles.small : null,
         picture ? styles.withPicture : null,
+        look === "link" || look === "quiet" ? styles.link : null,
         ...looksFor(look, pressed, disabled),
       ]}
     >
@@ -89,8 +95,11 @@ export function Button({
       <Text
         style={[
           small ? text.smallButton : text.button,
-          look === "pencil" || look === "bare" ? null : textState.reversed,
+          look === "pencil" || look === "bare" || look === "link" || look === "quiet"
+            ? null
+            : textState.reversed,
           look === "reversed" || look === "bare" ? textState.chosen : null,
+          look === "link" ? textState.linked : look === "quiet" ? textState.quiet : null,
           disabled ? textState.off : null,
         ]}
       >
@@ -207,6 +216,7 @@ export function Chip({
   label,
   before,
   picture,
+  after,
   faint = false,
   chosen,
   expanded,
@@ -216,6 +226,8 @@ export function Chip({
   label: string;
   before?: ReactNode;
   picture?: PictureName;
+  /** A mark after its words, such as that a task repeats. */
+  after?: PictureName;
   faint?: boolean;
   /** Makes it a choice of a radio group, filled while chosen. */
   chosen?: boolean;
@@ -249,6 +261,7 @@ export function Chip({
       >
         {title}
       </Text>
+      {after ? <Picture picture={after} size={sizes.mark.small} colour={ink} /> : null}
     </Sinking>
   );
 }
@@ -375,6 +388,16 @@ const looks = {
     pressed: { backgroundColor: colours.shade },
     off: {},
   }),
+  link: StyleSheet.create({
+    rest: { borderColor: "transparent" },
+    pressed: { backgroundColor: colours.shade },
+    off: {},
+  }),
+  quiet: StyleSheet.create({
+    rest: { borderColor: "transparent" },
+    pressed: { backgroundColor: colours.shade },
+    off: {},
+  }),
   paper: StyleSheet.create({
     rest: {
       backgroundColor: colours.page,
@@ -396,6 +419,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.round,
   },
   withPicture: { flexDirection: "row", gap: spacing.small, paddingLeft: spacing.medium },
+  link: { paddingHorizontal: spacing.small },
   small: {
     minHeight: sizes.smallButton,
     height: sizes.smallButton,

@@ -13,6 +13,7 @@ import {
   newId,
   noteHeadRoom,
   pageMargin,
+  type RepeatRule,
   signedOutCloseCode,
   stickerGap,
   weekPageSize,
@@ -1469,6 +1470,37 @@ describe("tasks and stickers", () => {
       },
     ]);
     expect(sync.getState().items.get(itemId)).toMatchObject({ description: "Two, for the hall" });
+  });
+
+  it("adds a dated task that repeats in the same push, and leaves the rule off without a date", () => {
+    startUpToDate([spaceRow(1, inbox)], 1);
+    const weekly: RepeatRule = { frequency: "weekly", interval: 1, days: ["TU"] };
+
+    const itemId = sync.addTask(inbox.id, "Bins out", {
+      date: "2026-12-15",
+      repeat: { rule: weekly, from: "schedule" },
+    });
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemCreate", value: expect.objectContaining({ itemId, date: "2026-12-15" }) },
+      {
+        case: "itemSetRepeat",
+        value: expect.objectContaining({
+          itemId,
+          repeat: "FREQ=WEEKLY;BYDAY=TU",
+          repeatFrom: RepeatFrom.SCHEDULE,
+        }),
+      },
+    ]);
+    expect(sync.getState().items.get(itemId)).toMatchObject({ repeat: "FREQ=WEEKLY;BYDAY=TU" });
+
+    const undated = sync.addTask(inbox.id, "Someday", {
+      repeat: { rule: weekly, from: "schedule" },
+    });
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemCreate", value: expect.objectContaining({ itemId: undated, date: "" }) },
+    ]);
   });
 
   it("moves a sticker at once, bringing it to the top, until the household says otherwise", () => {

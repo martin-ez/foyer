@@ -4,14 +4,18 @@ import type { EventTimeDraft } from "../calendar/events";
 import { byCardOrder } from "../cards/card-order";
 import { describeTime } from "../page/calendar-date";
 import type { CaptureStart } from "../shell/capture-place";
+import type { RepeatChoice } from "../tasks/repeats";
 import { shortDay } from "../tasks/row-details";
 
 /** What a capture makes: a task, as it opens, a note or an event. */
 export type CaptureKind = "task" | "note" | "event";
 
-/** When a captured task is, as its fields are written: its day, as in 2026-12-15, and its time,
- *  as in 19:00, each empty for none. */
-export type TaskWhen = { date: string; time: string };
+/** When a captured task is, as picked: its day, as in 2026-12-15, and its time, as in 19:00, each
+ *  empty for none, and how it repeats. */
+export type TaskWhen = { date: string; time: string; repeat: RepeatChoice };
+
+/** A task that doesn't repeat. */
+export const neverRepeats: RepeatChoice = { rule: null, from: "schedule" };
 
 /** Where a capture of a `kind` goes: the space `picked` since it opened, else the view's `start`,
  *  else the Inbox, among the member's `spaces`. An event goes only in a space with a Google
@@ -51,12 +55,12 @@ export function spaceName(space: Pick<Space, "kind" | "name">): string {
 /** When a task captured from `start` is, before anything is picked: on the day the view says, with
  *  no time. */
 export function startingWhen(start: CaptureStart): TaskWhen {
-  return { date: start.date ?? "", time: "" };
+  return { date: start.date ?? "", time: "", repeat: neverRepeats };
 }
 
 /** Why a task can't be captured at `when`, or null when it can: a day that isn't a date, or a time
  *  that isn't hours and minutes. A time needs a day. */
-export function whenProblem({ date, time }: TaskWhen): string | null {
+export function whenProblem({ date, time }: Pick<TaskWhen, "date" | "time">): string | null {
   if (date !== "" && !isIsoDate(date)) return "A date is a day, as in 2026-11-17.";
   if (time !== "" && !isTimeOfDay(time)) return "A time is hours and minutes, as in 19:00.";
   if (time !== "" && date === "") return "A time needs a day.";
@@ -64,7 +68,10 @@ export function whenProblem({ date, time }: TaskWhen): string | null {
 }
 
 /** A task's `when` as `sync.addTask` takes it, or nothing when it has no day. */
-export function datedFor({ date, time }: TaskWhen): { date: string; time: number | null } | null {
+export function datedFor({
+  date,
+  time,
+}: Pick<TaskWhen, "date" | "time">): { date: string; time: number | null } | null {
   if (whenProblem({ date, time }) || date === "") return null;
   return { date, time: time === "" ? null : minutesOf(time) };
 }
@@ -83,7 +90,11 @@ export function chipDay(date: string, today: string, locale?: string): string {
 }
 
 /** What a task's chip says of when it is, such as "Tue 15 · 19:00", or null with no day yet. */
-export function taskWhenChip(when: TaskWhen, today: string, locale?: string): string | null {
+export function taskWhenChip(
+  when: Pick<TaskWhen, "date" | "time">,
+  today: string,
+  locale?: string,
+): string | null {
   const dated = datedFor(when);
   if (!dated) return null;
   const day = chipDay(dated.date, today, locale);

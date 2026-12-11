@@ -10,7 +10,7 @@ import {
   tapInDay,
   weekdayDateInBrowser,
 } from "./calendar-pages";
-import { addCapturedEvent, captureEvent, pickSpace } from "./capture";
+import { addCapturedEvent, captureEvent, pickDay, pickSpace } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { card, closeAllCards, openCard, showAllCards, showArchivedSpaces } from "./moving";
 import { choosePageTool } from "./pages";
@@ -166,10 +166,9 @@ test(
     const dinner = `Dinner ${Date.now()}`;
     await captureEvent(page);
     await page.getByLabel("Title").fill(dinner);
-    await page.getByRole("checkbox", { name: "All day" }).click();
     const date = await weekdayDateInBrowser(page, itsWeeks, 3);
-    await page.getByLabel("First day").fill(date);
-    await page.getByLabel("Last day").fill(date);
+    await pickDay(page, date);
+    await page.getByRole("checkbox", { name: "All day" }).click();
     await pickSpace(page, "Personal");
     await addCapturedEvent(page, dinner);
     const sticker = page.getByRole("button", { name: `Event: ${dinner}`, exact: true });

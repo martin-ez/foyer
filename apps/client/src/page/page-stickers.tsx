@@ -4,14 +4,15 @@ import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/st
 import { useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { feel, useLift } from "../design/motion";
-import { Picture, Scribble } from "../design/pictures";
-import { notchShade, stuck, text, textState } from "../design/styles";
+import { Scribble } from "../design/pictures";
+import { notchShade, stuck, text } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
 import { NoteInSmall } from "../notebook/note-in-small";
 import { titleOf } from "../notebook/notes";
 import { useToday } from "../shell/today";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
+import { RingTick, StruckTitle, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { describeSticker, stickerClock } from "./describe-sticker";
 import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
@@ -137,6 +138,8 @@ function StickerView({
   top: number;
 }) {
   const [dragged, setDragged] = useState<Point | null>(null);
+  const [pressing, setPressing] = useState(false);
+  const ink = useTickInk(ticked);
   const lifted = useRef(false);
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
   const drop = () => {
@@ -196,7 +199,8 @@ function StickerView({
           <Contents
             shape={shape}
             item={item}
-            ticked={ticked}
+            ink={ink}
+            pressing={pressing}
             look={look}
             height={size.height}
             oneLine={oneLine}
@@ -215,6 +219,7 @@ function StickerView({
           at={at}
           size={size.height}
           level={zIndex}
+          onPressing={setPressing}
           onTick={onTick}
         />
       ) : null}
@@ -225,7 +230,8 @@ function StickerView({
 function Contents({
   shape,
   item,
-  ticked,
+  ink,
+  pressing,
   look,
   height,
   oneLine,
@@ -233,14 +239,14 @@ function Contents({
 }: {
   shape: Exclude<Shape, "slip">;
   item: Item;
-  ticked: string | null;
+  ink: TickInk;
+  pressing: boolean;
   look: Look;
   height: number;
   oneLine: boolean;
   today: string;
 }) {
   const clock = oneLine ? stickerClock(item) : null;
-  const struck = ticked === null ? null : [textState.done, { textDecorationColor: ticked }];
   return (
     <View
       style={[
@@ -250,14 +256,14 @@ function Contents({
     >
       {shape === "label" ? (
         <View style={[styles.start, { width: height }]}>
-          <RoundTick size={look.tick} ticked={ticked} />
+          <RingTick size={look.tick} line={lines.stroke} ink={ink} pressed={pressing} />
         </View>
       ) : null}
       <View style={styles.words}>
-        <Text style={[text.note, struck]} numberOfLines={1}>
+        <StruckTitle text={item.title} look={text.note} ink={ink} numberOfLines={1}>
           {clock === null ? null : <Text style={styles.clock}>{clock} </Text>}
           {item.title}
-        </Text>
+        </StruckTitle>
         {oneLine ? null : <SecondLine details={rowDetails(item, { today })} numberOfLines={1} />}
       </View>
     </View>
@@ -280,19 +286,6 @@ function SlipContents({ item, size }: { item: Item; size: PageSize }) {
       <Text style={text.slip} numberOfLines={1}>
         {titleOf(item)}
       </Text>
-    </View>
-  );
-}
-
-function RoundTick({ size, ticked }: { size: number; ticked: string | null }) {
-  return (
-    <View style={{ width: size, height: size }}>
-      <View style={[styles.ring, { width: size, height: size }]} />
-      {ticked === null ? null : (
-        <View style={styles.tickMark}>
-          <Picture picture="tick" size={size} colour={ticked} />
-        </View>
-      )}
     </View>
   );
 }
@@ -332,6 +325,7 @@ function TickTarget({
   at,
   size,
   level,
+  onPressing,
   onTick,
 }: {
   title: string;
@@ -340,10 +334,20 @@ function TickTarget({
   at: Point;
   size: number;
   level: number;
+  onPressing: (pressing: boolean) => void;
   onTick: () => void;
 }) {
   const press = useStickerDrag(
-    { dragged: () => {}, dropped: () => {}, tapped: onTick, cancelled: () => {} },
+    {
+      pressed: () => onPressing(true),
+      dragged: () => {},
+      dropped: () => onPressing(false),
+      tapped: () => {
+        onPressing(false);
+        onTick();
+      },
+      cancelled: () => onPressing(false),
+    },
     !fixed,
   );
   return (
@@ -416,7 +420,6 @@ const styles = StyleSheet.create({
     borderColor: colours.faint,
     overflow: "hidden",
   },
-  tickMark: { position: "absolute", left: 0, top: 0 },
   words: { flex: 1, minWidth: 0 },
   clock: { ...text.detail, fontSize: text.note.fontSize },
   tickTarget: { position: "absolute", pointerEvents: "auto" },

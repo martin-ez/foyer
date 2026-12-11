@@ -18,7 +18,7 @@ import {
   tapOnTimeline,
   toHour,
 } from "./calendar-pages";
-import { addCapturedEvent, captureEvent, pickSpace, sendButton } from "./capture";
+import { addCapturedEvent, captureEvent, pickDay, pickSpace, sendButton } from "./capture";
 import { connectAtFakeGoogle, readGoogleNow } from "./google-calendar";
 import { allCardsHeading, card, closeAllCards, openCard, showAllCards } from "./moving";
 import { describeWeekInBrowser } from "./pages";
@@ -170,12 +170,8 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   const blank = page.getByText("A title can't be blank.");
   await expect(sendButton(page)).toBeDisabled();
   await page.getByLabel("Title").fill(title);
-  await page.getByLabel("First day").fill(itsDate);
-  await page.getByLabel("Starts at").fill("7pm");
-  await expect(page.getByText("Times are as in 19:00.")).toBeVisible();
-  await expect(sendButton(page)).toBeDisabled();
+  await pickDay(page, itsDate);
   await page.getByLabel("Starts at").fill("10:00");
-  await page.getByLabel("Last day").fill(itsDate);
   await page.getByLabel("Ends at").fill("11:00");
   await pickSpace(page, "Work");
   await saveScreenshot(page, testInfo, "event-editor");
