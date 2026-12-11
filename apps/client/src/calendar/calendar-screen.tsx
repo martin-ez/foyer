@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { captureDayOf } from "../capture/when-picking";
 import { useLayout } from "../design/styles";
 import { BringListBack } from "../page/page-bar";
@@ -28,13 +28,15 @@ import { useOpenedOnDay } from "./opened-on-day";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
  *  it runs and in its address: on a wide screen, a day's tasks beside its page, or a week's or a
- *  month's page, and on a phone, the day's list with the paper laid over it. */
+ *  month's page, and on a phone, the day's list with the paper laid over it. Showing today as Foyer
+ *  opens on a new day, its page turns over to the new day's. */
 export function CalendarScreen() {
   const asked = useLocalSearchParams<CalendarParams>();
   const [place, setPlace] = useState(() => calendarPlaceFrom(asked));
   const inFront = useInFront();
   const { wide } = useLayout();
-  const today = useToday();
+  const newToday = useToday();
+  const [today, setToday] = useState(newToday);
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
   const { go, moves } = useCalendarMoves(view, wide);
   const show = (next: CalendarView) => {
@@ -47,6 +49,14 @@ export function CalendarScreen() {
       router.setParams(params);
     }
   });
+  const latest = useRef({ today, view, place, inFront });
+  latest.current = { today, view, place, inFront };
+  useEffect(() => {
+    const { today, view, place, inFront } = latest.current;
+    if (today === newToday) return;
+    if (place.date !== null || !inFront) setToday(newToday);
+    else go({ ...view, date: newToday }, () => setToday(newToday), true);
+  }, [newToday, go]);
   return (
     <CalendarMoves moves={moves}>
       <CaptureFrom

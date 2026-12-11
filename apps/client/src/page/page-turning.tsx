@@ -1,6 +1,6 @@
 import type { PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, useContext } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, StyleSheet } from "react-native";
 import { useReduceMotion } from "../design/motion";
 import { boxShadow, colours, depth, pageTurn } from "../design/tokens";
 import { type NextPage, PrintedOnNext } from "./page-bar";
@@ -68,7 +68,7 @@ export function TurningLeaf({
   children: ReactNode;
 }) {
   const reduce = useReduceMotion();
-  if (!turning) return <View style={styles.fill}>{children}</View>;
+  if (!turning) return <Animated.View style={styles.fill}>{children}</Animated.View>;
   const { turn } = turning;
   const box = frame ? boxOf(frame) : null;
   if (reduce) {

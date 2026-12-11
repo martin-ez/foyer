@@ -12,7 +12,7 @@ import { type CardWords, PapersOverList } from "../shell/papers-over-list";
 import { pulledAway } from "../shell/sheet-place";
 import { DayTasks, listedItems } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
-import { TodayEventTicket } from "../today/today-event-ticket";
+import { TodayEventTicket, useEventTicket } from "../today/today-event-ticket";
 import { todayTitle } from "../today/today-title";
 import { CalendarMonth } from "./calendar-month";
 import { weekDays } from "./calendar-title";
@@ -152,7 +152,9 @@ function DayList({
 function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: string) => void }) {
   const { state } = useHousehold();
   const now = useMinute();
-  const event = eventTodayShows(listedItems(state), new Date(now));
+  const { shown: event, ended } = useEventTicket(
+    eventTodayShows(listedItems(state), new Date(now)),
+  );
   return (
     <DayTasks
       day={today}
@@ -161,6 +163,7 @@ function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: 
         event ? (
           <TodayEventTicket
             shown={event}
+            ended={ended}
             space={state.spaces.find(({ id }) => id === event.event.spaceId)}
             onOpen={() => onOpenItem(event.event.id)}
           />

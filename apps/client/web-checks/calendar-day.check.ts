@@ -7,7 +7,7 @@ import {
   restingBoxOf,
 } from "./calendar-pages";
 import { openCard } from "./moving";
-import { dayTitleInBrowser, describeDayInBrowser } from "./pages";
+import { dayTitleInBrowser, describeDayInBrowser, openFoyerAgain } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -122,7 +122,7 @@ test("lists every day on a phone, and lays the day's page over the list, as tall
   await expect(page.getByText(/^No tasks on /)).toBeVisible();
 });
 
-test("moves on to the next day at midnight, whether it shows today or another day", async ({
+test("stays on the day it shows past midnight, and moves on to the new day once Foyer is opened again, whether it shows today or another day", async ({
   page,
 }, testInfo) => {
   const real = new Date();
@@ -139,6 +139,9 @@ test("moves on to the next day at midnight, whether it shows today or another da
   await expect(viewTitle(page)).toHaveText("Tomorrow");
   await expect(todayButton).toBeVisible();
   await page.clock.fastForward("03:00");
+  await page.clock.runFor(2000);
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  await openFoyerAgain(page);
   await expect(viewTitle(page)).toHaveText("Today");
   await expect(todayButton).toBeHidden();
   await page.getByRole("button", { name: "Previous day" }).click();
@@ -147,9 +150,11 @@ test("moves on to the next day at midnight, whether it shows today or another da
   await todayButton.click();
   await page.clock.setSystemTime(lateOn(1));
   await page.clock.fastForward("03:00");
+  await page.clock.runFor(2000);
+  const onWide = testInfo.project.name !== "phone";
+  if (onWide) await expect(dayPage(page, await describeDayInBrowser(page, -1))).toBeVisible();
+  await openFoyerAgain(page);
   await expect(viewTitle(page)).toHaveText("Today");
   await expect(dayTasks(page, "today")).toBeVisible();
-  if (testInfo.project.name !== "phone") {
-    await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
-  }
+  if (onWide) await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
 });

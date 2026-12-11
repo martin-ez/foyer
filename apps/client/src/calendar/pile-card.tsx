@@ -3,10 +3,12 @@ import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { CardDay } from "../cards/card-contents";
 import { Writing } from "../design/pictures";
-import { stuck } from "../design/styles";
+import { stuck, textState } from "../design/styles";
 import { boxShadow, colours, lines, pile, radii, textStyle } from "../design/tokens";
 import { addDays, monthOf } from "../page/calendar-date";
+import { useInFront } from "../shell/in-front";
 import type { Paper } from "./paper-pile";
+import { FadingRing, TodayRing, useFirstLook } from "./today-ring";
 
 /** What a paper's card in the pile shows: its name, the line under it, and the paper in small. */
 export type PileFace =
@@ -14,9 +16,15 @@ export type PileFace =
   | { paper: "week"; line: string; days: WeekDay[] }
   | { paper: "month"; line: string; weekdays: string[]; days: CardDay[] };
 
-/** A day of the week in small: its number, whether it's today or in another month than the list's
- *  day, and how many stickers its column shows. */
-export type WeekDay = { date: string; today: boolean; faint: boolean; stickers: number };
+/** A day of the week in small: its number, whether it's today, gone by or in another month than the
+ *  list's day, and how many stickers its column shows. */
+export type WeekDay = {
+  date: string;
+  today: boolean;
+  past: boolean;
+  faint: boolean;
+  stickers: number;
+};
 
 /** The name of each paper on its card. */
 export const paperNames: Readonly<Record<Paper, string>> = {
@@ -38,6 +46,7 @@ export function weekInSmall(
     return {
       date: day,
       today: day === today,
+      past: day < today,
       faint: monthOf(day) !== monthOf(date),
       stickers: countOn(day),
     };
@@ -45,9 +54,11 @@ export function weekInSmall(
 }
 
 /** A paper's card as it lies in the pile, `width` points wide: sticker paper with its name, the
- *  line under it and the paper in small, the month hanging from its rings. Screen readers hear its
- *  name and line from what holds it. */
+ *  line under it and the paper in small, the month hanging from its rings, today circled by hand
+ *  on the week and the month. Screen readers hear its name and line from what holds it. */
 export function PileCard({ face, width }: { face: PileFace; width: number }) {
+  const shownOn = face.paper === "page" ? undefined : face.days.find((day) => day.today)?.date;
+  const before = useFirstLook("pile", useInFront() ? (shownOn ?? null) : null);
   return (
     <View style={[styles.card, { width }]}>
       {face.paper === "month" ? <Rings /> : null}
@@ -61,9 +72,9 @@ export function PileCard({ face, width }: { face: PileFace; width: number }) {
         {face.paper === "page" ? (
           <PageInSmall stickers={face.stickers} writtenOn={face.writtenOn} />
         ) : face.paper === "week" ? (
-          <WeekDrawing days={face.days} />
+          <WeekDrawing days={face.days} before={before} />
         ) : (
-          <MonthDrawing weekdays={face.weekdays} days={face.days} />
+          <MonthDrawing weekdays={face.weekdays} days={face.days} before={before} />
         )}
       </View>
     </View>
@@ -131,8 +142,8 @@ function PageInSmall({ stickers, writtenOn }: { stickers: number; writtenOn: boo
   );
 }
 
-function WeekDrawing({ days }: { days: WeekDay[] }) {
-  const { dayInset, day: across, today: disc, weekSticker } = pile.drawing;
+function WeekDrawing({ days, before }: { days: WeekDay[]; before: string | null }) {
+  const { dayInset, day: across, today: box, todayRing, weekSticker } = pile.drawing;
   return days.map((day, index) => {
     const left = dayInset + index * across;
     const number = Number(day.date.slice(8));
@@ -140,14 +151,30 @@ function WeekDrawing({ days }: { days: WeekDay[] }) {
       <Fragment key={day.date}>
         {index > 0 ? <View style={[styles.column, { left }]} /> : null}
         {day.today ? (
-          <View style={[styles.todayDisc, { left: left + (across - disc) / 2, width: disc }]}>
-            <Text style={[styles.weekDay, styles.onToday]}>{number}</Text>
+          <View style={[styles.today, { left: left + (across - box) / 2, width: box }]}>
+            <Text style={[styles.weekDay, styles.inBox, styles.onToday]}>{number}</Text>
+            <TodayRing
+              width={todayRing.across}
+              stroke={todayRing.stroke}
+              drawing={before !== null}
+            />
           </View>
         ) : (
-          <Text style={[styles.weekDay, { left, width: across }, day.faint ? styles.faint : null]}>
+          <Text
+            style={[
+              styles.weekDay,
+              { left, width: across },
+              day.faint ? styles.faint : day.past ? textState.past : null,
+            ]}
+          >
             {number}
           </Text>
         )}
+        {day.date === before ? (
+          <View style={[styles.today, { left: left + (across - box) / 2, width: box }]}>
+            <FadingRing width={todayRing.across} stroke={todayRing.stroke} />
+          </View>
+        ) : null}
         {Array.from({ length: Math.min(day.stickers, 2) }, (_, sticker) => (
           <View
             // biome-ignore lint/suspicious/noArrayIndexKey: stickers in small are all alike.
@@ -168,7 +195,15 @@ function WeekDrawing({ days }: { days: WeekDay[] }) {
   });
 }
 
-function MonthDrawing({ weekdays, days }: { weekdays: string[]; days: CardDay[] }) {
+function MonthDrawing({
+  weekdays,
+  days,
+  before,
+}: {
+  weekdays: string[];
+  days: CardDay[];
+  before: string | null;
+}) {
   const {
     dayInset,
     day: across,
@@ -177,7 +212,8 @@ function MonthDrawing({ weekdays, days }: { weekdays: string[]; days: CardDay[] 
     dayNumberInset,
     dot,
     dotBelow,
-    today: ring,
+    today: box,
+    todayRing,
   } = pile.drawing;
   const weeks = Array.from({ length: Math.ceil(days.length / 7) }, (_, index) =>
     days.slice(index * 7, index * 7 + 7),
@@ -205,18 +241,34 @@ function MonthDrawing({ weekdays, days }: { weekdays: string[]; days: CardDay[] 
                     style={[
                       styles.monthDay,
                       { left: left + dayNumberInset, top },
-                      day.inMonth ? null : styles.faint,
+                      day.today
+                        ? styles.onToday
+                        : !day.inMonth
+                          ? styles.faint
+                          : day.past
+                            ? textState.past
+                            : null,
                     ]}
                   >
                     {Number(day.date.slice(8))}
                   </Text>
-                  {day.today ? (
+                  {day.today || day.date === before ? (
                     <View
                       style={[
-                        styles.todayRing,
-                        { left, top: top - dayNumberInset, width: ring + 1, height: ring + 1 },
+                        styles.ringed,
+                        { left, top: top - dayNumberInset, width: box + 1, height: box + 1 },
                       ]}
-                    />
+                    >
+                      {day.today ? (
+                        <TodayRing
+                          width={todayRing.across}
+                          stroke={todayRing.stroke}
+                          drawing={before !== null}
+                        />
+                      ) : (
+                        <FadingRing width={todayRing.across} stroke={todayRing.stroke} />
+                      )}
+                    </View>
                   ) : null}
                   {day.events ? (
                     <View
@@ -297,26 +349,19 @@ const styles = StyleSheet.create({
     backgroundColor: colours.guide,
   },
   weekDay: { position: "absolute", top: 1, textAlign: "center", ...textStyle(pile.text.weekDay) },
-  todayDisc: {
+  today: {
     position: "absolute",
     top: 0,
     height: pile.drawing.today,
-    borderRadius: radii.round,
-    backgroundColor: colours.red,
     alignItems: "center",
     justifyContent: "center",
   },
-  onToday: { position: "relative", top: 0, color: colours.page },
+  inBox: { position: "relative", top: 0 },
+  onToday: { ...textState.alert, ...textState.chosen },
   faint: { color: colours.outline },
   weekday: { position: "absolute", top: 0, textAlign: "center", ...textStyle(pile.text.weekday) },
   monthDay: { position: "absolute", ...textStyle(pile.text.monthDay) },
-  todayRing: {
-    position: "absolute",
-    borderRadius: radii.round,
-    borderWidth: lines.stroke,
-    borderColor: colours.red,
-    transform: [{ rotate: "-8deg" }],
-  },
+  ringed: { position: "absolute", pointerEvents: "none" },
   dot: {
     position: "absolute",
     height: pile.drawing.dot,

@@ -102,7 +102,7 @@ function contentsOf<K extends CardContents["kind"]>(
 }
 
 describe("the Calendar's card", () => {
-  it("shows the device's month in weeks from Monday, with today and the days of other months", () => {
+  it("shows the device's month in weeks from Monday, with today, the days gone by and the days of other months", () => {
     const calendar = contentsOf("calendar", cardContents({ kind: "calendar" }, source({}), today));
 
     expect(calendar.month).toBe("2026-12");
@@ -111,11 +111,16 @@ describe("the Calendar's card", () => {
       date: "2026-11-30",
       inMonth: false,
       today: false,
+      past: true,
       events: false,
     });
     expect(calendar.days.at(-1)?.date).toBe("2027-01-03");
     expect(calendar.days.filter(({ today }) => today).map(({ date }) => date)).toEqual([
       "2026-12-02",
+    ]);
+    expect(calendar.days.filter(({ past }) => past).map(({ date }) => date)).toEqual([
+      "2026-11-30",
+      "2026-12-01",
     ]);
   });
 
@@ -163,8 +168,10 @@ describe("monthDays", () => {
       date: "2027-04-04",
       inMonth: false,
       today: false,
+      past: false,
       events: false,
     });
+    expect(march.filter(({ past }) => past)).toHaveLength(30);
   });
 });
 
