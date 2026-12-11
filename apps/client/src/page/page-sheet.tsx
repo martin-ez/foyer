@@ -49,6 +49,7 @@ import {
   spreadSlop,
   zoomLimits,
 } from "./sheet-camera";
+import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
 
 const topSlop = 0.5;
@@ -60,12 +61,11 @@ export function PageSheet({
   size,
   ruling,
   bound,
-  drawn,
   label,
   onPoint,
   onTap,
   children,
-  ink,
+  layers = noLayers,
   pencil,
   around,
 }: {
@@ -74,9 +74,6 @@ export function PageSheet({
   ruling?: Ruling;
   /** How the page lies open in its notebook, when it's a notebook's. */
   bound?: Bound;
-  /** Skia elements drawn on the page above what's printed on it, in its own points, such as its
-   *  text. */
-  drawn?: ReactNode;
   label: string;
   /** Called with each touch on the page, in points from its top-left corner. */
   onPoint?: (at: Point) => void;
@@ -84,10 +81,11 @@ export function PageSheet({
    *  top-left corner. */
   onTap?: (at: Point) => void;
   /** Views above the page, laid out in its own points. Only those that ask for touches, such as
-   *  stickers, take them. */
+   *  stickers, take them. Those with a `zIndex` stack with `layers` by it. */
   children?: ReactNode;
-  /** Skia elements drawn above everything else on the page, in its own points, such as its ink. */
-  ink?: ReactNode;
+  /** Skia elements drawn on the page above what's printed on it, in its own points, such as its
+   *  ink and text, each layer in a canvas stacked among `children` at its level. */
+  layers?: readonly DrawnLayer[];
   /** A view over the whole page, laid out in its own points, that takes the Apple Pencil. */
   pencil?: ReactNode;
   /** Views a view draws around the page and over it rather than on it, such as the hours beside a
@@ -203,23 +201,9 @@ export function PageSheet({
     return afterPresenting(() => setSharp(cleared));
   }, [sharp]);
   const page = useMemo(
-    () => (
-      <PageDrawing size={size} ruling={ruling} bound={bound}>
-        {drawn}
-      </PageDrawing>
-    ),
-    [size, ruling, bound, drawn],
+    () => <PageDrawing size={size} ruling={ruling} bound={bound} />,
+    [size, ruling, bound],
   );
-  const hidden = sharp.inkHiddenIn;
-  const softInk = useMemo(() => {
-    if (!hidden) return ink;
-    const { x, y, width, height } = hidden;
-    return (
-      <Group clip={{ x, y, width, height }} invertClip>
-        {ink}
-      </Group>
-    );
-  }, [ink, hidden]);
   const swipeOrPull = useMemo(() => {
     let fromTop = false;
     let swiping = false;
@@ -333,15 +317,12 @@ export function PageSheet({
               ))}
               <View style={[sheet, styles.above]}>
                 <PageScale value={scale}>{children}</PageScale>
+                {layers.map(({ level, drawn }) => (
+                  <View key={level} style={[sheet, styles.layer, { zIndex: level }]}>
+                    <DrawnOnSheet drawn={drawn} sheet={sheet} sharp={sharp} />
+                  </View>
+                ))}
               </View>
-              {ink ? <Canvas style={[sheet, styles.over]}>{softInk}</Canvas> : null}
-              {ink
-                ? sharp.layers.map((layer) => (
-                    <SharpCanvas key={layer.key} layer={layer}>
-                      {ink}
-                    </SharpCanvas>
-                  ))
-                : null}
               {around ? (
                 <View style={[sheet, styles.over, styles.untouched]}>
                   <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>
@@ -360,6 +341,41 @@ export function PageSheet({
       <LeafComingBack turning={turning} frame={frame} />
       {__DEV__ && sharp.rest ? <RestForChecks page={size} rest={sharp.rest} /> : null}
     </View>
+  );
+}
+
+const noLayers: readonly DrawnLayer[] = [];
+
+/** Skia elements drawn on the page in a canvas of its own, and again in each sharp layer, under
+ *  which they hide once it's drawn, so that no softer copy shows around them. */
+function DrawnOnSheet({
+  drawn,
+  sheet,
+  sharp,
+}: {
+  drawn: ReactNode;
+  sheet: Size;
+  sharp: { layers: readonly SharpLayer[]; inkHiddenIn: Rest | null };
+}) {
+  const hidden = sharp.inkHiddenIn;
+  const soft = useMemo(() => {
+    if (!hidden) return drawn;
+    const { x, y, width, height } = hidden;
+    return (
+      <Group clip={{ x, y, width, height }} invertClip>
+        {drawn}
+      </Group>
+    );
+  }, [drawn, hidden]);
+  return (
+    <>
+      <Canvas style={sheet}>{soft}</Canvas>
+      {sharp.layers.map((layer) => (
+        <SharpCanvas key={layer.key} layer={layer}>
+          {drawn}
+        </SharpCanvas>
+      ))}
+    </>
   );
 }
 
@@ -448,6 +464,7 @@ const styles = StyleSheet.create({
   desk: { flex: 1, backgroundColor: colours.surface },
   fill: { flex: 1 },
   above: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
+  layer: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   untouched: { pointerEvents: "none" },
   forChecks: { ...unseen, position: "absolute", left: 0, right: 0, top: 0, height: 2 },

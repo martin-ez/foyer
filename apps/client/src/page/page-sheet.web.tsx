@@ -1,7 +1,7 @@
 import type { PageSize } from "@foyer/shared";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { type LayoutChangeEvent, StyleSheet, View } from "react-native";
-import { Canvas } from "react-native-skia";
+import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
+import { Canvas, Group } from "react-native-skia";
 import { colours } from "../design/tokens";
 import { DeskDrawing } from "./desk-drawing";
 import { InkSnapshots } from "./ink-snapshots";
@@ -24,11 +24,13 @@ import {
   pointOnPage,
   resizeCamera,
   roomBeside,
+  type Size,
   spreadCamera,
   spreadSlop,
   zoomCamera,
   zoomSpread,
 } from "./sheet-camera";
+import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
 
 /** A page on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout asks.
@@ -38,12 +40,11 @@ export function PageSheet({
   size,
   ruling,
   bound,
-  drawn,
   label,
   onPoint,
   onTap,
   children,
-  ink,
+  layers = noLayers,
   around,
 }: {
   size: PageSize;
@@ -51,9 +52,6 @@ export function PageSheet({
   ruling?: Ruling;
   /** How the page lies open in its notebook, when it's a notebook's. */
   bound?: Bound;
-  /** Skia elements drawn on the page above what's printed on it, in its own points, such as its
-   *  text. */
-  drawn?: ReactNode;
   label: string;
   /** Called as the pointer moves over the page, in points from its top-left corner. */
   onPoint?: (at: Point) => void;
@@ -61,12 +59,13 @@ export function PageSheet({
    *  its top-left corner. */
   onTap?: (at: Point) => void;
   /** Views above the page, laid out in its own points. Only those that ask for the pointer, such
-   *  as stickers, take it. */
+   *  as stickers, take it. Those with a `zIndex` stack with `layers` by it. */
   children?: ReactNode;
-  /** Skia elements drawn above everything else on the page, in its own points, such as its ink.
-   *  They're drawn again only when a new element is given, and shown from pictures of them while
-   *  the page moves and zooms. */
-  ink?: ReactNode;
+  /** Skia elements drawn on the page above what's printed on it, in its own points, such as its
+   *  ink and text, each layer in a canvas stacked among `children` at its level. A layer is drawn
+   *  again only when a new element is given, and shown from pictures of it while the page moves
+   *  and zooms, unless it's `live`. */
+  layers?: readonly DrawnLayer[];
   /** The Apple Pencil's view, which the web app doesn't have. */
   pencil?: ReactNode;
   /** Views a view draws around the page and over it rather than on it, such as the hours beside a
@@ -249,18 +248,30 @@ export function PageSheet({
             bound={bound}
             camera={camera}
             bare={turning !== null}
-          >
-            {drawn}
-          </DeskDrawing>
+          />
         </Canvas>
         <View style={[styles.above, onCamera]}>
           <PageScale value={scale}>{children}</PageScale>
+          {camera.scale > 0
+            ? layers.map(({ level, drawn, live }) => (
+                <View key={level} style={[styles.layer, offCamera(camera, desk.view, level)]}>
+                  <Canvas style={styles.fill}>
+                    {live ? (
+                      <Group transform={cameraTransform(camera)}>{drawn}</Group>
+                    ) : (
+                      <InkSnapshots
+                        ink={drawn}
+                        page={size}
+                        view={desk.view}
+                        camera={camera}
+                        held={held}
+                      />
+                    )}
+                  </Canvas>
+                </View>
+              ))
+            : null}
         </View>
-        {ink ? (
-          <Canvas style={styles.over}>
-            <InkSnapshots ink={ink} page={size} view={desk.view} camera={camera} held={held} />
-          </Canvas>
-        ) : null}
         {around ? (
           <View style={[styles.above, styles.untouched, onCamera]}>
             <SheetScale value={camera.scale || 1}>
@@ -272,6 +283,23 @@ export function PageSheet({
       <LeafComingBack turning={turning} frame={frame} />
     </View>
   );
+}
+
+const noLayers: readonly DrawnLayer[] = [];
+
+/** Where a view the size of the desk goes, at `level`, among views the camera moves: back where the
+ *  desk is, so a canvas in it draws at the screen's own scale. */
+function offCamera(camera: Camera, view: Size, level: number): ViewStyle {
+  return {
+    width: view.width,
+    height: view.height,
+    zIndex: level,
+    transform: [{ scale: 1 / camera.scale }, { translateX: -camera.x }, { translateY: -camera.y }],
+  };
+}
+
+function cameraTransform({ x, y, scale }: Camera) {
+  return [{ translateX: x }, { translateY: y }, { scale }];
 }
 
 function fitsAs(
@@ -531,7 +559,13 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   desk: { flex: 1, overflow: "hidden" },
   turningDesk: { overflow: "visible", backgroundColor: colours.surface },
-  over: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, pointerEvents: "none" },
+  layer: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    transformOrigin: "0 0",
+    pointerEvents: "none",
+  },
   above: {
     position: "absolute",
     left: 0,

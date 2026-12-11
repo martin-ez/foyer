@@ -1,19 +1,18 @@
 # What is a page?
-Decided in #10, #16, #17, #23, #24, #29, #30, #64, #80, #327, #333, #334, #335, #345, #414 and #523
+Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #335, #345, #414 and #523
 
 **Applies when:** building any view people write on, storing or syncing pages, placing anything on a page, or choosing a page's size or guides.
 
 **Answer:**
 - **A page is a sheet of paper with a fixed shape,** where everything in Foyer happens: calendar pages (month, week and day), notebook pages and items' body pages. It never stretches, and looks the same on every device, so ink and stickers land in the same place everywhere. A long note gets more pages. Zoom and moving between pages are in `how-do-people-move-around-foyer.md`.
 - **Stacking:** things stack in the order they were placed, as on paper, and a move brings a thing to the top. The order is by the time each thing was placed or last moved, by the device's clock, with equal times settled by id: `placed_at` for stickers and text groups, `drawn_at` for strokes. All store the same kind of time, so stacking them together needs no conversion. The eraser removes only ink.
-  - Not built yet: this stacking, #40. Until then, ink is drawn above stickers and text, and text below stickers.
 - **Sizes:** A4 portrait, 595.28 × 841.89 points, except:
   - **A week page:** seven columns of 270 points (a day page's left column), 10 points apart, and a band of 200 points below: 1950 × 1041.89 points.
   - **A month page:** seven squares of 240 × 150 points across, 8 points apart, and a row for each week the month touches (four to six): 1728 points wide, 782 tall for five rows.
   - Each page stores its width and height, set when it is made and never changed.
 - **Positions** are decimal numbers in points (1/72 inch) from the page's top-left corner, with y down. Stored positions keep at least a hundredth of a point.
 - **Week and month pages** hold only their own ink and text, no stickers. Their views draw their days under it, from the day pages (`what-does-a-stickers-position-mean.md`).
-  - A week shows each day page's left column in that day's column: its stickers, its ink under the week's ink, and its text, laid out as on the day page and stacked with the week's text by `placed_at`. All are cut off at the column's edges.
+  - A week shows each day page's left column in that day's column: its stickers, its ink and its text, laid out as on the day page and stacked with the week's ink and text by when each was placed. All are cut off at the column's edges.
   - A stroke wholly inside one day's column goes on that day's page, at the same spot of its left column, so it shows wherever the day does. Any other stroke is the week's.
   - Text typed in a day's column goes on that day's page, at the same spot. The device makes the day's page in the same action if needed. Text typed elsewhere is the week's.
   - On a week, a day's text can be edited block by block, and its groups moved and widened only within the column. A week's group moved over a column stays the week's.

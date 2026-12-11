@@ -1,0 +1,290 @@
+import { create } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import {
+  type Box,
+  encodeSamples,
+  itemPageId,
+  itemStickerSize,
+  noteStickerSize,
+} from "@foyer/shared";
+import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
+import {
+  type Sticker,
+  StickerKind,
+  StickerSchema,
+} from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { Group, RoundedRect } from "react-native-skia";
+import { describe, expect, it } from "vitest";
+import { colours, lines, radii } from "../src/design/tokens";
+import { PageDrawing } from "../src/page/page-drawing";
+import { StackedDrawing } from "../src/page/stacked-drawing";
+import { stackOnPage } from "../src/page/stacking";
+import { stickerBounds } from "../src/page/sticker-layout";
+import { thingsOnPage } from "../src/page/things-on-page";
+import { layOutGroup } from "../src/text/text-layout";
+import { expectToMatchGoldenImage } from "./golden-image";
+import { textFonts } from "./text-fonts";
+
+const { Skia, fonts } = textFonts();
+
+const pageId = itemPageId("019a8f4e-5c00-7000-8000-0000000000c1");
+
+const page = { width: 320, height: 140 };
+
+function thing(key: string, at: number, box: Box) {
+  return { key, id: key, at, sticker: key.startsWith("sticker"), bounds: () => box };
+}
+
+function sticker(id: string, placedAt: number, at = { x: 40, y: 40 }): Sticker {
+  return create(StickerSchema, {
+    id,
+    pageId,
+    x: at.x,
+    y: at.y,
+    kind: StickerKind.TASK,
+    itemId: `item ${id}`,
+    placedAt: timestampFromMs(placedAt),
+  });
+}
+
+function stroke(id: string, drawnAt: number, from: { x: number; y: number }, to = from) {
+  const count = 20;
+  const steps = Array.from({ length: count }, (_, index) => index / (count - 1));
+  return create(StrokeSchema, {
+    id,
+    pageId,
+    drawnAt: timestampFromMs(drawnAt),
+    input: Input.PENCIL,
+    tool: Tool.MONOLINE,
+    colour: 0x1f5fd6,
+    size: 8,
+    samples: encodeSamples({
+      x: steps.map((step) => from.x + (to.x - from.x) * step),
+      y: steps.map((step) => from.y + (to.y - from.y) * step),
+      time: steps.map((step) => step * 100),
+    }),
+  });
+}
+
+function textGroup(id: string, placedAt: number, at: { x: number; y: number }, markdown: string) {
+  const group = { id, pageId, ...at, width: 150, placedAt: timestampFromMs(placedAt) };
+  const laidOut = layOutGroup(Skia, fonts, group as TextGroup, [
+    { id: `${id} block`, markdown } as TextBlock,
+  ]);
+  return { ...laidOut, box: { x: 0, y: 0, ...page } };
+}
+
+function stackOf(parts: {
+  stickers?: Sticker[];
+  strokes?: ReturnType<typeof stroke>[];
+  text?: ReturnType<typeof textGroup>[];
+}) {
+  return stackOnPage(
+    thingsOnPage({
+      pageId,
+      stickers: parts.stickers ?? [],
+      placeOf: (sticker) => sticker,
+      reachOf: () => null,
+      strokes: parts.strokes ?? [],
+      strokesFrom: [],
+      text: parts.text ?? [],
+    }),
+  );
+}
+
+/** A page with what stacks on it drawn in order, with each sticker, a view in the app, drawn as a
+ *  plain card of its paper. */
+function StackedPage({
+  stacking,
+  stickers,
+}: {
+  stacking: ReturnType<typeof stackOf>;
+  stickers: Sticker[];
+}) {
+  const levels = Array.from({ length: stacking.top }, (_, level) => level);
+  return (
+    <PageDrawing size={page}>
+      {levels.map((level) => {
+        const run = stacking.runs.find((each) => each.level === level);
+        if (run) {
+          const drawn = run.things.flatMap(({ drawn }) => (drawn ? [drawn] : []));
+          return <StackedDrawing key={level} skia={Skia} drawn={drawn} page={page} />;
+        }
+        const card = stickers.find(({ id }) => stacking.levelOf.get(`sticker ${id}`) === level);
+        if (!card) return null;
+        return (
+          <Group key={level}>
+            <RoundedRect {...cardShape(card)} color={colours.sticker} />
+            <RoundedRect
+              {...cardShape(card)}
+              color={colours.faint}
+              style="stroke"
+              strokeWidth={lines.hairline}
+            />
+          </Group>
+        );
+      })}
+    </PageDrawing>
+  );
+}
+
+function cardShape(card: Sticker) {
+  const { width, height } = itemStickerSize;
+  return { x: card.x, y: card.y, width, height, r: radii.sticker };
+}
+
+describe("stackOnPage", () => {
+  const card = { x: 40, y: 40, width: 100, height: 30 };
+  const over = { x: 60, y: 50, width: 120, height: 10 };
+  const apart = { x: 10, y: 100, width: 40, height: 20 };
+
+  it("stacks ink drawn after a sticker over it, and ink drawn before it under it", () => {
+    const stacking = stackOnPage([
+      thing("stroke before", 1, over),
+      thing("sticker", 2, card),
+      thing("stroke after", 3, over),
+    ]);
+
+    expect(Object.fromEntries(stacking.levelOf)).toEqual({
+      "stroke before": 0,
+      sticker: 1,
+      "stroke after": 2,
+    });
+    expect(stacking.runs.map(({ level, things }) => [level, things.map(({ key }) => key)])).toEqual(
+      [
+        [0, ["stroke before"]],
+        [2, ["stroke after"]],
+      ],
+    );
+  });
+
+  it("keeps ink and text that lie over no sticker at the bottom, in one run in the order they were placed", () => {
+    const stacking = stackOnPage([
+      thing("text", 4, apart),
+      thing("sticker", 1, card),
+      thing("stroke", 3, apart),
+    ]);
+
+    expect(stacking.runs.map(({ level, things }) => [level, things.map(({ key }) => key)])).toEqual(
+      [[0, ["stroke", "text"]]],
+    );
+  });
+
+  it("keeps what's placed later over what it covers, where that lies over a sticker", () => {
+    const stacking = stackOnPage([
+      thing("sticker", 1, card),
+      thing("stroke over the sticker", 2, over),
+      thing("stroke over that one", 3, { x: 170, y: 52, width: 40, height: 40 }),
+      thing("stroke apart", 4, apart),
+    ]);
+
+    expect(stacking.levelOf.get("stroke over that one")).toBe(2);
+    expect(stacking.levelOf.get("stroke apart")).toBe(0);
+  });
+
+  it("stacks each sticker over those placed before it, with the ink between them", () => {
+    const stacking = stackOnPage([
+      thing("sticker first", 1, card),
+      thing("stroke", 2, over),
+      thing("sticker second", 3, { ...card, x: 50 }),
+    ]);
+
+    expect(Object.fromEntries(stacking.levelOf)).toEqual({
+      "sticker first": 1,
+      stroke: 2,
+      "sticker second": 3,
+    });
+    expect(stacking.top).toBe(5);
+  });
+
+  it("settles things placed at the same moment by id", () => {
+    const stacking = stackOnPage([
+      { ...thing("sticker", 1, card), id: "b" },
+      { ...thing("stroke", 1, over), id: "a" },
+    ]);
+
+    expect(stacking.levelOf.get("stroke")).toBe(0);
+  });
+
+  it("lifts what's held above everything, or above the bottom on a page with no stickers", () => {
+    expect(stackOnPage([thing("stroke", 1, over)]).top).toBe(1);
+    expect(stackOnPage([thing("sticker", 1, card), thing("stroke", 2, over)]).top).toBe(3);
+  });
+
+  it("stacks text with ink, by when each was placed", () => {
+    const text = textGroup("note", 3, { x: 60, y: 44 }, "Bring the cake");
+    const stacking = stackOf({
+      stickers: [sticker("cake", 2)],
+      strokes: [stroke("before", 1, { x: 50, y: 50 }, { x: 120, y: 50 })],
+      text: [text],
+    });
+
+    expect(stacking.levelOf.get("stroke before")).toBe(0);
+    expect(stacking.levelOf.get("text note")).toBe(2);
+  });
+});
+
+describe("stickerBounds", () => {
+  it("holds a sticker's paper and the shadow it casts", () => {
+    const bounds = stickerBounds(StickerKind.TASK, { x: 40, y: 40 }, itemStickerSize, null);
+
+    expect(bounds.x).toBeLessThan(40);
+    expect(bounds.y).toBeLessThan(40);
+    expect(bounds.x + bounds.width).toBeGreaterThan(40 + itemStickerSize.width);
+    expect(bounds.y + bounds.height).toBeGreaterThan(40 + itemStickerSize.height);
+  });
+
+  it("reaches as far down as an event runs, and holds a note's slip as it's turned", () => {
+    const event = stickerBounds(StickerKind.EVENT, { x: 0, y: 0 }, itemStickerSize, 200);
+    const task = stickerBounds(StickerKind.TASK, { x: 0, y: 0 }, noteStickerSize, null);
+    const note = stickerBounds(StickerKind.NOTE, { x: 0, y: 0 }, noteStickerSize, null);
+
+    expect(event.y + event.height).toBeGreaterThan(200);
+    expect(note.width).toBeGreaterThan(task.width);
+    expect(note.height).toBeGreaterThan(task.height);
+  });
+});
+
+describe("Stacked ink, text and stickers", () => {
+  const across = { from: { x: 20, y: 60 }, to: { x: 300, y: 60 } };
+
+  it("draws a scribble written after a sticker over it", async () => {
+    const stickers = [sticker("card", 1)];
+    const stacking = stackOf({ stickers, strokes: [stroke("over", 2, across.from, across.to)] });
+
+    await expectToMatchGoldenImage(
+      "stacking-ink-over-sticker",
+      <StackedPage stacking={stacking} stickers={stickers} />,
+      page,
+    );
+  });
+
+  it("draws a sticker placed after a scribble over it, and text typed after both over them", async () => {
+    const stickers = [sticker("card", 2)];
+    const stacking = stackOf({
+      stickers,
+      strokes: [stroke("under", 1, across.from, across.to)],
+      text: [textGroup("note", 3, { x: 80, y: 66 }, "On top of it all")],
+    });
+
+    await expectToMatchGoldenImage(
+      "stacking-sticker-over-ink",
+      <StackedPage stacking={stacking} stickers={stickers} />,
+      page,
+    );
+  });
+
+  it("brings a moved sticker over the ink written after it was first placed", async () => {
+    const before = [sticker("card", 1)];
+    const strokes = [stroke("over", 2, across.from, across.to)];
+    const moved = [sticker("card", 3, { x: 60, y: 50 })];
+
+    expect(stackOf({ stickers: before, strokes }).levelOf.get("stroke over")).toBe(2);
+    await expectToMatchGoldenImage(
+      "stacking-moved-sticker",
+      <StackedPage stacking={stackOf({ stickers: moved, strokes })} stickers={moved} />,
+      page,
+    );
+  });
+});

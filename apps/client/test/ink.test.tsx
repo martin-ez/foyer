@@ -14,10 +14,11 @@ import { Group, type Skia } from "react-native-skia";
 import { getSkiaExports } from "react-native-skia/lib/commonjs/headless";
 import { describe, expect, it } from "vitest";
 import { strokesCrossed, strokesCrossedOn } from "../src/ink/eraser";
-import { InkDrawing, InkFromPages, inDrawingOrder } from "../src/ink/ink-drawing";
+import { InkDrawing, inDrawingOrder } from "../src/ink/ink-drawing";
 import { writtenOn } from "../src/ink/ink-from";
 import { inkWidth, pencilKitSizeFor } from "../src/ink/ink-width";
 import { samplesInPieces } from "../src/ink/stroke-pieces";
+import { StackedDrawing } from "../src/page/stacked-drawing";
 import { expectToMatchGoldenImage } from "./golden-image";
 
 let nextId = 0;
@@ -163,7 +164,7 @@ describe("strokesCrossedOn", () => {
   });
 });
 
-describe("InkFromPages", () => {
+describe("StackedDrawing of other pages' ink", () => {
   it("draws each page's ink within its box, cut off at the box's edges", async () => {
     const shown = [
       {
@@ -180,7 +181,11 @@ describe("InkFromPages", () => {
 
     await expectToMatchGoldenImage(
       "ink-from-pages",
-      <InkFromPages skia={getSkiaExports().Skia as unknown as typeof Skia} shown={shown} />,
+      <StackedDrawing
+        skia={getSkiaExports().Skia as unknown as typeof Skia}
+        drawn={shown.flatMap(({ box, strokes }) => strokes.map((stroke) => ({ stroke, box })))}
+        page={{ width: 170, height: 100 }}
+      />,
       { width: 170, height: 100 },
     );
   });
