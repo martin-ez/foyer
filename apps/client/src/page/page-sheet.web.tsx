@@ -61,10 +61,9 @@ export function PageSheet({
   /** Views above the page, laid out in its own points. Only those that ask for the pointer, such
    *  as stickers, take it. Those with a `zIndex` stack with `layers` by it. */
   children?: ReactNode;
-  /** Skia elements drawn on the page above what's printed on it, in its own points, such as its
-   *  ink and text, each layer in a canvas stacked among `children` at its level. A layer is drawn
-   *  again only when a new element is given, and shown from pictures of it while the page moves
-   *  and zooms, unless it's `live`. */
+  /** Skia elements drawn on the page above what's printed on it, in its own points, each layer in
+   *  a canvas stacked among `children` at its level, drawn again only when given a new element and
+   *  shown from pictures of it while the page moves and zooms, unless it's `live`. */
   layers?: readonly DrawnLayer[];
   /** The Apple Pencil's view, which the web app doesn't have. */
   pencil?: ReactNode;
@@ -254,7 +253,7 @@ export function PageSheet({
           <PageScale value={scale}>{children}</PageScale>
           {camera.scale > 0
             ? layers.map(({ level, drawn, live }) => (
-                <View key={level} style={[styles.layer, offCamera(camera, desk.view, level)]}>
+                <View key={level} style={[styles.layer, undoingCamera(camera, desk.view, level)]}>
                   <Canvas style={styles.fill}>
                     {live ? (
                       <Group transform={cameraTransform(camera)}>{drawn}</Group>
@@ -287,9 +286,7 @@ export function PageSheet({
 
 const noLayers: readonly DrawnLayer[] = [];
 
-/** Where a view the size of the desk goes, at `level`, among views the camera moves: back where the
- *  desk is, so a canvas in it draws at the screen's own scale. */
-function offCamera(camera: Camera, view: Size, level: number): ViewStyle {
+function undoingCamera(camera: Camera, view: Size, level: number): ViewStyle {
   return {
     width: view.width,
     height: view.height,

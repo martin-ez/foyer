@@ -202,7 +202,7 @@ function ShownPage({
       ),
     [pageId, stickers, drawn, ink.shown, ink.shownFrom, text, editing.groupId, movingId],
   );
-  const runs = useDrawnRuns(stacking, size);
+  const runs = useKeptLayers(stacking, size);
   const movedText = text.find(({ group }) => group.id === movingId);
   const lifted = useMemo<DrawnLayer | null>(() => {
     if (!movedText || !moving) return null;
@@ -346,9 +346,7 @@ const noBoxes: readonly PageInBox[] = [];
 
 const noBorrowed: readonly BorrowedSticker[] = [];
 
-/** A layer for each run of ink and text a page stacks, drawn by Skia. A run that draws the same as
- *  before keeps its element, so the web doesn't draw its pictures again. */
-function useDrawnRuns(stacking: Stacking<ThingOnPage>, page: PageSize): DrawnLayer[] {
+function useKeptLayers(stacking: Stacking<ThingOnPage>, page: PageSize): DrawnLayer[] {
   const kept = useRef(new Map<number, { drawn: readonly Drawn[]; layer: DrawnLayer }>());
   return useMemo(() => {
     const before = kept.current;

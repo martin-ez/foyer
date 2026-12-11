@@ -346,8 +346,6 @@ export function PageSheet({
 
 const noLayers: readonly DrawnLayer[] = [];
 
-/** Skia elements drawn on the page in a canvas of its own, and again in each sharp layer, under
- *  which they hide once it's drawn, so that no softer copy shows around them. */
 function DrawnOnSheet({
   drawn,
   sheet,

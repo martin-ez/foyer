@@ -25,8 +25,7 @@ const shapes: Partial<Record<StickerKind, Shape>> = {
 
 type Look = (typeof sizes.sticker)["twoLines" | "oneLine"];
 
-/** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold, each
- *  at its level among what else stacks on the page, and lifted to `top` while it's dragged. One
+/** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. One
  *  whose item the member sees can be dragged and tapped, and a task's ticked; one whose item they
  *  can't see is drawn in its spot and shape, its contents scribbled over, and stays put. */
 export function PageStickers({
@@ -328,7 +327,6 @@ function TickTarget({
   fixed: boolean;
   at: Point;
   size: number;
-  /** Its sticker's level, which it lies over. */
   level: number;
   onTick: () => void;
 }) {

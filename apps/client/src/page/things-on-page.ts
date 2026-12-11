@@ -13,7 +13,6 @@ import { stickerBounds, stickerSize } from "./sticker-layout";
 /** Something a page shows that stacks: a sticker, or ink or text, with what Skia draws of it. */
 export type ThingOnPage = Stackable & { drawn?: Drawn };
 
-/** How far text can show past its group's edges, such as a slanted letter's tail, in points. */
 const textOverhang = 2;
 
 /** What a page shows that stacks: its stickers, drawn where `placeOf` and `reachOf` say, its

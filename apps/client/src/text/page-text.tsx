@@ -32,9 +32,8 @@ export const blockKindNames: Record<TextBlockKind, string> = {
 };
 
 /** The views over a page's text, in its own points, for a `PageSheet` to hold: one over what shows
- *  of each group in its box, at the group's level among what else stacks on the page, which a
- *  screen reader reads and which is tapped to edit it or dragged to move it within the box, and the
- *  editor over the group edited, lifted to `top`. Skia draws the text itself. */
+ *  of each group in its box, which a screen reader reads and which is tapped to edit it or dragged
+ *  to move it within the box, and the editor over the group edited. Skia draws the text itself. */
 export function PageText({
   groups,
   blocks,

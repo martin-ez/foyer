@@ -26,10 +26,9 @@ export type Stacking<Thing extends Stackable> = {
  *  `live`: quick enough to draw again in every frame, or changing in every frame, as while held. */
 export type DrawnLayer = { level: number; drawn: ReactNode; live?: boolean };
 
-/** Stacks what's on a page in the order it was placed, as on paper: the stickers at odd levels, one
- *  each, and the ink and text at even levels, each just above whatever placed before it lies under
- *  it, so what lies under no sticker stays at the bottom and the page needs few layers. It looks the
- *  same as giving each thing a level of its own, since things apart can't cover each other. */
+/** Stacks what's on a page in the order it was placed, as on paper: each sticker at an odd level of
+ *  its own, and ink and text at even levels, each just above whatever placed before it lies under,
+ *  so what lies under no sticker stays at the bottom and the page needs few layers. */
 export function stackOnPage<Thing extends Stackable>(things: readonly Thing[]): Stacking<Thing> {
   const levelOf = new Map<string, number>();
   const stickers: { bounds: Box; level: number }[] = [];

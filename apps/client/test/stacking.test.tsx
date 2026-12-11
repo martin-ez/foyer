@@ -93,8 +93,6 @@ function stackOf(parts: {
   );
 }
 
-/** A page with what stacks on it drawn in order, with each sticker, a view in the app, drawn as a
- *  plain card of its paper. */
 function StackedPage({
   stacking,
   stickers,

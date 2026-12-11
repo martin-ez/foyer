@@ -10,10 +10,9 @@ import type { Point } from "./sheet-camera";
  *  while it's dragged. One of another page, shown in one of the page's boxes, has that `box`. */
 export type Drawn = { stroke: Stroke; box?: Box } | { text: LaidOutGroup; box?: Box; by?: Point };
 
-/** The Skia elements of ink and text on a page, in its own points, in the order given, bottom
- *  first, cut off at its edges: each in its box, if it has one, with its page's top-left corner at
- *  the box's and cut off at the box's edges. Ink is drawn `widen` points wider than it is, as on a
- *  page drawn small. */
+/** The Skia elements of ink and text on a page, in its own points, bottom first as given, cut off
+ *  at its edges, or for one with a box, at the box's, with its page's top-left corner at the box's.
+ *  Ink is drawn `widen` points wider than it is, as on a page drawn small. */
 export function StackedDrawing({
   skia,
   drawn,
