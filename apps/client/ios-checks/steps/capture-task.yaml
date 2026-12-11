@@ -1,0 +1,12 @@
+# Opens the capture, types TITLE and adds it as a task with one tap on Add while the keyboard is up,
+# leaving the capture open. The title is kept as output.task.
+appId: io.github.martin-ez.foyer
+---
+- tapOn: Capture
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: ${TITLE}
+- evalScript: ${output.task = TITLE}
+- tapOn: Add
+- assertVisible: “${output.task}” is in .*

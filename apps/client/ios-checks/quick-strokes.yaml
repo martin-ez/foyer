@@ -1,6 +1,6 @@
-# Maestro can't start a stroke as soon after the last one as quick handwriting does, so the app
-# waits before telling the Pencil's view that Skia drew each stroke: each stroke then starts while
-# the view still holds the one before, as in quick handwriting.
+# The app waits before telling the Pencil's view that Skia drew each stroke, so each starts while
+# the view holds the last, as in quick handwriting. Points are for the iPad Pro 11-inch held upright,
+# where today's day page lies from 51% to 96% of the screen's width and 8% to 52% of its height.
 appId: io.github.martin-ez.foyer
 name: Keeps every stroke when each starts before the Pencil's view lets go of the last, then erases them
 ---
@@ -15,18 +15,18 @@ name: Keeps every stroke when each starts before the Pencil's view lets go of th
 - tapOn: "The Pencil: .*"
 - copyTextFrom:
     id: scene
-- evalScript: ${output.before = JSON.parse(maestro.copiedText).strokes.length}
+- evalScript: ${output.before = JSON.parse(maestro.copiedText).strokes.map(s => s.id)}
 - swipe:
-    start: 35%, 40%
-    end: 37%, 46%
+    start: 60%, 20%
+    end: 62%, 26%
     duration: 2000
 - swipe:
-    start: 45%, 40%
-    end: 47%, 46%
+    start: 70%, 20%
+    end: 72%, 26%
     duration: 2000
 - swipe:
-    start: 55%, 40%
-    end: 57%, 46%
+    start: 80%, 20%
+    end: 82%, 26%
     duration: 2000
 - extendedWaitUntil:
     visible:
@@ -35,13 +35,14 @@ name: Keeps every stroke when each starts before the Pencil's view lets go of th
     timeout: 10000
 - copyTextFrom:
     id: scene
-- assertTrue: ${JSON.parse(maestro.copiedText).strokes.length == output.before + 3}
+- evalScript: ${output.drawn = JSON.parse(maestro.copiedText).strokes.map(s => s.id).filter(id => !output.before.includes(id))}
+- assertTrue: ${output.drawn.length == 3}
 - takeScreenshot: quick-strokes-ipad
 - tapOn: "The Pencil: .*"
 - tapOn: Eraser
 - swipe:
-    start: 32%, 43%
-    end: 60%, 43%
+    start: 57%, 23%
+    end: 88%, 23%
     duration: 800
 - extendedWaitUntil:
     visible:
@@ -50,4 +51,4 @@ name: Keeps every stroke when each starts before the Pencil's view lets go of th
     timeout: 10000
 - copyTextFrom:
     id: scene
-- assertTrue: ${JSON.parse(maestro.copiedText).strokes.length == output.before}
+- assertTrue: ${!JSON.parse(maestro.copiedText).strokes.some(s => output.drawn.includes(s.id))}

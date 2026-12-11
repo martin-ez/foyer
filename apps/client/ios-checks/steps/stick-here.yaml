@@ -1,0 +1,11 @@
+# Sticks the item titled TITLE, a KIND such as task or note, on the open page, from Stick on this
+# page, searching for the end of its title.
+appId: io.github.martin-ez.foyer
+---
+- tapOn: Stick something here
+- tapOn: Find something to stick here
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: ${TITLE.slice(-6)}
+- tapOn: Stick ${KIND} “${TITLE}”

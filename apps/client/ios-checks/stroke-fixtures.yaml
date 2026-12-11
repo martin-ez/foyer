@@ -1,14 +1,17 @@
 appId: io.github.martin-ez.foyer
-name: Adds a stroke fixture to the day page and reads it back from the scene
+name: Adds a stroke fixture to a new note's page and reads it back from the scene
 ---
 - runFlow: steps/open-and-sign-in.yaml
 - runFlow:
     file: steps/open-card.yaml
     env:
-      CARD: Calendar
+      CARD: Inbox
+- tapOn: Give the notebook the whole width
+- tapOn: New note
+- assertVisible: Note, .*, page 1
 - copyTextFrom:
     id: scene
-- evalScript: ${output.before = JSON.parse(maestro.copiedText).strokes.length}
+- assertTrue: ${JSON.parse(maestro.copiedText).strokes.length == 0}
 - openLink: foyer://dev/add-strokes?fixture=circle-and-scribble
 - extendedWaitUntil:
     visible:
@@ -17,6 +20,6 @@ name: Adds a stroke fixture to the day page and reads it back from the scene
     timeout: 10000
 - copyTextFrom:
     id: scene
-- assertTrue: ${JSON.parse(maestro.copiedText).page.kind == "day"}
-- assertTrue: ${JSON.parse(maestro.copiedText).strokes.length > output.before}
+- assertTrue: ${JSON.parse(maestro.copiedText).page.kind == "item"}
+- assertTrue: ${JSON.parse(maestro.copiedText).strokes.length > 0}
 - takeScreenshot: stroke-fixture-added-ipad

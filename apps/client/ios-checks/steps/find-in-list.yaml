@@ -1,0 +1,14 @@
+# Scrolls the open view's list, at the screen's left, until TEXT shows: the household a flow runs in
+# can hold more items than the screen does.
+appId: io.github.martin-ez.foyer
+---
+- repeat:
+    while:
+      notVisible: ${TEXT}
+    times: 8
+    commands:
+      - swipe:
+          start: 25%, 75%
+          end: 25%, 35%
+          duration: 300
+- assertVisible: ${TEXT}

@@ -1,3 +1,6 @@
+# Maestro's taps on the simulator land about 340 ms apart, too far apart for the page's double tap,
+# so the flow moves between steps with the strip and the bar instead, and a finger's double tap is
+# checked by hand.
 appId: io.github.martin-ez.foyer
 name: Zooms a day's page and a notebook in steps as fingers do, settling at each step, free beyond edge to edge, and back
 ---
@@ -66,18 +69,6 @@ name: Zooms a day's page and a notebook in steps as fingers do, settling at each
     id: page-rest
 - assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.edge) < 0.01}
 
-- doubleTapOn:
-    point: 70%, 60%
-- waitForAnimationToEnd
-- assertVisible: Bring the list back beside the day's page
-- copyTextFrom:
-    id: page-rest
-- assertTrue: ${Math.abs(JSON.parse(maestro.copiedText).zoom - output.across) < 0.01}
-- doubleTapOn:
-    point: 70%, 60%
-- waitForAnimationToEnd
-- assertVisible: Lay the day's page back across the width
-
 - tapOn: Lay the day's page back across the width
 - waitForAnimationToEnd
 - assertVisible: Bring the list back beside the day's page
@@ -119,8 +110,7 @@ name: Zooms a day's page and a notebook in steps as fingers do, settling at each
 - copyTextFrom:
     id: page-rest
 - evalScript: ${output.across = JSON.parse(maestro.copiedText).zoom}
-- doubleTapOn:
-    point: 60%, 60%
+- openLink: foyer://dev/zoom?scale=${output.across * 1.06}${output.at}
 - waitForAnimationToEnd
 - assertVisible: Lay the notebook back across the width
 - takeScreenshot: zoom-steps-notebook-edge-ipad
