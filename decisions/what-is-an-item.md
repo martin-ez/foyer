@@ -1,5 +1,5 @@
 # What is an item?
-Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334 and #335
+Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335 and #590
 
 **Applies when:** storing, syncing or changing tasks, events or notes, adding a field or a kind of item, or turning an item into another kind.
 
@@ -9,7 +9,7 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334 and #335
   - `id`: a UUID version 7 made by the creating device (`what-does-an-id-look-like.md`).
   - `kind`: `task`, `event` or `note`.
   - `space_id`.
-  - `title`: trimmed, never blank, at most 500 Unicode code points.
+  - `title`: trimmed, at most 500 Unicode code points, and never blank but on a note, which is untitled when it's empty (below).
   - `description`: plain text, at most 10,000 Unicode code points. Longer writing belongs in a note. The household refuses a title or description that breaks these rules.
   - `date`: an optional ISO 8601 date (`how-are-dates-and-times-stored.md`). Only the household sets an event's. Notes have none: it is refused on a note in `ItemCreate` and `ItemSetDate`.
   - `created_by`, `created_at`. An event added in Google Calendar has no `created_by`, and Google's time as `created_at`.
@@ -21,11 +21,12 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334 and #335
 - **Event fields:**
   - When it happens, with exactly one pair set: `starts_on` and `ends_on` (dates, `ends_on` its last day) for an all-day event, or `starts_at` and `ends_at` (instants) for an event with times. It never ends before it starts. The four change as one value, with one `time_at` and `time_change_id`.
   - `series_id`: the Google Calendar series it is an occurrence of, a UUID version 7 the household makes for each series, empty otherwise, and set only by the household (`where-do-calendar-events-live.md`). The app uses it to say an event repeats and that its series is changed in Google Calendar.
+- **An untitled note** reaches devices with its title empty. Wherever it's named, such as its sticker, its page's head, lists, the notebook and screen readers, it shows "Note, " and the day it was made, from its `created_at` in the device's time zone and language, such as "Note, 10 December 2026". That name is never stored, and a title typed later replaces it. Notes already titled with their day keep that title. Only tasks turn into other kinds, so an untitled note never needs a title to change kind.
 - **Conflicts:** each field keeps the time and id of the change that last set it, and the change made last wins field by field (`how-do-devices-stay-in-sync.md`).
 - **Changes,** by any member who sees the item's space:
   - `ItemCreate {item_id, kind, space_id, title, description, date, starts_on, ends_on, starts_at, ends_at}`, in a space the member sees, at the end of its list. Time fields are required for an event and refused for other kinds, and an event's date must be empty. Events need a space with a Google calendar (`calendar_state` not `none`), so never an Inbox.
-  - A note is `ItemCreate {kind: note, space_id, title}`, in the space whose notebook it is made in, the Inbox's included, sent only when something is first put on a fresh page (`what-does-the-notebook-show.md`). It is titled with the day its fresh page was started, in the device's language, such as "Note, 29 November 2026". A note appears on a page only as a sticker on its parent's body page.
-  - `ItemSetTitle {item_id, title}`, `ItemSetDescription {item_id, description}`.
+  - A note is `ItemCreate {kind: note, space_id, title}`, in the space whose notebook it is made in, the Inbox's included, sent only when something is first put on a fresh page (`what-does-the-notebook-show.md`). Its title may be empty, which makes it untitled, as a fresh page's note is. A note appears on a page only as a sticker on its parent's body page.
+  - `ItemSetTitle {item_id, title}`: an empty title is refused but on a note, which it makes untitled again. `ItemSetDescription {item_id, description}`.
   - `ItemSetDate {item_id, date}`: empty clears it, except on a repeating task. Refused on events.
   - `EventSetTime {item_id, starts_on, ends_on, starts_at, ends_at}`: when an event happens, as one value, and its date with it.
   - `ItemSetRepeat {item_id, repeat, repeat_from}`, on tasks; an empty rule stops it repeating.
@@ -46,7 +47,11 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334 and #335
 - Turning an item changes only `kind`, so its id, stickers, children and body page stay (#52).
 - A time for each field lets two people edit different fields offline without undoing each other.
 - Every item has a `date`, so dated notes can come later with no migration.
+- A note is often started body first, with nothing to call it yet. Leaving its title empty names it by its day without asking for a title, follows each device's time zone and language, and brings the day back when its title is cleared.
 
 **Rejected:**
 - A table for each kind: turning an item would copy it under a new id and move its stickers, children and pages.
 - Descriptions without a limit: a very long one fails to save with an unclear reason.
+- Titling a new note with the day its fresh page was started, as notes were before #590: a stored day can't be told from a title someone wrote, so it can't follow the device's language, or come back when a title is cleared.
+- Naming an untitled note after its first line of typed text, and only a note of ink by its day: the owner chose one name for every untitled note.
+- Asking for a note's title when it's put away: one more step every time.

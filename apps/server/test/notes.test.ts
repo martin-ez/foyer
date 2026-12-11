@@ -136,6 +136,39 @@ describe("making notes", () => {
     expect(rows.map(({ row }) => row.case === "item" && row.value.title)).toEqual(["Recipes"]);
   });
 
+  it("makes a note untitled, with its title empty on every device", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    await samDevice.updates();
+
+    const create = itemCreate({ spaceId: home, kind: ItemKind.NOTE, title: "  " });
+    const committed = await alexDevice.push(create);
+
+    expect(resultOf(committed.results[0])).toEqual({ committed: true });
+    for (const device of [alexDevice, samDevice]) {
+      const rows = await device.updates();
+      expect(rows.map(({ row }) => row.case === "item" && row.value)).toEqual([
+        expect.objectContaining({ id: idOf(create), kind: ItemKind.NOTE, title: "" }),
+      ]);
+    }
+  });
+
+  it("makes a titled note untitled again when its title is cleared, and titles it again", async () => {
+    const device = await connect(alex);
+    const note = await newItem(device, await spaceOwnedBy(device, SpaceKind.PERSONAL));
+
+    const cleared = await device.push(itemSetTitle(note, " "));
+    const clearedRows = await device.updates();
+    const titled = await device.push(itemSetTitle(note, "Recipes"));
+
+    expect(resultOf(cleared.results[0])).toEqual({ committed: true });
+    expect(clearedRows.map(({ row }) => row.case === "item" && row.value.title)).toEqual([""]);
+    expect(resultOf(titled.results[0])).toEqual({ committed: true });
+    const rows = await device.updates();
+    expect(rows.map(({ row }) => row.case === "item" && row.value.title)).toEqual(["Recipes"]);
+  });
+
   it("refuses a note with a date", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);

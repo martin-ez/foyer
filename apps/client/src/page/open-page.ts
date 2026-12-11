@@ -10,6 +10,7 @@ import {
 } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
+import { titleOf } from "../notebook/notes";
 import { describeDay, describeMonth, describeWeek } from "./calendar-date";
 
 /** A page someone can open: a month, week (named by its Monday) or day of the calendar, an item's
@@ -45,7 +46,8 @@ export function sizeOf(page: OpenPage, made: ReadonlyMap<string, Page>): PageSiz
 }
 
 /** What the page is, as people read it, such as "November 2026", "Tuesday, November 17, 2026", a
- *  task's title for its body page, or "Gift ideas, page 2" for a note's. */
+ *  task's title for its body page, or what a note is called for its pages, as in "Gift ideas, page
+ *  2". */
 export function describePage(
   page: OpenPage,
   known: { items: ReadonlyMap<string, Item> },
@@ -54,6 +56,7 @@ export function describePage(
   if (page.kind === "month") return describeMonth(page.month, locale);
   if (page.kind === "week") return describeWeek(page.monday, locale);
   if (page.kind === "day") return describeDay(page.date, locale);
-  const title = known.items.get(page.itemId)?.title ?? page.title ?? "Task";
+  const item = known.items.get(page.itemId);
+  const title = (item && titleOf(item, locale)) ?? page.title ?? "Task";
   return page.number === undefined ? title : `${title}, page ${page.number}`;
 }

@@ -2,6 +2,7 @@ import { addDays, type EventTime, minutesOf, timeOfDay } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { EventTimeDraft } from "../calendar/events";
+import { titleOf } from "../notebook/notes";
 import type { ItemsUnderDeleted, SyncState } from "../sync/household-sync";
 
 /** What turning a task looks at: the household as the device holds it. */
@@ -63,14 +64,14 @@ export function changesIntoEvent(
   if (under > 0) {
     const to =
       into.under === "move-up" && parent
-        ? `up to “${parent.title}”`
+        ? `up to “${titleOf(parent)}”`
         : `to the top of ${nameOf(task.spaceId, spaces)}`;
     changes.push(
       `Events hold no items, so ${itemsCount(under, false)} under it move${under > 1 ? "" : "s"} ${to}.`,
     );
   }
   if (moving) changes.push(`It moves to ${nameOf(into.spaceId, spaces)}.`);
-  if (moving && parent) changes.push(`It comes out of “${parent.title}”.`);
+  if (moving && parent) changes.push(`It comes out of “${titleOf(parent)}”.`);
   if (task.repeat !== "") changes.push("It stops repeating, and becomes one event.");
   if (task.time !== "") changes.push("Its time of day gives way to the event's time.");
   changes.push(

@@ -1,5 +1,5 @@
 # How does capture work?
-Decided in #22, #157, #329, #364 and #498
+Decided in #22, #157, #329, #364, #498 and #590
 
 **Applies when:** capturing anything in the app or from an iOS Shortcut, or changing capture keys.
 
@@ -9,7 +9,7 @@ Decided in #22, #157, #329, #364 and #498
   - The space and the date show under the field as pills, each with a cross that drops it, back to the Inbox or to no date, until the capture opens again.
   - Return adds the task, says where it went and clears the field for the next. It is the same change as adding a task to a list: an `ItemCreate` with its space and date, at the end of the list, pushed through sync, so offline it waits in sync's queue.
 - **Task, Note or Event,** offered above the field, switches what is being written to that kind.
-  - **A note** takes the line as its title and is made where the capture starts, undated: an `ItemCreate` of a note, whose first page is made once something is put on it. It opens on its first page in its space's notebook (`what-does-the-notebook-show.md`), as a layer in front of the view, so closing it goes back there.
+  - **A note** takes the line as its title, or is untitled when the line is empty (`what-is-an-item.md`), and is made where the capture starts, undated: an `ItemCreate` of a note, whose first page is made once something is put on it. It opens on its first page in its space's notebook (`what-does-the-notebook-show.md`), as a layer in front of the view, so closing it goes back there.
   - **An event** takes the line into the event editor, from the next whole hour, for an hour. On a day the Calendar shows, other than today, it starts that day at the time the next whole hour would be today, so "Dentist" captured at 14:20 on next Tuesday's page is on Tuesday, 15:00 to 16:00; anywhere else, such as the Calendar's week or month, it starts today. From a space with a Google calendar it starts in that space; anywhere else, in the space last picked for an event, which each device keeps unsynced. Adding it says where it went and clears the editor for the next.
 - **From an iOS Shortcut,** launched from a widget or the Action Button, the title goes straight to the household with a capture key, never a session: `foyer.capture.v1.CaptureService.Capture {title}`, a plain HTTP POST of JSON with `Authorization: Bearer <key>`.
   - The household makes the task as if the key's member had pushed it: an `ItemCreate` with an id it makes and its own time as `at`, at the end of their Inbox's list. Their devices receive it through sync.

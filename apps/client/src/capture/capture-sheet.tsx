@@ -1,4 +1,5 @@
 import { limitItemTitle } from "@foyer/shared";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ComponentRef, useRef, useState } from "react";
 import { StyleSheet, Text, type TextInput, View } from "react-native";
@@ -25,7 +26,8 @@ const kinds: { kind: CaptureKind; title: string }[] = [
 
 /** The capture, on a sheet, opening as a task: a line that adds a task, says where it went and
  *  clears, starting from `start`'s space and day, each in a pill that drops it. As a note, Return
- *  opens it in its notebook; as an event, the line carries into an event that day, or today. */
+ *  opens it in its notebook, titled by the line or untitled when it's empty; as an event, the line
+ *  carries into an event that day, or today. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openNotebook = useOpenNotebook();
@@ -41,7 +43,8 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const startsFrom = dropped.from === start ? dropped : { space: false, date: false };
   const { space, date } = startOfCapture(start, state.spaces, startsFrom, kind);
   const into = space ?? inbox;
-  const blocked = !into || sync.titleProblem(title) !== null;
+  const titled = kind === "note" ? ItemKind.NOTE : ItemKind.TASK;
+  const blocked = !into || sync.titleProblem(title, titled) !== null;
   const add = () => {
     if (!into || blocked) return;
     if (kind === "note") {

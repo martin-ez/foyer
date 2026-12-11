@@ -13,6 +13,7 @@ import {
 import { NotePicture, Picture } from "../design/pictures";
 import { lifted, text, textState } from "../design/styles";
 import { colours, liftedHold, lines, radii, sizes, spacing } from "../design/tokens";
+import { spokenNote, titleOf } from "../notebook/notes";
 import { SpaceName } from "../spaces/space-tab";
 import type { Changing } from "./item-sheets";
 import type { RowDetail } from "./row-details";
@@ -93,7 +94,7 @@ export function ListRow({
     item.kind === ItemKind.EVENT
       ? `Event: ${item.title}`
       : item.kind === ItemKind.NOTE
-        ? `Note: ${item.title}`
+        ? spokenNote(item)
         : undefined;
   const strike = ticked === null ? null : [textState.done, { textDecorationColor: ticked }];
   const inPlace = onChange !== undefined && (space !== undefined || details.length > 0);
@@ -121,14 +122,14 @@ export function ListRow({
           onPress={onOpen}
           {...hold}
         >
-          <Text style={[text.entry, strike]}>{item.title}</Text>
+          <Text style={[text.entry, strike]}>{titleOf(item)}</Text>
           {inPlace ? null : <SecondLine space={space} details={details} />}
         </Pressable>
         {onChange && inPlace ? (
           <LineToChange space={space} details={details} hold={hold} onChange={onChange} />
         ) : null}
       </View>
-      {under ? <FoldControl title={item.title} under={under} /> : null}
+      {under ? <FoldControl title={titleOf(item)} under={under} /> : null}
     </View>
   );
 }

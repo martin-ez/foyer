@@ -7,6 +7,7 @@ import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
+import { titleOf } from "../notebook/notes";
 import { useHousehold } from "../shell/household";
 import { Question } from "../shell/question";
 import type { HouseholdSync, ItemsUnderDeleted, SyncState } from "../sync/household-sync";
@@ -140,15 +141,15 @@ function ParentOf({
   if (!parent) return null;
   return (
     <View style={styles.row}>
-      <Text style={styles.line}>Under “{parent.title}”</Text>
+      <Text style={styles.line}>Under “{titleOf(parent)}”</Text>
       <Button
         title="Open it"
-        accessibilityLabel={`Open “${parent.title}”`}
+        accessibilityLabel={`Open “${titleOf(parent)}”`}
         onPress={() => onOpenTask(parent.id)}
       />
       <Button
         title="Take it out"
-        accessibilityLabel={`Take it out of “${parent.title}”`}
+        accessibilityLabel={`Take it out of “${titleOf(parent)}”`}
         onPress={() => sync.putUnder(item.id, null)}
       />
     </View>
@@ -182,7 +183,7 @@ function PutUnderTask({
               !excluded.has(task.id) &&
               state.spaces.some(({ id }) => id === task.spaceId) &&
               canGoIn(task.spaceId) &&
-              task.title.toLowerCase().includes(wanted),
+              titleOf(task).toLowerCase().includes(wanted),
           )
           .slice(0, 5);
 
@@ -201,7 +202,7 @@ function PutUnderTask({
         return (
           <Button
             key={task.id}
-            title={`Put under “${task.title}”${elsewhere}`}
+            title={`Put under “${titleOf(task)}”${elsewhere}`}
             onPress={() => {
               sync.putUnder(item.id, task.id);
               unfold(member.id, task.id, state.items);
@@ -274,19 +275,19 @@ export function DeleteQuestion({
 
   return under === 0 ? (
     <Question
-      question={`Delete “${task.title}”?`}
+      question={`Delete “${titleOf(task)}”?`}
       detail={noun === "note" ? "Its pages go with it." : "Its stickers go with it."}
       keep={keep}
       go={{ title: "Delete", onPress: () => remove("delete") }}
     />
   ) : (
     <Question
-      question={`Delete “${task.title}”?`}
+      question={`Delete “${titleOf(task)}”?`}
       detail={`It has ${under === 1 ? "an item" : `${under} items`} under it.`}
       keep={keep}
       others={[
         ...(parent
-          ? [{ title: `Move them up to “${parent.title}”`, onPress: () => remove("move-up") }]
+          ? [{ title: `Move them up to “${titleOf(parent)}”`, onPress: () => remove("move-up") }]
           : []),
         {
           title: `Move them to the top of ${spaceName(state, task.spaceId)}`,

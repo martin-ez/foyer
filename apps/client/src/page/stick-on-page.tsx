@@ -6,6 +6,7 @@ import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
+import { titleOf } from "../notebook/notes";
 import { useHousehold } from "../shell/household";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { useToday } from "../shell/today";
@@ -52,7 +53,7 @@ export function StickOnPage({
                 <Pressable
                   key={item.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`Stick ${kindName(item)} “${item.title}”${space ? ` in ${spaceName(space)}` : ""}`}
+                  accessibilityLabel={`Stick ${kindName(item)} “${titleOf(item)}”${space ? ` in ${spaceName(space)}` : ""}`}
                   onPress={() => sync.stickOnPage(pageId, item.id)}
                   style={styles.item}
                 >
@@ -73,7 +74,7 @@ export function StickOnPage({
               <ItemLines item={item} space={elsewhere(item)} today={today} />
               <Button
                 title="Take off"
-                accessibilityLabel={`Take off “${item.title}”`}
+                accessibilityLabel={`Take off “${titleOf(item)}”`}
                 disabled={archivedSpaceOf(state, item) !== undefined}
                 onPress={() => sync.takeOffPage(sticker.id)}
               />
@@ -90,7 +91,7 @@ function ItemLines({ item, space, today }: { item: Item; space?: Space; today: s
     <>
       <KindMark kind={item.kind} />
       <View style={styles.lines}>
-        <Text style={text.entry}>{item.title}</Text>
+        <Text style={text.entry}>{titleOf(item)}</Text>
         <SecondLine space={space} details={rowDetails(item, { today })} />
       </View>
     </>

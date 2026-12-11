@@ -9,6 +9,7 @@ import {
   itemPageId,
   itemPositionProblem,
   itemTitleProblem,
+  noteTitleProblem,
   orderBetween,
   parseRepeat,
   type RepeatFrom as RepeatFromName,
@@ -55,8 +56,9 @@ const badTime = "A task's time must be hours and minutes, as in “19:00”.";
 export type ItemKindName = "task" | "event" | "note";
 
 /** Creates a task, an event or a note in a space the member sees, with a trimmed title that isn't
- *  blank or too long. A task's date is a day or empty, and a note has none. An event needs a time
- *  and a space with a Google calendar, whose time zone dates it. */
+ *  too long, and isn't blank but on a note, which can be untitled. A task's date is a day or empty,
+ *  and a note has none. An event needs a time and a space with a Google calendar, whose time zone
+ *  dates it. */
 export function createItem(
   sql: SqlStorage,
   memberId: string,
@@ -69,7 +71,8 @@ export function createItem(
   if (itemExisted(sql, item.itemId)) return { refused: "An item with this id already exists." };
   if (!canSee(sql, memberId, item.spaceId)) return { refused: "There's no such space." };
   const title = item.title.trim();
-  const problem = itemTitleProblem(title) ?? itemDescriptionProblem(item.description);
+  const titleProblem = kind === "note" ? noteTitleProblem(title) : itemTitleProblem(title);
+  const problem = titleProblem ?? itemDescriptionProblem(item.description);
   if (problem) return { refused: problem };
   const event = item.kind === ItemKind.EVENT;
   const time = event ? eventTimeIn(item) : null;
@@ -330,8 +333,9 @@ type ItemRow = {
 type Field = "title" | "description" | "date" | "time";
 
 /** Changes an item's title, description, date or time, unless a later change to it won, refusing
- *  values `checkField` refuses. Only a task with a date can have a time, and clearing its date
- *  clears its time. Changing a deleted item has no effect. */
+ *  values `checkField` refuses. Only a note's title can be emptied, which leaves it untitled. Only
+ *  a task with a date can have a time, and clearing its date clears its time. Changing a deleted
+ *  item has no effect. */
 export function setItemField(
   sql: SqlStorage,
   memberId: string,
@@ -344,6 +348,9 @@ export function setItemField(
   if ("refused" in checked) return checked;
   const found = itemFor(sql, memberId, itemId);
   if (!("item" in found)) return found.applied;
+  const untitled =
+    field === "title" && found.item.kind !== "note" && itemTitleProblem(value.trim());
+  if (untitled) return { refused: untitled };
   if (field === "date" && found.item.kind === "event") return { refused: eventDateIsSet };
   if (field === "date" && found.item.kind === "note") return { refused: noteHasNoDate };
   if (field === "time" && found.item.kind !== "task") {
@@ -930,7 +937,7 @@ function checkField(field: Field, value: string): { value: string | null } | { r
   switch (field) {
     case "title": {
       const title = value.trim();
-      const problem = itemTitleProblem(title);
+      const problem = noteTitleProblem(title);
       return problem ? { refused: problem } : { value: title };
     }
     case "description": {

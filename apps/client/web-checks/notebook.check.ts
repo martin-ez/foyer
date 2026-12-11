@@ -15,6 +15,7 @@ import {
   notePage,
   openNotebookOf,
   putNotebookBack,
+  renameNote,
   typeOn,
 } from "./notes";
 import { choosePageTool } from "./pages";
@@ -268,12 +269,14 @@ test("opens a space's notebook on a fresh page, which makes nothing until someth
   await expect(noteMenu(page)).toBeEnabled();
   await chooseFromNoteMenu(page, "Rename");
   const titleField = page.getByRole("textbox", { name: "Note title" });
-  await expect(titleField).toHaveValue(/^Note, /);
-  const title = await titleField.inputValue();
-  await titleField.fill("");
-  await expect(page.getByText("A title can't be blank.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(titleField).toHaveValue("");
+  await expect(titleField).toHaveAttribute("placeholder", /^Note, /);
+  const title = (await titleField.getAttribute("placeholder")) ?? "";
   await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await renameNote(page, "Seeds");
+  await expect(notePage(page, "Seeds", 1)).toBeVisible();
+  await renameNote(page, "");
   await expect(titleField).toBeHidden();
   await putNotebookBack(page);
   await openNotebookOf(page, space);

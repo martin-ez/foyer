@@ -18,10 +18,11 @@ import { archivedSpaceOf } from "../sync/household-sync";
 import {
   headOf,
   type NotePage,
-  newNoteTitle,
   notebookPages,
   notesInOrder,
   pageChangedToday,
+  titleOf,
+  untitledNoteTitle,
 } from "./notes";
 import { usePageTurn } from "./use-page-turn";
 
@@ -95,13 +96,12 @@ export function useNotebook(
   const settled = state.status !== "connecting" && state.status !== "catching-up";
 
   const startFresh = (noteId = newId()): FreshNote => {
-    const started = { noteId, title: newNoteTitle(today), day: today };
-    sync.startFreshNote({ noteId, spaceId, title: started.title });
+    const started = { noteId };
+    sync.startFreshNote({ noteId, spaceId });
     setFresh(started);
     return started;
   };
   let freshNote = fresh !== null && !state.items.has(fresh.noteId) ? fresh : null;
-  if (freshNote !== null && freshNote.day !== today) freshNote = startFresh(freshNote.noteId);
   if (freshNote === null && writable && settled) freshNote = startFresh();
   else if (freshNote === null && fresh !== null) setFresh(null);
   const freshAtEnd = writable ? freshNote : null;
@@ -115,6 +115,7 @@ export function useNotebook(
   }
 
   const changedToday = pageChangedToday(notePages, state.pages, today);
+  const changedNote = changedToday && state.items.get(changedToday.noteId);
   const shown =
     pages.find(({ pageId }) => pageId === shownPageId) ??
     (shownPageId === null ? changedToday : null) ??
@@ -142,13 +143,13 @@ export function useNotebook(
   const headOn = (page: NotePage): ReactNode => {
     const head = space && headOf(page, state.items.get(page.noteId), isFresh(page), today);
     if (!head) return null;
-    const size = sizeOf(openPageOf(page, freshAtEnd), state.pages);
+    const size = sizeOf(openPageOf(page, freshAtEnd, today), state.pages);
     return <NotebookHead page={size} space={space} {...head} />;
   };
   const before = at > 0 ? pages[at - 1] : undefined;
   const after = at >= 0 ? pages[at + 1] : undefined;
   const sizeOn = (page: NotePage | undefined) =>
-    page ? sizeOf(openPageOf(page, freshAtEnd), state.pages) : null;
+    page ? sizeOf(openPageOf(page, freshAtEnd, today), state.pages) : null;
   const guidesOn = (page: NotePage | undefined) => (page ? sync.guidesOf(page.pageId) : null);
   const previousSize = sizeOn(before);
   const nextSize = sizeOn(after);
@@ -168,7 +169,7 @@ export function useNotebook(
 
   return {
     name,
-    size: shown ? sizeOf(openPageOf(shown, freshAtEnd), state.pages) : undefined,
+    size: shown ? sizeOf(openPageOf(shown, freshAtEnd, today), state.pages) : undefined,
     where: shown ? `Page ${at + 1} of ${pages.length}` : undefined,
     turning,
     onTurn: canGoOn ? () => turn.step(1) : undefined,
@@ -190,7 +191,11 @@ export function useNotebook(
             letGo: turn.letGo,
           }}
         >
-          <PageView page={openPageOf(shown, freshAtEnd)} bound={{ turned: at }} onOpenItem={open}>
+          <PageView
+            page={openPageOf(shown, freshAtEnd, today)}
+            bound={{ turned: at }}
+            onOpenItem={open}
+          >
             {headOn(shown)}
           </PageView>
         </PageTurningContext>
@@ -217,7 +222,7 @@ export function useNotebook(
     openItem: open,
     summary: {
       notes: notesInOrder(state.items.values()).filter((item) => item.spaceId === spaceId).length,
-      changedToday: changedToday ? (state.items.get(changedToday.noteId)?.title ?? null) : null,
+      changedToday: changedNote ? titleOf(changedNote) : null,
     },
     reopen: () => setShownPageId(null),
   };
@@ -232,14 +237,20 @@ function useRulingOf(guides: PageGuides | null, size: PageSize | null): Ruling |
   );
 }
 
-type FreshNote = { noteId: string; title: string; day: string };
+type FreshNote = { noteId: string };
 
 function freshPageOf(fresh: FreshNote): NotePage {
   return { noteId: fresh.noteId, pageId: itemPageId(fresh.noteId), number: 1 };
 }
 
-function openPageOf({ noteId, pageId, number }: NotePage, fresh?: FreshNote | null): OpenPage {
-  const title = fresh?.noteId === noteId ? { title: fresh.title } : {};
+/** The page someone opens, naming a `fresh` page's note as it will be named once it's made
+ *  `today`. */
+function openPageOf(
+  { noteId, pageId, number }: NotePage,
+  fresh: FreshNote | null,
+  today: string,
+): OpenPage {
+  const title = fresh?.noteId === noteId ? { title: untitledNoteTitle(today) } : {};
   return pageId === itemPageId(noteId)
     ? { kind: "item", itemId: noteId, number, ...title }
     : { kind: "item", itemId: noteId, pageId, number };
