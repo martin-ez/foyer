@@ -5,8 +5,9 @@ import { useLayout } from "../design/styles";
 import { sizes } from "../design/tokens";
 import { addDays } from "../page/calendar-date";
 import { type OpenPage, pageIdOf, sizeOf } from "../page/open-page";
-import { PageBesideList } from "../page/page-beside-list";
+import { PageBesideList, type Spread } from "../page/page-beside-list";
 import { PageFitContext, type PageFitting } from "../page/page-fit";
+import { PageOnPhone } from "../page/page-on-phone";
 import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
@@ -29,13 +30,19 @@ type DayPageProps = {
  *  where it can take the whole width and then turns to the next day from its edge. */
 export function DayBesideList({
   title,
+  name,
+  where,
   list,
   onSpread,
   ...page
 }: DayPageProps & {
   title: ReactNode;
+  /** What the day is called, and its date where that says more, which the strip says while its
+   *  page is edge to edge. */
+  name: string;
+  where?: string;
   list: ReactNode;
-  onSpread: (spread: boolean) => void;
+  onSpread: (spread: Spread) => void;
 }) {
   const { state } = useHousehold();
   const ahead = useAhead();
@@ -47,6 +54,8 @@ export function DayBesideList({
       list={list}
       page={sizeOf({ kind: "day", date: page.day }, state.pages)}
       aside={width + gap}
+      name={name}
+      where={where}
       onSpread={onSpread}
       onTurn={() => page.onShow(addDays(ahead({ span: "day", date: page.day }).date, 1))}
     >
@@ -57,23 +66,39 @@ export function DayBesideList({
   );
 }
 
-/** A day's page on a phone, under the view's title: as tall as the room, or as wide when the room
- *  is wider, with its hours beside its left edge and the rest of it off the right edge, to move
- *  along. */
-export function DayOnPhone(page: DayPageProps) {
+/** A day's page on a phone, under what's `above` it, such as the view's title: as tall as the room,
+ *  or as wide when the room is wider, with its hours beside its left edge and the rest of it off the
+ *  right edge, to move along. Two fingers spread it over what's above it, to the screen's edges. */
+export function DayOnPhone({
+  above,
+  name,
+  where,
+  ...page
+}: DayPageProps & {
+  above: ReactNode;
+  /** What the day is called, and its date where that says more, which the strip says while its
+   *  page is edge to edge. */
+  name: string;
+  where?: string;
+}) {
   const { state } = useHousehold();
   const { margin } = useLayout();
   const { width, gap } = sizes.aroundPage.hours;
-  const fitting = useMemo<PageFitting>(
-    () => ({ fit: "height", aside: margin + width + gap }),
-    [margin, width, gap],
-  );
+  const size = sizeOf({ kind: "day", date: page.day }, state.pages);
   return (
-    <PageFitContext value={fitting}>
-      <MovingPaper size={sizeOf({ kind: "day", date: page.day }, state.pages)}>
+    <PageOnPhone
+      kind="day"
+      name={name}
+      where={where}
+      size={size}
+      fit="height"
+      aside={margin + width + gap}
+      above={above}
+    >
+      <MovingPaper size={size}>
         <DayPage {...page} />
       </MovingPaper>
-    </PageFitContext>
+    </PageOnPhone>
   );
 }
 

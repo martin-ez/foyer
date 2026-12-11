@@ -1,5 +1,6 @@
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StyleSheet, Text, View } from "react-native";
+import { FadingRing, TodayRing, useFirstLook } from "../calendar/today-ring";
 import { cardInitialStyle, textState } from "../design/styles";
 import { boxShadow, cards, cardTextStyle, colours, lines, radii } from "../design/tokens";
 import { describeMonth } from "../page/calendar-date";
@@ -55,8 +56,9 @@ function CalendarFace({
   at: Measure;
   scale: number;
 }) {
-  const { band, hole, holeShadow, inset, top, gap, titleGap, day, today, dot, dotGap } =
+  const { band, hole, holeShadow, inset, top, gap, titleGap, day, today, todayRing, dot, dotGap } =
     cards.calendar;
+  const before = useFirstLook("card", contents.days.find((day) => day.today)?.date ?? null);
   const column = at(cards.width - 2 * inset) / 7;
   const weekdays = contents.days.slice(0, 7).map(({ date }) => weekdayInitial(date));
   return (
@@ -96,15 +98,18 @@ function CalendarFace({
           ))}
           {contents.days.map((shown) => {
             const ink = shown.inMonth ? colours.faint : colours.outline;
+            const ring = { width: at(todayRing.across), stroke: at(todayRing.stroke) };
             const number = (
               <Text
                 style={[
                   cardTextStyle(cards.text.day, scale),
                   shown.today
-                    ? textState.reversed
-                    : shown.inMonth
-                      ? null
-                      : { color: colours.outline },
+                    ? textState.alert
+                    : !shown.inMonth
+                      ? { color: colours.outline }
+                      : shown.past
+                        ? textState.past
+                        : null,
                 ]}
               >
                 {dayNumber(shown.date)}
@@ -116,13 +121,14 @@ function CalendarFace({
                 style={[styles.day, { width: column, height: at(day), gap: at(dotGap) }]}
               >
                 {shown.today ? (
-                  <View
-                    style={[
-                      styles.circle,
-                      { width: at(today), height: at(today), backgroundColor: colours.red },
-                    ]}
-                  >
+                  <View style={[styles.circle, { width: at(today), height: at(today) }]}>
                     {number}
+                    <TodayRing {...ring} drawing={before !== null} />
+                  </View>
+                ) : shown.date === before ? (
+                  <View>
+                    {number}
+                    <FadingRing {...ring} />
                   </View>
                 ) : (
                   number

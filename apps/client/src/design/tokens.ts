@@ -47,6 +47,9 @@ export const colours = {
   underTray: "rgba(60, 48, 30, 0.16)",
   /** The lighter dimming over an item's page with another opened on top of it. */
   dimmedUnder: "rgba(31, 29, 26, 0.16)",
+  /** The thin strip a page's bar folds into once the page is edge to edge: its paper, letting a
+   *  little of the page under it through. */
+  strip: "rgba(251, 248, 241, 0.92)",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
@@ -240,6 +243,11 @@ export const sizes = {
     /** The shade along the back cover where it's bound. */
     coverShade: 14,
   },
+  /** The thin strip across the top of a page edge to edge, which its bar folds into, and how far
+   *  in from the screen's left or right edge a swipe that turns the page starts, where only such a
+   *  swipe turns it. */
+  strip: 28,
+  edgeSwipe: 24,
   /** What a view prints around a calendar page: the hours beside a day, in a column `width` wide,
    *  `gap` before the page, when they're at least `apart` on the screen; the weekdays over a month,
    *  `above` it and `inset` into each day; and the dot that starts the line of now. */
@@ -333,19 +341,21 @@ export const textLooks = {
 export const calendarPrint = {
   head: {
     date: { family: "printed", weight: "medium", size: 32, colour: "strong", lineHeight: 1 },
-    today: { disc: 44, size: 28 },
+    /** Today's date, in the middle of a `box`, with a ring drawn around it by hand, `width` by
+     *  `height` and `stroke` wide: on a square, wider than tall around its two digits. */
+    today: { box: 44, width: 53, height: 53, stroke: 2.75 },
     weekday: { family: "printed", weight: "medium", size: 14, colour: "label" },
     count: { family: "printed", weight: "regular", size: 14, colour: "label" },
   },
   square: {
     date: { family: "printed", weight: "medium", size: 24, colour: "strong", lineHeight: 1 },
-    today: { disc: 32, size: 20 },
+    today: { box: 34, width: 48, height: 41, stroke: 2.1 },
     count: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1 },
     countGap: 14,
   },
   smallSquare: {
     date: { family: "printed", weight: "medium", size: 52, colour: "strong", lineHeight: 1 },
-    today: { disc: 66, size: 47 },
+    today: { box: 70, width: 96, height: 76, stroke: 4.5 },
     count: { family: "printed", weight: "medium", size: 35, colour: "label", lineHeight: 1 },
     countGap: 19,
     markGap: 7,
@@ -529,7 +539,8 @@ export const paces = {
   /** A press: a button sinking under the finger and rising again, or something lifting into the
    *  hand. */
   touch: { duration: 120, curve: "arrive" },
-  /** Each stroke of a mark Foyer draws, such as a task's tick. */
+  /** Each stroke of a mark Foyer draws, such as a task's tick, or what it prints on a fresh page
+   *  turned to, such as a notebook's head. */
   ink: { duration: 260, curve: "arrive" },
   /** The line drawn through a ticked task's title, after its tick, quicker as it's straight. */
   strike: { duration: 200, curve: "arrive" },
@@ -559,6 +570,11 @@ export function travelPace(way: "in" | "out", reduceMotion: boolean): Pace {
   if (reduceMotion) return paces.dissolve;
   return way === "in" ? paces.travelIn : paces.travelOut;
 }
+
+/** How a page that takes ink zooms past its steps: at most `closest` times as large as edge to
+ *  edge; how soon a finger's second tap must follow its first, in milliseconds, to toggle edge to
+ *  edge; and how long after the Pencil last wrote it counts as still writing, in milliseconds. */
+export const pageZoom = { closest: 3, doubleTap: 300, writing: 1500 } as const;
 
 /** How long something is held still, in milliseconds, before it lifts into the hand. */
 export const holdToLift = 400;
@@ -693,8 +709,8 @@ export const cards = {
   /** Corners: of paper, of a pad's foot, and of a notebook's outer edge. */
   corners: { paper: 4, foot: 2, edge: 10 },
   /** The Calendar's card, a wall calendar on this month: the band it hangs from, with its hole,
-   *  then its title and a row for each week, today in a circle and a dot under each day with
-   *  events. */
+   *  then its title and a row for each week, today in the middle of a box `today` across with a
+   *  ring drawn around it by hand, and a dot under each day with events. */
   calendar: {
     band: 22.23,
     hole: { size: 15.72, top: 6.67 },
@@ -707,6 +723,7 @@ export const cards = {
     titleGap: 7.86,
     day: 28.92,
     today: 23.27,
+    todayRing: { across: 27.92, stroke: 1.28 },
     dot: 4.45,
     dotGap: 1,
   },
@@ -856,7 +873,7 @@ export const pile = {
   drawingTop: 44,
   /** The paper in small: the day page's rules, `rule` apart from `ruleInset` in, its margin and
    *  how far it lies in, and its stickers; the days of a week or a month, `day` wide from `dayInset`
-   *  in, a month's weeks `week` tall, and the round mark on today. */
+   *  in, a month's weeks `week` tall, and today in a box `today` across, ringed by hand. */
   drawing: {
     ruleInset: 6,
     ruleTop: 3,
@@ -873,6 +890,7 @@ export const pile = {
     dotBelow: 9,
     weekSticker: { width: 12.7, height: 6, first: 16, apart: 8 },
     today: 12,
+    todayRing: { across: 14.4, stroke: 1.1 },
     dot: 3,
   },
   shadow: [

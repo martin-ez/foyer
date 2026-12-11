@@ -5,24 +5,32 @@ import type { Fit, SpreadWidths } from "./sheet-camera";
  *  its top are, in screen points, and how tall the desk is. */
 export type FittedPage = { width: number; left: number; top: number; deskHeight: number };
 
-/** How a page beside a list spreads to the whole width as two fingers zoom it: how wide it is on
- *  the screen now, which its column follows, whether the layout moved it there on its own, as
- *  after a button, rather than the fingers, and who is told how wide the fingers make it. */
+/** How a page zooms in steps as two fingers spread it: how wide it is on the screen now, whether
+ *  its layout moved it there, as after a button or while it settles, rather than the fingers, and
+ *  who is told what the fingers do to it. */
 export type PageSpreading = SpreadWidths & {
   width: number;
   byLayout: boolean;
+  /** Told how wide the fingers make the page. */
   onWidth: (width: number) => void;
+  /** Told the fingers have let go of the page, for it to settle at a step. */
+  onLetGo: () => void;
+  /** Told a touch caught the page, which stops it where it is while it settles. */
+  onCatch: () => void;
+  /** Told a finger tapped the page twice, which takes it edge to edge and back. */
+  onDoubleTap: () => void;
 };
 
 /** How the page of a view opens on its desk, as `Desk` says, and who is told where the page lies
- *  then, such as the bar above it, which is as wide as the page. A page beside a list also says
- *  how it spreads. */
+ *  then, such as the bar above it, which is as wide as the page. A page that zooms in steps also
+ *  says how it spreads, with the desk's `margin`, which shrinks to none edge to edge. */
 export type PageFitting = {
   fit: Fit;
   aside?: number;
   across?: number;
   down?: number;
   from?: number;
+  margin?: number;
   onFitted?: (page: FittedPage) => void;
   spread?: PageSpreading;
 };

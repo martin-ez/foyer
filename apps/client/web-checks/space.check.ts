@@ -9,6 +9,7 @@ import {
   putNotebookBack,
   typeOn,
 } from "./notes";
+import { openFoyerAgain } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { upToDate } from "./sync-status";
 import {
@@ -102,7 +103,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   await saveScreenshot(page, testInfo, "space-task-open");
 });
 
-test("moves a space's list and its notebook's fresh page on to the next day at midnight", async ({
+test("moves a space's list and its notebook's fresh page on to the next day once Foyer is opened again after midnight", async ({
   page,
 }, testInfo) => {
   const real = new Date();
@@ -121,6 +122,9 @@ test("moves a space's list and its notebook's fresh page on to the next day at m
   await expect(page.getByText(`${space} · ${today.weekday} ${today.date}`)).toBeVisible();
 
   await page.clock.fastForward("04:00");
+  await page.clock.runFor(2000);
+  await expect(page.getByLabel(`Note, ${today.date}, page 1`, { exact: true })).toBeVisible();
+  await openFoyerAgain(page);
   await expect(page.getByLabel(`Note, ${next.date}, page 1`, { exact: true })).toBeVisible();
   await expect(page.getByText(`${space} · ${next.weekday} ${next.date}`)).toBeVisible();
   await upToDate(page);

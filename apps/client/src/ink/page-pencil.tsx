@@ -13,6 +13,7 @@ import type { PictureName } from "../design/pictures";
 import { choice, chosen, text } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import type { Point } from "../page/sheet-camera";
+import { useWriting } from "../page/writing";
 import { handleDevLink } from "../shell/dev-links";
 import type { HouseholdSync } from "../sync/household-sync";
 import { eraserReach, strokesCrossedOn } from "./eraser";
@@ -39,6 +40,7 @@ export function PagePencil({
 }) {
   const pencil = useRef<PencilViewHandle>(null);
   const [choice] = usePencilChoice();
+  const writing = useWriting();
   const [drawnUpTo, setDrawnUpTo] = useState(0);
   const [handoffDelay, setHandoffDelay] = useState(0);
   useEffect(() => {
@@ -57,6 +59,7 @@ export function PagePencil({
   const pass = useRef<{ erased: Set<string>; at: Point } | null>(null);
 
   const add = ({ nativeEvent: drawn }: { nativeEvent: StrokeDrawn }) => {
+    writing?.wrote();
     const written = writtenOn(pageId, inkFrom, drawn);
     for (const samples of samplesInPieces(written.samples)) {
       sync.addStroke(written.pageId, {
@@ -72,6 +75,7 @@ export function PagePencil({
   };
 
   const erase = ({ nativeEvent: { phase, x, y, zoom } }: { nativeEvent: EraserMoved }) => {
+    writing?.wrote();
     const at = { x, y };
     if (phase === "start") pass.current = { erased: new Set(), at };
     const current = pass.current;

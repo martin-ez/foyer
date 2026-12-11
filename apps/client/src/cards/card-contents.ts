@@ -16,7 +16,13 @@ export type Place = { kind: "calendar" } | { kind: "inbox" } | { kind: "space"; 
 export type CardItem = { id: string; title: string; kind: "task" | "note" };
 
 /** A day on the Calendar's card. */
-export type CardDay = { date: string; inMonth: boolean; today: boolean; events: boolean };
+export type CardDay = {
+  date: string;
+  inMonth: boolean;
+  today: boolean;
+  past: boolean;
+  events: boolean;
+};
 
 /** What a card shows. */
 export type CardContents =
@@ -105,8 +111,8 @@ function calendarMonth(items: readonly Item[], today: string): CardContents {
 }
 
 /** The days a wall calendar shows for `month`, from the Monday on or before its 1st to the Sunday
- *  on or after its last day, each with whether it's in the month, today, and has events among
- *  `items`. */
+ *  on or after its last day, each with whether it's in the month, today or gone by, and has events
+ *  among `items`. */
 export function monthDays(month: string, items: readonly Item[], today: string): CardDay[] {
   const first = firstDayOfWeek(`${month}-01`);
   const last = addDays(firstDayOfWeek(`${month}-${daysIn(month)}`), 6);
@@ -123,6 +129,7 @@ export function monthDays(month: string, items: readonly Item[], today: string):
       date: day,
       inMonth: monthOf(day) === month,
       today: day === today,
+      past: day < today,
       events: spans.some(({ from, to }) => from <= day && day <= to),
     });
   }

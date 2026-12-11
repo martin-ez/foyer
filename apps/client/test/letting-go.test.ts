@@ -107,6 +107,15 @@ describe("dragging past the first or last rest", () => {
     expect(pastTheEnds([0, 1, 2], 3, "slow")).toBeCloseTo(2.3);
     expect(pastTheEnds([0, 1, 2], 1.5, "slow")).toBe(1.5);
   });
+
+  it("stops at one end and slows down past the other, as asked for each", () => {
+    const ends = { first: "stop", last: "slow" } as const;
+    expect(pastTheEnds([0, 1], -1, ends)).toBe(0);
+    expect(pastTheEnds([0, 1], 2, ends)).toBeCloseTo(1.3);
+    expect(pastTheEnds([0, 1], 0.4, ends)).toBe(0.4);
+    expect(pastTheEnds([0, 1], -1, { first: "slow", last: "stop" })).toBeCloseTo(-0.3);
+    expect(pastTheEnds([0, 1], 2, { first: "slow", last: "stop" })).toBe(1);
+  });
 });
 
 describe("how fast a finger lets go", () => {

@@ -12,7 +12,8 @@ import { type CardWords, PapersOverList } from "../shell/papers-over-list";
 import { pulledAway } from "../shell/sheet-place";
 import { DayTasks, listedItems } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
-import { TodayEventTicket } from "../today/today-event-ticket";
+import { TodayEventTicket, useEventTicket } from "../today/today-event-ticket";
+import { todayTitle } from "../today/today-title";
 import { CalendarMonth } from "./calendar-month";
 import { weekDays } from "./calendar-title";
 import { CalendarTitleRow } from "./calendar-title-row";
@@ -24,8 +25,9 @@ import { ConnectGooglePrompt } from "./google-calendar-views";
 import { Moving, useAhead, useSwipeAlong } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
-import { PileCard, type PileFace, paperNames, weekInSmall } from "./pile-card";
+import { PileCard, type PileFace, paperNames } from "./pile-card";
 import { useMinute } from "./use-minute";
+import { weekInSmall } from "./week-in-small";
 
 /** The Calendar on a phone: the list of the view's day, which swiping sideways moves a day, with
  *  the day's page, its week or its month laid over it from the pile in the corner. Whichever
@@ -84,27 +86,32 @@ function DayPaper({
   onView: (view: CalendarView) => void;
 }) {
   const opened = useOpenedOnDay();
+  const named = todayTitle(day, today);
   const show = (next: CalendarView) => {
     opened.stopAdding();
     onView(next);
   };
   return (
     <PageToolsHolder inTitle compact>
-      <View style={styles.fill}>
-        <CalendarTitleRow
-          view={{ span: "day", date: day, page: true }}
-          today={today}
-          onView={show}
-        />
-        {opened.shown}
-        <DayOnPhone
-          day={day}
-          today={today}
-          onOpenItem={opened.open}
-          onAddAt={opened.addAt}
-          onShow={(date) => show({ span: "day", date, page: true })}
-        />
-      </View>
+      <DayOnPhone
+        day={day}
+        today={today}
+        name={named.title}
+        where={named.subtitle}
+        above={
+          <>
+            <CalendarTitleRow
+              view={{ span: "day", date: day, page: true }}
+              today={today}
+              onView={show}
+            />
+            {opened.shown}
+          </>
+        }
+        onOpenItem={opened.open}
+        onAddAt={opened.addAt}
+        onShow={(date) => show({ span: "day", date, page: true })}
+      />
     </PageToolsHolder>
   );
 }
@@ -147,7 +154,9 @@ function DayList({
 function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: string) => void }) {
   const { state } = useHousehold();
   const now = useMinute();
-  const event = eventTodayShows(listedItems(state), new Date(now));
+  const { shown: event, ended } = useEventTicket(
+    eventTodayShows(listedItems(state), new Date(now)),
+  );
   return (
     <DayTasks
       day={today}
@@ -156,6 +165,7 @@ function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: 
         event ? (
           <TodayEventTicket
             shown={event}
+            ended={ended}
             space={state.spaces.find(({ id }) => id === event.event.spaceId)}
             onOpen={() => onOpenItem(event.event.id)}
           />

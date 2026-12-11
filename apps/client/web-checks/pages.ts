@@ -1,5 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/** Leaves Foyer and opens it again, as going to another window and coming back to it does. */
+export async function openFoyerAgain(page: Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(new Event("focus"));
+  });
+}
+
 /** The day `days` days from today, by the browser's clock and time zone, as the app describes it,
  *  such as "Tuesday, November 17, 2026" in American English. */
 export function describeDayInBrowser(page: Page, days: number): Promise<string> {

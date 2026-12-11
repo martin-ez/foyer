@@ -13,6 +13,7 @@ import {
   createSpaceOfItsOwn,
   detailsOf,
   itemLayer,
+  lyingStill,
   openDetails,
   openSpaceOfItsOwn,
   stickerOf,
@@ -119,6 +120,35 @@ test("opens a sticker's task on top of the layer it's on, and closes back to tha
   await tapAround(page);
   await expect(itemLayer(page, parent)).toBeHidden();
   await expect(taskRow(page, title)).toBeVisible();
+});
+
+test("grows a sticker's page out of the sticker", async ({ page }) => {
+  const { parent, title } = await taskWithOneUnder(page);
+  await taskRow(page, parent).click();
+  await lyingStill(itemLayer(page, parent));
+  const sticker = await boxOf(stickerOf(page, title));
+  await page.evaluate((label) => {
+    const boxes: { x: number; y: number; width: number }[] = [];
+    Object.assign(window, { layerBoxes: boxes });
+    const record = () => {
+      const layer = document.querySelector(`[role="dialog"][aria-label="${label}"]`);
+      if (layer) boxes.push(layer.getBoundingClientRect());
+      if (boxes.length < 600) requestAnimationFrame(record);
+    };
+    requestAnimationFrame(record);
+  }, title);
+
+  await stickerOf(page, title).click();
+
+  await expect(itemLayer(page, title)).toBeVisible();
+  const boxes = await page.evaluate(
+    () =>
+      (window as unknown as { layerBoxes: { x: number; y: number; width: number }[] }).layerBoxes,
+  );
+  const first = boxes[0] ?? { x: 0, y: 0, width: 0 };
+  expect(Math.abs(first.x - sticker.x)).toBeLessThan(2);
+  expect(Math.abs(first.y - sticker.y)).toBeLessThan(2);
+  expect(Math.abs(first.width - sticker.width)).toBeLessThan(2);
 });
 
 function openInAddress(page: Page): string[] {
@@ -271,14 +301,13 @@ test("hides the view's sheet while an item is open in front of it, and shows it 
   await expect(sticking).toBeVisible();
 });
 
-test("closes a task's page pulled down far enough on a phone, and springs back when let go early", async ({
+test("closes a task's page pulled down far enough, and springs back when let go early", async ({
   page,
 }) => {
-  test.skip(test.info().project.name !== "phone", "Only a phone's layer is pulled down");
   const title = await addTask(page);
   await taskRow(page, title).click();
   const layer = itemLayer(page, title);
-  await expect(layer).toBeVisible();
+  await lyingStill(layer);
   const head = layer.getByRole("button", { name: `${title}, No date` });
   const resting = await boxOf(layer);
 

@@ -467,39 +467,48 @@ function markStyle(mark: Mark, scale: number, width: number, colour: string) {
   } as const;
 }
 
-/** A ring drawn around something as if by pen, such as around today, `width` by `height` points:
- *  a loop that starts at its top, goes round once and a little more, closing a little inside where
- *  it began. Screen readers skip it. */
+/** A ring drawn around something as if by pen, such as around today, `width` by `height` points
+ *  and `stroke` wide: a loop from its top, round once and a little more. Given `drawn`, it's drawn
+ *  as a hand draws it, as `drawn` goes from 0 to 1. Screen readers skip it. */
 export function HandRing({
   width,
   height,
   colour,
+  stroke = lines.stroke,
+  drawn,
 }: {
   width: number;
   height: number;
   colour: string;
+  stroke?: number;
+  drawn?: Animated.Value;
 }) {
   const points = Array.from({ length: ringSteps + 1 }, (_, step) => {
     const along = step / ringSteps;
     const angle = ringStart + along * ringTurn;
     const reach = 1 - ringCloses * along + ringWobble * Math.sin(3 * angle);
     return [
-      width / 2 + (width / 2 - lines.stroke) * reach * Math.cos(angle),
-      height / 2 + (height / 2 - lines.stroke) * reach * Math.sin(angle),
+      width / 2 + (width / 2 - stroke) * reach * Math.cos(angle),
+      height / 2 + (height / 2 - stroke) * reach * Math.sin(angle),
     ] as const;
+  });
+  const ring = points.slice(1).map(([x2, y2], step): Line => {
+    const [x1, y1] = points[step] ?? [x2, y2];
+    return [x1, y1, x2, y2];
   });
   return (
     <View aria-hidden style={[styles.over, { width, height }]}>
-      {points.slice(1).map(([x2, y2], step) => {
-        const [x1, y1] = points[step] ?? [x2, y2];
-        return (
+      {drawn ? (
+        <DrawnLines lines={ring} width={stroke} colour={colour} drawn={drawn} />
+      ) : (
+        ring.map((line, step) => (
           <View
             // biome-ignore lint/suspicious/noArrayIndexKey: a ring's lines never change order.
             key={step}
-            style={markStyle({ line: [x1, y1, x2, y2] }, 1, lines.stroke, colour)}
+            style={markStyle({ line }, 1, stroke, colour)}
           />
-        );
-      })}
+        ))
+      )}
     </View>
   );
 }

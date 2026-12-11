@@ -1,7 +1,7 @@
 import { a4Portrait } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import { layers, sizes } from "../src/design/tokens";
-import { grownFrom, layerPlace } from "../src/shell/layer-place";
+import { grownFrom, layerPlace, shrinkingBack } from "../src/shell/layer-place";
 
 const ratio = a4Portrait.width / a4Portrait.height;
 const close = sizes.touchTarget;
@@ -92,20 +92,69 @@ describe("layerPlace on a phone", () => {
 describe("grownFrom", () => {
   const place = { left: 100, top: 50, width: 400, height: 600 };
 
-  it("starts a layer small, its middle on the point that opened it", () => {
+  it("starts a layer on the box of the sticker that opened it, as wide as it and cut off at its foot", () => {
+    const sticker = { left: 300, top: 500, width: 100, height: 30 };
+
+    const start = grownFrom(place, sticker);
+
+    expect(place.left + start.x).toBe(sticker.left);
+    expect(place.top + start.y).toBe(sticker.top);
+    expect(place.width * start.scale).toBe(sticker.width);
+    expect(start.height * start.scale).toBeCloseTo(sticker.height);
+  });
+
+  it("never cuts a layer off below its own foot, from a box taller than its page", () => {
+    const tall = { left: 300, top: 100, width: 40, height: 200 };
+
+    const start = grownFrom(place, tall);
+
+    expect(start.height).toBe(place.height);
+  });
+
+  it("starts a layer as its whole page in small, its middle on the point that opened it", () => {
     const start = grownFrom(place, { x: 40, y: 700 });
 
-    expect(start.x).toBe(40 - 300);
-    expect(start.y).toBe(700 - 350);
+    expect(place.left + start.x + (place.width * start.scale) / 2).toBeCloseTo(40);
+    expect(place.top + start.y + (place.height * start.scale) / 2).toBeCloseTo(700);
+    expect(start.height).toBe(place.height);
     expect(start.scale).toBeGreaterThan(0);
     expect(start.scale).toBeLessThan(1);
   });
 
-  it("starts a layer from its own middle without a point", () => {
+  it("starts a layer in small around its own middle without a point", () => {
     const start = grownFrom(place, null);
 
-    expect(start.x).toBe(0);
-    expect(start.y).toBe(0);
+    expect(start.x + (place.width * start.scale) / 2).toBeCloseTo(place.width / 2);
+    expect(start.y + (place.height * start.scale) / 2).toBeCloseTo(place.height / 2);
     expect(start.scale).toBeLessThan(1);
+  });
+});
+
+describe("shrinkingBack", () => {
+  it("goes straight from where the layer was pulled to what it grew out of", () => {
+    const back = shrinkingBack({ x: 30, y: 400 }, 0, 0);
+
+    expect(back.distance).toBeCloseTo(Math.hypot(30, 400));
+  });
+
+  it("starts at the finger's speed along that way, in its share of the way a second", () => {
+    const below = shrinkingBack({ x: 0, y: 500 }, 100, 1);
+
+    expect(below.distance).toBe(400);
+    expect(below.speed * below.distance).toBeCloseTo(1000);
+  });
+
+  it("counts only the part of the finger's speed that goes its way", () => {
+    const aside = shrinkingBack({ x: 300, y: 500 }, 100, 1);
+
+    expect(aside.speed * aside.distance).toBeCloseTo(800);
+  });
+
+  it("starts from rest where what it grew out of lies above where it was let go", () => {
+    expect(shrinkingBack({ x: 0, y: 50 }, 300, 2).speed).toBe(0);
+  });
+
+  it("doesn't move when it's let go on what it grew out of", () => {
+    expect(shrinkingBack({ x: 0, y: 120 }, 120, 2)).toEqual({ distance: 0, speed: 0 });
   });
 });

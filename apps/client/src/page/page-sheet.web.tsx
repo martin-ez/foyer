@@ -2,7 +2,7 @@ import type { PageSize } from "@foyer/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { Canvas, Group } from "react-native-skia";
-import { colours } from "../design/tokens";
+import { colours, pageZoom, sizes } from "../design/tokens";
 import { DeskDrawing } from "./desk-drawing";
 import { InkSnapshots } from "./ink-snapshots";
 import type { Bound, Ruling } from "./page-drawing";
@@ -17,7 +17,6 @@ import {
   type Desk,
   type Fit,
   fitsAcross,
-  fittedCamera,
   openingCamera,
   type Point,
   panCamera,
@@ -32,6 +31,7 @@ import {
 } from "./sheet-camera";
 import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
+import { useWriting } from "./writing";
 
 /** A page on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout asks.
  *  Pinching, or scrolling with ctrl held, zooms it; dragging or scrolling moves it, and dragging
@@ -82,25 +82,28 @@ export function PageSheet({
   const pointing = useRef<((at: Point) => void) | undefined>(undefined);
   const tapping = useRef<((at: Point) => void) | undefined>(undefined);
   const [held, setHeld] = useState(false);
-  const { fit, aside, across, down, from, onFitted, spread } = usePageFitting();
+  const { fit, aside, across, down, from, margin, onFitted, spread } = usePageFitting();
   const spreading = useRef(spread);
   spreading.current = spread;
+  const writing = useWriting();
+  const latestWriting = useRef(writing);
+  latestWriting.current = writing;
   const turning = usePageTurning();
   const latestTurning = useRef(turning);
   latestTurning.current = turning;
-  const placing = { fit, aside, across, down, from };
+  const placing = { fit, aside, across, down, from, margin };
   const fitting = useRef(placing);
   fitting.current = placing;
   const [desk, setDesk] = useState<{ view: Desk; camera: Camera; fit: Fit }>({
-    view: { width: 0, height: 0, aside, across, down, from },
+    view: { width: 0, height: 0, aside, across, down, from, margin },
     camera: { x: 0, y: 0, scale: 0 },
     fit,
   });
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    const { aside, across, down, from } = fitting.current;
-    const view = { width, height, aside, across, down, from };
+    const { aside, across, down, from, margin } = fitting.current;
+    const view = { width, height, aside, across, down, from, margin };
     setDesk((before) => ({
       view,
       camera: spreading.current
@@ -113,15 +116,19 @@ export function PageSheet({
   };
   useEffect(() => {
     setDesk((before) => {
-      const placing = { fit, aside, across, down, from };
-      if (spreading.current || fitsAs(before, placing)) return before;
-      const view = { ...before.view, aside, across, down, from };
+      const placing = { fit, aside, across, down, from, margin };
+      if (spreading.current) {
+        const view = { ...before.view, aside, across, down, from, margin };
+        return { ...before, view };
+      }
+      if (fitsAs(before, placing)) return before;
+      const view = { ...before.view, aside, across, down, from, margin };
       return { view, camera: openingCamera(view, page.current, fit), fit };
     });
-  }, [fit, aside, across, down, from]);
+  }, [fit, aside, across, down, from, margin]);
   const shownDesk = useRef(desk.view);
   shownDesk.current = desk.view;
-  const opening = openingCamera({ ...desk.view, aside, across, down, from }, size, fit);
+  const opening = openingCamera({ ...desk.view, aside, across, down, from, margin }, size, fit);
   const fittedWidth = size.width * opening.scale;
   useEffect(() => {
     if (fittedWidth > 0) {
@@ -155,27 +162,36 @@ export function PageSheet({
           pan,
           spread,
         );
+        shown.current = zoomed.camera;
         setDesk((before) => ({ ...before, camera: zoomed.camera }));
         spread.onWidth(zoomed.width);
       },
       pan: (by) => {
         const spread = spreading.current;
+        if (!spread) {
+          setDesk((before) => ({
+            ...before,
+            camera: panCamera(before.camera, before.view, page.current, by),
+          }));
+          return;
+        }
         const from = shown.current;
-        setDesk((before) => ({
-          ...before,
-          camera: spread
-            ? spreadCamera(
-                { ...from, x: from.x + by.x, y: from.y + by.y },
-                before.view,
-                page.current,
-                page.current.width * from.scale,
-                spread,
-              )
-            : panCamera(before.camera, before.view, page.current, by),
-        }));
+        const camera = spreadCamera(
+          { ...from, x: from.x + by.x, y: from.y + by.y },
+          shownDesk.current,
+          page.current,
+          page.current.width * from.scale,
+          spread,
+        );
+        shown.current = camera;
+        setDesk((before) => ({ ...before, camera }));
       },
       point: (at) => pointing.current?.(at),
       tap: (at) => tapping.current?.(at),
+      doubleTaps: () => spreading.current !== undefined,
+      doubleTap: () => spreading.current?.onDoubleTap(),
+      letGo: () => spreading.current?.onLetGo(),
+      catch: () => spreading.current?.onCatch(),
       hold: setHeld,
       pull: {
         starts: () =>
@@ -185,9 +201,13 @@ export function PageSheet({
         letGo: (time) => pulling.current?.letGo(time),
       },
       swipe: {
-        turns: () =>
-          latestTurning.current?.swipes === true &&
-          fitsAcross(shownDesk.current, page.current, shown.current.scale),
+        turns: (at) => {
+          if (latestTurning.current?.swipes !== true) return false;
+          const fromEdge =
+            at.x <= sizes.edgeSwipe || at.x >= shownDesk.current.width - sizes.edgeSwipe;
+          if (latestWriting.current?.writing()) return fromEdge;
+          return fromEdge || fitsAcross(shownDesk.current, page.current, shown.current.scale);
+        },
         catches: () => latestTurning.current?.swipes === true && latestTurning.current.catches(),
         hold: (dx, time, since) =>
           latestTurning.current?.hold(page.current.width * shown.current.scale, dx, time, since),
@@ -200,11 +220,9 @@ export function PageSheet({
   const camera = spread
     ? spreadCamera(
         desk.camera.scale > 0 ? desk.camera : opening,
-        desk.view,
+        { ...desk.view, aside, margin },
         size,
-        spread.width > spread.beside + spreadSlop
-          ? spread.width
-          : size.width * fittedCamera(desk.view, size).scale,
+        spread.width > spread.smallest + spreadSlop ? spread.width : size.width * opening.scale,
         spread,
       )
     : desk.camera.scale > 0 && fitsAs(desk, placing)
@@ -295,14 +313,22 @@ function cameraTransform({ x, y, scale }: Camera) {
 
 function fitsAs(
   desk: { view: Desk; fit: Fit },
-  fitting: { fit: Fit; aside?: number; across?: number; down?: number; from?: number },
+  fitting: {
+    fit: Fit;
+    aside?: number;
+    across?: number;
+    down?: number;
+    from?: number;
+    margin?: number;
+  },
 ): boolean {
   return (
     desk.fit === fitting.fit &&
     desk.view.aside === fitting.aside &&
     desk.view.across === fitting.across &&
     desk.view.down === fitting.down &&
-    desk.view.from === fitting.from
+    desk.view.from === fitting.from &&
+    desk.view.margin === fitting.margin
   );
 }
 
@@ -311,6 +337,10 @@ type Gestures = {
   pan(by: Point): void;
   point(at: Point): void;
   tap(at: Point): void;
+  doubleTaps(): boolean;
+  doubleTap(): void;
+  letGo(): void;
+  catch(): void;
   hold(held: boolean): void;
   pull: {
     starts(): boolean;
@@ -319,7 +349,7 @@ type Gestures = {
     letGo(time: number): void;
   };
   swipe: {
-    turns(): boolean;
+    turns(at: Point): boolean;
     catches(): boolean;
     hold(dx: number, time: number, since: number): void;
     follow(dx: number, time: number): void;
@@ -341,6 +371,8 @@ type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: nu
 
 const still: Point = { x: 0, y: 0 };
 
+const wheelLetsGoAfter = 150;
+
 function followGestures(element: HTMLElement, gestures: Gestures): () => void {
   const pointersOnScreen = new Map<number, Point>();
   let tapFrom: { pointerId: number; at: Point } | null = null;
@@ -351,6 +383,34 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     drag = null;
   };
   let gestureScale = 1;
+  let lastTap: { at: Point; time: number; waiting: ReturnType<typeof setTimeout> } | null = null;
+  let wheelZooming: ReturnType<typeof setTimeout> | null = null;
+  const wheelZoomed = () => {
+    if (wheelZooming) clearTimeout(wheelZooming);
+    wheelZooming = setTimeout(() => {
+      wheelZooming = null;
+      gestures.letGo();
+    }, wheelLetsGoAfter);
+  };
+  const tapped = (point: Point, time: number) => {
+    if (!gestures.doubleTaps()) {
+      gestures.tap(point);
+      return;
+    }
+    const last = lastTap;
+    if (last && time - last.time < pageZoom.doubleTap && distance(last.at, point) < tapSlop * 4) {
+      clearTimeout(last.waiting);
+      lastTap = null;
+      gestures.doubleTap();
+      return;
+    }
+    if (last) clearTimeout(last.waiting);
+    const waiting = setTimeout(() => {
+      lastTap = null;
+      gestures.tap(point);
+    }, pageZoom.doubleTap);
+    lastTap = { at: point, time, waiting };
+  };
   const endPull = (event: PointerEvent) => {
     if (pull?.pointerId !== event.pointerId) return;
     if (pull.pulling) gestures.pull.letGo(event.timeStamp);
@@ -402,7 +462,10 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         element.setPointerCapture(event.pointerId);
         const first = pointersOnScreen.size === 0;
         const caught = first && gestures.swipe.catches();
-        if (first) gestures.hold(true);
+        if (first) {
+          gestures.hold(true);
+          gestures.catch();
+        }
         tapFrom =
           first && !caught && event.button === 0
             ? { pointerId: event.pointerId, at: at(event) }
@@ -422,7 +485,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
             pointerId: event.pointerId,
             from: at(event),
             since: event.timeStamp,
-            way: caught ? "swiping" : gestures.swipe.turns() ? "deciding" : "panning",
+            way: caught ? "swiping" : gestures.swipe.turns(at(event)) ? "deciding" : "panning",
             last: at(event),
           };
           if (caught) gestures.swipe.hold(0, event.timeStamp, event.timeStamp);
@@ -461,7 +524,10 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       "pointerup",
       (event: PointerEvent) => {
         pointersOnScreen.delete(event.pointerId);
-        if (pointersOnScreen.size === 0) gestures.hold(false);
+        if (pointersOnScreen.size === 0) {
+          gestures.hold(false);
+          gestures.letGo();
+        }
         endPull(event);
         if (drag?.pointerId === event.pointerId && drag.way === "swiping") {
           gestures.swipe.letGo(event.timeStamp);
@@ -470,14 +536,17 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         const from = tapFrom;
         if (from?.pointerId !== event.pointerId) return;
         tapFrom = null;
-        if (distance(from.at, at(event)) < tapSlop) gestures.tap(at(event));
+        if (distance(from.at, at(event)) < tapSlop) tapped(at(event), event.timeStamp);
       },
     ],
     [
       "pointercancel",
       (event: PointerEvent) => {
         pointersOnScreen.delete(event.pointerId);
-        if (pointersOnScreen.size === 0) gestures.hold(false);
+        if (pointersOnScreen.size === 0) {
+          gestures.hold(false);
+          gestures.letGo();
+        }
         tapFrom = null;
         endPull(event);
         if (drag?.pointerId === event.pointerId) stopSwiping(event.timeStamp);
@@ -489,8 +558,12 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         event.preventDefault();
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
         const delta = { x: event.deltaX * unit, y: event.deltaY * unit };
-        if (event.ctrlKey) gestures.zoom(2 ** (-delta.y / 200), at(event), still);
-        else gestures.pan({ x: -delta.x, y: -delta.y });
+        if (event.ctrlKey) {
+          gestures.zoom(2 ** (-delta.y / 200), at(event), still);
+          wheelZoomed();
+        } else {
+          gestures.pan({ x: -delta.x, y: -delta.y });
+        }
       },
       { passive: false },
     ],
@@ -508,6 +581,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         if (pointersOnScreen.size > 0) return;
         gestures.zoom(event.scale / gestureScale, at(event), still);
         gestureScale = event.scale;
+        wheelZoomed();
       },
     ],
   ];
@@ -518,6 +592,8 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     element.addEventListener(type, listener as EventListener, options);
   }
   return () => {
+    if (lastTap) clearTimeout(lastTap.waiting);
+    if (wheelZooming) clearTimeout(wheelZooming);
     for (const [type, listener, options] of listeners) {
       element.removeEventListener(type, listener as EventListener, options);
     }

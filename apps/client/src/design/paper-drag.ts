@@ -1,5 +1,5 @@
 import { Animated } from "react-native";
-import { crossesLetGo, FingerSpeed, pastTheEnds, restAfterLetGo } from "./letting-go";
+import { crossesLetGo, type Ends, FingerSpeed, pastTheEnds, restAfterLetGo } from "./letting-go";
 import { feel, letGo, moveAt } from "./motion";
 import type { LetGoPoint, Pace } from "./tokens";
 
@@ -9,8 +9,9 @@ export type PaperDragOptions = {
   rests: () => readonly number[];
   /** Where it's let go, and how fast a flick is. */
   letGoAt: LetGoPoint;
-  /** Whether a drag past its first or last rest `stop`s there, or `slow`s down past it. */
-  ends?: "stop" | "slow";
+  /** Whether a drag past its first or last rest `stop`s there, or `slow`s down past it: at both
+   *  ends, or at each as it says. */
+  ends?: Ends;
   /** Whether a phone clicks as a drag crosses its let-go point, either way. */
   felt?: boolean;
   /** Whether a flick carries it on past several rests, as along a row, rather than to the next. */
@@ -114,6 +115,13 @@ export class PaperDrag {
   follow(points: number, time: number): void {
     this.#held?.speed.move(points, time);
     this.#lay(points);
+  }
+
+  /** How fast the finger holding it moves at `time`, in its units a millisecond: nothing while no
+   *  finger holds it, or once the finger has rested. */
+  fingerSpeed(time: number): number {
+    const held = this.#held;
+    return held ? held.speed.at(time) / held.pointsPerUnit : 0;
   }
 
   /** Lets go of it at `time`, at the finger's speed: it goes on to the rest its let-go point gives,

@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Button, CaptureButton } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { backCoverEdge, nextPageEdge, phonePageInset } from "../page/beside-list";
 import { BackCover, BringListBack, TurningEdge } from "../page/page-bar";
-import { type FittedPage, PageFitContext, type PageFitting } from "../page/page-fit";
+import type { FittedPage } from "../page/page-fit";
+import { PageOnPhone } from "../page/page-on-phone";
 import { PageToolsHolder } from "../page/page-tools";
 import { deskMargin } from "../page/sheet-camera";
 import { InCaptureCorner } from "../shell/capture-place";
@@ -20,9 +21,46 @@ const nextPageEdgeOnPhone = sizes.nextPage.edge.phone;
  *  back cover at its right; where the page is under it; and New note in the corner. */
 export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
   const layout = useLayout();
-  const [fitted, setFitted] = useState<FittedPage | null>(null);
+  const size = notebook.size;
+  return (
+    <PageToolsHolder inTitle compact>
+      <PageOnPhone
+        kind="notebook"
+        name={notebook.name}
+        where={notebook.where}
+        size={size}
+        fit="width"
+        inset={{ left: phonePageInset - deskMargin, right: -deskMargin }}
+        above={
+          <TitleRow title={notebook.name} subtitle="Notebook">
+            <Arrows unit="page" {...notebook.turning} />
+            {notebook.writable ? <NoteMenu notebook={notebook} withAddPage /> : null}
+          </TitleRow>
+        }
+        besideWidth={size ? nextPageEdge(layout) : 0}
+        beside={
+          size ? (fitted) => <NextPageOnPhone notebook={notebook} fitted={fitted} /> : undefined
+        }
+        below={
+          notebook.where ? (
+            <Text style={styles.where}>
+              {notebook.turning.canGoBack || notebook.turning.canGoOn
+                ? `${notebook.where} · swipe to turn`
+                : notebook.where}
+            </Text>
+          ) : null
+        }
+        corner={notebook.writable ? <NewNote notebook={notebook} /> : null}
+      >
+        {notebook.page}
+      </PageOnPhone>
+    </PageToolsHolder>
+  );
+}
+
+function NextPageOnPhone({ notebook, fitted }: { notebook: Notebook; fitted: FittedPage | null }) {
+  const layout = useLayout();
   const [edgeHeight, setEdgeHeight] = useState(0);
-  const fitting = useMemo<PageFitting>(() => ({ fit: "width", onFitted: setFitted }), []);
   const size = notebook.size;
   const scale = fitted && size && size.width > 0 ? fitted.width / size.width : 0;
   const edge =
@@ -32,52 +70,28 @@ export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
           height: size.height * scale,
         }
       : null;
-
   return (
-    <PageToolsHolder inTitle compact>
-      <View style={styles.fill}>
-        <TitleRow title={notebook.name} subtitle="Notebook">
-          <Arrows unit="page" {...notebook.turning} />
-          {notebook.writable ? <NoteMenu notebook={notebook} withAddPage /> : null}
-        </TitleRow>
-        <View style={styles.pages}>
-          <View style={[styles.fill, size ? styles.desk : null]}>
-            <PageFitContext value={fitting}>{notebook.page}</PageFitContext>
-          </View>
-          {size ? (
-            <View
-              style={[styles.edge, { width: nextPageEdge(layout) }]}
-              onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
-            >
-              {edge ? (
-                <View style={[styles.nextPage, edge]}>
-                  {notebook.onTurn ? (
-                    <TurningEdge
-                      kind="notebook"
-                      top={0}
-                      next={notebook.next}
-                      scale={scale}
-                      button={false}
-                      onTurn={notebook.onTurn}
-                    />
-                  ) : notebook.cover ? (
-                    <BackCover colour={notebook.cover} top={0} width={backCoverEdge(layout)} />
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
+    <View
+      style={styles.fill}
+      onLayout={({ nativeEvent }) => setEdgeHeight(nativeEvent.layout.height)}
+    >
+      {edge ? (
+        <View style={[styles.nextPage, edge]}>
+          {notebook.onTurn ? (
+            <TurningEdge
+              kind="notebook"
+              top={0}
+              next={notebook.next}
+              scale={scale}
+              button={false}
+              onTurn={notebook.onTurn}
+            />
+          ) : notebook.cover ? (
+            <BackCover colour={notebook.cover} top={0} width={backCoverEdge(layout)} />
           ) : null}
         </View>
-        {notebook.where ? (
-          <Text style={styles.where}>
-            {notebook.turning.canGoBack || notebook.turning.canGoOn
-              ? `${notebook.where} · swipe to turn`
-              : notebook.where}
-          </Text>
-        ) : null}
-        {notebook.writable ? <NewNote notebook={notebook} /> : null}
-      </View>
-    </PageToolsHolder>
+      ) : null}
+    </View>
   );
 }
 
@@ -117,9 +131,6 @@ export function NewNote({ notebook }: { notebook: Notebook }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  pages: { flex: 1, flexDirection: "row" },
-  desk: { marginLeft: phonePageInset - deskMargin, marginRight: -deskMargin },
-  edge: { overflow: "hidden" },
   nextPage: { position: "absolute", left: 0, right: 0 },
   where: {
     ...text.detail,

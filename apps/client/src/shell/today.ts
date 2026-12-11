@@ -1,39 +1,50 @@
 import { useSyncExternalStore } from "react";
 import { localToday } from "../page/calendar-date";
 
-/** Today's date by the device's clock and time zone, as an ISO 8601 date, which moves on within a
- *  minute of midnight, at the same moment in every view. */
+/** Today's date as views show it, by the device's clock and time zone, as an ISO 8601 date. While
+ *  Foyer is on the screen it stays on the day it shows, even past midnight: the first time Foyer is
+ *  opened again on a new day, it moves on, at the same moment in every view. */
 export function useToday(): string {
-  return useSyncExternalStore(onNewDay, todayByClock);
+  return useSyncExternalStore(onNewDay, todayShown);
 }
 
-/** Today's date as views last heard it, by the device's clock and time zone. */
-export function todayByClock(): string {
+/** Today's date as views last heard it. */
+export function todayShown(): string {
   return today;
 }
 
-/** Calls `listener` once each new day starts, within a minute of midnight, until the function it
- *  returns is called. One clock checks the day for every listener. */
+/** The day views showed before today, once Foyer has moved on to a new day while it runs, or null
+ *  when today is the first day it has shown. */
+export function dayBefore(): string | null {
+  return before;
+}
+
+/** Calls `listener` each time views move on to a new day, until the function it returns is called. */
 export function onNewDay(listener: () => void): () => void {
   listeners.add(listener);
-  checkDay();
-  clock ??= setInterval(checkDay, minute);
   return () => {
     listeners.delete(listener);
-    if (listeners.size > 0 || clock === undefined) return;
-    clearInterval(clock);
-    clock = undefined;
   };
 }
 
-const minute = 60_000;
-const listeners = new Set<() => void>();
-let today = localToday();
-let clock: ReturnType<typeof setInterval> | undefined;
+/** Tells the views that Foyer has gone from the screen, such as into the background or behind
+ *  another window. */
+export function foyerLeft(): void {
+  away = true;
+}
 
-function checkDay(): void {
+/** Tells the views that Foyer is on the screen again: on a new day, they move on to it. */
+export function foyerOpened(): void {
+  if (!away) return;
+  away = false;
   const now = localToday();
   if (now === today) return;
+  before = today;
   today = now;
   for (const listener of [...listeners]) listener();
 }
+
+const listeners = new Set<() => void>();
+let today = localToday();
+let before: string | null = null;
+let away = false;

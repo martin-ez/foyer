@@ -8,10 +8,13 @@ import {
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { stuck, text, textState, useLayout } from "../design/styles";
-import { calendarPrint, colours, radii, type TextLook, textStyle } from "../design/tokens";
+import { calendarPrint, colours, type TextLook, textStyle } from "../design/tokens";
 import { describeDay, weekdayOf } from "../page/calendar-date";
+import { usePageTurning } from "../page/page-turning";
 import { useStickerDrag } from "../page/sticker-drag";
+import { useInFront } from "../shell/in-front";
 import { describeCounts } from "./day-stickers";
+import { FadingRing, TodayRing, useFirstLook } from "./today-ring";
 
 /** What a calendar page prints in words for each day, in its points: its date, which opens the day
  *  from a week or a month, its weekday on a day or a week, how many tasks and events it has on a
@@ -41,6 +44,13 @@ export function CalendarLabels({
   const onDayPage = layout.head !== null;
   const onMonthPage = !onDayPage && layout.band === null;
   const small = onMonthPage && !wide;
+  const place = onDayPage ? "day" : onMonthPage ? "month" : "week";
+  const inFront = useInFront();
+  const turning = usePageTurning()?.moving === true;
+  const shown = inFront && !turning;
+  const before = useFirstLook(place, shown ? today : null);
+  const ringOf = (date: string): Ring =>
+    date === today ? (before ? "drawn" : "still") : date === before ? "fading" : null;
   return (
     <>
       {layout.days.map(({ date, label, box, otherMonth }) =>
@@ -50,7 +60,8 @@ export function CalendarLabels({
             date={date}
             label={label}
             square={box}
-            today={date === today}
+            ring={ringOf(date)}
+            past={date < today}
             muted={otherMonth === true}
             small={small}
             counts={countOn?.(date) ?? { tasks: 0, events: 0 }}
@@ -64,7 +75,8 @@ export function CalendarLabels({
             key={date}
             date={date}
             label={label}
-            today={date === today}
+            ring={ringOf(date)}
+            past={date < today}
             tasks={onDayPage ? null : (countOn?.(date).tasks ?? 0)}
             onOpen={onDayPage ? undefined : () => onOpenDay(date)}
           />
@@ -93,16 +105,20 @@ function beside(day: Box, inSquare: boolean): Box {
   return { x: day.x + x, y: day.y + slot.y, width: right - x, height: calendarStickerSize.height };
 }
 
+type Ring = "still" | "drawn" | "fading" | null;
+
 function DayHead({
   date,
   label,
-  today,
+  ring,
+  past,
   tasks,
   onOpen,
 }: {
   date: string;
   label: Box;
-  today: boolean;
+  ring: Ring;
+  past: boolean;
   tasks: number | null;
   onOpen?: () => void;
 }) {
@@ -112,10 +128,11 @@ function DayHead({
     <OpensDay date={date} counts={counts} box={label} onOpen={onOpen}>
       <DayNumber
         date={date}
-        today={today}
+        ring={ring}
+        past={past}
         look={head.date}
-        disc={head.today}
-        at={{ number: printedAt.head.number, disc: printedAt.head.disc }}
+        today={head.today}
+        at={{ number: printedAt.head.number, box: printedAt.head.box }}
       />
       <Text style={[styles.label, printedAt.head.weekday, textStyle(head.weekday)]}>
         {weekdayOf(date)}
@@ -133,7 +150,8 @@ function MonthDay({
   date,
   label,
   square,
-  today,
+  ring,
+  past,
   muted,
   small,
   counts,
@@ -145,7 +163,8 @@ function MonthDay({
   date: string;
   label: Box;
   square: Box;
-  today: boolean;
+  ring: Ring;
+  past: boolean;
   muted: boolean;
   small: boolean;
   counts: { tasks: number; events: number };
@@ -186,13 +205,14 @@ function MonthDay({
       >
         <DayNumber
           date={date}
-          today={today}
+          ring={ring}
+          past={past}
           muted={muted}
           look={prints.date}
-          disc={prints.today}
+          today={prints.today}
           at={{
             number: { left: within.x + place.number.left, top: within.y + place.number.top },
-            disc: { left: within.x + place.disc.left, top: within.y + place.disc.top },
+            box: { left: within.x + place.box.left, top: within.y + place.box.top },
           }}
         />
       </OpensDay>
@@ -232,37 +252,53 @@ function MonthDay({
 
 function DayNumber({
   date,
-  today,
+  ring,
+  past,
   muted = false,
   look,
-  disc,
+  today,
   at: place,
 }: {
   date: string;
-  today: boolean;
+  ring: Ring;
+  past: boolean;
   muted?: boolean;
   look: TextLook;
-  disc: { disc: number; size: number };
-  at: { number: { left: number; top: number }; disc: { left: number; top: number } };
+  today: { box: number; width: number; height: number; stroke: number };
+  at: { number: { left: number; top: number }; box: { left: number; top: number } };
 }) {
   const number = Number(date.slice(8));
-  if (!today) {
+  const circled = ring === "still" || ring === "drawn";
+  if (!circled) {
     return (
-      <Text style={[styles.label, place.number, textStyle(look), muted ? styles.muted : null]}>
-        {number}
-      </Text>
+      <>
+        {ring === "fading" ? (
+          <View style={[styles.label, place.box, { width: today.box, height: today.box }]}>
+            <FadingRing width={today.width} height={today.height} stroke={today.stroke} />
+          </View>
+        ) : null}
+        <Text
+          style={[
+            styles.label,
+            place.number,
+            textStyle(look),
+            muted ? styles.muted : past ? textState.past : null,
+          ]}
+        >
+          {number}
+        </Text>
+      </>
     );
   }
   return (
-    <View
-      style={[
-        styles.label,
-        styles.disc,
-        place.disc,
-        { width: disc.disc, height: disc.disc, borderRadius: radii.round },
-      ]}
-    >
-      <Text style={[textStyle({ ...look, size: disc.size }), textState.reversed]}>{number}</Text>
+    <View style={[styles.label, styles.today, place.box, { width: today.box, height: today.box }]}>
+      <Text style={[textStyle(look), textState.alert, textState.chosen]}>{number}</Text>
+      <TodayRing
+        width={today.width}
+        height={today.height}
+        stroke={today.stroke}
+        drawing={ring === "drawn"}
+      />
     </View>
   );
 }
@@ -305,18 +341,18 @@ function OpensDay({
 const printedAt = {
   head: {
     number: { left: 6, top: 4 },
-    disc: { left: 0, top: 0 },
+    box: { left: 0, top: 0 },
     weekday: { left: 54, top: 14 },
     count: { right: 0, top: 14 },
   },
   square: {
     number: { left: monthSquare.date.x, top: monthSquare.date.y },
-    disc: { left: 8, top: 6 },
+    box: { left: 9, top: 5 },
     counts: { left: monthSquare.counts.x, bottom: 10 },
   },
   smallSquare: {
     number: { left: 10, top: 8 },
-    disc: { left: 8, top: 6 },
+    box: { left: 16, top: 4 },
     counts: { left: 19, bottom: 9 },
     allDay: { x: 19, y: 76, width: 202 },
   },
@@ -332,12 +368,7 @@ const styles = StyleSheet.create({
   label: { position: "absolute" },
   day: { pointerEvents: "none" },
   opens: { pointerEvents: "auto" },
-  disc: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.red,
-    overflow: "hidden",
-  },
+  today: { alignItems: "center", justifyContent: "center", overflow: "visible" },
   muted: { color: colours.outline },
   counts: {
     flexDirection: "row",
