@@ -43,7 +43,9 @@ export async function fingerOn(page: Page) {
 /** Stops the page's clock, installed with `page.clock.install()` before the app opened, so that
  *  what moves stays where it is until the check moves the clock on with `page.clock.runFor`. */
 export async function stopTheClock(page: Page) {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
+  await expect(async () => {
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
+  }).toPass();
 }
 
 /** Taps `at` with `finger` while the page's clock is stopped, moving the clock on as it touches. */
