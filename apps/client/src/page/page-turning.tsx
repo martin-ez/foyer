@@ -1,6 +1,6 @@
 import type { PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, useContext } from "react";
-import { Animated, StyleSheet } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
 import { useReduceMotion } from "../design/motion";
 import { boxShadow, colours, depth, pageTurn, radii } from "../design/tokens";
 import { type NextPage, PrintedOnNext } from "./page-bar";
