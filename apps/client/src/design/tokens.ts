@@ -189,6 +189,10 @@ export const sizes = {
     send: 40,
     chip: 30,
     menu: { width: 180, tick: 14, turn: -1 },
+    /** A task sent off the line as a sticker, `height` tall, its round tick in its round end and
+     *  its words `end` in from its other end, shrinking to `shrunk` of its size into the space
+     *  chip, which dips `dip` points as it takes it, its count growing by `grow`. */
+    sent: { height: 40, end: 16, shrunk: 0.45, dip: 2, grow: 1.12 },
   },
   /** The month and year the capture's when opens: its chevron, rows of weekdays, days and the
    *  Repeat list, dots, a month's square, the rings drawn around today and this month, and the
@@ -562,6 +566,8 @@ export const paces = {
   alongIn: { duration: 200, curve: "arrive" },
   /** A move that only travels, with Reduce Motion on: it dissolves where it ends instead. */
   dissolve: { duration: 200, curve: "even" },
+  /** A task the capture adds soon after the last, lifting and dropping straight into its place. */
+  drop: { duration: 160, curve: "arrive" },
 } as const satisfies Record<string, Pace>;
 
 /** The pace of a whole page or view arriving, `in`, or going away, `out`: a dissolve in place with
@@ -578,6 +584,11 @@ export const pageZoom = { closest: 3, doubleTap: 300, writing: 1500 } as const;
 
 /** How long something is held still, in milliseconds, before it lifts into the hand. */
 export const holdToLift = 400;
+
+/** Where the capture sends a task: how soon after the last, in milliseconds, a task added lands
+ *  quieter, dropping into place with no flight, and how strong the wash of its adder's colour is
+ *  that a row the capture sent lands with. */
+export const sending = { quickly: 2000, wash: 0.1 } as const;
 
 /** The spring a move goes on with once a finger lets it go: it starts at the finger's speed and is
  *  damped just enough never to pass its mark, coming to rest in about a third of a second. */

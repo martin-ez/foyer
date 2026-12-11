@@ -1458,6 +1458,64 @@ describe("tasks and stickers", () => {
     expect(state.unsaved).toBe(1);
   });
 
+  it("adds several tasks at the end of their space's list, in order, as one action", () => {
+    const milk = { id: "019a8f4e-5c00-7000-8000-0000000000c2", spaceId: inbox.id, title: "Milk" };
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...milk, position: "V" })], 2);
+
+    const itemIds = sync.addTasks(inbox.id, ["Eggs", " Bread "]);
+
+    const push = household().lastPush();
+    expect(changesIn(push)).toEqual(
+      itemIds.map((itemId, index) => ({
+        case: "itemCreate",
+        value: expect.objectContaining({ itemId, title: ["Eggs", "Bread"][index] }),
+      })),
+    );
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    expect(listOf(inbox.id)).toEqual([milk.id, ...itemIds]);
+    expect(sync.getState().unsaved).toBe(2);
+  });
+
+  it("says what several tasks added together were when the household refuses them", () => {
+    startUpToDate([spaceRow(1, inbox)], 1);
+    sync.addTasks(inbox.id, ["Eggs", "Bread", "Butter"]);
+    const push = household().lastPush();
+
+    household().commit(
+      push,
+      Object.fromEntries(push.changes.map(({ changeId }) => [changeId, "No."])),
+    );
+
+    expect(sync.getState().problems).toEqual(["Couldn't save adding “Eggs” and 2 more: No."]);
+  });
+
+  it("deletes several tasks, and what's under them, as one action", () => {
+    startUpToDate(withSticker(), 6);
+    const [eggs = ""] = sync.addTasks(home.id, ["Eggs"]);
+
+    sync.deleteTasks([party.id, eggs]);
+
+    const push = household().lastPush();
+    expect(changesIn(push)).toEqual([
+      { case: "itemDelete", value: expect.objectContaining({ itemId: task.id }) },
+      { case: "itemDelete", value: expect.objectContaining({ itemId: party.id }) },
+      { case: "itemDelete", value: expect.objectContaining({ itemId: eggs }) },
+    ]);
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    expect(sync.getState().items.size).toBe(0);
+    expect(sync.getState().stickers.size).toBe(0);
+  });
+
+  it("deletes nothing when none of the tasks are left", () => {
+    startUpToDate(withSticker(), 6);
+    const pushes = household().pushes().length;
+
+    sync.deleteTasks(["019a8f4e-5c00-7000-8000-0000000000ff"]);
+
+    expect(household().pushes()).toHaveLength(pushes);
+    expect(sync.getState().items.size).toBe(2);
+  });
+
   it("adds a task with its description in the same change", () => {
     startUpToDate([spaceRow(1, inbox)], 1);
 
@@ -3283,6 +3341,21 @@ describe("calendar stickers", () => {
     expect(sync.getState().items.get(itemId)).toMatchObject({ date, time: "14:00" });
     expect(onDayPage(itemId)).toMatchObject({ x: 20, y: heightAt(14 * 60) });
     expect(pushed().slice(0, 2)).toEqual(["itemCreate", "itemSetTime"]);
+  });
+
+  it("adds several tasks at the same day and time, each with a sticker of its own on its day's page", () => {
+    startUpToDate([spaceRow(1, inbox)], 1);
+
+    const [eggs = "", bread = ""] = sync.addTasks(inbox.id, ["Eggs", "Bread"], {
+      date,
+      time: 14 * 60,
+    });
+
+    expect(sync.getState().items.get(bread)).toMatchObject({ date, time: "14:00" });
+    const placed = [onDayPage(eggs), onDayPage(bread)];
+    expect(placed).toEqual([expect.anything(), expect.anything()]);
+    expect(placed[0]).not.toEqual(placed[1]);
+    expect(pushed().filter((change) => change === "pageCreate")).toHaveLength(1);
   });
 
   it("gives an undated task the day and time tapped", () => {
