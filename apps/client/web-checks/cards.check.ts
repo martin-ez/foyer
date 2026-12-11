@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openToday } from "./calendar-pages";
-import { addCapturedEvent, captureEvent } from "./capture";
+import { addCapturedEvent, captureEvent, pickSpace } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { newNote, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -29,7 +29,7 @@ async function addEventOnNow(page: Page, space: string, title: string) {
   await page.getByLabel("Starts at").fill(`${two(hour)}:00`);
   await page.getByLabel("Last day").fill(today);
   await page.getByLabel("Ends at").fill(hour < 22 ? `${two(hour + 2)}:00` : "23:59");
-  await page.getByRole("checkbox", { name: `In ${space}` }).click();
+  await pickSpace(page, space);
   await addCapturedEvent(page, title);
   await saved(page);
 }

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { dayPage, describeTimeInBrowser, openToday, tapOnTimeline } from "./calendar-pages";
-import { addCapturedEvent, captureEvent } from "./capture";
+import { addCapturedEvent, captureEvent, pickSpace } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { openCard } from "./moving";
 import { describeDayInBrowser } from "./pages";
@@ -258,7 +258,7 @@ test("says when today has nothing to do, and shows today's event, the one on now
   await page.getByRole("checkbox", { name: "All day" }).click();
   await page.getByLabel("First day").fill(today);
   await page.getByLabel("Last day").fill(today);
-  await page.getByRole("checkbox", { name: "In Personal" }).click();
+  await pickSpace(page, "Personal");
   await addCapturedEvent(page, title);
   await saved(page);
 
@@ -307,7 +307,7 @@ async function addEventOnNow(page: Page, title: string) {
   await page.getByLabel("Starts at").fill(starts.time);
   await page.getByLabel("Last day").fill(ends.day);
   await page.getByLabel("Ends at").fill(ends.time);
-  await page.getByRole("checkbox", { name: "In Personal" }).check();
+  await pickSpace(page, "Personal");
   await addCapturedEvent(page, title);
   await saved(page);
 }

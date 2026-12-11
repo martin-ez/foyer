@@ -17,6 +17,8 @@ import { colours, lines, sizes, spacing } from "./tokens";
 export function Field({
   label,
   labelHidden = false,
+  plain = false,
+  look = "entry",
   problem = null,
   style,
   multiline = false,
@@ -28,6 +30,10 @@ export function Field({
   ref?: Ref<ComponentRef<typeof TextInput>>;
   label: string;
   labelHidden?: boolean;
+  /** Leaves out the line, where what's around it shows where to write, as in the capture. */
+  plain?: boolean;
+  /** The kind of text written in it. */
+  look?: "entry" | "capture" | "note";
   problem?: string | null;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -57,8 +63,9 @@ export function Field({
         }}
         style={[
           styles.line,
+          look === "entry" ? null : text[look],
           multiline ? styles.lines : null,
-          problem ? styles.refused : writing ? styles.writing : null,
+          plain ? styles.plain : problem ? styles.refused : writing ? styles.writing : null,
         ]}
       />
       {problem ? (
@@ -87,6 +94,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.small,
     textAlignVertical: "top",
   },
+  plain: { borderBottomWidth: 0 },
   writing: { borderBottomColor: colours.black, borderBottomWidth: lines.writing },
   refused: { borderBottomColor: colours.red, borderBottomWidth: lines.writing },
   problem: { ...text.detail, ...textState.alert },

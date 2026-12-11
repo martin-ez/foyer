@@ -27,7 +27,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RoundButton } from "../design/buttons";
 import { sheet, text, useLayout } from "../design/styles";
-import { colours, lines, spacing } from "../design/tokens";
+import { boxShadow, colours, depth, lines, radii, spacing } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
 import { useCovered, useInFront } from "./in-front";
@@ -44,8 +44,10 @@ type Shown = {
   label: string;
   width: SheetWidth;
   asking: boolean;
+  besideCloses: boolean;
   close: () => void;
   content: ReactNode;
+  above: ReactNode;
   inView: boolean;
   away: boolean;
   leaving: boolean;
@@ -130,7 +132,9 @@ export function Sheet({
   label,
   width = "question",
   asking = false,
+  besideCloses = false,
   onClose,
+  above = null,
   children,
 }: {
   /** What the sheet is, for screen readers. */
@@ -138,8 +142,12 @@ export function Sheet({
   width?: SheetWidth;
   /** Waits for an answer: dims the view on every screen, and a tap beside it does nothing. */
   asking?: boolean;
+  /** Closes it at a tap beside it on a wide screen too, where the view isn't dimmed behind it. */
+  besideCloses?: boolean;
   /** Closes it, by its Close button, or on a phone by pulling it down or tapping beside it. */
   onClose: () => void;
+  /** Lies over its top edge and moves with it, such as a menu lifted out of it. */
+  above?: ReactNode;
   children: ReactNode;
 }) {
   const store = useSheets();
@@ -156,8 +164,10 @@ export function Sheet({
         label,
         width,
         asking,
+        besideCloses,
         close: () => latestClose.current(),
         content: children,
+        above,
         inView: away !== null,
         away: away === true,
       });
@@ -362,7 +372,16 @@ function PlacedSheet({
     Animated.multiply(Animated.subtract(1, motion.in), motion.away),
     motion.pull,
   );
-  const blocking = dimmed && !down;
+  const blocking = (dimmed || shown.besideCloses) && !down;
+  const beside = blocking ? (
+    <Pressable
+      style={StyleSheet.absoluteFill}
+      accessible={false}
+      aria-hidden
+      focusable={false}
+      onPress={() => (shown.asking ? undefined : shown.close())}
+    />
+  ) : null;
 
   return (
     <View style={[StyleSheet.absoluteFill, blocking ? styles.blocking : styles.passing]}>
@@ -375,44 +394,46 @@ function PlacedSheet({
             { opacity: motion.in },
           ]}
         >
-          {blocking ? (
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              accessible={false}
-              aria-hidden
-              focusable={false}
-              onPress={() => (shown.asking ? undefined : shown.close())}
-            />
-          ) : null}
+          {beside}
         </Animated.View>
-      ) : null}
+      ) : (
+        beside
+      )}
       <Animated.View
         {...(pullable ? responder.panHandlers : null)}
         role="dialog"
         aria-label={shown.label}
-        aria-modal={dimmed}
+        aria-modal={blocking}
         aria-hidden={down}
         onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
         style={[
-          styles.sheet,
+          styles.placed,
           down ? styles.inert : null,
           {
             left: place.left,
             width: place.width,
             bottom: place.bottom,
-            maxHeight: place.maxHeight,
             transform: [{ translateY: lowered }],
           },
         ]}
       >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          bounces={false}
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
+        <View
+          style={[
+            styles.sheet,
+            shown.width === "capture" ? styles.capture : null,
+            { maxHeight: place.maxHeight },
+          ]}
         >
-          {shown.content}
-        </ScrollView>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+          >
+            {shown.content}
+          </ScrollView>
+        </View>
+        {shown.above ? <View style={styles.above}>{shown.above}</View> : null}
       </Animated.View>
     </View>
   );
@@ -432,7 +453,10 @@ const styles = StyleSheet.create({
   passing: { pointerEvents: "box-none" },
   inert: { pointerEvents: "none" },
   dim: { backgroundColor: colours.dimmed },
-  sheet: { ...sheet, position: "absolute", overflow: "hidden" },
+  placed: { position: "absolute" },
+  sheet: { ...sheet, overflow: "hidden" },
+  capture: { borderRadius: radii.capture, boxShadow: boxShadow(depth.lifted) },
+  above: { position: "absolute", left: 0, right: 0, bottom: "100%", pointerEvents: "box-none" },
   scroll: { flexGrow: 0 },
   content: { flexGrow: 0 },
   heading: {

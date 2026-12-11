@@ -472,25 +472,29 @@ export class HouseholdSync {
     return nameClashProblem(trimmed, others);
   }
 
-  /** Adds a task at the end of a space's list, and given a date, and a time in minutes after
-   *  midnight, on that day's page at that time. Spaces at the title's ends are dropped. Returns the
-   *  task's id. */
-  addTask(spaceId: string, title: string, dated?: { date: string; time?: number | null }): string {
+  /** Adds a task at the end of a space's list, with a `description` when it's given, and given a
+   *  date, and a time in minutes after midnight, on that day's page at that time. Spaces at the
+   *  title's ends are dropped. Returns the task's id. */
+  addTask(
+    spaceId: string,
+    title: string,
+    more?: { date?: string; time?: number | null; description?: string },
+  ): string {
     const itemId = newId();
     const trimmed = title.trim();
-    const date = dated?.date ?? "";
+    const date = more?.date ?? "";
+    const description = more?.description ?? "";
     const create: ChangeInit = {
       case: "itemCreate",
-      value: { itemId, kind: ItemKind.TASK, spaceId, title: trimmed, date },
+      value: { itemId, kind: ItemKind.TASK, spaceId, title: trimmed, description, date },
     };
-    const time = dated?.time ?? null;
+    const time = more?.time ?? null;
     const timed: ChangeInit[] =
-      dated && time !== null
+      date !== "" && time !== null
         ? [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }]
         : [];
-    const calendar = dated
-      ? this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time })
-      : [];
+    const calendar =
+      date !== "" ? this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time }) : [];
     this.#make(`adding “${trimmed}”`, create, ...timed, ...calendar);
     return itemId;
   }

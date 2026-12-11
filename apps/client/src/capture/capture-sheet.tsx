@@ -1,187 +1,497 @@
-import { limitItemTitle } from "@foyer/shared";
+import { limitItemDescription, limitItemTitle } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ComponentRef, useRef, useState } from "react";
-import { StyleSheet, Text, type TextInput, View } from "react-native";
-import { EventEditor, spacesWithCalendar } from "../calendar/event-editor";
-import { nextHourDraft } from "../calendar/events";
-import { Button, DroppablePill, PillChoice, RoundButton } from "../design/buttons";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextInput,
+  type TextInputKeyPressEvent,
+  View,
+} from "react-native";
+import { EventTimeFields, useLastEventSpace } from "../calendar/event-editor";
+import { type EventTimeDraft, nextHourDraft, timeFromDraft } from "../calendar/events";
+import { keepLastSpace } from "../calendar/last-space";
+import { Button, Chip, PictureButton, SendButton } from "../design/buttons";
 import { Field } from "../design/field";
-import { NotePicture, Picture } from "../design/pictures";
-import { text } from "../design/styles";
-import { sizes, spacing } from "../design/tokens";
+import { Picture, type PictureName } from "../design/pictures";
+import { text, textState, unseen } from "../design/styles";
+import { boxShadow, colours, depth, lines, radii, sizes, spacing } from "../design/tokens";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useOpenItem, useOpenNotebook } from "../shell/layers";
-import { Sheet, SheetBody } from "../shell/sheets";
+import { Sheet } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
-import { addedTo, type CaptureKind, captureDay, startOfCapture } from "./capture-start";
+import {
+  addedTo,
+  type CaptureKind,
+  captureSpace,
+  captureSpaces,
+  datedFor,
+  eventWhenChip,
+  spaceName,
+  startingWhen,
+  type TaskWhen,
+  taskWhenChip,
+  whenProblem,
+} from "./capture-start";
 
-const kinds: { kind: CaptureKind; title: string }[] = [
-  { kind: "task", title: "Task" },
-  { kind: "note", title: "Note" },
-  { kind: "event", title: "Event" },
-];
+const kinds: Record<CaptureKind, { title: string; picture: PictureName; writes: string }> = {
+  task: { title: "Task", picture: "task", writes: "Capture a task" },
+  note: { title: "Note", picture: "note", writes: "Capture a note" },
+  event: { title: "Event", picture: "ticket", writes: "Capture an event" },
+};
+const kindsInOrder: CaptureKind[] = ["task", "note", "event"];
 
-/** The capture, on a sheet, opening as a task: a line that adds a task, says where it went and
- *  clears, starting from `start`'s space and day, each in a pill that drops it. As a note, Return
- *  opens it in its notebook; as an event, the line carries into an event that day, or today. */
+const useNativeDriver = Platform.OS !== "web";
+const chipsMilliseconds = 120;
+
+type Opened = "kinds" | "spaces" | "when";
+
+type Picked = { from: CaptureStart; spaceId?: string; when?: TaskWhen; event?: EventTimeDraft };
+
+type Added = { itemId: string; kind: CaptureKind; said: string };
+
+/** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
+ *  Return. Once something's written, or from the start for what the view gives, chips say where it
+ *  goes and when and open a line for details; once added, a line says where it went. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openNotebook = useOpenNotebook();
   const openItem = useOpenItem();
+  const today = useToday();
   const [kind, setKind] = useState<CaptureKind>("task");
   const [title, setTitle] = useState("");
-  const [added, setAdded] = useState<string | null>(null);
-  const [dropped, setDropped] = useState({ from: start, space: false, date: false });
-  const [newEvent, setNewEvent] = useState<{ key: number; at: Date } | null>(null);
-  const field = useRef<ComponentRef<typeof TextInput>>(null);
-  const today = useToday();
+  const [description, setDescription] = useState("");
+  const [details, setDetails] = useState(false);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [picked, setPicked] = useState<Picked>({ from: start });
+  const [added, setAdded] = useState<Added | null>(null);
+  const [openedAt] = useState(() => new Date());
+  const lastEvent = useLastEventSpace(kind === "event");
+  const line = useRef<ComponentRef<typeof TextInput>>(null);
+  const detailsLine = useRef<ComponentRef<typeof TextInput>>(null);
+
+  const now = picked.from === start ? picked : { from: start };
   const inbox = state.spaces.find(({ kind }) => kind === SpaceKind.INBOX);
-  const startsFrom = dropped.from === start ? dropped : { space: false, date: false };
-  const { space, date } = startOfCapture(start, state.spaces, startsFrom, kind);
-  const into = space ?? inbox;
-  const blocked = !into || sync.titleProblem(title) !== null;
+  const space = captureSpace(kind, start, state.spaces, now.spaceId, lastEvent);
+  const when = now.when ?? startingWhen(start);
+  const event = now.event ?? nextHourDraft(openedAt, datedFor(when)?.date);
+  const eventTime = timeFromDraft(event);
+  const timeProblem =
+    kind === "task"
+      ? whenProblem(when)
+      : kind === "event" && "problem" in eventTime
+        ? eventTime.problem
+        : null;
+  const spaceProblem = !inbox
+    ? "Waiting for the household's spaces…"
+    : kind === "event" && !space
+      ? "Events go in spaces with a Google calendar."
+      : null;
+  const blocked =
+    !space || timeProblem !== null || spaceProblem !== null || sync.titleProblem(title) !== null;
+  const written = title !== "";
+  const whenSaid =
+    kind === "task"
+      ? taskWhenChip(when, today)
+      : kind === "event"
+        ? eventWhenChip(event, today)
+        : null;
+  const shows = {
+    space:
+      space !== null &&
+      (written || kind === "event" || space.kind !== SpaceKind.INBOX || now.spaceId !== undefined),
+    when: kind !== "note" && (written || whenSaid !== null || now.when !== undefined),
+    details: kind !== "note" && (written || details || description !== ""),
+  };
+  const choice = kinds[kind];
+
+  const focusLine = () => line.current?.focus();
+  const pick = (more: Omit<Picked, "from">) => setPicked({ ...now, ...more, from: start });
+  const toggle = (which: Opened) => setOpened(opened === which ? null : which);
   const add = () => {
-    if (!into || blocked) return;
+    if (!space || blocked) return;
     if (kind === "note") {
-      const noteId = sync.addNote(into.id, title);
+      const noteId = sync.addNote(space.id, title);
       onClose();
-      openNotebook(into.id, noteId);
+      openNotebook(space.id, noteId);
       return;
     }
-    sync.addTask(into.id, title, date ? { date } : undefined);
+    let itemId: string;
+    if (kind === "event") {
+      if ("problem" in eventTime) return;
+      void keepLastSpace("event", space.id);
+      itemId = sync.addEvent(space.id, { title, description, time: eventTime });
+    } else {
+      itemId = sync.addTask(space.id, title, { ...datedFor(when), description });
+    }
+    setAdded({ itemId, kind, said: addedTo(title, space) });
     setTitle("");
-    setAdded(addedTo(title, { space, date }, today));
+    setDescription("");
+    setDetails(false);
+    setOpened(null);
+    focusLine();
   };
-  const drop = (part: "space" | "date") => {
-    setDropped({ ...startsFrom, from: start, [part]: true });
+  const undo = () => {
+    if (!added) return;
+    if (state.items.has(added.itemId)) {
+      if (added.kind === "event") sync.deleteEvent(added.itemId);
+      else sync.deleteTask(added.itemId);
+    }
     setAdded(null);
-    field.current?.focus();
+    focusLine();
   };
-  const choose = (chosen: CaptureKind) => {
-    if (chosen === kind) return;
-    setKind(chosen);
-    setAdded(null);
-    if (chosen === "event") setNewEvent({ key: 0, at: new Date() });
-    else field.current?.focus();
+  const openAdded = () => {
+    if (!added) return;
+    onClose();
+    openItem(added.itemId);
   };
-  const said = !into ? "Waiting for the household's spaces…" : (added ?? "");
-  const opens =
-    kind === "note" ? "Return opens it to write on" : "Return adds it and clears the line";
+  const closeOnEscape = ({ nativeEvent }: TextInputKeyPressEvent) => {
+    if (nativeEvent.key !== "Escape") return;
+    if (opened) setOpened(null);
+    else onClose();
+  };
 
   return (
-    <Sheet label="Capture" width="capture" onClose={onClose}>
-      <SheetBody alone>
-        <View style={styles.kinds}>
-          <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Kind">
-            {kinds.map((choice) => (
-              <PillChoice
-                key={choice.kind}
-                title={choice.title}
-                chosen={choice.kind === kind}
-                before={(ink) => <KindPicture kind={choice.kind} ink={ink} />}
-                onPress={() => choose(choice.kind)}
+    <Sheet
+      label="Capture"
+      width="capture"
+      besideCloses
+      onClose={onClose}
+      above={
+        opened === "kinds" ? (
+          <KindsMenu
+            kind={kind}
+            onChoose={(chosen) => {
+              setKind(chosen);
+              setOpened(null);
+              focusLine();
+            }}
+          />
+        ) : null
+      }
+    >
+      <View style={styles.capture}>
+        <View style={styles.line}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Kind: ${choice.title}`}
+            aria-expanded={opened === "kinds"}
+            onPress={() => toggle("kinds")}
+            style={[styles.kind, opened === "kinds" ? styles.kindOpen : null]}
+          >
+            <Picture picture={choice.picture} size={sizes.icon.small} colour={colours.strong} />
+            <View style={styles.chevron}>
+              <Picture
+                picture="down"
+                size={sizes.captureSheet.kind.chevron}
+                colour={colours.faint}
+              />
+            </View>
+          </Pressable>
+          <Field
+            ref={line}
+            label="Title"
+            labelHidden
+            plain
+            look="capture"
+            style={styles.title}
+            value={title}
+            onChangeText={(typed) => {
+              setTitle(limitItemTitle(typed));
+              setAdded(null);
+            }}
+            onKeyPress={closeOnEscape}
+            onSubmitEditing={add}
+            submitBehavior="submit"
+            blurOnSubmit={false}
+            autoFocus
+            placeholder={choice.writes}
+          />
+          <SendButton label="Add" disabled={blocked || title.trim() === ""} onPress={add} />
+        </View>
+        {details && kind !== "note" ? (
+          <Field
+            ref={detailsLine}
+            label="Details"
+            labelHidden
+            plain
+            look="note"
+            style={styles.details}
+            value={description}
+            onChangeText={(typed) => setDescription(limitItemDescription(typed))}
+            onKeyPress={closeOnEscape}
+            onSubmitEditing={add}
+            submitBehavior="submit"
+            blurOnSubmit={false}
+            placeholder="Details"
+          />
+        ) : null}
+        {opened === "spaces" ? (
+          <View
+            style={styles.chips}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Where it goes"
+          >
+            {captureSpaces(kind, state.spaces).map((each) => (
+              <Chip
+                key={each.id}
+                title={spaceName(each)}
+                label={spaceName(each)}
+                before={<SpaceTab colour={each.colour} />}
+                chosen={each.id === space?.id}
+                onPress={() => {
+                  pick({ spaceId: each.id });
+                  setOpened(null);
+                  focusLine();
+                }}
               />
             ))}
           </View>
-          <RoundButton label="Close" picture="close" onPress={onClose} />
-        </View>
-        {kind === "event" && newEvent ? (
-          <EventEditor
-            key={newEvent.key}
-            event={undefined}
-            spaces={spacesWithCalendar(state.spaces)}
-            start={{
-              title,
-              time: nextHourDraft(newEvent.at, date ?? undefined),
-              spaceId: space?.id,
-            }}
-            onSheet
-            onTitle={(changed) => {
-              setTitle(changed);
-              setAdded(null);
-            }}
-            onAdded={(event) => {
-              const went = state.spaces.find(({ id }) => id === event.spaceId) ?? null;
-              setAdded(addedTo(event.title, { space: went, date: null }, today));
-            }}
-            onOpenTask={openItem}
-            onClose={() => {
-              setTitle("");
-              setNewEvent({ key: newEvent.key + 1, at: new Date() });
+        ) : shows.space || shows.when || shows.details ? (
+          <View style={styles.chips}>
+            {shows.space && space ? (
+              <FadeIn>
+                <Chip
+                  title={spaceName(space)}
+                  label={`Where it goes: ${spaceName(space)}`}
+                  before={<SpaceTab colour={space.colour} />}
+                  onPress={() => toggle("spaces")}
+                />
+              </FadeIn>
+            ) : null}
+            {shows.when ? (
+              <FadeIn>
+                <Chip
+                  title={whenSaid ?? "Date"}
+                  label={`When: ${whenSaid ?? "no date"}`}
+                  picture="calendar"
+                  faint={whenSaid === null}
+                  expanded={opened === "when"}
+                  onPress={() => toggle("when")}
+                />
+              </FadeIn>
+            ) : null}
+            {shows.details ? (
+              <FadeIn>
+                <PictureButton
+                  label="Details"
+                  picture="details"
+                  small
+                  expanded={details}
+                  onPress={() => {
+                    setDetails(!details);
+                    if (!details) setTimeout(() => detailsLine.current?.focus());
+                  }}
+                />
+              </FadeIn>
+            ) : null}
+          </View>
+        ) : null}
+        {opened === "when" && kind === "task" ? (
+          <TaskWhenFields
+            when={when}
+            onChange={(changed) => pick({ when: changed })}
+            onDone={() => {
+              setOpened(null);
+              focusLine();
             }}
           />
-        ) : (
-          <>
-            <View style={styles.line}>
-              <Field
-                ref={field}
-                label="Title"
-                labelHidden
-                style={styles.title}
-                value={title}
-                onChangeText={(text) => {
-                  setTitle(limitItemTitle(text));
-                  setAdded(null);
-                }}
-                onSubmitEditing={add}
-                submitBehavior="submit"
-                blurOnSubmit={false}
-                autoFocus
-                placeholder={kind === "note" ? "Capture a note" : "Capture a task"}
-              />
-              <Button title="Add" look="ink" disabled={blocked} onPress={add} />
-            </View>
-            {!space && !date ? (
-              said === "" ? (
-                <Text style={text.detail}>Goes to your Inbox · {opens}</Text>
-              ) : null
-            ) : (
-              <>
-                <View style={styles.where}>
-                  <Text style={text.detail}>{space ? "Goes to" : "Goes to your Inbox, dated"}</Text>
-                  {space ? (
-                    <DroppablePill
-                      title={space.name}
-                      label={`Don't put it in ${space.name}`}
-                      before={<SpaceTab colour={space.colour} />}
-                      onDrop={() => drop("space")}
-                    />
-                  ) : null}
-                  {space && date ? <Text style={text.detail}>dated</Text> : null}
-                  {date ? (
-                    <DroppablePill
-                      title={captureDay(date, today)}
-                      label={`Don't date it ${captureDay(date, today)}`}
-                      onDrop={() => drop("date")}
-                    />
-                  ) : null}
-                </View>
-                {said === "" ? <Text style={text.detail}>{opens}</Text> : null}
-              </>
-            )}
-          </>
-        )}
-        <Text style={text.detail} role="status" accessibilityLiveRegion="polite">
-          {said}
-        </Text>
-      </SheetBody>
+        ) : null}
+        {opened === "when" && kind === "event" ? (
+          <View style={styles.when}>
+            <EventTimeFields
+              draft={event}
+              onChange={(changed) => pick({ event: { ...event, ...changed } })}
+            />
+            <WhenDone
+              onDone={() => {
+                setOpened(null);
+                focusLine();
+              }}
+            />
+          </View>
+        ) : null}
+        {(spaceProblem ?? timeProblem) ? (
+          <Text style={[text.detail, kind === "event" || timeProblem ? textState.alert : null]}>
+            {spaceProblem ?? timeProblem}
+          </Text>
+        ) : null}
+        <View style={added ? styles.added : null}>
+          <Text
+            style={added ? [text.message, styles.said] : unseen}
+            role="status"
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+          >
+            {added?.said ?? ""}
+          </Text>
+          {added ? (
+            <>
+              <Button title="Open" look="bare" small onPress={openAdded} />
+              <Button title="Undo" look="bare" small onPress={undo} />
+            </>
+          ) : null}
+        </View>
+      </View>
     </Sheet>
   );
 }
 
-function KindPicture({ kind, ink }: { kind: CaptureKind; ink: string }) {
-  if (kind === "note") return <NotePicture size={sizes.mark.small} />;
+function KindsMenu({
+  kind,
+  onChoose,
+}: {
+  kind: CaptureKind;
+  onChoose: (kind: CaptureKind) => void;
+}) {
   return (
-    <Picture picture={kind === "task" ? "task" : "ticket"} size={sizes.mark.small} colour={ink} />
+    <View style={styles.menu} accessibilityRole="radiogroup" accessibilityLabel="Kind">
+      {kindsInOrder.map((each) => {
+        const { title, picture } = kinds[each];
+        const chosen = each === kind;
+        return (
+          <Pressable
+            key={each}
+            accessibilityRole="radio"
+            aria-checked={chosen}
+            accessibilityLabel={title}
+            onPress={() => onChoose(each)}
+            style={({ pressed }) => [styles.menuItem, pressed ? styles.menuPressed : null]}
+          >
+            <Picture picture={picture} size={sizes.icon.small} colour={colours.strong} />
+            <Text style={[text.entry, styles.menuTitle, chosen ? textState.chosen : null]}>
+              {title}
+            </Text>
+            {chosen ? (
+              <Picture
+                picture="chosen"
+                size={sizes.captureSheet.menu.tick}
+                colour={colours.strong}
+              />
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
+function TaskWhenFields({
+  when,
+  onChange,
+  onDone,
+}: {
+  when: TaskWhen;
+  onChange: (when: TaskWhen) => void;
+  onDone: () => void;
+}) {
+  return (
+    <View style={styles.when}>
+      <View style={styles.whenRow}>
+        <Field
+          label="Date"
+          style={styles.half}
+          value={when.date}
+          onChangeText={(date) => onChange({ ...when, date })}
+          placeholder="As in 2026-11-17"
+        />
+        <Field
+          label="Time"
+          style={styles.half}
+          value={when.time}
+          onChangeText={(time) => onChange({ ...when, time })}
+          placeholder="As in 19:00"
+        />
+      </View>
+      <WhenDone onClear={() => onChange({ date: "", time: "" })} onDone={onDone} />
+    </View>
+  );
+}
+
+function WhenDone({ onClear, onDone }: { onClear?: () => void; onDone: () => void }) {
+  return (
+    <View style={styles.whenRow}>
+      {onClear ? <Button title="Clear" small onPress={onClear} /> : null}
+      <Button title="Done" look="ink" small onPress={onDone} />
+    </View>
+  );
+}
+
+function FadeIn({ children }: { children: ReactNode }) {
+  const [opacity] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const fading = Animated.timing(opacity, {
+      toValue: 1,
+      duration: chipsMilliseconds,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver,
+    });
+    fading.start();
+    return () => fading.stop();
+  }, [opacity]);
+  return <Animated.View style={{ opacity }}>{children}</Animated.View>;
+}
+
+const kindInset = sizes.captureSheet.kind.width - sizes.captureSheet.kind.overhang + spacing.small;
+
 const styles = StyleSheet.create({
-  kinds: { flexDirection: "row", alignItems: "center", gap: spacing.small },
-  choices: { flex: 1, flexDirection: "row", flexWrap: "wrap", gap: spacing.small },
-  line: { flexDirection: "row", alignItems: "center", gap: spacing.medium },
+  capture: {
+    gap: spacing.small,
+    paddingTop: spacing.medium,
+    paddingRight: spacing.medium,
+    paddingBottom: spacing.medium,
+    paddingLeft: spacing.large,
+  },
+  line: { flexDirection: "row", alignItems: "center", gap: spacing.small },
+  kind: {
+    width: sizes.captureSheet.kind.width,
+    height: sizes.captureSheet.kind.height,
+    marginLeft: -sizes.captureSheet.kind.overhang,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.menu,
+  },
+  kindOpen: { backgroundColor: colours.surface },
+  chevron: { position: "absolute", right: 0, bottom: spacing.extraSmall },
   title: { flex: 1, minWidth: 0 },
-  where: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  details: { marginTop: -spacing.medium, marginLeft: kindInset },
+  chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
+  when: { gap: spacing.small },
+  whenRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: spacing.small },
+  half: { flex: 1, minWidth: 140 },
+  added: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.extraSmall,
+    marginTop: spacing.extraSmall,
+    paddingTop: spacing.extraSmall,
+    borderTopColor: colours.surface,
+    borderTopWidth: lines.hairline,
+  },
+  said: { flex: 1, minWidth: 0 },
+  menu: {
+    width: sizes.captureSheet.menu.width,
+    marginLeft: spacing.extraSmall,
+    marginBottom: spacing.small,
+    paddingVertical: spacing.extraSmall,
+    backgroundColor: colours.sticker,
+    borderRadius: radii.menu,
+    boxShadow: boxShadow(depth.lifted),
+    transform: [{ rotate: `${sizes.captureSheet.menu.turn}deg` }],
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.medium,
+    height: sizes.touchTarget,
+    paddingHorizontal: spacing.medium,
+  },
+  menuPressed: { backgroundColor: colours.shade },
+  menuTitle: { flex: 1 },
 });
