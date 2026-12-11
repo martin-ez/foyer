@@ -89,7 +89,7 @@ test("shrinks a view into its card as its title is pulled down, and springs back
 
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  for (let step = 1; step <= 6; step++) await page.mouse.move(start.x, start.y + step * 10);
+  for (let step = 1; step <= 2; step++) await page.mouse.move(start.x, start.y + step * 10);
   await expect(allCardsHeading(page)).toBeAttached();
   const pulledALittle = await boxOf(titleHandle(page));
   expect(pulledALittle.y).toBeGreaterThan(title.y);

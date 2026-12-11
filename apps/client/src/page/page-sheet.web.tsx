@@ -8,7 +8,7 @@ import { InkSnapshots } from "./ink-snapshots";
 import type { Bound, Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { PageScale, SheetRoom, SheetScale } from "./page-scale";
-import { swipeAfterPoints, swipedTurn } from "./page-turn";
+import { swipeAfterPoints } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import { pullAfterPoints, usePaperPull } from "./paper-pull";
 import {
@@ -180,22 +180,19 @@ export function PageSheet({
       pull: {
         starts: () =>
           pulling.current !== null && atTop(shown.current, shownDesk.current, page.current),
-        move: (dy) => pulling.current?.move(dy),
-        letGo: (dy, speed) => pulling.current?.letGo(dy, speed),
+        hold: (dy, time, since) => pulling.current?.hold(dy, time, since),
+        follow: (dy, time) => pulling.current?.follow(dy, time),
+        letGo: (time) => pulling.current?.letGo(time),
       },
       swipe: {
         turns: () =>
           latestTurning.current?.swipes === true &&
           fitsAcross(shownDesk.current, page.current, shown.current.scale),
-        move: (dx) => {
-          const turning = latestTurning.current;
-          turning?.drag(swipedTurn(dx, page.current.width * shown.current.scale, turning));
-        },
-        letGo: (dx, velocity) => {
-          const turning = latestTurning.current;
-          const width = page.current.width * shown.current.scale;
-          turning?.letGo(swipedTurn(dx, width, turning), velocity);
-        },
+        catches: () => latestTurning.current?.swipes === true && latestTurning.current.catches(),
+        hold: (dx, time, since) =>
+          latestTurning.current?.hold(page.current.width * shown.current.scale, dx, time, since),
+        follow: (dx, time) => latestTurning.current?.follow(dx, time),
+        letGo: (time) => latestTurning.current?.letGo(time),
       },
     });
   }, [host]);
@@ -315,37 +312,30 @@ type Gestures = {
   point(at: Point): void;
   tap(at: Point): void;
   hold(held: boolean): void;
-  pull: { starts(): boolean; move(dy: number): void; letGo(dy: number, speed: number): void };
+  pull: {
+    starts(): boolean;
+    hold(dy: number, time: number, since: number): void;
+    follow(dy: number, time: number): void;
+    letGo(time: number): void;
+  };
   swipe: {
     turns(): boolean;
-    move(dx: number): void;
-    letGo(dx: number, velocity: number): void;
+    catches(): boolean;
+    hold(dx: number, time: number, since: number): void;
+    follow(dx: number, time: number): void;
+    letGo(time: number): void;
   };
 };
 
-type Pull = {
-  pointerId: number;
-  from: Point;
-  pulling: boolean;
-  last: { y: number; time: number; speed: number };
-};
+type Pull = { pointerId: number; from: Point; since: number; pulling: boolean };
 
 type Drag = {
   pointerId: number;
   from: Point;
+  since: number;
   way: "deciding" | "panning" | "swiping";
-  last: Point & { time: number };
-  recentMoves: { x: number; time: number }[];
+  last: Point;
 };
-
-const stillMovingWithinMs = 80;
-
-function sidewaysPointsPerMs(recentMoves: readonly { x: number; time: number }[]): number {
-  const first = recentMoves[0];
-  const last = recentMoves.at(-1);
-  if (!first || !last || first === last) return 0;
-  return (last.x - first.x) / Math.max(1, last.time - first.time);
-}
 
 type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: number };
 
@@ -356,14 +346,14 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
   let tapFrom: { pointerId: number; at: Point } | null = null;
   let pull: Pull | null = null;
   let drag: Drag | null = null;
-  const stopSwiping = () => {
-    if (drag?.way === "swiping") gestures.swipe.letGo(0, 0);
+  const stopSwiping = (time: number) => {
+    if (drag?.way === "swiping") gestures.swipe.letGo(time);
     drag = null;
   };
   let gestureScale = 1;
   const endPull = (event: PointerEvent) => {
     if (pull?.pointerId !== event.pointerId) return;
-    if (pull.pulling) gestures.pull.letGo(onScreen(event).y - pull.from.y, pull.last.speed);
+    if (pull.pulling) gestures.pull.letGo(event.timeStamp);
     pull = null;
   };
   const pulled = (event: PointerEvent): boolean => {
@@ -378,11 +368,9 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       }
       pull.pulling = true;
       tapFrom = null;
+      gestures.pull.hold(by.y, event.timeStamp, pull.since);
     }
-    const time = event.timeStamp;
-    const speed = time > pull.last.time ? (now.y - pull.last.y) / (time - pull.last.time) : 0;
-    pull.last = { y: now.y, time, speed };
-    gestures.pull.move(by.y);
+    gestures.pull.follow(by.y, event.timeStamp);
     return true;
   };
   const onScreen = (event: { clientX: number; clientY: number }): Point => ({
@@ -399,16 +387,12 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       if (Math.hypot(by.x, by.y) < swipeAfterPoints) return;
       drag.way = Math.abs(by.x) > Math.abs(by.y) ? "swiping" : "panning";
       if (drag.way === "panning") gestures.pan(by);
+      else gestures.swipe.hold(by.x, time, drag.since);
     } else if (drag.way === "panning") {
       gestures.pan({ x: now.x - drag.last.x, y: now.y - drag.last.y });
     }
-    const lately = drag.recentMoves.filter((then) => time - then.time <= stillMovingWithinMs);
-    drag.recentMoves = [
-      ...(lately.length > 0 ? lately : drag.recentMoves.slice(-1)),
-      { x: now.x, time },
-    ];
-    if (drag.way === "swiping") gestures.swipe.move(by.x);
-    drag.last = { x: now.x, y: now.y, time };
+    if (drag.way === "swiping") gestures.swipe.follow(by.x, time);
+    drag.last = now;
   };
 
   const listeners: [string, (event: never) => void, AddEventListenerOptions?][] = [
@@ -416,31 +400,34 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       "pointerdown",
       (event: PointerEvent) => {
         element.setPointerCapture(event.pointerId);
-        if (pointersOnScreen.size === 0) gestures.hold(true);
+        const first = pointersOnScreen.size === 0;
+        const caught = first && gestures.swipe.catches();
+        if (first) gestures.hold(true);
         tapFrom =
-          pointersOnScreen.size === 0 && event.button === 0
+          first && !caught && event.button === 0
             ? { pointerId: event.pointerId, at: at(event) }
             : null;
-        if (pointersOnScreen.size > 0 && pull?.pulling) gestures.pull.letGo(0, 0);
+        if (!first && pull?.pulling) gestures.pull.letGo(event.timeStamp);
         pull =
-          pointersOnScreen.size === 0 && gestures.pull.starts()
+          first && !caught && gestures.pull.starts()
             ? {
                 pointerId: event.pointerId,
                 from: onScreen(event),
+                since: event.timeStamp,
                 pulling: false,
-                last: { y: event.clientY, time: event.timeStamp, speed: 0 },
               }
             : null;
-        if (pointersOnScreen.size === 0) {
+        if (first) {
           drag = {
             pointerId: event.pointerId,
             from: at(event),
-            way: gestures.swipe.turns() ? "deciding" : "panning",
-            last: { ...at(event), time: event.timeStamp },
-            recentMoves: [{ x: at(event).x, time: event.timeStamp }],
+            since: event.timeStamp,
+            way: caught ? "swiping" : gestures.swipe.turns() ? "deciding" : "panning",
+            last: at(event),
           };
+          if (caught) gestures.swipe.hold(0, event.timeStamp, event.timeStamp);
         } else {
-          stopSwiping();
+          stopSwiping(event.timeStamp);
         }
         pointersOnScreen.set(event.pointerId, onScreen(event));
       },
@@ -477,11 +464,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         if (pointersOnScreen.size === 0) gestures.hold(false);
         endPull(event);
         if (drag?.pointerId === event.pointerId && drag.way === "swiping") {
-          const resting = event.timeStamp - drag.last.time > stillMovingWithinMs;
-          gestures.swipe.letGo(
-            at(event).x - drag.from.x,
-            resting ? 0 : sidewaysPointsPerMs(drag.recentMoves),
-          );
+          gestures.swipe.letGo(event.timeStamp);
         }
         if (drag?.pointerId === event.pointerId) drag = null;
         const from = tapFrom;
@@ -497,7 +480,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         if (pointersOnScreen.size === 0) gestures.hold(false);
         tapFrom = null;
         endPull(event);
-        if (drag?.pointerId === event.pointerId) stopSwiping();
+        if (drag?.pointerId === event.pointerId) stopSwiping(event.timeStamp);
       },
     ],
     [

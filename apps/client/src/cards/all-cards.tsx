@@ -14,9 +14,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PictureButton, Tab } from "../design/buttons";
-import { letGo, reducingMotion } from "../design/motion";
+import { reducingMotion } from "../design/motion";
+import { PaperDrag } from "../design/paper-drag";
 import { unseen, useLayout } from "../design/styles";
-import { cards, colours, type Device, sizes, spacing } from "../design/tokens";
+import { cards, colours, type Device, letGoPoints, sizes, spacing } from "../design/tokens";
+import { fingerOf } from "../design/touches";
 import { type Frame, spread } from "../shell/card-frames";
 import { useHousehold } from "../shell/household";
 import { Account, AccountMenu } from "./account";
@@ -26,8 +28,6 @@ import { cardPlaces, placeName, samePlace } from "./card-order";
 import { ArchivedSheet, NewSpaceSheet } from "./space-sheets";
 
 const swipeAfterPoints = 8;
-const flickPointsPerMillisecond = 0.2;
-const shareOfASwipePastTheEnds = 0.3;
 const spreadToOpenPoints = 40;
 
 type Sheet = "account" | "new-space" | "archived";
@@ -226,9 +226,19 @@ function Carousel({
   const shownAt = useRef(Math.max(0, found));
   const front = found >= 0 ? found : Math.min(shownAt.current, last);
   shownAt.current = front;
-  const [position] = useState(() => new Animated.Value(front));
+  const latestLast = useRef(last);
+  latestLast.current = last;
+  const [drag] = useState(
+    () =>
+      new PaperDrag(front, {
+        rests: () => Array.from({ length: latestLast.current + 1 }, (_, index) => index),
+        letGoAt: letGoPoints.turn,
+        ends: "slow",
+        pointsPerUnit: step,
+      }),
+  );
+  const position = drag.value;
   const heading = useRef(front);
-  const held = useRef(front);
   const ignoreTheClickAfterASwipe = useRef(false);
   const [across, setAcross] = useState(0);
   const views = useRef(new Map<string, HostInstance>());
@@ -237,26 +247,21 @@ function Carousel({
     function keepTheCardInFrontWhenCardsComeAndGo() {
       if (heading.current === front) return;
       heading.current = front;
-      position.stopAnimation();
-      position.setValue(front);
+      drag.restAt(front);
     },
-    [position, front],
+    [drag, front],
   );
 
   const bring = useCallback(
-    (index: number, swiped?: { velocity: number }) => {
+    (index: number) => {
       const place = places[index];
       if (!place) return;
       heading.current = index;
       setInFront(place);
-      if (!swiped && reducingMotion()) {
-        position.stopAnimation();
-        position.setValue(index);
-        return;
-      }
-      letGo(position, index, swiped?.velocity ?? 0, false).start();
+      if (reducingMotion()) drag.restAt(index);
+      else drag.moveTo(index);
     },
-    [places, position],
+    [drag, places],
   );
 
   const comingToFront = toFront ? places.findIndex((place) => samePlace(place, toFront)) : -1;
@@ -279,35 +284,33 @@ function Carousel({
     [across, fromKey, measure, onFromCard],
   );
 
+  const latestPlaces = useRef(places);
+  latestPlaces.current = places;
   const responder = useMemo(() => {
-    const swiped = (dx: number) => held.current - dx / step;
-    const settle = (dx: number, vx: number) => {
+    const settle = ({ nativeEvent }: GestureResponderEvent) => {
       setTimeout(() => {
         ignoreTheClickAfterASwipe.current = false;
       });
-      const at = swiped(dx);
-      const to =
-        vx < -flickPointsPerMillisecond
-          ? Math.ceil(at)
-          : vx > flickPointsPerMillisecond
-            ? Math.floor(at)
-            : Math.round(at);
-      bring(Math.min(Math.max(to, 0), last), { velocity: (-vx * 1000) / step });
+      const index = drag.letGo(nativeEvent.timestamp);
+      const place = latestPlaces.current[index];
+      if (!place) return;
+      heading.current = index;
+      setInFront(place);
     };
     return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => drag.moving,
       onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) =>
         numberActiveTouches < 2 && Math.abs(dx) > swipeAfterPoints && Math.abs(dx) > Math.abs(dy),
-      onPanResponderGrant: () => {
+      onPanResponderGrant: (event) => {
         ignoreTheClickAfterASwipe.current = true;
-        position.stopAnimation((value) => {
-          held.current = value;
-        });
+        const { dx, since } = fingerOf(event);
+        drag.hold(-step, dx, event.nativeEvent.timestamp, since);
       },
-      onPanResponderMove: (_, { dx }) => position.setValue(slowedPastTheEnds(swiped(dx), last)),
-      onPanResponderRelease: (_, { dx, vx }) => settle(dx, vx),
-      onPanResponderTerminate: (_, { dx, vx }) => settle(dx, vx),
+      onPanResponderMove: (event) => drag.follow(fingerOf(event).dx, event.nativeEvent.timestamp),
+      onPanResponderRelease: settle,
+      onPanResponderTerminate: settle,
     });
-  }, [bring, last, position, step]);
+  }, [drag, step]);
 
   return (
     <View style={styles.middle}>
@@ -373,12 +376,6 @@ function Carousel({
       {underNames}
     </View>
   );
-}
-
-function slowedPastTheEnds(at: number, last: number): number {
-  if (at < 0) return at * shareOfASwipePastTheEnds;
-  if (at > last) return last + (at - last) * shareOfASwipePastTheEnds;
-  return at;
 }
 
 function Names({

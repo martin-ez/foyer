@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Animated } from "react-native";
-import { moveAt, reducingMotion } from "../design/motion";
-import { paces, travelPace } from "../design/tokens";
-import { turnLetGo } from "../page/page-turn";
+import type { Animated } from "react-native";
+import { reducingMotion } from "../design/motion";
+import { PaperDrag } from "../design/paper-drag";
+import { letGoPoints, travelPace } from "../design/tokens";
 
 const turnedPageWaitMs = 500;
 
@@ -17,16 +17,24 @@ export type PageTurn = {
   byFinger: boolean;
   /** Turns the page back or on, from where it lies to the page that way. */
   step: (steps: -1 | 1) => void;
-  /** Holds the page turned as far as a swipe has turned it. */
-  drag: (turn: number) => void;
-  /** Lets go of a page swiped to `turn`, moving `velocity` screen points a millisecond sideways: it
-   *  turns the rest of the way, or falls back. */
-  letGo: (turn: number, velocity: number) => void;
+  /** Whether the page is turning on its own, so a touch would stop it where it is: not while it
+   *  dissolves to the next with Reduce Motion on. */
+  catches: () => boolean;
+  /** Takes hold of the page where it lies, stopping it if it's turning, for a swipe across a page
+   *  `width` points wide on the screen that touched at `since` and has gone `dx` points by `time`,
+   *  in milliseconds, as the touch's events tell them. */
+  hold: (width: number, dx: number, time: number, since: number) => void;
+  /** Turns the page with the swipe, `dx` points sideways since the finger touched, at `time`. */
+  follow: (dx: number, time: number) => void;
+  /** Lets go of the page at `time`, at the finger's speed: it turns the rest of the way, or falls
+   *  back. */
+  letGo: (time: number) => void;
 };
 
 /** Turns the page `shown` back, when `canGoBack`, or on, when `canGoOn`, from where it lies to the
  *  page that way, and then calls `onTurned` with the way it turned, to show that page. The turn
- *  lies open again once a new page is shown. */
+ *  lies open again once a new page is shown. A swipe turns it with the finger, and a touch while
+ *  it turns stops it under the finger. */
 export function usePageTurn({
   canGoBack,
   canGoOn,
@@ -38,24 +46,39 @@ export function usePageTurn({
   shown: string | undefined;
   onTurned: (steps: -1 | 1) => void;
 }): PageTurn {
-  const [turn] = useState(() => new Animated.Value(0));
   const [moving, setMoving] = useState(false);
   const [byFinger, setByFinger] = useState(false);
   const latest = useRef({ canGoBack, canGoOn, onTurned });
   latest.current = { canGoBack, canGoOn, onTurned };
-  const heading = useRef<-1 | 0 | 1 | null>(null);
+  const turned = useRef(false);
+  const dissolves = useRef(false);
   const waiting = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [drag] = useState(
+    () =>
+      new PaperDrag(0, {
+        rests: () => [latest.current.canGoBack ? -1 : 0, 0, latest.current.canGoOn ? 1 : 0],
+        letGoAt: letGoPoints.turn,
+        onRest: (rest) => {
+          if (rest === 0) {
+            setMoving(false);
+            return;
+          }
+          turned.current = true;
+          waiting.current = setTimeout(lieOpen, turnedPageWaitMs);
+          latest.current.onTurned(rest < 0 ? -1 : 1);
+        },
+      }),
+  );
 
   const lieOpen = useMemo(
     () => () => {
       if (waiting.current) clearTimeout(waiting.current);
       waiting.current = null;
-      heading.current = null;
-      turn.stopAnimation();
-      turn.setValue(0);
+      turned.current = false;
+      drag.restAt(0);
       setMoving(false);
     },
-    [turn],
+    [drag],
   );
 
   useLayoutEffect(
@@ -66,46 +89,31 @@ export function usePageTurn({
   );
 
   return useMemo(() => {
-    const settle = (to: -1 | 0 | 1, from: number, fingered: boolean) => {
-      heading.current = to;
-      const whole = fingered ? paces.travelIn : travelPace("in", reducingMotion());
-      const pace = { ...whole, duration: whole.duration * Math.max(0.3, Math.abs(to - from)) };
-      moveAt(turn, to, pace, false).start(({ finished }) => {
-        if (!finished || heading.current !== to) return;
-        if (to === 0) {
-          heading.current = null;
-          setMoving(false);
-          return;
-        }
-        waiting.current = setTimeout(lieOpen, turnedPageWaitMs);
-        latest.current.onTurned(to);
-      });
-    };
     const can = (steps: number) =>
       steps < 0 ? latest.current.canGoBack : steps > 0 ? latest.current.canGoOn : true;
     return {
-      turn,
+      turn: drag.value,
       moving,
       byFinger,
       step: (steps) => {
-        if (heading.current !== null || !can(steps)) return;
+        if (turned.current || drag.moving || drag.held || !can(steps)) return;
         setMoving(true);
         setByFinger(false);
-        settle(steps, 0, false);
+        dissolves.current = reducingMotion();
+        drag.moveTo(steps, travelPace("in", dissolves.current));
       },
-      drag: (value) => {
-        if (heading.current !== null && heading.current !== 0) return;
-        heading.current = null;
-        turn.stopAnimation();
+      catches: () => drag.moving && !dissolves.current,
+      hold: (width, dx, time, since) => {
+        if (turned.current) return;
+        dissolves.current = false;
         setMoving(true);
         setByFinger(true);
-        turn.setValue(can(value) ? value : 0);
+        drag.hold(-width, dx, time, since);
       },
-      letGo: (value, velocity) => {
-        if (heading.current !== null) return;
-        const to = turnLetGo(can(value) ? value : 0, velocity);
-        settle(to, value, true);
+      follow: (dx, time) => drag.follow(dx, time),
+      letGo: (time) => {
+        drag.letGo(time);
       },
     };
-  }, [turn, moving, byFinger, lieOpen]);
+  }, [drag, moving, byFinger]);
 }

@@ -527,6 +527,18 @@ export const holdToLift = 400;
  *  damped just enough never to pass its mark, coming to rest in about a third of a second. */
 export const letGoSpring = { stiffness: 300, mass: 1 } as const;
 
+/** Where paper a finger drags is let go: once it's past `goesOnAt` of the way from the place it
+ *  lay to the next place it can lie, it goes on there, and a flick faster than `flick` points a
+ *  millisecond finishes the move however far it went. */
+export type LetGoPoint = { readonly goesOnAt: number; readonly flick: number };
+
+/** The let-go points of Foyer's drags: a `pull`, of a paper laid over the list or put back and of
+ *  a view into its card, and a `turn`, of a notebook's page or along the row of cards. */
+export const letGoPoints = {
+  pull: { goesOnAt: 0.3, flick: 0.5 },
+  turn: { goesOnAt: 0.5, flick: 0.2 },
+} as const satisfies Record<string, LetGoPoint>;
+
 /** What a phone's taps are felt for: something lifting into the hand, landing on a space, a task
  *  ticked, a pull crossing the point where it lets go, either way, and something refused. */
 export type Felt = "lift" | "land" | "tick" | "cross" | "refused";

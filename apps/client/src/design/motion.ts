@@ -43,15 +43,22 @@ export function moveAt(
   });
 }
 
+const restWithinPoints = 0.5;
+const restBelowPointsASecond = 10;
+
 /** Carries `value` on to `toValue` once a finger lets it go, starting at the finger's `velocity`,
- *  in the value's units a second, and slowing into place without passing it. */
+ *  in the value's units a second, and slowing into place without passing it. It has come to rest
+ *  once it's within half a point of its place, where one of its units is `pointsPerUnit` points
+ *  on the screen. */
 export function letGo(
   value: Animated.Value,
   toValue: number,
   velocity: number,
   useNativeDriver: boolean,
+  pointsPerUnit = 1,
 ): Animated.CompositeAnimation {
   const { stiffness, mass } = letGoSpring;
+  const points = Math.abs(pointsPerUnit) || 1;
   return Animated.spring(value, {
     toValue,
     velocity,
@@ -59,6 +66,8 @@ export function letGo(
     mass,
     damping: 2 * Math.sqrt(stiffness * mass),
     overshootClamping: true,
+    restDisplacementThreshold: restWithinPoints / points,
+    restSpeedThreshold: restBelowPointsASecond / points,
     useNativeDriver,
   });
 }

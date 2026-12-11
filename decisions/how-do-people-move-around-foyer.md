@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454 and #469
+Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469 and #573
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
@@ -7,7 +7,8 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454 and #469
 - **Principles:**
   - Where someone is changes only when they act. Changes from other devices and members show in place, and never move the view, page or list under a finger: a task ticked elsewhere stays on Today, crossed out, until the person leaves Today. An open view or notebook stays where it is; where it opens is worked out only when someone opens it.
   - Every change of place is animated from start to end: a layer grows out of the sticker or row that opened it and shrinks back into it, a view shrinks into its card and grows out of it, and a page turns under the finger.
-  - Gestures follow the fingers in every frame. A gesture that goes somewhere else, such as pulling a view into its card or a layer down, goes once pulled far enough, and springs back if let go early.
+  - Gestures follow the fingers in every frame, point for point. A gesture that goes somewhere else, such as pulling a view into its card or a layer down, goes once pulled past its let-go point, measured from where it lay, and springs back if let go before it. Let go, it carries on at the finger's speed, so a quick flick finishes the move however short it was. A phone clicks as a pull crosses its let-go point, either way.
+  - Anything moving can be caught: a touch while paper moves stops it under the finger, where it is, to drag again. Nothing waits for an animation to end. Pulling a sheet or an item's page down to close it, and swiping the Calendar's days on a phone, don't keep the finger's speed or stop under a touch yet (#612).
 - **Cards, not a bar:** each place has a card, in one row, and every view is its card grown to fill the screen.
   - **The row:** the Calendar, the Inbox, the shared spaces, then the member's personal spaces, spaces in the order they were made. The order is worked out, not stored. Archived spaces have no card.
   - **Out:** a view's title is its handle. Tapping it, or pulling it down, shrinks the view into its card as the other cards come in around it.
@@ -49,6 +50,7 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454 and #469
 - Foyer is paper, and the cards are its notebooks and calendars laid side by side. Picking one up and putting it down is easier to learn than a bar of destinations, and shows where each view lives.
 - People glance at a household's paper, put it down and come back. If what they see changes without them asking, they lose their place, and someone else's change would move things under their finger.
 - Animation shows where things came from and went, so people stay oriented without labels or back buttons.
+- Paper that moves with the finger, keeps its speed and stops under a touch feels held rather than played back, and nobody waits for a move they've changed their mind about.
 - A worked-out order puts each space in the same place on every device, with nothing to sync.
 - One starting place for the household, and one Calendar card, keep today a tap from every week and month. Keeping the place while Foyer runs, and in the web's address, means nobody loses where they were.
 - The account and sync status among the cards leave every view free for its paper.
