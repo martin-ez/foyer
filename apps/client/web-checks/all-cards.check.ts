@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { restingBoxOf, show } from "./calendar-pages";
 import {
   allCardsHeading,
   card,
@@ -132,6 +133,55 @@ test("opens a card when it's tapped, bringing it to the front first on a phone",
 
   await expect(allCardsHeading(page)).toBeHidden();
   await expect(page).toHaveURL(/\/calendar$/);
+});
+
+test("opens the card a view shrank into when it's tapped where the view takes taps, such as on a week's day", async ({
+  page,
+}) => {
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  await show(page, "Week");
+  await showAllCards(page);
+
+  const calendar = await restingBoxOf(page, card(page, "Calendar"));
+  const days = page.getByRole("button", { name: /^Open /, includeHidden: true });
+  const day = await centreOfOneInside(days, calendar);
+  await page.mouse.click(day.x, day.y);
+
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/calendar\?span=week$/);
+});
+
+async function centreOfOneInside(locator: Locator, box: Box): Promise<{ x: number; y: number }> {
+  for (const one of await locator.all()) {
+    const { x, y, width, height } = await boxOf(one);
+    const centre = { x: x + width / 2, y: y + height / 2 };
+    const inside = (at: number, start: number, length: number) => at > start && at < start + length;
+    if (inside(centre.x, box.x, box.width) && inside(centre.y, box.y, box.height)) return centre;
+  }
+  throw new Error("None of them lies inside the box.");
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+test("moves the keyboard from the view shrunk into its card on to the cards", async ({ page }) => {
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Calendar");
+  const nextDay = page.getByRole("button", { name: "Next day", includeHidden: true });
+  await expect(nextDay).toBeVisible();
+  await titleHandle(page).focus();
+  await page.keyboard.press("Enter");
+  await cardsCameIn(page);
+
+  const close = page.getByRole("button", { name: "Close", exact: true });
+  for (let tabs = 0; tabs < 12; tabs += 1) {
+    await page.keyboard.press("Tab");
+    await expect(nextDay).not.toBeFocused();
+    if (await close.evaluate((button) => button === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached Close among the cards.");
 });
 
 test("opens a card when two fingers spread on it", async ({ page }, testInfo) => {

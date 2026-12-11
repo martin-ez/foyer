@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #446, #447 and #454
+Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454 and #469
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
@@ -37,6 +37,7 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447 and #454
   - On the Calendar on today whenever it starts.
   - Coming back while it still runs shows what was left: the view, the page, any layers, and the Calendar's day, week or month with the paper over a phone's list. Nothing is stored, so once the app is closed, by the person or by iOS, it starts on today.
   - On the web, the address is the place, so reloading keeps it: `/calendar`, `/inbox` or `/spaces/<id>`. The Calendar's address says what it shows, such as `/calendar?span=week&date=2026-11-30`, or `/calendar?paper=day` for today's page over a phone's list. `/calendar` alone is today, and so are `/`, `/today` and any unknown address.
+  - Every view's address also names the items open in front of it as layers, bottom to top, such as `/inbox?open=<id>&open=<id>`, so that after a reload, closing the top one still returns to the one below. Reloading opens them again at once, without growing, leaving out any the member can't see.
   - After connecting Google Calendar, Foyer returns to the view it left, with the Calendar's span.
 - **What was on the bar:**
   - The capture button is in a corner of every view, or on a wide screen at the foot of the list beside a page.
@@ -55,6 +56,7 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447 and #454
 - Pinch belongs to writing, which is central. Giving a page the whole width is zooming in on it, so it uses the same gesture.
 
 **Rejected:**
+- Only the top layer in the address (#469): after a reload, closing it would skip the layers that were under it.
 - A line above a phone's space list that raised its notebook, with a back arrow (#454): the corner already holds the Calendar's papers, so a space's notebook waits there and lies over the list the same way.
 - A day, week and month switch in a phone's title row, and a line there that opened the day's page (#447): they crowded the row, and did not feel like paper.
 - Today and the Calendar as two cards (#446): two cards showing the same day.

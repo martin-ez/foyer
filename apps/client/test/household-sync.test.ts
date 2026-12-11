@@ -183,6 +183,10 @@ function pageRow(
   return { seq: BigInt(seq), row: { case: "page", value } };
 }
 
+function pageGoneRow(seq: number, id: string): RowInit {
+  return { seq: BigInt(seq), row: { case: "deleted", value: { kind: RowKind.PAGE, id } } };
+}
+
 function itemRow(
   seq: number,
   item: {
@@ -3813,6 +3817,61 @@ describe("ink on pages", () => {
     expect(onceHidden).toEqual([day]);
   });
 
+  describe("a page the household deletes, or the member no longer sees", () => {
+    const added = "019a8f4e-5c00-7000-8000-0000000000c2";
+    const withAdded = [spaceRow(1, inbox), pageRow(2, { id: added, kind: PageKind.ITEM })];
+
+    it("forgets the page's strokes, keeping the others", () => {
+      startUpToDate(withAdded);
+      sync.followInk(added);
+      household().inkReply(added, [strokeRow(3, first, added)], 3);
+      sync.followInk(day);
+      household().inkReply(day, [strokeRow(4, second)], 4);
+
+      household().update(pageGoneRow(5, added));
+
+      expect(strokeIds()).toEqual([second]);
+    });
+
+    it("pulls the page's ink from the start once it's sent again, as when it's back in sight", () => {
+      startUpToDate(withAdded);
+      sync.followInk(added);
+      household().inkReply(added, [strokeRow(3, first, added)], 3);
+      sync.followInk(day);
+      household().inkReply(day, [], 3);
+      household().update(pageGoneRow(4, added));
+
+      household().update(pageRow(5, { id: added, kind: PageKind.ITEM }));
+      sync.followInk(added);
+
+      expect(household().inkPulls().at(-1)).toEqual({ pageId: added, cursor: 0 });
+    });
+
+    it("doesn't catch up with the page from a pull answered after it went", () => {
+      startUpToDate(withAdded);
+      sync.followInk(added);
+      household().update(pageGoneRow(3, added));
+      household().inkReply(added, [], 3);
+
+      household().update(pageRow(4, { id: added, kind: PageKind.ITEM }));
+      sync.followInk(day);
+      sync.followInk(added);
+
+      expect(household().inkPulls().at(-1)).toEqual({ pageId: added, cursor: 0 });
+    });
+
+    it("doesn't pull the page's ink when it was waiting to", () => {
+      startUpToDate(withAdded);
+      sync.followInk(day);
+      sync.showInk(added);
+
+      household().update(pageGoneRow(3, added));
+      household().inkReply(day, [], 3);
+
+      expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 0 }]);
+    });
+  });
+
   it("adds a stroke at once, with its page when nobody has put anything on it yet", () => {
     startUpToDate();
     const drawnAt = Date.UTC(2026, 10, 23, 9, 30) + 0.375;
@@ -4174,6 +4233,39 @@ describe("keeping the household on the device", () => {
       .pushes()
       .flatMap(({ changes }) => changes);
     expect(sent.map(({ change }) => change.case)).toContain("strokeAdd");
+  });
+
+  it("forgets a page deleted while it was away, and stops keeping it, though it's still shown", async () => {
+    const added = "019a8f4e-5c00-7000-8000-0000000000c2";
+    sync.followInk(added);
+    await caughtUp([spaceRow(1, inbox), pageRow(2, { id: added, kind: PageKind.ITEM })]);
+    answerInkPulls((pageId) => (pageId === added ? [strokeRow(3, first, added)] : []));
+    sync.followInk(day);
+    sync.showInk(added);
+    household().closeWith(1006);
+    vi.advanceTimersByTime(longestReconnectDelay);
+
+    household().welcome(10);
+    household().reply([pageGoneRow(10, added)], 10);
+    answerInkPulls();
+    sync.followInk(added);
+    answerInkPulls();
+
+    expect(strokeIds()).toEqual([]);
+    expect([...store.rows.keys()]).not.toContain(`stroke ${first}`);
+    expect(store.cursors.has(added)).toBe(false);
+    expect(store.opened.has(added)).toBe(false);
+    expect(sync.getState().inkHeld?.has(added)).toBe(false);
+    launch();
+    await started();
+    household().welcome(10);
+    household().reply([], 10);
+    answerInkPulls();
+    expect(
+      household()
+        .inkPulls()
+        .map(({ pageId }) => pageId),
+    ).not.toContain(added);
   });
 
   it("forgets when a page was opened once it's not among those opened most recently", async () => {
