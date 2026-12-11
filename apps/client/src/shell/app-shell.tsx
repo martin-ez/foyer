@@ -1,6 +1,6 @@
 import { usePathname } from "expo-router";
 import { TabList, TabSlot, Tabs, TabTrigger } from "expo-router/ui";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useMemo } from "react";
 import {
   Animated,
   type HostInstance,
@@ -16,6 +16,7 @@ import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
 import { Card } from "../cards/card";
 import type { Place } from "../cards/card-contents";
+import { cardPlaces } from "../cards/card-order";
 import { CardsGallery } from "../cards/cards-gallery";
 import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
@@ -31,6 +32,7 @@ import { useCardsMove } from "./cards-move";
 import { useHousehold } from "./household";
 import { inertOnWeb } from "./inert";
 import { CoveredByLayers, LayersInFront, LayersProvider, useTouchesHeard } from "./layers";
+import { usePlaceKeys } from "./place-keys";
 import { placeAt, placeHref } from "./places";
 import { SheetLayer, SheetsAway } from "./sheets";
 import { ThrowWhenAsked } from "./throw-when-asked";
@@ -45,9 +47,13 @@ export function AppShell() {
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
   const { cornerHeld, start, ...capture } = useCapturePlace();
   const { device } = useLayout();
-  const { state } = useHousehold();
+  const { member, state } = useHousehold();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
+  usePlaceKeys(
+    useMemo(() => cardPlaces(member.id, state.spaces), [member.id, state.spaces]),
+    cards.handle.jumpTo,
+  );
   const moving = stage.at !== "view";
   const touchable = stage.at === "view" || stage.at === "pulled";
 
@@ -74,6 +80,7 @@ export function AppShell() {
             hidden={cards.hidden}
             arrival={looks.arrival}
             settled={cards.settled}
+            heldRow={cards.heldRow}
             onFromCard={cards.setFromCard}
             onOpen={cards.open}
             onOpenArchived={cards.openArchived}

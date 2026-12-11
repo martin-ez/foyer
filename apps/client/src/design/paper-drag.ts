@@ -68,6 +68,11 @@ export class PaperDrag {
     return this.#held !== null;
   }
 
+  /** Where it lies under the finger holding it, or null while no finger does. */
+  get heldAt(): number | null {
+    return this.#held?.last ?? null;
+  }
+
   /** The rest it's moving to, while it moves on its own. */
   get heading(): number | null {
     return this.#heading;
