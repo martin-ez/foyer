@@ -18,6 +18,7 @@ import {
   openTaskDetails,
   sameMemberOnAnotherDevice,
   todayInBrowser,
+  underViewTitle,
   viewTitle,
 } from "./tasks";
 
@@ -103,7 +104,7 @@ test("moves a day at a time with its arrows, listing that day's tasks, and Today
   await page.getByRole("button", { name: "Next day" }).click();
 
   await expect(viewTitle(page)).toHaveText("Tomorrow");
-  await expect(page.getByText(await describeNearDay(page, 1), { exact: true })).toBeVisible();
+  await expect(underViewTitle(page, await describeNearDay(page, 1))).toBeVisible();
   const tasks = todayTasks(page, "tomorrow");
   await expect(tasks.getByRole("button", { name: tomorrow })).toBeVisible();
   await expect(tasks.getByRole("button", { name: today })).toBeHidden();
