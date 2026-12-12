@@ -28,7 +28,7 @@ After that:
 
 ## Checking the app
 
-The tests check pieces of code on their own. Four more checks look at the app as a whole, to check your work before asking for review. CI runs none of them: they're tools to use when a change calls for one, as `AGENTS.md` and `apps/client/AGENTS.md` say.
+The tests check pieces of code on their own. Four more checks look at the app as a whole, to check your work before asking for review. CI runs none of them: they're tools to use when a change calls for one, as `AGENTS.md` and [the web checks' README](../apps/client/web-checks/README.md) say.
 
 - **In a browser:** `pnpm --filter @foyer/client check-web` runs the checks in `apps/client/web-checks/` with Playwright, in Chromium, in an iPad's viewport and a phone's.
   - Run only the checks of the flows a change touches, by their files' names, such as `check-web capture tasks`, which takes a few minutes. Running them all takes over 20 minutes.
@@ -85,7 +85,7 @@ The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods, so cl
 
 ## Recording stroke fixtures
 
-Stroke fixtures are real Apple Pencil strokes that checks and tests add to pages, in `packages/shared/test/fixtures/strokes/`, as `apps/client/AGENTS.md` explains. Recording one needs a Mac and an iPad with an Apple Pencil, on the same network. The iPad runs the development build against the local backend, which it reaches through the Mac's name on the network, such as `my-mac.local`, shown in System Settings, under General and then Sharing.
+Stroke fixtures are real Apple Pencil strokes that checks and tests add to pages, in `packages/shared/test/fixtures/strokes/`, as [the web checks' README](../apps/client/web-checks/README.md#stroke-fixtures) explains. Recording one needs a Mac and an iPad with an Apple Pencil, on the same network. The iPad runs the development build against the local backend, which it reaches through the Mac's name on the network, such as `my-mac.local`, shown in System Settings, under General and then Sharing.
 
 1. **Start the local backend on the network**, so the iPad can reach it: `pnpm --filter @foyer/server dev --ip 0.0.0.0`. It's usually reachable only from the Mac.
 2. **Start Expo's server with the iPad app calling the Mac:** `EXPO_PUBLIC_BACKEND_URL=http://my-mac.local:8787 pnpm --filter @foyer/client start --clear`. Start it again without the variable once you're done, so the simulator calls `localhost` again.
