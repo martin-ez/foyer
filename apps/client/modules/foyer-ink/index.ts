@@ -69,6 +69,8 @@ export type HandwritingViewHandle = {
   fade(ids: string[], duration: number): Promise<void>;
   /** Takes the strokes `ids` away at once. */
   remove(ids: string[]): Promise<void>;
+  /** Focuses the field, to type in it. */
+  focusField(): Promise<void>;
 };
 
 /** The Pencil's view over a field, laid over it in the view that holds it, which keeps iOS's own
@@ -85,7 +87,8 @@ export const HandwritingView: ComponentType<{
   style?: StyleProp<ViewStyle>;
 }> = requireNativeView("FoyerInk", "HandwritingView");
 
-/** Whether the iPad reads handwriting on the device, as iPadOS 27 does. */
+/** Whether the iPad reads handwriting on the device in the language it's set to, as iPadOS 27 does
+ *  for most languages. */
 export const readsHandwriting: boolean = requireNativeModule<{ readsHandwriting: boolean }>(
   "FoyerInk",
 ).readsHandwriting;

@@ -40,7 +40,7 @@ public class FoyerInkModule: Module {
     }
 
     Constant("readsHandwriting") { () -> Bool in
-      if #available(iOS 27.0, *) { return true }
+      if #available(iOS 27.0, *) { return HandwritingView.readsDeviceLanguage() }
       return false
     }
 
@@ -65,6 +65,9 @@ public class FoyerInkModule: Module {
       }
       AsyncFunction("remove") { (view: HandwritingView, ids: [String]) in
         view.remove(ids)
+      }
+      AsyncFunction("focusField") { (view: HandwritingView) in
+        view.focusField()
       }
     }
   }

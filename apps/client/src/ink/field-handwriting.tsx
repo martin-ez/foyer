@@ -17,7 +17,14 @@ import {
 } from "../../modules/foyer-ink";
 import { afterNextPaint, moveAt, useReduceMotion } from "../design/motion";
 import { colours, lines, paces, spacing } from "../design/tokens";
-import { addToWord, typeAfter, type WrittenWord, wordRead, wordRest } from "./handwriting-words";
+import {
+  addToWord,
+  isTap,
+  typeAfter,
+  type WrittenWord,
+  wordRead,
+  wordRest,
+} from "./handwriting-words";
 import { defaultInkSize } from "./ink-width";
 import { inkColours, usePencilChoice } from "./pencil-choice";
 
@@ -73,15 +80,17 @@ function Handwriting({
   const [settling, setSettling] = useState<readonly Settling[]>([]);
   const [height, setHeight] = useState(0);
   const typed = useRef(value);
+  typed.current = value;
   const shown = useRef(value);
+  const round = useRef(0);
+  const committed = useRef(new Set<string>());
   const rest = useRef<ReturnType<typeof setTimeout> | null>(null);
   const probed = useRef({ line: { x: 0, y: 0, width: 0, height: 0 }, marker: 0, top: 0 });
 
   useEffect(() => {
-    typed.current = value;
     const cleared = value === "" && shown.current !== "";
     shown.current = value;
-    if (cleared) takeUnread();
+    if (cleared) dropAll();
   });
 
   const inked = writing || opened || reading > 0 || settling.length > 0;
@@ -108,8 +117,13 @@ function Handwriting({
 
   function read(word: WrittenWord) {
     setReading((count) => count + 1);
+    const asked = round.current;
     const done = (text: string | null) => {
       setReading((count) => count - 1);
+      if (round.current !== asked) {
+        view.current?.remove([...word.strokeIds]);
+        return;
+      }
       const typedWord = wordRead(text);
       if (typedWord) settle(word, typedWord);
       else setUnread((words) => [...words, word]);
@@ -132,6 +146,8 @@ function Handwriting({
   }
 
   function settled(key: string, typedWord: string) {
+    if (committed.current.has(key)) return;
+    committed.current.add(key);
     const text = typeAfter(typed.current, typedWord, spaced);
     typed.current = text;
     onChangeText(text);
@@ -149,14 +165,32 @@ function Handwriting({
     setUnread([]);
   }
 
+  function dropAll() {
+    round.current += 1;
+    stopResting();
+    const word = open.current;
+    open.current = null;
+    setOpened(false);
+    if (word) view.current?.remove([...word.strokeIds]);
+    takeUnread();
+    setSettling([]);
+  }
+
   const wrote = ({ nativeEvent: stroke }: { nativeEvent: FieldStroke }) => {
-    const added = addToWord(open.current, {
+    const written = {
       id: stroke.id,
       left: stroke.left - reach,
       top: stroke.top - reach,
       right: stroke.right - reach,
       bottom: stroke.bottom - reach,
-    });
+    };
+    if (!open.current && isTap(written)) {
+      view.current?.remove([stroke.id]);
+      view.current?.focusField();
+      tapped();
+      return;
+    }
+    const added = addToWord(open.current, written);
     open.current = added.open;
     setOpened(true);
     if (added.finished) read(added.finished);
@@ -186,6 +220,7 @@ function Handwriting({
   return (
     <View
       collapsable={false}
+      hitSlop={{ top: reach }}
       onLayout={({ nativeEvent }: LayoutChangeEvent) => setHeight(nativeEvent.layout.height)}
     >
       {children}
@@ -280,7 +315,9 @@ function SettlingWord({
     Animated.parallel([
       moveAt(away, { x: 0, y: 0 }, pace, true),
       moveAt(seen, 1, pace, true),
-    ]).start(() => settled.current());
+    ]).start(({ finished }) => {
+      if (finished) settled.current();
+    });
   }, [away, seen, reduceMotion]);
   return (
     <Animated.Text

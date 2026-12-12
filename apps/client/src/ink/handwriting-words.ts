@@ -11,6 +11,7 @@ export type WrittenWord = Bounds & { strokeIds: readonly string[] };
  *  read, when no stroke follows it. */
 export const wordRest = 800;
 
+const tapReach = 6;
 const letterGap = 0.5;
 const shortestWord = 24;
 
@@ -46,6 +47,11 @@ function around(word: Bounds, stroke: Bounds): Bounds {
     right: Math.max(word.right, stroke.right),
     bottom: Math.max(word.bottom, stroke.bottom),
   };
+}
+
+/** Whether a stroke is only a tap of the Pencil, no wider or taller than a dot of its ink. */
+export function isTap(stroke: Bounds): boolean {
+  return stroke.right - stroke.left <= tapReach && stroke.bottom - stroke.top <= tapReach;
 }
 
 /** What the recognizer read in a word, as it's typed, or null when it read nothing there. */

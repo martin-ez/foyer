@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addToWord,
+  isTap,
   typeAfter,
   type WrittenStroke,
   type WrittenWord,
@@ -68,6 +69,17 @@ describe("addToWord", () => {
   it("starts a new word on a stroke written well before the word", () => {
     const { words } = write(stroke("a", 100, 120), stroke("b", 0, 20));
     expect(words).toEqual([["a"]]);
+  });
+});
+
+describe("isTap", () => {
+  it("takes a dot of ink for a tap", () => {
+    expect(isTap({ left: 10, top: 10, right: 14, bottom: 13 })).toBe(true);
+  });
+
+  it("takes a stroke longer than a dot for writing", () => {
+    expect(isTap({ left: 10, top: 10, right: 30, bottom: 13 })).toBe(false);
+    expect(isTap({ left: 10, top: 10, right: 13, bottom: 30 })).toBe(false);
   });
 });
 

@@ -23,6 +23,19 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
   private var scribbleOff: UIScribbleInteraction?
   private var knownStrokes = 0
   private var recognizer: Any?
+  private var lastRead: Task<Void, Never>?
+  private var writing = false
+  private var awaitingStroke = false
+  private var liftedAt: CFTimeInterval = 0
+  private var takes: [Take] = []
+
+  private struct Take {
+    let ids: Set<String>
+    let fadeFor: Double?
+  }
+
+  private static let secondsToAwaitStroke: CFTimeInterval = 0.5
+  private static let secondsBetweenTries: TimeInterval = 0.05
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -43,6 +56,14 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
     fingerTap.delaysTouchesEnded = false
     fingerTap.delegate = self
     applyTool()
+  }
+
+  /// Whether the iPad reads handwriting on the device in the language it's set to.
+  @available(iOS 27.0, *)
+  static func readsDeviceLanguage() -> Bool {
+    guard let preferred = Locale.preferredLanguages.first else { return false }
+    let code = Locale.Language(identifier: preferred).languageCode
+    return PKStrokeRecognizer.supportedLanguages.contains { $0.languageCode == code }
   }
 
   override func layoutSubviews() {
@@ -66,10 +87,13 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
     nil
   }
 
+  /// Focuses the field, to type in it.
+  func focusField() {
+    field?.becomeFirstResponder()
+  }
+
   private func attach() {
-    guard let holder = ancestors.first(where: { Self.textInput(in: $0) != nil }),
-      let field = Self.textInput(in: holder)
-    else { return }
+    guard let holder = superview, let field = Self.textInput(in: holder) else { return }
     self.holder = holder
     self.field = field
     holder.addGestureRecognizer(canvas.drawingGestureRecognizer)
@@ -87,10 +111,6 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
     holder = nil
     field = nil
     scribbleOff = nil
-  }
-
-  private var ancestors: [UIView] {
-    sequence(first: self as UIView, next: { $0.superview }).dropFirst().map { $0 }
   }
 
   private static func textInput(in view: UIView) -> UIView? {
@@ -133,7 +153,21 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
     var pens = [UITouch.TouchType.pencil]
     if drawsWithMouse { pens.append(.direct) }
     canvas.drawingGestureRecognizer.allowedTouchTypes = pens.map { NSNumber(value: $0.rawValue) }
-    fingerTap.allowedTouchTypes = drawsWithMouse ? [] : [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    let fingers: [UITouch.TouchType] = drawsWithMouse ? [] : [.direct, .indirect, .indirectPointer]
+    fingerTap.allowedTouchTypes = fingers.map { NSNumber(value: $0.rawValue) }
+  }
+
+  private var ancestors: [UIView] {
+    sequence(first: self as UIView, next: { $0.superview }).dropFirst().map { $0 }
+  }
+
+  private func stopOtherTouches() {
+    let views = ancestors + (field.map { [$0] } ?? [])
+    for scroll in views.compactMap({ $0 as? UIScrollView }) {
+      scroll.panGestureRecognizer.isEnabled = false
+      scroll.panGestureRecognizer.isEnabled = true
+    }
+    DispatchQueue.main.async { [weak self] in self?.cancelReactNativeTouches() }
   }
 
   private func cancelReactNativeTouches() {
@@ -153,18 +187,24 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
   }
 
   func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+    writing = true
+    awaitingStroke = true
+    stopOtherTouches()
     onWriting(["writing": true])
-    DispatchQueue.main.async { [weak self] in self?.cancelReactNativeTouches() }
   }
 
   func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+    writing = false
+    liftedAt = CACurrentMediaTime()
     onWriting(["writing": false])
+    takeWhenStill()
   }
 
   func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
     let strokes = canvasView.drawing.strokes
     defer { knownStrokes = strokes.count }
     guard strokes.count > knownStrokes else { return }
+    awaitingStroke = false
     for stroke in strokes[knownStrokes...] {
       let bounds = stroke.renderBounds
       onStroke([
@@ -173,10 +213,11 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
         "right": Double(bounds.maxX), "bottom": Double(bounds.maxY),
       ])
     }
+    DispatchQueue.main.async { [weak self] in self?.takeWhenStill() }
   }
 
-  /// Reads the strokes `ids` as one word, with the recognizer iOS keeps on the device, and gives
-  /// what it read, or nil when it read nothing there or this iOS can't read handwriting.
+  /// Reads the strokes `ids` as one word, with the recognizer iOS keeps on the device, after the
+  /// words asked for before it, and gives what it read, or nil when it read nothing there.
   func read(_ ids: [String], then: @escaping (String?) -> Void) {
     guard #available(iOS 27.0, *) else { return then(nil) }
     let wanted = Set(ids)
@@ -190,17 +231,55 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
       self.recognizer = recognizer
     }
     let word = PKDrawing(strokes: strokes)
-    Task { @MainActor in
+    let before = lastRead
+    lastRead = Task { @MainActor in
+      await before?.value
       await recognizer.updateDrawing(word)
-      then(await recognizer.recognizedText(strokeIDs: nil))
+      let text = await recognizer.recognizedText(strokeIDs: nil)
+      then(text)
     }
   }
 
-  /// Takes the strokes `ids` away, fading them out over `duration` milliseconds.
+  /// Takes the strokes `ids` away, fading them out over `duration` milliseconds, once no stroke is
+  /// on its way in.
   func fade(_ ids: [String], duration: Double) {
-    let gone = take(ids)
-    guard !gone.isEmpty else { return }
-    let word = PKDrawing(strokes: gone)
+    takes.append(Take(ids: Set(ids), fadeFor: duration))
+    takeWhenStill()
+  }
+
+  /// Takes the strokes `ids` away at once, or once no stroke is on its way in.
+  func remove(_ ids: [String]) {
+    takes.append(Take(ids: Set(ids), fadeFor: nil))
+    takeWhenStill()
+  }
+
+  private var strokeInFlight: Bool {
+    writing || (awaitingStroke && CACurrentMediaTime() - liftedAt < Self.secondsToAwaitStroke)
+  }
+
+  private func takeWhenStill() {
+    guard !takes.isEmpty else { return }
+    guard !strokeInFlight else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + Self.secondsBetweenTries) { [weak self] in
+        self?.takeWhenStill()
+      }
+      return
+    }
+    let waiting = takes
+    takes = []
+    var drawing = canvas.drawing
+    for take in waiting {
+      let gone = drawing.strokes.filter { take.ids.contains(Self.id(of: $0)) }
+      guard !gone.isEmpty else { continue }
+      drawing.strokes.removeAll { take.ids.contains(Self.id(of: $0)) }
+      if let duration = take.fadeFor { fadeOut(PKDrawing(strokes: gone), over: duration) }
+    }
+    knownStrokes = drawing.strokes.count
+    canvas.drawing = drawing
+    knownStrokes = drawing.strokes.count
+  }
+
+  private func fadeOut(_ word: PKDrawing, over duration: Double) {
     let frame = word.bounds.insetBy(dx: -2, dy: -2)
     let scale = traitCollection.displayScale > 0 ? traitCollection.displayScale : 2
     var image = UIImage()
@@ -214,23 +293,6 @@ class HandwritingView: ExpoView, PKCanvasViewDelegate, UIScribbleInteractionDele
       withDuration: duration / 1000, delay: 0, options: [.curveEaseOut],
       animations: { fading.alpha = 0 },
       completion: { _ in fading.removeFromSuperview() })
-  }
-
-  /// Takes the strokes `ids` away at once.
-  func remove(_ ids: [String]) {
-    _ = take(ids)
-  }
-
-  private func take(_ ids: [String]) -> [PKStroke] {
-    let wanted = Set(ids)
-    var drawing = canvas.drawing
-    let gone = drawing.strokes.filter { wanted.contains(Self.id(of: $0)) }
-    guard !gone.isEmpty else { return [] }
-    drawing.strokes.removeAll { wanted.contains(Self.id(of: $0)) }
-    knownStrokes = drawing.strokes.count
-    canvas.drawing = drawing
-    knownStrokes = drawing.strokes.count
-    return gone
   }
 
   private static func id(of stroke: PKStroke) -> String {

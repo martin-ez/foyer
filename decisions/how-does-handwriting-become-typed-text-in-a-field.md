@@ -4,7 +4,7 @@ Decided in #583
 **Applies when:** changing how the Apple Pencil writes in a field, such as the capture's line or a space's name, or how what's written there is read.
 
 **Answer:**
-- On an iPad that reads handwriting on the device, as iPadOS 27 does, Foyer reads it itself, with Apple's recognizer in PencilKit (`PKStrokeRecognizer`). iOS's own handwriting in text fields (Scribble) is off in Foyer's fields there, and with it its editing gestures, such as scratching out a word.
+- On an iPad that reads handwriting on the device in the language it's set to, as iPadOS 27 does, Foyer reads it itself, with Apple's recognizer in PencilKit (`PKStrokeRecognizer`). iOS's own handwriting in text fields (Scribble) is off in Foyer's fields there, and with it its editing gestures, such as scratching out a word.
 - The Pencil writes over the field in black. Each word is read once the next is started or the Pencil rests. Its ink fades as its typed letters appear where it was and settle on the line. A word that can't be read stays as ink, underlined in red, until a finger taps the field to type instead.
 - Fingers still tap a field and type in it as before.
 - On an iPad that can't read handwriting on the device, fields take handwriting as iOS does.
