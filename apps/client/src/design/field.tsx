@@ -8,6 +8,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { FieldHandwriting } from "../ink/field-handwriting";
 import { text, textState } from "./styles";
 import { colours, lines, sizes, spacing } from "./tokens";
 
@@ -38,6 +39,8 @@ export function Field({
   style?: StyleProp<ViewStyle>;
 }) {
   const [writing, setWriting] = useState(false);
+  const [inked, setInked] = useState(false);
+  const textLook = look === "entry" ? null : text[look];
   return (
     <View style={[styles.field, style]}>
       {labelHidden ? null : (
@@ -45,29 +48,44 @@ export function Field({
           {label}
         </Text>
       )}
-      <TextInput
-        {...input}
-        ref={ref}
+      <FieldHandwriting
+        value={input.value ?? ""}
+        onChangeText={input.editable === false ? undefined : input.onChangeText}
+        spaced={(input.keyboardType ?? "default") === "default"}
         multiline={multiline}
-        accessibilityLabel={label}
-        accessibilityHint={problem ?? undefined}
-        placeholderTextColor={colours.faint}
-        selectionColor={colours.black}
-        onFocus={(event) => {
-          setWriting(true);
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setWriting(false);
-          onBlur?.(event);
-        }}
-        style={[
-          styles.line,
-          look === "entry" ? null : text[look],
-          multiline ? styles.lines : null,
-          plain ? styles.plain : problem ? styles.refused : writing ? styles.writing : null,
-        ]}
-      />
+        textStyle={[text.entry, textLook]}
+        onInk={setInked}
+      >
+        <TextInput
+          {...input}
+          ref={ref}
+          multiline={multiline}
+          accessibilityLabel={label}
+          accessibilityHint={problem ?? undefined}
+          placeholderTextColor={colours.faint}
+          selectionColor={colours.black}
+          onFocus={(event) => {
+            setWriting(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setWriting(false);
+            onBlur?.(event);
+          }}
+          style={[
+            styles.line,
+            textLook,
+            multiline ? styles.lines : null,
+            plain
+              ? styles.plain
+              : problem
+                ? styles.refused
+                : writing || inked
+                  ? styles.writing
+                  : null,
+          ]}
+        />
+      </FieldHandwriting>
       {problem ? (
         <Text style={styles.problem} accessibilityLiveRegion="polite">
           {problem}
