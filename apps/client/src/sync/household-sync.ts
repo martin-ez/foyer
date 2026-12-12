@@ -546,9 +546,19 @@ export class HouseholdSync {
   }
 
   /** Changes a task's or a note's title, or with an empty title makes a note untitled. Spaces at
-   *  its start and end are dropped. */
+   *  its start and end are dropped. A fresh page's note that isn't made yet is made with the title,
+   *  as something put on its page makes it, unless the title is empty. */
   setTitle(itemId: string, title: string): void {
     const value = { itemId, title: title.trim() };
+    const fresh = this.#state.items.has(itemId) ? undefined : this.#freshNotes.get(itemId);
+    if (fresh) {
+      if (value.title === "") return;
+      this.#make(`adding “${value.title}”`, {
+        case: "itemCreate",
+        value: { ...value, kind: ItemKind.NOTE, spaceId: fresh.spaceId },
+      });
+      return;
+    }
     const kind = this.#state.items.get(itemId)?.kind === ItemKind.NOTE ? "note" : "task";
     const describe =
       value.title === "" ? `clearing a ${kind}'s title` : `renaming a ${kind} to “${value.title}”`;
@@ -1030,15 +1040,17 @@ export class HouseholdSync {
   }
 
   /** Puts a text group on a page, with its corner `at` and its first block, creating the page if
-   *  nothing is on it yet. Returns the ids of the group and its block. */
+   *  nothing is on it yet. Returns the ids of the group and its block, new ones unless given. */
   addText(
     pageId: string,
     at: Point,
     width: number,
     markdown: string,
+    { groupId, blockId }: { groupId: string; blockId: string } = {
+      groupId: newId(),
+      blockId: newId(),
+    },
   ): { groupId: string; blockId: string } {
-    const groupId = newId();
-    const blockId = newId();
     this.#make(
       "adding text",
       ...this.#creatingPage(pageId),

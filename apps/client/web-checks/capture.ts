@@ -50,11 +50,19 @@ export function kindChoice(page: Page, kind: Kind): Locator {
     .getByRole("radio", { name: kind, exact: true });
 }
 
-/** Chooses what the capture makes, from the kinds lifted out of its line's start. */
-export async function chooseKind(page: Page, kind: Kind) {
+/** Chooses what the capture makes on its line, from the kinds lifted out of its line's start. */
+export async function chooseKind(page: Page, kind: Exclude<Kind, "Note">) {
   await kindButton(page).click();
   await kindChoice(page, kind).click();
   await expect(kindButton(page, kind)).toBeVisible();
+}
+
+/** Opens a note from the capture, titled with what its line holds: picking Note from the kinds
+ *  lifted out of the line's start grows the note's page out of the sheet, over the view. */
+export async function openNoteFromCapture(page: Page) {
+  await kindButton(page).click();
+  await kindChoice(page, "Note").click();
+  await expect(captureSheet(page)).toBeHidden();
 }
 
 /** The chip that says where the capture goes, and opens the spaces. */

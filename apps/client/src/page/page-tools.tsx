@@ -38,24 +38,34 @@ class PageToolsStore {
   }
 }
 
-type Holder = { store: PageToolsStore; inTitle: boolean; compact: boolean };
+type Holder = {
+  store: PageToolsStore;
+  inTitle: boolean;
+  compact: boolean;
+  finishesText: boolean;
+};
 
 const PageToolsContext = createContext<Holder | null>(null);
 
 /** Holds the tools of the page inside it, for its bar, the view's title row while `inTitle`, or an
- *  item's head to show with `usePageTools`; while `compact`, as on a phone, behind one picture. A
- *  page outside any holder shows no tools. */
+ *  item's head with `usePageTools`; while `compact`, behind one picture; with `finishesText`, for
+ *  a bar whose own Done finishes the text. A page outside any holder shows no tools. */
 export function PageToolsHolder({
   inTitle,
   compact = false,
+  finishesText = false,
   children,
 }: {
   inTitle: boolean;
   compact?: boolean;
+  finishesText?: boolean;
   children: ReactNode;
 }) {
   const [store] = useState(() => new PageToolsStore());
-  const holder = useMemo(() => ({ store, inTitle, compact }), [inTitle, compact, store]);
+  const holder = useMemo(
+    () => ({ store, inTitle, compact, finishesText }),
+    [inTitle, compact, finishesText, store],
+  );
   return <PageToolsContext value={holder}>{children}</PageToolsContext>;
 }
 
@@ -67,6 +77,11 @@ export function useToolsHeld(): boolean {
 /** Whether the tools of the page held around this show behind one picture, as on a phone. */
 export function useToolsCompact(): boolean {
   return use(PageToolsContext)?.compact ?? false;
+}
+
+/** Whether the bar holding the page's tools has a Done of its own that finishes its text. */
+export function useBarFinishesText(): boolean {
+  return use(PageToolsContext)?.finishesText ?? false;
 }
 
 /** Whether the view's title row shows the tools of the page held around it. */
