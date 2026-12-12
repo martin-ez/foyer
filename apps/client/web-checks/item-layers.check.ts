@@ -242,7 +242,9 @@ test("changes a task's details from its head, and opens them again from its date
     itemLayer(page, title).getByRole("button", { name: new RegExp(`^${title}, .+ · any time$`) }),
   ).toBeAttached();
   await closeDetails(page, title);
-  await itemLayer(page, title).getByText(/ · any time$/).click();
+  await itemLayer(page, title)
+    .getByText(/ · any time$/)
+    .click();
   await expect(detailsOf(page, title).getByLabel("Date", { exact: true })).toHaveValue(
     "2031-03-14",
   );
