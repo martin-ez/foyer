@@ -81,6 +81,11 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const tick = useTick();
   const open = useOpenItem();
   const notebook = useNotebook(spaceId, { onOpenItem: open });
+  const [laidWide, setLaidWide] = useState(wide);
+  if (laidWide !== wide) {
+    setLaidWide(wide);
+    if (!wide) setNotebookShown(notebook.shown !== undefined || spread !== "beside");
+  }
   useLayOnArrival(() => {
     if (wide || notebookShown) return;
     notebook.reopen();
@@ -194,6 +199,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
       <PapersOverList
         papers={notebookPaper}
         home="notebook"
+        besideList="notebook"
         onDesk={notebookShown ? "notebook" : null}
         words={{ notebook: { name: "Notebook", line } }}
         card={(_, width) => <NotebookCard cover={cover} line={line} width={width} />}
