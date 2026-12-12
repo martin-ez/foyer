@@ -253,8 +253,6 @@ function Handwriting({
 
 const probeLetter = "x";
 
-/** A word just read, its typed letters appearing where its ink was, `from`, and settling on the
- *  line where it's typed, `to`, or dissolving in there with Reduce Motion on. */
 function SettlingWord({
   word,
   from,

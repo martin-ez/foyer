@@ -13,9 +13,8 @@ import { text, textState } from "./styles";
 import { colours, lines, sizes, spacing } from "./tokens";
 
 /** A line to write on under its `label`, which also names it for screen readers, who alone hear it
- *  when it's `labelHidden`. It's black while written on, with the keyboard or the Pencil, and red
- *  with the reason under it given a `problem`. `style` lays it out, such as its width in a row, and
- *  `ref` reaches its text input. */
+ *  when it's `labelHidden`. It's black while written on, and red with the reason under it given a
+ *  `problem`. `style` lays it out, such as its width in a row, and `ref` reaches its text input. */
 export function Field({
   label,
   labelHidden = false,
