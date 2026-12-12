@@ -691,8 +691,8 @@ export const layers = {
     { x: 0, y: 18, blur: 44, colour: "rgba(31, 29, 26, 0.34)" },
   ] as readonly Shadow[],
   /** The head across the top of an item's page: `inset` from its top and sides, a task's round tick
-   *  before its title, the title over its second line `lines` apart, and its space in a pill at the
-   *  end, `gap` between them; the page's stickers and writing start `below` it. */
+   *  before its title, the title over its second line `lines` apart, with its space in a pill after
+   *  when it is, `gap` between them; the page's stickers and writing start `below` it. */
   head: {
     width: 369,
     inset: 26,
@@ -703,7 +703,6 @@ export const layers = {
     title: { family: "typed", weight: "semiBold", size: 22, colour: "black", lineHeight: 1.3 },
     line: { family: "printed", weight: "light", size: 14, colour: "label", lineHeight: 1.3 },
     space: {
-      top: 6,
       across: 9,
       down: 3,
       look: {
