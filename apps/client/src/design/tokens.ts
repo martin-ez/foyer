@@ -164,6 +164,9 @@ export const sizes = {
      *  the one before by `overlap`. */
     titleChip: { width: 26, initial: 12, overlap: 7 },
   },
+  /** The red mark at the top right of a member's chip while something of theirs needs them, such as
+   *  Google Calendar to reconnect. */
+  chipMark: 8,
   /** A sticker on a page, in the page's points: with a second line, as on most pages, or one line
    *  tall, as on calendar pages. Each has its round tick, centred in a task's round end, the room
    *  its words keep from its ends, and how deep the notches in an event's sides are. */

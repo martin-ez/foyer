@@ -1498,6 +1498,18 @@ describe("the fake Google Calendar, locally", () => {
     expect(fakeGoogle.calendars.has(calendar)).toBe(false);
   });
 
+  it("stops accepting an account's access, as if its owner removed Foyer's in Google", async () => {
+    await member(alex);
+    const before = await (await requestBackend(page)).text();
+
+    await post({ action: "stop-accepting-access", account: alexsAccount });
+    const after = await (await requestBackend(page)).text();
+
+    expect(before).toContain(`Stop accepting ${alexsAccount}'s access`);
+    expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+    expect(after).toContain(`${alexsAccount}: access no longer accepted`);
+  });
+
   it("isn't there on a deployed backend", async () => {
     const response = await requestBackend(`${backendUrl}/auth/dev/google/calendar`);
 

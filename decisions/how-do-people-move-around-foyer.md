@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #619, #620 and #623
+Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #619, #620, #623 and #669
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
@@ -50,6 +50,7 @@ Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #57
   - The capture button is in a corner of every view, or on a wide screen at the foot of the list beside a page.
   - The member's chip, in a corner of the row of cards, opens the account menu: sign out, who is in the household, Google Calendar, the backend's status, Usage and Shortcuts. Beside it is how the device stands with the household, with what is not saved yet.
   - The account menu is the only place Foyer asks to connect Google Calendar, or to reconnect it. On the web, where connecting leaves for Google and returns to the view, why it didn't work shows once at the view's foot, as a message does.
+  - While Google has stopped accepting a member's access, a small red mark on their chip among the cards points them to the account menu, where the Google Calendar line says why, with Reconnect. Nothing shows on the views themselves.
   - New space, among the cards, asks for a name and whether it is shared or personal, then brings its card forward.
   - Archived, among the cards (at the end of the names on a phone), lists archived spaces to open read-only or restore. Archiving a space leaves its view in front, read-only, with Restore.
 
@@ -63,6 +64,7 @@ Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #57
 - A worked-out order puts each space in the same place on every device, with nothing to sync.
 - One starting place for the household, and one Calendar card, keep today a tap from every week and month. Keeping the place while Foyer runs, and in the web's address, means nobody loses where they were.
 - The account and sync status among the cards leave every view free for its paper.
+- When Google stops accepting a member's access, their calendars pause and events added in Foyer stop reaching Google, which the menu alone wouldn't show until they opened it. A mark where they open it tells them without taking room from any view.
 - Switching places is the most common move, so it takes one motion as well as steps, and has the keyboard's own shortcut. A wide screen's row shows most places at once, so pointing at a card is faster than scrolling to it, and a pull the same length on every screen is as short on an iPad as on a phone.
 - On a phone's one screen, the list stays as the desk and papers lie on it, as on a table, so a switch never hides the list.
 - Pinch belongs to writing, which is central. Giving a page the whole width is zooming in on it, so it uses the same gesture.
