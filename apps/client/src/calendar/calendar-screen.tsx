@@ -26,7 +26,7 @@ import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
 import { CalendarMoves, Moving, useCalendarMoves } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
-import { paperOf, withPaper } from "./paper-pile";
+import { narrowedView, paperOf, withPaper } from "./paper-pile";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
  *  it runs and in its address: on a wide screen, a day's tasks beside its page, or a week's or a
@@ -40,6 +40,12 @@ export function CalendarScreen() {
   const [today, setToday] = useState(newToday);
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
   const { go, moves } = useCalendarMoves(view, wide);
+  const [daySpread, setDaySpread] = useState<Spread>("beside");
+  const [laidWide, setLaidWide] = useState(wide);
+  if (laidWide !== wide) {
+    setLaidWide(wide);
+    if (!wide) setPlace(calendarPlaceOf(narrowedView(view, daySpread !== "beside"), today));
+  }
   useLayOnArrival(() => {
     if (!wide && paperOf(view) === null) setPlace(calendarPlaceOf(withPaper(view, "page"), today));
   });
@@ -71,7 +77,7 @@ export function CalendarScreen() {
       {!wide ? (
         <CalendarOnPhone view={view} today={today} onView={show} />
       ) : view.span === "day" ? (
-        <CalendarDay day={view.date} today={today} onView={show} />
+        <CalendarDay day={view.date} today={today} onSpread={setDaySpread} onView={show} />
       ) : view.span === "month" ? (
         <CalendarMonth view={view} today={today} onView={show} />
       ) : (
@@ -84,10 +90,12 @@ export function CalendarScreen() {
 function CalendarDay({
   day,
   today,
+  onSpread,
   onView,
 }: {
   day: string;
   today: string;
+  onSpread: (spread: Spread) => void;
   onView: (view: CalendarView) => void;
 }) {
   const { margin } = useLayout();
@@ -126,7 +134,10 @@ function CalendarDay({
       }
       name={named.title}
       where={named.subtitle}
-      onSpread={setSpread}
+      onSpread={(spread) => {
+        setSpread(spread);
+        onSpread(spread);
+      }}
     />
   );
 }

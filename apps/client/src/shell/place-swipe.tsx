@@ -19,6 +19,7 @@ import { letGoPoints, paces, placeSwipe, travelPace } from "../design/tokens";
 import type { Finger } from "../design/touches";
 import { useViewPlace } from "./in-front";
 import { placeBeside, swipeRests, type Way, wayAfterSwipe, wayOf } from "./next-place";
+import { travelReach } from "./paper-travel";
 import { placeHref } from "./places";
 
 /** The title the view of a place shows, `title`, and where its row prints it, `at`, from the row's
@@ -73,6 +74,9 @@ export type Arrival = {
   way: Way;
   name: string | null;
   withPaper: boolean;
+  /** Or the place in front laid out again for a window changed between wide and a phone's width:
+   *  as it was laid out before, `wasWide`, its paper travelling from `from` points across. */
+  relaid: { wasWide: boolean; from: number } | null;
 };
 
 /** What the frame shares with the views of a swipe along a title row. */
@@ -101,10 +105,14 @@ export type PlaceSwipeFrame = {
     deskWidth: number;
     /** How much of the paper shows, as it dissolves in place with Reduce Motion on. */
     shown: Animated.Value;
-    /** Says whether paper `id` lies on the desk of the view in front, or no longer does. */
-    say: (id: number, lies: boolean) => void;
+    /** Says that paper `id` lies on the desk of the view in front, `at` points across it once
+     *  laid out, or, with `lies` false, that it no longer does. */
+    say: (id: number, lies: boolean, at?: number) => void;
     /** Whether paper travels now, so it lies above the desk's printing on its way. */
     travelling: boolean;
+    /** Where the paper lay across the desk before the window's layout changed, which the paper
+     *  that lies there now travels from, or null while it doesn't. */
+    from: number | null;
   };
 };
 
@@ -129,6 +137,8 @@ export function usePlaceSwipe({
   spaces: readonly Space[];
   idle: boolean;
   size: { width: number; height: number };
+  /** Whether the window is wide: as that changes, the view in front prints again in place as it
+   *  arrives, and its paper travels from where it lay to where it lies now. */
   wide: boolean;
 }): PlaceSwipeFrame {
   const [swipe, setSwipeNow] = useState<Swipe>({ at: "still" });
@@ -138,7 +148,7 @@ export function usePlaceSwipe({
   const [named] = useState(() => new Animated.Value(0));
   const [away] = useState(() => new Animated.Value(0));
   const [shown] = useState(() => new Animated.Value(1));
-  const papers = useRef(new Set<number>());
+  const papers = useRef(new Map<number, number | null>());
   const arrivals = useRef(0);
   const latestSwipe = useRef(swipe);
   const setSwipe = useCallback((next: Swipe) => {
@@ -160,6 +170,47 @@ export function usePlaceSwipe({
   );
   const latest = useRef({ inFront, places, spaces, titles, idle, size, wide });
   latest.current = { inFront, places, spaces, titles, idle, size, wide };
+
+  const [laidWide, setLaidWide] = useState(wide);
+  if (laidWide !== wide) {
+    setLaidWide(wide);
+    if (idle && swipe.at === "still") {
+      arrivals.current += 1;
+      const [from = 0] = [...papers.current.values()].filter((at): at is number => at !== null);
+      setArrival({
+        key: arrivals.current,
+        to: inFront,
+        way: 1,
+        name: null,
+        withPaper: false,
+        relaid: { wasWide: laidWide, from },
+      });
+    }
+  }
+  const relaidKey = arrival?.relaid ? arrival.key : null;
+  useLayoutEffect(() => {
+    if (relaidKey === null) return;
+    const reduce = reducingMotion();
+    if (reduce) shown.setValue(0);
+    else away.setValue(1);
+    let live = true;
+    afterNextPaint(() => {
+      if (!live) return;
+      const arriving = reduce
+        ? moveAt(shown, 1, travelPace("in", true), false)
+        : moveAt(away, 0, travelPace("in", false), false);
+      let waiting = 2;
+      const arrived = () => {
+        waiting -= 1;
+        if (waiting === 0) setArrival((now) => (now?.key === relaidKey ? null : now));
+      };
+      arriving.start(arrived);
+      setTimeout(arrived, Math.max(paces.settle.duration, paces.print.duration));
+    });
+    return () => {
+      live = false;
+    };
+  }, [relaidKey, away, shown]);
 
   const handle = useMemo((): SwipeHandle => {
     const besideOf = (place: Place) => {
@@ -190,6 +241,7 @@ export function usePlaceSwipe({
         way: going.way,
         name: going.crossed ? (going.names[going.way]?.title ?? null) : null,
         withPaper: going.paper && !wide,
+        relaid: null,
       });
       setSwipe({ at: "still" });
       router.navigate(placeHref(going.to));
@@ -325,15 +377,16 @@ export function usePlaceSwipe({
     return style;
   }, [width, along, gone]);
 
-  const say = useCallback((id: number, lies: boolean) => {
-    if (lies) papers.current.add(id);
+  const say = useCallback((id: number, lies: boolean, at?: number) => {
+    if (lies) papers.current.set(id, at ?? null);
     else papers.current.delete(id);
   }, []);
   const travelling = (swipe.at === "going" && swipe.paper) || arrival !== null;
   const deskWidth = size.width;
+  const from = arrival?.relaid?.from ?? null;
   const paper = useMemo(
-    () => ({ away, deskWidth, shown, say, travelling }),
-    [away, deskWidth, shown, say, travelling],
+    () => ({ away, deskWidth, shown, say, travelling, from }),
+    [away, deskWidth, shown, say, travelling, from],
   );
 
   const beside = useMemo(
@@ -548,10 +601,11 @@ export function useLayOnArrival(lay: () => void) {
 
 let lastPaper = 0;
 
-/** How the paper the calling component lays on the desk travels with a swipe while `on`: `moving`
- *  off the desk and in, as far as `onLayout` measures it must, with what's `heldAcross` kept in
- *  place, or dissolving with Reduce Motion on. Null while its view isn't in front. */
+/** How the paper the calling component lays on the desk travels while `on`: `moving` off the
+ *  desk and in with a swipe, or from where it lay as the layout changes, with what's `heldAcross`
+ *  kept in place, or dissolving with Reduce Motion on. Null while its view isn't in front. */
 export function usePaperTravel(on: boolean): {
+  /** Measures where the paper lies on the desk, which sets how far it travels. */
   onLayout: (event: LayoutChangeEvent) => void;
   moving: {
     opacity: Animated.Value;
@@ -565,15 +619,17 @@ export function usePaperTravel(on: boolean): {
     lastPaper += 1;
     return lastPaper;
   });
+  const [unseen] = useState(() => new Animated.Value(0));
   const inFront = frame !== null && place !== null && samePlace(place, frame.inFront);
   const lies = on && inFront;
   const say = frame?.paper.say;
+  const [at, setAt] = useState<{ x: number; width: number } | null>(null);
+  const x = at?.x;
   useEffect(() => {
     if (!say || !lies) return;
-    say(id, true);
+    say(id, true, x);
     return () => say(id, false);
-  }, [say, lies, id]);
-  const [at, setAt] = useState<{ x: number; width: number } | null>(null);
+  }, [say, lies, id, x]);
   const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
     const { x, width } = nativeEvent.layout;
     if (width > 0) setAt((now) => (now?.x === x && now.width === width ? now : { x, width }));
@@ -582,10 +638,9 @@ export function usePaperTravel(on: boolean): {
   return useMemo(() => {
     if (!paper || !lies) return null;
     if (!paper.travelling) return { onLayout, moving: null };
-    const { x, width } = at ?? { x: 0, width: paper.deskWidth };
-    const reach = [-(x + width), 0, Math.max(paper.deskWidth - x, width)];
+    const reach = travelReach(at ?? { x: 0, width: paper.deskWidth }, paper.deskWidth, paper.from);
     const moving = {
-      opacity: paper.shown,
+      opacity: paper.from !== null && at === null ? unseen : paper.shown,
       translateX: paper.away.interpolate({ inputRange: [-1, 0, 1], outputRange: reach }),
       heldAcross: paper.away.interpolate({
         inputRange: [-1, 0, 1],
@@ -594,7 +649,7 @@ export function usePaperTravel(on: boolean): {
       zIndex: travellingLevel,
     };
     return { onLayout, moving };
-  }, [paper, lies, at, onLayout]);
+  }, [paper, lies, at, onLayout, unseen]);
 }
 
 const travellingLevel = 2;

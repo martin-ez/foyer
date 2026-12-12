@@ -20,6 +20,13 @@ export function withPaper(view: CalendarView, paper: Paper | null): CalendarView
     : { span: "day", date: view.date };
 }
 
+/** The view a phone shows as the window narrows from a wide screen showing `view`: a day's page
+ *  that had `spread` from beside its list lies over the list, and otherwise goes into the pile. A
+ *  week or a month stays laid over the list. */
+export function narrowedView(view: CalendarView, spread: boolean): CalendarView {
+  return view.span === "day" ? withPaper(view, spread ? "page" : null) : view;
+}
+
 /** What the day page's card says under its name: how many events the day has, then "written on"
  *  once its page holds ink, or else the first event's title, such as "1 event · Parents' evening". */
 export function dayPageLine(events: readonly string[], writtenOn: boolean): string {
