@@ -15,6 +15,7 @@ import {
   spokenNote,
   titleOf,
   untitledNoteTitle,
+  whereNoteLives,
 } from "../src/notebook/notes";
 
 function item(id: string, kind: ItemKind, writtenAt: string) {
@@ -213,6 +214,25 @@ describe("titleOf", () => {
 
   it("names an untitled note with no time it was made a note", () => {
     expect(titleOf({ ...untitled, createdAt: undefined })).toBe("Note");
+  });
+});
+
+describe("whereNoteLives", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = zone;
+  });
+  const seeds = note("019a8f4e-5c00-7000-8000-0000000000f1", garden, "2026-11-29T23:30:00Z");
+
+  it("says the note's space and the day it was made, on the device's own clock and language", () => {
+    process.env.TZ = "Europe/London";
+    expect(whereNoteLives("Garden", seeds, "2026-12-10", "en-GB")).toBe("Garden · Sun 29 Nov");
+    process.env.TZ = "Pacific/Auckland";
+    expect(whereNoteLives("Garden", seeds, "2026-12-10", "en-US")).toBe("Garden · Mon, Nov 30");
+  });
+
+  it("says today for a note not made yet", () => {
+    expect(whereNoteLives("Inbox", undefined, "2026-12-10", "en-GB")).toBe("Inbox · Thu 10 Dec");
   });
 });
 

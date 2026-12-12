@@ -6,6 +6,7 @@ import { Button } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
 import { colours, layers, radii, scaledTextStyle, sizes, spacing } from "../design/tokens";
 import { NotebookLayer } from "../notebook/notebook-layer";
+import { spokenNote } from "../notebook/notes";
 import { PageFitContext, type PageFitting } from "../page/page-fit";
 import { PageToolsHolder, usePageTools } from "../page/page-tools";
 import { PageView } from "../page/page-view";
@@ -216,9 +217,13 @@ function Gone({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** What a layer holds, for screen readers and its Close button: an item's title, or a space's
- *  notebook. */
+/** What a layer holds, for screen readers and its Close button: an item's title, a space's
+ *  notebook, or a note just captured, by its name once it's made. */
 export function layerLabel(opened: Opened, state: SyncState): string {
+  if (opened.kind === "note") {
+    const note = state.items.get(opened.noteId);
+    return note ? spokenNote(note) : "New note";
+  }
   const item = opened.kind === "item" ? state.items.get(opened.itemId) : undefined;
   if (opened.kind === "item" && item?.kind !== ItemKind.NOTE) return item?.title ?? "Item";
   const spaceId = opened.kind === "notebook" ? opened.spaceId : item?.spaceId;

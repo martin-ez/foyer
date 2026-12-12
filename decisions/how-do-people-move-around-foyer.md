@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573, #579, #580, #581, #619 and #623
+Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #619 and #623
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
@@ -48,6 +48,7 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573, #57
 - **What was on the bar:**
   - The capture button is in a corner of every view, or on a wide screen at the foot of the list beside a page.
   - The member's chip, in a corner of the row of cards, opens the account menu: sign out, who is in the household, Google Calendar, the backend's status, Usage and Shortcuts. Beside it is how the device stands with the household, with what is not saved yet.
+  - The account menu is the only place Foyer asks to connect Google Calendar, or to reconnect it. On the web, where connecting leaves for Google and returns to the view, why it didn't work shows once at the view's foot, as a message does.
   - New space, among the cards, asks for a name and whether it is shared or personal, then brings its card forward.
   - Archived, among the cards (at the end of the names on a phone), lists archived spaces to open read-only or restore. Archiving a space leaves its view in front, read-only, with Restore.
 
@@ -66,6 +67,7 @@ Decided in #334, #336, #355, #358, #359, #361, #446, #447, #454, #469, #573, #57
 - Steps are places a page can rest and be found again, as paper is put down beside a list or picked up to write on. Edge to edge gives writing the whole screen, and zooming freely beyond it keeps detailed writing open.
 
 **Rejected:**
+- Asking to connect Google Calendar at the top of the Calendar's day, week and month (#440): it took room from the page and the list in every span, for something done once.
 - A view shrinking into its card and growing out of it, as if every view were its card grown to fill the screen (#579): the desk moved, and the card was a second copy of the paper already in the pile.
 - Only the top layer in the address (#469): after a reload, closing it would skip the layers that were under it.
 - A line above a phone's space list that raised its notebook, with a back arrow (#454): the corner already holds the Calendar's papers, so a space's notebook waits there and lies over the list the same way.

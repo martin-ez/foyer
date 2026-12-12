@@ -3,6 +3,7 @@ import { guidesNamed, itemPageId, type PageGuides } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Page } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { describeDate, localToday, weekdayOf } from "../page/calendar-date";
+import { shortDay } from "../tasks/row-details";
 
 /** The notes among some items, in the order they were made, with notes made at the same moment
  *  in the order of their ids. */
@@ -114,6 +115,19 @@ export function headOf(
   if (!note) return null;
   const made = note.createdAt && localToday(new Date(timestampMs(note.createdAt)));
   return { title: titleOf(note, locale), ...(made ? { day: describeDate(made, locale) } : null) };
+}
+
+/** Where a note just captured lives, as the bar over its page says it, in the device's days and
+ *  language unless `locale` says otherwise: its `space` and the day the `note` was made, or `today`
+ *  while it isn't made yet, such as "Inbox · Thu 10 Dec". */
+export function whereNoteLives(
+  space: string,
+  note: Pick<Item, "createdAt"> | undefined,
+  today: string,
+  locale?: string,
+): string {
+  const made = note?.createdAt && localToday(new Date(timestampMs(note.createdAt)));
+  return `${space} · ${shortDay(made || today, locale)}`;
 }
 
 /** What a notebook's card says under its name: how many `notes` it holds, then the title of the

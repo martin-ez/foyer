@@ -2534,6 +2534,47 @@ describe("notes", () => {
     ]);
   });
 
+  it("makes a fresh page's note with the title it's given, its page once something is put on it", () => {
+    startUpToDate();
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id });
+
+    sync.setTitle(noteId, "  Seeds to swap ");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({
+          itemId: noteId,
+          kind: ItemKind.NOTE,
+          spaceId: home.id,
+          title: "Seeds to swap",
+        }),
+      },
+    ]);
+    expect(sync.getState().items.get(noteId)?.title).toBe("Seeds to swap");
+
+    sync.addText(itemPageId(noteId), { x: 40, y: 40 }, 300, "Tulips");
+
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "pageCreate",
+      "textGroupCreate",
+      "textBlockCreate",
+    ]);
+  });
+
+  it("makes nothing for a fresh page's note given an empty title", () => {
+    startUpToDate();
+    const pushed = household().pushes().length;
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id });
+
+    sync.setTitle(noteId, "  ");
+
+    expect(household().pushes().length).toBe(pushed);
+    expect(sync.getState().items.has(noteId)).toBe(false);
+  });
+
   it.each<[string, () => void]>([
     [
       "adding and editing a paragraph",
@@ -3583,6 +3624,25 @@ describe("text on pages", () => {
     ]);
     expect(sync.getState().textGroups.get(groupId)).toMatchObject({ placedBy: me, createdBy: me });
     expect(textOf(groupId)).toEqual(["# Monday"]);
+  });
+
+  it("adds text with the ids it's given, as text drafted before it's put on the page has", () => {
+    startUpToDate([spaceRow(1, inbox)], 1);
+    const given = { groupId: newId(), blockId: newId() };
+
+    expect(sync.addText(day, { x: 40, y: 80 }, 280, "", given)).toEqual(given);
+
+    expect(changesIn(household().lastPush()).slice(1)).toEqual([
+      {
+        case: "textGroupCreate",
+        value: expect.objectContaining({ groupId: given.groupId, pageId: day }),
+      },
+      {
+        case: "textBlockCreate",
+        value: expect.objectContaining({ ...given, markdown: "" }),
+      },
+    ]);
+    expect(textOf(given.groupId)).toEqual([""]);
   });
 
   it("adds text on a task's body page, creating the page", () => {
