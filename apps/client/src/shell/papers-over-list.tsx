@@ -54,20 +54,15 @@ type Layer<Paper> = {
   key: number;
   paper: Paper;
   drag: PaperDrag;
-  /** Where it lies on its drag, as it moves. */
   at: number;
   shown: Animated.Value;
   title: Animated.Value;
-  /** How far its title row moves to stay in its place while the paper is pulled down. */
   titleHeld: Animated.AnimatedInterpolation<number>;
-  /** Its card, where its drag ends: the one it was lifted from, or its place in the pile. */
   card: CardBox;
-  /** Where on its drag it starts shrinking towards its card, or null while it stays whole. */
   shrinksFrom: number | null;
   unseen: boolean;
   leaving: boolean;
   resting: boolean;
-  /** Whether a finger holds it, having taken it from where it lay over the list. */
   pulled: boolean;
 };
 
@@ -96,11 +91,9 @@ export function useSpreadOverPapers(share: number) {
 /** What a paper's card in the pile says: its name, and the line under it. */
 export type CardWords = { name: string; line: string };
 
-/** A phone's `list` with the paper `onDesk` over it and the other `papers` piled in the corner as
- *  `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, from which a tap lifts one
- *  and lays its paper, growing out of it; a hold lifts one to swipe up; a pan down from a paper's
- *  top puts it back, shrinking into its card; and a touch stops a paper on its way. The view's
- *  title row turns into the paper's once it lies, and back as it goes. */
+/** A phone's `list` with the paper `onDesk` over it, under the view's title row, and the others
+ *  piled in the corner as `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, a hold
+ *  lifts one to swipe up, a pan down puts a paper back, and a touch stops one on its way. */
 export function PapersOverList<Paper extends string>({
   papers,
   home,
@@ -450,7 +443,6 @@ function PaperLayer<Paper>({
   layer: Layer<Paper>;
   width: number;
   lying: boolean;
-  /** Whether it lies above the pile and everything else, as while it rises out of it. */
   above?: boolean;
   pull: PaperPull | null;
   onPutBack?: () => void;
@@ -503,9 +495,7 @@ class Desk<Paper> {
   height = 0;
   width = 0;
   onDesk: Paper | null;
-  /** The list's title, shown while no paper lies over it. */
   readonly listTitle: Animated.Value;
-  /** Where `paper`'s card lies in the pile, once it's back there. */
   place: (paper: Paper) => CardBox = () => ({ left: 0, top: this.height, width: this.width });
   #keys = 0;
   #lifted: { paper: Paper; card: CardBox } | null = null;
@@ -524,25 +514,20 @@ class Desk<Paper> {
     }
   }
 
-  /** Hears that `paper`'s card was lifted to `card`, for its paper to grow out of it. */
   liftedTo(paper: Paper, card: CardBox): void {
     this.#lifted = { paper, card };
   }
 
-  /** Adds `paper` rising from its `card`, lifted under a finger, growing as it rises. */
   rise(paper: Paper, card: CardBox): Layer<Paper> {
     const layer = this.#newLayer(paper, card, card.top, 0);
     this.#redraw();
     return layer;
   }
 
-  /** Whether `paper` is on its way back into the pile, where its card waits until it's there. */
   returning(paper: Paper): boolean {
     return this.layers.some((layer) => layer.paper === paper && layer.leaving);
   }
 
-  /** Where `paper`'s card lies while its paper is on its way back to it, to settle into the pile
-   *  from there once it lands, or null while it isn't. */
   landing(paper: Paper | undefined): CardBox | null {
     return this.layers.find((layer) => layer.paper === paper && layer.leaving)?.card ?? null;
   }
@@ -635,7 +620,6 @@ class Desk<Paper> {
     layer.drag.moveTo(to, pace);
   }
 
-  /** Stops what's moving, as the view goes. */
   stop(): void {
     this.#turning?.stop();
     for (const layer of this.layers) layer.drag.value.removeAllListeners();
@@ -671,8 +655,6 @@ class Desk<Paper> {
     return layer;
   }
 
-  /** Has `layer`, on its way back, shrink towards its card from where it lies, `at`, or from
-   *  where it already started to. */
   #shrinkFrom(layer: Layer<Paper>, at: number): void {
     const from = Math.min(layer.shrinksFrom ?? at, at);
     layer.shrinksFrom = from < layer.card.top ? from : null;
@@ -701,9 +683,6 @@ class Desk<Paper> {
     return restAfterLetGo([0, layer.card.top], layer.drag.from, at, 0, letGoPoints.pull) === 0;
   }
 
-  /** Turns the view's title to the paper's that lies over the list, or pulled from there not yet
-   *  past its let-go point, or else to the list's: the old one rises and fades, then the new one
-   *  comes down into its place. */
   #retitle(): void {
     const index = titledPaper(
       this.layers.map((layer) => ({
@@ -732,7 +711,6 @@ class Desk<Paper> {
   }
 }
 
-/** Where `value` lies now, stopping it if it moves. */
 function whereNow(value: Animated.Value): number {
   let now = 0;
   value.stopAnimation((at) => {
@@ -752,7 +730,6 @@ function sentence(words: readonly string[]): string {
   return `${[named, ...rest.slice(0, -1)].join(", ")} and ${rest.at(-1)}`;
 }
 
-/** Where a card lies whose box is `box`, in a view `height` points tall. */
 function placeOf(box: CardBox, height: number): CardPlace {
   return { left: box.left, width: box.width, shows: height - box.top, turn: 0 };
 }
@@ -768,8 +745,6 @@ function pileArea(places: readonly CardPlace[]) {
   return { left: 0, width: right, bottom: 0, height: top };
 }
 
-/** A card of the pile, moving to `place` at `pace`: as the pile fans out, each rises after the
- *  card before it, by its `order`. */
 function MovingCard({
   cardRef,
   away,

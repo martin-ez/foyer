@@ -89,6 +89,16 @@ describe("liftingPlaces", () => {
     expect(liftingPlaces(3, 390, 0, { fanned: true })).toEqual([first[0], corner[0], corner[1]]);
   });
 
+  it("lifts a card from the corner where it lies, while the others close up there", () => {
+    const corner = cardPlaces(2, 390);
+
+    expect(liftingPlaces(3, 390, 2)).toEqual([
+      corner[0],
+      corner[1],
+      cardPlaces(3, 390, { lifted: 2 })[2],
+    ]);
+  });
+
   it("lifts a lone card in the corner where it lies", () => {
     expect(liftingPlaces(1, 390, 0, { cardWidth: 124 })).toEqual(
       cardPlaces(1, 390, { lifted: 0, cardWidth: 124 }),

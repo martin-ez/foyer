@@ -103,8 +103,6 @@ export function TitleRow({
   );
 }
 
-/** How a title row that `turn`s moves: risen and faded, or in its place, kept there while what
- *  it's drawn in is pulled away under it. With Reduce Motion on, it only fades. */
 function useTurning(turn: TitleTurn | null) {
   const reduce = useReduceMotion();
   const shown = turn?.shown;

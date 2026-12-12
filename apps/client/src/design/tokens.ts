@@ -879,8 +879,8 @@ export const pile = {
     { left: 42, shows: 118, turn: 2 },
     { left: 62, shows: 138, turn: 7 },
   ] as readonly PileSlot[],
-  /** Fanned out across the width, rising one after another: in from each side, apart, and, with
-   *  two cards, apart around the middle; how much of each shows, the middle one of three a little higher, and the one
+  /** Fanned out across the width: in from each side, apart, and, with two cards, apart around
+   *  the middle; how much of each shows, the middle one of three a little higher, and the one
    *  under a finger higher still; and how each is turned, from the left. */
   fanned: {
     /** How long after the card before it each card starts to rise as they fan out, in

@@ -83,10 +83,8 @@ export function cardBox(place: CardPlace, height: number): CardBox {
   return { left: place.left, top: height - place.shows, width: place.width };
 }
 
-/** How a paper as wide as a view `width` points wide lies, dragged between lying over the list,
- *  at 0, and its `card`, where its top lies at `card.top`: whole until it's past `shrinksFrom`, then
- *  shrinking towards its card, at whose top it's as small as the card and as far in. Null while it
- *  stays whole all the way. */
+/** How a paper as wide as the view, `width`, shrinks on its drag from 0 to its `card`'s top: from
+ *  `shrinksFrom` on, to as small as the card and as far in at its top. Null if it stays whole. */
 export function towardsCard(
   shrinksFrom: number | null,
   card: CardBox,
