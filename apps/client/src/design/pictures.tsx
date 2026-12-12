@@ -342,7 +342,7 @@ export function DrawnLines({
   lines: readonly Line[];
   width: number;
   colour: string;
-  drawn: Animated.Value;
+  drawn: Animated.AnimatedInterpolation<number>;
 }) {
   return (
     <View aria-hidden style={styles.over}>
@@ -354,15 +354,21 @@ export function DrawnLines({
             key={index}
             style={[
               styles.lineStart,
-              { left: x1, top: y1, transform: [{ rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` }] },
+              {
+                transform: [
+                  { translateX: x1 },
+                  { translateY: y1 },
+                  { rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` },
+                  { translateX: -width / 2 },
+                  { translateY: -width / 2 },
+                ],
+              },
             ]}
           >
             <Animated.View
               style={[
                 styles.drawnLine,
                 {
-                  left: -width / 2,
-                  top: -width / 2,
                   height: width,
                   backgroundColor: colour,
                   width:
@@ -625,7 +631,7 @@ const styles = StyleSheet.create({
   },
   centred: { alignItems: "center", justifyContent: "center" },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },
-  lineStart: { position: "absolute", width: 0, height: 0 },
+  lineStart: { position: "absolute", left: 0, top: 0, width: 0, height: 0 },
   drawnLine: { position: "absolute", borderRadius: radii.round },
   turned: { transform: [{ rotate: "45deg" }] },
   stroke: { position: "absolute", height: lines.stroke, borderRadius: radii.round },

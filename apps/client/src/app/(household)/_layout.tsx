@@ -6,6 +6,7 @@ import { HouseholdProvider } from "../../shell/household";
 import { useOpenings } from "../../shell/openings";
 import { SheetsProvider } from "../../shell/sheets";
 import { TickingProvider } from "../../tasks/ticking";
+import { AllDoneProvider } from "../../today/all-done-note";
 
 /** The household's views for the signed-in member, or the way to sign in. */
 export default function HouseholdLayout() {
@@ -38,7 +39,9 @@ export default function HouseholdLayout() {
           <GoogleCalendarProvider>
             <SheetsProvider>
               <TickingProvider>
-                <AppShell />
+                <AllDoneProvider>
+                  <AppShell />
+                </AllDoneProvider>
               </TickingProvider>
             </SheetsProvider>
           </GoogleCalendarProvider>

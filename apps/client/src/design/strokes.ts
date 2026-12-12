@@ -17,3 +17,80 @@ export function strokeSpans(
     return { line, length, from, to: whole > 0 ? drawn / whole : 1 };
   });
 }
+
+/** A point a pen passes through, in points. */
+export type PenPoint = readonly [x: number, y: number];
+
+/** The lines a pen draws in one stroke through `points`, in order: a curve through each of them,
+ *  turning smoothly, as few lines as keep within `within` points of it. */
+export function strokeThrough(points: readonly PenPoint[], within: number): Line[] {
+  const kept = fewest(curveThrough(points), within);
+  return kept.slice(1).map(([x2, y2], index): Line => {
+    const [x1, y1] = kept[index] ?? [x2, y2];
+    return [x1, y1, x2, y2];
+  });
+}
+
+const stepsBetweenPoints = 16;
+
+function curveThrough(points: readonly PenPoint[]): PenPoint[] {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (points.length < 3 || first === undefined || last === undefined) return [...points];
+  const padded = [first, ...points, last];
+  const curve: PenPoint[] = [first];
+  for (let from = 1; from < padded.length - 2; from++) {
+    const [p0, p1, p2, p3] = padded.slice(from - 1, from + 3) as [
+      PenPoint,
+      PenPoint,
+      PenPoint,
+      PenPoint,
+    ];
+    const t1 = pull(p0, p1);
+    const t2 = t1 + pull(p1, p2);
+    const t3 = t2 + pull(p2, p3);
+    for (let step = 1; step <= stepsBetweenPoints; step++) {
+      const t = t1 + ((t2 - t1) * step) / stepsBetweenPoints;
+      const a1 = along(p0, p1, 0, t1, t);
+      const a2 = along(p1, p2, t1, t2, t);
+      const a3 = along(p2, p3, t2, t3, t);
+      curve.push(along(along(a1, a2, 0, t2, t), along(a2, a3, t1, t3, t), t1, t2, t));
+    }
+  }
+  return curve;
+}
+
+function pull([x1, y1]: PenPoint, [x2, y2]: PenPoint): number {
+  return Math.sqrt(Math.max(Math.hypot(x2 - x1, y2 - y1), 1e-6));
+}
+
+function along([x1, y1]: PenPoint, [x2, y2]: PenPoint, from: number, to: number, at: number) {
+  const share = to - from > 1e-9 ? (at - from) / (to - from) : 0;
+  return [x1 + (x2 - x1) * share, y1 + (y2 - y1) * share] as const;
+}
+
+function fewest(points: readonly PenPoint[], within: number): PenPoint[] {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (points.length < 3 || first === undefined || last === undefined) return [...points];
+  let farthest = 0;
+  let distance = 0;
+  points.forEach((point, index) => {
+    const away = awayFrom(point, first, last);
+    if (index > 0 && index < points.length - 1 && away > distance) {
+      farthest = index;
+      distance = away;
+    }
+  });
+  if (distance <= within) return [first, last];
+  return [
+    ...fewest(points.slice(0, farthest + 1), within).slice(0, -1),
+    ...fewest(points.slice(farthest), within),
+  ];
+}
+
+function awayFrom([x, y]: PenPoint, [x1, y1]: PenPoint, [x2, y2]: PenPoint): number {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  if (length === 0) return Math.hypot(x - x1, y - y1);
+  return Math.abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1)) / length;
+}

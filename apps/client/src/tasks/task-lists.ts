@@ -183,6 +183,15 @@ export function openTasksUnder(
   });
 }
 
+/** The items of every space that isn't archived, which a day's list and Today's event come from. */
+export function listedItems(state: {
+  items: ReadonlyMap<string, Item>;
+  spaces: readonly { id: string }[];
+}): Item[] {
+  const listed = new Set(state.spaces.map(({ id }) => id));
+  return [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId));
+}
+
 /** The open tasks dated `today`, an ISO 8601 date, or earlier: overdue first, then those with a
  *  time, earliest first, then the rest, each by space in card order, then in list order. `done`
  *  holds the ids of the tasks that are done. Events under tasks aren't listed. */
