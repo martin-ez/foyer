@@ -21,7 +21,7 @@ import {
 import { addCapturedEvent, captureEvent, pickDay, pickSpace, sendButton } from "./capture";
 import { accountMenu, connectAtFakeGoogle, openAccount, readGoogleNow } from "./google-calendar";
 import { card, closeAllCards, openCard, showAllCards } from "./moving";
-import { describeWeekInBrowser } from "./pages";
+import { describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
@@ -48,6 +48,10 @@ function connectButton(page: Page): Locator {
   return page.getByRole("button", { name: "Connect Google Calendar", exact: true });
 }
 
+function connectingMessage(page: Page): Locator {
+  return page.getByRole("status").filter({ hasText: /Google/ });
+}
+
 async function hideAccount(page: Page) {
   await closeAllCards(page);
 }
@@ -70,19 +74,36 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
 
+test("asks to connect Google Calendar in the account menu, not on the Calendar's day, week or month", async ({
+  page,
+}, testInfo) => {
+  await signInDisconnected(page, member);
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(connectButton(page)).toHaveCount(0);
+  await show(page, "Week");
+  await expect(
+    page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true }),
+  ).toBeVisible();
+  await expect(connectButton(page)).toHaveCount(0);
+  await show(page, "Month");
+  await expect(
+    page.getByLabel(await describeMonthInBrowser(page, 0), { exact: true }),
+  ).toBeVisible();
+  await expect(connectButton(page)).toHaveCount(0);
+
+  await openAccount(page);
+  await expect(accountMenu(page).getByText(whyConnect)).toBeVisible();
+  await expect(connectButton(page)).toBeVisible();
+  await saveScreenshot(page, testInfo, "google-calendar-account-menu");
+});
+
 test(
   "connects Google Calendar from the account menu, back to the Calendar's week, makes a calendar for each space, and disconnects",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     await signInDisconnected(page, member);
-    await expect(viewTitle(page)).toHaveText("Today");
-    await expect(connectButton(page)).toHaveCount(0);
     await page.getByRole("radio", { name: "Week" }).click();
     await expect(page).toHaveURL(/\/calendar\?span=week$/);
-    await expect(connectButton(page)).toHaveCount(0);
-    await openAccount(page);
-    await expect(accountMenu(page).getByText(whyConnect)).toBeVisible();
-    await saveScreenshot(page, testInfo, "google-calendar-account-menu");
 
     await connectAtFakeGoogle(page, /^Continue as /);
     await expect(page).toHaveURL(/\/calendar\?span=week$/);
@@ -123,7 +144,7 @@ test(
 
     await connectAtFakeGoogle(page, /^Continue with another account$/);
 
-    await expect(page.getByText(otherAccount)).toBeVisible();
+    await expect(connectingMessage(page)).toHaveText(otherAccount);
     await expect(connectButton(page)).toHaveCount(0);
     await saveScreenshot(page, testInfo, "google-calendar-other-account");
     await openAccount(page);
@@ -139,6 +160,7 @@ test("returns without connecting when someone cancels", { tag: oneViewport }, as
 
   await connectAtFakeGoogle(page, /^Cancel$/);
 
+  await expect(connectingMessage(page)).toHaveCount(0);
   await openAccount(page);
   await expect(page.getByText("Google Calendar: Not connected")).toBeVisible();
   await expect(connectButton(page)).toBeVisible();
