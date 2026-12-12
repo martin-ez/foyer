@@ -36,7 +36,7 @@ import type { Box } from "../page/beside-list";
 import type { Point, Size } from "../page/sheet-camera";
 import { useHousehold } from "./household";
 import { CoveredContext, KeptWhileHidden } from "./in-front";
-import { grownFrom, layerPlace, shrinkingBack } from "./layer-place";
+import { grownFrom, layerPlace, putAwayInto, shrinkingBack } from "./layer-place";
 import {
   itemIn,
   type LayersParams,
@@ -51,11 +51,17 @@ import { useSheetsOverList } from "./sheets";
 const pullAfterPoints = 8;
 const touchLasts = 1500;
 
-/** What a layer in front of a view holds: a task's or an event's own page, or a space's notebook
- *  open at a note's first page. */
+/** What a layer in front of a view holds: a task's or an event's own page, a space's notebook
+ *  open at a note's first page, or a note just captured, on its own first page, covering a phone's
+ *  view, before it's put away into its notebook. */
 export type Opened =
   | { kind: "item"; itemId: string }
-  | { kind: "notebook"; spaceId: string; noteId: string };
+  | { kind: "notebook"; spaceId: string; noteId: string }
+  | { kind: "note"; spaceId: string; noteId: string };
+
+/** Where a layer is put away as it closes, rather than back into what opened it: into its notebook,
+ *  or back into the capture button. */
+export type PutAway = "notebook" | "button";
 
 /** What a layer grows out of and shrinks back into: the box of the sticker that opened it, in the
  *  window's points, and `key`, which names that sticker while the layer is open. */
@@ -65,6 +71,8 @@ type Layer = {
   id: number;
   opened: Opened;
   from: Box | Point | null;
+  /** Where it shrinks into as it closes, in the stack's points, when not back into `from`. */
+  to: Box | null;
   key: string | null;
   closing: boolean;
   atOnce: boolean;
@@ -108,6 +116,7 @@ class LayersStore {
       id: this.#next++,
       opened,
       from: grows?.box ?? touch,
+      to: null,
       key: grows?.key ?? null,
       closing: false,
       atOnce: false,
@@ -120,6 +129,7 @@ class LayersStore {
       id: this.#next++,
       opened: each,
       from: null,
+      to: null,
       key: null,
       closing: false,
       atOnce: true,
@@ -127,11 +137,11 @@ class LayersStore {
     this.#set(place, [...reopened, ...(this.#layers.get(place) ?? [])]);
   }
 
-  close(place: string, id: number) {
+  close(place: string, id: number, to: Box | null) {
     this.#set(
       place,
       (this.#layers.get(place) ?? []).map((layer) =>
-        layer.id === id ? { ...layer, closing: true } : layer,
+        layer.id === id && !layer.closing ? { ...layer, closing: true, to } : layer,
       ),
     );
   }
@@ -158,7 +168,13 @@ const PlaceContext = createContext<string>("");
  *  pull has just ended, after which a tap on that part isn't one. */
 export type LayerHandle = { props: ViewProps; justPulled: () => boolean };
 
-const LayerContext = createContext<{ close: () => void; handle: LayerHandle } | null>(null);
+type WhenClosing = (handler: () => PutAway | null) => () => void;
+
+const LayerContext = createContext<{
+  close: () => void;
+  handle: LayerHandle;
+  whenClosing: WhenClosing;
+} | null>(null);
 
 function useStore(): LayersStore {
   const store = use(StoreContext);
@@ -259,6 +275,15 @@ export function useOpenNotebook(): (spaceId: string, noteId: string) => void {
   return (spaceId, noteId) => store.open(place, { kind: "notebook", spaceId, noteId });
 }
 
+/** Opens a note just captured, `noteId` in the space `spaceId`, on its own first page in front of
+ *  the view that calls this, covering it on a phone, until it's put away into its notebook. The
+ *  note may not be made yet, as a notebook's fresh page isn't. */
+export function useOpenCapturedNote(): (spaceId: string, noteId: string) => void {
+  const store = useStore();
+  const place = use(PlaceContext);
+  return (spaceId, noteId) => store.open(place, { kind: "note", spaceId, noteId });
+}
+
 /** Closes the layer that calls this, shrinking it back into what opened it. */
 export function useCloseLayer(): () => void {
   return use(LayerContext)?.close ?? noClose;
@@ -268,6 +293,16 @@ export function useCloseLayer(): () => void {
  *  its head: nothing outside a layer. */
 export function useLayerHandle(): LayerHandle {
   return use(LayerContext)?.handle ?? noHandle;
+}
+
+/** Calls `handler` as the layer that calls this closes, however it's closed, to finish what's in
+ *  it and say where it's put away: into its notebook, back into the capture button, or, with null,
+ *  back into what opened it. Does nothing outside a layer. */
+export function useWhenLayerCloses(handler: () => PutAway | null): void {
+  const whenClosing = use(LayerContext)?.whenClosing;
+  const latest = useRef(handler);
+  latest.current = handler;
+  useEffect(() => whenClosing?.(() => latest.current()), [whenClosing]);
 }
 
 const noClose = () => {};
@@ -317,7 +352,7 @@ export function LayersInFront({
               layers={layers}
               content={content}
               label={label}
-              onClose={(id) => store.close(place, id)}
+              onClose={(id, to) => store.close(place, id, to)}
               onGone={(id) => store.remove(place, id)}
             />
           </KeptWhileHidden>
@@ -339,17 +374,22 @@ function LayerStack({
   layers: readonly Layer[];
   content: (opened: Opened) => ReactNode;
   label: (opened: Opened) => string;
-  onClose: (id: number) => void;
+  onClose: (id: number, to: Box | null) => void;
   onGone: (id: number) => void;
 }) {
   const { wide } = useLayout();
   const stackRef = useRef<HostInstance>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
+  const [closing] = useState(() => new Map<number, () => PutAway | null>());
   const open = layers.filter(({ closing }) => !closing);
   const top = open.at(-1);
+  const close = (id: number) => {
+    const into = closing.get(id)?.() ?? null;
+    onClose(id, into && size ? putAwayInto(size, wide, into) : null);
+  };
   const closeTop = () => {
-    if (top) onClose(top.id);
+    if (top) close(top.id);
   };
   const measured = () =>
     stackRef.current?.measureInWindow((x, y, width, height) => {
@@ -375,13 +415,28 @@ function LayerStack({
                 from={inStack(layer.from, offset)}
                 under={
                   index > 0
-                    ? layerPlace({ view: size, wide, page: pageShape, depth: index - 1 }).page
+                    ? layerPlace({
+                        view: size,
+                        wide,
+                        page: pageShape,
+                        depth: index - 1,
+                        whole: coversView(layers[index - 1]),
+                      }).page
                     : null
                 }
                 label={label(layer.opened)}
+                whenClosing={(handler) => {
+                  closing.set(layer.id, handler);
+                  return () => {
+                    if (closing.get(layer.id) === handler) closing.delete(layer.id);
+                  };
+                }}
                 onCloseTop={closeTop}
-                onClose={() => onClose(layer.id)}
-                onGone={() => onGone(layer.id)}
+                onClose={() => close(layer.id)}
+                onGone={() => {
+                  closing.delete(layer.id);
+                  onGone(layer.id);
+                }}
               >
                 {content(layer.opened)}
               </OpenLayer>
@@ -393,6 +448,12 @@ function LayerStack({
 }
 
 const pageShape = { width: 595.28, height: 841.89 };
+
+/** Whether a layer covers a phone's whole view and closes with a Done of its own, rather than a
+ *  Close beside it, as a note just captured does. */
+function coversView(layer: Layer | undefined): boolean {
+  return layer?.opened.kind === "note";
+}
 
 function inStack(from: Box | Point | null, offset: Point): Box | Point | null {
   if (from === null) return null;
@@ -409,6 +470,7 @@ function OpenLayer({
   from,
   under,
   label,
+  whenClosing,
   onCloseTop,
   onClose,
   onGone,
@@ -422,13 +484,15 @@ function OpenLayer({
   from: Box | Point | null;
   under: { left: number; top: number; width: number; height: number } | null;
   label: string;
+  whenClosing: WhenClosing;
   onCloseTop: () => void;
   onClose: () => void;
   onGone: () => void;
   children: ReactNode;
 }) {
-  const place = layerPlace({ view, wide, page: pageShape, depth });
-  const grown = grownFrom(place.page, from);
+  const captured = coversView(layer);
+  const place = layerPlace({ view, wide, page: pageShape, depth, whole: captured });
+  const grown = grownFrom(place.page, layer.closing && layer.to ? layer.to : from);
   const reduce = useReduceMotion();
   const now = { onClose, onGone, height: place.page.height, closing: layer.closing, grown };
   const latest = useRef(now);
@@ -495,10 +559,13 @@ function OpenLayer({
       onPanResponderTerminate: ({ nativeEvent }) => release(nativeEvent.timestamp),
     });
   }, [pull]);
+  const latestWhenClosing = useRef(whenClosing);
+  latestWhenClosing.current = whenClosing;
   const context = useMemo(
     () => ({
       close: () => latest.current.onClose(),
       handle: { props: pulling.panHandlers, justPulled: () => pulled.current },
+      whenClosing: (handler: () => PutAway | null) => latestWhenClosing.current(handler),
     }),
     [pulling],
   );
@@ -566,7 +633,7 @@ function OpenLayer({
           </View>
         </Animated.View>
       </Animated.View>
-      {top ? (
+      {top && !captured ? (
         <Animated.View
           style={[styles.at, { left: place.close.x, top: place.close.y }, closeAt]}
           pointerEvents={open ? "auto" : "none"}

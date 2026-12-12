@@ -1,6 +1,6 @@
 import { dropOnDayPage, type PageSize } from "@foyer/shared";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import { type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
@@ -31,6 +31,7 @@ import {
   PageToolPictures,
   PageToolsMenu,
   type ToolMenu,
+  useBarFinishesText,
   useToolsCompact,
   useToolsHeld,
 } from "./page-tools";
@@ -77,6 +78,10 @@ type PageViewProps = {
   /** Whether the page's tools show, such as Add text, in what holds them around it, such as the
    *  bar of a page beside a list or the view's title row. */
   withTools?: boolean;
+  /** Puts the cursor where new text would go at `at`, in the page's points, once the page can be
+   *  written on, and again each time `asked` changes, unless other text is being edited: the text
+   *  is made only once something is typed. */
+  textWaits?: { at: Point; asked: number };
 };
 
 /** A page as everyone on it sees it: what's printed on it, its text, its stickers, which can be
@@ -120,11 +125,13 @@ function ShownPage({
   on = true,
   onPointed,
   withTools = true,
+  textWaits,
 }: PageViewProps) {
   const { state, sync } = useHousehold();
   const tick = useTick();
   const held = useToolsHeld();
   const compact = useToolsCompact();
+  const finishesText = useBarFinishesText();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
   const [toolOpen, setToolOpen] = useState<ToolMenu | null>(null);
   const pageId = pageIdOf(page);
@@ -153,6 +160,16 @@ function ShownPage({
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
   const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes);
   const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
+  const waits = useRef({ editing, at: textWaits?.at });
+  waits.current = { editing, at: textWaits?.at };
+  const asked = textWaits?.asked;
+  const { editable } = editing;
+  useEffect(() => {
+    const { editing, at } = waits.current;
+    if (asked === undefined || at === undefined || !editable) return;
+    if (editing.groupId !== null && editing.waiting === null) return;
+    editing.waitAt(at);
+  }, [asked, editable]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
   const editedBlocks = editing.groupId ? blocksIn(editing.groupId, state.textBlocks) : [];
   const focusedBlock = editedBlocks.find(({ id }) => id === editing.focusedBlockId);
@@ -315,7 +332,12 @@ function ShownPage({
           whole={textInBar}
           tools={
             textInBar ? (
-              <TextAcross editing={editing} focusedKind={focusedKind} onSplit={split} />
+              <TextAcross
+                editing={editing}
+                focusedKind={focusedKind}
+                onSplit={split}
+                done={!finishesText}
+              />
             ) : compact ? (
               <PageToolsMenu
                 {...tools}

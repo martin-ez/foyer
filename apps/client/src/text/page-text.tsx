@@ -53,7 +53,11 @@ export function PageText({
   /** The level above everything on the page, where the editor lies. */
   top?: number;
 }) {
-  const edited = groups.find(({ group }) => group.id === editing.groupId);
+  const { waiting } = editing;
+  const edited =
+    groups.find(({ group }) => group.id === editing.groupId) ??
+    (waiting ? { ...waiting, height: 0, blocks: [], text: "" } : undefined);
+  const editedBlocks = waiting && edited?.group === waiting.group ? [waiting.block] : blocks;
   return (
     <>
       {groups
@@ -68,7 +72,7 @@ export function PageText({
           />
         ))}
       {edited ? (
-        <TextEditor laidOut={edited} blocks={blocks} editing={editing} level={top} />
+        <TextEditor laidOut={edited} blocks={editedBlocks} editing={editing} level={top} />
       ) : null}
     </>
   );

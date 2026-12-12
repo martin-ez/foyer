@@ -26,9 +26,11 @@ type TextToolsProps = {
 /** What adding text says offline, where it's off. */
 export const offlineText = "Text can't be changed while offline.";
 
-/** Whether the text's tools take a page's whole bar: while text is placed or a group edited. */
+/** Whether the text's tools take a page's whole bar: while text is placed or a group edited, but
+ *  not while new text only waits for something to be typed. */
 export function textTakesBar(editing: TextEditing): boolean {
-  return editing.editable && (editing.placing || editing.groupId !== null);
+  if (!editing.editable) return false;
+  return editing.placing || (editing.groupId !== null && editing.waiting === null);
 }
 
 /** Adding text, as a picture among a page's tools in its bar. Offline, it's off, and says text
@@ -47,8 +49,13 @@ export function AddText({ editing }: { editing: TextEditing }) {
 
 /** The text's tools in place of a page's other tools while text is placed or a group is edited: the
  *  block's kind, its nesting, bold, italic, splitting, joining and deleting, on one line that
- *  scrolls sideways, with Done at its end. */
-export function TextAcross({ editing, focusedKind, onSplit }: TextToolsProps) {
+ *  scrolls sideways, with Done at its end unless the bar has a `done` of its own. */
+export function TextAcross({
+  editing,
+  focusedKind,
+  onSplit,
+  done = true,
+}: TextToolsProps & { done?: boolean }) {
   if (editing.placing) {
     return (
       <View style={styles.across}>
@@ -66,7 +73,7 @@ export function TextAcross({ editing, focusedKind, onSplit }: TextToolsProps) {
       >
         <EditingTools editing={editing} focusedKind={focusedKind} onSplit={onSplit} />
       </ScrollView>
-      <Button title="Done" look="ink" onPress={editing.finish} />
+      {done ? <Button title="Done" look="ink" onPress={editing.finish} /> : null}
     </View>
   );
 }

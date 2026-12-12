@@ -1,5 +1,5 @@
 # What does the Notebook show?
-Decided in #29, #329, #335, #362 and #590
+Decided in #29, #329, #335, #362, #588 and #590
 
 **Applies when:** building a space's or the Inbox's notebook, listing notes anywhere, or deciding where a new note goes and which page a notebook opens on.
 
@@ -9,7 +9,7 @@ Decided in #29, #329, #335, #362 and #590
 - **Where it opens:** on the page anyone last changed today, by the device's own day: of its pages, the one whose `changed_at` is latest that day. If nobody changed one today, on a fresh page at its end, headed with the space and today's date.
 - **That is worked out only when the notebook opens.** An open notebook stays on its page, whatever anyone changes meanwhile.
 - **A fresh page** is a new note not made until something is put on it: its `ItemCreate`, its first page's `PageCreate` and the first stroke, text or sticker go in one action, so leaving it empty makes nothing. Its note is untitled, so it's named by the day it was made (`what-is-an-item.md`). New note opens the same fresh page, at the notebook's end.
-- **A captured note** is made at once, titled with what was captured, since the title is what someone meant to keep, or untitled when nothing was, and its notebook opens on its first page, before the fresh page (`how-does-capture-work.md`).
+- **A captured note** opens alone on its own first page, as a whole page, and is laid into its notebook when it's done (`how-does-capture-work.md`). Given words in the capture, it's made at once with them as its title, since the title is what someone meant to keep, even if its page stays empty. Opened untitled, it's made only once something is put on it, as the notebook's fresh page is, and isn't kept when nothing is.
 - **Turning:** pages turn one by one in order. After the last note's last page, a writable notebook always has its fresh page, counted among its pages, then its back cover. An archived space's notebook ends at its last page.
 - **Two people writing offline on the same day** make two notes, not one note with a page each.
 - **Filing a note** from the Inbox moves it to another space's notebook, as moving any item does.

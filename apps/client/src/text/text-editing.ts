@@ -1,11 +1,19 @@
+import { create } from "@bufbuild/protobuf";
 import {
+  type Box,
+  newId,
   type PageSize,
   readBlockMarkdown,
   type TextBlockKind,
   textBlockProblem,
   writeBlockMarkdown,
 } from "@foyer/shared";
-import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import {
+  type TextBlock,
+  TextBlockSchema,
+  type TextGroup,
+  TextGroupSchema,
+} from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { boxesShownOn, type PageInBox } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
@@ -32,6 +40,10 @@ import {
 /** How many levels a list item can be nested. */
 export const indentLimit = 5;
 
+/** New text waiting where the cursor is, before anything is typed: its group and its first block, as
+ *  they'll be made once something is, and the `box` its page shows in, as a shown group's. */
+export type WaitingText = { group: TextGroup; block: TextBlock; box: Box };
+
 /** A request to put the cursor in a block, at a selection. Each new request has a new serial. */
 export type FocusRequest = { blockId: string; selection: Selection; serial: number };
 
@@ -41,8 +53,10 @@ export type TextEditing = {
   editable: boolean;
   /** Whether the next tap on the page puts new text there. */
   placing: boolean;
-  /** The group being edited, or null. */
+  /** The group being edited, or null: the waiting text's while it waits. */
   groupId: string | null;
+  /** New text waiting for something to be typed, which makes it, or null. */
+  waiting: WaitingText | null;
   /** The block the cursor was last in, while a group is edited. */
   focusedBlockId: string | null;
   focusRequest: FocusRequest | null;
@@ -51,6 +65,9 @@ export type TextEditing = {
   startPlacing(): void;
   cancelPlacing(): void;
   place(tap: Point): void;
+  /** Puts the cursor where new text would go at `tap`, as `place` does, but makes the text only
+   *  once something is typed, so that leaving it makes nothing. */
+  waitAt(tap: Point): void;
   edit(groupId: string): void;
   focus(blockId: string): void;
   select(blockId: string, selection: Selection): void;
@@ -88,6 +105,7 @@ export function useTextEditing(
   const [groupId, setGroupId] = useState<string | null>(null);
   const [focused, setFocused] = useState<Focused | null>(null);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const [waiting, setWaiting] = useState<WaitingText | null>(null);
   const drafts = useMemo(
     () => new BlockDrafts((blockId, markdown) => sync.editBlock(blockId, markdown)),
     [sync],
@@ -106,7 +124,8 @@ export function useTextEditing(
     serial.current += 1;
     setFocusRequest({ blockId, selection, serial: serial.current });
   };
-  const blockOf = (blockId: string) => latest.current.state.textBlocks.get(blockId);
+  const blockOf = (blockId: string) =>
+    latest.current.state.textBlocks.get(blockId) ?? sync.getState().textBlocks.get(blockId);
   const send = (blockId: string, typed: TypedBlock) => {
     drafts.drop(blockId);
     const block = blockOf(blockId);
@@ -132,9 +151,11 @@ export function useTextEditing(
     setGroupId(null);
     setFocused(null);
     setPlacing(false);
+    setWaiting(null);
   }, [drafts, sync]);
 
-  const groupGone = groupId !== null && !state.textGroups.has(groupId);
+  const groupGone =
+    groupId !== null && !state.textGroups.has(groupId) && waiting?.group.id !== groupId;
   useEffect(() => {
     if (groupGone) {
       drafts.flush();
@@ -178,6 +199,7 @@ export function useTextEditing(
     editable,
     placing,
     groupId,
+    waiting,
     focusedBlockId: focused?.blockId ?? null,
     focusRequest,
     typedOf,
@@ -197,6 +219,28 @@ export function useTextEditing(
       setFocused({ blockId: made.blockId, typed, selection: { start: 0, end: 0 } });
       requestFocus(made.blockId, { start: 0, end: 0 });
     },
+    waitAt: (tap) => {
+      if (!editable) return;
+      if (waiting) {
+        requestFocus(waiting.block.id, { start: 0, end: 0 });
+        return;
+      }
+      finish();
+      const spot = newTextSpot(pageId, page, inBoxes, tap);
+      const box = boxesShownOn(pageId, page, inBoxes).get(spot.pageId) ?? { x: 0, y: 0, ...page };
+      const group = create(TextGroupSchema, {
+        id: newId(),
+        pageId: spot.pageId,
+        ...spot.at,
+        width: spot.width,
+      });
+      const block = create(TextBlockSchema, { id: newId(), groupId: group.id, markdown: "" });
+      setWaiting({ group, block, box });
+      setGroupId(group.id);
+      const typed: TypedBlock = { kind: "paragraph", indent: 0, text: "" };
+      setFocused({ blockId: block.id, typed, selection: { start: 0, end: 0 } });
+      requestFocus(block.id, { start: 0, end: 0 });
+    },
     edit,
     focus: (blockId) => {
       if (focused?.blockId === blockId) return;
@@ -209,6 +253,15 @@ export function useTextEditing(
     },
     leave: (blockId) => drafts.leave(blockId),
     change: (blockId, text) => {
+      if (waiting?.block.id === blockId) {
+        if (!editable || text === "") return;
+        const { group, block } = waiting;
+        sync.addText(group.pageId, { x: group.x, y: group.y }, group.width, "", {
+          groupId: group.id,
+          blockId: block.id,
+        });
+        setWaiting(null);
+      }
       const block = blockOf(blockId);
       if (!block || groupId === null || !editable) return;
       const before = typedOf(block);

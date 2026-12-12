@@ -1,4 +1,4 @@
-import { limitItemDescription, limitItemTitle } from "@foyer/shared";
+import { limitItemDescription, limitItemTitle, newId } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import {
@@ -35,7 +35,7 @@ import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "
 import type { Box } from "../page/beside-list";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
-import { useOpenItem, useOpenNotebook } from "../shell/layers";
+import { useGrowFrom, useOpenCapturedNote, useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
 import { Sheet } from "../shell/sheets";
 import { useToday } from "../shell/today";
@@ -67,13 +67,16 @@ const kinds: Record<CaptureKind, { title: string; picture: PictureName; writes: 
 };
 const kindsInOrder: CaptureKind[] = ["task", "note", "event"];
 
+/** The kinds written on the capture's line: a note opens on its own page instead. */
+type OnTheLine = Exclude<CaptureKind, "note">;
+
 const useNativeDriver = Platform.OS !== "web";
 
 type Opened = "kinds" | "spaces" | "when";
 
 type Picked = { from: CaptureStart; spaceId?: string; when?: TaskWhen; event?: EventTimeDraft };
 
-type Added = { itemIds: readonly string[]; kind: CaptureKind; said: string };
+type Added = { itemIds: readonly string[]; kind: OnTheLine; said: string };
 
 type Pasted = { lines: readonly string[]; before: string; after: string };
 
@@ -81,14 +84,16 @@ const sent = sizes.captureSheet.sent;
 
 /** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
  *  Return. Once something's written, or from the start for what the view gives, chips say where it
- *  goes and when and open a line for details; once added, a line says where it went. */
+ *  goes and when and open a line for details; once added, a line says where it went. Picking Note
+ *  grows the note's own page out of the sheet, titled with what's written. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
-  const openNotebook = useOpenNotebook();
+  const openCapturedNote = useOpenCapturedNote();
+  const growFrom = useGrowFrom();
   const openItem = useOpenItem();
   const landings = useLandings();
   const today = useToday();
-  const [kind, setKind] = useState<CaptureKind>("task");
+  const [kind, setKind] = useState<OnTheLine>("task");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [details, setDetails] = useState(false);
@@ -146,17 +151,9 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       ? "Events go in spaces with a Google calendar."
       : null;
   const blocked =
-    !space ||
-    timeProblem !== null ||
-    spaceProblem !== null ||
-    sync.titleProblem(title, kind === "note" ? ItemKind.NOTE : ItemKind.TASK) !== null;
+    !space || timeProblem !== null || spaceProblem !== null || sync.titleProblem(title) !== null;
   const written = title !== "";
-  const whenSaid =
-    kind === "task"
-      ? taskWhenChip(when, today)
-      : kind === "event"
-        ? eventWhenChip(event, today)
-        : null;
+  const whenSaid = kind === "task" ? taskWhenChip(when, today) : eventWhenChip(event, today);
   const shows = {
     space:
       space !== null &&
@@ -165,8 +162,8 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
         kind === "event" ||
         space.kind !== SpaceKind.INBOX ||
         now.spaceId !== undefined),
-    when: kind !== "note" && (written || whenSaid !== null || now.when !== undefined),
-    details: kind !== "note" && (written || details || description !== ""),
+    when: written || whenSaid !== null || now.when !== undefined,
+    details: written || details || description !== "",
   };
   const repeats = kind === "task" && when.repeat.rule !== null && datedFor(when) !== null;
   const choice = kinds[kind];
@@ -231,14 +228,24 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       }),
     );
   };
+  const openNote = () => {
+    const into = captureSpace("note", start, state.spaces, now.spaceId);
+    if (!into) return;
+    let noteId: string;
+    if (title.trim() !== "" && sync.titleProblem(title, ItemKind.NOTE) === null) {
+      noteId = sync.addNote(into.id, title);
+    } else {
+      noteId = newId();
+      sync.startFreshNote({ noteId, spaceId: into.id });
+    }
+    measure(sheetBox.current, (box) => {
+      if (box) growFrom({ box, key: `capture ${noteId}` });
+      openCapturedNote(into.id, noteId);
+      onClose();
+    });
+  };
   const add = () => {
     if (!space || blocked) return;
-    if (kind === "note") {
-      const noteId = sync.addNote(space.id, title);
-      onClose();
-      openNotebook(space.id, noteId);
-      return;
-    }
     let itemId: string;
     if (kind === "event") {
       if ("problem" in eventTime) return;
@@ -325,7 +332,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           onChange={(changed) => pick({ when: changed })}
         />
       </View>
-    ) : kind === "event" ? (
+    ) : (
       <View style={wide ? styles.whenInline : styles.whenBelow}>
         <EventWhenPanel
           draft={event}
@@ -334,7 +341,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           onChange={(changed) => pick({ event: changed })}
         />
       </View>
-    ) : null;
+    );
 
   const capture = (
     <Sheet
@@ -347,8 +354,12 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           <KindsMenu
             kind={kind}
             onChoose={(chosen) => {
-              setKind(chosen);
               setOpened(null);
+              if (chosen === "note") {
+                openNote();
+                return;
+              }
+              setKind(chosen);
               focusLine();
             }}
           />
@@ -398,7 +409,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           />
           <SendButton label="Add" disabled={blocked || title.trim() === ""} onPress={add} />
         </View>
-        {details && kind !== "note" ? (
+        {details ? (
           <Field
             ref={detailsLine}
             label="Details"
