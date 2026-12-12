@@ -597,10 +597,15 @@ export const pageZoom = { closest: 3, doubleTap: 300, writing: 1500 } as const;
 /** How long something is held still, in milliseconds, before it lifts into the hand. */
 export const holdToLift = 400;
 
-/** Where the capture sends a task: how soon after the last, in milliseconds, a task added lands
- *  quieter, dropping into place with no flight, and how strong the wash of its adder's colour is
- *  that a row the capture sent lands with. */
-export const sending = { quickly: 2000, wash: 0.1 } as const;
+/** Where the capture sends a task: how its row in a list lands. */
+export const sending = {
+  /** How soon after the last, in milliseconds, a task added lands quieter, dropping into place. */
+  quickly: 2000,
+  /** How strong the wash of its adder's colour is that a row the capture sent lands with. */
+  wash: 0.1,
+  /** How long, in milliseconds, the last task's row keeps its wash once the capture closes. */
+  lingers: 1200,
+} as const;
 
 /** The spring a move goes on with once a finger lets it go: it starts at the finger's speed and is
  *  damped just enough never to pass its mark, coming to rest in about a third of a second. */

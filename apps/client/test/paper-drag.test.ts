@@ -158,17 +158,28 @@ describe("letting go of paper", () => {
     expect(drag.letGo(20)).toBe(1);
   });
 
-  it("carries a quick flick past several rests where it carries, and to the next one where not", () => {
+  it("carries a hard flick past several rests where it carries, and to the next one where not", () => {
     const row = { rests: () => [0, 1, 2, 3, 4, 5], letGoAt: { goesOnAt: 0.5, flick: 0.2 } };
     const carrying = paper(0, { ...row, carries: true });
     carrying.drag.hold(100, 0, 0);
-    carrying.drag.follow(30, 10);
+    carrying.drag.follow(60, 10);
     expect(carrying.drag.letGo(20)).toBe(5);
 
     const stepping = paper(0, row);
     stepping.drag.hold(100, 0, 0);
-    stepping.drag.follow(30, 10);
+    stepping.drag.follow(60, 10);
     expect(stepping.drag.letGo(20)).toBe(1);
+  });
+
+  it("carries an ordinary flick only to the next rest where it carries", () => {
+    const { drag } = paper(0, {
+      rests: () => [0, 1, 2, 3, 4, 5],
+      letGoAt: { goesOnAt: 0.5, flick: 0.2 },
+      carries: true,
+    });
+    drag.hold(100, 0, 0);
+    drag.follow(10, 10);
+    expect(drag.letGo(20)).toBe(1);
   });
 
   it("counts the finger's speed from when it touched, when it took hold late", () => {

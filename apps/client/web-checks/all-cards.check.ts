@@ -478,12 +478,26 @@ test("carries a quick flick of the row of cards on a phone past several cards", 
   await expectCentredAndChosen(page, second);
   const row = await cardNames(page).getByRole("tab").allTextContents();
 
-  await flickInFewLongMoves(page, card(page, second), 150);
+  await flickAlong(page, card(page, second), 300, 4);
 
   await expect(async () => {
     const chosen = await cardNames(page).getByRole("tab", { selected: true }).textContent();
     expect(row.indexOf(chosen ?? "")).toBeLessThan(row.indexOf(first));
   }).toPass();
+});
+
+test("brings only the next card on an ordinary flick of the row of cards on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone swipes through the cards.");
+  const [first, second] = await signInAndMakeTwoSpacesLastInTheRow(page);
+  await openCard(page, second);
+  await showAllCards(page);
+  await expectCentredAndChosen(page, second);
+
+  await flickAlong(page, card(page, second), 150, 5);
+
+  await expectCentredAndChosen(page, first);
 });
 
 test("darkens the name of the card nearest the middle as the row of cards is swiped on a phone", async ({
@@ -535,13 +549,16 @@ test("keeps the cards in place on a phone when something brings a card into view
   await expectCentredAndChosen(page, "Calendar");
 });
 
-async function flickInFewLongMoves(page: Page, card: Locator, by: number) {
-  const box = await boxOf(card);
-  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(start.x + by, start.y, { steps: 3 });
-  await page.mouse.up();
+async function flickAlong(page: Page, card: Locator, by: number, moves: number) {
+  const finger = await fingerOn(page);
+  const start = middleOf(await boxOf(card));
+  await finger.down(start);
+  for (let move = 1; move <= moves; move++) {
+    await page.waitForTimeout(16);
+    await finger.move({ x: start.x + (by * move) / moves, y: start.y });
+  }
+  await page.waitForTimeout(8);
+  await finger.up(8);
 }
 
 async function swipeThenRest(page: Page, card: Locator, by: number) {
