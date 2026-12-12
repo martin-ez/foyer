@@ -47,11 +47,12 @@ type Taking = { itemIds: readonly string[]; waiting: Set<string>; remove: () => 
 const kept = 32;
 
 /** Follows the tasks the capture sends, from the line to where they land, and back out as they're
- *  undone. */
+ *  undone, and the tasks Undo puts back into the lists they left. */
 export class Landings {
   #flights = new Map<string, Flight>();
   #shown = new Map<string, number>();
   #taking = new Map<string, Taking>();
+  #comingBack = new Set<string>();
   #frame: Box = { left: 0, top: 0, width: 0, height: 0 };
   #stickers: readonly Flight[] = [];
   #listeners = new Set<() => void>();
@@ -202,6 +203,20 @@ export class Landings {
     const taking = { itemIds: [...waiting], waiting, remove };
     for (const itemId of waiting) this.#taking.set(itemId, taking);
     this.#changed();
+  }
+
+  /** Says Undo is putting these tasks back into the lists they left, just before it does: for a
+   *  moment, a list that comes to show one of them makes room for its row, which drops into place. */
+  putBack(itemIds: readonly string[]) {
+    for (const itemId of itemIds) this.#comingBack.add(itemId);
+    setTimeout(() => {
+      for (const itemId of itemIds) this.#comingBack.delete(itemId);
+    }, paces.settle.duration);
+  }
+
+  /** Whether a row of `itemId` a list comes to show now is one Undo puts back. */
+  comesBack(itemId: string): boolean {
+    return this.#comingBack.has(itemId);
   }
 
   /** Says a row of `itemId` has sunk away. Its task goes once every task taken back with it has. */

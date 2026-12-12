@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLandings } from "../capture/landings";
 import { FingerSpeed } from "../design/letting-go";
 import { feel, letGo, moveAt, reducingMotion, useLift, useReduceMotion } from "../design/motion";
 import { text, useLayout } from "../design/styles";
@@ -30,6 +31,7 @@ import { useHousehold } from "../shell/household";
 import { useHeldList } from "../shell/sheets";
 import { useOfferUndo } from "../shell/undo-message";
 import type { Point } from "../tasks/row-gestures";
+import { itemsUnder } from "../tasks/task-lists";
 import { Card } from "./card";
 import {
   cardUnder,
@@ -92,6 +94,7 @@ export function useCarrying(): Carrying | null {
 export function CarriesToSpaces({ children }: { children: ReactNode }) {
   const { member, state, sync } = useHousehold();
   const offer = useOfferUndo();
+  const landings = useLandings();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
   const layerRef = useRef<HostInstance>(null);
@@ -129,8 +132,8 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
     speed: { x: new FingerSpeed(), y: new FingerSpeed() },
     landed: null as (() => void) | null,
   });
-  const latest = useRef({ member, state, sync, offer, wide: layout.wide });
-  latest.current = { member, state, sync, offer, wide: layout.wide };
+  const latest = useRef({ member, state, sync, offer, landings, wide: layout.wide });
+  latest.current = { member, state, sync, offer, landings, wide: layout.wide };
   live.current.shown = shown;
   live.current.tray = {
     left: place.left,
@@ -296,12 +299,17 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
         const card = index === null ? undefined : cards[index];
         const { sync, offer } = latest.current;
         if (index !== null && card && card.refusal === null) {
-          const was = sync.moveToSpace(carried.item.id, card.spaceId);
+          const itemId = carried.item.id;
+          const was = sync.moveToSpace(itemId, card.spaceId);
           goInto(carried, index, () => {
             if (!was) return;
             offer({
               message: `${carried.item.title} is in ${card.name}`,
-              undo: () => sync.putBack(carried.item.id, was),
+              undo: () => {
+                const { state, landings } = latest.current;
+                landings?.putBack([itemId, ...itemsUnder(itemId, state.items.values())]);
+                sync.putBack(itemId, was);
+              },
             });
           });
           return "space";
