@@ -35,7 +35,7 @@ import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "
 import type { Box } from "../page/beside-list";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
-import { useGrowFrom, useOpenCapturedNote, useOpenItem } from "../shell/layers";
+import { useGrowFrom, useOpenCapturedNote, useOpenFrom, useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
 import { Sheet } from "../shell/sheets";
 import { useToday } from "../shell/today";
@@ -82,8 +82,8 @@ type Pasted = { lines: readonly string[]; before: string; after: string };
 const sent = sizes.captureSheet.sent;
 
 /** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
- *  Return. Chips say where it goes and when, and open a line for details; once added, a line says
- *  where it went. Picking Note opens the note's own page, titled with what's written. */
+ *  Return, or held, as ⌘Return, to add and open. Chips say where it goes and when; once added, a
+ *  line says where it went, with Open. Picking Note opens the note's own page, titled with it. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openCapturedNote = useOpenCapturedNote();
@@ -103,7 +103,11 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const [pasted, setPasted] = useState<Pasted | null>(null);
   const [openedAt] = useState(() => new Date());
   const [dip] = useState(() => new Animated.Value(0));
+  const [opening, setOpening] = useState<string | null>(null);
+  const aside = useOpenFrom(opening ?? "", false) && opening !== null;
+  const wasAside = useRef(false);
   const lastSent = useRef<number | null>(null);
+  const lastLanded = useRef<string | null>(null);
   const lastEvent = useLastEventSpace(kind === "event");
   const { wide } = useLayout();
   const counts = useMemo(
@@ -114,6 +118,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const detailsLine = useRef<ComponentRef<typeof TextInput>>(null);
   const sheetBox = useRef<HostInstance>(null);
   const chipBox = useRef<HostInstance>(null);
+  const slimLine = useRef<HostInstance>(null);
   const kindNow = useRef(kind);
   kindNow.current = kind;
   const lineRef = useCallback((input: ComponentRef<typeof TextInput> | null) => {
@@ -130,6 +135,24 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       line.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (aside) {
+      wasAside.current = true;
+      return;
+    }
+    if (!wasAside.current) return;
+    wasAside.current = false;
+    setOpening(null);
+    setAdded(null);
+    line.current?.focus();
+  }, [aside]);
+  useEffect(
+    () => () => {
+      if (landings && lastLanded.current) landings.lingers(lastLanded.current);
+    },
+    [landings],
+  );
 
   const now = picked.from === start ? picked : { from: start };
   const inbox = state.spaces.find(({ kind }) => kind === SpaceKind.INBOX);
@@ -210,10 +233,16 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
     },
     count: countInto(spaceId),
   });
-  const send = (itemIds: readonly string[], titles: readonly string[], spaceId: string) => {
+  const send = (
+    itemIds: readonly string[],
+    titles: readonly string[],
+    spaceId: string,
+    opens = false,
+  ) => {
     const at = Date.now();
-    const quickly = itemIds.length > 1 || addedQuickly(at, lastSent.current);
+    const quickly = opens || itemIds.length > 1 || addedQuickly(at, lastSent.current);
     lastSent.current = at;
+    lastLanded.current = itemIds.length === 1 ? (itemIds[0] ?? null) : null;
     setSentAny(true);
     if (!landings) return;
     const chip = chipOf(spaceId);
@@ -242,11 +271,11 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       onClose();
     });
   };
-  const add = () => {
-    if (!space || blocked) return;
+  const add = (opens = false): string | null => {
+    if (!space || blocked || title.trim() === "") return null;
     let itemId: string;
     if (kind === "event") {
-      if ("problem" in eventTime) return;
+      if ("problem" in eventTime) return null;
       void keepLastSpace("event", space.id);
       itemId = sync.addEvent(space.id, { title, description, time: eventTime });
       setSentAny(true);
@@ -256,7 +285,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
         description,
         repeat: when.repeat,
       });
-      send([itemId], [title.trim()], space.id);
+      send([itemId], [title.trim()], space.id, opens);
     }
     setAdded({ itemIds: [itemId], kind, said: addedTo(title, space) });
     setTitle("");
@@ -264,6 +293,27 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
     setDetails(false);
     setOpened(null);
     focusLine();
+    return itemId;
+  };
+  const openAdded = (itemId: string, from: Pick<HostInstance, "measureInWindow"> | null) => {
+    const key = `capture ${itemId}`;
+    const open = (into: Box | null) =>
+      measure(from, (box) => {
+        if (!box) {
+          onClose();
+          openItem(itemId);
+          return;
+        }
+        growFrom({ box, key, into });
+        setOpening(key);
+        openItem(itemId, true);
+      });
+    if (landings) landings.rowOf(itemId, open);
+    else open(null);
+  };
+  const addAndOpen = () => {
+    const itemId = add(true);
+    if (itemId) openAdded(itemId, line.current);
   };
   const keepAsOne = () => {
     if (!pasted) return;
@@ -295,14 +345,9 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       if (landings) landings.takeBack(itemIds, remove);
       else remove();
     }
+    lastLanded.current = null;
     setAdded(null);
     focusLine();
-  };
-  const openAdded = () => {
-    const [itemId] = added?.itemIds ?? [];
-    if (!itemId) return;
-    onClose();
-    openItem(itemId);
   };
   const typed = (now: string) => {
     if (!/[\r\n]/.test(now)) return now;
@@ -314,8 +359,14 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
     }
     return before + asOneLine(lines) + after;
   };
-  const closeOnEscape = ({ nativeEvent }: TextInputKeyPressEvent) => {
-    if (nativeEvent.key !== "Escape") return;
+  const keyPressed = (event: TextInputKeyPressEvent) => {
+    const { key } = event.nativeEvent;
+    if (key === "Enter" && withCommand(event.nativeEvent)) {
+      event.preventDefault();
+      addAndOpen();
+      return;
+    }
+    if (key !== "Escape") return;
     if (opened) setOpened(null);
     else onClose();
   };
@@ -346,6 +397,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       label="Capture"
       width="capture"
       besideCloses
+      aside={aside}
       onClose={onClose}
       above={
         opened === "kinds" ? (
@@ -397,15 +449,20 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
               setTitle(limitItemTitle(now));
               setAdded(null);
             }}
-            onKeyPress={closeOnEscape}
+            onKeyPress={keyPressed}
             onFocus={closeWhenOnPhone}
-            onSubmitEditing={add}
+            onSubmitEditing={() => add()}
             submitBehavior="submit"
             blurOnSubmit={false}
             autoFocus
             placeholder={choice.writes}
           />
-          <SendButton label="Add" disabled={blocked || title.trim() === ""} onPress={add} />
+          <SendButton
+            label="Add"
+            disabled={blocked || title.trim() === ""}
+            onPress={() => add()}
+            held={{ label: "Add and open", onHold: addAndOpen }}
+          />
         </View>
         {details ? (
           <Field
@@ -417,9 +474,9 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
             style={styles.details}
             value={description}
             onChangeText={(typed) => setDescription(limitItemDescription(typed))}
-            onKeyPress={closeOnEscape}
+            onKeyPress={keyPressed}
             onFocus={closeWhenOnPhone}
-            onSubmitEditing={add}
+            onSubmitEditing={() => add()}
             submitBehavior="submit"
             blurOnSubmit={false}
             placeholder="Details"
@@ -528,7 +585,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
             {spaceProblem ?? timeProblem}
           </Text>
         ) : null}
-        <View style={added ? styles.added : null}>
+        <View ref={slimLine} style={added ? styles.added : null}>
           <Text
             style={added ? [text.message, styles.said] : unseen}
             role="status"
@@ -540,7 +597,12 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
           {added ? (
             <>
               {added.itemIds.length === 1 ? (
-                <Button title="Open" look="bare" small onPress={openAdded} />
+                <Button
+                  title="Open"
+                  look="bare"
+                  small
+                  onPress={() => openAdded(added.itemIds[0] ?? "", slimLine.current)}
+                />
               ) : null}
               <Button title="Undo" look="bare" small onPress={undo} />
             </>
@@ -575,6 +637,10 @@ function measure(
   view.measureInWindow((left, top, width, height) =>
     then(width > 0 || height > 0 ? { left, top, width, height } : null),
   );
+}
+
+function withCommand(key: object): boolean {
+  return ("metaKey" in key && key.metaKey === true) || ("ctrlKey" in key && key.ctrlKey === true);
 }
 
 function KindsMenu({

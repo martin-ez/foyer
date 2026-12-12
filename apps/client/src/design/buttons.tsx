@@ -16,6 +16,7 @@ import {
   boxShadow,
   colours,
   depth,
+  holdToLift,
   lines,
   paces,
   pressedSink,
@@ -276,10 +277,13 @@ export function SendButton({
   label,
   disabled,
   onPress,
+  held,
 }: {
   label: string;
   disabled: boolean;
   onPress: () => void;
+  /** What holding it does instead, and its name for screen readers, which offer it as an action. */
+  held?: { label: string; onHold: () => void };
 }) {
   return (
     <Sinking
@@ -289,6 +293,12 @@ export function SendButton({
       disabled={disabled}
       hitSlop={(sizes.touchTarget - sizes.captureSheet.send) / 2}
       onPress={onPress}
+      onLongPress={held?.onHold}
+      delayLongPress={holdToLift}
+      accessibilityActions={held ? [{ name: "longpress", label: held.label }] : undefined}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === "longpress") held?.onHold();
+      }}
       look={(pressed) => [
         styles.send,
         disabled ? looks.ink.off : pressed ? looks.ink.pressed : null,

@@ -132,6 +132,7 @@ export function Sheet({
   width = "question",
   asking = false,
   besideCloses = false,
+  aside = false,
   onClose,
   above = null,
   below = null,
@@ -144,6 +145,9 @@ export function Sheet({
   asking?: boolean;
   /** Closes it at a tap beside it on a wide screen too, where the view isn't dimmed behind it. */
   besideCloses?: boolean;
+  /** Goes down while it's true, such as under a page opened from it, keeping what it holds, and
+   *  comes back once it's not. */
+  aside?: boolean;
   /** Closes it, by its Close button, or on a phone by pulling it down or tapping beside it. */
   onClose: () => void;
   /** Lies over its top edge and moves with it, such as a menu lifted out of it. */
@@ -174,7 +178,7 @@ export function Sheet({
         above,
         below,
         inView: away !== null,
-        away: away === true,
+        away: away === true || aside,
       });
   });
   useLayoutEffect(() => {
