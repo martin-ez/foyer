@@ -47,7 +47,7 @@ export function partedRows(
   const next = rows[end];
   const last = rows[end - 1] ?? first;
   const room = (next ? next.y : last.y + last.height + gap) - first.y;
-  let opensAt = land === "nowhere" ? null : opening(rows, at, land.after);
+  let opensAt = land === "nowhere" ? null : indexBelowRoom(rows, at, land.after);
   if (opensAt === at) opensAt = end;
   rows.forEach((row, index) => {
     if (index >= at && index < end) return;
@@ -65,9 +65,7 @@ export function partedRows(
   return { shifts, lands: top - first.y };
 }
 
-/** The index of the first row below the room opened for the row `at` just after `after`, or the
- *  rows' length at the end. */
-function opening(rows: readonly LaidOutRow[], at: number, after: string | null): number {
+function indexBelowRoom(rows: readonly LaidOutRow[], at: number, after: string | null): number {
   const depth = rows[at]?.depth ?? 0;
   if (after === null) {
     let start = at;

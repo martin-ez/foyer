@@ -167,6 +167,33 @@ test("moves a task from a day's list to another space, where the list still show
   ).toContainText(to);
 });
 
+test("leaves a task in a day's list where it was when it's let go over the list", async ({
+  page,
+}) => {
+  await signIn(page);
+  await upToDate(page);
+  const from = await createSpaceOfItsOwn(page);
+  await openSpace(page, from);
+  const bins = await addDatedTask(page, await todayInBrowser(page), {
+    title: `Bins out ${Date.now()}`,
+  });
+  await openToday(page);
+
+  await liftRow(page, bins);
+  await page.mouse.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect(
+    page
+      .getByRole("list", { name: "Tasks for today" })
+      .getByRole("listitem")
+      .filter({ hasText: bins }),
+  ).toContainText(from);
+  await liftRow(page, bins);
+  await page.mouse.up();
+  await expect(tray(page)).toBeHidden();
+});
+
 test(
   "leaves a task holding an event where it was when it's dropped on the Inbox, which has no Google calendar, and says why",
   { tag: oneViewport },

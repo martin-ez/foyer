@@ -30,8 +30,7 @@ import { shownTree } from "./task-lists";
 
 /** A list named by its heading, of tasks and the items under them as rows, or `empty`. Items under
  *  an item fold away, as this device remembers. Given `spaces`, rows name their space, and in a
- *  list of one `day` leave its date out. A row's second line and space change it on a sheet. A row
- *  carried off it closes the rows up behind it, and parts them where it would land. */
+ *  list of one `day` leave its date out. A row's second line and space change it on a sheet. */
 export function TaskList({
   heading,
   headingShown = true,
@@ -282,14 +281,11 @@ export function TaskList({
   );
 }
 
-/** How far down each row lies from its place while a row is carried off the list, and whether
- *  they lie there at once rather than moving there. */
 type Parting = { shifts: ReadonlyMap<string, number>; now: boolean };
 
 const atRest: Parting = { shifts: new Map(), now: false };
 const atRestNow: Parting = { shifts: new Map(), now: true };
 
-/** Moves `children` down `by` points at Settle, or at once `now` or with Reduce Motion on. */
 function Shifted({ by, now, children }: { by: number; now: boolean; children: ReactNode }) {
   const reduce = useReduceMotion();
   const [shift] = useState(() => new Animated.Value(by));

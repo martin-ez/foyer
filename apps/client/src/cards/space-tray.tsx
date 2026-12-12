@@ -451,8 +451,6 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
 
 type Ghost = ReturnType<typeof ghostOf>;
 
-/** The row carried over the view, following `motion`: it lifts into the hand as a sticker once it's
- *  picked up, and once it's no longer `held` lands as printed again, then calls `onLanded`. */
 function CarriedRow({
   look,
   ghost,
