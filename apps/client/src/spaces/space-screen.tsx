@@ -1,6 +1,6 @@
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
 import { ShareCalendarReminder } from "../calendar/google-calendar-views";
 import { Button } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
@@ -60,6 +60,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const layout = useLayout();
   const { wide, margin } = layout;
   const [holding, setHolding] = useState(false);
+  const scroller = useRef<ScrollViewInstance>(null);
   const [spread, setSpread] = useState<Spread>("beside");
   const [notebookShown, setNotebookShown] = useState(false);
   const tick = useTick();
@@ -109,6 +110,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
     <View style={styles.fill}>
       {archived ? null : <ShareCalendarReminder space={shownSpace} />}
       <ScrollView
+        ref={scroller}
         contentContainerStyle={[
           styles.list,
           { paddingHorizontal: margin },
@@ -126,6 +128,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
           onTick={tick}
           onMove={archived ? undefined : (itemId, after) => sync.moveInList(itemId, after)}
           carries={!archived}
+          scrollsIn={scroller}
           onHolding={setHolding}
         />
       </ScrollView>

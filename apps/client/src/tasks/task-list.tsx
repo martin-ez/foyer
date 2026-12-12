@@ -1,19 +1,28 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useRef, useState, useSyncExternalStore } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { Animated, type HostInstance, StyleSheet, Text, View } from "react-native";
 import { LandsHere } from "../capture/landings";
 import { useCarrying } from "../cards/space-tray";
-import { feel } from "../design/motion";
+import { inside } from "../cards/tray";
+import { feel, moveAt, useReduceMotion } from "../design/motion";
 import { text } from "../design/styles";
-import { colours, sizes, spacing } from "../design/tokens";
+import { colours, paces, sizes, spacing } from "../design/tokens";
+import type { Box } from "../page/beside-list";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
 import { foldedBy, onFoldsChanged, toggleFold } from "./folds";
 import { ChangeSheet, type Changing } from "./item-sheets";
-import { dropAfter, type LaidOutRow, stepAfter } from "./list-moves";
+import { dropAfter, type LaidOutRow, type Landing, partedRows, stepAfter } from "./list-moves";
 import { ListRow, type RowMoving } from "./list-row";
 import { rowDetails } from "./row-details";
 import type { Point } from "./row-gestures";
@@ -35,6 +44,7 @@ export function TaskList({
   onTick,
   onMove,
   carries = false,
+  scrollsIn,
   onHolding,
 }: {
   heading: string;
@@ -55,6 +65,9 @@ export function TaskList({
   onMove?: (itemId: string, after: string | null) => void;
   /** Lets a row held be carried to the spaces' cards, to move its item to another space. */
   carries?: boolean;
+  /** The view the list scrolls in, or the list itself: a row carried and let go over it lands
+   *  where the rows part, and anywhere else but a space's card goes back to its place. */
+  scrollsIn?: RefObject<HostInstance | null>;
   /** Called when a row is picked up, and again when it's let go. */
   onHolding?: (holding: boolean) => void;
 }) {
@@ -62,9 +75,16 @@ export function TaskList({
   const folded = useSyncExternalStore(onFoldsChanged, () => foldedBy(member.id));
   const [held, setHeld] = useState<{ id: string; by: number; away: boolean } | null>(null);
   const [settling, setSettling] = useState<string | null>(null);
+  const [parting, setParting] = useState<Parting>(atRest);
   const [changing, setChanging] = useState<{ itemId: string; what: Changing } | null>(null);
   const pickedUp = useRef<Point>({ x: 0, y: 0 });
   const laidOut = useRef(new Map<string, { y: number; height: number }>());
+  const listRef = useRef<HostInstance>(null);
+  const carriedOver = useRef<{ area: Box | null; moved: boolean; landing: string }>({
+    area: null,
+    moved: false,
+    landing: "home",
+  });
   const carrying = useCarrying();
   const carry = carries ? carrying : null;
   const today = useToday();
@@ -99,9 +119,24 @@ export function TaskList({
     item: Item,
     depth: number,
     index: number,
+    underIt: number,
     move?: (itemId: string, after: string | null) => void,
   ): RowMoving => {
     const id = item.id;
+    const landingAt = (at: Point, away: boolean): Landing => {
+      const over = carriedOver.current;
+      if (away || (over.moved && !move)) return "nowhere";
+      if (!move) return "home";
+      if (!over.area || !inside(at, over.area)) return "nowhere";
+      const after = dropAfter(placed(), id, at.y - pickedUp.current.y);
+      return after === undefined ? "home" : { after };
+    };
+    const part = (land: Landing) => {
+      const key = typeof land === "string" ? land : `after:${land.after}`;
+      if (key === carriedOver.current.landing) return;
+      carriedOver.current.landing = key;
+      setParting({ shifts: partedRows(placed(), id, land, rowGap).shifts, now: false });
+    };
     const stepped = (step: "up" | "down") => {
       if (!move) return undefined;
       const after = stepAfter(
@@ -115,14 +150,21 @@ export function TaskList({
     const under = underHeld(index);
     return {
       held: isHeld && !carry,
-      hidden: (carry !== null && (isHeld || settling === id)) || (under && (held?.away ?? true)),
-      by: held && (isHeld || under) ? held.by : 0,
+      hidden: carry !== null && (isHeld || settling === id || under),
+      by: !carry && held && (isHeld || under) ? held.by : 0,
       gestures: {
         lifted: (at, row) => {
           pickedUp.current = at;
           feel("lift");
           setHeld({ id, by: 0, away: false });
           onHolding?.(true);
+          if (carry) {
+            carriedOver.current = { area: null, moved: false, landing: "home" };
+            setParting(atRest);
+            (scrollsIn?.current ?? listRef.current)?.measureInWindow((left, top, width, height) => {
+              carriedOver.current.area = { left, top, width, height };
+            });
+          }
           const indent = depth * sizes.row.indent;
           carry?.lift({
             item,
@@ -133,6 +175,9 @@ export function TaskList({
                 details={rowDetails(item, { today, day })}
                 space={spaceOf(item)}
                 ticked={tickedIn(id)}
+                under={
+                  underIt === 0 ? undefined : { count: underIt, folded: true, onFold: () => {} }
+                }
                 onTick={() => {}}
                 onOpen={() => {}}
               />
@@ -145,16 +190,36 @@ export function TaskList({
         dragged: (at) => {
           const away = carry?.move(at) ?? false;
           setHeld({ id, by: at.y - pickedUp.current.y, away });
+          if (!carry) return;
+          carriedOver.current.moved = true;
+          part(landingAt(at, away));
         },
         dropped: (at) => {
-          if (carry) setSettling(id);
-          const dealtWith = carry?.drop(at) ?? false;
-          const after = dealtWith ? undefined : dropAfter(placed(), id, at.y - pickedUp.current.y);
+          if (!carry) {
+            const after = dropAfter(placed(), id, at.y - pickedUp.current.y);
+            letGo();
+            if (after !== undefined) move?.(id, after);
+            return;
+          }
+          setSettling(id);
+          const landing = landingAt(at, carry.move(at));
+          const land = landing === "nowhere" ? "home" : landing;
+          const lands = partedRows(placed(), id, land, rowGap).lands ?? 0;
+          const from = pickedUp.current;
+          const went = carry.drop(at, { x: from.x, y: from.y + lands });
           letGo();
-          if (after !== undefined) move?.(id, after);
+          if (went === "list" && typeof land === "object") {
+            move?.(id, land.after);
+            setParting(atRestNow);
+          } else {
+            setParting(went === "space" ? atRestNow : atRest);
+          }
         },
         cancelled: () => {
-          if (carry) setSettling(id);
+          if (carry) {
+            setSettling(id);
+            setParting(atRest);
+          }
           carry?.cancel();
           letGo();
         },
@@ -164,7 +229,7 @@ export function TaskList({
     };
   };
   return (
-    <View style={styles.list} accessibilityRole="list" accessibilityLabel={heading}>
+    <View ref={listRef} style={styles.list} accessibilityRole="list" accessibilityLabel={heading}>
       {headingShown ? (
         <Text style={styles.heading} accessibilityRole="header">
           {heading}
@@ -180,26 +245,28 @@ export function TaskList({
           above={held?.id === item.id}
           onLayout={({ nativeEvent: { layout } }) => laidOut.current.set(item.id, layout)}
         >
-          <ListRow
-            item={item}
-            depth={depth}
-            details={rowDetails(item, { today, day })}
-            space={spaceOf(item)}
-            ticked={tickedIn(item.id)}
-            under={
-              under === 0
-                ? undefined
-                : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
-            }
-            moving={onMove || carry ? moving(item, depth, index, onMove) : undefined}
-            onTick={(done) => onTick(item.id, done)}
-            onOpen={() => onOpenTask(item.id)}
-            onChange={
-              item.kind === ItemKind.NOTE
-                ? undefined
-                : (what) => setChanging({ itemId: item.id, what })
-            }
-          />
+          <Shifted by={parting.shifts.get(item.id) ?? 0} now={parting.now}>
+            <ListRow
+              item={item}
+              depth={depth}
+              details={rowDetails(item, { today, day })}
+              space={spaceOf(item)}
+              ticked={tickedIn(item.id)}
+              under={
+                under === 0
+                  ? undefined
+                  : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
+              }
+              moving={onMove || carry ? moving(item, depth, index, under, onMove) : undefined}
+              onTick={(done) => onTick(item.id, done)}
+              onOpen={() => onOpenTask(item.id)}
+              onChange={
+                item.kind === ItemKind.NOTE
+                  ? undefined
+                  : (what) => setChanging({ itemId: item.id, what })
+              }
+            />
+          </Shifted>
         </LandsHere>
       ))}
       {changing && changed ? (
@@ -212,6 +279,31 @@ export function TaskList({
       ) : null}
     </View>
   );
+}
+
+type Parting = { shifts: ReadonlyMap<string, number>; now: boolean };
+
+const atRest: Parting = { shifts: new Map(), now: false };
+const atRestNow: Parting = { shifts: new Map(), now: true };
+
+function Shifted({ by, now, children }: { by: number; now: boolean; children: ReactNode }) {
+  const reduce = useReduceMotion();
+  const [shift] = useState(() => new Animated.Value(by));
+  const last = useRef(by);
+  useLayoutEffect(() => {
+    const was = last.current;
+    last.current = by;
+    if (now || reduce) {
+      shift.stopAnimation();
+      shift.setValue(by);
+      return;
+    }
+    if (by === was) return;
+    const moving = moveAt(shift, by, paces.settle, false);
+    moving.start();
+    return () => moving.stop();
+  }, [shift, by, now, reduce]);
+  return <Animated.View style={{ transform: [{ translateY: shift }] }}>{children}</Animated.View>;
 }
 
 const rowGap = spacing.extraSmall;
