@@ -18,12 +18,15 @@ import {
   openTaskDetails,
   sameMemberOnAnotherDevice,
   todayInBrowser,
+  underViewTitle,
   viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
+
+const tickThenWriting = 1_500;
 
 async function addTaskForToday(page: Page, time = "", days = 0): Promise<string> {
   const title = await addTask(page);
@@ -101,7 +104,7 @@ test("moves a day at a time with its arrows, listing that day's tasks, and Today
   await page.getByRole("button", { name: "Next day" }).click();
 
   await expect(viewTitle(page)).toHaveText("Tomorrow");
-  await expect(page.getByText(await describeNearDay(page, 1), { exact: true })).toBeVisible();
+  await expect(underViewTitle(page, await describeNearDay(page, 1))).toBeVisible();
   const tasks = todayTasks(page, "tomorrow");
   await expect(tasks.getByRole("button", { name: tomorrow })).toBeVisible();
   await expect(tasks.getByRole("button", { name: today })).toBeHidden();
@@ -217,6 +220,37 @@ test("keeps a task ticked on Today crossed out until Today is left, ticked here 
   await expect(viewTitle(page)).toHaveText("Today");
   await expect(tasks.getByRole("button", { name: here })).toBeHidden();
   await expect(tasks.getByRole("button", { name: there })).toBeHidden();
+});
+
+test("writes all done today once today's last task is ticked, keeps it for the day, and a new task takes it away", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwn(page);
+  const first = await addTaskForToday(page);
+  const last = await addTaskForToday(page);
+  await openToday(page);
+  const allDone = page.getByRole("img", { name: "All done today" });
+
+  await tickBox(page, "Tasks for today", first).click();
+  await expect(tickBox(page, "Tasks for today", first)).toBeChecked();
+  await expect(allDone).toBeHidden();
+  await tickBox(page, "Tasks for today", last).click();
+
+  await expect(allDone).toBeVisible();
+  await page.waitForTimeout(tickThenWriting);
+  await saved(page);
+  await saveScreenshot(page, testInfo, "today-all-done");
+
+  await openCard(page, space);
+  await openToday(page);
+  await expect(allDone).toBeVisible();
+
+  await openCard(page, space);
+  const next = await addTaskForToday(page);
+  await openToday(page);
+
+  await expect(todayTasks(page).getByRole("button", { name: next })).toBeVisible();
+  await expect(allDone).toBeHidden();
 });
 
 test("puts a repeating task ticked on Today back on today when it's unticked there", {

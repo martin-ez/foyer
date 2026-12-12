@@ -10,10 +10,14 @@ export function Chip({
   memberId,
   members,
   inTitle = false,
+  marked = false,
 }: {
   memberId: string;
   members: readonly { id: string; name: string }[];
   inTitle?: boolean;
+  /** Adds a small red mark at its top right while something of theirs needs them, which screen
+   *  readers must also be told beside it. */
+  marked?: boolean;
 }) {
   const name = members.find(({ id }) => id === memberId)?.name ?? "";
   const mark = inTitle ? "titleChip" : "chip";
@@ -28,6 +32,7 @@ export function Chip({
       ]}
     >
       <Text style={initialStyle(mark)}>{initialOf(name)}</Text>
+      {marked ? <View style={styles.mark} /> : null}
     </View>
   );
 }
@@ -35,4 +40,16 @@ export function Chip({
 const styles = StyleSheet.create({
   chip: { borderRadius: radii.round, alignItems: "center", justifyContent: "center" },
   ringed: { outlineWidth: lines.stroke, outlineColor: colours.surface, outlineStyle: "solid" },
+  mark: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: sizes.chipMark,
+    height: sizes.chipMark,
+    borderRadius: radii.round,
+    backgroundColor: colours.red,
+    outlineWidth: lines.stroke,
+    outlineColor: colours.surface,
+    outlineStyle: "solid",
+  },
 });

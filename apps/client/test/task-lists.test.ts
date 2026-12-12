@@ -10,6 +10,7 @@ import {
   dayList,
   doneTasks,
   itemsUnder,
+  listedItems,
   openTasksUnder,
   shownTree,
   spaceList,
@@ -61,6 +62,16 @@ describe("spaceList", () => {
     const items = [task("a", inbox.id, "", "W"), task("b", inbox.id), task("c", home.id)];
 
     expect(spaceList(inbox.id, items).map(({ id }) => id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("listedItems", () => {
+  it("gives the items of the spaces listed, leaving out those of any other space, such as one archived", () => {
+    const items = new Map(
+      [task("a", inbox.id), task("b", home.id), task("c", mine.id)].map((item) => [item.id, item]),
+    );
+
+    expect(listedItems({ items, spaces: [inbox, mine] }).map(({ id }) => id)).toEqual(["a", "c"]);
   });
 });
 

@@ -1,6 +1,7 @@
 import ExpoModulesCore
 
-/// The Apple Pencil's view over a page, which draws the stroke being written.
+/// The Apple Pencil's views: over a page, which draws the stroke being written, and over a field,
+/// which turns handwriting into typed text.
 public class FoyerInkModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FoyerInk")
@@ -36,6 +37,38 @@ public class FoyerInkModule: Module {
 
     View(SharpZoomView.self) {
       Events("onRest")
+    }
+
+    Constant("readsHandwriting") { () -> Bool in
+      if #available(iOS 27.0, *) { return HandwritingView.readsDeviceLanguage() }
+      return false
+    }
+
+    View(HandwritingView.self) {
+      Events("onStroke", "onWriting", "onTap")
+
+      Prop("colour") { (view: HandwritingView, colour: Int) in
+        view.colour = colour
+      }
+      Prop("size") { (view: HandwritingView, size: Double) in
+        view.size = size
+      }
+      Prop("mouseDraws") { (view: HandwritingView, mouseDraws: Bool) in
+        view.mouseDraws = mouseDraws
+      }
+
+      AsyncFunction("read") { (view: HandwritingView, ids: [String], promise: Promise) in
+        view.read(ids) { text in promise.resolve(text as Any?) }
+      }
+      AsyncFunction("fade") { (view: HandwritingView, ids: [String], duration: Double) in
+        view.fade(ids, duration: duration)
+      }
+      AsyncFunction("remove") { (view: HandwritingView, ids: [String]) in
+        view.remove(ids)
+      }
+      AsyncFunction("focusField") { (view: HandwritingView) in
+        view.focusField()
+      }
     }
   }
 }

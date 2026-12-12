@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BackendStatus } from "../backend/backend-status";
+import { needsReconnecting } from "../calendar/google-calendar";
 import { GoogleCalendarEntry } from "../calendar/google-calendar-views";
 import { ShortcutsPanel } from "../capture/shortcuts-panel";
 import { Button } from "../design/buttons";
@@ -38,19 +39,21 @@ export function SyncForChecks() {
 }
 
 /** The signed-in member's chip, which opens their account's menu, and beside it how this device
- *  stands with the household. */
+ *  stands with the household. The chip is marked while Google Calendar needs reconnecting, which
+ *  only the menu asks. */
 export function Account({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { member, state } = useHousehold();
+  const reconnect = needsReconnecting(state.googleConnection);
   return (
     <View style={styles.account}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Account"
+        accessibilityLabel={reconnect ? "Account, Google Calendar needs reconnecting" : "Account"}
         aria-expanded={open}
         onPress={onToggle}
         style={styles.chip}
       >
-        <Chip memberId={member.id} members={state.members} inTitle />
+        <Chip memberId={member.id} members={state.members} inTitle marked={reconnect} />
       </Pressable>
       <Text style={styles.status}>{describeSync(state)}</Text>
     </View>

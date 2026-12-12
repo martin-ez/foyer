@@ -5,6 +5,7 @@ import { connectGoogleCalendar, problemFromConnecting } from "../src/calendar/co
 import {
   describeConnection,
   describeSpaceCalendar,
+  needsReconnecting,
   problemReturnedTo,
   shareReminder,
 } from "../src/calendar/google-calendar";
@@ -46,6 +47,17 @@ describe("describeConnection", () => {
   ])("says where a connection in state %s stands", (state, line) => {
     const connection = state === null ? null : ({ memberId: me, state } as never);
     expect(describeConnection(connection)).toBe(line);
+  });
+});
+
+describe("needsReconnecting", () => {
+  it.each([
+    [null, false],
+    [GoogleConnectionState.CONNECTED, false],
+    [GoogleConnectionState.NEEDS_RECONNECTING, true],
+  ])("says whether a connection in state %s needs reconnecting", (state, needs) => {
+    const connection = state === null ? null : ({ memberId: me, state } as never);
+    expect(needsReconnecting(connection)).toBe(needs);
   });
 });
 

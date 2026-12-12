@@ -2,7 +2,7 @@ Pod::Spec.new do |s|
   s.name           = 'FoyerInk'
   s.version        = '1.0.0'
   s.summary        = 'Apple Pencil ink for Foyer'
-  s.description    = 'Draws the stroke being written with PencilKit, inside the page that iOS zooms.'
+  s.description    = 'Draws the stroke being written with PencilKit, inside the page that iOS zooms, and turns handwriting in fields into typed text.'
   s.author         = ''
   s.homepage       = 'https://docs.expo.dev/modules/'
   s.platforms      = { :ios => '16.4' }

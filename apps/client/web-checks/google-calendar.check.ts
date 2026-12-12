@@ -19,7 +19,13 @@ import {
   toHour,
 } from "./calendar-pages";
 import { addCapturedEvent, captureEvent, pickDay, pickSpace, sendButton } from "./capture";
-import { accountMenu, connectAtFakeGoogle, openAccount, readGoogleNow } from "./google-calendar";
+import {
+  accountButton,
+  accountMenu,
+  connectAtFakeGoogle,
+  openAccount,
+  readGoogleNow,
+} from "./google-calendar";
 import { card, closeAllCards, openCard, showAllCards } from "./moving";
 import { describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -135,6 +141,46 @@ test(
     await spaceMenu(page).click();
   },
 );
+
+test("marks the member's chip among the cards while Google stops accepting Foyer's access, until they reconnect", async ({
+  page,
+}, testInfo) => {
+  const needsYou = "Account, Google Calendar needs reconnecting";
+  await signInDisconnected(page, member);
+  await connectAtFakeGoogle(page, /^Continue as /);
+  await showAllCards(page);
+  await expect(accountButton(page)).toHaveAccessibleName("Account");
+  await closeAllCards(page);
+
+  const google = await page.context().newPage();
+  await google.goto("/auth/dev/google/calendar");
+  await google.getByRole("button", { name: `Stop accepting dev:${member}'s access` }).click();
+  await expect(google.getByText(`dev:${member}: access no longer accepted`)).toBeVisible();
+  await google.close();
+  await readGoogleNow(page);
+  await expect(viewTitle(page)).toHaveText("Today");
+  await expect(connectButton(page)).toHaveCount(0);
+
+  await showAllCards(page);
+  await expect(accountButton(page)).toHaveAccessibleName(needsYou);
+  await saveScreenshot(page, testInfo, "google-calendar-chip-marked");
+  await openAccount(page);
+  await expect(
+    accountMenu(page).getByText(
+      "Google Calendar: Needs reconnecting. Google stopped accepting Foyer's access.",
+    ),
+  ).toBeVisible();
+  await saveScreenshot(page, testInfo, "google-calendar-reconnect");
+
+  await accountMenu(page)
+    .getByRole("button", { name: "Reconnect Google Calendar", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "Fake Google" })).toBeVisible();
+  await page.getByRole("link", { name: /^Continue as / }).click();
+  await upToDate(page);
+  await showAllCards(page);
+  await expect(accountButton(page)).toHaveAccessibleName("Account");
+});
 
 test(
   "says so when someone connects another Google account",

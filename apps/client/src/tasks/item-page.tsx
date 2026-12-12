@@ -3,7 +3,7 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "../design/buttons";
-import { text, useLayout } from "../design/styles";
+import { text } from "../design/styles";
 import { colours, layers, radii, scaledTextStyle, sizes, spacing } from "../design/tokens";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { spokenNote } from "../notebook/notes";
@@ -23,17 +23,16 @@ import { useTick } from "./ticking";
 import { UnderItLine } from "./under-it-line";
 
 /** A task or an event on its own page, as a layer: its head, with a task's tick, its title, when it
- *  is, its space and its page's tools, over its page. The line opens its details on a sheet, its
- *  space asks where to move it, and a task turned into a note shows its space's notebook. */
+ *  is beside its space, and its page's tools behind one picture. Its title and when open its details
+ *  on a sheet, its space asks where to move it, and a task turned into a note shows its notebook. */
 export function ItemPage({ itemId, justAdded = false }: { itemId: string; justAdded?: boolean }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
-  const { wide } = useLayout();
   const item = state.items.get(itemId);
   if (!item) return <Gone onClose={close} />;
   if (item.kind === ItemKind.NOTE) return <NotebookLayer spaceId={item.spaceId} noteId={item.id} />;
   return (
-    <PageToolsHolder inTitle={false} compact={!wide}>
+    <PageToolsHolder inTitle={false} compact>
       <ItemOnPage item={item} justAdded={justAdded} />
     </PageToolsHolder>
   );
@@ -101,6 +100,9 @@ function ItemHead({
   const head = layers.head;
   const across = tools?.whole === true;
   const titleLine = head.title.size * head.title.lineHeight * scale;
+  const openDetails = () => {
+    if (!handle.justPulled()) onChange("details");
+  };
 
   return (
     <View
@@ -129,40 +131,44 @@ function ItemHead({
             }}
           />
         ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${item.title}, ${line}`}
-          accessibilityHint="Opens its details, to change them"
-          onPress={() => {
-            if (!handle.justPulled()) onChange("details");
-          }}
-          style={[styles.lines, { gap: head.lines * scale }]}
-        >
-          <Text style={scaledTextStyle(head.title, scale)}>{item.title}</Text>
-          <Text style={scaledTextStyle(head.line, scale)}>{line}</Text>
-        </Pressable>
-        {space ? (
+        <View style={[styles.lines, { gap: head.lines * scale }]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`In ${nameOf(space)}`}
-            accessibilityHint="Asks which space to move it to"
-            disabled={archived}
-            onPress={() => {
-              if (!handle.justPulled()) onChange("space");
-            }}
-            style={({ pressed }) => [
-              styles.space,
-              {
-                marginTop: head.space.top * scale,
-                paddingHorizontal: head.space.across * scale,
-                paddingVertical: head.space.down * scale,
-              },
-              pressed ? styles.pressed : null,
-            ]}
+            accessibilityLabel={`${item.title}, ${line}`}
+            accessibilityHint="Opens its details, to change them"
+            onPress={openDetails}
           >
-            <Text style={scaledTextStyle(head.space.look, scale)}>{nameOf(space)}</Text>
+            <Text style={scaledTextStyle(head.title, scale)}>{item.title}</Text>
           </Pressable>
-        ) : null}
+          <View style={[styles.when, { columnGap: head.gap * scale, rowGap: head.lines * scale }]}>
+            <Pressable accessible={false} aria-hidden focusable={false} onPress={openDetails}>
+              <Text style={scaledTextStyle(head.line, scale)}>{line}</Text>
+            </Pressable>
+            {space ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`In ${nameOf(space)}`}
+                accessibilityHint="Asks which space to move it to"
+                disabled={archived}
+                onPress={() => {
+                  if (!handle.justPulled()) onChange("space");
+                }}
+                style={({ pressed }) => [
+                  styles.space,
+                  {
+                    paddingHorizontal: head.space.across * scale,
+                    paddingVertical: head.space.down * scale,
+                  },
+                  pressed ? styles.pressed : null,
+                ]}
+              >
+                <Text numberOfLines={1} style={scaledTextStyle(head.space.look, scale)}>
+                  {nameOf(space)}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
         {tools && !across ? (
           <View style={[styles.tools, { marginTop: (titleLine - sizes.touchTarget) / 2 }]}>
             {tools.tools}
@@ -246,7 +252,8 @@ const styles = StyleSheet.create({
   tools: { marginRight: -(sizes.touchTarget - sizes.icon.large) / 2 },
   across: { position: "absolute", top: 0, bottom: 0, flexDirection: "row", alignItems: "center" },
   lines: { flex: 1 },
-  space: { borderRadius: radii.round, backgroundColor: colours.surface },
+  when: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
+  space: { maxWidth: "100%", borderRadius: radii.round, backgroundColor: colours.surface },
   pressed: { backgroundColor: colours.rule },
   desk: { flex: 1, marginHorizontal: -deskMargin, marginTop: -deskMargin },
   gone: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.medium },

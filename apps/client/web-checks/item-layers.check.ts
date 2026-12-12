@@ -9,6 +9,7 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  closeDetails,
   closeItem,
   createSpaceOfItsOwn,
   detailsOf,
@@ -226,7 +227,9 @@ test("keeps the items the address names while the household can't be reached, an
   expect(openInAddress(page)).toEqual(opened);
 });
 
-test("changes a task's details from its head", async ({ page }, testInfo) => {
+test("changes a task's details from its head, and opens them again from its date", async ({
+  page,
+}, testInfo) => {
   const title = await addTask(page);
   await taskRow(page, title).click();
   await openDetails(page, title);
@@ -238,6 +241,13 @@ test("changes a task's details from its head", async ({ page }, testInfo) => {
   await expect(
     itemLayer(page, title).getByRole("button", { name: new RegExp(`^${title}, .+ · any time$`) }),
   ).toBeAttached();
+  await closeDetails(page, title);
+  await itemLayer(page, title)
+    .getByText(/ · any time$/)
+    .click();
+  await expect(detailsOf(page, title).getByLabel("Date", { exact: true })).toHaveValue(
+    "2031-03-14",
+  );
   await closeItem(page, title);
   await saved(page);
 });

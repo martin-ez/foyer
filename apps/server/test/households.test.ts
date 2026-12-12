@@ -37,6 +37,32 @@ async function signInTo(household: string, email = "member@example.com"): Promis
   return cookiesOf(returned);
 }
 
+const memberAccount = "dev:member@example.com";
+
+async function connectGoogleIn(
+  household: string,
+): Promise<{ cookies: string; returned: Response }> {
+  const cookies = await signInTo(household);
+  const calendars = createClient(
+    CalendarService,
+    createConnectTransport({
+      baseUrl: localBackendUrl,
+      fetch: (input, init) => requestBackend(input.toString(), init),
+    }),
+  );
+  const { address } = await calendars.startConnecting(
+    { app: App.WEB, timeZone: "Europe/Madrid" },
+    { headers: { Cookie: cookies } },
+  );
+  const consent = await (await requestBackend(address, { headers: { Cookie: cookies } })).text();
+  const [, choice = ""] = consent.match(/<a href="([^"]+)">Continue as /) ?? [];
+  const returned = await requestBackend(choice.replaceAll("&amp;", "&"), {
+    headers: { Cookie: cookies },
+  });
+  await runInDurableObject(householdNamed(household), (held) => held.alarm());
+  return { cookies, returned };
+}
+
 function cookiesOf(response: Response): string {
   return cookiesSetBy(response)
     .map((cookie) => cookie.split(";")[0])
@@ -247,24 +273,7 @@ describe("a household for each web check, on the local backend", () => {
   });
 
   it("shows on the fake Google Calendar's page only the calendars the household made", async () => {
-    const cookies = await signInTo("calendar-check");
-    const calendars = createClient(
-      CalendarService,
-      createConnectTransport({
-        baseUrl: localBackendUrl,
-        fetch: (input, init) => requestBackend(input.toString(), init),
-      }),
-    );
-    const { address } = await calendars.startConnecting(
-      { app: App.WEB, timeZone: "Europe/Madrid" },
-      { headers: { Cookie: cookies } },
-    );
-    const consent = await (await requestBackend(address, { headers: { Cookie: cookies } })).text();
-    const [, choice = ""] = consent.match(/<a href="([^"]+)">Continue as /) ?? [];
-    const returned = await requestBackend(choice.replaceAll("&amp;", "&"), {
-      headers: { Cookie: cookies },
-    });
-    await runInDurableObject(householdNamed("calendar-check"), (household) => household.alarm());
+    const { cookies, returned } = await connectGoogleIn("calendar-check");
 
     const page = `${localBackendUrl}/auth/dev/google/calendar`;
     const itsPage = await (await requestBackend(page, { headers: { Cookie: cookies } })).text();
@@ -275,6 +284,19 @@ describe("a household for each web check, on the local backend", () => {
     expect(itsPage).toContain("Foyer · Personal (dev:member@example.com)");
     expect(named).toContain("Foyer · Personal (dev:member@example.com)");
     expect(theOnes).not.toContain("Foyer · Personal");
+  });
+
+  it("stops accepting an account's access only in the household whose fake Google page asks", async () => {
+    await connectGoogleIn("revoking-check");
+    await connectGoogleIn("keeping-check");
+
+    await requestBackend(`${localBackendUrl}/auth/dev/google/calendar?household=revoking-check`, {
+      method: "POST",
+      body: new URLSearchParams({ action: "stop-accepting-access", account: memberAccount }),
+    });
+
+    expect(fakeGoogle.hasAccess(memberAccount, "revoking-check")).toBe(false);
+    expect(fakeGoogle.hasAccess(memberAccount, "keeping-check")).toBe(true);
   });
 });
 

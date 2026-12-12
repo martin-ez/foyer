@@ -7,10 +7,16 @@ export function accountMenu(page: Page): Locator {
   return page.getByRole("dialog", { name: "Account" });
 }
 
+/** The member's chip among all the cards, which opens the account menu, whatever it says beside
+ *  "Account". */
+export function accountButton(page: Page): Locator {
+  return page.getByRole("button", { name: /^Account(, .+)?$/ });
+}
+
 /** Opens the account menu, going out to all the cards first unless they're shown. */
 export async function openAccount(page: Page) {
   if ((await allCardsHeading(page).count()) === 0) await showAllCards(page);
-  const account = page.getByRole("button", { name: "Account", exact: true });
+  const account = accountButton(page);
   if ((await account.getAttribute("aria-expanded")) !== "true") await account.click();
   await expect(accountMenu(page)).toBeVisible();
 }

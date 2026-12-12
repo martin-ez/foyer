@@ -84,6 +84,12 @@ export function viewTitle(page: Page): Locator {
   return page.getByRole("heading").first();
 }
 
+/** `words` printed under the open view's title, such as the day the Calendar shows, and not the
+ *  same words in a toolbar, such as the bar of a page beside the view. */
+export function underViewTitle(page: Page, words: string): Locator {
+  return page.getByText(words, { exact: true }).and(page.locator(":not([role='toolbar'] *)"));
+}
+
 /** Adds a task with a title of its own to the open space with the capture, and returns the title
  *  once it's saved. */
 export async function addTask(

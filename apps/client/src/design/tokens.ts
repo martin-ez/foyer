@@ -37,6 +37,8 @@ export const colours = {
   blue: "#2255AA",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
   red: "#B0302A",
+  /** The line under handwriting in a field that couldn't be read, the Pencil's red half seen. */
+  notRead: "rgba(176, 48, 42, 0.5)",
   /** The faint red of a margin line, such as the one down a day page's left column, or under a
    *  sheet's heading, as on an index card. */
   margin: "rgba(176, 48, 42, 0.35)",
@@ -164,6 +166,9 @@ export const sizes = {
      *  the one before by `overlap`. */
     titleChip: { width: 26, initial: 12, overlap: 7 },
   },
+  /** The red mark at the top right of a member's chip while something of theirs needs them, such as
+   *  Google Calendar to reconnect. */
+  chipMark: 8,
   /** A sticker on a page, in the page's points: with a second line, as on most pages, or one line
    *  tall, as on calendar pages. Each has its round tick, centred in a task's round end, the room
    *  its words keep from its ends, and how deep the notches in an event's sides are. */
@@ -439,6 +444,10 @@ export const lines = {
   writing: 2,
 } as const;
 
+/** Words Foyer writes by hand, such as a note under Today's list once its last task is ticked: how
+ *  tall its small letters are, how wide its pen is, and the line it draws under the words. */
+export const handwriting = { letters: 8.5, pen: lines.stroke, underline: lines.hairline } as const;
+
 /** How typed text is laid out on pages, in the page's own points: its colour, how far apart its
  *  blocks are, how far each level of a list is indented, and the column a list's markers take. */
 export const pageText = {
@@ -580,6 +589,9 @@ export const paces = {
   dissolve: { duration: 200, curve: "even" },
   /** A task the capture adds soon after the last, lifting and dropping straight into its place. */
   drop: { duration: 160, curve: "arrive" },
+  /** Words Foyer writes by hand, such as a note under Today's list, written from their first
+   *  stroke to their last, line under them included, at a hand's even speed. */
+  handwriting: { duration: 600, curve: "even" },
 } as const satisfies Record<string, Pace>;
 
 /** The pace of a whole page or view arriving, `in`, or going away, `out`: a dissolve in place with
@@ -697,8 +709,8 @@ export const layers = {
     { x: 0, y: 18, blur: 44, colour: "rgba(31, 29, 26, 0.34)" },
   ] as readonly Shadow[],
   /** The head across the top of an item's page: `inset` from its top and sides, a task's round tick
-   *  before its title, the title over its second line `lines` apart, and its space in a pill at the
-   *  end, `gap` between them; the page's stickers and writing start `below` it. */
+   *  before its title, the title over its second line `lines` apart, with its space in a pill after
+   *  when it is, `gap` between them; the page's stickers and writing start `below` it. */
   head: {
     width: 369,
     inset: 26,
@@ -709,7 +721,6 @@ export const layers = {
     title: { family: "typed", weight: "semiBold", size: 22, colour: "black", lineHeight: 1.3 },
     line: { family: "printed", weight: "light", size: 14, colour: "label", lineHeight: 1.3 },
     space: {
-      top: 6,
       across: 9,
       down: 3,
       look: {

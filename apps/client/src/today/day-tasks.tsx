@@ -3,13 +3,16 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useLayout } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
+import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
 import { clearOfPile } from "../shell/pile-places";
 import { currentOccurrence } from "../tasks/repeats";
 import { TaskList } from "../tasks/task-list";
-import { dayList, tickedSinceShown, whoTicked } from "../tasks/task-lists";
+import { dayList, listedItems, tickedSinceShown, whoTicked } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
+import { tickedTheLast } from "./all-done";
+import { AllDoneNote, useAllDone } from "./all-done-note";
 import { todayTitle } from "./today-title";
 
 /** The open tasks of `day`, from every space that isn't archived, as Today lists them, under
@@ -27,12 +30,13 @@ export function DayTasks({
   before?: ReactNode;
   onOpenItem: (itemId: string) => void;
 }) {
-  const { state } = useHousehold();
+  const { member, state } = useHousehold();
   const tick = useTick();
+  const allDone = useAllDone();
   const inFront = useInFront();
   const { wide, margin } = useLayout();
   const [holding, setHolding] = useState(false);
-  const shown = useRef({ day, tasks: new Map<string, Item>() });
+  const shown = useRef({ day, tasks: new Map<string, Item>(), open: new Set<string>() });
   const items = listedItems(state);
   const ticked = whoTicked(state.items, state.completions.values());
   const kept =
@@ -54,12 +58,21 @@ export function DayTasks({
     ...ticked,
     ...[...kept].map(([id, { doneBy }]) => [id, doneBy] as const),
   ]);
+  const open = new Set(tasks.flatMap(({ id }) => (crossedOut.has(id) ? [] : [id])));
   const onTick = (itemId: string, ticking: boolean) => {
     const was = kept.get(itemId)?.item;
     tick(itemId, ticking, was ? currentOccurrence(was) : undefined);
   };
   useEffect(() => {
-    shown.current = { day, tasks: new Map(inFront ? tasks.map((task) => [task.id, task]) : []) };
+    const before = shown.current;
+    if (inFront && day === today && before.day === day) {
+      if (tickedTheLast(member.id, before.open, open, crossedOut)) allDone.write();
+    }
+    shown.current = {
+      day,
+      tasks: new Map(inFront ? tasks.map((task) => [task.id, task]) : []),
+      open: inFront ? open : new Set(),
+    };
   });
   const named = todayTitle(day, today);
 
@@ -90,17 +103,11 @@ export function DayTasks({
         carries
         onHolding={setHolding}
       />
+      {day === today ? (
+        <AllDoneNote written={allDone.written} colour={memberColour(member.id, state.members)} />
+      ) : null}
     </ScrollView>
   );
-}
-
-/** The items of every space that isn't archived, which a day's list and Today's event come from. */
-export function listedItems(state: {
-  items: ReadonlyMap<string, Item>;
-  spaces: readonly { id: string }[];
-}): Item[] {
-  const listed = new Set(state.spaces.map(({ id }) => id));
-  return [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId));
 }
 
 const styles = StyleSheet.create({
