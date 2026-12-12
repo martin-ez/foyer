@@ -1,6 +1,6 @@
 # Release checks
 
-Before Foyer goes onto the household's devices, run the checks that agents can't: pen feel on a real iPad, real Google sign-in and calendar sync, two people on two devices, capture from a phone, and the iPad offline. Agents check everything else with the tests and the web and simulator checks, as [Development](development.md) explains.
+Before Foyer goes onto the household's devices, run the checks that agents can't: pen feel on a real iPad, real Google sign-in and calendar sync, two people on two devices, capture from a phone, the iPad offline, and rolling the household back. Agents check everything else with the tests and the web and simulator checks, as [Development](development.md) explains.
 
 Each check says what to do and what passes. Note the results as [Recording the results](#recording-the-results) says, and file each failure as an issue.
 
@@ -100,6 +100,16 @@ On the iPad, signed in as A, with airplane mode on.
 - **Back online:** turn airplane mode off.
   - **Passes when** B's phone shows the strokes, the erasure and the moved sticker within a few seconds.
 
+## 7. Rolling the household back
+
+On the preview, so the household's data is never at risk, in the web app on A's phone and on the Mac. The preview has its own data, which starts empty.
+
+- **Setting up the preview:** deploy it with `pnpm --filter @foyer/server preview`, which prints its address, `https://preview-foyer.<subdomain>.workers.dev`. Its base configuration needs `HOUSEHOLD_MEMBERS`, with A's email, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, as [Deploying](deploying.md#previewing-a-branch) says, or nobody can sign in there: `pnpm --filter @foyer/server exec wrangler preview base-config secret list` shows which it has. Give the preview a restore token, a long random value such as one from `openssl rand -base64 32`, with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`. Then set `FOYER_BACKEND_URL` to the preview's address and `RESTORE_TOKEN` to the same value in your shell.
+- **Rolling back:** open the preview's address on A's phone and on the Mac, sign in as A on both, and add a task. Once both show it, note the time, such as with `date -u +%FT%TZ`, and wait a minute. Tick the task on the phone, and wait until the Mac shows it ticked. Then roll back to the noted time with `pnpm --filter @foyer/server restore --at <time>`, as [Restoring](deploying.md#restoring) says for the household.
+  - **Passes when** both devices show the task unticked within a few seconds, without reloading, and stay signed in.
+- **After the rollback:** tick the task again on the Mac.
+  - **Passes when** the phone shows it ticked within a few seconds.
+
 ## Recording the results
 
 Comment on the release's issue with the results, filling in this list, and file each failure as an issue that links the comment.
@@ -115,6 +125,7 @@ Phones: <model>, iOS <version> (A); <model>, iOS <version> (B)
 - [ ] 4. Two people on two devices: who's on the page, ink, stickers moved by both, ticking while offline, conflicting renames
 - [ ] 5. Quick capture: from the Shortcut, from the Shortcut offline, in the app offline
 - [ ] 6. The iPad offline: writing on a kept page, a page the iPad doesn't keep, opening the app, back online
+- [ ] 7. Rolling the household back: rolling back, after the rollback
 
 Failures: <each check that failed, what happened, and its issue>
 ```
