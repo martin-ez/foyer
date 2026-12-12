@@ -205,9 +205,7 @@ test("shows the last days of the month before in a month's first week, which ope
   await expect(dayPage(page, dayBefore)).toBeVisible();
 });
 
-test("prints the hours beside a day, and beside a week where they have room", async ({
-  page,
-}, testInfo) => {
+test("prints the hours beside a day and beside a week", async ({ page }, testInfo) => {
   const seven = await describeHourInBrowser(page, 7 * 60);
   if (testInfo.project.name === "phone") await layPaper(page, "Day page");
   const day = dayPage(page, await describeDayInBrowser(page, 0));
@@ -217,7 +215,5 @@ test("prints the hours beside a day, and beside a week where they have room", as
   await backToToday(page);
   const week = shownPage(page, await describeWeekInBrowser(page, 0));
   await expect(week).toBeVisible();
-  const hours = week.getByText(seven, { exact: true });
-  if (testInfo.project.name === "ipad") await expect(hours).toBeVisible();
-  else await expect(hours).toBeHidden();
+  await expect(week.getByText(seven, { exact: true })).toBeVisible();
 });

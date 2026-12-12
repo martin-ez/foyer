@@ -10,7 +10,7 @@ import {
   notePage,
   openNotebookOf,
 } from "./notes";
-import { dayTitleInBrowser, describeDayInBrowser } from "./pages";
+import { dayTitleInBrowser, describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import { boxOf, bundleBuildTimeout, openApp, openSpaceOfItsOwn } from "./tasks";
@@ -30,7 +30,6 @@ test("lays a day's page beside the Calendar's list under its bar, which holds it
   await openCard(page, "Calendar");
   const title = page.getByRole("heading");
   const list = page.getByRole("list", { name: /^Tasks for / });
-  const upcoming = page.getByText("Upcoming events", { exact: true });
   await expect(title).toHaveText(await dayTitleInBrowser(page, 0));
 
   if (testInfo.project.name === "phone") {
@@ -54,7 +53,9 @@ test("lays a day's page beside the Calendar's list under its bar, which holds it
 
   await page.getByRole("radio", { name: "Week" }).click();
   await expect(dayBar).toHaveCount(0);
-  await expect(upcoming).toBeVisible();
+  await expect(
+    page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true }),
+  ).toBeVisible();
   await page.getByRole("radio", { name: "Day" }).click();
   await expect(dayBar).toBeVisible();
 
