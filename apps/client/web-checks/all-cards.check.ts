@@ -549,7 +549,6 @@ test("keeps the cards in place on a phone when something brings a card into view
   await expectCentredAndChosen(page, "Calendar");
 });
 
-/** Flicks `card` along the row by `by` points, in `moves` moves a frame apart, as a finger does. */
 async function flickAlong(page: Page, card: Locator, by: number, moves: number) {
   const finger = await fingerOn(page);
   const start = middleOf(await boxOf(card));
