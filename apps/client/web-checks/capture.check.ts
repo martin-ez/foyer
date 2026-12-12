@@ -706,12 +706,17 @@ test("says where the task went, with Undo, and Open, which waits for tasks under
   const both = `Added and opened ${Date.now()}`;
   await captureField(page).fill(both);
   await captureField(page).press("ControlOrMeta+Enter");
-  await expect(itemLayer(page, both)).toBeVisible();
-  await page.getByRole("button", { name: `Close ${both}`, exact: true }).click();
+  await itemLayer(page, both).getByRole("textbox", { name: "New task under it" }).press("Escape");
   await itemGone(page, both);
+  const held = `Held ${Date.now()}`;
+  await captureField(page).fill(held);
+  await captureSheet(page).getByRole("button", { name: "Add", exact: true }).click({ delay: 700 });
+  await expect(itemLayer(page, held)).toBeVisible();
+  await page.getByRole("button", { name: `Close ${held}`, exact: true }).click();
+  await itemGone(page, held);
   await closeCapture(page);
   const list = await openInboxList(page);
-  for (const title of [opened, step, both]) {
+  for (const title of [opened, step, both, held]) {
     await expect(list.getByRole("button", { name: title, exact: true })).toBeVisible();
   }
   await expect(list.getByRole("button", { name: undone })).toHaveCount(0);

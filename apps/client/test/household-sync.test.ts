@@ -2301,6 +2301,31 @@ describe("nesting tasks", () => {
     expect(itemsStuckOn(partyBody)).toEqual([food.id, added]);
   });
 
+  it("says where the next task added under another goes, below the last one on its body page", () => {
+    startUpToDate(nested(), 12);
+
+    const spot = sync.nextSpotUnder(party.id);
+    const added = sync.addTaskUnder(party.id, "Drinks");
+
+    expect(spot.y).toBe(48 + itemStickerSize.height + stickerGap);
+    const placed = stickersOn(partyBody, sync.getState().stickers.values()).find(
+      ({ itemId }) => itemId === added,
+    );
+    expect({ x: placed?.x, y: placed?.y }).toEqual(spot);
+  });
+
+  it("says where the first task added under one with no body page yet goes", () => {
+    startUpToDate(nested(), 12);
+
+    const spot = sync.nextSpotUnder(cake.id);
+    const added = sync.addTaskUnder(cake.id, "Candles");
+
+    const placed = stickersOn(itemPageId(cake.id), sync.getState().stickers.values());
+    expect(placed.map(({ itemId, x, y }) => ({ itemId, x, y }))).toEqual([
+      { itemId: added, ...spot },
+    ]);
+  });
+
   it("takes a task out of its parent before moving it to another space", () => {
     startUpToDate(nested(), 12);
 
