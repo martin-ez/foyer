@@ -16,7 +16,6 @@ import { calendarTitle } from "./calendar-title";
 import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead, weekDayColumns, weekStickers } from "./day-stickers";
-import { ConnectGooglePrompt } from "./google-calendar-views";
 import { MovingPaper } from "./moving";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day.
@@ -88,19 +87,16 @@ export function CalendarWeek({
       name={calendarTitle(view, today, wide).title}
       title={<CalendarTitleRow view={view} today={today} onView={onView} />}
       list={
-        <>
-          <ConnectGooglePrompt />
-          {adding ? (
-            <AddToDay
-              key={`${adding.date} ${adding.time}`}
-              date={adding.date}
-              time={adding.time}
-              state={state}
-              sync={sync}
-              onClose={() => setAdding(null)}
-            />
-          ) : null}
-        </>
+        adding ? (
+          <AddToDay
+            key={`${adding.date} ${adding.time}`}
+            date={adding.date}
+            time={adding.time}
+            state={state}
+            sync={sync}
+            onClose={() => setAdding(null)}
+          />
+        ) : null
       }
     >
       <WeekFitted onPhone={!wide} from={column?.x ?? 0} down={column?.height}>
