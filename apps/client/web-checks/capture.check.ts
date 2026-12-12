@@ -38,7 +38,6 @@ import { notSavedYet, offline, saved, upToDate } from "./sync-status";
 import {
   boxOf,
   bundleBuildTimeout,
-  closeItem,
   createSpaceOfItsOwn,
   dayInBrowser,
   detailsOf,
@@ -47,6 +46,7 @@ import {
   openDetails,
   openSpace,
   openSpaceOfItsOwn,
+  stickerOf,
   taskRow,
 } from "./tasks";
 
@@ -669,7 +669,9 @@ test(
   },
 );
 
-test("says where the task went, with Open and Undo", async ({ page }, testInfo) => {
+test("says where the task went, with Undo, and Open, which waits for tasks under it, then the capture is back", async ({
+  page,
+}, testInfo) => {
   await open(page);
   const undone = `Undone ${Date.now()}`;
   await openCapture(page);
@@ -687,10 +689,31 @@ test("says where the task went, with Open and Undo", async ({ page }, testInfo) 
   await captureSheet(page).getByRole("button", { name: "Open" }).click();
 
   await expect(captureSheet(page)).toBeHidden();
-  await expect(itemLayer(page, opened)).toBeVisible();
-  await closeItem(page, opened);
+  const under = itemLayer(page, opened).getByRole("textbox", { name: "New task under it" });
+  await expect(under).toBeFocused();
+  const step = `Step ${Date.now()}`;
+  await under.fill(step);
+  await under.press("Enter");
+  await expect(stickerOf(page, step)).toBeVisible();
+  await expect(under).toHaveValue("");
+  await expect(under).toBeFocused();
+  await saveScreenshot(page, testInfo, "capture-opened");
+  await page.getByRole("button", { name: `Close ${opened}`, exact: true }).click();
+  await itemGone(page, opened);
+
+  await expect(captureField(page)).toBeFocused();
+  await expect(status(page)).toHaveText("");
+  const both = `Added and opened ${Date.now()}`;
+  await captureField(page).fill(both);
+  await captureField(page).press("ControlOrMeta+Enter");
+  await expect(itemLayer(page, both)).toBeVisible();
+  await page.getByRole("button", { name: `Close ${both}`, exact: true }).click();
+  await itemGone(page, both);
+  await closeCapture(page);
   const list = await openInboxList(page);
-  await expect(list.getByRole("button", { name: opened })).toBeVisible();
+  for (const title of [opened, step, both]) {
+    await expect(list.getByRole("button", { name: title, exact: true })).toBeVisible();
+  }
   await expect(list.getByRole("button", { name: undone })).toHaveCount(0);
 });
 

@@ -20,11 +20,12 @@ import { ChangeSheet, type Changing } from "./item-sheets";
 import { whoTicked } from "./task-lists";
 import { RingTick, useTickInk } from "./tick-ink";
 import { useTick } from "./ticking";
+import { UnderItLine } from "./under-it-line";
 
 /** A task or an event on its own page, as a layer: its head, with a task's tick, its title, when it
  *  is, its space and its page's tools, over its page. The line opens its details on a sheet, its
  *  space asks where to move it, and a task turned into a note shows its space's notebook. */
-export function ItemPage({ itemId }: { itemId: string }) {
+export function ItemPage({ itemId, justAdded = false }: { itemId: string; justAdded?: boolean }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
   const { wide } = useLayout();
@@ -33,12 +34,12 @@ export function ItemPage({ itemId }: { itemId: string }) {
   if (item.kind === ItemKind.NOTE) return <NotebookLayer spaceId={item.spaceId} noteId={item.id} />;
   return (
     <PageToolsHolder inTitle={false} compact={!wide}>
-      <ItemOnPage item={item} />
+      <ItemOnPage item={item} justAdded={justAdded} />
     </PageToolsHolder>
   );
 }
 
-function ItemOnPage({ item }: { item: Item }) {
+function ItemOnPage({ item, justAdded }: { item: Item; justAdded: boolean }) {
   const { state } = useHousehold();
   const open = useOpenItem();
   const close = useCloseLayer();
@@ -60,7 +61,9 @@ function ItemOnPage({ item }: { item: Item }) {
       ) : null}
       <View style={styles.desk}>
         <PageFitContext value={fitting}>
-          <PageView page={{ kind: "item", itemId: item.id }} onOpenItem={open} />
+          <PageView page={{ kind: "item", itemId: item.id }} onOpenItem={open}>
+            {justAdded && item.kind === ItemKind.TASK ? <UnderItLine task={item} /> : null}
+          </PageView>
         </PageFitContext>
       </View>
       {changing ? (

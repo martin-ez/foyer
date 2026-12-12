@@ -4,9 +4,9 @@ import type { Box } from "../page/beside-list";
 import { inSight } from "./sending";
 
 /** How a list's row of a task the capture sent stands: `away`, at no height while its sticker
- *  flies to it, `landing` as the sticker reaches it, `dropping` straight into its place when the
- *  task was added quickly, or `sinking` away as it's undone. */
-export type Landing = "away" | "landing" | "dropping" | "sinking";
+ *  flies to it, `landing` as it reaches it, `dropping` into place when added quickly, `sinking`
+ *  away as it's undone, or `lingering`, washed longer as the last sent once the capture closes. */
+export type Landing = "away" | "landing" | "dropping" | "sinking" | "lingering";
 
 /** The space chip of the capture that sent a task, which takes it when its list is out of sight. */
 export type SpaceChip = {
@@ -28,7 +28,11 @@ type At =
   | "dropping"
   | "landed"
   | "inChip"
-  | "sinking";
+  | "sinking"
+  | "lingering";
+
+/** Calls `then` with where a row lies in the window, or with null while it isn't laid out. */
+export type MeasureRow = (then: (row: Box | null) => void) => void;
 
 /** A sent task on its way, as its sticker flies. */
 export type Flight = Sent & {
@@ -51,6 +55,7 @@ const kept = 32;
 export class Landings {
   #flights = new Map<string, Flight>();
   #shown = new Map<string, number>();
+  #measures = new Map<string, MeasureRow[]>();
   #taking = new Map<string, Taking>();
   #frame: Box = { left: 0, top: 0, width: 0, height: 0 };
   #stickers: readonly Flight[] = [];
@@ -78,6 +83,8 @@ export class Landings {
         return "dropping";
       case "sinking":
         return "sinking";
+      case "lingering":
+        return "lingering";
       default:
         return null;
     }
@@ -158,24 +165,51 @@ export class Landings {
   /** Says a row of `itemId` has come to rest. */
   settled(itemId: string) {
     const flight = this.#flights.get(itemId);
-    if (flight?.at !== "landing" && flight?.at !== "dropping") return;
+    if (flight?.at !== "landing" && flight?.at !== "dropping" && flight?.at !== "lingering") return;
     if (flight.at === "dropping" && !flight.decided) return;
     flight.at = "landed";
     this.#changed();
   }
 
-  /** Counts a row of `itemId` shown in a list in front, until the returned function is called. */
-  shown(itemId: string): () => void {
+  /** Counts a row of `itemId` shown in a list in front, which `measure` measures, until the
+   *  returned function is called. */
+  shown(itemId: string, measure?: MeasureRow): () => void {
     this.#shown.set(itemId, (this.#shown.get(itemId) ?? 0) + 1);
+    if (measure) this.#measures.set(itemId, [...(this.#measures.get(itemId) ?? []), measure]);
     return () => {
       const left = (this.#shown.get(itemId) ?? 1) - 1;
+      const measures = (this.#measures.get(itemId) ?? []).filter((each) => each !== measure);
+      if (measures.length > 0) this.#measures.set(itemId, measures);
+      else this.#measures.delete(itemId);
       if (left > 0) this.#shown.set(itemId, left);
       else this.#shown.delete(itemId);
       if (left > 0) return;
       const at = this.#flights.get(itemId)?.at;
       if (at === "sinking") this.sunk(itemId);
-      else if (at === "landing" || at === "dropping") this.settled(itemId);
+      else if (at === "landing" || at === "dropping" || at === "lingering") this.settled(itemId);
     };
+  }
+
+  /** Calls `then` with where the row of `itemId` lies in a list in front, wholly in sight, or with
+   *  null when no list in sight shows it. */
+  rowOf(itemId: string, then: (row: Box | null) => void) {
+    const [measure] = this.#measures.get(itemId) ?? [];
+    if (!measure) {
+      then(null);
+      return;
+    }
+    measure((row) => then(row && inSight(row, this.#frame, null) ? row : null));
+  }
+
+  /** Says the capture has closed with `itemId` the last task it sent, whose row in sight is then
+   *  washed a moment longer, so that the eye finds it. */
+  lingers(itemId: string) {
+    const flight = this.#flights.get(itemId);
+    if (!flight || (this.#shown.get(itemId) ?? 0) === 0) return;
+    if (flight.at !== "landed" && flight.at !== "landing" && flight.at !== "dropping") return;
+    if (flight.at === "dropping" && !flight.decided) return;
+    flight.at = "lingering";
+    this.#changed();
   }
 
   /** Takes back tasks just sent, as Undo does: each row in sight lifts off and sinks away, and a
@@ -186,7 +220,11 @@ export class Landings {
       const flight = this.#flights.get(itemId);
       if (!flight || flight.at === "sinking") continue;
       if (flight.at === "inChip") flight.chip.count(-1);
-      const inList = flight.at === "landed" || flight.at === "landing" || flight.at === "dropping";
+      const inList =
+        flight.at === "landed" ||
+        flight.at === "landing" ||
+        flight.at === "dropping" ||
+        flight.at === "lingering";
       if (inList && (this.#shown.get(itemId) ?? 0) > 0) {
         flight.at = "sinking";
         waiting.add(itemId);

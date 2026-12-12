@@ -51,11 +51,11 @@ import { useSheetsOverList } from "./sheets";
 const pullAfterPoints = 8;
 const touchLasts = 1500;
 
-/** What a layer in front of a view holds: a task's or an event's own page, a space's notebook
- *  open at a note's first page, or a note just captured, on its own first page, covering a phone's
- *  view, before it's put away into its notebook. */
+/** What a layer in front of a view holds: an item's own page, waiting for tasks under one the
+ *  capture `justAdded`, a space's notebook open at a note's first page, or a note just captured,
+ *  on its own first page, covering a phone's view, before it's put away into its notebook. */
 export type Opened =
-  | { kind: "item"; itemId: string }
+  | { kind: "item"; itemId: string; justAdded?: boolean }
   | { kind: "notebook"; spaceId: string; noteId: string }
   | { kind: "note"; spaceId: string; noteId: string };
 
@@ -64,13 +64,15 @@ export type Opened =
 export type PutAway = "notebook" | "button";
 
 /** What a layer grows out of and shrinks back into: the box of the sticker that opened it, in the
- *  window's points, and `key`, which names that sticker while the layer is open. */
-export type GrowsFrom = { box: Box; key: string };
+ *  window's points, and `key`, which names that sticker while the layer is open. With `into`, it
+ *  shrinks into that box instead as it closes, such as the row where a task just added landed. */
+export type GrowsFrom = { box: Box; key: string; into?: Box | null };
 
 type Layer = {
   id: number;
   opened: Opened;
   from: Box | Point | null;
+  into: Box | null;
   to: Box | null;
   key: string | null;
   closing: boolean;
@@ -102,8 +104,10 @@ class LayersStore {
     this.#grows = { ...from, time: Date.now() };
   }
 
-  isOpenFrom = (key: string) =>
-    [...this.#layers.values()].some((layers) => layers.some((layer) => layer.key === key));
+  isOpenFrom = (key: string, closing: boolean) =>
+    [...this.#layers.values()].some((layers) =>
+      layers.some((layer) => layer.key === key && (closing || !layer.closing)),
+    );
 
   open(place: string, opened: Opened) {
     const now = Date.now();
@@ -115,6 +119,7 @@ class LayersStore {
       id: this.#next++,
       opened,
       from: grows?.box ?? touch,
+      into: grows?.into ?? null,
       to: null,
       key: grows?.key ?? null,
       closing: false,
@@ -128,6 +133,7 @@ class LayersStore {
       id: this.#next++,
       opened: each,
       from: null,
+      into: null,
       to: null,
       key: null,
       closing: false,
@@ -244,25 +250,29 @@ export function useGrowFrom(): (from: GrowsFrom) => void {
   return (from) => store?.growFrom(from);
 }
 
-/** Whether a layer grown out of what `key` names is open, or still shrinking back into it. */
-export function useOpenFrom(key: string): boolean {
+/** Whether a layer grown out of what `key` names is open, or still shrinking back into it unless
+ *  `closing` is off. */
+export function useOpenFrom(key: string, closing = true): boolean {
   const store = use(StoreContext);
   const subscribe = store?.subscribe ?? noSubscribe;
-  const openFrom = () => store?.isOpenFrom(key) ?? false;
+  const openFrom = () => store?.isOpenFrom(key, closing) ?? false;
   return useSyncExternalStore(subscribe, openFrom, openFrom);
 }
 
 const noSubscribe = () => () => {};
 
 /** Opens an item as a layer in front of the view in front, or on top of the layers already open
- *  there: a task or an event on its own page, and a note in its space's notebook. */
-export function useOpenItem(): (itemId: string) => void {
+ *  there: a task or an event on its own page, and a note in its space's notebook. A task the
+ *  capture has `justAdded` waits on its page for the first task under it. */
+export function useOpenItem(): (itemId: string, justAdded?: boolean) => void {
   const store = useStore();
   const place = use(PlaceContext);
-  const { state } = useHousehold();
-  return (itemId) => {
-    const item = state.items.get(itemId);
-    if (item) store.open(place, openedFor(item));
+  const { sync } = useHousehold();
+  return (itemId, justAdded = false) => {
+    const item = sync.getState().items.get(itemId);
+    if (!item) return;
+    const opened = openedFor(item);
+    store.open(place, justAdded && opened.kind === "item" ? { ...opened, justAdded } : opened);
   };
 }
 
@@ -411,7 +421,7 @@ function LayerStack({
                 top={layer === top}
                 view={size}
                 wide={wide}
-                from={inStack(layer.from, offset)}
+                from={inStack(shrinksInto(layer), offset)}
                 under={
                   index > 0
                     ? layerPlace({
@@ -450,6 +460,10 @@ const pageShape = { width: 595.28, height: 841.89 };
 
 function coversView(layer: Layer | undefined): boolean {
   return layer?.opened.kind === "note";
+}
+
+function shrinksInto(layer: Layer): Box | Point | null {
+  return layer.closing && layer.into ? layer.into : layer.from;
 }
 
 function inStack(from: Box | Point | null, offset: Point): Box | Point | null {
