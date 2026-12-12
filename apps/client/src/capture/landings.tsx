@@ -115,7 +115,14 @@ export function LandsHere({
 
   useEffect(() => {
     if (!landings || !inSightNow) return;
-    return landings.shown(itemId);
+    return landings.shown(itemId, (then) => {
+      const row = outer.current;
+      if (!row) {
+        then(null);
+        return;
+      }
+      row.measureInWindow((left, top, width, height) => then({ left, top, width, height }));
+    });
   }, [landings, inSightNow, itemId]);
 
   useEffect(() => {
@@ -190,6 +197,20 @@ export function LandsHere({
             () => landings.settled(itemId),
           );
         }
+        break;
+      case "lingering":
+        setWashing(true);
+        run(
+          Animated.sequence([
+            move(motion.wash, 1, paces.touch),
+            Animated.delay(sending.lingers),
+            move(motion.wash, 0, paces.settle),
+          ]),
+          () => {
+            setWashing(false);
+            landings.settled(itemId);
+          },
+        );
         break;
       case "sinking":
         if (reduce) {

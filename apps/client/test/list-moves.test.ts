@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropAfter, type LaidOutRow, stepAfter } from "../src/tasks/list-moves";
+import { dropAfter, type LaidOutRow, partedRows, stepAfter } from "../src/tasks/list-moves";
 
 function laidOut(...rows: [id: string, depth: number][]): LaidOutRow[] {
   return rows.map(([id, depth], index) => ({ id, depth, y: index * 40, height: 40 }));
@@ -55,5 +55,71 @@ describe("stepAfter", () => {
 
   it("says nothing of a row that isn't there", () => {
     expect(stepAfter(list, "eggs", "up")).toBe(undefined);
+  });
+});
+
+describe("partedRows", () => {
+  const gap = 4;
+  const spaced = list.map((row, index) => ({ ...row, y: index * 44 }));
+  const shifts = (id: string, land: Parameters<typeof partedRows>[2]) =>
+    Object.fromEntries(partedRows(spaced, id, land, gap).shifts);
+  const lands = (id: string, land: Parameters<typeof partedRows>[2]) =>
+    partedRows(spaced, id, land, gap).lands;
+
+  it("closes the rows up behind a row carried off, with the rows under it", () => {
+    expect(shifts("milk", "nowhere")).toEqual({ party: -44, cake: -44, drinks: -44, bread: -44 });
+    expect(shifts("party", "nowhere")).toEqual({ milk: 0, bread: -132 });
+    expect(lands("party", "nowhere")).toBe(null);
+  });
+
+  it("leaves the rows as they lie while it would land back in its place", () => {
+    expect(shifts("party", "home")).toEqual({});
+    expect(lands("party", "home")).toBe(0);
+    expect(shifts("party", { after: "milk" })).toEqual({ milk: 0, bread: 0 });
+    expect(lands("party", { after: "milk" })).toBe(0);
+  });
+
+  it("parts the rows where it would land, past the rows under the one it goes after", () => {
+    expect(shifts("milk", { after: "party" })).toEqual({
+      party: -44,
+      cake: -44,
+      drinks: -44,
+      bread: 0,
+    });
+    expect(lands("milk", { after: "party" })).toBe(132);
+    expect(shifts("cake", { after: "drinks" })).toEqual({
+      milk: 0,
+      party: 0,
+      drinks: -44,
+      bread: 0,
+    });
+    expect(lands("cake", { after: "drinks" })).toBe(44);
+  });
+
+  it("parts the rows above it to land higher up, or first", () => {
+    expect(shifts("bread", { after: "milk" })).toEqual({
+      milk: 0,
+      party: 44,
+      cake: 44,
+      drinks: 44,
+    });
+    expect(lands("bread", { after: "milk" })).toBe(-132);
+    expect(shifts("bread", { after: null })).toEqual({ milk: 44, party: 44, cake: 44, drinks: 44 });
+    expect(lands("bread", { after: null })).toBe(-176);
+  });
+
+  it("lands a row after the last one, a gap below it", () => {
+    expect(shifts("milk", { after: "bread" })).toEqual({
+      party: -44,
+      cake: -44,
+      drinks: -44,
+      bread: -44,
+    });
+    expect(lands("milk", { after: "bread" })).toBe(176);
+  });
+
+  it("says nothing of a row that isn't there", () => {
+    expect(shifts("eggs", { after: null })).toEqual({});
+    expect(lands("eggs", "home")).toBe(null);
   });
 });
