@@ -1,6 +1,6 @@
 import { calendarLayout, tapOnCalendar } from "@foyer/shared";
 import { type ReactNode, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { text, useLayout } from "../design/styles";
 import { monthOf } from "../page/calendar-date";
 import { type OpenPage, pageIdOf, sizeOf } from "../page/open-page";
@@ -8,6 +8,7 @@ import { type FittedPage, PageFitContext, type PageFitting } from "../page/page-
 import { PageToolsHolder } from "../page/page-tools";
 import { PageView } from "../page/page-view";
 import { useHousehold } from "../shell/household";
+import { usePaperTravel } from "../shell/place-swipe";
 import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import { CalendarTitleRow } from "./calendar-title-row";
@@ -32,6 +33,14 @@ export function CalendarMonth({
   onView: (view: CalendarView) => void;
 }) {
   const { device, margin } = useLayout();
+  const travel = usePaperTravel(device !== "phone");
+  const travelling = travel
+    ? {
+        opacity: travel.opacity,
+        transform: [{ translateX: travel.translateX }],
+        zIndex: travel.zIndex,
+      }
+    : null;
   const opened = useOpenedOnDay();
   const [onDay, setOnDay] = useState(false);
   const show = (next: CalendarView) => {
@@ -90,21 +99,21 @@ export function CalendarMonth({
             />
           </>
         ) : device === "iPad" ? (
-          <>
+          <Animated.View style={[styles.fill, travelling]} onLayout={travel?.onLayout}>
             {above}
             <Text style={[text.detail, { paddingHorizontal: margin }]}>
               Writing here stays on this month.
             </Text>
             <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
-          </>
+          </Animated.View>
         ) : (
-          <View style={styles.beside}>
+          <Animated.View style={[styles.beside, travelling]} onLayout={travel?.onLayout}>
             <View style={styles.fill}>
               {above}
               <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
             </View>
             <DayBesideMonth {...day} onAddAt={opened.addAt} />
-          </View>
+          </Animated.View>
         )}
       </View>
     </PageToolsHolder>

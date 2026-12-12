@@ -1,24 +1,47 @@
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import {
+  type AccessibilityActionEvent,
+  Animated,
   type GestureResponderEvent,
   PanResponder,
   Pressable,
+  type StyleProp,
   StyleSheet,
   Text,
+  type TextStyle,
   View,
+  type ViewStyle,
 } from "react-native";
 import { Picture } from "../design/pictures";
 import { text, titleStyle, useLayout } from "../design/styles";
-import { colours, sizes, spacing } from "../design/tokens";
+import { colours, letGoPoints, sizes, spacing } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { usePageTools, useToolsCompact, useToolsInTitle } from "../page/page-tools";
 import { type CardsHandle, useCardsHandle } from "./cards-handle";
+import type { Way } from "./next-place";
+import {
+  type PlaceTitle,
+  type SwipeHandle,
+  useArrival,
+  useLeavingPrint,
+  useOnTravellingPaper,
+  usePlaceSwipeHandle,
+  usePlacesBeside,
+  usePrintIn,
+  useSayTitle,
+  useSwipeHere,
+  useSwipeValues,
+} from "./place-swipe";
 
 const pullAfterPoints = 8;
 
+type Point = { x: number; y: number };
+
 /** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
  *  line under it, its page's tools and the view's controls, which wrap when they don't fit. Inside
- *  the frame, a finger tapping or pulling down the title takes the view out to all the cards. */
+ *  the frame, a finger tapping or pulling down the title takes the view out to all the cards, and
+ *  a finger swiping along the row moves to the place beside, as its printing drifts and fades and
+ *  the place's name comes in at the edge. As a view opens from that swipe, its row prints. */
 export function TitleRow({
   title,
   subtitle,
@@ -34,55 +57,245 @@ export function TitleRow({
 }) {
   const layout = useLayout();
   const cards = useCardsHandle();
+  const swipe = usePlaceSwipeHandle();
+  const placesBeside = usePlacesBeside();
   const tools = usePageTools();
   const compact = useToolsCompact();
   const held = useToolsInTitle() ? tools : null;
   const across = held?.whole === true && compact;
   const shown = across ? null : held;
-  const words = <Text style={[titleStyle(layout), styles.words]}>{title}</Text>;
+  const leaving = useLeavingPrint();
+  const arrival = useArrival();
+  const { waiting, printed } = usePrintIn();
+  const [width, setWidth] = useState(0);
+  const [contentsAt, setContentsAt] = useState<Point>({ x: 0, y: 0 });
+  const [titleAt, setTitleAt] = useState<Point>({ x: 0, y: 0 });
+  const onPaper = useOnTravellingPaper();
+  const at = { x: contentsAt.x + titleAt.x, y: contentsAt.y + titleAt.y };
+  useSayTitle(title, width > 0 ? at : null, cards !== null && !onPaper);
+  const rest: Animated.WithAnimatedValue<ViewStyle> | null = waiting
+    ? styles.unprinted
+    : printed
+      ? { opacity: printed }
+      : null;
+  const words = arrival?.name === title ? null : rest;
+  const swipes = cards !== null && swipe !== null && !across && !shown?.whole;
+  const look = [titleStyle(layout), styles.words, words as Animated.WithAnimatedValue<TextStyle>];
+  const drop = layout.wide ? sizes.handleDrop.wide : sizes.handleDrop.phone;
+  const named = (
+    <>
+      <Animated.Text style={look}>{title}</Animated.Text>
+      <Animated.View style={[{ marginTop: drop }, words]}>
+        <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
+      </Animated.View>
+    </>
+  );
   return (
-    <View style={[styles.row, { paddingHorizontal: layout.margin }]}>
-      <View style={[styles.contents, across ? styles.under : null]} aria-hidden={across}>
-        {before ? <View style={styles.before}>{before}</View> : null}
-        <View style={styles.title}>
+    <SwipesAlong
+      swipe={swipes ? swipe : null}
+      style={[styles.row, { paddingHorizontal: layout.margin }]}
+      onWidth={setWidth}
+    >
+      <Animated.View
+        style={[styles.contents, across ? styles.under : null, leaving]}
+        aria-hidden={across}
+        onLayout={({ nativeEvent }) => {
+          if (laidOut(nativeEvent.layout)) setContentsAt(nativeEvent.layout);
+        }}
+      >
+        {before ? <Animated.View style={[styles.before, rest]}>{before}</Animated.View> : null}
+        <View
+          style={styles.title}
+          onLayout={({ nativeEvent }) => {
+            if (laidOut(nativeEvent.layout)) setTitleAt(nativeEvent.layout);
+          }}
+        >
           {cards ? (
             <View accessibilityRole="header">
-              <Handle cards={cards} label={`${title}: show all the cards`}>
-                {words}
-                <View
-                  style={{
-                    marginTop: layout.wide ? sizes.handleDrop.wide : sizes.handleDrop.phone,
-                  }}
-                >
-                  <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
-                </View>
+              <Handle
+                cards={cards}
+                label={`${title}: show all the cards`}
+                beside={swipes ? placesBeside : null}
+                onGo={(way) => swipe?.go(way)}
+              >
+                {named}
               </Handle>
             </View>
           ) : (
-            <Text style={[titleStyle(layout), styles.words]} accessibilityRole="header">
+            <Animated.Text style={look} accessibilityRole="header">
               {title}
-            </Text>
+            </Animated.Text>
           )}
-          {subtitle ? <Text style={text.subtitle}>{subtitle}</Text> : null}
+          {subtitle ? (
+            <Animated.Text style={[text.subtitle, rest as Animated.WithAnimatedValue<TextStyle>]}>
+              {subtitle}
+            </Animated.Text>
+          ) : null}
         </View>
         {shown?.whole ? (
-          <View style={styles.whole}>{shown.tools}</View>
+          <Animated.View style={[styles.whole, rest]}>{shown.tools}</Animated.View>
         ) : (
           <>
-            {beside ? <View style={styles.beside}>{beside}</View> : null}
+            {beside ? <Animated.View style={[styles.beside, rest]}>{beside}</Animated.View> : null}
             {shown || children ? (
-              <View style={styles.end}>
+              <Animated.View style={[styles.end, rest]}>
                 {shown?.tools}
                 {children}
-              </View>
+              </Animated.View>
             ) : null}
           </>
         )}
-      </View>
+      </Animated.View>
       {across && held ? (
         <View style={[styles.across, { left: layout.margin, right: layout.margin }]}>
           {held.tools}
         </View>
+      ) : null}
+      {cards ? (
+        <NextName
+          width={width}
+          titleAt={at}
+          inset={layout.margin}
+          look={[titleStyle(layout), styles.words]}
+          drop={drop}
+        />
+      ) : null}
+    </SwipesAlong>
+  );
+}
+
+/** Whether a layout is one shown, not that of a view kept hidden, which lays out with no size: the
+ *  row keeps where it last printed its title, for a swipe toward its place from another view. */
+function laidOut({ width }: { width: number }): boolean {
+  return width > 0;
+}
+
+/** The row a finger swipes along, `swipe`, to the place beside, which says how wide it is. */
+function SwipesAlong({
+  swipe,
+  style,
+  onWidth,
+  children,
+}: {
+  swipe: SwipeHandle | null;
+  style: StyleProp<ViewStyle>;
+  onWidth: (width: number) => void;
+  children: ReactNode;
+}) {
+  const pencil = useRef(false);
+  const width = useRef(0);
+  const latest = useRef(swipe);
+  latest.current = swipe;
+  const responder = useMemo(() => {
+    const letGo = ({ nativeEvent }: GestureResponderEvent) =>
+      latest.current?.letGo(nativeEvent.timestamp);
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+        latest.current !== null &&
+        !pencil.current &&
+        Math.abs(dx) > pullAfterPoints &&
+        Math.abs(dx) > Math.abs(dy),
+      onPanResponderGrant: (event) =>
+        latest.current?.hold(fingerOf(event), event.nativeEvent.timestamp, width.current),
+      onPanResponderMove: (event) =>
+        latest.current?.follow(fingerOf(event), event.nativeEvent.timestamp),
+      onPanResponderRelease: letGo,
+      onPanResponderTerminate: letGo,
+      onPanResponderTerminationRequest: () => false,
+    });
+  }, []);
+  return (
+    <View
+      style={style}
+      {...responder.panHandlers}
+      onPointerDown={({ nativeEvent }) => {
+        pencil.current = nativeEvent.pointerType === "pen";
+      }}
+      onLayout={({ nativeEvent }) => {
+        if (!laidOut(nativeEvent.layout)) return;
+        width.current = nativeEvent.layout.width;
+        onWidth(nativeEvent.layout.width);
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** The name of the place a finger swipes the title row toward: coming in with the finger at the
+ *  row's edge, `inset` from it, over what the row holds there, then, past the let-go point,
+ *  printed where the place's own title will be, with the handle's chevron `drop` points down. For
+ *  a place whose view hasn't opened, that's level with this row's title, `titleAt`, at its top. */
+function NextName({
+  width,
+  titleAt,
+  inset,
+  look,
+  drop,
+}: {
+  width: number;
+  titleAt: Point;
+  inset: number;
+  look: StyleProp<TextStyle>;
+  drop: number;
+}) {
+  const here = useSwipeHere();
+  const values = useSwipeValues();
+  const onPaper = useOnTravellingPaper();
+  if (!here || !values || here.way === null || width <= 0) return null;
+  const next = here.names[here.way];
+  if (next === null) return null;
+  const name = next.title;
+  const at = next.at ?? { x: titleAt.x, y: spacing.small };
+  const { along, gone, named } = values;
+  const third = letGoPoints.along.goesOnAt;
+  const coming = here.at !== "going";
+  const printedHere = here.crossed && !(onPaper && here.at === "going" && here.paper);
+  return (
+    <View pointerEvents="none" aria-hidden style={styles.overNames}>
+      {coming ? (
+        <Animated.View
+          style={[
+            styles.edge,
+            here.way === 1 ? { left: width } : { left: -width },
+            {
+              width,
+              opacity: gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+              transform: [{ translateX: Animated.multiply(along, width) }],
+            },
+          ]}
+        >
+          <Animated.Text
+            numberOfLines={1}
+            style={[
+              look,
+              styles.edgeName,
+              here.way === 1 ? { paddingLeft: inset } : [styles.fromLeft, { paddingRight: inset }],
+              {
+                top: at.y,
+                opacity: along.interpolate({
+                  inputRange: [-third, 0, third],
+                  outputRange: [1, 0, 1],
+                  extrapolate: "clamp",
+                }),
+              },
+            ]}
+          >
+            {name}
+          </Animated.Text>
+        </Animated.View>
+      ) : null}
+      {printedHere ? (
+        <Animated.View
+          style={[styles.handle, styles.printedName, { left: at.x, top: at.y, opacity: named }]}
+        >
+          <Text style={look} numberOfLines={1}>
+            {name}
+          </Text>
+          <View style={{ marginTop: drop }}>
+            <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
+          </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -91,10 +304,14 @@ export function TitleRow({
 function Handle({
   cards,
   label,
+  beside,
+  onGo,
   children,
 }: {
   cards: CardsHandle;
   label: string;
+  beside: Readonly<Record<Way, PlaceTitle | null>> | null;
+  onGo: (way: Way) => void;
   children: ReactNode;
 }) {
   const ignoreTheClickAfterAPull = useRef(false);
@@ -122,6 +339,12 @@ function Handle({
       onPanResponderTerminationRequest: () => false,
     });
   }, []);
+  const next = beside?.[1];
+  const before = beside?.[-1];
+  const actions = [
+    ...(next ? [{ name: "next", label: `Next place: ${next.title}` }] : []),
+    ...(before ? [{ name: "previous", label: `Place before: ${before.title}` }] : []),
+  ];
   return (
     <View
       {...responder.panHandlers}
@@ -132,6 +355,11 @@ function Handle({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityActions={actions.length > 0 ? actions : undefined}
+        onAccessibilityAction={({ nativeEvent }: AccessibilityActionEvent) => {
+          if (nativeEvent.actionName === "next") onGo(1);
+          else if (nativeEvent.actionName === "previous") onGo(-1);
+        }}
         onPress={() => {
           if (!ignoreTheClickAfterAPull.current) cards.show();
         }}
@@ -196,6 +424,19 @@ const styles = StyleSheet.create({
     columnGap: spacing.small,
   },
   under: { opacity: 0, pointerEvents: "none" },
+  unprinted: { opacity: 0 },
+  overNames: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    overflow: "hidden",
+  },
+  edge: { position: "absolute", top: 0, bottom: 0, backgroundColor: colours.surface },
+  edgeName: { position: "absolute", left: 0, right: 0, color: colours.faint },
+  fromLeft: { textAlign: "right" },
+  printedName: { position: "absolute" },
   across: {
     position: "absolute",
     top: 0,

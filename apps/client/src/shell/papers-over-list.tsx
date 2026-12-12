@@ -29,6 +29,13 @@ import { type PaperPull, PaperPullContext } from "../page/paper-pull";
 import { CaptureAside } from "./capture-place";
 import { useCardHome } from "./card-home";
 import { type CardPlace, cardAt, cardPlaces, pileOf } from "./pile-places";
+import {
+  OnTravellingPaper,
+  useArrival,
+  useArriving,
+  usePaperTravel,
+  usePileAway,
+} from "./place-swipe";
 
 type Layer<Paper> = {
   key: number;
@@ -113,6 +120,13 @@ export function PapersOverList<Paper extends string>({
   const view = useRef<HostInstance>(null);
   const inWindow = useRef({ x: 0, y: 0 });
 
+  const arrival = useArrival();
+  const arriving = useArriving();
+  const pileAway = usePileAway();
+  const laysInPlace = arrival?.withPaper === true;
+  useLayoutEffect(() => {
+    if (laysInPlace) desk.lay(onDesk, true);
+  }, [desk, onDesk, laysInPlace]);
   useEffect(() => desk.lay(onDesk), [desk, onDesk]);
 
   const lying = desk.layers.find((layer) => layer.paper === onDesk && !layer.leaving);
@@ -304,6 +318,8 @@ export function PapersOverList<Paper extends string>({
                 away={paper === home && homeCard.away}
                 place={places[index]}
                 cardWidth={cardWidth}
+                sunk={pileAway}
+                rising={arriving}
               >
                 {card(paper, places[index]?.width ?? cardWidth)}
               </MovingCard>
@@ -363,18 +379,28 @@ function PaperLayer<Paper>({
   onPutBack?: () => void;
   children: ReactNode;
 }) {
+  const travel = usePaperTravel(lying);
   return (
     <Animated.View
       ref={layerRef}
       style={[
         styles.paper,
-        { opacity: layer.shown, transform: [{ translateY: layer.drag.value }] },
+        travel
+          ? {
+              opacity: Animated.multiply(layer.shown, travel.opacity),
+              transform: [{ translateY: layer.drag.value }, { translateX: travel.translateX }],
+              zIndex: travel.zIndex,
+            }
+          : { opacity: layer.shown, transform: [{ translateY: layer.drag.value }] },
       ]}
       aria-hidden={!lying}
       pointerEvents={lying ? undefined : "none"}
       onAccessibilityEscape={lying ? onPutBack : undefined}
+      onLayout={travel?.onLayout}
     >
-      <PaperPullContext value={lying ? pull : null}>{children}</PaperPullContext>
+      <OnTravellingPaper value={true}>
+        <PaperPullContext value={lying ? pull : null}>{children}</PaperPullContext>
+      </OnTravellingPaper>
     </Animated.View>
   );
 }
@@ -416,7 +442,9 @@ class Desk<Paper> {
     return layer;
   }
 
-  lay(onDesk: Paper | null): void {
+  /** Lays `onDesk` over the list, rising from the pile, or `inPlace` at once, as it travels in
+   *  from the side with the place it belongs to, and puts the others back. */
+  lay(onDesk: Paper | null, inPlace = false): void {
     this.onDesk = onDesk;
     for (const layer of this.layers) {
       if (layer.paper === onDesk && !(layer.leaving && this.#lies(onDesk))) {
@@ -426,7 +454,10 @@ class Desk<Paper> {
         this.putBack(layer);
       }
     }
-    if (onDesk && !this.#lies(onDesk)) this.move(this.add(onDesk, this.height), 0);
+    if (onDesk && !this.#lies(onDesk)) {
+      if (inPlace) this.add(onDesk, 0);
+      else this.move(this.add(onDesk, this.height), 0);
+    }
     this.#redraw();
   }
 
@@ -520,12 +551,18 @@ function MovingCard({
   away,
   place,
   cardWidth,
+  sunk,
+  rising,
   children,
 }: {
   cardRef?: (view: HostInstance | null) => void;
   away: boolean;
   place: CardPlace | undefined;
   cardWidth: number;
+  /** Whether it has sunk out of sight below the view's foot, as its place goes. */
+  sunk: boolean;
+  /** Whether its view has just opened, before the card rises into the pile from out of sight. */
+  rising: boolean;
   children: ReactNode;
 }) {
   const target = place ?? { left: 0, width: cardWidth, shows: 0, turn: 0 };
@@ -535,21 +572,23 @@ function MovingCard({
     shows: new Animated.Value(0),
     turn: new Animated.Value(target.turn),
   }));
+  const shows = sunk ? 0 : target.shows;
   useEffect(() => {
     const reduce = reducingMotion();
     const to = (value: Animated.Value, toValue: number) => {
       if (reduce) value.setValue(toValue);
       return moveAt(value, toValue, paces.settle, false);
     };
+    if (rising) at.shows.setValue(0);
     const moving = Animated.parallel([
       to(at.left, target.left),
       to(at.width, target.width),
-      to(at.shows, target.shows),
+      ...(rising ? [] : [to(at.shows, shows)]),
       to(at.turn, target.turn),
     ]);
     moving.start();
     return () => moving.stop();
-  }, [at, target.left, target.width, target.shows, target.turn]);
+  }, [at, target.left, target.width, shows, target.turn, rising]);
   return (
     <>
       {cardRef ? (
@@ -575,7 +614,7 @@ function MovingCard({
             opacity: away ? 0 : 1,
             left: at.left,
             width: at.width,
-            bottom: Animated.subtract(at.shows, pile.card.height),
+            bottom: rising ? -pile.card.height : Animated.subtract(at.shows, pile.card.height),
             transform: [
               {
                 rotate: at.turn.interpolate({

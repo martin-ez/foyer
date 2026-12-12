@@ -1,0 +1,609 @@
+import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { router } from "expo-router";
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Animated, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import type { Place } from "../cards/card-contents";
+import { placeName, samePlace } from "../cards/card-order";
+import { afterNextPaint, moveAt, reducingMotion } from "../design/motion";
+import { PaperDrag } from "../design/paper-drag";
+import { letGoPoints, paces, placeSwipe, travelPace } from "../design/tokens";
+import type { Finger } from "../design/touches";
+import { useViewPlace } from "./in-front";
+import { placeBeside, swipeRests, type Way, wayAfterSwipe, wayOf } from "./next-place";
+import { placeHref } from "./places";
+
+/** The title the view of a place shows, `title`, and where its row prints it, `at`, from the row's
+ *  top left corner, if that view has opened. */
+export type PlaceTitle = { title: string; at: { x: number; y: number } | null };
+
+/** What a view's title row tells the frame of a finger swiping along it to the place beside. */
+export type SwipeHandle = {
+  /** Takes hold of the printing under a finger that touched at `finger` and has moved along a
+   *  row `width` wide, at `time`. Gives whether it took hold: not while all the cards move, nor
+   *  while a place is opening. */
+  hold: (finger: Finger, time: number, width: number) => boolean;
+  /** Follows the finger along the row at `time`. */
+  follow: (finger: Finger, time: number) => void;
+  /** Lets go at `time`: past a third of the row, or flicked, the place beside opens, and otherwise
+   *  the printing comes back. */
+  letGo: (time: number) => void;
+  /** Opens the place beside, the way `way` goes, without a finger, as a screen reader asks. */
+  go: (way: Way) => void;
+};
+
+/** How a swipe along the title row of the view of the place `from` stands: `held` under a finger,
+ *  coming `back` once let go before its let-go point, or `going` to the place `to`, with its name
+ *  printed in the title's place once the finger `crossed` the let-go point, and the paper lying on
+ *  the desk travelling off first. */
+export type Swipe =
+  | { at: "still" }
+  | {
+      at: "held" | "back";
+      from: Place;
+      width: number;
+      names: Readonly<Record<Way, PlaceTitle | null>>;
+      way: Way | null;
+      crossed: boolean;
+    }
+  | {
+      at: "going";
+      from: Place;
+      width: number;
+      names: Readonly<Record<Way, PlaceTitle | null>>;
+      way: Way;
+      to: Place;
+      crossed: boolean;
+      paper: boolean;
+    };
+
+/** A place opened by a swipe along the title row, whose view prints as it arrives: the swipe went
+ *  `way`, printed `name` in the title's place, if it got that far, and lays the place's paper over
+ *  a phone's list `withPaper`, as one lay over the list it left. */
+export type Arrival = {
+  key: number;
+  to: Place;
+  way: Way;
+  name: string | null;
+  withPaper: boolean;
+};
+
+/** What the frame shares with the views of a swipe along a title row. */
+export type PlaceSwipeFrame = {
+  handle: SwipeHandle;
+  swipe: Swipe;
+  inFront: Place;
+  /** The titles of the places beside the view in front, each way. */
+  beside: Readonly<Record<Way, PlaceTitle | null>>;
+  arrival: Arrival | null;
+  /** Says the title the title row `by` shows for the view of `place`, or that it no longer does. */
+  sayTitle: (place: Place, by: number, title: PlaceTitle | null) => void;
+  /** How far the finger has moved along the title row, as a share of its width. */
+  along: Animated.Value;
+  /** How far the old printing has gone, from 0 to 1, once the finger crossed the let-go point. */
+  gone: Animated.Value;
+  /** How far the next place's name has printed in the title's place, from 0 to 1. */
+  named: Animated.Value;
+  /** How the desk's printing lies while a finger swipes it: drifted and faded. */
+  printing: Animated.WithAnimatedValue<ViewStyle> | null;
+  paper: {
+    /** How far the paper lying on the desk has travelled sideways, as a share of the way off it,
+     *  from -1, off its left edge, to 1, off its right. */
+    away: Animated.Value;
+    /** How wide the desk is, in points. */
+    deskWidth: number;
+    /** How much of the paper shows, as it dissolves in place with Reduce Motion on. */
+    shown: Animated.Value;
+    /** Says whether paper `id` lies on the desk of the view in front, or no longer does. */
+    say: (id: number, lies: boolean) => void;
+    /** Whether paper travels now, so it lies above the desk's printing on its way. */
+    travelling: boolean;
+  };
+};
+
+const PlaceSwipeContext = createContext<PlaceSwipeFrame | null>(null);
+
+/** Shares the frame's swipe along the title rows with the views inside it. */
+export const PlaceSwipeProvider = PlaceSwipeContext.Provider;
+
+/** The swipe along the title row of the view in front, `inFront`, among the row of places
+ *  `places`, named from `spaces`: while all the cards are still, `idle`, a finger moves the desk's
+ *  printing toward the place beside, which opens past a third of the row. The paper lying on the
+ *  desk travels off it, `size.width` points, and the new place's travels in, by the sides that
+ *  fit a phone's desk or a `wide` one. */
+export function usePlaceSwipe({
+  inFront,
+  places,
+  spaces,
+  idle,
+  size,
+  wide,
+}: {
+  inFront: Place;
+  places: readonly Place[];
+  spaces: readonly Space[];
+  idle: boolean;
+  size: { width: number; height: number };
+  wide: boolean;
+}): PlaceSwipeFrame {
+  const [swipe, setSwipeNow] = useState<Swipe>({ at: "still" });
+  const [arrival, setArrival] = useState<Arrival | null>(null);
+  const [titles, setTitles] = useState<ReadonlyMap<string, PlaceTitle>>(() => new Map());
+  const [gone] = useState(() => new Animated.Value(0));
+  const [named] = useState(() => new Animated.Value(0));
+  const [away] = useState(() => new Animated.Value(0));
+  const [shown] = useState(() => new Animated.Value(1));
+  const papers = useRef(new Set<number>());
+  const arrivals = useRef(0);
+  const latestSwipe = useRef(swipe);
+  const setSwipe = useCallback((next: Swipe) => {
+    latestSwipe.current = next;
+    setSwipeNow(next);
+  }, []);
+  const rests = useRef<readonly number[]>([0]);
+  const [drag] = useState(
+    () =>
+      new PaperDrag(0, {
+        rests: () => rests.current,
+        letGoAt: letGoPoints.along,
+        ends: "slow",
+        felt: true,
+        onRest: (rest) => {
+          if (rest === 0 && latestSwipe.current.at === "back") setSwipe({ at: "still" });
+        },
+      }),
+  );
+  const latest = useRef({ inFront, places, spaces, titles, idle, size, wide });
+  latest.current = { inFront, places, spaces, titles, idle, size, wide };
+
+  const handle = useMemo((): SwipeHandle => {
+    const besideOf = (place: Place) => {
+      const { places, spaces, titles } = latest.current;
+      return titlesBeside(places, place, (beside) => titleOf(beside, titles, spaces));
+    };
+
+    const cross = (crossed: boolean) => {
+      const reduce = reducingMotion();
+      moveAt(gone, crossed ? 1 : 0, crossed ? paces.fade : paces.print, false).start();
+      moveAt(
+        named,
+        crossed ? 1 : 0,
+        crossed ? (reduce ? paces.dissolve : paces.print) : paces.fade,
+        false,
+      ).start();
+    };
+
+    const arrive = (going: Extract<Swipe, { at: "going" }>) => {
+      const { wide } = latest.current;
+      arrivals.current += 1;
+      const reduce = reducingMotion();
+      if (reduce) shown.setValue(0);
+      else away.setValue(sidesOf(going.way, wide).comes);
+      setArrival({
+        key: arrivals.current,
+        to: going.to,
+        way: going.way,
+        name: going.crossed ? (going.names[going.way]?.title ?? null) : null,
+        withPaper: going.paper && !wide,
+      });
+      setSwipe({ at: "still" });
+      router.navigate(placeHref(going.to));
+      afterNextPaint(() => {
+        drag.restAt(0);
+        gone.setValue(0);
+        named.setValue(0);
+        const arriving = reduce
+          ? moveAt(shown, 1, travelPace("in", true), false)
+          : moveAt(away, 0, travelPace("in", false), false);
+        arriving.start();
+        const key = arrivals.current;
+        setTimeout(
+          () => setArrival((now) => (now?.key === key ? null : now)),
+          Math.max(paces.travelIn.duration, paces.settle.duration, paces.print.duration),
+        );
+      });
+    };
+
+    const go = (way: Way, crossed: boolean) => {
+      const now = latestSwipe.current;
+      const { inFront, places, size, wide } = latest.current;
+      const to = placeBeside(places, inFront, way);
+      if (!to || now.at === "going") return;
+      const from = now.at === "still" ? inFront : now.from;
+      const names = now.at === "still" ? besideOf(inFront) : now.names;
+      const width = now.at === "still" ? size.width : now.width;
+      const paper = papers.current.size > 0;
+      const going: Extract<Swipe, { at: "going" }> = {
+        at: "going",
+        from,
+        width,
+        names,
+        way,
+        to,
+        crossed,
+        paper,
+      };
+      setSwipe(going);
+      const reduce = reducingMotion();
+      const moves: Animated.CompositeAnimation[] = [];
+      if (!crossed) moves.push(moveAt(gone, 1, paces.fade, false));
+      if (paper) {
+        moves.push(
+          reduce
+            ? moveAt(shown, 0, travelPace("out", true), false)
+            : moveAt(away, sidesOf(way, wide).leaves, travelPace("out", false), false),
+        );
+      }
+      Animated.parallel(moves).start(({ finished }) => {
+        if (finished && latestSwipe.current === going) arrive(going);
+      });
+    };
+
+    return {
+      hold: (finger, time, width) => {
+        const now = latestSwipe.current;
+        const { idle, inFront, places } = latest.current;
+        if (!idle || now.at === "going" || width <= 0) return false;
+        rests.current = swipeRests(
+          placeBeside(places, inFront, -1) !== null,
+          placeBeside(places, inFront, 1) !== null,
+        );
+        drag.hold(width, finger.dx, time, finger.since);
+        const along = drag.heldAt ?? 0;
+        const crossed = wayAfterSwipe(rests.current, along, 0, letGoPoints.along) !== null;
+        if (crossed !== (now.at !== "still" && now.crossed)) cross(crossed);
+        setSwipe({
+          at: "held",
+          from: inFront,
+          width,
+          names: now.at === "still" ? besideOf(inFront) : now.names,
+          way: wayOf(along),
+          crossed,
+        });
+        return true;
+      },
+      follow: (finger, time) => {
+        const now = latestSwipe.current;
+        if (now.at !== "held") return;
+        drag.follow(finger.dx, time);
+        const along = drag.heldAt ?? 0;
+        const crossed = wayAfterSwipe(rests.current, along, 0, letGoPoints.along) !== null;
+        const way = wayOf(along);
+        if (crossed !== now.crossed) cross(crossed);
+        if (crossed !== now.crossed || way !== now.way) setSwipe({ ...now, way, crossed });
+      },
+      letGo: (time) => {
+        const now = latestSwipe.current;
+        if (now.at !== "held") return;
+        const way = wayOf(drag.letGo(time));
+        if (way === null) {
+          if (now.crossed) cross(false);
+          setSwipe({ ...now, at: "back", crossed: false });
+          return;
+        }
+        go(way, now.crossed);
+      },
+      go: (way) => {
+        const { idle } = latest.current;
+        if (idle && latestSwipe.current.at === "still") go(way, false);
+      },
+    };
+  }, [drag, gone, named, away, shown, setSwipe]);
+
+  const width = swipe.at === "still" ? 0 : swipe.width;
+  const along = drag.value;
+  const printing = useMemo(() => {
+    if (width <= 0) return null;
+    const third = letGoPoints.along.goesOnAt;
+    const drift = placeSwipe.drift / width;
+    const style: Animated.WithAnimatedValue<ViewStyle> = {
+      opacity: Animated.multiply(
+        along.interpolate({
+          inputRange: [-third, 0, third],
+          outputRange: [placeSwipe.fadesTo, 1, placeSwipe.fadesTo],
+          extrapolate: "clamp",
+        }),
+        gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+      ),
+      transform: [
+        {
+          translateX: along.interpolate({
+            inputRange: [-drift, 0, drift],
+            outputRange: [-placeSwipe.drift, 0, placeSwipe.drift],
+            extrapolate: "clamp",
+          }),
+        },
+      ],
+    };
+    return style;
+  }, [width, along, gone]);
+
+  const say = useCallback((id: number, lies: boolean) => {
+    if (lies) papers.current.add(id);
+    else papers.current.delete(id);
+  }, []);
+  const travelling = (swipe.at === "going" && swipe.paper) || arrival !== null;
+  const deskWidth = size.width;
+  const paper = useMemo(
+    () => ({ away, deskWidth, shown, say, travelling }),
+    [away, deskWidth, shown, say, travelling],
+  );
+
+  const beside = useMemo(
+    () => titlesBeside(places, inFront, (place) => titleOf(place, titles, spaces)),
+    [places, spaces, titles, inFront],
+  );
+  const sayers = useRef(new Map<string, number>());
+  const sayTitle = useCallback((place: Place, by: number, title: PlaceTitle | null) => {
+    const key = placeHref(place);
+    if (title === null && sayers.current.get(key) !== by) return;
+    if (title === null) sayers.current.delete(key);
+    else sayers.current.set(key, by);
+    setTitles((now) => {
+      if (sameTitle(now.get(key) ?? null, title)) return now;
+      const next = new Map(now);
+      if (title === null) next.delete(key);
+      else next.set(key, title);
+      return next;
+    });
+  }, []);
+
+  return useMemo(
+    () => ({
+      handle,
+      swipe,
+      inFront,
+      beside,
+      arrival,
+      sayTitle,
+      along,
+      gone,
+      named,
+      printing,
+      paper,
+    }),
+    [handle, swipe, inFront, beside, arrival, sayTitle, along, gone, named, printing, paper],
+  );
+}
+
+/** The sides of the desk the paper lying on it leaves by and the new place's comes in from, after a
+ *  swipe that went `way`: off a phone's list the way the finger went, and the new one in from the
+ *  other side, and on a wide desk, whose paper lies beside the list, by its right edge both. */
+function sidesOf(way: Way, wide: boolean): { leaves: Way; comes: Way } {
+  if (wide) return { leaves: 1, comes: 1 };
+  return { leaves: way === 1 ? -1 : 1, comes: way };
+}
+
+function titleOf(
+  place: Place,
+  titles: ReadonlyMap<string, PlaceTitle>,
+  spaces: readonly Space[],
+): PlaceTitle {
+  return titles.get(placeHref(place)) ?? { title: placeName(place, spaces), at: null };
+}
+
+function sameTitle(a: PlaceTitle | null, b: PlaceTitle | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.title === b.title && a.at?.x === b.at?.x && a.at?.y === b.at?.y;
+}
+
+function titlesBeside(
+  places: readonly Place[],
+  place: Place,
+  nameOf: (place: Place) => PlaceTitle,
+): Record<Way, PlaceTitle | null> {
+  const named = (way: Way) => {
+    const beside = placeBeside(places, place, way);
+    return beside ? nameOf(beside) : null;
+  };
+  return { 1: named(1), [-1]: named(-1) };
+}
+
+function usePlaceSwipeFrame(): { frame: PlaceSwipeFrame | null; place: Place | null } {
+  return { frame: use(PlaceSwipeContext), place: useViewPlace() };
+}
+
+/** The swipe along the title row of the calling component's view, while that view is in front. */
+export function usePlaceSwipeHandle(): SwipeHandle | null {
+  const { frame, place } = usePlaceSwipeFrame();
+  if (!frame || !place || !samePlace(place, frame.inFront)) return null;
+  return frame.handle;
+}
+
+/** The titles of the places beside the calling component's view, each way, while it's in front. */
+export function usePlacesBeside(): Readonly<Record<Way, PlaceTitle | null>> | null {
+  const { frame, place } = usePlaceSwipeFrame();
+  if (!frame || !place || !samePlace(place, frame.inFront)) return null;
+  return frame.beside;
+}
+
+/** Tells the frame the title the calling component's view shows, `title`, printed `at` in its
+ *  row, while `on`, so that a swipe toward the view's place names it as its title row will, such
+ *  as by the day the Calendar shows, rather than by the place's name. */
+export function useSayTitle(title: string, at: { x: number; y: number } | null, on: boolean) {
+  const { frame, place } = usePlaceSwipeFrame();
+  const say = frame?.sayTitle;
+  const [by] = useState(() => {
+    lastSayer += 1;
+    return lastSayer;
+  });
+  const latestPlace = useRef(place);
+  latestPlace.current = place;
+  const key = place ? placeHref(place) : null;
+  const x = at?.x ?? null;
+  const y = at?.y ?? null;
+  useEffect(() => {
+    const place = latestPlace.current;
+    if (!say || !place || key === null || !on) return;
+    say(place, by, { title, at: x === null || y === null ? null : { x, y } });
+    return () => say(place, by, null);
+  }, [say, by, key, title, x, y, on]);
+}
+
+let lastSayer = 0;
+
+const OnPaperContext = createContext(false);
+
+/** Marks what's inside as on paper that lies over a list, or comes and goes from its pile, and
+ *  travels with a swipe while it lies there, such as a phone's paper with its own title row. */
+export const OnTravellingPaper = OnPaperContext.Provider;
+
+/** Whether the calling component is on paper that lies over a list, or comes and goes from it. */
+export function useOnTravellingPaper(): boolean {
+  return use(OnPaperContext);
+}
+
+/** The swipe along the title row of the calling component's view, while a finger moves it or its
+ *  place is opening, or null. */
+export function useSwipeHere(): Exclude<Swipe, { at: "still" }> | null {
+  const { frame, place } = usePlaceSwipeFrame();
+  const swipe = frame?.swipe;
+  if (!swipe || swipe.at === "still" || !place || !samePlace(place, swipe.from)) return null;
+  return swipe;
+}
+
+/** The frame's values of the swipe along the title rows. */
+export function useSwipeValues(): Pick<PlaceSwipeFrame, "along" | "gone" | "named"> | null {
+  const frame = use(PlaceSwipeContext);
+  return useMemo(
+    () => (frame ? { along: frame.along, gone: frame.gone, named: frame.named } : null),
+    [frame],
+  );
+}
+
+/** How the desk's printing in the calling component's view lies while a finger swipes along its
+ *  title row: drifted with the finger and fading, or null while nothing moves it. */
+export function useLeavingPrint(): Animated.WithAnimatedValue<ViewStyle> | null {
+  const { frame } = usePlaceSwipeFrame();
+  return useSwipeHere() ? (frame?.printing ?? null) : null;
+}
+
+/** The arrival of the calling component's view, opened by a swipe along a title row, until it
+ *  has printed. */
+export function useArrival(): Arrival | null {
+  const { frame, place } = usePlaceSwipeFrame();
+  const arrival = frame?.arrival ?? null;
+  return arrival && place && samePlace(arrival.to, place) ? arrival : null;
+}
+
+/** Whether the calling component's view has just opened from a swipe, and hasn't been painted
+ *  since: what it prints waits, unprinted, to print once it has. */
+export function useArriving(): boolean {
+  const arrival = useArrival();
+  const [painted, setPainted] = useState<number | null>(null);
+  const arriving = arrival !== null && painted !== arrival.key;
+  const key = arrival?.key;
+  useEffect(() => {
+    if (!arriving || key === undefined) return;
+    let live = true;
+    afterNextPaint(() => {
+      if (live) setPainted(key);
+    });
+    return () => {
+      live = false;
+    };
+  }, [arriving, key]);
+  return arriving;
+}
+
+/** How what the calling component prints arrives with its view: unprinted, `waiting`, until the
+ *  view has been painted, then `printed` from 0 to 1 at Print, or as a dissolve with Reduce Motion
+ *  on. Null `printed` once it has printed. */
+export function usePrintIn(): { waiting: boolean; printed: Animated.Value | null } {
+  const arriving = useArriving();
+  const [printed] = useState(() => new Animated.Value(1));
+  const [printing, setPrinting] = useState(false);
+  const waited = useRef(false);
+  useEffect(() => {
+    if (arriving) {
+      waited.current = true;
+      return;
+    }
+    if (!waited.current) return;
+    waited.current = false;
+    printed.setValue(0);
+    setPrinting(true);
+    const move = moveAt(printed, 1, reducingMotion() ? paces.dissolve : paces.print, false);
+    move.start(() => setPrinting(false));
+  }, [arriving, printed]);
+  useEffect(() => () => printed.stopAnimation(), [printed]);
+  return { waiting: arriving, printed: printing ? printed : null };
+}
+
+/** Lays the calling view's paper over a phone's list with `lay` before its first paint, when it
+ *  opens from a swipe that left a paper lying over the list it came from. */
+export function useLayOnArrival(lay: () => void) {
+  const arrival = useArrival();
+  const latestLay = useRef(lay);
+  latestLay.current = lay;
+  const key = arrival?.withPaper ? arrival.key : null;
+  useLayoutEffect(() => {
+    if (key !== null) latestLay.current();
+  }, [key]);
+}
+
+let lastPaper = 0;
+
+/** How the paper the calling component lays on the desk travels while `on`: off the desk by the
+ *  side a swipe along the title row sends it, and the new place's in by the side it comes from,
+ *  `translateX`, as far as the paper must to clear the desk from where it lies, which `onLayout`
+ *  measures, or dissolving in place with Reduce Motion on, `opacity`, lying above the desk's
+ *  printing on its way. Null while its view isn't in front. */
+export function usePaperTravel(on: boolean): {
+  opacity: Animated.Value;
+  translateX: Animated.AnimatedInterpolation<number>;
+  zIndex: number | undefined;
+  onLayout: (event: LayoutChangeEvent) => void;
+} | null {
+  const { frame, place } = usePlaceSwipeFrame();
+  const [id] = useState(() => {
+    lastPaper += 1;
+    return lastPaper;
+  });
+  const inFront = frame !== null && place !== null && samePlace(place, frame.inFront);
+  const lies = on && inFront;
+  const say = frame?.paper.say;
+  useEffect(() => {
+    if (!say || !lies) return;
+    say(id, true);
+    return () => say(id, false);
+  }, [say, lies, id]);
+  const [at, setAt] = useState<{ x: number; width: number } | null>(null);
+  const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
+    const { x, width } = nativeEvent.layout;
+    if (width > 0) setAt((now) => (now?.x === x && now.width === width ? now : { x, width }));
+  }, []);
+  const paper = frame?.paper;
+  return useMemo(() => {
+    if (!paper || !lies) return null;
+    const { x, width } = at ?? { x: 0, width: paper.deskWidth };
+    return {
+      opacity: paper.shown,
+      translateX: paper.away.interpolate({
+        inputRange: [-1, 0, 1],
+        outputRange: [-(x + width), 0, Math.max(paper.deskWidth - x, width)],
+      }),
+      zIndex: paper.travelling ? travellingLevel : undefined,
+      onLayout,
+    };
+  }, [paper, lies, at, onLayout]);
+}
+
+const travellingLevel = 2;
+
+/** Whether the pile of papers in the calling component's view lies sunk out of sight: once a
+ *  finger swiping its title row has passed the let-go point, as the place goes, and as the new
+ *  place's view opens, before its pile rises. */
+export function usePileAway(): boolean {
+  const here = useSwipeHere();
+  const arriving = useArriving();
+  return arriving || (here !== null && (here.crossed || here.at === "going"));
+}

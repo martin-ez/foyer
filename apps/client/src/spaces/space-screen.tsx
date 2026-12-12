@@ -1,7 +1,8 @@
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { ShareCalendarReminder } from "../calendar/google-calendar-views";
+import type { Place } from "../cards/card-contents";
 import { Button } from "../design/buttons";
 import { text, useLayout } from "../design/styles";
 import { pile, sizes, spacing } from "../design/tokens";
@@ -12,10 +13,12 @@ import { useNotebook } from "../notebook/use-notebook";
 import { PageBesideList, type Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
-import { KeptWhileHidden } from "../shell/in-front";
+import { KeptWhileHidden, ViewPlaceContext } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
 import { PapersOverList } from "../shell/papers-over-list";
 import { clearOfPile } from "../shell/pile-places";
+import { useLayOnArrival } from "../shell/place-swipe";
+import { Printed } from "../shell/printed";
 import { TitleRow } from "../shell/title-row";
 import { TaskList } from "../tasks/task-list";
 import { spaceTree, whoTicked } from "../tasks/task-lists";
@@ -33,7 +36,9 @@ export function SpacesKeptOpen({ spaceId }: { spaceId: string }) {
     <>
       {(opened.includes(spaceId) ? opened : [...opened, spaceId]).map((id) => (
         <KeptWhileHidden key={id} shown={id === spaceId}>
-          <SpaceScreen spaceId={id} />
+          <SpacePlace spaceId={id}>
+            <SpaceScreen spaceId={id} />
+          </SpacePlace>
         </KeptWhileHidden>
       ))}
     </>
@@ -42,17 +47,27 @@ export function SpacesKeptOpen({ spaceId }: { spaceId: string }) {
 
 /** The Inbox's view, once the household has said which space it is. */
 export function InboxKeptOpen({ inboxId }: { inboxId: string | undefined }) {
-  if (!inboxId) {
-    return (
-      <View style={styles.fill}>
-        <TitleRow title="Inbox" />
-        <View style={styles.empty}>
-          <Text style={styles.line}>Waiting for the household's spaces…</Text>
+  return (
+    <ViewPlaceContext value={inbox}>
+      {inboxId ? (
+        <SpaceScreen spaceId={inboxId} />
+      ) : (
+        <View style={styles.fill}>
+          <TitleRow title="Inbox" />
+          <View style={styles.empty}>
+            <Text style={styles.line}>Waiting for the household's spaces…</Text>
+          </View>
         </View>
-      </View>
-    );
-  }
-  return <SpaceScreen spaceId={inboxId} />;
+      )}
+    </ViewPlaceContext>
+  );
+}
+
+const inbox = { kind: "inbox" } as const;
+
+function SpacePlace({ spaceId, children }: { spaceId: string; children: ReactNode }) {
+  const place = useMemo((): Place => ({ kind: "space", spaceId }), [spaceId]);
+  return <ViewPlaceContext value={place}>{children}</ViewPlaceContext>;
 }
 
 function SpaceScreen({ spaceId }: { spaceId: string }) {
@@ -65,6 +80,11 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const tick = useTick();
   const open = useOpenItem();
   const notebook = useNotebook(spaceId, { onOpenItem: open });
+  useLayOnArrival(() => {
+    if (wide || notebookShown) return;
+    notebook.reopen();
+    setNotebookShown(true);
+  });
 
   const shownSpace =
     state.spaces.find(({ id }) => id === spaceId) ??
@@ -106,7 +126,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
     </TitleRow>
   );
   const list = (
-    <View style={styles.fill}>
+    <Printed>
       {archived ? null : <ShareCalendarReminder space={shownSpace} />}
       <ScrollView
         contentContainerStyle={[
@@ -129,7 +149,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
           onHolding={setHolding}
         />
       </ScrollView>
-    </View>
+    </Printed>
   );
 
   if (wide) {
