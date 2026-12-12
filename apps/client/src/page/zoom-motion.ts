@@ -3,7 +3,6 @@ import { Animated } from "react-native";
 import { letGo, moveAt, reducingMotion } from "../design/motion";
 import { paces, pageZoom } from "../design/tokens";
 import { keepZoom, readKeptZoom } from "./kept-zoom";
-import type { PageKind } from "./page-bar";
 import type { Writing } from "./writing";
 import {
   closestWidth,
@@ -14,6 +13,7 @@ import {
   stepBackFrom,
   stepSlop,
   widthAt,
+  type ZoomedPaper,
   type ZoomStep,
 } from "./zoom-steps";
 
@@ -48,7 +48,7 @@ export type ZoomSteps = {
 /** Holds a `kind` of page that zooms in steps `widths` wide, from the step the device kept for it:
  *  following the fingers, settling at a step once they let go or staying where they leave it
  *  beyond edge to edge, and keeping the step it rests at for next time. */
-export function useZoomSteps(kind: PageKind, widths: StepWidths | null): ZoomSteps {
+export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): ZoomSteps {
   const [zoom, setZoomNow] = useState<Zoom>(() => ({
     step: keptStep(readKeptZoom(kind)),
     width: null,

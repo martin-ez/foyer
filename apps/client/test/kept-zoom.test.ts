@@ -54,6 +54,14 @@ describe("the zoom a device keeps for each kind of page", () => {
     expect(onTheIPad.readKeptZoom("notebook")).toBe("across");
   });
 
+  it("keeps the Calendar's week apart from its day's page", async () => {
+    await onTheIPad.keepZoom("week", "edge");
+    await onTheIPad.keepZoom("day", "fitted");
+
+    expect(onTheIPad.readKeptZoom("week")).toBe("edge");
+    expect(onTheIPad.readKeptZoom("day")).toBe("fitted");
+  });
+
   it("keeps the last step a kind of page was left at", async () => {
     await onTheIPad.keepZoom("day", "edge");
     await onTheIPad.keepZoom("day", "fitted");

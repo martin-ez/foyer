@@ -1,10 +1,10 @@
 import { calendarLayout, tapOnCalendar } from "@foyer/shared";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLayout } from "../design/styles";
 import { sizes } from "../design/tokens";
 import { pageIdOf, sizeOf } from "../page/open-page";
-import { PageBesideList } from "../page/page-beside-list";
-import { PageFitContext, type PageFitting } from "../page/page-fit";
+import { PageToolsHolder } from "../page/page-tools";
+import { PageUnderTitle } from "../page/page-under-title";
 import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
@@ -17,10 +17,11 @@ import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead, weekDayColumns, weekStickers } from "./day-stickers";
 import { MovingPaper } from "./moving";
+import { PinchesBetweenPapers } from "./paper-pinch";
 
-/** The Calendar on a week: its page alone under its title, opened on a phone at the view's day.
- *  Tapping a day's number opens the day, and tapping in a day's column adds to it there. Each
- *  day's ink and text show in its column, and ink or text put within one goes on its day's page. */
+/** The Calendar on a week: its page alone under its title, opened on a phone at the view's day,
+ *  zooming in steps. Tapping a day's number or spreading on it opens the day, pinching gathers the
+ *  week into its month, and a tap, ink or text in a day's column goes on that day. */
 export function CalendarWeek({
   view,
   today,
@@ -80,52 +81,42 @@ export function CalendarWeek({
     </PageView>
   );
 
+  const named = calendarTitle(view, today, wide);
+  const { width: hours, gap } = sizes.aroundPage.hours;
   return (
-    <PageBesideList
-      kind="day"
-      beside={false}
-      name={calendarTitle(view, today, wide).title}
-      title={<CalendarTitleRow view={view} today={today} onView={onView} />}
-      list={
-        adding ? (
-          <AddToDay
-            key={`${adding.date} ${adding.time}`}
-            date={adding.date}
-            time={adding.time}
-            state={state}
-            sync={sync}
-            onClose={() => setAdding(null)}
-          />
-        ) : null
-      }
-    >
-      <WeekFitted onPhone={!wide} from={column?.x ?? 0} down={column?.height}>
-        <MovingPaper size={size} dayAt={dayAt}>
-          {pageView}
-        </MovingPaper>
-      </WeekFitted>
-    </PageBesideList>
+    <PageToolsHolder inTitle compact={!wide}>
+      <PageUnderTitle
+        kind="week"
+        name={named.title}
+        where={named.subtitle}
+        place={wide ? "under its title" : undefined}
+        size={size}
+        fit={wide ? "page" : "height"}
+        aside={hours + gap}
+        down={wide ? undefined : column?.height}
+        from={wide ? undefined : (column?.x ?? 0)}
+        above={
+          <>
+            <CalendarTitleRow view={view} today={today} onView={onView} />
+            {adding ? (
+              <AddToDay
+                key={`${adding.date} ${adding.time}`}
+                date={adding.date}
+                time={adding.time}
+                state={state}
+                sync={sync}
+                onClose={() => setAdding(null)}
+              />
+            ) : null}
+          </>
+        }
+      >
+        <PinchesBetweenPapers view={view} size={size} days={layout?.days} onView={onView}>
+          <MovingPaper size={size} dayAt={dayAt}>
+            {pageView}
+          </MovingPaper>
+        </PinchesBetweenPapers>
+      </PageUnderTitle>
+    </PageToolsHolder>
   );
-}
-
-function WeekFitted({
-  onPhone,
-  from,
-  down,
-  children,
-}: {
-  onPhone: boolean;
-  from: number;
-  down: number | undefined;
-  children: ReactNode;
-}) {
-  const { width, gap } = sizes.aroundPage.hours;
-  const fitting = useMemo<PageFitting>(
-    () =>
-      onPhone
-        ? { fit: "height", aside: width + gap, down, from }
-        : { fit: "page", aside: width + gap },
-    [onPhone, width, gap, down, from],
-  );
-  return <PageFitContext value={fitting}>{children}</PageFitContext>;
 }

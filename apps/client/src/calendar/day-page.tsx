@@ -7,16 +7,18 @@ import { addDays } from "../page/calendar-date";
 import { type OpenPage, pageIdOf, sizeOf } from "../page/open-page";
 import { PageBesideList, type Spread } from "../page/page-beside-list";
 import { PageFitContext, type PageFitting } from "../page/page-fit";
-import { PageOnPhone } from "../page/page-on-phone";
+import { PageUnderTitle } from "../page/page-under-title";
 import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
 import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
+import type { CalendarView } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead } from "./day-stickers";
 import { dayBesideMonthWidth } from "./month-layout";
 import { Moving, MovingPaper, useAhead } from "./moving";
 import type { TappedOnDay } from "./opened-on-day";
+import { PinchesBetweenPapers } from "./paper-pinch";
 
 type DayPageProps = {
   day: string;
@@ -27,15 +29,18 @@ type DayPageProps = {
 };
 
 /** A day's page, under its bar beside the view's list on a wide screen, with its hours beside it,
- *  where it can take the whole width and then turns to the next day from its edge. */
+ *  where it can take the whole width and then turns to the next day from its edge. Pinched from
+ *  beside the list, it gathers into its week. */
 export function DayBesideList({
   title,
   name,
   where,
   list,
   onSpread,
+  onView,
   ...page
 }: DayPageProps & {
+  onView: (view: CalendarView) => void;
   title: ReactNode;
   /** What the day is called, and its date where that says more, which the strip says while its
    *  page is edge to edge. */
@@ -47,34 +52,39 @@ export function DayBesideList({
   const { state } = useHousehold();
   const ahead = useAhead();
   const { width, gap } = sizes.aroundPage.hours;
+  const size = sizeOf({ kind: "day", date: page.day }, state.pages);
   return (
     <PageBesideList
       kind="day"
       title={title}
       list={list}
-      page={sizeOf({ kind: "day", date: page.day }, state.pages)}
+      page={size}
       aside={width + gap}
       name={name}
       where={where}
       onSpread={onSpread}
       onTurn={() => page.onShow(addDays(ahead({ span: "day", date: page.day }).date, 1))}
     >
-      <MovingPaper size={sizeOf({ kind: "day", date: page.day }, state.pages)}>
-        <DayPage {...page} />
-      </MovingPaper>
+      <PinchesBetweenPapers view={{ span: "day", date: page.day }} size={size} onView={onView}>
+        <MovingPaper size={size}>
+          <DayPage {...page} />
+        </MovingPaper>
+      </PinchesBetweenPapers>
     </PageBesideList>
   );
 }
 
 /** A day's page on a phone, under what's `above` it, such as the view's title: as tall as the room,
- *  or as wide when the room is wider, with its hours beside its left edge and the rest of it off the
- *  right edge, to move along. Two fingers spread it over what's above it, to the screen's edges. */
+ *  or as wide when it's wider, with its hours at its left and the rest off the right edge. Two
+ *  fingers spread it over what's above, to the screen's edges, or pinch it into its week. */
 export function DayOnPhone({
   above,
   name,
   where,
+  onView,
   ...page
 }: DayPageProps & {
+  onView: (view: CalendarView) => void;
   above: ReactNode;
   /** What the day is called, and its date where that says more, which the strip says while its
    *  page is edge to edge. */
@@ -86,7 +96,7 @@ export function DayOnPhone({
   const { width, gap } = sizes.aroundPage.hours;
   const size = sizeOf({ kind: "day", date: page.day }, state.pages);
   return (
-    <PageOnPhone
+    <PageUnderTitle
       kind="day"
       name={name}
       where={where}
@@ -95,10 +105,16 @@ export function DayOnPhone({
       aside={margin + width + gap}
       above={above}
     >
-      <MovingPaper size={size}>
-        <DayPage {...page} />
-      </MovingPaper>
-    </PageOnPhone>
+      <PinchesBetweenPapers
+        view={{ span: "day", date: page.day, page: true }}
+        size={size}
+        onView={onView}
+      >
+        <MovingPaper size={size}>
+          <DayPage {...page} />
+        </MovingPaper>
+      </PinchesBetweenPapers>
+    </PageUnderTitle>
   );
 }
 

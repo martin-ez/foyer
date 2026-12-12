@@ -6,8 +6,8 @@ import { sizes, spacing } from "../design/tokens";
 import { backCoverEdge, nextPageEdge, phonePageInset } from "../page/beside-list";
 import { BackCover, BringListBack, TurningEdge } from "../page/page-bar";
 import type { FittedPage } from "../page/page-fit";
-import { PageOnPhone } from "../page/page-on-phone";
 import { PageToolsHolder } from "../page/page-tools";
+import { PageUnderTitle } from "../page/page-under-title";
 import { deskMargin } from "../page/sheet-camera";
 import { InCaptureCorner } from "../shell/capture-place";
 import { Arrows, TitleRow } from "../shell/title-row";
@@ -24,7 +24,7 @@ export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
   const size = notebook.size;
   return (
     <PageToolsHolder inTitle compact>
-      <PageOnPhone
+      <PageUnderTitle
         kind="notebook"
         name={notebook.name}
         where={notebook.where}
@@ -53,7 +53,7 @@ export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
         corner={notebook.writable ? <NewNote notebook={notebook} /> : null}
       >
         {notebook.page}
-      </PageOnPhone>
+      </PageUnderTitle>
     </PageToolsHolder>
   );
 }

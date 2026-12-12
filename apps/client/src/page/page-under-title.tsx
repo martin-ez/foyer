@@ -3,23 +3,26 @@ import { type ReactNode, useMemo, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { CaptureAside } from "../shell/capture-place";
 import { useSpreadOverPapers } from "../shell/papers-over-list";
-import { type PageKind, PageStrip } from "./page-bar";
+import { PageStrip } from "./page-bar";
 import { type FittedPage, PageFitContext, type PageFitting, type PageSpreading } from "./page-fit";
 import { deskMargin, type Fit, openingScale, type Size } from "./sheet-camera";
 import { WritingContext } from "./writing";
 import { useZoomSteps } from "./zoom-motion";
-import { type StepWidths, spreadOf, stepSlop, widthAt } from "./zoom-steps";
+import { type StepWidths, spreadOf, stepSlop, widthAt, type ZoomedPaper } from "./zoom-steps";
 
-/** A paper's page over a phone's list, `children`, under what's `above` it, with what's `below` it
- *  and `beside` it at its right, `besideWidth` wide, on a desk `inset` from the room's edges. Two
- *  fingers spread it over them all to the screen's edges, under a strip, and then closer. */
-export function PageOnPhone({
+/** A paper's page alone under its view's title, `children`, such as a phone's day or any week. It
+ *  lies under `above`, with `below` and, `besideWidth` wide at its right, `beside`, on a desk
+ *  `inset` in. Two fingers spread it over all of them to the screen's edges, then closer. */
+export function PageUnderTitle({
   kind,
   name,
   where,
+  place = "over the list",
   size,
   fit,
   aside,
+  down,
+  from,
   inset = noInset,
   above,
   below,
@@ -28,11 +31,14 @@ export function PageOnPhone({
   corner,
   children,
 }: {
-  kind: PageKind;
+  kind: ZoomedPaper;
   /** What the view is called, which the strip says edge to edge. */
   name: string;
   /** Where the page is, such as Page 11 of 12, which the strip says edge to edge. */
   where?: string;
+  /** Where the page lies in its place, which the strip's ‹ lays it back: over the list unless
+   *  there's none, as beside a wide screen's week. */
+  place?: string;
   /** The page's size, without which it doesn't spread. */
   size?: PageSize;
   /** How the page is fitted to its desk: by its width, or by its height, at least as wide. */
@@ -40,6 +46,10 @@ export function PageOnPhone({
   /** The room the page needs beside its left edge, for what's printed there, such as a day's
    *  hours. */
   aside?: number;
+  /** How many of the page's points from its top a fit by its height fits down the room, such as a
+   *  week's columns, and the point across it that opens at the room's left. */
+  down?: number;
+  from?: number;
   inset?: { left: number; right: number };
   above: ReactNode;
   below?: ReactNode;
@@ -59,7 +69,7 @@ export function PageOnPhone({
   const fittedWidth = fitted?.width;
   const edgeWidth =
     size && view && size.width > 0
-      ? size.width * openingScale({ ...view, aside, margin: 0 }, size, fit)
+      ? size.width * openingScale({ ...view, aside, down, margin: 0 }, size, fit)
       : undefined;
   const steps = useMemo<StepWidths | null>(
     () =>
@@ -116,11 +126,13 @@ export function PageOnPhone({
     () => ({
       fit,
       aside,
+      down,
+      from,
       margin: spreads ? margin : undefined,
       onFitted: spreads ? undefined : setFitted,
       spread: spreading,
     }),
-    [fit, aside, spreads, margin, spreading],
+    [fit, aside, down, from, spreads, margin, spreading],
   );
 
   return (
@@ -152,7 +164,7 @@ export function PageOnPhone({
           <PageStrip
             name={name}
             where={where}
-            back={stepBackLabel[kind][zoom.back === "edge" ? "edge" : "fitted"]}
+            back={`Lay ${paperWords[kind]} back ${zoom.back === "edge" ? "edge to edge" : place}`}
             shown={out}
             writing={zoom.writing}
             onBack={zoom.stepBack}
@@ -167,15 +179,10 @@ export function PageOnPhone({
 
 const noInset = { left: 0, right: 0 };
 
-const stepBackLabel: Record<PageKind, Record<"fitted" | "edge", string>> = {
-  notebook: {
-    fitted: "Lay the notebook back over the list",
-    edge: "Lay the notebook back edge to edge",
-  },
-  day: {
-    fitted: "Lay the day's page back over the list",
-    edge: "Lay the day's page back edge to edge",
-  },
+const paperWords: Record<ZoomedPaper, string> = {
+  notebook: "the notebook",
+  day: "the day's page",
+  week: "the week",
 };
 
 type Frame = { left: number; top: number; width: number; height: number };

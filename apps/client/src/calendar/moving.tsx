@@ -1,8 +1,9 @@
-import { type Box, calendarLayout, type PageSize } from "@foyer/shared";
+import { type Box, calendarLayout, firstDayOfWeek, type PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-native";
 import { afterNextPaint, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
 import { paces, travelPace } from "../design/tokens";
+import { addDays } from "../page/calendar-date";
 import { pageIdOf, sizeOf } from "../page/open-page";
 import {
   type FittedPage,
@@ -27,7 +28,7 @@ import {
   type Rect,
   unmoved,
 } from "./calendar-moves";
-import { type CalendarView, calendarPage } from "./calendar-view";
+import { type CalendarSpan, type CalendarView, calendarPage } from "./calendar-view";
 
 const useNativeDriver = Platform.OS !== "web";
 
@@ -37,7 +38,9 @@ const startWithinMilliseconds = 600;
 
 const landWithinMilliseconds = 500;
 
-type Zoom = { kind: "in"; from: Rect; date: string } | { kind: "out"; area: Rect; date: string };
+type Zoom =
+  | { kind: "in"; from: Rect; date: string }
+  | { kind: "out"; area: Rect; date: string; span: CalendarSpan };
 
 type PaperOnScreen = {
   measure: (date: string, then: (paper: Rect, day: Rect | null) => void) => void;
@@ -75,6 +78,9 @@ export type Moves = {
   follow: (share: number) => void;
   /** Lets go of the papers a finger held, back into place. */
   release: () => void;
+  /** Starts the next move to another span from `rect`, where two fingers let go of the paper: the
+   *  page they gathered, or the day they opened. */
+  from: (rect: Rect) => void;
 };
 
 /** A page turning over to `view`'s: turning, then `turned` while that view's page is drawn under its
@@ -117,6 +123,7 @@ export function useCalendarMoves(
       laid: mover.laid,
       follow: mover.follow,
       release: mover.release,
+      from: mover.from,
     }),
     [mover, zooming, turning, dissolves],
   );
@@ -148,6 +155,7 @@ class Mover {
   #arrived = "";
   #goes = 0;
   #fingered = false;
+  #from: Rect | null = null;
   readonly latest: { current: Latest };
   readonly setZooming: (zoom: Zoom | null) => void;
   readonly setTurning: (turning: PageTurn | null) => void;
@@ -174,8 +182,22 @@ class Mover {
   go = (next: CalendarView, show: () => void, turnOver = false) => {
     this.#endTurn();
     const { shown, wide } = this.latest.current;
+    const from = this.#from;
+    this.#from = null;
     this.#goes += 1;
-    const move = calendarMove(this.#heading ?? shown, next, wide);
+    const move = calendarMove(this.#heading ?? shown, next, wide || from !== null);
+    if (from && move && move.kind !== "along") {
+      this.#endAlong();
+      this.#endZoom();
+      const { date } = next;
+      this.#zoomFrom(
+        move.kind === "in"
+          ? { kind: "in", from, date }
+          : { kind: "out", area: from, date, span: shown.span },
+      );
+      show();
+      return;
+    }
     if (move?.kind === "along") {
       this.#endZoom();
       if (turnOver && this.#papers.size > 0) {
@@ -231,6 +253,10 @@ class Mover {
 
   laid = (paper: PaperOnScreen) => {
     if (this.#unlaid.delete(paper)) this.#landOnceDrawn();
+  };
+
+  from = (rect: Rect) => {
+    this.#from = rect;
   };
 
   follow = (share: number) => {
@@ -330,23 +356,28 @@ class Mover {
       if (going !== this.#goes) return;
       this.#goes += 1;
       this.#stopWaiting();
-      if (zoom) {
-        this.#zooming = zoom;
-        this.#zoomStarted = false;
-        this.zoom.stopAnimation();
-        this.zoom.setValue(0);
-        this.setZooming(zoom);
-        this.#waiting = setTimeout(() => this.start(zoom), startWithinMilliseconds);
-      }
+      if (zoom) this.#zoomFrom(zoom);
       next.show();
     };
     const { date } = next.view;
+    const span = (this.#heading ?? this.latest.current.shown).span;
     this.#waiting = setTimeout(() => show(null), measureWithinMilliseconds);
     paper.measure(date, (area, day) =>
       show(
-        move.kind === "in" ? { kind: "in", from: day ?? area, date } : { kind: "out", area, date },
+        move.kind === "in"
+          ? { kind: "in", from: day ?? area, date }
+          : { kind: "out", area, date, span },
       ),
     );
+  }
+
+  #zoomFrom(zoom: Zoom) {
+    this.#zooming = zoom;
+    this.#zoomStarted = false;
+    this.zoom.stopAnimation();
+    this.zoom.setValue(0);
+    this.setZooming(zoom);
+    this.#waiting = setTimeout(() => this.start(zoom), startWithinMilliseconds);
   }
 
   #goTurn(next: Going) {
@@ -453,6 +484,15 @@ export function useAhead(): (view: CalendarView) => CalendarView {
 
 const same = (view: CalendarView) => view;
 
+/** What starts the Calendar's next move to another span from where two fingers let go of its paper,
+ *  and whether it's moving to another span now, as it does on a phone only as fingers move it. */
+export function usePinchMoves(): { from: (rect: Rect) => void; zooming: boolean } {
+  const moves = use(MovesContext);
+  return { from: moves?.from ?? noFrom, zooming: (moves?.zooming ?? null) !== null };
+}
+
+const noFrom = () => {};
+
 /** What lets a finger move the papers of the view along, as a phone's list of a day is swiped. */
 export function useSwipeAlong(): Pick<Moves, "follow" | "release"> {
   const moves = use(MovesContext);
@@ -552,7 +592,8 @@ export function MovingPaper({
       if (startedFrom.current === zooming) return;
       const rest = { x, y, width, height };
       const { size, dayAt, fitted } = latest.current;
-      const day = zooming.kind === "out" ? dayAt?.(zooming.date) : undefined;
+      const day =
+        zooming.kind === "out" && dayAt ? spanBox(zooming.span, zooming.date, dayAt) : undefined;
       const moved =
         zooming.kind === "in"
           ? carried(rest, rest, zooming.from)
@@ -598,6 +639,24 @@ export function MovingPaper({
       </Animated.View>
     </View>
   );
+}
+
+function spanBox(
+  span: CalendarSpan,
+  date: string,
+  dayAt: (date: string) => Box | undefined,
+): Box | undefined {
+  if (span !== "week") return dayAt(date);
+  const monday = firstDayOfWeek(date);
+  const days = Array.from({ length: 7 }, (_, index) => dayAt(addDays(monday, index))).filter(
+    (box) => box !== undefined,
+  );
+  if (days.length === 0) return undefined;
+  const left = Math.min(...days.map((box) => box.x));
+  const top = Math.min(...days.map((box) => box.y));
+  const right = Math.max(...days.map((box) => box.x + box.width));
+  const bottom = Math.max(...days.map((box) => box.y + box.height));
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 function useTurningOver(moves: Moves | null): PageTurning | null {

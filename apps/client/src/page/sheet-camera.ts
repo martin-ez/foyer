@@ -123,6 +123,27 @@ export function zoomCamera(
   return keepOnDesk({ x, y, scale }, view, page);
 }
 
+/** Zooms by `factor` around `focus`, which stays over the same point of the page, then moves the
+ *  page by `pan`, as two fingers do, from `smallest` to `largest` screen points a point of the
+ *  page, wherever the fingers take it on the desk, as when they take it between papers. */
+export function zoomFreely(
+  camera: Camera,
+  factor: number,
+  focus: Point,
+  pan: Point,
+  smallest: number,
+  largest: number,
+): Camera {
+  if (camera.scale <= 0) return camera;
+  const scale = Math.min(largest, Math.max(smallest, camera.scale * factor));
+  const ratio = scale / camera.scale;
+  return {
+    x: focus.x - (focus.x - camera.x) * ratio + pan.x,
+    y: focus.y - (focus.y - camera.y) * ratio + pan.y,
+    scale,
+  };
+}
+
 /** How wide a page zoomed in steps can be on the screen, from `smallest`, fitted in its place, to
  *  `largest`, and how far in from its desk's left edge its layout lays it, `left`, while it's
  *  between its steps, so it lies where its column does in every frame. */

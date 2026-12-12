@@ -1,5 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { layPaper, paperPile } from "./calendar-pages";
+import { between, expectAt, type Measure, still, zoomTo } from "./fingers";
 import { openCard } from "./moving";
 import {
   addNotePage,
@@ -399,8 +400,6 @@ test("spreads a space's notebook on a phone over its title to the screen's edges
   expectAt(await still(zoom), fitted);
 });
 
-type Measure = () => Promise<number>;
-
 function hourApart(page: Page): Measure {
   const hour = (label: string) => boxOf(page.getByText(new RegExp(`^${label}\\sAM$`)));
   return async () => (await hour("11")).y - (await hour("10")).y;
@@ -408,59 +407,4 @@ function hourApart(page: Page): Measure {
 
 function headWidth(page: Page, space: string): Measure {
   return async () => (await boxOf(page.getByText(new RegExp(`^${space} · `)))).width;
-}
-
-async function still(measure: Measure): Promise<number> {
-  let was = Number.NaN;
-  await expect
-    .poll(
-      async () => {
-        const now = await measure();
-        const steady = Math.abs(now - was) < 0.01;
-        was = now;
-        return steady;
-      },
-      { intervals: [300] },
-    )
-    .toBe(true);
-  return was;
-}
-
-function between(from: number, to: number, share: number): number {
-  return from + (to - from) * share;
-}
-
-function expectAt(now: number, like: number) {
-  expect(Math.abs(now - like) / like).toBeLessThan(0.01);
-}
-
-async function zoomTo(page: Page, sheet: Locator, measure: Measure, to: number) {
-  const now = await measure();
-  await moveFingersApart(page, sheet, 60, (60 * to) / now);
-}
-
-async function moveFingersApart(page: Page, sheet: Locator, from: number, to: number) {
-  const box = await boxOf(sheet);
-  const screen = page.viewportSize() ?? { width: box.x + box.width, height: box.y + box.height };
-  const shown = {
-    left: Math.max(0, box.x),
-    top: Math.max(0, box.y),
-    right: Math.min(screen.width, box.x + box.width),
-    bottom: Math.min(screen.height, box.y + box.height),
-  };
-  const middle = { x: (shown.left + shown.right) / 2, y: (shown.top + shown.bottom) / 2 };
-  const fingers = (apart: number) => [
-    { x: middle.x - apart, y: middle.y, id: 1 },
-    { x: middle.x + apart, y: middle.y, id: 2 },
-  ];
-  const touch = await page.context().newCDPSession(page);
-  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(from) });
-  const steps = 10;
-  for (let step = 1; step <= steps; step++) {
-    await touch.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: fingers(from + ((to - from) * step) / steps),
-    });
-  }
-  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }

@@ -113,6 +113,7 @@ function CalendarDay({
       onOpenItem={opened.open}
       onAddAt={opened.addAt}
       onShow={(date) => show({ span: "day", date })}
+      onView={show}
       title={
         <CalendarTitleRow
           view={{ span: "day", date: day }}

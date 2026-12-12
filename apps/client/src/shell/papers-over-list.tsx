@@ -111,6 +111,7 @@ export function PapersOverList<Paper extends string>({
   cardWidth = pile.card.width,
   list,
   paperView,
+  swaps = false,
   onTake,
   onLay,
 }: {
@@ -127,6 +128,10 @@ export function PapersOverList<Paper extends string>({
   cardWidth?: number;
   list: ReactNode;
   paperView: (paper: Paper) => ReactNode;
+  /** Whether the paper `onDesk` takes the place of the one lying over the list at once, rather
+   *  than rising out of the pile while that one goes back, as when two fingers gather one paper
+   *  into another. */
+  swaps?: boolean;
   /** Hears that `paper` is leaving the pile, before it's laid over the list. */
   onTake?: (paper: Paper) => void;
   /** Lays `paper` over the list, sending the one there back to the pile, or puts it back. */
@@ -163,6 +168,9 @@ export function PapersOverList<Paper extends string>({
   useLayoutEffect(() => {
     if (laysInPlace) desk.lay(onDesk, true);
   }, [desk, onDesk, laysInPlace]);
+  useLayoutEffect(() => {
+    if (swaps) desk.swap(onDesk);
+  }, [desk, onDesk, swaps]);
   const sized = size.width > 0 && size.height > 0;
   useLayoutEffect(() => {
     if (sized) desk.putAwayLeftFromWide();
@@ -584,6 +592,19 @@ class Desk<Paper> {
 
   landing(paper: Paper | undefined): CardBox | null {
     return this.layers.find((layer) => layer.paper === paper && layer.leaving)?.card ?? null;
+  }
+
+  swap(onDesk: Paper | null): void {
+    if (!onDesk || this.#lies(onDesk)) return;
+    for (const layer of this.layers) {
+      layer.drag.restAt(layer.at);
+      layer.drag.value.removeAllListeners();
+    }
+    this.layers = [];
+    this.#leftFromWide = null;
+    this.onDesk = onDesk;
+    this.#lieTitled(onDesk);
+    this.#redraw();
   }
 
   lay(onDesk: Paper | null, inPlace = false): void {

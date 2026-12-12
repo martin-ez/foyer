@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   Dimensions,
   type GestureResponderEvent,
+  type HostInstance,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -25,6 +26,7 @@ import { usePageFitting } from "./page-fit";
 import { PageScale, SheetRoom, SheetScale } from "./page-scale";
 import { swipeAfterPoints } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
+import { changesPaper, type PaperWay, paperWayOf, usePaperChange } from "./paper-change";
 import { pullAfterPoints, usePaperPull } from "./paper-pull";
 import {
   cleared,
@@ -59,9 +61,9 @@ const topSlop = 0.5;
 
 const stillAfterLifting = 120;
 
-/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet, so it
- *  all moves in every frame of a pinch, drawn sharp again once it rests. A touch that moves or zooms
- *  it isn't a tap, and a drag down from its top pulls off a paper it lies on. */
+/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet. From
+ *  its fitted size, two fingers move between papers where its view lets them. A touch that moves
+ *  or zooms it isn't a tap, and a drag down from its top pulls off a paper it lies on. */
 export function PageSheet({
   size,
   ruling,
@@ -107,8 +109,16 @@ export function PageSheet({
   const turning = usePageTurning();
   const latestTurning = useRef(turning);
   latestTurning.current = turning;
+  const change = usePaperChange();
+  const changing = useRef(change);
+  changing.current = change;
+  const between = useRef<PaperWay | null>(null);
+  const decides = useRef(false);
+  const fingersAt = useRef<Point | null>(null);
+  const sheetView = useRef<HostInstance>(null);
   const sized = useRef(size);
   sized.current = size;
+  const { width: pageWidth, height: pageHeight } = size;
   const [laidOut, setLaidOut] = useState<Size | null>(null);
   const view = useMemo<Desk | null>(
     () => laidOut && { ...laidOut, aside, across, down, from, margin },
@@ -148,22 +158,9 @@ export function PageSheet({
     const spread = spreading.current;
     if (spread && (!spread.byLayout || spread.width > spread.smallest + spreadSlop)) return;
     followed.current = true;
-    const margin = shown.margin ?? deskMargin;
-    const top = shown.height / fit / 2 - margin / fit;
-    const fromLeft = {
-      x: (shown.width / 2 - Math.max(margin, shown.aside ?? 0)) / fit + (from ?? 0),
-      y: top,
-    };
-    const middle =
-      fitBy === "width"
-        ? shown.across
-          ? fromLeft
-          : { x: size.width / 2, y: top }
-        : fitBy === "height"
-          ? fromLeft
-          : { x: size.width / 2, y: size.height / 2 };
-    zoomTo(scroll.current, partShown(shown, fit, middle), false);
-  }, [fit, fitBy, size.width, size.height, from]);
+    const page = { width: pageWidth, height: pageHeight };
+    zoomTo(scroll.current, fittedPart({ ...shown, from }, page, fit, fitBy), false);
+  }, [fit, fitBy, pageWidth, pageHeight, from]);
   const opening = view ? openingCamera(view, size, fitBy) : null;
   const left = opening?.x ?? 0;
   const top = opening?.y ?? 0;
@@ -180,14 +177,49 @@ export function PageSheet({
     on: false,
     still: null,
   });
+  const fittedNow = () => {
+    const spread = spreading.current;
+    if (spread && !(spread.byLayout && spread.width <= spread.smallest + spreadSlop)) return false;
+    const zoom = zoomed.current ?? fitted.current;
+    return Math.abs(zoom - fitted.current) * sized.current.width <= spreadSlop;
+  };
   const lettingGo = useCallback(() => {
     const held = fingers.current;
     if (held.still) clearTimeout(held.still);
     held.still = null;
     if (!held.on) return;
     held.on = false;
-    spreading.current?.onLetGo();
-  }, []);
+    decides.current = false;
+    const way = between.current;
+    if (!way) {
+      spreading.current?.onLetGo();
+      return;
+    }
+    const layBack = () => {
+      between.current = null;
+      const shown = shownView.current;
+      if (shown)
+        zoomTo(scroll.current, fittedPart(shown, sized.current, fitted.current, fitBy), true);
+    };
+    const page = sized.current;
+    const change = changing.current;
+    const width = (zoomed.current ?? fitted.current) * page.width;
+    if (!change || !changesPaper(way, fitted.current * page.width, width)) {
+      layBack();
+      return;
+    }
+    sheetView.current?.measureInWindow((x, y, width, height) => {
+      const shown = { x, y, width, height };
+      const scale = page.width > 0 ? width / page.width : 0;
+      const at = fingersAt.current;
+      const onPage =
+        at && scale > 0
+          ? { x: (at.x - x) / scale, y: (at.y - y) / scale }
+          : { x: page.width / 2, y: page.height / 2 };
+      const moved = way === "gather" ? change.gather(shown) : change.open(onPage, shown);
+      if (!moved) layBack();
+    });
+  }, [fitBy]);
   useEffect(
     () => () => {
       if (fingers.current.still) clearTimeout(fingers.current.still);
@@ -213,6 +245,14 @@ export function PageSheet({
       clearTimeout(held.still);
       held.still = setTimeout(lettingGo, stillAfterLifting);
     }
+    const factor = zoomScale !== undefined && zoomScale > 0 ? zoomScale / fitted.current : 1;
+    const change = changing.current;
+    if (decides.current && change && Math.abs(factor - 1) * sized.current.width > spreadSlop) {
+      decides.current = false;
+      const way = paperWayOf(change, factor);
+      if (way === "gather" || way === "open") between.current = way;
+    }
+    if (between.current) return;
     const spread = spreading.current;
     if (!spread || !held.on || !followed.current || zoomScale === undefined || !(zoomScale > 0)) {
       return;
@@ -222,11 +262,22 @@ export function PageSheet({
       width > spread.smallest + spreadSlop || spread.width > spread.smallest + spreadSlop;
     if (spreads && Math.abs(width - spread.width) > spreadSlop) spread.onWidth(width);
   };
-  const touchedDown = ({ nativeEvent }: GestureResponderEvent) => {
+  const followFingers = ({ nativeEvent }: GestureResponderEvent) => {
+    const [one, two] = nativeEvent.touches;
+    if (one && two) {
+      fingersAt.current = { x: (one.pageX + two.pageX) / 2, y: (one.pageY + two.pageY) / 2 };
+    }
+  };
+  const touchedDown = (event: GestureResponderEvent) => {
+    const { touches } = event.nativeEvent;
     const held = fingers.current;
     if (held.still) clearTimeout(held.still);
     held.still = null;
-    held.on = nativeEvent.touches.length > 0;
+    held.on = touches.length > 0;
+    if (touches.length === 2 && !between.current) {
+      decides.current = changing.current !== null && fittedNow();
+    }
+    followFingers(event);
     spreading.current?.onCatch();
   };
   const lifted = ({ nativeEvent }: GestureResponderEvent) => {
@@ -315,6 +366,9 @@ export function PageSheet({
     });
   }, [scale]);
   const frame = view && fit > 0 ? { camera: openingCamera(view, size, fitBy), size } : null;
+  const gathersFromHere =
+    change?.gathers === true &&
+    (!spread || (spread.byLayout && spread.width <= spread.smallest + spreadSlop));
   const touched = ({ nativeEvent }: GestureResponderEvent) => {
     const at = { x: nativeEvent.locationX, y: nativeEvent.locationY };
     if (at.x >= 0 && at.y >= 0 && at.x <= size.width && at.y <= size.height) onPoint?.(at);
@@ -366,6 +420,7 @@ export function PageSheet({
       style={styles.desk}
       onLayout={onLayout}
       onTouchStart={touchedDown}
+      onTouchMove={followFingers}
       onTouchEnd={lifted}
       accessibilityLabel={label}
       {...(turning?.swipes || pull ? swipeOrPull.panHandlers : null)}
@@ -380,7 +435,8 @@ export function PageSheet({
             bounces={pull === null}
             contentContainerStyle={sheet}
             minimumZoomScale={
-              spread && size.width > 0 ? spread.smallest / size.width : limits.smallest
+              (spread && size.width > 0 ? spread.smallest / size.width : limits.smallest) *
+              (gathersFromHere ? pageZoom.gathered : 1)
             }
             maximumZoomScale={
               spread && size.width > 0 ? spread.largest / size.width : limits.largest
@@ -394,6 +450,7 @@ export function PageSheet({
             showsVerticalScrollIndicator={false}
           >
             <View
+              ref={sheetView}
               style={[sheet, ruling?.sheets ? null : paper]}
               onTouchStart={touched}
               onTouchMove={touched}
@@ -476,6 +533,24 @@ function DrawnOnSheet({
       ))}
     </>
   );
+}
+
+function fittedPart(view: Desk, size: PageSize, fit: number, fitBy: Fit): PagePart {
+  const margin = view.margin ?? deskMargin;
+  const top = view.height / fit / 2 - margin / fit;
+  const fromLeft = {
+    x: (view.width / 2 - Math.max(margin, view.aside ?? 0)) / fit + (view.from ?? 0),
+    y: top,
+  };
+  const middle =
+    fitBy === "width"
+      ? view.across
+        ? fromLeft
+        : { x: size.width / 2, y: top }
+      : fitBy === "height"
+        ? fromLeft
+        : { x: size.width / 2, y: size.height / 2 };
+  return partShown(view, fit, middle);
 }
 
 function roomAtRest(rest: Rest | null, view: Desk | null, page: PageSize, fit: Fit) {
