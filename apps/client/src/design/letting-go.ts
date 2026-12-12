@@ -1,8 +1,9 @@
 import type { LetGoPoint } from "./tokens";
 
 /** How long a flick of a row that `carries` goes on at its speed, in milliseconds, to find the
- *  rest it comes to: a quick flick passes several. */
-export const flickCarriesMs = 400;
+ *  rest it comes to: as far as a snapping row slows to a stop on iOS, so that a flick brings the
+ *  next card and only a hard one passes several. */
+export const flickCarriesMs = 100;
 
 /** Where paper let go of at `at` comes to rest among `rests`, moving `speed` drag units a
  *  millisecond: flicked, at the next rest that way, or further where it `carries`; past `letGoAt`
