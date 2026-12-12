@@ -2,6 +2,8 @@
 
 Foyer is a household planner for tasks, calendar and notes that feels like paper. The README explains the project and how to run it, and `docs/development.md` how to work on it. Read `apps/client/AGENTS.md` before changing the app.
 
+The `AGENTS.md` files hold the rules for building Foyer, not a description of it. Change them only when how Foyer is built changes, never to describe a feature: the design's boards say how it looks and behaves, `decisions/` says why, and the code says how.
+
 ## How Foyer is built for now
 
 - **Views follow the design.** The owner has designed how Foyer looks and how people move through it, on the boards of the [Foyer design](https://claude.ai/artifact/AnfyRSz4KZzgGi9LPSuANa), which is private to the owner: read them with the Artifact tool. The Design system page holds the foundations, pages, items and controls; the Layouts page, the five layouts every view uses; the Views page, each view on a phone, an iPad and a desktop; and the Navigation page, how the views connect. Build a view as its boards show it, with the colours, type, depth and sizes in `apps/client/src/design/`, never values of its own. Views not yet rebuilt from the boards are still wireframes. Where the boards don't show something a view needs, choose it yourself, in the boards' style, and say so in the pull request.
@@ -14,7 +16,7 @@ Foyer is a household planner for tasks, calendar and notes that feels like paper
 Check a change yourself before asking for review, with the checks that fit it, as `docs/development.md` explains:
 
 - **Every change:** `pnpm check` and `pnpm test`.
-- **A change to the app, or to what the backend answers it:** look at what it does in the running web app, in an iPad's and a phone's viewport. Views follow the design, so check how a view looks against its boards as well as what it does. The web checks in `apps/client/web-checks/` are a tool for this, not a requirement, and CI doesn't run them: run one only when it covers a flow your change could break, such as `pnpm --filter @foyer/client check-web capture`, as `apps/client/AGENTS.md` explains.
+- **A change to the app, or to what the backend answers it:** look at what it does in the running web app, in an iPad's and a phone's viewport. Views follow the design, so check how a view looks against its boards as well as what it does. The web checks in `apps/client/web-checks/` are a tool for this, not a requirement, and CI doesn't run them: run one only when it covers a flow your change could break, such as `pnpm --filter @foyer/client check-web capture`, as `apps/client/web-checks/README.md` explains.
 - **A change to how the web app is built, loaded or served,** such as its export, how it loads a view's files, or how the Worker serves them: `pnpm --filter @foyer/client check-web-export`, which checks the web app as deploys export and serve it, including a deploy under an open tab.
 - **A change to the app's code, its dependencies or `app.json`:** `pnpm --filter @foyer/client check-ios-bundle`, the closest a cloud session gets to the iPad.
 - **A change to code only the iPad app runs,** such as the Keychain or the Pencil, **when you're on a Mac:** `pnpm --filter @foyer/client check-ios-simulator`, which opens the iPad app on the simulator, signs in and takes screenshots. When the change adds or changes something people do on the iPad, also check that, in `apps/client/ios-checks/`. Cloud sessions can't run it, since it needs macOS.
