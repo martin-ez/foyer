@@ -67,16 +67,15 @@ export type Swipe =
 
 /** A place opened by a swipe along the title row, whose view prints as it arrives: the swipe went
  *  `way`, printed `name` in the title's place, if it got that far, and lays the place's paper over
- *  a phone's list `withPaper`, as one lay over the list it left. Or the place in front laid out
- *  again for a window that has changed between wide and a phone's width, `relaid`, as it was
- *  laid out `wasWide` before, whose paper travels from where it lay, `from` points across the
- *  desk. */
+ *  a phone's list `withPaper`, as one lay over the list it left. */
 export type Arrival = {
   key: number;
   to: Place;
   way: Way;
   name: string | null;
   withPaper: boolean;
+  /** Or the place in front laid out again for a window changed between wide and a phone's width:
+   *  as it was laid out before, `wasWide`, its paper travelling from `from` points across. */
   relaid: { wasWide: boolean; from: number } | null;
 };
 
@@ -124,9 +123,7 @@ export const PlaceSwipeProvider = PlaceSwipeContext.Provider;
 
 /** The swipe along the title row of the view in front, `inFront`, among `places`: while the cards
  *  are still, `idle`, a finger moves the desk's printing toward the place beside, which opens past
- *  a third of the row, as the paper on a desk `size` wide travels off and the new place's in. When
- *  the window changes between `wide` and a phone's width, the view in front prints again in place
- *  as it arrives, and its paper travels from where it lay to where it lies now. */
+ *  a third of the row, as the paper on a desk `size` wide travels off and the new place's in. */
 export function usePlaceSwipe({
   inFront,
   places,
@@ -140,6 +137,8 @@ export function usePlaceSwipe({
   spaces: readonly Space[];
   idle: boolean;
   size: { width: number; height: number };
+  /** Whether the window is wide: as that changes, the view in front prints again in place as it
+   *  arrives, and its paper travels from where it lay to where it lies now. */
   wide: boolean;
 }): PlaceSwipeFrame {
   const [swipe, setSwipeNow] = useState<Swipe>({ at: "still" });
@@ -602,12 +601,11 @@ export function useLayOnArrival(lay: () => void) {
 
 let lastPaper = 0;
 
-/** How the paper the calling component lays on the desk travels with a swipe while `on`: `moving`
- *  off the desk and in, as far as `onLayout` measures it must, with what's `heldAcross` kept in
- *  place, or dissolving with Reduce Motion on. As the window's layout changes, it travels from
- *  where the paper lay before to where it lies now, unseen until it has been laid out. Null while
- *  its view isn't in front. */
+/** How the paper the calling component lays on the desk travels while `on`: `moving` off the
+ *  desk and in with a swipe, or from where it lay as the layout changes, with what's `heldAcross`
+ *  kept in place, or dissolving with Reduce Motion on. Null while its view isn't in front. */
 export function usePaperTravel(on: boolean): {
+  /** Measures where the paper lies on the desk, which sets how far it travels. */
   onLayout: (event: LayoutChangeEvent) => void;
   moving: {
     opacity: Animated.Value;

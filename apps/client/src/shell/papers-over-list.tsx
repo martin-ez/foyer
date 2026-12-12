@@ -100,9 +100,7 @@ export type CardWords = { name: string; line: string };
 
 /** A phone's `list` with the paper `onDesk` over it, under the view's title row, and the others
  *  piled in the corner as `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, a hold
- *  lifts one to swipe up, a pan down puts a paper back, and a touch stops one on its way. As the
- *  window narrows to a phone's width with no paper laid, the paper that lay beside the list goes
- *  into the pile. */
+ *  lifts one to swipe up, a pan down puts a paper back, and a touch stops one on its way. */
 export function PapersOverList<Paper extends string>({
   papers,
   home,
@@ -120,7 +118,8 @@ export function PapersOverList<Paper extends string>({
   papers: readonly Paper[];
   /** The paper that is the place's card, rising out of the pile on its way out to the cards. */
   home: Paper;
-  /** The paper that lies beside the list on a wide screen, such as a space's notebook. */
+  /** The paper that lies beside the list on a wide screen, such as a space's notebook, which goes
+   *  into the pile as the window narrows to a phone's width with no paper laid. */
   besideList?: Paper;
   onDesk: Paper | null;
   words: Readonly<Record<Paper, CardWords>>;
@@ -166,7 +165,7 @@ export function PapersOverList<Paper extends string>({
   }, [desk, onDesk, laysInPlace]);
   const sized = size.width > 0 && size.height > 0;
   useLayoutEffect(() => {
-    if (sized) desk.putAwayLeft();
+    if (sized) desk.putAwayLeftFromWide();
   }, [desk, sized]);
   useEffect(() => desk.lay(onDesk), [desk, onDesk]);
   useEffect(
@@ -541,15 +540,13 @@ class Desk<Paper> {
   readonly listTitle: Animated.Value;
   place: (paper: Paper) => CardBox = () => ({ left: 0, top: this.height, width: this.width });
   #keys = 0;
-  #left: Layer<Paper> | null = null;
+  #leftFromWide: Layer<Paper> | null = null;
   #lifted: { paper: Paper; card: CardBox } | null = null;
   #titled: Layer<Paper> | null = null;
   #turning: Animated.CompositeAnimation | null = null;
   readonly #redraw: () => void;
 
-  /** A desk with `onDesk` lying over the list, or with `left` lying there, to go into the pile
-   *  once the desk has its size. */
-  constructor(onDesk: Paper | null, redraw: () => void, left: Paper | null = null) {
+  constructor(onDesk: Paper | null, redraw: () => void, leftFromWide: Paper | null = null) {
     this.#redraw = redraw;
     this.onDesk = onDesk;
     this.listTitle = new Animated.Value(onDesk ? 0 : 1);
@@ -557,17 +554,16 @@ class Desk<Paper> {
       const layer = this.#newLayer(onDesk, { left: 0, top: 0, width: 0 }, 0, null);
       layer.title.setValue(1);
       this.#titled = layer;
-    } else if (left) {
-      this.#left = this.#newLayer(left, { left: 0, top: 0, width: 0 }, 0, null);
+    } else if (leftFromWide) {
+      this.#leftFromWide = this.#newLayer(leftFromWide, { left: 0, top: 0, width: 0 }, 0, null);
     }
   }
 
-  /** Puts the paper the desk was made with left lying over the list into the pile. */
-  putAwayLeft(): void {
-    const left = this.#left;
-    this.#left = null;
-    if (!left || left.leaving) return;
-    this.putBack(left);
+  putAwayLeftFromWide(): void {
+    const laid = this.#leftFromWide;
+    this.#leftFromWide = null;
+    if (!laid || laid.leaving) return;
+    this.putBack(laid);
     this.#retitle();
     this.#redraw();
   }
@@ -596,7 +592,7 @@ class Desk<Paper> {
       if (layer.paper === onDesk && !(layer.leaving && this.#lies(onDesk))) {
         layer.leaving = false;
         if (!layer.resting && !layer.drag.held && layer.drag.heading !== 0) this.move(layer, 0);
-      } else if (!layer.leaving && layer !== this.#left) {
+      } else if (!layer.leaving && layer !== this.#leftFromWide) {
         this.putBack(layer);
       }
     }

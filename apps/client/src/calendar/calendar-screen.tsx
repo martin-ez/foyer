@@ -95,7 +95,6 @@ function CalendarDay({
 }: {
   day: string;
   today: string;
-  /** Told how far the day's page has spread from beside its list. */
   onSpread: (spread: Spread) => void;
   onView: (view: CalendarView) => void;
 }) {

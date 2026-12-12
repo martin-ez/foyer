@@ -1,7 +1,6 @@
-/** Where a paper lies as it travels, in points across from its place `at` on a desk `deskWidth`
- *  wide: off the desk's left edge, at its place, and where it comes in from, off the desk's right
- *  edge, or, as the window's layout changes, where it lay before, `from` points across the desk,
- *  but no further right than the desk's edge. */
+/** Where a paper travels, in points across from its place `at` on a desk `deskWidth` wide: off
+ *  the desk's left edge, at its place, and where it comes in from: off the desk's right edge, or
+ *  as the layout changes, where it lay, `from` points across, no further right than the edge. */
 export function travelReach(
   at: { x: number; width: number },
   deskWidth: number,
