@@ -71,6 +71,40 @@ test("puts a space's notebook on its fresh page into the corner when the window 
   await expect(notebookInCorner(page)).toBeHidden();
 });
 
+test("lays a space's notebook that had the whole width over its list when the window narrows, though on its fresh page, and gives it the whole width again when it widens", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const space = await openSpaceOfItsOwn(page);
+  await openNotebookOf(page, space);
+  await expect(freshPage(page)).toBeVisible();
+  const wide = page.viewportSize() ?? { width: 1194, height: 834 };
+
+  await resizeTo(page, phoneWide);
+  await expect(notebookOnItsOwn(page)).toBeVisible();
+  await expect(freshPage(page)).toBeVisible();
+  await expect(notebookInCorner(page)).toBeHidden();
+
+  await resizeTo(page, wide);
+  await expect(notebookOnItsOwn(page)).toBeVisible();
+  await expect(freshPage(page)).toBeVisible();
+});
+
+test("keeps the Calendar's week laid over the list when the window narrows, and shows it again when it widens", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openApp(page);
+  await openCard(page, "Calendar");
+  const week = page.getByRole("radio", { name: "Week" });
+  await week.click();
+  await expect(week).toBeChecked();
+  const wide = page.viewportSize() ?? { width: 1194, height: 834 };
+
+  await resizeTo(page, phoneWide);
+  await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page and month");
+  await resizeTo(page, wide);
+  await expect(week).toBeChecked();
+});
+
 test("puts the Calendar's day page into the pile when the window narrows, unless it had the whole width, when it lies over the list", {
   tag: oneViewport,
 }, async ({ page }) => {
