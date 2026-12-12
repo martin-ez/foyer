@@ -17,10 +17,8 @@ import { useToday } from "../shell/today";
 import { useKeepPointer } from "../text/keep-pointer";
 import { untitledNoteTitle, whereNoteLives } from "./notes";
 
-/** A note just captured, on its own first page, as a layer covering a phone's view: a bar saying
- *  where it lives, with the page's tools and Done, over the page, whose title is a field. On the
- *  web the cursor waits in its body; on the iPad the Pencil writes on it straight away, and the
- *  keyboard comes only once the title is tapped. Done, or pulling it down, puts it away into its
+/** A note just captured, alone on its first page as a layer: a bar saying where it lives, with
+ *  Done, over the page, whose title is a field. Done, or pulling it down, puts it into its
  *  notebook, or back into the capture button while nothing has made it, so nothing is kept. */
 export function CapturedNote({ spaceId, noteId }: { spaceId: string; noteId: string }) {
   const { wide } = useLayout();
@@ -31,7 +29,7 @@ export function CapturedNote({ spaceId, noteId }: { spaceId: string; noteId: str
   );
 }
 
-const typesFirst = Platform.OS === "web";
+const cursorWaitsInTheBody = Platform.OS === "web";
 
 const bodyStart = { x: notebookPrint.guides.sides, y: notebookPrint.guides.top };
 
@@ -98,7 +96,7 @@ function NoteOnItsPage({ spaceId, noteId }: { spaceId: string; noteId: string })
           <PageView
             page={page}
             onOpenItem={openItem}
-            textWaits={typesFirst ? { at: bodyStart, asked } : undefined}
+            textWaits={cursorWaitsInTheBody ? { at: bodyStart, asked } : undefined}
           >
             <TitleOnPage
               title={title}
@@ -106,7 +104,7 @@ function NoteOnItsPage({ spaceId, noteId }: { spaceId: string; noteId: string })
               onFocus={() => type(title)}
               onDone={(next) => {
                 keepTitle();
-                if (next && typesFirst) setAsked((was) => was + 1);
+                if (next && cursorWaitsInTheBody) setAsked((was) => was + 1);
               }}
             />
           </PageView>
@@ -116,9 +114,6 @@ function NoteOnItsPage({ spaceId, noteId }: { spaceId: string; noteId: string })
   );
 }
 
-/** The bar across the top of a note just captured, which pulls it down: `where` it lives and the
- *  page's tools, or the text's in their place while text is edited, and Done, which finishes the
- *  text too and puts the note away. */
 function NoteBar({ where }: { where: string }) {
   const close = useCloseLayer();
   const handle = useLayerHandle();
@@ -153,8 +148,6 @@ function NoteBar({ where }: { where: string }) {
 const titleLook = textStyle(notebookPrint.head.title.look);
 const titleHeight = notebookPrint.head.title.look.size * notebookPrint.head.title.look.lineHeight;
 
-/** The note's title where its page prints it, in its points, as a field: tapped, it brings the
- *  keyboard; Return, or leaving it, keeps what's typed, `next` after Return. */
 function TitleOnPage({
   title,
   onChange,

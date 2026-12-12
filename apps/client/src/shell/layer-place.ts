@@ -11,8 +11,7 @@ const steps = 3;
 
 /** Where the layer `depth` layers above the first lies in `view`: on a wide screen as tall as it
  *  allows, in its middle, Close beside its top-right corner; on a phone at its foot, full width,
- *  Close above its corner, or the whole view when it's `whole`. Each layer on top lies a step right
- *  and down, its foot kept. */
+ *  Close above its corner, or the whole view while `whole`. Each on top steps right and down. */
 export function layerPlace({
   view,
   wide,
@@ -61,9 +60,9 @@ export function layerPlace({
   };
 }
 
-/** Where a page put away goes on a phone, in `view`'s points: into its notebook, the front card of
- *  the pile in the bottom-left corner, as much of it as shows; or back into the capture button, in
- *  the bottom-right corner. On a wide screen, with no pile, none: it goes back where it came from. */
+/** Where a page put away goes on a phone, in `view`'s points: into its notebook, the pile's front
+ *  card in the bottom-left corner, as much of it as shows, or back into the capture button in the
+ *  bottom-right corner. None on a wide screen, with no pile: it goes back where it came from. */
 export function putAwayInto(view: Size, wide: boolean, into: "notebook" | "button"): Box | null {
   if (wide) return null;
   if (into === "button") {

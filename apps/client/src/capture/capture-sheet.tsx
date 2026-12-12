@@ -67,7 +67,6 @@ const kinds: Record<CaptureKind, { title: string; picture: PictureName; writes: 
 };
 const kindsInOrder: CaptureKind[] = ["task", "note", "event"];
 
-/** The kinds written on the capture's line: a note opens on its own page instead. */
 type OnTheLine = Exclude<CaptureKind, "note">;
 
 const useNativeDriver = Platform.OS !== "web";
@@ -83,9 +82,8 @@ type Pasted = { lines: readonly string[]; before: string; after: string };
 const sent = sizes.captureSheet.sent;
 
 /** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
- *  Return. Once something's written, or from the start for what the view gives, chips say where it
- *  goes and when and open a line for details; once added, a line says where it went. Picking Note
- *  grows the note's own page out of the sheet, titled with what's written. */
+ *  Return. Chips say where it goes and when, and open a line for details; once added, a line says
+ *  where it went. Picking Note opens the note's own page, titled with what's written. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openCapturedNote = useOpenCapturedNote();

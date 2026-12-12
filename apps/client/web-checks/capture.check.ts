@@ -30,7 +30,7 @@ import {
 } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { closeAllCards, onPhone, openCard, showAllCards } from "./moving";
-import { freshPage, notebookInCorner, notePage, openNotebookOf } from "./notes";
+import { chooseFromNoteMenu, freshPage, notebookInCorner, notePage, openNotebookOf } from "./notes";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -273,8 +273,6 @@ test("changes the kind from the icon at the line's start, keeping what's typed",
   await expect(captureField(page)).toHaveValue("Bins out");
 });
 
-/** Expects the open space's notebook to hold `count` notes: as its card in the corner of a phone's
- *  view says, and on a wide screen by its pages, one more for its fresh page. */
 async function expectNotes(page: Page, count: number) {
   if (onPhone(page)) {
     await expect(notebookInCorner(page)).toHaveAccessibleName(
@@ -286,16 +284,14 @@ async function expectNotes(page: Page, count: number) {
   await expect(notebookBar.getByText(new RegExp(`^Page \\d+ of ${count + 1}$`))).toBeVisible();
 }
 
-/** Pulls the note open in front of the view down by the bar across its top, far enough to let it
- *  go: a few points within the bar first, so that the bar takes the pull before the mouse leaves
- *  it for the page. */
-async function pullNoteDown(page: Page, note: Locator) {
+async function pullNoteDownByItsBar(page: Page, note: Locator) {
   const bar = await boxOf(note.getByText(/ · /));
   const { height = 0 } = page.viewportSize() ?? {};
   const x = bar.x + 8;
+  const pulledWithinTheBar = bar.y + 14;
   await page.mouse.move(x, bar.y + 2);
   await page.mouse.down();
-  await page.mouse.move(x, bar.y + 14, { steps: 4 });
+  await page.mouse.move(x, pulledWithinTheBar, { steps: 4 });
   await page.mouse.move(x, height * 0.8, { steps: 12 });
   await page.mouse.up();
 }
@@ -321,16 +317,19 @@ test("opens a note from the capture as a whole page, titled with what's typed, a
   await expect(note.getByRole("textbox", { name: "Text" })).toBeFocused();
   await saveScreenshot(page, testInfo, "capture-note-opened");
   await page.keyboard.type(written);
+  await expect(note.getByText(`${space} · `, { exact: false })).toBeHidden();
   await expect(note.getByRole("button", { name: "Done", exact: true })).toHaveCount(1);
   await saveScreenshot(page, testInfo, "capture-note-written");
+  const renamed = `Gran's 90th party ${Date.now()}`;
+  await note.getByRole("textbox", { name: "Title" }).fill(renamed);
   await note.getByRole("button", { name: "Done", exact: true }).click();
 
-  await itemGone(page, `Note: ${title}`);
+  await itemGone(page, `Note: ${renamed}`);
   await saved(page);
   await expectNotes(page, 1);
   await openNotebookOf(page, space);
   if (!onPhone(page)) await page.getByRole("button", { name: "Previous page" }).click();
-  await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(notePage(page, renamed, 1)).toBeVisible();
   await expect(page.getByRole("button", { name: written, exact: true })).toBeVisible();
 });
 
@@ -363,10 +362,41 @@ test("opens an untitled note from the capture, made only once something is put o
   const note = itemLayer(page, `Note: ${title}`);
   await expect(note).toBeVisible();
   await expect(note.getByRole("textbox", { name: "Text" })).toBeFocused();
-  await pullNoteDown(page, note);
+  await pullNoteDownByItsBar(page, note);
   await itemGone(page, `Note: ${title}`);
   await saved(page);
   await expectNotes(page, 1);
+});
+
+test("says a note opened from the capture isn't here any more once it's deleted on another device", async ({
+  page,
+}) => {
+  await open(page);
+  const space = await createSpaceOfItsOwn(page);
+  await openSpace(page, space);
+  const title = `Spare keys ${Date.now()}`;
+  await openCapture(page);
+  await captureField(page).fill(title);
+  await openNoteFromCapture(page);
+  await expect(itemLayer(page, `Note: ${title}`)).toBeVisible();
+  await saved(page);
+
+  const other = await sameMemberOnAnotherDevice(page);
+  await openNotebookOf(other, space);
+  await other.getByRole("button", { name: "Previous page" }).click();
+  await expect(notePage(other, title, 1)).toBeVisible();
+  await chooseFromNoteMenu(other, "Delete note");
+  await other
+    .getByRole("dialog", { name: `Delete “${title}”?` })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await saved(other);
+
+  const gone = page.getByText("This isn't here any more.");
+  await expect(gone).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(gone).toBeHidden();
+  await expectNotes(page, 0);
 });
 
 test("captures an event, from the next whole hour, on the day the Calendar shows or else today, in the space it's captured from or else the one last picked", async ({

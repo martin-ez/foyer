@@ -71,7 +71,6 @@ type Layer = {
   id: number;
   opened: Opened;
   from: Box | Point | null;
-  /** Where it shrinks into as it closes, in the stack's points, when not back into `from`. */
   to: Box | null;
   key: string | null;
   closing: boolean;
@@ -449,8 +448,6 @@ function LayerStack({
 
 const pageShape = { width: 595.28, height: 841.89 };
 
-/** Whether a layer covers a phone's whole view and closes with a Done of its own, rather than a
- *  Close beside it, as a note just captured does. */
 function coversView(layer: Layer | undefined): boolean {
   return layer?.opened.kind === "note";
 }

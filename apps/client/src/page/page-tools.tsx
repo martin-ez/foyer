@@ -48,9 +48,8 @@ type Holder = {
 const PageToolsContext = createContext<Holder | null>(null);
 
 /** Holds the tools of the page inside it, for its bar, the view's title row while `inTitle`, or an
- *  item's head to show with `usePageTools`; while `compact`, as on a phone, behind one picture.
- *  With `finishesText`, the bar's own Done finishes the text being edited, so the text's tools have
- *  none. A page outside any holder shows no tools. */
+ *  item's head with `usePageTools`; while `compact`, behind one picture; with `finishesText`, for
+ *  a bar whose own Done finishes the text. A page outside any holder shows no tools. */
 export function PageToolsHolder({
   inTitle,
   compact = false,

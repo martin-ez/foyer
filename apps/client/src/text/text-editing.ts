@@ -40,7 +40,7 @@ import {
 /** How many levels a list item can be nested. */
 export const indentLimit = 5;
 
-/** New text waiting where the cursor is, before anything is typed: its group and its first block, as
+/** New text waiting where the cursor is, before anything is typed: its group and first block, as
  *  they'll be made once something is, and the `box` its page shows in, as a shown group's. */
 export type WaitingText = { group: TextGroup; block: TextBlock; box: Box };
 
