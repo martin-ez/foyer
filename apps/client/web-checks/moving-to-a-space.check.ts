@@ -40,7 +40,7 @@ function message(page: Page, said: string): Locator {
   return page.getByRole("status").filter({ hasText: said });
 }
 
-async function carryOnto(page: Page, title: string, onto: string, screenshotOver?: string) {
+async function liftRow(page: Page, title: string) {
   let row = await boxOf(taskRow(page, title));
   await expect
     .poll(async () => {
@@ -54,6 +54,10 @@ async function carryOnto(page: Page, title: string, onto: string, screenshotOver
   await page.mouse.down();
   await page.mouse.move(start.x, start.y + 12, { steps: 3 });
   await expect(tray(page)).toBeVisible();
+}
+
+async function carryOnto(page: Page, title: string, onto: string, screenshotOver?: string) {
+  await liftRow(page, title);
   const card = tray(page).getByRole("img", { name: new RegExp(`^${onto}, `) });
   let shelf = await boxOf(tray(page));
   await page.mouse.move(shelf.x + shelf.width / 2, shelf.y + shelf.height / 2, { steps: 10 });
@@ -105,6 +109,38 @@ test("moves a task to another space by dropping it on that space's card, and Und
   await expectOnAnotherDevice.poll(() => namesIn(other, to)).toEqual([bulbs]);
   await openSpace(page, to);
   await expect.poll(() => namesIn(page, to)).toEqual([bulbs]);
+});
+
+test("leaves a task where it was, saying nothing, when it's let go off its list or on the tray beside the cards", async ({
+  page,
+}, testInfo) => {
+  const from = await openSpaceOfItsOwn(page);
+  const first = await addTask(page, `Renew the car tax ${Date.now()}`);
+  const bulbs = await addTask(page, `Light bulbs ${Date.now()}`);
+  const third = await addTask(page, `Book flights ${Date.now()}`);
+
+  await liftRow(page, bulbs);
+  const title = await boxOf(viewTitle(page));
+  await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2, { steps: 10 });
+  await saveScreenshot(page, testInfo, "carried-off-the-list");
+  await page.mouse.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect.poll(() => namesIn(page, from)).toEqual([first, bulbs, third]);
+  await expect(taskRow(page, bulbs)).toBeVisible();
+
+  await liftRow(page, bulbs);
+  const shelf = await boxOf(tray(page));
+  const last = await boxOf(tray(page).getByRole("img").last());
+  const beside = { x: last.x + last.width + 24, y: last.y + last.height / 2 };
+  expect(beside.x).toBeLessThan(shelf.x + shelf.width);
+  await page.mouse.move(beside.x, beside.y, { steps: 10 });
+  await page.mouse.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeHidden();
+  await expect.poll(() => namesIn(page, from)).toEqual([first, bulbs, third]);
+  await saved(page);
 });
 
 test("moves a task from a day's list to another space, where the list still shows it", async ({

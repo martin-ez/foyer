@@ -10,7 +10,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { feel, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
+import { FingerSpeed } from "../design/letting-go";
+import { feel, letGo, moveAt, reducingMotion, useLift, useReduceMotion } from "../design/motion";
 import { text, useLayout } from "../design/styles";
 import {
   boxShadow,
@@ -42,7 +43,7 @@ import {
 
 /** A row picked up off a list: its item, how the row looks, where it lay in the window, where it
  *  was picked up, and what to call once it has gone where it goes, into a card, back into its
- *  list, or wherever its list moves it, so the list can show its row again. */
+ *  place, or wherever its list lays it, so the list can show its row again. */
 export type Carried = {
   item: Item;
   look: ReactNode;
@@ -58,13 +59,16 @@ export type Carrying = {
   lift(carried: Carried): void;
   /** Moves the row to `at`. Returns whether it's over the tray. */
   move(at: Point): boolean;
-  /** Lets the row go `at`: on a card that takes it, its item moves there and the view offers Undo,
-   *  and on one that doesn't, the view says why. Returns false outside the tray, where the row's
-   *  list moves it within itself. */
-  drop(at: Point): boolean;
+  /** Lets the row go `at`, and says where it went: into a card that takes it, offering Undo, or else
+   *  on at the finger's speed as the tray drops, back to its place from the tray, saying why a card
+   *  refused it, and from outside the tray to `inList`, where its list lays it. */
+  drop(at: Point, inList: Point): Dropped;
   /** Puts the row back where it was picked up, as when the system takes the touch. */
   cancel(): void;
 };
+
+/** Where a row let go went: into a space's card, back to its place, or where its list lays it. */
+export type Dropped = "space" | "home" | "list";
 
 type Phase = "carrying" | "settling" | "leaving";
 
@@ -98,6 +102,8 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
   const [under, setUnder] = useState<number | null>(null);
   const [trayHeight, setTrayHeight] = useState(0);
   const [labelHeight, setLabelHeight] = useState(0);
+  const [lifts, setLifts] = useState(0);
+  const [landing, setLanding] = useState(false);
   const list = useHeldList(layerRef, shown !== null);
   const place = trayPlace({ layer, layout, list: list.box });
   const reduce = useReduceMotion();
@@ -119,6 +125,9 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
     cards: [] as CardLaidOut[],
     scrolled: 0,
     content: 0,
+    tracked: { x: 0, y: 0 } as Point,
+    speed: { x: new FingerSpeed(), y: new FingerSpeed() },
+    landed: null as (() => void) | null,
   });
   const latest = useRef({ member, state, sync, offer, wide: layout.wide });
   latest.current = { member, state, sync, offer, wide: layout.wide };
@@ -163,6 +172,13 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
       return over;
     };
     const inLayer = ({ x, y }: Point): Point => ({ x: x - now.origin.x, y: y - now.origin.y });
+    const track = (at: Point) => {
+      if (at.x === now.tracked.x && at.y === now.tracked.y) return;
+      now.tracked = at;
+      const time = performance.now();
+      now.speed.x.move(at.x, time);
+      now.speed.y.move(at.y, time);
+    };
     const show = (next: (was: Shown | null) => Shown | null) => {
       now.shown = next(now.shown);
       setShown(next);
@@ -183,12 +199,27 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
       motion.dim.stopAnimation();
       animate(motion.dim, 0, paces.travelOut).start();
     };
-    const goBack = (carried: Carried, then?: () => void) => {
+    const goTo = (carried: Carried, to: Point, then?: () => void) => {
       settling();
+      animate(motion.tray, 0, travel("out")).start();
+      if (reducingMotion()) {
+        carried.onSettled();
+        animate(motion.into, 1, paces.dissolve).start(() => {
+          leave();
+          then?.();
+        });
+        return;
+      }
+      const time = performance.now();
+      const target = inLayer(to);
+      now.landed = () => settled(carried, then);
       Animated.parallel([
-        animate(motion.point, inLayer(carried.from), paces.settle),
+        letGo(motion.point.x, target.x, now.speed.x.at(time) * 1000, useNativeDriver),
+        letGo(motion.point.y, target.y, now.speed.y.at(time) * 1000, useNativeDriver),
         animate(motion.narrow, 0, paces.settle),
-      ]).start(() => settled(carried, then));
+      ]).start(({ finished }) => {
+        if (finished) setLanding(true);
+      });
     };
     const goInto = (carried: Carried, index: number, then: () => void) => {
       settling();
@@ -229,29 +260,37 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
         now.scrolled = 0;
         now.cards.length = Math.min(now.cards.length, cards.length);
         now.pointer = carried.from;
+        now.landed = null;
+        now.tracked = carried.from;
+        const time = performance.now();
+        now.speed.x.start(carried.from.x, time);
+        now.speed.y.start(carried.from.y, time);
         motion.point.setValue(inLayer(carried.from));
         motion.narrow.setValue(0);
         motion.into.setValue(0);
         motion.dim.setValue(0);
         setOverTray(false);
         setUnder(null);
+        setLanding(false);
+        setLifts((count) => count + 1);
         scrollRef.current?.scrollTo({ x: 0, animated: false });
         show(() => ({ carried, cards, phase: "carrying" }));
         animate(motion.tray, 1, travel("in")).start();
       },
       move: (at) => {
         if (now.shown?.phase !== "carrying") return false;
+        track(at);
         return follow(inLayer(at));
       },
-      drop: (at) => {
+      drop: (at, inList) => {
         const shownNow = now.shown;
-        if (shownNow?.phase !== "carrying") return false;
+        if (shownNow?.phase !== "carrying") return "home";
+        track(at);
         const over = follow(inLayer(at));
         const { carried, cards } = shownNow;
         if (!over) {
-          settling();
-          settled(carried);
-          return false;
+          goTo(carried, inList);
+          return "list";
         }
         const index = now.under;
         const card = index === null ? undefined : cards[index];
@@ -265,15 +304,15 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
               undo: () => sync.putBack(carried.item.id, was),
             });
           });
-        } else {
-          const refusal = card?.refusal;
-          goBack(carried, refusal ? () => offer({ message: refusal }) : undefined);
+          return "space";
         }
-        return true;
+        const refusal = card?.refusal;
+        goTo(carried, carried.from, refusal ? () => offer({ message: refusal }) : undefined);
+        return "home";
       },
       cancel: () => {
         const shownNow = now.shown;
-        if (shownNow?.phase === "carrying") goBack(shownNow.carried);
+        if (shownNow?.phase === "carrying") goTo(shownNow.carried, shownNow.carried.from);
       },
     };
   }, [motion, list.measure]);
@@ -393,50 +432,96 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
               </ScrollView>
             </Animated.View>
             {ghost ? (
-              <Animated.View
-                aria-hidden
-                importantForAccessibility="no-hide-descendants"
-                style={[
-                  styles.ghost,
-                  {
-                    width: motion.narrow.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [ghost.width, ghost.narrowed],
-                    }),
-                    opacity: motion.into.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-                    transform: [
-                      { translateX: motion.point.x },
-                      { translateY: motion.point.y },
-                      {
-                        translateX: motion.narrow.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [
-                            -ghost.grab.x,
-                            -ghost.grab.x * (ghost.narrowed / ghost.width),
-                          ],
-                        }),
-                      },
-                      { translateY: -ghost.grab.y - (reduce ? 0 : liftedHold.raise) },
-                      { rotate: `${reduce ? 0 : liftedHold.turn}deg` },
-                      {
-                        scale: reduce
-                          ? 1
-                          : motion.into.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [liftedHold.scale, shrunkInCard],
-                            }),
-                      },
-                    ],
-                  },
-                ]}
-              >
-                {shown.carried.look}
-              </Animated.View>
+              <CarriedRow
+                key={lifts}
+                look={shown.carried.look}
+                ghost={ghost}
+                motion={motion}
+                held={shown.phase === "carrying" || !landing}
+                reduce={reduce}
+                onLanded={() => live.current.landed?.()}
+              />
             ) : null}
           </>
         ) : null}
       </View>
     </CarryingContext>
+  );
+}
+
+type Ghost = ReturnType<typeof ghostOf>;
+
+/** The row carried over the view, following `motion`: it lifts into the hand as a sticker once it's
+ *  picked up, and once it's no longer `held` lands as printed again, then calls `onLanded`. */
+function CarriedRow({
+  look,
+  ghost,
+  motion,
+  held,
+  reduce,
+  onLanded,
+}: {
+  look: ReactNode;
+  ghost: Ghost;
+  motion: { point: Animated.ValueXY; narrow: Animated.Value; into: Animated.Value };
+  held: boolean;
+  reduce: boolean;
+  onLanded: () => void;
+}) {
+  const [risen, setRisen] = useState(false);
+  const lifted = held && risen;
+  const lift = useLift(lifted, { rest: "printed" });
+  const [paper] = useState(() => new Animated.Value(0));
+  const landed = useRef(onLanded);
+  landed.current = onLanded;
+  useEffect(() => setRisen(true), []);
+  useEffect(() => {
+    const moving = moveAt(paper, lifted ? 1 : 0, lifted ? paces.touch : paces.settle, false);
+    moving.start(({ finished }) => {
+      if (finished && risen && !lifted) landed.current();
+    });
+    return () => moving.stop();
+  }, [paper, lifted, risen]);
+  return (
+    <Animated.View
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.ghost,
+        {
+          width: motion.narrow.interpolate({
+            inputRange: [0, 1],
+            outputRange: [ghost.width, ghost.narrowed],
+          }),
+          opacity: motion.into.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+          transform: [
+            { translateX: motion.point.x },
+            { translateY: motion.point.y },
+            {
+              translateX: motion.narrow.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-ghost.grab.x, -ghost.grab.x * (ghost.narrowed / ghost.width)],
+              }),
+            },
+            { translateY: -ghost.grab.y },
+            ...(lift?.transform ?? []),
+            {
+              scale: reduce
+                ? 1
+                : motion.into.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, shrunkInCard / liftedHold.scale],
+                  }),
+            },
+          ],
+        },
+      ]}
+    >
+      <Animated.View
+        style={[styles.paper, { opacity: paper }, lift ? { boxShadow: lift.boxShadow } : null]}
+      />
+      {look}
+    </Animated.View>
   );
 }
 
@@ -463,13 +548,10 @@ const styles = StyleSheet.create({
   },
   label: { position: "absolute", top: spacing.large },
   cards: { flexDirection: "row", alignItems: "flex-start", gap: spacing.extraLarge },
-  ghost: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    paddingHorizontal: spacing.small,
+  ghost: { position: "absolute", left: 0, top: 0, paddingHorizontal: spacing.small },
+  paper: {
+    ...StyleSheet.absoluteFill,
     borderRadius: radii.held,
     backgroundColor: colours.sticker,
-    boxShadow: boxShadow(depth.lifted),
   },
 });
