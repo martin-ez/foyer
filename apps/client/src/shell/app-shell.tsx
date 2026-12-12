@@ -145,7 +145,7 @@ export function AppShell() {
                             <LayersInFront
                               content={(opened) =>
                                 opened.kind === "item" ? (
-                                  <ItemPage itemId={opened.itemId} />
+                                  <ItemPage itemId={opened.itemId} justAdded={opened.justAdded} />
                                 ) : opened.kind === "note" ? (
                                   <CapturedNote spaceId={opened.spaceId} noteId={opened.noteId} />
                                 ) : (

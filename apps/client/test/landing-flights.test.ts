@@ -260,3 +260,71 @@ describe("taking back what was sent", () => {
     expect(landings.landingOf("hooks")).toBeNull();
   });
 });
+
+describe("finding where a sent task lies", () => {
+  it("gives the row of a list in sight, as it lies now", () => {
+    send("hooks", true);
+    const moved: Box = { ...row, top: row.top + 40 };
+    landings.shown("hooks", (then) => then(moved));
+    const found = vi.fn();
+
+    landings.rowOf("hooks", found);
+
+    expect(found).toHaveBeenCalledWith(moved);
+  });
+
+  it("gives none once no list in sight shows it, or while its row lies off the screen", () => {
+    send("hooks", true);
+    const hide = landings.shown("hooks", (then) => then(row));
+    hide();
+    send("bread", true);
+    landings.shown("bread", (then) => then({ ...row, top: frame.height + 10 }));
+    const found = vi.fn();
+
+    landings.rowOf("hooks", found);
+    landings.rowOf("bread", found);
+
+    expect(found.mock.calls).toEqual([[null], [null]]);
+  });
+});
+
+describe("the last task sent once the capture closes", () => {
+  it("washes its row in sight a moment longer, then lets it rest", () => {
+    send("hooks", true);
+    landings.waiting("hooks", row);
+    landings.shown("hooks", (then) => then(row));
+    vi.advanceTimersByTime(paces.touch.duration);
+    landings.settled("hooks");
+
+    landings.lingers("hooks");
+
+    expect(landings.landingOf("hooks")).toBe("lingering");
+    landings.settled("hooks");
+    expect(landings.landingOf("hooks")).toBeNull();
+  });
+
+  it("leaves a task with no row in sight as it was", () => {
+    send("hooks", true);
+    vi.advanceTimersByTime(paces.touch.duration);
+
+    landings.lingers("hooks");
+
+    expect(landings.landingOf("hooks")).toBeNull();
+    expect(counted).toEqual([1]);
+  });
+
+  it("is taken back as any row in sight is", () => {
+    send("hooks", true);
+    landings.waiting("hooks", row);
+    landings.shown("hooks", (then) => then(row));
+    vi.advanceTimersByTime(paces.touch.duration);
+    landings.lingers("hooks");
+    const remove = vi.fn();
+
+    landings.takeBack(["hooks"], remove);
+
+    expect(landings.landingOf("hooks")).toBe("sinking");
+    landings.sunk("hooks");
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+});

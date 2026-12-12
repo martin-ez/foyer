@@ -889,6 +889,16 @@ export class HouseholdSync {
     return itemId;
   }
 
+  /** Where the sticker of the next task added under `parentId` goes on its body page, in the page's
+   *  points, as `addTaskUnder` places it. */
+  nextSpotUnder(parentId: string): Point {
+    const pageId = itemPageId(parentId);
+    const { stickers, pages } = this.#state;
+    const size = pageSizeFor("item");
+    const top = this.#belowHead(pageId);
+    return spotOnPage(pageId, StickerKind.TASK, pages, stickers.values(), size, top).at;
+  }
+
   /** Deletes a task or a note, its stickers on every page, and its pages. The items under it are
    *  deleted with it, all or none, or moved up to its own parent or to the top of its space, each
    *  with its sticker on its new page. */
