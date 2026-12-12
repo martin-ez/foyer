@@ -38,7 +38,7 @@ Run `pnpm check` before declaring any task done.
 - `src/shell/`: the frame around the views, shown by `src/app/(household)/_layout.tsx`, and what every view shares, such as layers, sheets and today.
 - `src/design/`: what every view is drawn with, from the tokens up.
 - `src/cards/`: the cards, the row of all the cards and the account menu.
-- `src/calendar/` and `src/today/`: the Calendar and its events.
+- `src/calendar/` and `src/today/`: the Calendar, its events, and the day's list of tasks.
 - `src/spaces/`, `src/notebook/` and `src/tasks/`: spaces, their notebooks and notes, lists and items.
 - `src/capture/`: the capture sheet.
 - `src/page/`, `src/ink/` and `src/text/`: drawing pages, with their stickers, the Pencil's ink and typed text.

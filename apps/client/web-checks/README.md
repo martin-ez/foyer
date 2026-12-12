@@ -52,7 +52,7 @@ Production builds have none of these.
 
 ## Stroke fixtures
 
-Real Apple Pencil strokes, recorded on an iPad, in `packages/shared/test/fixtures/strokes/`: one JSON file each, holding each stroke's Protocol Buffers JSON form, so a diff shows them. Import them by name from `@foyer/shared/stroke-fixtures`, and read one with `readStrokeFixture`. Each has a golden image drawn by Skia, `stroke-fixture-<name>`. The repository is public, so a fixture holds only neutral content, such as a sample sentence or a scribble, never a signature or anything personal. Recording one needs the owner and a real iPad, as [Development](../../../docs/development.md) explains.
+Real Apple Pencil strokes, recorded on an iPad, in `packages/shared/test/fixtures/strokes/`: one JSON file each, holding each stroke's Protocol Buffers JSON form, so a diff shows them. Import them by name from `@foyer/shared/stroke-fixtures`, and read one with `readStrokeFixture` from `@foyer/shared`. Each has a golden image drawn by Skia, `stroke-fixture-<name>`. The repository is public, so a fixture holds only neutral content, such as a sample sentence or a scribble, never a signature or anything personal. Recording one needs the owner and a real iPad, as [Development](../../../docs/development.md) explains.
 
 ## Export checks
 
