@@ -564,6 +564,9 @@ export const paces = {
   /** Anything going away: the other cards as one opens, an item's page closing, a paper put
    *  back, a sheet or the tray going down. */
   travelOut: { duration: 200, curve: "leave" },
+  /** What the desk prints in place of what it printed, top to bottom, once the old has faded at
+   *  Fade, such as a new place's title and list. */
+  print: { duration: 200, curve: "arrive" },
   /** Moving along days, weeks and months, which is done so often that it's quicker: the shown page
    *  slides `alongOut`, then the next `alongIn`. */
   alongOut: { duration: 120, curve: "leave" },
@@ -610,11 +613,18 @@ export type LetGoPoint = { readonly goesOnAt: number; readonly flick: number };
 
 /** The let-go points of Foyer's drags: a `pull`, of a paper laid over the list or put back, a
  *  quarter of its height, and of a view's title out to the cards, a quarter of a phone's screen;
- *  and a `turn`, of a notebook's page or along the row of cards. */
+ *  a `turn`, of a notebook's page or along the row of cards; and a swipe along a view's title
+ *  row to the place beside, a third of the row's width. */
 export const letGoPoints = {
   pull: { goesOnAt: 0.25, flick: 0.5 },
   turn: { goesOnAt: 0.5, flick: 0.2 },
+  along: { goesOnAt: 1 / 3, flick: 0.5 },
 } as const satisfies Record<string, LetGoPoint>;
+
+/** How the desk's printing follows a finger swiping along a view's title row to the place beside:
+ *  it drifts with the finger at most `drift` points, and fades to `fadesTo` of its ink by the
+ *  let-go point, where it's gone. */
+export const placeSwipe = { drift: 24, fadesTo: 0.4 } as const;
 
 /** What a phone's taps are felt for: something lifting into the hand, landing on a space or opened,
  *  a task ticked, a pull crossing the point where it lets go, either way, a card passing the

@@ -48,6 +48,13 @@ import {
   titledPaper,
   towardsCard,
 } from "./pile-places";
+import {
+  OnTravellingPaper,
+  useArrival,
+  useArriving,
+  usePaperTravel,
+  usePileAway,
+} from "./place-swipe";
 import { type TitleTurn, TitleTurnContext } from "./title-turn";
 
 type Layer<Paper> = {
@@ -142,6 +149,13 @@ export function PapersOverList<Paper extends string>({
   const view = useRef<HostInstance>(null);
   const inWindow = useRef({ x: 0, y: 0 });
 
+  const arrival = useArrival();
+  const arriving = useArriving();
+  const pileAway = usePileAway();
+  const laysInPlace = arrival?.withPaper === true;
+  useLayoutEffect(() => {
+    if (laysInPlace) desk.lay(onDesk, true);
+  }, [desk, onDesk, laysInPlace]);
   useEffect(() => desk.lay(onDesk), [desk, onDesk]);
   useEffect(
     () => () => {
@@ -390,6 +404,8 @@ export function PapersOverList<Paper extends string>({
                 pace={index === liftingIndex ? paces.touch : paces.settle}
                 fanned={fanned}
                 order={index}
+                sunk={pileAway}
+                rising={arriving}
               >
                 {card(paper, places[index]?.width ?? cardWidth)}
               </MovingCard>
@@ -470,22 +486,37 @@ function PaperLayer<Paper>({
       { scale: share.interpolate({ inputRange: [0, 1], outputRange: [1, scale] }) },
     ];
   }, [drag, from, to, scale, left]);
+  const travel = usePaperTravel(lying);
+  const heldAcross = travel?.moving?.heldAcross ?? null;
   const turn = useMemo<TitleTurn>(
-    () => ({ shown: title, held: titleHeld, onBottom: setTitleBottom }),
-    [title, titleHeld],
+    () => ({ shown: title, held: titleHeld, heldAcross, onBottom: setTitleBottom }),
+    [title, titleHeld, heldAcross],
   );
   return (
     <Animated.View
       ref={layerRef}
-      style={[styles.paper, above ? styles.above : null, { opacity: layer.shown, transform }]}
+      style={[
+        styles.paper,
+        above ? styles.above : null,
+        travel?.moving
+          ? {
+              opacity: Animated.multiply(layer.shown, travel.moving.opacity),
+              transform: [{ translateX: travel.moving.translateX }, ...transform],
+              zIndex: travel.moving.zIndex,
+            }
+          : { opacity: layer.shown, transform },
+      ]}
       aria-hidden={!lying}
       pointerEvents={lying ? undefined : "none"}
       onAccessibilityEscape={lying ? onPutBack : undefined}
+      onLayout={travel?.onLayout}
     >
       <View style={[styles.sheet, { top: titleBottom }]} pointerEvents="none" />
-      <TitleTurnContext value={turn}>
-        <PaperPullContext value={lying ? pull : null}>{children}</PaperPullContext>
-      </TitleTurnContext>
+      <OnTravellingPaper value={true}>
+        <TitleTurnContext value={turn}>
+          <PaperPullContext value={lying ? pull : null}>{children}</PaperPullContext>
+        </TitleTurnContext>
+      </OnTravellingPaper>
     </Animated.View>
   );
 }
@@ -532,7 +563,7 @@ class Desk<Paper> {
     return this.layers.find((layer) => layer.paper === paper && layer.leaving)?.card ?? null;
   }
 
-  lay(onDesk: Paper | null): void {
+  lay(onDesk: Paper | null, inPlace = false): void {
     this.onDesk = onDesk;
     for (const layer of this.layers) {
       if (layer.paper === onDesk && !(layer.leaving && this.#lies(onDesk))) {
@@ -542,7 +573,9 @@ class Desk<Paper> {
         this.putBack(layer);
       }
     }
-    if (onDesk && !this.#lies(onDesk)) {
+    if (onDesk && inPlace && !this.#lies(onDesk)) {
+      this.#lieTitled(onDesk);
+    } else if (onDesk && !this.#lies(onDesk)) {
       const lifted = this.#lifted?.paper === onDesk ? this.#lifted.card : this.place(onDesk);
       const layer = this.#newLayer(onDesk, lifted, lifted.top, 0);
       layer.unseen = true;
@@ -655,6 +688,16 @@ class Desk<Paper> {
     return layer;
   }
 
+  #lieTitled(paper: Paper): void {
+    const layer = this.#newLayer(paper, this.place(paper), 0, null);
+    this.#turning?.stop();
+    this.#turning = null;
+    for (const title of [this.listTitle, ...this.layers.map((other) => other.title)]) {
+      title.setValue(title === layer.title ? 1 : 0);
+    }
+    this.#titled = layer;
+  }
+
   #shrinkFrom(layer: Layer<Paper>, at: number): void {
     const from = Math.min(layer.shrinksFrom ?? at, at);
     layer.shrinksFrom = from < layer.card.top ? from : null;
@@ -753,6 +796,8 @@ function MovingCard({
   pace,
   fanned,
   order,
+  sunk,
+  rising,
   children,
 }: {
   cardRef?: (view: HostInstance | null) => void;
@@ -762,6 +807,8 @@ function MovingCard({
   pace: Pace;
   fanned: boolean;
   order: number;
+  sunk: boolean;
+  rising: boolean;
   children: ReactNode;
 }) {
   const target = place ?? { left: 0, width: cardWidth, shows: 0, turn: 0 };
@@ -774,6 +821,7 @@ function MovingCard({
   const wasFanned = useRef(fanned);
   const latest = useRef({ pace, order });
   latest.current = { pace, order };
+  const shows = sunk ? 0 : target.shows;
   useEffect(() => {
     const reduce = reducingMotion();
     const fansOut = fanned && !wasFanned.current;
@@ -783,16 +831,17 @@ function MovingCard({
       if (reduce) value.setValue(toValue);
       return moveAt(value, toValue, latest.current.pace, false);
     };
+    if (rising) at.shows.setValue(0);
     const moves = Animated.parallel([
       to(at.left, target.left),
       to(at.width, target.width),
-      to(at.shows, target.shows),
+      ...(rising ? [] : [to(at.shows, shows)]),
       to(at.turn, target.turn),
     ]);
     const moving = delay > 0 ? Animated.sequence([Animated.delay(delay), moves]) : moves;
     moving.start();
     return () => moving.stop();
-  }, [at, target.left, target.width, target.shows, target.turn, fanned]);
+  }, [at, target.left, target.width, shows, target.turn, fanned, rising]);
   return (
     <>
       {cardRef ? (
@@ -818,7 +867,7 @@ function MovingCard({
             opacity: away ? 0 : 1,
             left: at.left,
             width: at.width,
-            bottom: Animated.subtract(at.shows, pile.card.height),
+            bottom: rising ? -pile.card.height : Animated.subtract(at.shows, pile.card.height),
             transform: [
               {
                 rotate: at.turn.interpolate({

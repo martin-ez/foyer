@@ -6,6 +6,8 @@ import { BringListBack } from "../page/page-bar";
 import type { Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useInFront } from "../shell/in-front";
+import { useLayOnArrival } from "../shell/place-swipe";
+import { Printed } from "../shell/printed";
 import { useToday } from "../shell/today";
 import { DayTasks } from "../today/day-tasks";
 import { todayTitle } from "../today/today-title";
@@ -24,6 +26,7 @@ import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
 import { CalendarMoves, Moving, useCalendarMoves } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
+import { paperOf, withPaper } from "./paper-pile";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
  *  it runs and in its address: on a wide screen, a day's tasks beside its page, or a week's or a
@@ -37,6 +40,9 @@ export function CalendarScreen() {
   const [today, setToday] = useState(newToday);
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
   const { go, moves } = useCalendarMoves(view, wide);
+  useLayOnArrival(() => {
+    if (!wide && paperOf(view) === null) setPlace(calendarPlaceOf(withPaper(view, "page"), today));
+  });
   const show = (next: CalendarView) => {
     const place = calendarPlaceOf(next, today);
     go(next, () => setPlace(place));
@@ -109,10 +115,12 @@ function CalendarDay({
       }
       list={
         <>
-          <Moving>
-            {opened.shown}
-            <DayTasks day={day} today={today} onOpenItem={opened.open} />
-          </Moving>
+          <Printed>
+            <Moving>
+              {opened.shown}
+              <DayTasks day={day} today={today} onOpenItem={opened.open} />
+            </Moving>
+          </Printed>
           {spread !== "beside" ? null : <CaptureAtFoot inset={margin} />}
         </>
       }

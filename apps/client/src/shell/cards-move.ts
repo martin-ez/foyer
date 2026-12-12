@@ -317,6 +317,7 @@ export function useCardsMove(inFront: Place) {
     settled: stage.at === "shown",
     homes,
     paper,
+    size,
     setSize,
     setFromCard,
     open,

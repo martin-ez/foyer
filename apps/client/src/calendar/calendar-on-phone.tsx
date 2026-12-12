@@ -9,6 +9,7 @@ import { pullAfterPoints } from "../page/paper-pull";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { useHousehold } from "../shell/household";
 import { type CardWords, PapersOverList } from "../shell/papers-over-list";
+import { Printed } from "../shell/printed";
 import { pulledAway } from "../shell/sheet-place";
 import { DayTasks, listedItems } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
@@ -136,14 +137,16 @@ function DayList({
     <View style={styles.fill}>
       <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={show} />
       <SwipesDays onStep={step}>
-        <Moving>
-          {opened.shown}
-          {day === today ? (
-            <TodayList today={today} onOpenItem={opened.open} />
-          ) : (
-            <DayTasks day={day} today={today} onOpenItem={opened.open} />
-          )}
-        </Moving>
+        <Printed>
+          <Moving>
+            {opened.shown}
+            {day === today ? (
+              <TodayList today={today} onOpenItem={opened.open} />
+            ) : (
+              <DayTasks day={day} today={today} onOpenItem={opened.open} />
+            )}
+          </Moving>
+        </Printed>
       </SwipesDays>
     </View>
   );
