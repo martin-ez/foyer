@@ -439,6 +439,10 @@ export const lines = {
   writing: 2,
 } as const;
 
+/** Words Foyer writes by hand, such as a note under Today's list once its last task is ticked: how
+ *  tall its small letters are, how wide its pen is, and the line it draws under the words. */
+export const handwriting = { letters: 8.5, pen: lines.stroke, underline: lines.hairline } as const;
+
 /** How typed text is laid out on pages, in the page's own points: its colour, how far apart its
  *  blocks are, how far each level of a list is indented, and the column a list's markers take. */
 export const pageText = {
@@ -580,6 +584,9 @@ export const paces = {
   dissolve: { duration: 200, curve: "even" },
   /** A task the capture adds soon after the last, lifting and dropping straight into its place. */
   drop: { duration: 160, curve: "arrive" },
+  /** Words Foyer writes by hand, such as a note under Today's list, written from their first
+   *  stroke to their last, line under them included, at a hand's even speed. */
+  handwriting: { duration: 600, curve: "even" },
 } as const satisfies Record<string, Pace>;
 
 /** The pace of a whole page or view arriving, `in`, or going away, `out`: a dissolve in place with
