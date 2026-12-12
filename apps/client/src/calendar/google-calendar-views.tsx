@@ -11,6 +11,7 @@ import { Button } from "../design/buttons";
 import { text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
+import { useOfferUndo } from "../shell/undo-message";
 import { connectGoogleCalendar, problemFromConnecting } from "./connect-google";
 import { describeConnection, shareReminder } from "./google-calendar";
 
@@ -19,10 +20,12 @@ export type GoogleCalendar = {
   connection: GoogleConnection | null;
   /** Why connecting or disconnecting just didn't work, in a sentence. */
   problem?: string;
+  /** Why connecting didn't work, when the web app has just come back from Google without
+   *  connecting. */
+  cameBackWith?: string;
   busy: boolean;
   connect: () => void;
   disconnect: () => void;
-  dismissProblem: () => void;
 };
 
 const GoogleCalendarContext = createContext<GoogleCalendar | null>(null);
@@ -32,11 +35,13 @@ const GoogleCalendarContext = createContext<GoogleCalendar | null>(null);
 export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
   const { state } = useHousehold();
   const [problem, setProblem] = useState<string>();
+  const [cameBackWith, setCameBackWith] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const returned = problemFromConnecting();
-    if (returned) setProblem(returned);
+    setProblem(returned);
+    setCameBackWith(returned);
   }, []);
 
   const attempt = async (what: string, action: () => Promise<string | undefined>) => {
@@ -54,6 +59,7 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
   const calendar: GoogleCalendar = {
     connection: state.googleConnection,
     problem,
+    cameBackWith,
     busy,
     connect: () => attempt("connect Google Calendar", () => connectGoogleCalendar(calendarClient)),
     disconnect: () =>
@@ -61,7 +67,6 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
         await calendarClient.disconnect({});
         return undefined;
       }),
-    dismissProblem: () => setProblem(undefined),
   };
   return <GoogleCalendarContext value={calendar}>{children}</GoogleCalendarContext>;
 }
@@ -73,8 +78,9 @@ export function useGoogleCalendar(): GoogleCalendar {
   return calendar;
 }
 
-/** The account menu's entry for Google Calendar: where the member's connection stands, with ways to
- *  connect, reconnect or disconnect. Disconnecting asks first. */
+/** The account menu's entry for Google Calendar, the one place Foyer asks to connect it: where the
+ *  member's connection stands, with ways to connect, reconnect or disconnect. Disconnecting asks
+ *  first. */
 export function GoogleCalendarEntry() {
   const { connection, problem, busy, connect, disconnect } = useGoogleCalendar();
   const [confirming, setConfirming] = useState(false);
@@ -83,6 +89,11 @@ export function GoogleCalendarEntry() {
   return (
     <View style={styles.entry}>
       <Text style={styles.line}>Google Calendar: {describeConnection(connection)}</Text>
+      {connection ? null : (
+        <Text style={styles.line}>
+          Connect it to keep a Google calendar for each of your spaces.
+        </Text>
+      )}
       {problem ? <Text style={styles.problem}>{problem}</Text> : null}
       {confirming ? (
         <View style={styles.entry}>
@@ -124,39 +135,16 @@ export function GoogleCalendarEntry() {
   );
 }
 
-/** Asks the member to connect Google Calendar, or to reconnect it when Google stopped accepting
- *  Foyer's access, and says why connecting just didn't work. Shows nothing once they're
- *  connected. */
-export function ConnectGooglePrompt() {
-  const { connection, problem, busy, connect, dismissProblem } = useGoogleCalendar();
-  const connected = connection?.state === GoogleConnectionState.CONNECTED;
-  if (connected && !problem) return null;
-  const needsReconnecting = connection?.state === GoogleConnectionState.NEEDS_RECONNECTING;
-
-  return (
-    <View style={styles.prompt}>
-      <View style={styles.grow}>
-        {connected ? null : (
-          <Text style={styles.line}>
-            {needsReconnecting
-              ? "Google stopped accepting Foyer's access. Reconnect to resume the calendars in your Google account."
-              : "Connect Google Calendar to keep a Google calendar for each of your spaces."}
-          </Text>
-        )}
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-      </View>
-      {connected ? (
-        <Button title="Dismiss" onPress={dismissProblem} />
-      ) : (
-        <Button
-          title={needsReconnecting ? "Reconnect Google Calendar" : "Connect Google Calendar"}
-          look="ink"
-          disabled={busy}
-          onPress={connect}
-        />
-      )}
-    </View>
-  );
+/** Says at the foot of the view why connecting Google Calendar didn't work, when the web app comes
+ *  back from Google without connecting: coming back closes the account menu it was started from.
+ *  Needs `OffersUndo` around it. */
+export function WhyConnectingFailed() {
+  const { cameBackWith } = useGoogleCalendar();
+  const offer = useOfferUndo();
+  useEffect(() => {
+    if (cameBackWith) offer({ message: cameBackWith });
+  }, [cameBackWith, offer]);
+  return null;
 }
 
 /** Reminds the member whose Google account holds a shared space's calendar to share it with the

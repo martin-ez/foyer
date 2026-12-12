@@ -1,14 +1,28 @@
-import { expect, type Page } from "@playwright/test";
-import { openCard } from "./moving";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { allCardsHeading, showAllCards } from "./moving";
 import { upToDate } from "./sync-status";
 
-/** Connects Google Calendar at the fake Google, from the Calendar's prompt unless the button is
- *  already shown, choosing the link that matches `choice`, and waits until the household is up to
- *  date again, back in the view it left from. */
+/** The account menu, among all the cards. */
+export function accountMenu(page: Page): Locator {
+  return page.getByRole("dialog", { name: "Account" });
+}
+
+/** Opens the account menu, going out to all the cards first unless they're shown. */
+export async function openAccount(page: Page) {
+  if ((await allCardsHeading(page).count()) === 0) await showAllCards(page);
+  const account = page.getByRole("button", { name: "Account", exact: true });
+  if ((await account.getAttribute("aria-expanded")) !== "true") await account.click();
+  await expect(accountMenu(page)).toBeVisible();
+}
+
+/** Connects Google Calendar at the fake Google, from the account menu, choosing the link that
+ *  matches `choice`, and waits until the household is up to date again, back in the view it left
+ *  from. */
 export async function connectAtFakeGoogle(page: Page, choice: RegExp) {
-  const connect = page.getByRole("button", { name: "Connect Google Calendar" });
-  if (!(await connect.isVisible())) await openCard(page, "Calendar");
-  await connect.click();
+  await openAccount(page);
+  await accountMenu(page)
+    .getByRole("button", { name: "Connect Google Calendar", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: "Fake Google" })).toBeVisible();
   await page.getByRole("link", { name: choice }).click();
   await upToDate(page);

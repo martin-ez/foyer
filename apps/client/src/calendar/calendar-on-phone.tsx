@@ -22,7 +22,6 @@ import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
-import { ConnectGooglePrompt } from "./google-calendar-views";
 import { Moving, useAhead, useSwipeAlong } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
@@ -139,7 +138,6 @@ function DayList({
       <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={show} />
       <SwipesDays onStep={step}>
         <Printed>
-          <ConnectGooglePrompt />
           <Moving>
             {opened.shown}
             {day === today ? (

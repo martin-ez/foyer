@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WhyConnectingFailed } from "../calendar/google-calendar-views";
 import { CaptureSheet } from "../capture/capture-sheet";
 import { CaptureLandings } from "../capture/landings";
 import { SyncForChecks } from "../cards/account";
@@ -129,6 +130,7 @@ export function AppShell() {
                               <CaptureSheet start={start} onClose={capture.toggle} />
                             ) : null}
                             <Problems />
+                            <WhyConnectingFailed />
                             <CoveredByLayers>
                               <ViewBoundary>
                                 <TabSlot style={styles.fill} />

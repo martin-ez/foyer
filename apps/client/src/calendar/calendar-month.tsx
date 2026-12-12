@@ -15,7 +15,6 @@ import { CalendarTitleRow } from "./calendar-title-row";
 import type { CalendarView } from "./calendar-view";
 import { DayBesideMonth, DayUnderMonth } from "./day-page";
 import { allDayOn, countOnDay, monthStickers, moreInHead } from "./day-stickers";
-import { ConnectGooglePrompt } from "./google-calendar-views";
 import { monthHeightByWidth } from "./month-layout";
 import { MovingPaper } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
@@ -79,12 +78,6 @@ export function CalendarMonth({
     onPointed: () => setOnDay(true),
     onShow: open,
   };
-  const above = (
-    <>
-      <ConnectGooglePrompt />
-      {opened.shown}
-    </>
-  );
 
   return (
     <PageToolsHolder inTitle>
@@ -92,7 +85,7 @@ export function CalendarMonth({
         <CalendarTitleRow view={view} today={today} onView={show} />
         {device === "phone" ? (
           <>
-            {above}
+            {opened.shown}
             <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
             <DayUnderMonth
               {...day}
@@ -101,7 +94,7 @@ export function CalendarMonth({
           </>
         ) : device === "iPad" ? (
           <Animated.View style={[styles.fill, travelling]} onLayout={travel?.onLayout}>
-            {above}
+            {opened.shown}
             <Text style={[text.detail, { paddingHorizontal: margin }]}>
               Writing here stays on this month.
             </Text>
@@ -110,7 +103,7 @@ export function CalendarMonth({
         ) : (
           <Animated.View style={[styles.beside, travelling]} onLayout={travel?.onLayout}>
             <View style={styles.fill}>
-              {above}
+              {opened.shown}
               <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
             </View>
             <DayBesideMonth {...day} onAddAt={opened.addAt} />

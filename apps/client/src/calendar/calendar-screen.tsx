@@ -24,7 +24,6 @@ import { CalendarTitleRow } from "./calendar-title-row";
 import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
-import { ConnectGooglePrompt } from "./google-calendar-views";
 import { CalendarMoves, Moving, useCalendarMoves } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { paperOf, withPaper } from "./paper-pile";
@@ -117,7 +116,6 @@ function CalendarDay({
       list={
         <>
           <Printed>
-            <ConnectGooglePrompt />
             <Moving>
               {opened.shown}
               <DayTasks day={day} today={today} onOpenItem={opened.open} />
