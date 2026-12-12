@@ -1,8 +1,5 @@
 import { ConnectError } from "@connectrpc/connect";
-import {
-  type GoogleConnection,
-  GoogleConnectionState,
-} from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import type { GoogleConnection } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -13,7 +10,7 @@ import { colours, lines, sizes, spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { useOfferUndo } from "../shell/undo-message";
 import { connectGoogleCalendar, problemFromConnecting } from "./connect-google";
-import { describeConnection, shareReminder } from "./google-calendar";
+import { describeConnection, needsReconnecting, shareReminder } from "./google-calendar";
 
 /** The member's connection to Google Calendar, and ways to change it. */
 export type GoogleCalendar = {
@@ -84,11 +81,13 @@ export function useGoogleCalendar(): GoogleCalendar {
 export function GoogleCalendarEntry() {
   const { connection, problem, busy, connect, disconnect } = useGoogleCalendar();
   const [confirming, setConfirming] = useState(false);
-  const needsReconnecting = connection?.state === GoogleConnectionState.NEEDS_RECONNECTING;
+  const reconnect = needsReconnecting(connection);
 
   return (
     <View style={styles.entry}>
-      <Text style={styles.line}>Google Calendar: {describeConnection(connection)}</Text>
+      <Text style={reconnect ? styles.problem : styles.line}>
+        Google Calendar: {describeConnection(connection)}
+      </Text>
       {connection ? null : (
         <Text style={styles.line}>
           Connect it to keep a Google calendar for each of your spaces.
@@ -114,9 +113,9 @@ export function GoogleCalendarEntry() {
         </View>
       ) : (
         <View style={styles.row}>
-          {connection && !needsReconnecting ? null : (
+          {connection && !reconnect ? null : (
             <Button
-              title={needsReconnecting ? "Reconnect Google Calendar" : "Connect Google Calendar"}
+              title={reconnect ? "Reconnect Google Calendar" : "Connect Google Calendar"}
               look="ink"
               disabled={busy}
               onPress={connect}

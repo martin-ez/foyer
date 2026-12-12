@@ -29,10 +29,16 @@ export function problemReturnedTo(address: string): string | undefined {
   return error ? describeConnectingError(error) : undefined;
 }
 
+/** Whether Google stopped accepting the member's connection, so their calendars wait until they
+ *  reconnect. */
+export function needsReconnecting(connection: GoogleConnection | null): boolean {
+  return connection?.state === GoogleConnectionState.NEEDS_RECONNECTING;
+}
+
 /** Where the member's connection to Google stands, in a few words. */
 export function describeConnection(connection: GoogleConnection | null): string {
   if (!connection) return "Not connected";
-  return connection.state === GoogleConnectionState.NEEDS_RECONNECTING
+  return needsReconnecting(connection)
     ? "Needs reconnecting. Google stopped accepting Foyer's access."
     : "Connected";
 }

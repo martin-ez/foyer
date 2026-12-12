@@ -57,7 +57,7 @@ export class FakeGoogle {
   down = false;
   /** While true, Google refuses every event it's asked to create or change as invalid. */
   refusingEvents = false;
-  readonly #grants = new Map<string, string>();
+  readonly #grants = new Map<string, Holder>();
   readonly #revoked = new Set<string>();
 
   /** A code that the token endpoint exchanges for access to an account, with the permissions in
@@ -67,15 +67,17 @@ export class FakeGoogle {
   }
 
   /** Stops accepting every access given to an account so far, as when its owner removes Foyer's
-   *  access in their Google account. */
-  revokeAccessOf(subject: string): void {
-    for (const [grant, holder] of this.#grants) if (holder === subject) this.#revoked.add(grant);
+   *  access in their Google account: only the access given to `household` when it's named. */
+  revokeAccessOf(subject: string, household?: string): void {
+    for (const [grant, holder] of this.#grants) {
+      if (gaveTo(holder, subject, household)) this.#revoked.add(grant);
+    }
   }
 
-  /** Whether any access given to an account is still accepted. */
-  hasAccess(subject: string): boolean {
+  /** Whether any access given to an account is still accepted: to `household` when it's named. */
+  hasAccess(subject: string, household?: string): boolean {
     return [...this.#grants].some(
-      ([grant, holder]) => holder === subject && !this.#revoked.has(grant),
+      ([grant, holder]) => gaveTo(holder, subject, household) && !this.#revoked.has(grant),
     );
   }
 
@@ -254,7 +256,7 @@ export class FakeGoogle {
       const granted = decodeCode(form.get("code") ?? "");
       if (!granted) return Response.json({ error: "invalid_grant" }, { status: 400 });
       const grant = newId();
-      this.#grants.set(grant, granted.subject);
+      this.#grants.set(grant, { subject: granted.subject, household: granted.household });
       const idToken = [{ alg: "none" }, idClaims(granted.subject, form.get("client_id") ?? "")]
         .map((part) => encode(JSON.stringify(part)))
         .concat("fake-signature")
@@ -527,7 +529,8 @@ export function fakeConsentPage(url: URL, household: string): Response {
 
 /** The fake Google's calendars that a household made, and their events, on a page of the backend,
  *  to change them locally as if in Google Calendar: add an event, change its title or delete it,
- *  delete a calendar, or drop a calendar's sync tokens. Each change returns to the page. */
+ *  delete a calendar, drop a calendar's sync tokens, or stop accepting the access an account gave
+ *  Foyer. Each change returns to the page. */
 export async function fakeCalendarPage(request: Request, household: string): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "POST") {
@@ -554,6 +557,9 @@ export async function fakeCalendarPage(request: Request, household: string): Pro
         case "drop-sync-tokens":
           fakeGoogle.dropSyncTokens(calendarId);
           break;
+        case "stop-accepting-access":
+          fakeGoogle.revokeAccessOf(form.get("account") ?? "", household);
+          break;
       }
     } catch (error) {
       return new Response(String(error), { status: 400 });
@@ -569,6 +575,15 @@ export async function fakeCalendarPage(request: Request, household: string): Pro
 <input type="hidden" name="event" value="${escapeHtml(eventId)}">
 ${fields}<button>${escapeHtml(label)}</button></form>`;
   const made = [...fakeGoogle.calendars].filter(([, calendar]) => calendar.household === household);
+  const accounts = [...new Set(made.map(([, calendar]) => calendar.subject))].map((account) => {
+    const stop = `<form method="post" style="display: inline">
+<input type="hidden" name="action" value="stop-accepting-access">
+<input type="hidden" name="account" value="${escapeHtml(account)}">
+<button>Stop accepting ${escapeHtml(account)}'s access</button></form>`;
+    return fakeGoogle.hasAccess(account, household)
+      ? `<li>${escapeHtml(account)}: access accepted ${stop}</li>`
+      : `<li>${escapeHtml(account)}: access no longer accepted. Connecting again gives new access.</li>`;
+  });
   const calendars = made.map(([id, calendar]) => {
     const name = `${calendar.name} (${calendar.subject})`;
     const events = fakeGoogle.eventsOf(id).map((event) => {
@@ -605,6 +620,7 @@ ${form("drop-sync-tokens", "", "Drop sync tokens", id)}
 <body style="font-family: sans-serif; padding: 24px">
 <h1>Fake Google Calendar</h1>
 <p>Stands in for Google Calendar while developing Foyer. All-day events end the day after their last day, as in Google. A repeating event repeats by an iCalendar rule, as FREQ=WEEKLY;BYDAY=TU or FREQ=DAILY;COUNT=5; changing its title or deleting it changes the whole series.</p>
+${accounts.length > 0 ? `<h2>Accounts</h2>\n<ul>${accounts.join("")}</ul>` : ""}
 ${calendars.join("") || "<p>No calendars yet.</p>"}
 </body>
 </html>`;
@@ -696,6 +712,10 @@ function idClaims(subject: string, clientId: string) {
 const accessLifetimeSeconds = 3600;
 
 type Holder = { subject: string; household: string };
+
+function gaveTo(holder: Holder, subject: string, household?: string): boolean {
+  return holder.subject === subject && (household === undefined || holder.household === household);
+}
 
 function token(kind: "access" | "refresh", holder: Holder, grant: string): string {
   const parts = [`fake-${kind}`, encode(JSON.stringify([holder.subject, holder.household])), grant];
