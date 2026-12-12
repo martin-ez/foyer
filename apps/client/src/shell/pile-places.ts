@@ -51,6 +51,72 @@ export function cardPlaces(
   }));
 }
 
+/** Where each of the cards in `pile` lies while the one at `lifting` lifts into the hand, from the
+ *  fan across a view `width` points wide when it was `fanned`, or from the corner: lifted where it
+ *  lay, while the others sink back into the corner. */
+export function liftingPlaces(
+  count: number,
+  width: number,
+  lifting: number,
+  { fanned = false, cardWidth = pile.card.width }: { fanned?: boolean; cardWidth?: number } = {},
+): CardPlace[] {
+  const lifted = cardPlaces(count, width, { fanned, lifted: lifting, cardWidth })[lifting];
+  const others = cardPlaces(count - 1, width, { cardWidth });
+  return Array.from({ length: count }, (_, index) => {
+    if (index === lifting && lifted) return lifted;
+    return (
+      others[index < lifting ? index : index - 1] ?? {
+        left: 0,
+        width: cardWidth,
+        shows: 0,
+        turn: 0,
+      }
+    );
+  });
+}
+
+/** Where a card's top-left corner lies in a view `height` points tall, and how wide it is. */
+export type CardBox = { left: number; top: number; width: number };
+
+/** The box of a card lying at `place` in a view `height` points tall. */
+export function cardBox(place: CardPlace, height: number): CardBox {
+  return { left: place.left, top: height - place.shows, width: place.width };
+}
+
+/** How a paper as wide as the view, `width`, shrinks on its drag from 0 to its `card`'s top: from
+ *  `shrinksFrom` on, to as small as the card and as far in at its top. Null if it stays whole. */
+export function towardsCard(
+  shrinksFrom: number | null,
+  card: CardBox,
+  width: number,
+): { from: number; to: number; scale: number; left: number } | null {
+  if (shrinksFrom === null || shrinksFrom >= card.top || width <= 0) return null;
+  return { from: shrinksFrom, to: card.top, scale: card.width / width, left: card.left };
+}
+
+/** How a paper on the desk stands, to tell whose title the view shows. */
+export type PaperStand = {
+  /** Whether it's on its way back to the pile. */
+  leaving: boolean;
+  /** Whether it lies over the list, still. */
+  resting: boolean;
+  /** Whether a finger holds it, having taken it from where it lay over the list. */
+  pulled: boolean;
+  /** Whether a finger holds it at all. */
+  held: boolean;
+  /** Whether it would lie over the list again if let go of now. */
+  wouldLie: boolean;
+};
+
+/** Which of the `papers` on the desk has its title in the view's title row: one lying over the
+ *  list, or pulled from there but not yet past the point where it would go. Null for the list's. */
+export function titledPaper(papers: readonly PaperStand[]): number | null {
+  const titled = papers.findIndex((paper) =>
+    paper.leaving ? false : paper.held ? paper.pulled && paper.wouldLie : paper.resting,
+  );
+  return titled < 0 ? null : titled;
+}
+
 /** The card under a finger `x` points in from the view's left edge: the nearest card, so that
  *  sliding along always lifts one. */
 export function cardAt(x: number, places: readonly CardPlace[]): number | null {
