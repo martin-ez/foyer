@@ -385,11 +385,14 @@ function PaperLayer<Paper>({
       ref={layerRef}
       style={[
         styles.paper,
-        travel
+        travel?.moving
           ? {
-              opacity: Animated.multiply(layer.shown, travel.opacity),
-              transform: [{ translateY: layer.drag.value }, { translateX: travel.translateX }],
-              zIndex: travel.zIndex,
+              opacity: Animated.multiply(layer.shown, travel.moving.opacity),
+              transform: [
+                { translateY: layer.drag.value },
+                { translateX: travel.moving.translateX },
+              ],
+              zIndex: travel.moving.zIndex,
             }
           : { opacity: layer.shown, transform: [{ translateY: layer.drag.value }] },
       ]}
@@ -442,8 +445,6 @@ class Desk<Paper> {
     return layer;
   }
 
-  /** Lays `onDesk` over the list, rising from the pile, or `inPlace` at once, as it travels in
-   *  from the side with the place it belongs to, and puts the others back. */
   lay(onDesk: Paper | null, inPlace = false): void {
     this.onDesk = onDesk;
     for (const layer of this.layers) {
@@ -559,9 +560,7 @@ function MovingCard({
   away: boolean;
   place: CardPlace | undefined;
   cardWidth: number;
-  /** Whether it has sunk out of sight below the view's foot, as its place goes. */
   sunk: boolean;
-  /** Whether its view has just opened, before the card rises into the pile from out of sight. */
   rising: boolean;
   children: ReactNode;
 }) {

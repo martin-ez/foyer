@@ -204,11 +204,11 @@ export function PageBesideList({
               style={[
                 lies === "beside" ? placed(at?.page) : styles.fill,
                 toEdge > 0 ? styles.overTitle : null,
-                travel
+                travel?.moving
                   ? {
-                      opacity: travel.opacity,
-                      transform: [{ translateX: travel.translateX }],
-                      zIndex: toEdge > 0 ? styles.overTitle.zIndex : travel.zIndex,
+                      opacity: travel.moving.opacity,
+                      transform: [{ translateX: travel.moving.translateX }],
+                      zIndex: toEdge > 0 ? styles.overTitle.zIndex : travel.moving.zIndex,
                     }
                   : null,
               ]}

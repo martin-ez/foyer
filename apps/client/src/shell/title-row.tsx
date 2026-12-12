@@ -38,10 +38,8 @@ const pullAfterPoints = 8;
 type Point = { x: number; y: number };
 
 /** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
- *  line under it, its page's tools and the view's controls, which wrap when they don't fit. Inside
- *  the frame, a finger tapping or pulling down the title takes the view out to all the cards, and
- *  a finger swiping along the row moves to the place beside, as its printing drifts and fades and
- *  the place's name comes in at the edge. As a view opens from that swipe, its row prints. */
+ *  line under it, its page's tools and the view's controls. Inside the frame, the title takes the
+ *  view out to all the cards, and a swipe along the row moves to the place beside. */
 export function TitleRow({
   title,
   subtitle,
@@ -164,13 +162,10 @@ export function TitleRow({
   );
 }
 
-/** Whether a layout is one shown, not that of a view kept hidden, which lays out with no size: the
- *  row keeps where it last printed its title, for a swipe toward its place from another view. */
 function laidOut({ width }: { width: number }): boolean {
   return width > 0;
 }
 
-/** The row a finger swipes along, `swipe`, to the place beside, which says how wide it is. */
 function SwipesAlong({
   swipe,
   style,
@@ -222,10 +217,6 @@ function SwipesAlong({
   );
 }
 
-/** The name of the place a finger swipes the title row toward: coming in with the finger at the
- *  row's edge, `inset` from it, over what the row holds there, then, past the let-go point,
- *  printed where the place's own title will be, with the handle's chevron `drop` points down. For
- *  a place whose view hasn't opened, that's level with this row's title, `titleAt`, at its top. */
 function NextName({
   width,
   titleAt,

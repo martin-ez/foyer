@@ -40,10 +40,9 @@ export type SwipeHandle = {
   go: (way: Way) => void;
 };
 
-/** How a swipe along the title row of the view of the place `from` stands: `held` under a finger,
- *  coming `back` once let go before its let-go point, or `going` to the place `to`, with its name
- *  printed in the title's place once the finger `crossed` the let-go point, and the paper lying on
- *  the desk travelling off first. */
+/** How a swipe along the title row of the view of `from` stands: `held` under a finger, coming
+ *  `back` once let go early, or `going` to `to`, its name printed in the title's place once the
+ *  finger `crossed` the let-go point. */
 export type Swipe =
   | { at: "still" }
   | {
@@ -114,11 +113,9 @@ const PlaceSwipeContext = createContext<PlaceSwipeFrame | null>(null);
 /** Shares the frame's swipe along the title rows with the views inside it. */
 export const PlaceSwipeProvider = PlaceSwipeContext.Provider;
 
-/** The swipe along the title row of the view in front, `inFront`, among the row of places
- *  `places`, named from `spaces`: while all the cards are still, `idle`, a finger moves the desk's
- *  printing toward the place beside, which opens past a third of the row. The paper lying on the
- *  desk travels off it, `size.width` points, and the new place's travels in, by the sides that
- *  fit a phone's desk or a `wide` one. */
+/** The swipe along the title row of the view in front, `inFront`, among `places`: while the cards
+ *  are still, `idle`, a finger moves the desk's printing toward the place beside, which opens past
+ *  a third of the row, as the paper on a desk `size` wide travels off and the new place's in. */
 export function usePlaceSwipe({
   inFront,
   places,
@@ -203,12 +200,14 @@ export function usePlaceSwipe({
         const arriving = reduce
           ? moveAt(shown, 1, travelPace("in", true), false)
           : moveAt(away, 0, travelPace("in", false), false);
-        arriving.start();
         const key = arrivals.current;
-        setTimeout(
-          () => setArrival((now) => (now?.key === key ? null : now)),
-          Math.max(paces.travelIn.duration, paces.settle.duration, paces.print.duration),
-        );
+        let waiting = 2;
+        const arrived = () => {
+          waiting -= 1;
+          if (waiting === 0) setArrival((now) => (now?.key === key ? null : now));
+        };
+        arriving.start(arrived);
+        setTimeout(arrived, Math.max(paces.settle.duration, paces.print.duration));
       });
     };
 
@@ -374,9 +373,6 @@ export function usePlaceSwipe({
   );
 }
 
-/** The sides of the desk the paper lying on it leaves by and the new place's comes in from, after a
- *  swipe that went `way`: off a phone's list the way the finger went, and the new one in from the
- *  other side, and on a wide desk, whose paper lies beside the list, by its right edge both. */
 function sidesOf(way: Way, wide: boolean): { leaves: Way; comes: Way } {
   if (wide) return { leaves: 1, comes: 1 };
   return { leaves: way === 1 ? -1 : 1, comes: way };
@@ -552,16 +548,16 @@ export function useLayOnArrival(lay: () => void) {
 
 let lastPaper = 0;
 
-/** How the paper the calling component lays on the desk travels while `on`: off the desk by the
- *  side a swipe along the title row sends it, and the new place's in by the side it comes from,
- *  `translateX`, as far as the paper must to clear the desk from where it lies, which `onLayout`
- *  measures, or dissolving in place with Reduce Motion on, `opacity`, lying above the desk's
- *  printing on its way. Null while its view isn't in front. */
+/** How the paper the calling component lays on the desk travels with a swipe while `on`: `moving`
+ *  off the desk and in, as far as `onLayout` measures it must, or dissolving with Reduce Motion on.
+ *  Null while its view isn't in front. */
 export function usePaperTravel(on: boolean): {
-  opacity: Animated.Value;
-  translateX: Animated.AnimatedInterpolation<number>;
-  zIndex: number | undefined;
   onLayout: (event: LayoutChangeEvent) => void;
+  moving: {
+    opacity: Animated.Value;
+    translateX: Animated.AnimatedInterpolation<number>;
+    zIndex: number;
+  } | null;
 } | null {
   const { frame, place } = usePlaceSwipeFrame();
   const [id] = useState(() => {
@@ -584,16 +580,17 @@ export function usePaperTravel(on: boolean): {
   const paper = frame?.paper;
   return useMemo(() => {
     if (!paper || !lies) return null;
+    if (!paper.travelling) return { onLayout, moving: null };
     const { x, width } = at ?? { x: 0, width: paper.deskWidth };
-    return {
+    const moving = {
       opacity: paper.shown,
       translateX: paper.away.interpolate({
         inputRange: [-1, 0, 1],
         outputRange: [-(x + width), 0, Math.max(paper.deskWidth - x, width)],
       }),
-      zIndex: paper.travelling ? travellingLevel : undefined,
-      onLayout,
+      zIndex: travellingLevel,
     };
+    return { onLayout, moving };
   }, [paper, lies, at, onLayout]);
 }
 

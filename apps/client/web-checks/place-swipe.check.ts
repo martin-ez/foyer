@@ -8,20 +8,20 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
 
-/** Swipes a finger along the title row of the view in front by `share` of the row's width,
- *  leftward for a negative share, and lifts it unless `holding`. */
-async function swipeTitleRow(page: Page, share: number, { holding = false } = {}) {
+async function swipeTitleRow(page: Page, share: number, { holding = false, quick = false } = {}) {
   const finger = await fingerOn(page);
   const title = await boxOf(titleHandle(page));
   const { width = 0 } = page.viewportSize() ?? {};
   const row = onPhone(page) ? width : width / 2;
   const from = { x: share < 0 ? row * 0.8 : row * 0.2, y: title.y + title.height / 2 };
+  const steps = quick ? 4 : 12;
+  const afterMs = quick ? 12 : 30;
   await finger.down(from);
-  for (let step = 1; step <= 12; step++) {
-    await finger.move({ x: from.x + (row * share * step) / 12, y: from.y }, 30);
-    await page.waitForTimeout(30);
+  for (let step = 1; step <= steps; step++) {
+    await finger.move({ x: from.x + (row * share * step) / steps, y: from.y }, afterMs);
+    if (!quick) await page.waitForTimeout(afterMs);
   }
-  if (!holding) await finger.up(200);
+  if (!holding) await finger.up(quick ? afterMs : 200);
   return finger;
 }
 
@@ -51,6 +51,22 @@ test("swipes the title row to the place beside past a third of the row, and the 
   await saveScreenshot(page, testInfo, "place-swipe-printed");
 
   await swipeTitleRow(page, 0.45);
+  await expect(page).toHaveURL(/\/calendar/);
+  await expect(viewTitle(page)).toHaveText("Today");
+});
+
+test("opens the place beside when the title row is flicked, however short the swipe", async ({
+  page,
+}) => {
+  await openApp(page);
+  await openCard(page, "Calendar");
+  await expect(viewTitle(page)).toHaveText("Today");
+
+  await swipeTitleRow(page, -0.15, { quick: true });
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(viewTitle(page)).toHaveText("Inbox");
+
+  await swipeTitleRow(page, 0.15, { quick: true });
   await expect(page).toHaveURL(/\/calendar/);
   await expect(viewTitle(page)).toHaveText("Today");
 });

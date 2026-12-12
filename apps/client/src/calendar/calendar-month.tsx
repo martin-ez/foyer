@@ -34,11 +34,12 @@ export function CalendarMonth({
 }) {
   const { device, margin } = useLayout();
   const travel = usePaperTravel(device !== "phone");
-  const travelling = travel
+  const moving = travel?.moving;
+  const travelling = moving
     ? {
-        opacity: travel.opacity,
-        transform: [{ translateX: travel.translateX }],
-        zIndex: travel.zIndex,
+        opacity: moving.opacity,
+        transform: [{ translateX: moving.translateX }],
+        zIndex: moving.zIndex,
       }
     : null;
   const opened = useOpenedOnDay();
