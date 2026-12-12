@@ -36,6 +36,7 @@ import { useHousehold } from "./household";
 import { inertOnWeb } from "./inert";
 import { CoveredByLayers, LayersInFront, LayersProvider, useTouchesHeard } from "./layers";
 import { usePlaceKeys } from "./place-keys";
+import { PlaceSwipeProvider, usePlaceSwipe } from "./place-swipe";
 import { placeAt, placeHref } from "./places";
 import { SheetLayer, SheetsAway } from "./sheets";
 import { ThrowWhenAsked } from "./throw-when-asked";
@@ -49,14 +50,20 @@ export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
   const { cornerHeld, start, ...capture } = useCapturePlace();
-  const { device } = useLayout();
+  const { device, wide } = useLayout();
   const { member, state } = useHousehold();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
-  usePlaceKeys(
-    useMemo(() => cardPlaces(member.id, state.spaces), [member.id, state.spaces]),
-    cards.handle.jumpTo,
-  );
+  const places = useMemo(() => cardPlaces(member.id, state.spaces), [member.id, state.spaces]);
+  usePlaceKeys(places, cards.handle.jumpTo);
+  const swipe = usePlaceSwipe({
+    inFront,
+    places,
+    spaces: state.spaces,
+    idle: stage.at === "view",
+    size: cards.size,
+    wide,
+  });
   const moving = stage.at !== "view";
   const touchable = stage.at === "view" || stage.at === "pulled";
 
@@ -113,47 +120,49 @@ export function AppShell() {
               ]}
             >
               <CardsHandleContext value={cards.handle}>
-                <CardHomesContext value={cards.homes}>
-                  <CapturePlaceContext value={capture}>
-                    <SheetsAway away={moving}>
-                      <OffersUndo>
-                        <CarriesToSpaces>
-                          {capture.shown ? (
-                            <CaptureSheet start={start} onClose={capture.toggle} />
-                          ) : null}
-                          <Problems />
-                          <WhyConnectingFailed />
-                          <CoveredByLayers>
-                            <ViewBoundary>
-                              <TabSlot style={styles.fill} />
-                              {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                            </ViewBoundary>
-                          </CoveredByLayers>
-                          {cornerHeld ? null : (
-                            <View style={[styles.inCorner, sizes.captureCorner[device]]}>
-                              <CaptureInCorner capture={capture} />
-                            </View>
-                          )}
-                          <LayersInFront
-                            content={(opened) =>
-                              opened.kind === "item" ? (
-                                <ItemPage itemId={opened.itemId} />
-                              ) : opened.kind === "note" ? (
-                                <CapturedNote spaceId={opened.spaceId} noteId={opened.noteId} />
-                              ) : (
-                                <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
-                              )
-                            }
-                            label={(opened) => layerLabel(opened, state)}
-                          />
-                        </CarriesToSpaces>
-                        {UndoForChecks ? <UndoForChecks /> : null}
-                        {CardsGallery ? <CardsGallery /> : null}
-                        {__DEV__ ? <SyncForChecks /> : null}
-                      </OffersUndo>
-                    </SheetsAway>
-                  </CapturePlaceContext>
-                </CardHomesContext>
+                <PlaceSwipeProvider value={swipe}>
+                  <CardHomesContext value={cards.homes}>
+                    <CapturePlaceContext value={capture}>
+                      <SheetsAway away={moving}>
+                        <OffersUndo>
+                          <CarriesToSpaces>
+                            {capture.shown ? (
+                              <CaptureSheet start={start} onClose={capture.toggle} />
+                            ) : null}
+                            <Problems />
+                            <WhyConnectingFailed />
+                            <CoveredByLayers>
+                              <ViewBoundary>
+                                <TabSlot style={styles.fill} />
+                                {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                              </ViewBoundary>
+                            </CoveredByLayers>
+                            {cornerHeld ? null : (
+                              <View style={[styles.inCorner, sizes.captureCorner[device]]}>
+                                <CaptureInCorner capture={capture} />
+                              </View>
+                            )}
+                            <LayersInFront
+                              content={(opened) =>
+                                opened.kind === "item" ? (
+                                  <ItemPage itemId={opened.itemId} />
+                                ) : opened.kind === "note" ? (
+                                  <CapturedNote spaceId={opened.spaceId} noteId={opened.noteId} />
+                                ) : (
+                                  <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
+                                )
+                              }
+                              label={(opened) => layerLabel(opened, state)}
+                            />
+                          </CarriesToSpaces>
+                          {UndoForChecks ? <UndoForChecks /> : null}
+                          {CardsGallery ? <CardsGallery /> : null}
+                          {__DEV__ ? <SyncForChecks /> : null}
+                        </OffersUndo>
+                      </SheetsAway>
+                    </CapturePlaceContext>
+                  </CardHomesContext>
+                </PlaceSwipeProvider>
               </CardsHandleContext>
             </Paper>
           </Animated.View>

@@ -8,6 +8,8 @@ export type TitleTurn = {
   shown: Animated.Value;
   /** How far to move it to keep it in place while what it's drawn in is pulled away under it. */
   held: Animated.AnimatedInterpolation<number> | null;
+  /** How far to move it across to keep it in place while what it's drawn in travels sideways. */
+  heldAcross?: Animated.AnimatedInterpolation<number> | null;
   /** Hears where its bottom lies in what it's drawn in. */
   onBottom?: (bottom: number) => void;
 };

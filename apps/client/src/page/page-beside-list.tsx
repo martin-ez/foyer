@@ -1,6 +1,7 @@
 import { a4Portrait, type PageSize } from "@foyer/shared";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   type HostInstance,
   type LayoutChangeEvent,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
 import { useLayout } from "../design/styles";
 import { CaptureAside } from "../shell/capture-place";
 import { useCardHome } from "../shell/card-home";
+import { usePaperTravel } from "../shell/place-swipe";
 import { useSheetsOverList } from "../shell/sheets";
 import {
   type Box,
@@ -115,6 +117,7 @@ export function PageBesideList({
   const listRef = useRef<HostInstance>(null);
   useSheetsOverList(listRef, lies === "beside");
   const home = useCardHome("open", { on: layout.wide });
+  const travel = usePaperTravel(layout.wide);
 
   const tell = useRef(onSpread);
   tell.current = onSpread;
@@ -196,12 +199,20 @@ export function PageBesideList({
                 </View>
               </View>
             </View>
-            <View
+            <Animated.View
               ref={home.ref}
               style={[
                 lies === "beside" ? placed(at?.page) : styles.fill,
                 toEdge > 0 ? styles.overTitle : null,
+                travel?.moving
+                  ? {
+                      opacity: travel.moving.opacity,
+                      transform: [{ translateX: travel.moving.translateX }],
+                      zIndex: toEdge > 0 ? styles.overTitle.zIndex : travel.moving.zIndex,
+                    }
+                  : null,
               ]}
+              onLayout={travel?.onLayout}
             >
               {lies === "beside" && page ? (
                 <PageBar
@@ -242,7 +253,7 @@ export function PageBesideList({
                   ) : null}
                 </View>
               ) : null}
-            </View>
+            </Animated.View>
             <CaptureAside aside={spread === "edge"} />
             {lies === "spread" && toEdge > 0 ? (
               <PageStrip

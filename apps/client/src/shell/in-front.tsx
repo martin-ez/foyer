@@ -1,6 +1,7 @@
 import { useIsFocused } from "expo-router";
 import { createContext, type ReactNode, use } from "react";
 import { StyleSheet, View } from "react-native";
+import type { Place } from "../cards/card-contents";
 
 const ShownContext = createContext(true);
 
@@ -27,6 +28,14 @@ export function KeptWhileHidden({
       </View>
     </ShownContext>
   );
+}
+
+/** The place whose view holds what's inside, given by each place's view. */
+export const ViewPlaceContext = createContext<Place | null>(null);
+
+/** The place of the view the calling component is in, or null outside every place's view. */
+export function useViewPlace(): Place | null {
+  return use(ViewPlaceContext);
 }
 
 /** Whether the calling component's view is the one in front, so shown. */
