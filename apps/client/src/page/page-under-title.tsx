@@ -10,10 +10,9 @@ import { WritingContext } from "./writing";
 import { useZoomSteps } from "./zoom-motion";
 import { type StepWidths, spreadOf, stepSlop, widthAt, type ZoomedPaper } from "./zoom-steps";
 
-/** A paper's page alone under its view's title, `children`: over a phone's list, or the Calendar's
- *  week on any screen. It lies under what's `above` it, with what's `below` it and `beside` it at
- *  its right, `besideWidth` wide, on a desk `inset` from the room's edges. Two fingers spread it
- *  over them all to the screen's edges, under a strip, and then closer. */
+/** A paper's page alone under its view's title, `children`, such as a phone's day or any week. It
+ *  lies under `above`, with `below` and, `besideWidth` wide at its right, `beside`, on a desk
+ *  `inset` in. Two fingers spread it over all of them to the screen's edges, then closer. */
 export function PageUnderTitle({
   kind,
   name,

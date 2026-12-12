@@ -75,9 +75,8 @@ export function DayBesideList({
 }
 
 /** A day's page on a phone, under what's `above` it, such as the view's title: as tall as the room,
- *  or as wide when the room is wider, with its hours beside its left edge and the rest of it off the
- *  right edge, to move along. Two fingers spread it over what's above it, to the screen's edges,
- *  or pinch it from there into its week. */
+ *  or as wide when it's wider, with its hours at its left and the rest off the right edge. Two
+ *  fingers spread it over what's above, to the screen's edges, or pinch it into its week. */
 export function DayOnPhone({
   above,
   name,

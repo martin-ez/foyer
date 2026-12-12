@@ -61,10 +61,9 @@ const topSlop = 0.5;
 
 const stillAfterLifting = 120;
 
-/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet, so it
- *  all moves in every frame of a pinch, drawn sharp again once it rests. From its fitted size, two
- *  fingers move between papers where its view lets them. A touch that moves or zooms it isn't a
- *  tap, and a drag down from its top pulls off a paper it lies on. */
+/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet. From
+ *  its fitted size, two fingers move between papers where its view lets them. A touch that moves
+ *  or zooms it isn't a tap, and a drag down from its top pulls off a paper it lies on. */
 export function PageSheet({
   size,
   ruling,

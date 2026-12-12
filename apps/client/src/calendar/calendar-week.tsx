@@ -20,10 +20,8 @@ import { MovingPaper } from "./moving";
 import { PinchesBetweenPapers } from "./paper-pinch";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day,
- *  which zooms in steps to the screen's edges. Tapping a day's number opens the day, as does
- *  spreading two fingers on it, and pinching gathers the week into its month. Tapping in a day's
- *  column adds to it there. Each day's ink and text show in its column, and ink or text
- *  put within one goes on its day's page. */
+ *  zooming in steps. Tapping a day's number or spreading on it opens the day, pinching gathers the
+ *  week into its month, and a tap, ink or text in a day's column goes on that day. */
 export function CalendarWeek({
   view,
   today,

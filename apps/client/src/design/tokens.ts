@@ -589,17 +589,18 @@ export function travelPace(way: "in" | "out", reduceMotion: boolean): Pace {
   return way === "in" ? paces.travelIn : paces.travelOut;
 }
 
-/** How a page that takes ink zooms past its steps: at most `closest` times as large as edge to
- *  edge; how soon a finger's second tap must follow its first, in milliseconds, to toggle edge to
- *  edge; and how long after the Pencil last wrote it counts as still writing, in milliseconds.
- *  Two fingers moving the Calendar's papers from a page's fitted size have gathered it into the
- *  paper around it once they pinch it to `gathered` of its size, and opened the paper under them
- *  once they spread it to `opened` times its size. */
+/** How a page that takes ink zooms past its steps, and how far two fingers take it between papers
+ *  from its fitted size. */
 export const pageZoom = {
+  /** How many times as large as edge to edge a page zooms at most. */
   closest: 3,
+  /** How soon a finger's second tap must follow its first, in milliseconds, to go edge to edge. */
   doubleTap: 300,
+  /** How long after the Pencil last wrote it counts as still writing, in milliseconds. */
   writing: 1500,
+  /** The share of its size a pinch takes a page to as it gathers it into the paper around it. */
   gathered: 0.5,
+  /** How many times its size a spread takes a page to as it opens the paper under the fingers. */
   opened: 2,
 } as const;
 
@@ -625,15 +626,16 @@ export const letGoSpring = { stiffness: 300, mass: 1 } as const;
  *  millisecond finishes the move however far it went. */
 export type LetGoPoint = { readonly goesOnAt: number; readonly flick: number };
 
-/** The let-go points of Foyer's drags: a `pull`, of a paper laid over the list or put back, a
- *  quarter of its height, and of a view's title out to the cards, a quarter of a phone's screen;
- *  a `turn`, of a notebook's page or along the row of cards; a swipe along a view's title row to
- *  the place beside, a third of the row's width; and a pinch or a spread between the Calendar's
- *  papers, `paper`, half of the way. */
+/** The let-go points of Foyer's drags. */
 export const letGoPoints = {
+  /** A paper laid over the list or put back, a quarter of its height, and a view's title pulled out
+   *  to the cards, a quarter of a phone's screen. */
   pull: { goesOnAt: 0.25, flick: 0.5 },
+  /** A notebook's page turning, or the row of cards moving along. */
   turn: { goesOnAt: 0.5, flick: 0.2 },
+  /** A swipe along a view's title row to the place beside, a third of the row's width. */
   along: { goesOnAt: 1 / 3, flick: 0.5 },
+  /** A pinch or a spread between the Calendar's papers, half of the way. */
   paper: { goesOnAt: 0.5, flick: 0.5 },
 } as const satisfies Record<string, LetGoPoint>;
 

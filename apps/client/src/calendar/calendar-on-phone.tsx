@@ -29,10 +29,9 @@ import { PileCard, type PileFace, paperNames } from "./pile-card";
 import { useMinute } from "./use-minute";
 import { weekInSmall } from "./week-in-small";
 
-/** The Calendar on a phone: the list of the view's day, which swiping sideways moves a day, with
- *  the day's page, its week or its month laid over it from the pile in the corner, or in place of
- *  the one there as two fingers move between them. Whichever paper lies there moves the list's day
- *  along with it. */
+/** The Calendar on a phone: the view's day's list, which a sideways swipe moves a day, under the
+ *  day's page, week or month laid from the pile in the corner, or swapped as two fingers move
+ *  between them. The paper lying there moves the list's day with it. */
 export function CalendarOnPhone({
   view,
   today,

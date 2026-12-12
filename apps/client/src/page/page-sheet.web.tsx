@@ -42,10 +42,9 @@ import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
 import { useWriting } from "./writing";
 
-/** A page on the desk, drawn by Skia in a canvas the size of the view, fitted as its layout asks.
- *  Pinching, or scrolling with ctrl held, zooms it, or from its fitted size moves between papers
- *  where its view lets it; dragging or scrolling moves it, and dragging down from its top pulls
- *  off a paper it lies on. A click that doesn't move is a tap. */
+/** A page on the desk, drawn by Skia, fitted as its layout asks. Pinching, or ctrl and scrolling,
+ *  zooms it, or from its fitted size moves between papers where its view lets it. Dragging or
+ *  scrolling moves it, down from its top pulls off a paper it lies on, and a still click taps. */
 export function PageSheet({
   size,
   ruling,
@@ -340,7 +339,7 @@ export function PageSheet({
   const openingNow = useRef(opening);
   openingNow.current = opening;
   useEffect(() => () => back.current?.stop(), []);
-  const camera = freed
+  const placed = freed
     ? desk.camera.scale > 0
       ? desk.camera
       : opening
@@ -355,6 +354,10 @@ export function PageSheet({
       : desk.camera.scale > 0 && fitsAs(desk, placing)
         ? desk.camera
         : opening;
+  const camera = useMemo(
+    () => ({ x: placed.x, y: placed.y, scale: placed.scale }),
+    [placed.x, placed.y, placed.scale],
+  );
   const shown = useRef(camera);
   shown.current = camera;
   const scale = useCallback(() => shown.current.scale || 1, []);
