@@ -72,10 +72,8 @@ export function TitleRow({
   const [contentsAt, setContentsAt] = useState<Point>({ x: 0, y: 0 });
   const [titleAt, setTitleAt] = useState<Point>({ x: 0, y: 0 });
   const onPaper = useOnTravellingPaper();
-  const here = useSwipeHere();
   const turn = useTitleTurn();
-  const leftByPaper = !onPaper && here?.at === "going" && here.paper && here.crossed;
-  const turning = useTurning(leftByPaper ? null : turn);
+  const turning = useTurning(turn);
   const at = { x: contentsAt.x + titleAt.x, y: contentsAt.y + titleAt.y };
   useSayTitle(title, width > 0 ? at : null, cards !== null && !onPaper);
   const rest: Animated.WithAnimatedValue<ViewStyle> | null = waiting
@@ -180,17 +178,19 @@ function useTurning(turn: TitleTurn | null) {
   const reduce = useReduceMotion();
   const shown = turn?.shown;
   const held = turn?.held;
+  const heldAcross = turn?.heldAcross;
   return useMemo(() => {
     if (!shown) return null;
     const risen = shown.interpolate({
       inputRange: [0, 1],
       outputRange: [reduce ? 0 : -titleTurn.rise, 0],
     });
+    const down = { translateY: held ? Animated.add(held, risen) : risen };
     return {
       opacity: shown,
-      transform: [{ translateY: held ? Animated.add(held, risen) : risen }],
+      transform: heldAcross ? [{ translateX: heldAcross }, down] : [down],
     };
-  }, [shown, held, reduce]);
+  }, [shown, held, heldAcross, reduce]);
 }
 
 function SwipesAlong({
@@ -259,7 +259,6 @@ function NextName({
 }) {
   const here = useSwipeHere();
   const values = useSwipeValues();
-  const onPaper = useOnTravellingPaper();
   if (!here || !values || here.way === null || width <= 0) return null;
   const next = here.names[here.way];
   if (next === null) return null;
@@ -268,7 +267,6 @@ function NextName({
   const { along, gone, named } = values;
   const third = letGoPoints.along.goesOnAt;
   const coming = here.at !== "going";
-  const printedHere = here.crossed && !(onPaper && here.at === "going" && here.paper);
   return (
     <View pointerEvents="none" aria-hidden style={styles.overNames}>
       {coming ? (
@@ -303,7 +301,7 @@ function NextName({
           </Animated.Text>
         </Animated.View>
       ) : null}
-      {printedHere ? (
+      {here.crossed ? (
         <Animated.View
           style={[styles.handle, styles.printedName, { left: at.x, top: at.y, opacity: named }]}
         >

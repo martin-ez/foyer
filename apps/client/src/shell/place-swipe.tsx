@@ -549,13 +549,14 @@ export function useLayOnArrival(lay: () => void) {
 let lastPaper = 0;
 
 /** How the paper the calling component lays on the desk travels with a swipe while `on`: `moving`
- *  off the desk and in, as far as `onLayout` measures it must, or dissolving with Reduce Motion on.
- *  Null while its view isn't in front. */
+ *  off the desk and in, as far as `onLayout` measures it must, with what's `heldAcross` kept in
+ *  place, or dissolving with Reduce Motion on. Null while its view isn't in front. */
 export function usePaperTravel(on: boolean): {
   onLayout: (event: LayoutChangeEvent) => void;
   moving: {
     opacity: Animated.Value;
     translateX: Animated.AnimatedInterpolation<number>;
+    heldAcross: Animated.AnimatedInterpolation<number>;
     zIndex: number;
   } | null;
 } | null {
@@ -582,11 +583,13 @@ export function usePaperTravel(on: boolean): {
     if (!paper || !lies) return null;
     if (!paper.travelling) return { onLayout, moving: null };
     const { x, width } = at ?? { x: 0, width: paper.deskWidth };
+    const reach = [-(x + width), 0, Math.max(paper.deskWidth - x, width)];
     const moving = {
       opacity: paper.shown,
-      translateX: paper.away.interpolate({
+      translateX: paper.away.interpolate({ inputRange: [-1, 0, 1], outputRange: reach }),
+      heldAcross: paper.away.interpolate({
         inputRange: [-1, 0, 1],
-        outputRange: [-(x + width), 0, Math.max(paper.deskWidth - x, width)],
+        outputRange: reach.map((points) => -points),
       }),
       zIndex: travellingLevel,
     };

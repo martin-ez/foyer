@@ -486,11 +486,12 @@ function PaperLayer<Paper>({
       { scale: share.interpolate({ inputRange: [0, 1], outputRange: [1, scale] }) },
     ];
   }, [drag, from, to, scale, left]);
-  const turn = useMemo<TitleTurn>(
-    () => ({ shown: title, held: titleHeld, onBottom: setTitleBottom }),
-    [title, titleHeld],
-  );
   const travel = usePaperTravel(lying);
+  const heldAcross = travel?.moving?.heldAcross ?? null;
+  const turn = useMemo<TitleTurn>(
+    () => ({ shown: title, held: titleHeld, heldAcross, onBottom: setTitleBottom }),
+    [title, titleHeld, heldAcross],
+  );
   return (
     <Animated.View
       ref={layerRef}
