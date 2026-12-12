@@ -530,6 +530,10 @@ export const depth = {
 /** How something lifted is held: raised, turned and a little larger. */
 export const liftedHold = { raise: 8, turn: -3, scale: 1.04 } as const;
 
+/** How far a view's title rises as it fades, and comes down from as it prints, when it turns
+ *  into another's. */
+export const titleTurn = { rise: 8 } as const;
+
 /** The curves a move takes: `arrive`, a fast start and a long soft stop, for anything coming to
  *  rest; `leave`, a slow start and gone at speed, for anything put away or turned past; and `even`,
  *  for a dissolve. Nothing bounces. */
@@ -567,6 +571,11 @@ export const paces = {
    *  slides `alongOut`, then the next `alongIn`. */
   alongOut: { duration: 120, curve: "leave" },
   alongIn: { duration: 200, curve: "arrive" },
+  /** A view's title turning into another's, as a paper is laid over a phone's list or put back:
+   *  the old title rises and fades `titleOut`, then the new one comes down into its place
+   *  `titleIn`. */
+  titleOut: { duration: 120, curve: "leave" },
+  titleIn: { duration: 120, curve: "arrive" },
   /** A move that only travels, with Reduce Motion on: it dissolves where it ends instead. */
   dissolve: { duration: 200, curve: "even" },
   /** A task the capture adds soon after the last, lifting and dropping straight into its place. */
@@ -884,6 +893,9 @@ export const pile = {
    *  the middle; how much of each shows, the middle one of three a little higher, and the one
    *  under a finger higher still; and how each is turned, from the left. */
   fanned: {
+    /** How long after the card before it each card starts to rise as they fan out, in
+     *  milliseconds. */
+    apart: 40,
     inset: 10,
     gap: 2,
     pairGap: 18,

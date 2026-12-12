@@ -1,5 +1,5 @@
 import type { PageSize } from "@foyer/shared";
-import { layers, sizes } from "../design/tokens";
+import { layers, pile, sizes } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { Point, Size } from "../page/sheet-camera";
 
@@ -11,21 +11,29 @@ const steps = 3;
 
 /** Where the layer `depth` layers above the first lies in `view`: on a wide screen as tall as it
  *  allows, in its middle, Close beside its top-right corner; on a phone at its foot, full width,
- *  Close above its corner. Each layer on top lies a step right and down, its foot kept. */
+ *  Close above its corner, or the whole view while `whole`. Each on top steps right and down. */
 export function layerPlace({
   view,
   wide,
   page,
   depth,
+  whole = false,
 }: {
   view: Size;
   wide: boolean;
   page: PageSize;
   depth: number;
+  whole?: boolean;
 }): LayerPlace {
   const ratio = page.height > 0 ? page.width / page.height : 0;
   const stepped = Math.min(Math.max(depth, 0), steps);
   const close = sizes.touchTarget;
+  if (!wide && whole) {
+    return {
+      page: { left: 0, top: 0, width: view.width, height: view.height },
+      close: { x: view.width - layers.close.above - close, y: layers.close.above },
+    };
+  }
   if (!wide) {
     const room = view.height - close - layers.close.above * 2;
     const first = Math.max(0, Math.min(ratio > 0 ? view.width / ratio : room, room));
@@ -49,6 +57,27 @@ export function layerPlace({
   return {
     page: { left, top, width, height },
     close: { x: left + width + layers.close.beside, y: top },
+  };
+}
+
+/** Where a page put away goes on a phone, in `view`'s points: into its notebook, the pile's front
+ *  card in the bottom-left corner, as much of it as shows, or back into the capture button in the
+ *  bottom-right corner. None on a wide screen, with no pile: it goes back where it came from. */
+export function putAwayInto(view: Size, wide: boolean, into: "notebook" | "button"): Box | null {
+  if (wide) return null;
+  if (into === "button") {
+    const corner = sizes.captureCorner.phone;
+    const size = sizes.capture.phone;
+    const left = view.width - corner.right - size;
+    return { left, top: view.height - corner.bottom - size, width: size, height: size };
+  }
+  const [front] = pile.slots;
+  const shows = front?.shows ?? 0;
+  return {
+    left: front?.left ?? 0,
+    top: view.height - shows,
+    width: pile.card.width,
+    height: shows,
   };
 }
 

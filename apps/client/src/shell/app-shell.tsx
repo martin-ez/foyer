@@ -23,6 +23,7 @@ import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
 import { clipped, text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
+import { CapturedNote } from "../notebook/captured-note";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { ItemPage, layerLabel } from "../tasks/item-page";
 import { CaptureInCorner, CapturePlaceContext, useCapturePlace } from "./capture-place";
@@ -143,6 +144,8 @@ export function AppShell() {
                               content={(opened) =>
                                 opened.kind === "item" ? (
                                   <ItemPage itemId={opened.itemId} />
+                                ) : opened.kind === "note" ? (
+                                  <CapturedNote spaceId={opened.spaceId} noteId={opened.noteId} />
                                 ) : (
                                   <NotebookLayer spaceId={opened.spaceId} noteId={opened.noteId} />
                                 )

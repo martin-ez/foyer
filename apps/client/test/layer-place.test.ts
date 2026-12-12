@@ -1,7 +1,7 @@
 import { a4Portrait } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
-import { layers, sizes } from "../src/design/tokens";
-import { grownFrom, layerPlace, shrinkingBack } from "../src/shell/layer-place";
+import { layers, pile, sizes } from "../src/design/tokens";
+import { grownFrom, layerPlace, putAwayInto, shrinkingBack } from "../src/shell/layer-place";
 
 const ratio = a4Portrait.width / a4Portrait.height;
 const close = sizes.touchTarget;
@@ -86,6 +86,52 @@ describe("layerPlace on a phone", () => {
     expect(second.height).toBeCloseTo(first.height - layers.step.y);
     expect(second.width).toBe(view.width);
     expect(second.top + second.height).toBe(view.height);
+  });
+
+  it("lays a whole page over the whole view, however many layers lie under it", () => {
+    for (const depth of [0, 2]) {
+      const { page } = layerPlace({ view, wide: false, page: a4Portrait, depth, whole: true });
+
+      expect(page).toEqual({ left: 0, top: 0, width: view.width, height: view.height });
+    }
+  });
+
+  it("lays a whole page on a wide screen as any other", () => {
+    const wide = { width: 1194, height: 834 };
+
+    expect(layerPlace({ view: wide, wide: true, page: a4Portrait, depth: 0, whole: true })).toEqual(
+      layerPlace({ view: wide, wide: true, page: a4Portrait, depth: 0 }),
+    );
+  });
+});
+
+describe("putAwayInto", () => {
+  const view = { width: 390, height: 844 };
+
+  it("puts a page away on a phone into the pile's front card, as much of it as shows", () => {
+    const [front] = pile.slots;
+
+    expect(putAwayInto(view, false, "notebook")).toEqual({
+      left: front?.left,
+      top: view.height - (front?.shows ?? 0),
+      width: pile.card.width,
+      height: front?.shows,
+    });
+  });
+
+  it("puts a page away on a phone back into the capture button, in the bottom-right corner", () => {
+    const corner = sizes.captureCorner.phone;
+    const button = putAwayInto(view, false, "button");
+
+    expect(button?.width).toBe(sizes.capture.phone);
+    expect(button?.height).toBe(sizes.capture.phone);
+    expect((button?.left ?? 0) + (button?.width ?? 0)).toBe(view.width - corner.right);
+    expect((button?.top ?? 0) + (button?.height ?? 0)).toBe(view.height - corner.bottom);
+  });
+
+  it("puts a page away nowhere new on a wide screen, so it goes back where it came from", () => {
+    expect(putAwayInto({ width: 1194, height: 834 }, true, "notebook")).toBeNull();
+    expect(putAwayInto({ width: 1194, height: 834 }, true, "button")).toBeNull();
   });
 });
 

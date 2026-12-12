@@ -3,6 +3,7 @@ import {
   type AccessibilityActionEvent,
   Animated,
   type GestureResponderEvent,
+  type LayoutRectangle,
   PanResponder,
   Pressable,
   type StyleProp,
@@ -12,9 +13,10 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { useReduceMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
 import { text, titleStyle, useLayout } from "../design/styles";
-import { colours, letGoPoints, sizes, spacing } from "../design/tokens";
+import { colours, letGoPoints, sizes, spacing, titleTurn } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { usePageTools, useToolsCompact, useToolsInTitle } from "../page/page-tools";
 import { type CardsHandle, useCardsHandle } from "./cards-handle";
@@ -32,6 +34,7 @@ import {
   useSwipeHere,
   useSwipeValues,
 } from "./place-swipe";
+import { type TitleTurn, useTitleTurn } from "./title-turn";
 
 const pullAfterPoints = 8;
 
@@ -69,6 +72,10 @@ export function TitleRow({
   const [contentsAt, setContentsAt] = useState<Point>({ x: 0, y: 0 });
   const [titleAt, setTitleAt] = useState<Point>({ x: 0, y: 0 });
   const onPaper = useOnTravellingPaper();
+  const here = useSwipeHere();
+  const turn = useTitleTurn();
+  const leftByPaper = !onPaper && here?.at === "going" && here.paper && here.crossed;
+  const turning = useTurning(leftByPaper ? null : turn);
   const at = { x: contentsAt.x + titleAt.x, y: contentsAt.y + titleAt.y };
   useSayTitle(title, width > 0 ? at : null, cards !== null && !onPaper);
   const rest: Animated.WithAnimatedValue<ViewStyle> | null = waiting
@@ -91,8 +98,11 @@ export function TitleRow({
   return (
     <SwipesAlong
       swipe={swipes ? swipe : null}
-      style={[styles.row, { paddingHorizontal: layout.margin }]}
-      onWidth={setWidth}
+      style={[styles.row, { paddingHorizontal: layout.margin }, turning]}
+      onLayout={(laid) => {
+        setWidth(laid.width);
+        turn?.onBottom?.(laid.y + laid.height);
+      }}
     >
       <Animated.View
         style={[styles.contents, across ? styles.under : null, leaving]}
@@ -166,15 +176,32 @@ function laidOut({ width }: { width: number }): boolean {
   return width > 0;
 }
 
+function useTurning(turn: TitleTurn | null) {
+  const reduce = useReduceMotion();
+  const shown = turn?.shown;
+  const held = turn?.held;
+  return useMemo(() => {
+    if (!shown) return null;
+    const risen = shown.interpolate({
+      inputRange: [0, 1],
+      outputRange: [reduce ? 0 : -titleTurn.rise, 0],
+    });
+    return {
+      opacity: shown,
+      transform: [{ translateY: held ? Animated.add(held, risen) : risen }],
+    };
+  }, [shown, held, reduce]);
+}
+
 function SwipesAlong({
   swipe,
   style,
-  onWidth,
+  onLayout,
   children,
 }: {
   swipe: SwipeHandle | null;
-  style: StyleProp<ViewStyle>;
-  onWidth: (width: number) => void;
+  style: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
+  onLayout: (laid: LayoutRectangle) => void;
   children: ReactNode;
 }) {
   const pencil = useRef(false);
@@ -200,7 +227,7 @@ function SwipesAlong({
     });
   }, []);
   return (
-    <View
+    <Animated.View
       style={style}
       {...responder.panHandlers}
       onPointerDown={({ nativeEvent }) => {
@@ -209,11 +236,11 @@ function SwipesAlong({
       onLayout={({ nativeEvent }) => {
         if (!laidOut(nativeEvent.layout)) return;
         width.current = nativeEvent.layout.width;
-        onWidth(nativeEvent.layout.width);
+        onLayout(nativeEvent.layout);
       }}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
