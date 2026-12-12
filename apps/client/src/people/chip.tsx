@@ -4,9 +4,8 @@ import { colours, lines, radii, sizes } from "../design/tokens";
 import { initialOf, memberColour } from "./members";
 
 /** A member's chip, where they're named: their initial on a round mark in their colour. Screen
- *  readers skip it, so their name must be said beside it, and what `marked` means. Beside a view's
- *  title, `inTitle`, it's larger, with a ring of the surface so that chips laid over each other stay
- *  apart. `marked` adds a small red mark at its top right, while something of theirs needs them. */
+ *  readers skip it, so their name must be said beside it. Beside a view's title, `inTitle`, it's
+ *  larger, with a ring of the surface so that chips laid over each other stay apart. */
 export function Chip({
   memberId,
   members,
@@ -16,6 +15,8 @@ export function Chip({
   memberId: string;
   members: readonly { id: string; name: string }[];
   inTitle?: boolean;
+  /** Adds a small red mark at its top right while something of theirs needs them, which screen
+   *  readers must also be told beside it. */
   marked?: boolean;
 }) {
   const name = members.find(({ id }) => id === memberId)?.name ?? "";

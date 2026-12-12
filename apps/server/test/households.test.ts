@@ -39,8 +39,6 @@ async function signInTo(household: string, email = "member@example.com"): Promis
 
 const memberAccount = "dev:member@example.com";
 
-/** Signs in to `household` and connects Google Calendar there at the fake Google, as its own
- *  account, then lets the household make its calendars. */
 async function connectGoogleIn(
   household: string,
 ): Promise<{ cookies: string; returned: Response }> {

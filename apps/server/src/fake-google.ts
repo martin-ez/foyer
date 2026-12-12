@@ -527,10 +527,9 @@ export function fakeConsentPage(url: URL, household: string): Response {
   });
 }
 
-/** The fake Google's calendars that a household made, and their events, on a page of the backend,
- *  to change them locally as if in Google Calendar: add an event, change its title or delete it,
- *  delete a calendar, drop a calendar's sync tokens, or stop accepting the access an account gave
- *  Foyer. Each change returns to the page. */
+/** A backend page of the fake Google's calendars a household made, to change them as if in Google:
+ *  add, rename or delete an event, delete a calendar or drop its sync tokens, or stop accepting an
+ *  account's access. Each change returns to the page. */
 export async function fakeCalendarPage(request: Request, household: string): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "POST") {
