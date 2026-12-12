@@ -1,6 +1,9 @@
 import { restAfterLetGo } from "../design/letting-go";
 import { letGoPoints, pageZoom } from "../design/tokens";
 
+/** The kinds of paper that zoom in steps, each of which a device keeps the step of. */
+export type ZoomedPaper = "notebook" | "day" | "week";
+
 /** The steps a page that takes ink comes to rest at as two fingers zoom it: fitted in its place,
  *  beside a list on a wide screen or over a phone's list; across the view's width, on a wide
  *  screen; and edge to edge, taking the whole screen. Spread further, it zooms freely. */

@@ -18,6 +18,7 @@ import { allDayOn, countOnDay, monthStickers, moreInHead } from "./day-stickers"
 import { monthHeightByWidth } from "./month-layout";
 import { MovingPaper } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
+import { PinchesBetweenPapers } from "./paper-pinch";
 
 /** The Calendar on a month, with the view's day ringed and its page under it on a phone, which a tap
  *  lays over its list, or beside it on a desktop; tapping a day picks it and tapping it again opens
@@ -68,6 +69,7 @@ export function CalendarMonth({
       onPointed={() => setOnDay(false)}
       onOpenItem={opened.open}
       onTapDay={tapDay}
+      onView={show}
     />
   );
   const day = {
@@ -124,6 +126,7 @@ function MonthPage({
   onPointed,
   onOpenItem,
   onTapDay,
+  onView,
 }: {
   month: string;
   picked: string;
@@ -134,6 +137,7 @@ function MonthPage({
   onPointed: () => void;
   onOpenItem: (itemId: string) => void;
   onTapDay: (date: string) => void;
+  onView: (view: CalendarView) => void;
 }) {
   const { state } = useHousehold();
   const { wide } = useLayout();
@@ -151,32 +155,39 @@ function MonthPage({
   };
   const dayAt = (date: string) => layout?.days.find((day) => day.date === date)?.box;
   return (
-    <MovingPaper size={size} dayAt={dayAt}>
-      <PageView
-        page={page}
-        ruling={layout?.ruling}
-        borrowed={wide ? monthStickers(month, state.stickers.values()) : []}
-        onOpenItem={onOpenItem}
-        onTapPage={tap}
-        around={layout ? <AroundCalendarPage layout={layout} picked={picked} /> : null}
-        on={on}
-        onPointed={onPointed}
-        withTools={withTools}
-      >
-        {layout ? (
-          <CalendarLabels
-            layout={layout}
-            today={today}
-            countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
-            allDayOn={(date) => allDayOn(date, state.stickers.values())}
-            moreOn={(date) => moreInHead(date, state.stickers.values())}
-            picked={picked}
-            onPickDay={picks ? onTapDay : undefined}
-            onOpenDay={onTapDay}
-          />
-        ) : null}
-      </PageView>
-    </MovingPaper>
+    <PinchesBetweenPapers
+      view={{ span: "month", date: picked }}
+      size={size}
+      days={layout?.days}
+      onView={onView}
+    >
+      <MovingPaper size={size} dayAt={dayAt}>
+        <PageView
+          page={page}
+          ruling={layout?.ruling}
+          borrowed={wide ? monthStickers(month, state.stickers.values()) : []}
+          onOpenItem={onOpenItem}
+          onTapPage={tap}
+          around={layout ? <AroundCalendarPage layout={layout} picked={picked} /> : null}
+          on={on}
+          onPointed={onPointed}
+          withTools={withTools}
+        >
+          {layout ? (
+            <CalendarLabels
+              layout={layout}
+              today={today}
+              countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
+              allDayOn={(date) => allDayOn(date, state.stickers.values())}
+              moreOn={(date) => moreInHead(date, state.stickers.values())}
+              picked={picked}
+              onPickDay={picks ? onTapDay : undefined}
+              onOpenDay={onTapDay}
+            />
+          ) : null}
+        </PageView>
+      </MovingPaper>
+    </PinchesBetweenPapers>
   );
 }
 

@@ -2,6 +2,7 @@ import type { Box, PageSize } from "@foyer/shared";
 import { paces } from "../design/tokens";
 import { pageIdOf } from "../page/open-page";
 import type { FittedPage } from "../page/page-fit";
+import type { Point } from "../page/sheet-camera";
 import { type CalendarSpan, type CalendarView, calendarPage } from "./calendar-view";
 
 /** How the Calendar moves to the next view: `along` to a later (`way` 1) or earlier (-1) page, from
@@ -77,4 +78,43 @@ export function onScreen(paper: Rect, fitted: FittedPage, size: PageSize, box: B
 
 function middleOf({ x, y, width, height }: Rect): { x: number; y: number } {
   return { x: x + width / 2, y: y + height / 2 };
+}
+
+/** The span a page of `span` gathers into as two fingers pinch it: a day into its week, a week into
+ *  its month, and a month into none. */
+export function gatheredSpan(span: CalendarSpan): CalendarSpan | null {
+  if (span === "day") return "week";
+  if (span === "week") return "month";
+  return null;
+}
+
+/** The day of `days`, laid out on a page in its points, under the point `at` there, or else the
+ *  one nearest it, or null when there are none. */
+export function dayUnder<Day extends { box: Box }>(days: readonly Day[], at: Point): Day | null {
+  let nearest: Day | null = null;
+  let distance = Number.POSITIVE_INFINITY;
+  for (const day of days) {
+    const { x, y, width, height } = day.box;
+    const away = Math.hypot(
+      Math.max(x - at.x, 0, at.x - (x + width)),
+      Math.max(y - at.y, 0, at.y - (y + height)),
+    );
+    if (away < distance) {
+      nearest = day;
+      distance = away;
+    }
+  }
+  return nearest;
+}
+
+/** Where `box`, in the points of a page of `size`, lies on the screen while the page lies at
+ *  `shown` there. */
+export function boxOnScreen(shown: Rect, size: PageSize, box: Box): Rect {
+  const scale = size.width > 0 ? shown.width / size.width : 0;
+  return {
+    x: shown.x + box.x * scale,
+    y: shown.y + box.y * scale,
+    width: box.width * scale,
+    height: box.height * scale,
+  };
 }

@@ -18,6 +18,7 @@ import {
   snapshotMove,
   spreadCamera,
   zoomCamera,
+  zoomFreely,
   zoomLimits,
   zoomSpread,
 } from "../src/page/sheet-camera";
@@ -259,6 +260,28 @@ describe("zooming", () => {
 
     expect(zoomCamera(camera, view, page, 100, middle).scale).toBe(largestScale);
     expect(zoomCamera(camera, view, page, 0.01, middle)).toEqual(camera);
+  });
+});
+
+describe("zooming a page between papers", () => {
+  const camera: Camera = { x: 100, y: 50, scale: 0.5 };
+
+  it("keeps the point under the fingers over the same point of the page, and moves with them", () => {
+    const focus = { x: 400, y: 300 };
+    const zoomed = zoomFreely(camera, 0.8, focus, { x: 10, y: -5 }, 0.2, 1);
+
+    expect(zoomed.scale).toBeCloseTo(0.4);
+    expect((focus.x + 10 - zoomed.x) / zoomed.scale).toBeCloseTo(
+      (focus.x - camera.x) / camera.scale,
+    );
+    expect((focus.y - 5 - zoomed.y) / zoomed.scale).toBeCloseTo(
+      (focus.y - camera.y) / camera.scale,
+    );
+  });
+
+  it("stops at the scales given, wherever that leaves the page on the desk", () => {
+    expect(zoomFreely(camera, 0.1, { x: 0, y: 0 }, { x: 0, y: 0 }, 0.25, 1).scale).toBe(0.25);
+    expect(zoomFreely(camera, 10, { x: 0, y: 0 }, { x: 0, y: 0 }, 0.25, 1).scale).toBe(1);
   });
 });
 

@@ -10,7 +10,8 @@ export type { StickerGestures } from "./sticker-drag";
 export const tapSlop = 4;
 
 /** Lets a pointer drag or tap a sticker on a page drawn on the web. The page under it doesn't move
- *  while the sticker is held. Returns the props for the sticker's view. */
+ *  while the sticker is held, until a second finger goes down to pinch it. Returns the props for
+ *  the sticker's view. */
 export function useStickerDrag(
   gestures: StickerGestures,
   enabled: boolean,
@@ -29,12 +30,24 @@ export function useStickerDrag(
       return { screen: Math.hypot(by.x, by.y), page: { x: by.x / scale(), y: by.y / scale() } };
     };
     const isHeld = (event: PointerEvent) => held !== null && event.pointerId === held.pointerId;
+    const letGo = () => {
+      document.removeEventListener("pointerdown", pinched, true);
+      if (held && element.hasPointerCapture(held.pointerId)) {
+        element.releasePointerCapture(held.pointerId);
+      }
+      held = null;
+    };
+    const pinched = (event: PointerEvent) => {
+      if (!held || isHeld(event)) return;
+      letGo();
+      latest.current.cancelled();
+    };
 
     const listeners: [string, (event: PointerEvent) => void][] = [
       [
         "pointerdown",
         (event) => {
-          if (event.button !== 0 || held) return;
+          if (event.button !== 0 || held || !event.isPrimary) return;
           event.stopPropagation();
           element.setPointerCapture(event.pointerId);
           const { left, top } = element.getBoundingClientRect();
@@ -44,6 +57,7 @@ export function useStickerDrag(
             y: event.clientY,
             corner: { x: left, y: top },
           };
+          document.addEventListener("pointerdown", pinched, true);
           latest.current.pressed?.();
         },
       ],
@@ -59,7 +73,7 @@ export function useStickerDrag(
           if (!held || !isHeld(event)) return;
           const { screen, page } = moved(event);
           const { corner } = held;
-          held = null;
+          letGo();
           if (screen < tapSlop) latest.current.tapped(corner);
           else latest.current.dropped(page);
         },
@@ -68,7 +82,7 @@ export function useStickerDrag(
         "pointercancel",
         (event) => {
           if (!isHeld(event)) return;
-          held = null;
+          letGo();
           latest.current.cancelled();
         },
       ],
@@ -77,6 +91,7 @@ export function useStickerDrag(
       element.addEventListener(type, listener as EventListener);
     }
     return () => {
+      letGo();
       for (const [type, listener] of listeners) {
         element.removeEventListener(type, listener as EventListener);
       }

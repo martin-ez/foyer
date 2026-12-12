@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  boxOnScreen,
   calendarMove,
   carried,
+  dayUnder,
+  gatheredSpan,
   onScreen,
   outMilliseconds,
   type Rect,
@@ -173,5 +176,58 @@ describe("onScreen", () => {
       width: 135,
       height: 420,
     });
+  });
+});
+
+describe("gatheredSpan", () => {
+  it("gathers a day into its week, and a week into its month", () => {
+    expect(gatheredSpan("day")).toBe("week");
+    expect(gatheredSpan("week")).toBe("month");
+  });
+
+  it("gathers a month into nothing", () => {
+    expect(gatheredSpan("month")).toBeNull();
+  });
+});
+
+describe("dayUnder", () => {
+  const days = [
+    { date: "2026-12-14", box: { x: 0, y: 0, width: 100, height: 200 } },
+    { date: "2026-12-15", box: { x: 100, y: 0, width: 100, height: 200 } },
+    { date: "2026-12-16", box: { x: 0, y: 200, width: 100, height: 200 } },
+  ];
+
+  it("finds the day whose box holds the point", () => {
+    expect(dayUnder(days, { x: 150, y: 50 })?.date).toBe("2026-12-15");
+    expect(dayUnder(days, { x: 20, y: 380 })?.date).toBe("2026-12-16");
+  });
+
+  it("finds the day nearest a point between or beside the boxes", () => {
+    expect(dayUnder(days, { x: 180, y: 260 })?.date).toBe("2026-12-15");
+    expect(dayUnder(days, { x: -40, y: 390 })?.date).toBe("2026-12-16");
+  });
+
+  it("finds none on a page with no days", () => {
+    expect(dayUnder([], { x: 10, y: 10 })).toBeNull();
+  });
+});
+
+describe("boxOnScreen", () => {
+  it("finds a box of a page where the page lies on the screen, at its scale", () => {
+    const shown: Rect = { x: 40, y: 100, width: 300, height: 450 };
+    const size = { width: 600, height: 900 };
+    expect(boxOnScreen(shown, size, { x: 100, y: 200, width: 80, height: 60 })).toEqual({
+      x: 90,
+      y: 200,
+      width: 40,
+      height: 30,
+    });
+  });
+
+  it("finds it with no size on a page with no width", () => {
+    const shown: Rect = { x: 40, y: 100, width: 300, height: 450 };
+    expect(
+      boxOnScreen(shown, { width: 0, height: 0 }, { x: 10, y: 10, width: 5, height: 5 }),
+    ).toEqual({ x: 40, y: 100, width: 0, height: 0 });
   });
 });

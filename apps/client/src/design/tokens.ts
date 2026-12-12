@@ -591,8 +591,17 @@ export function travelPace(way: "in" | "out", reduceMotion: boolean): Pace {
 
 /** How a page that takes ink zooms past its steps: at most `closest` times as large as edge to
  *  edge; how soon a finger's second tap must follow its first, in milliseconds, to toggle edge to
- *  edge; and how long after the Pencil last wrote it counts as still writing, in milliseconds. */
-export const pageZoom = { closest: 3, doubleTap: 300, writing: 1500 } as const;
+ *  edge; and how long after the Pencil last wrote it counts as still writing, in milliseconds.
+ *  Two fingers moving the Calendar's papers from a page's fitted size have gathered it into the
+ *  paper around it once they pinch it to `gathered` of its size, and opened the paper under them
+ *  once they spread it to `opened` times its size. */
+export const pageZoom = {
+  closest: 3,
+  doubleTap: 300,
+  writing: 1500,
+  gathered: 0.5,
+  opened: 2,
+} as const;
 
 /** How long something is held still, in milliseconds, before it lifts into the hand. */
 export const holdToLift = 400;
@@ -618,12 +627,14 @@ export type LetGoPoint = { readonly goesOnAt: number; readonly flick: number };
 
 /** The let-go points of Foyer's drags: a `pull`, of a paper laid over the list or put back, a
  *  quarter of its height, and of a view's title out to the cards, a quarter of a phone's screen;
- *  a `turn`, of a notebook's page or along the row of cards; and a swipe along a view's title
- *  row to the place beside, a third of the row's width. */
+ *  a `turn`, of a notebook's page or along the row of cards; a swipe along a view's title row to
+ *  the place beside, a third of the row's width; and a pinch or a spread between the Calendar's
+ *  papers, `paper`, half of the way. */
 export const letGoPoints = {
   pull: { goesOnAt: 0.25, flick: 0.5 },
   turn: { goesOnAt: 0.5, flick: 0.2 },
   along: { goesOnAt: 1 / 3, flick: 0.5 },
+  paper: { goesOnAt: 0.5, flick: 0.5 },
 } as const satisfies Record<string, LetGoPoint>;
 
 /** How the desk's printing follows a finger swiping along a view's title row to the place beside:

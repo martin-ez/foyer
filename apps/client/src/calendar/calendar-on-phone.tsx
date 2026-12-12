@@ -22,7 +22,7 @@ import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
-import { Moving, useAhead, useSwipeAlong } from "./moving";
+import { Moving, useAhead, usePinchMoves, useSwipeAlong } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
 import { PileCard, type PileFace, paperNames } from "./pile-card";
@@ -30,8 +30,9 @@ import { useMinute } from "./use-minute";
 import { weekInSmall } from "./week-in-small";
 
 /** The Calendar on a phone: the list of the view's day, which swiping sideways moves a day, with
- *  the day's page, its week or its month laid over it from the pile in the corner. Whichever
- *  paper lies there moves the list's day along with it. */
+ *  the day's page, its week or its month laid over it from the pile in the corner, or in place of
+ *  the one there as two fingers move between them. Whichever paper lies there moves the list's day
+ *  along with it. */
 export function CalendarOnPhone({
   view,
   today,
@@ -43,6 +44,7 @@ export function CalendarOnPhone({
 }) {
   const day = view.date;
   const faces = usePileFaces(day, today);
+  const { zooming } = usePinchMoves();
   return (
     <PapersOverList
       papers={papers}
@@ -53,6 +55,7 @@ export function CalendarOnPhone({
       card={(paper, width) => <PileCard face={faces[paper]} width={width} />}
       list={<DayList day={day} today={today} onView={onView} />}
       paperView={(paper) => <PaperView paper={paper} day={day} today={today} onView={onView} />}
+      swaps={zooming}
       onLay={(paper) => onView(withPaper(view, paper))}
     />
   );
@@ -112,6 +115,7 @@ function DayPaper({
         onOpenItem={opened.open}
         onAddAt={opened.addAt}
         onShow={(date) => show({ span: "day", date, page: true })}
+        onView={show}
       />
     </PageToolsHolder>
   );
