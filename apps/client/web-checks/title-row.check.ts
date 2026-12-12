@@ -3,7 +3,7 @@ import { show } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { bundleBuildTimeout, openApp, openSpaceOfItsOwn, viewTitle } from "./tasks";
+import { bundleBuildTimeout, openApp, openSpaceOfItsOwn, underViewTitle, viewTitle } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -52,7 +52,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
 
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(title).toHaveText("Tomorrow");
-  await expect(page.getByText(tomorrow, { exact: true })).toBeVisible();
+  await expect(underViewTitle(page, tomorrow)).toBeVisible();
   await expect(today).toBeVisible();
   await saveScreenshot(page, testInfo, "title-row-another-day");
   await today.click();
@@ -61,7 +61,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
 
   await show(page, "Week");
   await expect(title).toHaveText("This week");
-  await expect(page.getByText(days, { exact: true })).toBeVisible();
+  await expect(underViewTitle(page, days)).toBeVisible();
   if (wide) await expect(views.getByRole("radio", { name: "Week", checked: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "title-row-week");
   await page.getByRole("button", { name: "Next week", exact: true }).click();
