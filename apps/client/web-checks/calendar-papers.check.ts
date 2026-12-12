@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { dayPage, layPaper, paperPile, putPaperBack } from "./calendar-pages";
 import { fingerOn, openCard, stopTheClock } from "./moving";
-import { describeDayInBrowser } from "./pages";
+import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
@@ -132,8 +132,8 @@ test("stops a paper flicked away under a finger that touches it, to lay it back 
   await layPaper(page, "Week");
   const { width = 0, height = 0 } = page.viewportSize() ?? {};
   const at = { x: width * 0.85, y: height * 0.68 };
-  const title = page.getByText("This week", { exact: true });
-  const lying = await boxOf(title);
+  const week = page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true });
+  const lying = await boxOf(week);
   const finger = await fingerOn(page);
   const flickAndCatch = async () => {
     await stopTheClock(page);
@@ -149,14 +149,14 @@ test("stops a paper flicked away under a finger that touches it, to lay it back 
   };
 
   await flickAndCatch();
-  const caught = await boxOf(title);
+  const caught = await boxOf(week);
   expect(caught.y).toBeGreaterThan(lying.y);
   await page.clock.runFor(500);
-  expect(await boxOf(title)).toEqual(caught);
+  expect(await boxOf(week)).toEqual(caught);
   await page.clock.resume();
   for (let step = 1; step <= 12; step++) await finger.move({ x: at.x, y: at.y - step * 40 }, 30);
   await finger.up(300);
-  await expect.poll(async () => (await boxOf(title)).y).toBeCloseTo(lying.y, 0);
+  await expect.poll(async () => (await boxOf(week)).y).toBeCloseTo(lying.y, 0);
   await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page and month");
 
   await flickAndCatch();

@@ -20,29 +20,61 @@ import {
   View,
 } from "react-native";
 import { OutOfSight } from "../capture/landings";
+import { restAfterLetGo } from "../design/letting-go";
 import { moveAt, reducingMotion } from "../design/motion";
 import { PaperDrag } from "../design/paper-drag";
 import { onSurface } from "../design/styles";
-import { colours, holdToLift, letGoPoints, paces, pile, travelPace } from "../design/tokens";
+import {
+  colours,
+  holdToLift,
+  letGoPoints,
+  type Pace,
+  paces,
+  pile,
+  travelPace,
+} from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { type PaperPull, PaperPullContext } from "../page/paper-pull";
 import { CaptureAside } from "./capture-place";
 import { useCardHome } from "./card-home";
-import { type CardPlace, cardAt, cardPlaces, pileOf } from "./pile-places";
+import {
+  type CardBox,
+  type CardPlace,
+  cardAt,
+  cardBox,
+  cardPlaces,
+  liftingPlaces,
+  pileOf,
+  titledPaper,
+  towardsCard,
+} from "./pile-places";
+import { type TitleTurn, TitleTurnContext } from "./title-turn";
 
 type Layer<Paper> = {
   key: number;
   paper: Paper;
   drag: PaperDrag;
+  /** Where it lies on its drag, as it moves. */
+  at: number;
   shown: Animated.Value;
-  offScreen: boolean;
+  title: Animated.Value;
+  /** How far its title row moves to stay in its place while the paper is pulled down. */
+  titleHeld: Animated.AnimatedInterpolation<number>;
+  /** Its card, where its drag ends: the one it was lifted from, or its place in the pile. */
+  card: CardBox;
+  /** Where on its drag it starts shrinking towards its card, or null while it stays whole. */
+  shrinksFrom: number | null;
+  unseen: boolean;
   leaving: boolean;
   resting: boolean;
+  /** Whether a finger holds it, having taken it from where it lay over the list. */
+  pulled: boolean;
 };
 
 type Fan<Paper> =
   | { at: "closed" }
   | { at: "open" }
+  | { at: "lifting"; paper: Paper; fanned: boolean }
   | {
       at: "held";
       from: number;
@@ -65,8 +97,10 @@ export function useSpreadOverPapers(share: number) {
 export type CardWords = { name: string; line: string };
 
 /** A phone's `list` with the paper `onDesk` over it and the other `papers` piled in the corner as
- *  `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, a hold lifts one to swipe up,
- *  a pan down from a paper's top puts it back, and a touch stops a paper on its way. */
+ *  `card`s, `cardWidth` wide. A tap lays a lone card or fans a pile, from which a tap lifts one
+ *  and lays its paper, growing out of it; a hold lifts one to swipe up; a pan down from a paper's
+ *  top puts it back, shrinking into its card; and a touch stops a paper on its way. The view's
+ *  title row turns into the paper's once it lies, and back as it goes. */
 export function PapersOverList<Paper extends string>({
   papers,
   home,
@@ -98,6 +132,7 @@ export function PapersOverList<Paper extends string>({
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const [desk] = useState(() => new Desk<Paper>(onDesk, redraw));
   desk.height = size.height;
+  desk.width = size.width;
   const [fan, setFanNow] = useState<Fan<Paper>>({ at: "closed" });
   const [spreadOver, setSpreadOver] = useState(0);
   const latestFan = useRef(fan);
@@ -110,17 +145,25 @@ export function PapersOverList<Paper extends string>({
   const latestTake = useRef(onTake);
   latestTake.current = onTake;
   const sliding = useRef(false);
+  const lifting = useRef<ReturnType<typeof setTimeout> | null>(null);
   const view = useRef<HostInstance>(null);
   const inWindow = useRef({ x: 0, y: 0 });
 
   useEffect(() => desk.lay(onDesk), [desk, onDesk]);
+  useEffect(
+    () => () => {
+      if (lifting.current) clearTimeout(lifting.current);
+      desk.stop();
+    },
+    [desk],
+  );
 
   const lying = desk.layers.find((layer) => layer.paper === onDesk && !layer.leaving);
   const pull = useMemo<PaperPull | null>(() => {
     if (!lying) return null;
     return {
       hold: (dy, time, since) => desk.hold(lying, dy, time, since),
-      follow: (dy, time) => lying.drag.follow(dy, time),
+      follow: (dy, time) => desk.follow(lying, dy, time),
       letGo: (time) => {
         if (desk.letGo(lying, time) !== 0) latestLay.current(null);
       },
@@ -144,8 +187,9 @@ export function PapersOverList<Paper extends string>({
         const { dy, since } = fingerOf(event);
         if (caught) desk.hold(caught, dy, event.nativeEvent.timestamp, since);
       },
-      onPanResponderMove: (event) =>
-        caught?.drag.follow(fingerOf(event).dy, event.nativeEvent.timestamp),
+      onPanResponderMove: (event) => {
+        if (caught) desk.follow(caught, fingerOf(event).dy, event.nativeEvent.timestamp);
+      },
       onPanResponderRelease: letGo,
       onPanResponderTerminate: letGo,
       onPanResponderTerminationRequest: () => false,
@@ -155,9 +199,20 @@ export function PapersOverList<Paper extends string>({
   const rising = fan.at === "held" ? fan.rising : null;
   const inPile = pileOf(papers, onDesk, rising?.paper ?? null);
   const spreads = papers.length > 1;
-  const fanned = fan.at !== "closed" && spreads;
+  const fanned = (fan.at === "open" || fan.at === "held") && spreads;
   const lifted = fan.at === "held" ? fan.lifted : null;
-  const places = cardPlaces(inPile.length, size.width, { fanned, lifted, cardWidth });
+  const liftingIndex = fan.at === "lifting" ? inPile.indexOf(fan.paper) : -1;
+  const places = (
+    fan.at === "lifting" && liftingIndex >= 0
+      ? liftingPlaces(inPile.length, size.width, liftingIndex, {
+          fanned: fan.fanned && spreads,
+          cardWidth,
+        })
+      : cardPlaces(inPile.length, size.width, { fanned, lifted, cardWidth })
+  ).map((place, index) => {
+    const landing = desk.landing(inPile[index]);
+    return landing ? placeOf(landing, size.height) : place;
+  });
   const homeInPile = inPile.indexOf(home);
   const homeLies = homeInPile >= 0 ? "piled" : lying?.paper === home ? "open" : null;
   const homeCard = useCardHome(homeLies ?? "piled", {
@@ -166,28 +221,35 @@ export function PapersOverList<Paper extends string>({
   });
   const latestPile = useRef({ inPile, size, spreads, cardWidth });
   latestPile.current = { inPile, size, spreads, cardWidth };
+  desk.place = (paper) => {
+    const order = pileOf(papers, ...[onDesk, rising?.paper ?? null].filter((at) => at !== paper));
+    const index = Math.max(0, order.indexOf(paper));
+    const place = cardPlaces(order.length, size.width, { cardWidth })[index];
+    return cardBox(place ?? { left: 0, width: cardWidth, shows: 0, turn: 0 }, size.height);
+  };
 
   const hold = useMemo(() => {
     const swipe = (dx: number, dy: number, fingerY: number, time: number) => {
       const held = latestFan.current;
       if (held.at !== "held") return;
       const { inPile, size, spreads, cardWidth } = latestPile.current;
-      const top = size.height - pile.fanned.lifted;
       if (held.rising) {
-        held.rising.drag.follow(dy - held.risesFrom, time);
+        desk.follow(held.rising, dy - held.risesFrom, time);
         return;
       }
-      const lifted = cardAt(
-        held.from + dx,
-        cardPlaces(inPile.length, size.width, { fanned: spreads, cardWidth }),
-      );
+      const fannedOut = cardPlaces(inPile.length, size.width, { fanned: spreads, cardWidth });
+      const lifted = cardAt(held.from + dx, fannedOut);
       const paper = lifted === null ? undefined : inPile[lifted];
       if (paper === undefined || fingerY - inWindow.current.y > size.height - pile.fanned.shows) {
         if (lifted !== held.lifted) setFan({ ...held, lifted });
         return;
       }
+      const place = cardPlaces(inPile.length, size.width, { fanned: spreads, lifted, cardWidth })[
+        lifted ?? 0
+      ];
+      if (!place) return;
       latestTake.current?.(paper);
-      const rising = desk.add(paper, top, size.height);
+      const rising = desk.rise(paper, cardBox(place, size.height));
       desk.hold(rising, 0, time);
       setFan({ ...held, lifted, rising, risesFrom: dy });
     };
@@ -214,10 +276,30 @@ export function PapersOverList<Paper extends string>({
     });
   }, [desk, setFan]);
 
-  const lay = (paper: Paper) => {
+  const lay = (paper: Paper, from?: CardBox) => {
     setFan({ at: "closed" });
+    if (from) desk.liftedTo(paper, from);
     onTake?.(paper);
     onLay(paper);
+  };
+  const lift = (paper: Paper) => {
+    const index = inPile.indexOf(paper);
+    const wasFanned = fan.at === "open" && spreads;
+    if (reducingMotion() || index < 0) {
+      lay(paper);
+      return;
+    }
+    const place = liftingPlaces(inPile.length, size.width, index, {
+      fanned: wasFanned,
+      cardWidth,
+    })[index];
+    setFan({ at: "lifting", paper, fanned: wasFanned });
+    if (lifting.current) clearTimeout(lifting.current);
+    lifting.current = setTimeout(() => {
+      lifting.current = null;
+      if (latestFan.current.at !== "lifting") return;
+      lay(paper, place ? cardBox(place, size.height) : undefined);
+    }, paces.touch.duration);
   };
   const holdAt = (event: GestureResponderEvent) => {
     sliding.current = false;
@@ -234,6 +316,7 @@ export function PapersOverList<Paper extends string>({
   const pileLabel =
     !spreads && alone ? labelOf(words[alone]) : named.length > 0 ? sentence(named) : "";
   const listCovered = lying !== undefined;
+  const listTitle = useMemo<TitleTurn>(() => ({ shown: desk.listTitle, held: null }), [desk]);
 
   return (
     <View
@@ -252,24 +335,26 @@ export function PapersOverList<Paper extends string>({
         aria-hidden={listCovered}
         pointerEvents={listCovered ? "none" : undefined}
       >
-        <OutOfSight when={listCovered}>{list}</OutOfSight>
+        <TitleTurnContext value={listTitle}>
+          <OutOfSight when={listCovered}>{list}</OutOfSight>
+        </TitleTurnContext>
       </View>
-      {desk.layers.map((layer) =>
-        layer === rising ? null : (
-          <PaperLayer
-            key={layer.key}
-            layerRef={layer === lying && layer.paper === home ? homeCard.ref : undefined}
-            layer={layer}
-            lying={layer === lying}
-            pull={pull}
-            onPutBack={() => onLay(null)}
-          >
-            <SpreadOverContext value={layer === lying ? setSpreadOver : null}>
-              {paperView(layer.paper)}
-            </SpreadOverContext>
-          </PaperLayer>
-        ),
-      )}
+      {desk.layers.map((layer) => (
+        <PaperLayer
+          key={layer.key}
+          layerRef={layer === lying && layer.paper === home ? homeCard.ref : undefined}
+          layer={layer}
+          width={size.width}
+          lying={layer === lying}
+          above={layer === rising}
+          pull={layer === rising ? null : pull}
+          onPutBack={() => onLay(null)}
+        >
+          <SpreadOverContext value={layer === lying ? setSpreadOver : null}>
+            {paperView(layer.paper)}
+          </SpreadOverContext>
+        </PaperLayer>
+      ))}
       <CaptureAside aside={fanned} />
       {fan.at === "open" ? (
         <Pressable
@@ -295,15 +380,23 @@ export function PapersOverList<Paper extends string>({
           {inPile
             .map((paper, index) => ({ paper, index }))
             .sort((a, b) =>
-              fanned ? Number(a.index === lifted) - Number(b.index === lifted) : b.index - a.index,
+              fanned
+                ? Number(a.index === lifted) - Number(b.index === lifted)
+                : liftingIndex >= 0
+                  ? Number(a.index === liftingIndex) - Number(b.index === liftingIndex) ||
+                    b.index - a.index
+                  : b.index - a.index,
             )
             .map(({ paper, index }) => (
               <MovingCard
                 key={paper}
                 cardRef={paper === home ? homeCard.ref : undefined}
-                away={paper === home && homeCard.away}
+                away={(paper === home && homeCard.away) || desk.returning(paper)}
                 place={places[index]}
                 cardWidth={cardWidth}
+                pace={index === liftingIndex ? paces.touch : paces.settle}
+                fanned={fanned}
+                order={index}
               >
                 {card(paper, places[index]?.width ?? cardWidth)}
               </MovingCard>
@@ -315,10 +408,10 @@ export function PapersOverList<Paper extends string>({
                 accessibilityRole="button"
                 accessibilityLabel={labelOf(words[paper])}
                 style={[styles.hit, hitArea(places[index])]}
-                onPress={() => lay(paper)}
+                onPress={() => lift(paper)}
               />
             ))
-          ) : inPile.length > 0 ? (
+          ) : inPile.length > 0 && fan.at !== "lifting" ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={pileLabel}
@@ -329,7 +422,7 @@ export function PapersOverList<Paper extends string>({
               delayLongPress={holdToLift}
               onPress={() => {
                 if (spreads) setFan({ at: "open" });
-                else if (alone) lay(alone);
+                else if (alone) lift(alone);
               }}
               onLongPress={holdAt}
               onPressOut={() => {
@@ -339,11 +432,6 @@ export function PapersOverList<Paper extends string>({
           ) : null}
         </View>
       ) : null}
-      {rising ? (
-        <PaperLayer key={rising.key} layer={rising} lying={false} pull={null}>
-          {paperView(rising.paper)}
-        </PaperLayer>
-      ) : null}
     </View>
   );
 }
@@ -351,30 +439,61 @@ export function PapersOverList<Paper extends string>({
 function PaperLayer<Paper>({
   layerRef,
   layer,
+  width,
   lying,
+  above = false,
   pull,
   onPutBack,
   children,
 }: {
   layerRef?: (view: HostInstance | null) => void;
   layer: Layer<Paper>;
+  width: number;
   lying: boolean;
+  /** Whether it lies above the pile and everything else, as while it rises out of it. */
+  above?: boolean;
   pull: PaperPull | null;
   onPutBack?: () => void;
   children: ReactNode;
 }) {
+  const [titleBottom, setTitleBottom] = useState(0);
+  const { drag, card, shrinksFrom, title, titleHeld } = layer;
+  const towards = towardsCard(shrinksFrom, card, width);
+  const from = towards?.from;
+  const to = towards?.to;
+  const scale = towards?.scale;
+  const left = towards?.left;
+  const transform = useMemo(() => {
+    if (from === undefined || to === undefined || scale === undefined || left === undefined) {
+      return [{ translateY: drag.value }];
+    }
+    const share = drag.value.interpolate({
+      inputRange: [from, to],
+      outputRange: [0, 1],
+      extrapolate: "clamp",
+    });
+    return [
+      { translateX: share.interpolate({ inputRange: [0, 1], outputRange: [0, left] }) },
+      { translateY: drag.value },
+      { scale: share.interpolate({ inputRange: [0, 1], outputRange: [1, scale] }) },
+    ];
+  }, [drag, from, to, scale, left]);
+  const turn = useMemo<TitleTurn>(
+    () => ({ shown: title, held: titleHeld, onBottom: setTitleBottom }),
+    [title, titleHeld],
+  );
   return (
     <Animated.View
       ref={layerRef}
-      style={[
-        styles.paper,
-        { opacity: layer.shown, transform: [{ translateY: layer.drag.value }] },
-      ]}
+      style={[styles.paper, above ? styles.above : null, { opacity: layer.shown, transform }]}
       aria-hidden={!lying}
       pointerEvents={lying ? undefined : "none"}
       onAccessibilityEscape={lying ? onPutBack : undefined}
     >
-      <PaperPullContext value={lying ? pull : null}>{children}</PaperPullContext>
+      <View style={[styles.sheet, { top: titleBottom }]} pointerEvents="none" />
+      <TitleTurnContext value={turn}>
+        <PaperPullContext value={lying ? pull : null}>{children}</PaperPullContext>
+      </TitleTurnContext>
     </Animated.View>
   );
 }
@@ -382,38 +501,50 @@ function PaperLayer<Paper>({
 class Desk<Paper> {
   layers: Layer<Paper>[] = [];
   height = 0;
+  width = 0;
   onDesk: Paper | null;
+  /** The list's title, shown while no paper lies over it. */
+  readonly listTitle: Animated.Value;
+  /** Where `paper`'s card lies in the pile, once it's back there. */
+  place: (paper: Paper) => CardBox = () => ({ left: 0, top: this.height, width: this.width });
   #keys = 0;
+  #lifted: { paper: Paper; card: CardBox } | null = null;
+  #titled: Layer<Paper> | null = null;
+  #turning: Animated.CompositeAnimation | null = null;
   readonly #redraw: () => void;
 
   constructor(onDesk: Paper | null, redraw: () => void) {
     this.#redraw = redraw;
     this.onDesk = onDesk;
-    if (onDesk) this.add(onDesk, 0);
+    this.listTitle = new Animated.Value(onDesk ? 0 : 1);
+    if (onDesk) {
+      const layer = this.#newLayer(onDesk, { left: 0, top: 0, width: 0 }, 0, null);
+      layer.title.setValue(1);
+      this.#titled = layer;
+    }
   }
 
-  add(paper: Paper, y: number, from = y): Layer<Paper> {
-    this.#keys += 1;
-    const layer: Layer<Paper> = {
-      key: this.#keys,
-      paper,
-      drag: new PaperDrag(
-        y,
-        {
-          rests: () => [0, this.height],
-          letGoAt: letGoPoints.pull,
-          felt: true,
-          onRest: (rest) => this.#rested(layer, rest),
-        },
-        from,
-      ),
-      shown: new Animated.Value(1),
-      offScreen: y === this.height && y > 0,
-      leaving: false,
-      resting: y === 0,
-    };
-    this.layers = [...this.layers, layer];
+  /** Hears that `paper`'s card was lifted to `card`, for its paper to grow out of it. */
+  liftedTo(paper: Paper, card: CardBox): void {
+    this.#lifted = { paper, card };
+  }
+
+  /** Adds `paper` rising from its `card`, lifted under a finger, growing as it rises. */
+  rise(paper: Paper, card: CardBox): Layer<Paper> {
+    const layer = this.#newLayer(paper, card, card.top, 0);
+    this.#redraw();
     return layer;
+  }
+
+  /** Whether `paper` is on its way back into the pile, where its card waits until it's there. */
+  returning(paper: Paper): boolean {
+    return this.layers.some((layer) => layer.paper === paper && layer.leaving);
+  }
+
+  /** Where `paper`'s card lies while its paper is on its way back to it, to settle into the pile
+   *  from there once it lands, or null while it isn't. */
+  landing(paper: Paper | undefined): CardBox | null {
+    return this.layers.find((layer) => layer.paper === paper && layer.leaving)?.card ?? null;
   }
 
   lay(onDesk: Paper | null): void {
@@ -426,7 +557,14 @@ class Desk<Paper> {
         this.putBack(layer);
       }
     }
-    if (onDesk && !this.#lies(onDesk)) this.move(this.add(onDesk, this.height), 0);
+    if (onDesk && !this.#lies(onDesk)) {
+      const lifted = this.#lifted?.paper === onDesk ? this.#lifted.card : this.place(onDesk);
+      const layer = this.#newLayer(onDesk, lifted, lifted.top, 0);
+      layer.unseen = true;
+      this.move(layer, 0);
+    }
+    this.#lifted = null;
+    this.#retitle();
     this.#redraw();
   }
 
@@ -435,25 +573,43 @@ class Desk<Paper> {
   }
 
   hold(layer: Layer<Paper>, moved: number, time: number, since = time): void {
-    layer.offScreen = false;
+    layer.unseen = false;
     layer.shown.stopAnimation();
     layer.shown.setValue(1);
-    layer.drag.hold(1, moved, time, since);
+    layer.pulled = layer.resting;
     if (layer.resting) {
-      layer.resting = false;
-      this.#redraw();
+      layer.card = this.place(layer.paper);
+      layer.shrinksFrom = null;
     }
+    layer.drag.hold(1, moved, time, since);
+    layer.resting = false;
+    this.#retitle();
+    this.#redraw();
+  }
+
+  follow(layer: Layer<Paper>, moved: number, time: number): void {
+    layer.drag.follow(moved, time);
+    if (layer.pulled) this.#retitle();
   }
 
   letGo(layer: Layer<Paper>, time: number): number {
+    const at = layer.drag.heldAt ?? layer.at;
     const rest = layer.drag.letGo(time);
     layer.leaving = rest !== 0;
+    layer.pulled = false;
+    if (layer.leaving && reducingMotion()) moveAt(layer.shown, 0, paces.dissolve, false).start();
+    else if (layer.leaving) this.#shrinkFrom(layer, at);
+    this.#retitle();
+    this.#redraw();
     return rest;
   }
 
   putBack(layer: Layer<Paper>): void {
     layer.leaving = true;
-    this.move(layer, this.height);
+    layer.pulled = false;
+    if (layer.resting) layer.card = this.place(layer.paper);
+    this.#shrinkFrom(layer, layer.at);
+    this.move(layer, layer.card.top);
   }
 
   move(layer: Layer<Paper>, to: number): void {
@@ -467,7 +623,7 @@ class Desk<Paper> {
       return;
     }
     if (reduce) {
-      if (layer.offScreen) {
+      if (layer.unseen) {
         layer.drag.restAt(to);
         layer.shown.setValue(0);
       }
@@ -475,22 +631,114 @@ class Desk<Paper> {
     } else {
       layer.shown.setValue(1);
     }
-    layer.offScreen = false;
+    layer.unseen = false;
     layer.drag.moveTo(to, pace);
+  }
+
+  /** Stops what's moving, as the view goes. */
+  stop(): void {
+    this.#turning?.stop();
+    for (const layer of this.layers) layer.drag.value.removeAllListeners();
+  }
+
+  #newLayer(paper: Paper, card: CardBox, at: number, shrinksFrom: number | null): Layer<Paper> {
+    this.#keys += 1;
+    const drag = new PaperDrag(at, {
+      rests: () => [0, layer.card.top],
+      letGoAt: letGoPoints.pull,
+      felt: true,
+      onRest: (rest) => this.#rested(layer, rest),
+    });
+    const layer: Layer<Paper> = {
+      key: this.#keys,
+      paper,
+      drag,
+      at,
+      shown: new Animated.Value(1),
+      title: new Animated.Value(0),
+      titleHeld: drag.value.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }),
+      card,
+      shrinksFrom,
+      unseen: false,
+      leaving: false,
+      resting: at === 0,
+      pulled: false,
+    };
+    drag.value.addListener(({ value }) => {
+      layer.at = value;
+    });
+    this.layers = [...this.layers, layer];
+    return layer;
+  }
+
+  /** Has `layer`, on its way back, shrink towards its card from where it lies, `at`, or from
+   *  where it already started to. */
+  #shrinkFrom(layer: Layer<Paper>, at: number): void {
+    const from = Math.min(layer.shrinksFrom ?? at, at);
+    layer.shrinksFrom = from < layer.card.top ? from : null;
   }
 
   #rested(layer: Layer<Paper>, rest: number): void {
     if (rest !== 0 && layer.leaving) {
+      layer.drag.value.removeAllListeners();
       this.layers = this.layers.filter((other) => other !== layer);
     } else if (rest === 0) {
       layer.resting = true;
+      layer.shrinksFrom = null;
+      layer.card = this.place(layer.paper);
     }
+    this.#retitle();
     this.#redraw();
   }
 
   #lies(paper: Paper | null): boolean {
     return this.layers.some((layer) => layer.paper === paper && !layer.leaving);
   }
+
+  #wouldLie(layer: Layer<Paper>): boolean {
+    const at = layer.drag.heldAt;
+    if (at === null) return layer.resting;
+    return restAfterLetGo([0, layer.card.top], layer.drag.from, at, 0, letGoPoints.pull) === 0;
+  }
+
+  /** Turns the view's title to the paper's that lies over the list, or pulled from there not yet
+   *  past its let-go point, or else to the list's: the old one rises and fades, then the new one
+   *  comes down into its place. */
+  #retitle(): void {
+    const index = titledPaper(
+      this.layers.map((layer) => ({
+        leaving: layer.leaving,
+        resting: layer.resting,
+        pulled: layer.pulled,
+        held: layer.drag.held,
+        wouldLie: layer.pulled && this.#wouldLie(layer),
+      })),
+    );
+    const titled = index === null ? null : (this.layers[index] ?? null);
+    if (titled === this.#titled) return;
+    this.#titled = titled;
+    this.#turning?.stop();
+    const shown = titled?.title ?? this.listTitle;
+    const going = [this.listTitle, ...this.layers.map((layer) => layer.title)]
+      .filter((title) => title !== shown && whereNow(title) > 0)
+      .map((title) => moveAt(title, 0, paces.titleOut, false));
+    const coming = moveAt(shown, 1, paces.titleIn, false);
+    const turning =
+      going.length > 0 ? Animated.sequence([Animated.parallel(going), coming]) : coming;
+    this.#turning = turning;
+    turning.start(({ finished }) => {
+      if (finished && this.#turning === turning) this.#turning = null;
+    });
+  }
+}
+
+/** Where `value` lies now, stopping it if it moves. */
+function whereNow(value: Animated.Value): number {
+  let now = 0;
+  value.stopAnimation((at) => {
+    now = at;
+  });
+  return now;
 }
 
 function labelOf({ name, line }: CardWords): string {
@@ -504,6 +752,11 @@ function sentence(words: readonly string[]): string {
   return `${[named, ...rest.slice(0, -1)].join(", ")} and ${rest.at(-1)}`;
 }
 
+/** Where a card lies whose box is `box`, in a view `height` points tall. */
+function placeOf(box: CardBox, height: number): CardPlace {
+  return { left: box.left, width: box.width, shows: height - box.top, turn: 0 };
+}
+
 function hitArea(place: CardPlace | undefined) {
   if (!place) return null;
   return { left: place.left, width: place.width, bottom: 0, height: place.shows };
@@ -515,17 +768,25 @@ function pileArea(places: readonly CardPlace[]) {
   return { left: 0, width: right, bottom: 0, height: top };
 }
 
+/** A card of the pile, moving to `place` at `pace`: as the pile fans out, each rises after the
+ *  card before it, by its `order`. */
 function MovingCard({
   cardRef,
   away,
   place,
   cardWidth,
+  pace,
+  fanned,
+  order,
   children,
 }: {
   cardRef?: (view: HostInstance | null) => void;
   away: boolean;
   place: CardPlace | undefined;
   cardWidth: number;
+  pace: Pace;
+  fanned: boolean;
+  order: number;
   children: ReactNode;
 }) {
   const target = place ?? { left: 0, width: cardWidth, shows: 0, turn: 0 };
@@ -535,21 +796,28 @@ function MovingCard({
     shows: new Animated.Value(0),
     turn: new Animated.Value(target.turn),
   }));
+  const wasFanned = useRef(fanned);
+  const latest = useRef({ pace, order });
+  latest.current = { pace, order };
   useEffect(() => {
     const reduce = reducingMotion();
+    const fansOut = fanned && !wasFanned.current;
+    wasFanned.current = fanned;
+    const delay = fansOut && !reduce ? latest.current.order * pile.fanned.apart : 0;
     const to = (value: Animated.Value, toValue: number) => {
       if (reduce) value.setValue(toValue);
-      return moveAt(value, toValue, paces.settle, false);
+      return moveAt(value, toValue, latest.current.pace, false);
     };
-    const moving = Animated.parallel([
+    const moves = Animated.parallel([
       to(at.left, target.left),
       to(at.width, target.width),
       to(at.shows, target.shows),
       to(at.turn, target.turn),
     ]);
+    const moving = delay > 0 ? Animated.sequence([Animated.delay(delay), moves]) : moves;
     moving.start();
     return () => moving.stop();
-  }, [at, target.left, target.width, target.shows, target.turn]);
+  }, [at, target.left, target.width, target.shows, target.turn, fanned]);
   return (
     <>
       {cardRef ? (
@@ -596,9 +864,16 @@ function MovingCard({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   paper: {
-    ...onSurface,
     position: "absolute",
     top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    transformOrigin: "0% 0%",
+  },
+  sheet: {
+    ...onSurface,
+    position: "absolute",
     right: 0,
     bottom: 0,
     left: 0,
@@ -612,6 +887,7 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: colours.dimmed,
   },
+  above: { zIndex: 1 },
   pile: { position: "absolute" },
   card: { position: "absolute", height: pile.card.height, transformOrigin: "50% 100%" },
   hit: { position: "absolute" },

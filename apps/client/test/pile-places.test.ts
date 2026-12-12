@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { pile } from "../src/design/tokens";
-import { cardAt, cardPlaces, pileOf } from "../src/shell/pile-places";
+import {
+  cardAt,
+  cardBox,
+  cardPlaces,
+  liftingPlaces,
+  type PaperStand,
+  pileOf,
+  titledPaper,
+  towardsCard,
+} from "../src/shell/pile-places";
 
 describe("pileOf", () => {
   it("holds the papers that lie nowhere else, in their order", () => {
@@ -67,5 +76,74 @@ describe("cardAt", () => {
     expect(cardAt(195, places)).toBe(1);
     expect(cardAt(400, places)).toBe(2);
     expect(cardAt(100, [])).toBeNull();
+  });
+});
+
+describe("liftingPlaces", () => {
+  it("lifts a fanned card where it lay, while the others sink back into the corner", () => {
+    const fanned = cardPlaces(3, 390, { fanned: true, lifted: 1 });
+    const corner = cardPlaces(2, 390);
+
+    expect(liftingPlaces(3, 390, 1, { fanned: true })).toEqual([corner[0], fanned[1], corner[1]]);
+    const first = cardPlaces(3, 390, { fanned: true, lifted: 0 });
+    expect(liftingPlaces(3, 390, 0, { fanned: true })).toEqual([first[0], corner[0], corner[1]]);
+  });
+
+  it("lifts a lone card in the corner where it lies", () => {
+    expect(liftingPlaces(1, 390, 0, { cardWidth: 124 })).toEqual(
+      cardPlaces(1, 390, { lifted: 0, cardWidth: 124 }),
+    );
+  });
+});
+
+describe("cardBox", () => {
+  it("puts a card's top as far above the view's foot as it shows", () => {
+    expect(cardBox({ left: 22, width: 112, shows: 98, turn: -4 }, 700)).toEqual({
+      left: 22,
+      top: 602,
+      width: 112,
+    });
+  });
+});
+
+describe("towardsCard", () => {
+  const card = { left: 22, top: 602, width: 112 };
+
+  it("shrinks a paper from where it starts to as small as its card, at its card's top", () => {
+    expect(towardsCard(150, card, 390)).toEqual({ from: 150, to: 602, scale: 112 / 390, left: 22 });
+  });
+
+  it("keeps a paper whole that doesn't shrink, or would start past its card", () => {
+    expect(towardsCard(null, card, 390)).toBeNull();
+    expect(towardsCard(602, card, 390)).toBeNull();
+    expect(towardsCard(0, card, 0)).toBeNull();
+  });
+});
+
+describe("titledPaper", () => {
+  const stand = (over: Partial<PaperStand>): PaperStand => ({
+    leaving: false,
+    resting: false,
+    pulled: false,
+    held: false,
+    wouldLie: false,
+    ...over,
+  });
+
+  it("titles the view with the paper lying over the list, once it rests there", () => {
+    expect(titledPaper([stand({ resting: true })])).toBe(0);
+    expect(titledPaper([stand({ leaving: true }), stand({ resting: true })])).toBe(1);
+  });
+
+  it("keeps the list's title while a paper is on its way over it or back", () => {
+    expect(titledPaper([])).toBeNull();
+    expect(titledPaper([stand({})])).toBeNull();
+    expect(titledPaper([stand({ leaving: true })])).toBeNull();
+  });
+
+  it("keeps a pulled paper's title until the pull passes where it would go", () => {
+    expect(titledPaper([stand({ held: true, pulled: true, wouldLie: true })])).toBe(0);
+    expect(titledPaper([stand({ held: true, pulled: true, wouldLie: false })])).toBeNull();
+    expect(titledPaper([stand({ held: true, wouldLie: true })])).toBeNull();
   });
 });

@@ -1,18 +1,22 @@
 import { type ReactNode, useMemo, useRef } from "react";
 import {
+  Animated,
   type GestureResponderEvent,
+  type LayoutChangeEvent,
   PanResponder,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { useReduceMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
 import { text, titleStyle, useLayout } from "../design/styles";
-import { colours, sizes, spacing } from "../design/tokens";
+import { colours, sizes, spacing, titleTurn } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { usePageTools, useToolsCompact, useToolsInTitle } from "../page/page-tools";
 import { type CardsHandle, useCardsHandle } from "./cards-handle";
+import { type TitleTurn, useTitleTurn } from "./title-turn";
 
 const pullAfterPoints = 8;
 
@@ -40,8 +44,19 @@ export function TitleRow({
   const across = held?.whole === true && compact;
   const shown = across ? null : held;
   const words = <Text style={[titleStyle(layout), styles.words]}>{title}</Text>;
+  const turn = useTitleTurn();
+  const turning = useTurning(turn);
   return (
-    <View style={[styles.row, { paddingHorizontal: layout.margin }]}>
+    <Animated.View
+      style={[styles.row, { paddingHorizontal: layout.margin }, turning]}
+      onLayout={
+        turn?.onBottom
+          ? ({ nativeEvent }: LayoutChangeEvent) => {
+              turn.onBottom?.(nativeEvent.layout.y + nativeEvent.layout.height);
+            }
+          : undefined
+      }
+    >
       <View style={[styles.contents, across ? styles.under : null]} aria-hidden={across}>
         {before ? <View style={styles.before}>{before}</View> : null}
         <View style={styles.title}>
@@ -84,8 +99,27 @@ export function TitleRow({
           {held.tools}
         </View>
       ) : null}
-    </View>
+    </Animated.View>
   );
+}
+
+/** How a title row that `turn`s moves: risen and faded, or in its place, kept there while what
+ *  it's drawn in is pulled away under it. With Reduce Motion on, it only fades. */
+function useTurning(turn: TitleTurn | null) {
+  const reduce = useReduceMotion();
+  const shown = turn?.shown;
+  const held = turn?.held;
+  return useMemo(() => {
+    if (!shown) return null;
+    const risen = shown.interpolate({
+      inputRange: [0, 1],
+      outputRange: [reduce ? 0 : -titleTurn.rise, 0],
+    });
+    return {
+      opacity: shown,
+      transform: [{ translateY: held ? Animated.add(held, risen) : risen }],
+    };
+  }, [shown, held, reduce]);
 }
 
 function Handle({
