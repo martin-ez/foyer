@@ -17,7 +17,7 @@ import {
   View,
   type ViewProps,
 } from "react-native";
-import { moveAt, useReduceMotion } from "../design/motion";
+import { moveAt, useLift, useReduceMotion } from "../design/motion";
 import { text } from "../design/styles";
 import {
   boxShadow,
@@ -44,6 +44,8 @@ export type { Landing, Sent, SpaceChip } from "./landing-flights";
 const useNativeDriver = Platform.OS !== "web";
 const sent = sizes.captureSheet.sent;
 const tick = sizes.sticker.oneLine.tick;
+
+type ComingBack = "parting" | "dropping";
 
 const LandingsContext = createContext<Landings | null>(null);
 const OutOfSightContext = createContext(false);
@@ -75,9 +77,9 @@ export function OutOfSight({ when, children }: { when: boolean; children: ReactN
 
 const noLandings = () => () => {};
 
-/** Holds a list's row of `itemId`, among rows `gap` apart: sent, it waits unseen at no height
- *  for its sticker, then lands with a wash of `wash`, its adder's colour, or drops into place when
- *  added quickly; undone, it lifts off and sinks away. `above` lays it over the rows beside it. */
+/** Holds a list's row of `itemId`, among rows `gap` apart: sent, it waits unseen for its sticker,
+ *  then lands with a wash of `wash`, or drops in when added quickly; undone, it sinks away; put
+ *  back by Undo, the rows part and it drops in from above. `above` lays it over the rows beside it. */
 export function LandsHere({
   itemId,
   wash,
@@ -103,12 +105,16 @@ export function LandsHere({
   const inSightNow = useInFront() && !covered && !use(OutOfSightContext);
   const reduce = useReduceMotion();
   const outer = useRef<HostInstance>(null);
+  const [back, setBack] = useState<ComingBack | null>(() =>
+    landings?.comesBack(itemId) ? (reduce ? "dropping" : "parting") : null,
+  );
+  const lift = useLift(back === "parting", { rest: "printed" });
   const [natural, setNatural] = useState<number | null>(null);
-  const [clipped, setClipped] = useState(landing === "away");
+  const [clipped, setClipped] = useState(landing === "away" || back === "parting");
   const [washing, setWashing] = useState(false);
   const [motion] = useState(() => ({
-    open: new Animated.Value(landing === "away" ? 0 : 1),
-    show: new Animated.Value(landing === "away" || landing === "dropping" ? 0 : 1),
+    open: new Animated.Value(landing === "away" || back === "parting" ? 0 : 1),
+    show: new Animated.Value(landing === "away" || landing === "dropping" || back !== null ? 0 : 1),
     raise: new Animated.Value(landing === "dropping" ? 1 : 0),
     wash: new Animated.Value(0),
   }));
@@ -126,7 +132,23 @@ export function LandsHere({
   }, [landings, inSightNow, itemId]);
 
   useEffect(() => {
-    if (!landings) return;
+    if (back === null) return;
+    const moving =
+      back === "parting"
+        ? moveAt(motion.open, 1, paces.settle, false)
+        : moveAt(motion.show, 1, reduce ? paces.dissolve : paces.settle, false);
+    if (back === "dropping") {
+      motion.open.setValue(1);
+      setClipped(false);
+    }
+    moving.start(({ finished }) => {
+      if (finished) setBack(back === "parting" ? "dropping" : null);
+    });
+    return () => moving.stop();
+  }, [back, motion, reduce]);
+
+  useEffect(() => {
+    if (!landings || back !== null) return;
     let running: Animated.CompositeAnimation | null = null;
     let stopped = false;
     const run = (animation: Animated.CompositeAnimation, then: () => void) => {
@@ -233,7 +255,7 @@ export function LandsHere({
       stopped = true;
       running?.stop();
     };
-  }, [landings, landing, itemId, motion, reduce]);
+  }, [landings, landing, back, itemId, motion, reduce]);
 
   const wait = (height: number) => {
     if (!landings || (landing !== "away" && landing !== "dropping") || !inSightNow) return;
@@ -246,7 +268,8 @@ export function LandsHere({
       }),
     );
   };
-  const resting = landing === null && !clipped && !washing;
+  const resting = landing === null && back === null && !clipped && !washing;
+  const landingBack = back === null ? null : lift;
 
   return (
     <Animated.View
@@ -254,14 +277,14 @@ export function LandsHere({
       onLayout={onLayout}
       style={[
         styles.bleed,
-        above ? styles.above : null,
+        above || back !== null ? styles.above : null,
         clipped ? styles.clipped : null,
         resting
           ? null
           : {
               height:
                 natural === null
-                  ? landing === "away"
+                  ? landing === "away" || back === "parting"
                     ? 0
                     : undefined
                   : motion.open.interpolate({ inputRange: [0, 1], outputRange: [0, natural] }),
@@ -279,18 +302,19 @@ export function LandsHere({
         />
       ) : null}
       <Animated.View
-        aria-hidden={landing === "away" || landing === "sinking"}
+        aria-hidden={landing === "away" || landing === "sinking" || back === "parting"}
         onLayout={({ nativeEvent }) => {
           setNatural(nativeEvent.layout.height);
           wait(nativeEvent.layout.height);
         }}
         style={[
           landing === "sinking" ? styles.lifted : null,
+          landingBack ? [styles.held, { boxShadow: landingBack.boxShadow }] : null,
           resting
             ? null
             : {
                 opacity: motion.show,
-                transform: [
+                transform: landingBack?.transform ?? [
                   {
                     translateY: motion.raise.interpolate({
                       inputRange: [0, 1],
@@ -480,6 +504,7 @@ const styles = StyleSheet.create({
   above: { zIndex: 1 },
   clipped: { overflow: "hidden" },
   wash: { ...StyleSheet.absoluteFill, borderRadius: radii.held },
+  held: { backgroundColor: colours.surface, borderRadius: radii.held },
   lifted: {
     backgroundColor: colours.surface,
     borderRadius: radii.held,

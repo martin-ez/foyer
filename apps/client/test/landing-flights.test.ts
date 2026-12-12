@@ -328,3 +328,21 @@ describe("the last task sent once the capture closes", () => {
     expect(remove).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("tasks Undo puts back", () => {
+  it("come back into a list that shows them a moment after", () => {
+    landings.putBack(["bulbs", "bulb under it"]);
+
+    expect(landings.comesBack("bulbs")).toBe(true);
+    expect(landings.comesBack("bulb under it")).toBe(true);
+    expect(landings.comesBack("bins")).toBe(false);
+  });
+
+  it("are shown as any other once the moment has passed", () => {
+    landings.putBack(["bulbs"]);
+
+    vi.advanceTimersByTime(paces.settle.duration);
+
+    expect(landings.comesBack("bulbs")).toBe(false);
+  });
+});
