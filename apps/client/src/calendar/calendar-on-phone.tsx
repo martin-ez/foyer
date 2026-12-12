@@ -47,6 +47,7 @@ export function CalendarOnPhone({
     <PapersOverList
       papers={papers}
       home="month"
+      besideList="page"
       onDesk={paperOf(view)}
       words={wordsOf(faces)}
       card={(paper, width) => <PileCard face={faces[paper]} width={width} />}

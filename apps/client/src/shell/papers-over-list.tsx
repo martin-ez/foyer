@@ -104,6 +104,7 @@ export type CardWords = { name: string; line: string };
 export function PapersOverList<Paper extends string>({
   papers,
   home,
+  besideList,
   onDesk,
   words,
   card,
@@ -117,6 +118,9 @@ export function PapersOverList<Paper extends string>({
   papers: readonly Paper[];
   /** The paper that is the place's card, rising out of the pile on its way out to the cards. */
   home: Paper;
+  /** The paper that lies beside the list on a wide screen, such as a space's notebook, which goes
+   *  into the pile as the window narrows to a phone's width with no paper laid. */
+  besideList?: Paper;
   onDesk: Paper | null;
   words: Readonly<Record<Paper, CardWords>>;
   card: (paper: Paper, width: number) => ReactNode;
@@ -130,7 +134,11 @@ export function PapersOverList<Paper extends string>({
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [, redraw] = useReducer((count: number) => count + 1, 0);
-  const [desk] = useState(() => new Desk<Paper>(onDesk, redraw));
+  const arrival = useArrival();
+  const narrowed = arrival?.relaid?.wasWide === true;
+  const [desk] = useState(
+    () => new Desk<Paper>(onDesk, redraw, narrowed && !onDesk ? (besideList ?? null) : null),
+  );
   desk.height = size.height;
   desk.width = size.width;
   const [fan, setFanNow] = useState<Fan<Paper>>({ at: "closed" });
@@ -149,13 +157,16 @@ export function PapersOverList<Paper extends string>({
   const view = useRef<HostInstance>(null);
   const inWindow = useRef({ x: 0, y: 0 });
 
-  const arrival = useArrival();
   const arriving = useArriving();
   const pileAway = usePileAway();
   const laysInPlace = arrival?.withPaper === true;
   useLayoutEffect(() => {
     if (laysInPlace) desk.lay(onDesk, true);
   }, [desk, onDesk, laysInPlace]);
+  const sized = size.width > 0 && size.height > 0;
+  useLayoutEffect(() => {
+    if (sized) desk.putAwayLeftFromWide();
+  }, [desk, sized]);
   useEffect(() => desk.lay(onDesk), [desk, onDesk]);
   useEffect(
     () => () => {
@@ -529,12 +540,13 @@ class Desk<Paper> {
   readonly listTitle: Animated.Value;
   place: (paper: Paper) => CardBox = () => ({ left: 0, top: this.height, width: this.width });
   #keys = 0;
+  #leftFromWide: Layer<Paper> | null = null;
   #lifted: { paper: Paper; card: CardBox } | null = null;
   #titled: Layer<Paper> | null = null;
   #turning: Animated.CompositeAnimation | null = null;
   readonly #redraw: () => void;
 
-  constructor(onDesk: Paper | null, redraw: () => void) {
+  constructor(onDesk: Paper | null, redraw: () => void, leftFromWide: Paper | null = null) {
     this.#redraw = redraw;
     this.onDesk = onDesk;
     this.listTitle = new Animated.Value(onDesk ? 0 : 1);
@@ -542,7 +554,18 @@ class Desk<Paper> {
       const layer = this.#newLayer(onDesk, { left: 0, top: 0, width: 0 }, 0, null);
       layer.title.setValue(1);
       this.#titled = layer;
+    } else if (leftFromWide) {
+      this.#leftFromWide = this.#newLayer(leftFromWide, { left: 0, top: 0, width: 0 }, 0, null);
     }
+  }
+
+  putAwayLeftFromWide(): void {
+    const laid = this.#leftFromWide;
+    this.#leftFromWide = null;
+    if (!laid || laid.leaving) return;
+    this.putBack(laid);
+    this.#retitle();
+    this.#redraw();
   }
 
   liftedTo(paper: Paper, card: CardBox): void {
@@ -569,7 +592,7 @@ class Desk<Paper> {
       if (layer.paper === onDesk && !(layer.leaving && this.#lies(onDesk))) {
         layer.leaving = false;
         if (!layer.resting && !layer.drag.held && layer.drag.heading !== 0) this.move(layer, 0);
-      } else if (!layer.leaving) {
+      } else if (!layer.leaving && layer !== this.#leftFromWide) {
         this.putBack(layer);
       }
     }
