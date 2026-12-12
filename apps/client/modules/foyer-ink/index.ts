@@ -57,6 +57,39 @@ export const SharpZoomView: ComponentType<{
   style?: StyleProp<ViewStyle>;
 }> = requireNativeView("FoyerInk", "SharpZoomView");
 
+/** A stroke the Pencil wrote over a field, where it lies in the field's handwriting view's points,
+ *  ink included. */
+export type FieldStroke = { id: string; left: number; top: number; right: number; bottom: number };
+
+/** Calls on the handwriting view over a field. */
+export type HandwritingViewHandle = {
+  /** Reads the strokes `ids` as one word, giving what was read, or null when nothing was. */
+  read(ids: string[]): Promise<string | null>;
+  /** Takes the strokes `ids` away, fading them out over `duration` milliseconds. */
+  fade(ids: string[], duration: number): Promise<void>;
+  /** Takes the strokes `ids` away at once. */
+  remove(ids: string[]): Promise<void>;
+};
+
+/** The Pencil's view over a field, laid over it in the view that holds it, which keeps iOS's own
+ *  handwriting out of the field. It takes only the Pencil's touches, and says when a finger taps
+ *  the field. */
+export const HandwritingView: ComponentType<{
+  ref?: Ref<HandwritingViewHandle>;
+  colour: number;
+  size: number;
+  mouseDraws?: boolean;
+  onStroke?: (event: { nativeEvent: FieldStroke }) => void;
+  onWriting?: (event: { nativeEvent: { writing: boolean } }) => void;
+  onTap?: () => void;
+  style?: StyleProp<ViewStyle>;
+}> = requireNativeView("FoyerInk", "HandwritingView");
+
+/** Whether the iPad reads handwriting on the device, as iPadOS 27 does. */
+export const readsHandwriting: boolean = requireNativeModule<{ readsHandwriting: boolean }>(
+  "FoyerInk",
+).readsHandwriting;
+
 /** Whether the app runs in the iPad simulator, where the mouse can draw instead of the Pencil. */
 export const isSimulator: boolean = requireNativeModule<{ isSimulator: boolean }>(
   "FoyerInk",

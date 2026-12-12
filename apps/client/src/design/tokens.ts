@@ -37,6 +37,8 @@ export const colours = {
   blue: "#2255AA",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
   red: "#B0302A",
+  /** The line under handwriting in a field that couldn't be read, the Pencil's red half seen. */
+  notRead: "rgba(176, 48, 42, 0.5)",
   /** The faint red of a margin line, such as the one down a day page's left column, or under a
    *  sheet's heading, as on an index card. */
   margin: "rgba(176, 48, 42, 0.35)",

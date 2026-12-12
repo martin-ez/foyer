@@ -17,7 +17,7 @@ Maestro flows, one `.yaml` file each, run by `pnpm --filter @foyer/client check-
 
 ## The Pencil
 
-The simulator has no Pencil. There, the ink tools have a switch, Draw with the mouse, which lets the mouse and Maestro's swipes draw, while the page doesn't move with them. `stroke-fixtures.yaml` adds recorded strokes, which `web-checks/README.md` describes, to the day page.
+The simulator has no Pencil. There, the ink tools have a switch, Draw with the mouse, which lets the mouse and Maestro's swipes draw, while the page doesn't move with them. With it on, the mouse also writes in fields instead of tapping them, and a simulator on iPadOS 27 reads that handwriting as the iPad does (`field-handwriting.yaml`). `stroke-fixtures.yaml` adds recorded strokes, which `web-checks/README.md` describes, to the day page.
 
 ## Hooks in development builds
 

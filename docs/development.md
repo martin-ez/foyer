@@ -71,7 +71,7 @@ The tests check pieces of code on their own. Four more checks look at the app as
 
 ## The iPad simulator
 
-The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods, so cloud sessions can't run it, and the bundle check is the closest they get.
+The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods, so cloud sessions can't run it, and the bundle check is the closest they get. It builds with Xcode 27 or later, whose iOS 27 SDK has the recognizer that reads handwriting in fields.
 
 - **Running the app:** start the local backend with `pnpm --filter @foyer/server dev`, then run `pnpm --filter @foyer/client ios`. It builds the app's development build, installs it on an iPad simulator, starts Expo's development server at `http://localhost:8081`, and opens the app from it. The first build takes several minutes. Changes to the JavaScript reach the app from Expo's server; build again after changing native code, such as a library with native code, or `app.json`.
   - The command brings the Simulator forward with AppleScript, which needs permission to control System Events. Without it, the command stops with "Not authorized to send Apple events to System Events" once the app is installed, taking Expo's server with it. Allow the app you run it from in System Settings, under Privacy & Security and then Automation, or start Expo's server on its own with `pnpm --filter @foyer/client start`: the app stays installed.
@@ -81,7 +81,7 @@ The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods, so cl
   - It saves screenshots in `apps/client/ios-checks/screenshots/`, such as `first-page-ipad.png`, and Maestro's results in `apps/client/ios-checks/results/`, where a failed flow keeps a screenshot and the elements on the screen at the step that failed. Each run empties both folders first.
   - Arguments after `check-ios-simulator` go to `maestro test` in place of the folder of flows: `ios-checks/smoke.yaml` runs only that flow. With more than one simulator booted, choose one with `--device <udid> ios-checks`.
   - `./scripts/setup.sh` installs Maestro. Its first run on a simulator also installs its driver there, which takes longer.
-- **Drawing:** the simulator has no Apple Pencil. In it, the ink tools above the page have a switch, Draw with the mouse, which lets the mouse and Maestro's swipes draw and erase, while the page doesn't move with them. Turn it off to move the page again. How ink looks and feels under a real Pencil, such as its lag, can only be checked on an iPad.
+- **Drawing:** the simulator has no Apple Pencil. In it, the ink tools above the page have a switch, Draw with the mouse, which lets the mouse and Maestro's swipes draw and erase, while the page doesn't move with them. Turn it off to move the page again. With it on, the mouse also writes in fields, which a simulator on iPadOS 27 reads. How ink looks and feels under a real Pencil, such as its lag, can only be checked on an iPad.
 
 ## Recording stroke fixtures
 
