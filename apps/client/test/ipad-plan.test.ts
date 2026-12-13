@@ -7,6 +7,7 @@ import {
   pickIPad,
   renewBefore,
   shouldWarn,
+  signingAdvice,
   signingProblem,
   warnBefore,
 } from "../scripts/ipad-plan.mjs";
@@ -112,6 +113,16 @@ describe("signingProblem", () => {
     );
   });
 
+  it("finds Apple's answer first when Xcode couldn't get a signature from it", () => {
+    const answer =
+      "/foyer/ios/Foyer.xcodeproj: error: Communication with Apple failed: Your team has no devices from which to generate a provisioning profile.";
+    const output = [
+      answer,
+      "/foyer/ios/Foyer.xcodeproj: error: No profiles for 'io.example.foyer' were found",
+    ].join("\n");
+    expect(signingProblem(output)).toBe(answer);
+  });
+
   it("finds nothing when the build failed for another reason", () => {
     const output = [
       "/foyer/src/app.tsx: error: Unexpected token",
@@ -119,6 +130,22 @@ describe("signingProblem", () => {
       "** BUILD FAILED **",
     ].join("\n");
     expect(signingProblem(output)).toBeUndefined();
+  });
+});
+
+describe("signingAdvice", () => {
+  it("says to sign in to Xcode again when it lost the Apple account", () => {
+    for (const problem of [
+      'error: No Account for Team "ABCDE12345".',
+      "error: Your session has expired. Please log in.",
+    ]) {
+      expect(signingAdvice(problem)).toMatch(/sign in to the Apple account/);
+    }
+  });
+
+  it("says to plug the iPad in when the team has no device to sign for", () => {
+    const problem = "error: Communication with Apple failed: Your team has no devices.";
+    expect(signingAdvice(problem)).toMatch(/Plug the iPad into this Mac/);
   });
 });
 

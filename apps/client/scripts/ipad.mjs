@@ -15,6 +15,7 @@ import {
   pickIPad,
   renewBefore,
   shouldWarn,
+  signingAdvice,
   signingProblem,
 } from "./ipad-plan.mjs";
 
@@ -38,8 +39,6 @@ const appConfig = JSON.parse(fs.readFileSync(path.join(client, "app.json"), "utf
 const hours = checkEvery / 3600;
 const days = renewBefore / (24 * 3600 * 1000);
 const seeDocs = "docs/installing.md explains how.";
-const signInToXcode =
-  "Open Xcode, sign in to the Apple account under Settings, then Accounts, and try again.";
 
 class Failure extends Error {
   /** @param {string} message @param {number} [exitCode] */
@@ -315,11 +314,14 @@ function buildWithNewSignature(config, ipad) {
       xcodebuild(config, derivedData, destination);
     } catch (error) {
       aside.restore();
-      throw error;
+      const unsigned = error instanceof Failure && error.exitCode === exitCodes.signing;
+      if (!unsigned || destination === registeringThisIPad) throw error;
+      say(`Xcode couldn't sign it for the team's devices, so this registers ${ipad.name}.`);
+      continue;
     }
     aside.discard();
     const profile = readProfile(path.join(app, "embedded.mobileprovision"));
-    if (profile.devices.includes(ipad.udid)) return { path: app, expires: profile.expires };
+    if (profile?.devices.includes(ipad.udid)) return { path: app, expires: profile.expires };
     say(`The new signature doesn't cover ${ipad.name}, so this registers it with the team.`);
   }
   throw new Failure(`Xcode's signature doesn't cover ${ipad.name}. Plug it in and try again.`);
@@ -332,6 +334,7 @@ function buildWithNewSignature(config, ipad) {
  */
 function xcodebuild(config, derivedData, destination) {
   const scheme = appConfig.name;
+  const start = fs.existsSync(buildLog) ? fs.statSync(buildLog).size : 0;
   try {
     step(
       "Building and signing the app",
@@ -346,12 +349,10 @@ function xcodebuild(config, derivedData, destination) {
     );
   } catch (error) {
     if (!(error instanceof Failure)) throw error;
-    const problem = signingProblem(lastOf(buildLog, 512 * 1024));
+    const problem = signingProblem(fs.readFileSync(buildLog, "utf8").slice(start));
     if (problem) {
-      throw new Failure(
-        `Xcode couldn't sign the app: ${problem}\n${signInToXcode}`,
-        exitCodes.signing,
-      );
+      const advice = signingAdvice(problem);
+      throw new Failure(`Xcode couldn't sign the app: ${problem}\n${advice}`, exitCodes.signing);
     }
     throw new Failure(error.message, exitCodes.build);
   }

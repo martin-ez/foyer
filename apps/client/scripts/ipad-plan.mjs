@@ -91,6 +91,7 @@ function choices(ipads) {
 }
 
 const signingFailures = [
+  /Communication with Apple failed/i,
   /No Accounts?\b/i,
   /No account for team/i,
   /requires a development team/i,
@@ -111,6 +112,18 @@ export function signingProblem(output) {
     .split("\n")
     .find((line) => /error/i.test(line) && signingFailures.some((failure) => failure.test(line)))
     ?.trim();
+}
+
+/**
+ * What the owner can do about a line `signingProblem` found: sign in to Xcode again when it lost
+ * the Apple account, and otherwise plug the iPad in, which lets Xcode register it with the team.
+ * @param {string} problem
+ */
+export function signingAdvice(problem) {
+  if (/account|session|log in|credentials/i.test(problem)) {
+    return "Open Xcode, sign in to the Apple account under Settings, then Accounts, and try again.";
+  }
+  return "Plug the iPad into this Mac, unlock it, and try again.";
 }
 
 /**
