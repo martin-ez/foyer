@@ -1,0 +1,87 @@
+import { expect } from "@playwright/test";
+import {
+  captureButton,
+  captureField,
+  captureSheet,
+  closeCapture,
+  openCapture,
+} from "../web-checks/capture";
+import { closeItem, itemGone, itemLayer, taskRow } from "../web-checks/tasks";
+import { inView, openHousehold, restingMiddleOf, spaces, tap, test } from "./motion";
+
+const task = spaces.House[0];
+
+test.beforeEach(async ({ page }) => {
+  await openHousehold(page);
+  await inView(page, "House");
+});
+
+test("opens a task from its row", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  await measure("opens a task from its row", {
+    prepare: async () => {
+      if (await itemLayer(page, task).isVisible()) await closeItem(page, task);
+      at = await restingMiddleOf(page, taskRow(page, task));
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(itemLayer(page, task)).toBeVisible(),
+  });
+});
+
+test("closes a task back to its row", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  await measure("closes a task back to its row", {
+    prepare: async () => {
+      await taskRow(page, task).click();
+      const close = page.getByRole("button", { name: `Close ${task}`, exact: true });
+      at = await restingMiddleOf(page, close);
+    },
+    act: () => tap(page, at),
+    arrived: () => itemGone(page, task),
+  });
+});
+
+test("opens the capture", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  await measure("opens the capture", {
+    prepare: async () => {
+      if (await captureSheet(page).isVisible()) await closeCapture(page);
+      at = await restingMiddleOf(page, captureButton(page, false));
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(captureSheet(page)).toBeVisible(),
+  });
+});
+
+test("adds a task with the capture, which lands in its list", async ({ page, measure }) => {
+  let title = "";
+  let added = 0;
+  await measure("adds a task with the capture", {
+    prepare: async () => {
+      if (!(await captureSheet(page).isVisible())) await openCapture(page);
+      added += 1;
+      title = `Fold the laundry ${added}`;
+      await captureField(page).fill(title);
+    },
+    act: () => captureField(page).press("Enter"),
+    arrived: () =>
+      expect(captureSheet(page).getByRole("status")).toContainText(`“${title}” is in House`),
+  });
+  await closeCapture(page);
+});
+
+test("ticks a task in its list", async ({ page, measure }) => {
+  const groceries = [...spaces.Groceries];
+  let title = "";
+  let at = { x: 0, y: 0 };
+  await inView(page, "Groceries");
+  await measure("ticks a task", {
+    prepare: async () => {
+      title = groceries.shift() ?? "";
+      at = await restingMiddleOf(page, page.getByRole("checkbox", { name: `Done: ${title}` }));
+    },
+    act: () => tap(page, at),
+    arrived: () =>
+      expect(page.getByRole("checkbox", { name: `Done: ${title}`, checked: false })).toHaveCount(0),
+  });
+});
