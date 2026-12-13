@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { CardDay } from "../cards/card-contents";
 import { Writing } from "../design/pictures";
-import { stuck, textState } from "../design/styles";
+import { clipped, stuck, textState } from "../design/styles";
 import { boxShadow, colours, lines, pile, radii, textStyle } from "../design/tokens";
 import { useInFront } from "../shell/in-front";
 import type { Paper } from "./paper-pile";
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: pile.drawingTop,
     bottom: 0,
-    overflow: "hidden",
+    ...clipped,
     pointerEvents: "none",
   },
   rule: { position: "absolute", height: lines.hairline, backgroundColor: colours.guide },

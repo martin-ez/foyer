@@ -18,7 +18,7 @@ import {
   type ViewProps,
 } from "react-native";
 import { moveAt, useLift, useReduceMotion } from "../design/motion";
-import { text } from "../design/styles";
+import { clipped, text } from "../design/styles";
 import {
   boxShadow,
   colours,
@@ -499,10 +499,10 @@ function FlyingSticker({
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFill, overflow: "hidden", pointerEvents: "none" },
+  layer: { ...StyleSheet.absoluteFill, ...clipped, pointerEvents: "none" },
   bleed: { marginHorizontal: -spacing.small, paddingHorizontal: spacing.small },
   above: { zIndex: 1 },
-  clipped: { overflow: "hidden" },
+  clipped,
   wash: { ...StyleSheet.absoluteFill, borderRadius: radii.held },
   held: { backgroundColor: colours.surface, borderRadius: radii.held },
   lifted: {

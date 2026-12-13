@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { useReduceMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
-import { text, titleStyle, useLayout } from "../design/styles";
+import { clipped, text, titleStyle, useLayout } from "../design/styles";
 import { colours, letGoPoints, sizes, spacing, titleTurn } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { usePencilTouch } from "../ink/pencil-touch";
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    overflow: "hidden",
+    ...clipped,
   },
   edge: { position: "absolute", top: 0, bottom: 0, backgroundColor: colours.surface },
   edgeName: { position: "absolute", left: 0, right: 0, color: colours.faint },

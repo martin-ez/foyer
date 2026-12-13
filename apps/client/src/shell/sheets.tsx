@@ -26,7 +26,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RoundButton } from "../design/buttons";
 import { letGo, moveAt, useReduceMotion } from "../design/motion";
-import { sheet, text, useLayout } from "../design/styles";
+import { clipped, sheet, text, useLayout } from "../design/styles";
 import { boxShadow, colours, depth, lines, paces, radii, spacing } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    overflow: "hidden",
+    ...clipped,
     pointerEvents: "box-none",
   },
   blocking: { pointerEvents: "auto" },
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   inert: { pointerEvents: "none" },
   dim: { backgroundColor: colours.dimmed },
   placed: { position: "absolute" },
-  sheet: { ...sheet, overflow: "hidden" },
+  sheet: { ...sheet, ...clipped },
   capture: { borderRadius: radii.capture, boxShadow: boxShadow(depth.lifted) },
   above: { position: "absolute", left: 0, right: 0, bottom: "100%", pointerEvents: "box-none" },
   below: {

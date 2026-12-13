@@ -1,6 +1,7 @@
 import type { PageSize } from "@foyer/shared";
 import { type ReactNode, useMemo, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
+import { clipped } from "../design/styles";
 import { CaptureAside } from "../shell/capture-place";
 import { useSpreadOverPapers } from "../shell/papers-over-list";
 import { PageStrip } from "./page-bar";
@@ -203,5 +204,5 @@ const styles = StyleSheet.create({
   above: { zIndex: 1 },
   pages: { flex: 1, flexDirection: "row" },
   overAll: { zIndex: 2 },
-  beside: { overflow: "hidden" },
+  beside: clipped,
 });

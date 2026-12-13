@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Animated, type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { letGo, reducingMotion } from "../design/motion";
+import { clipped } from "../design/styles";
 import { colours, pageZoom, sizes } from "../design/tokens";
 import { DeskDrawing } from "./desk-drawing";
 import { InkSnapshots } from "./ink-snapshots";
@@ -775,7 +776,7 @@ function midpoint(a: Point, b: Point): Point {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  desk: { flex: 1, overflow: "hidden" },
+  desk: { flex: 1, ...clipped },
   turningDesk: { overflow: "visible", backgroundColor: colours.surface },
   layer: {
     position: "absolute",

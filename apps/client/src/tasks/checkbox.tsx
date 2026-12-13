@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { text, textState } from "../design/styles";
+import { clipped, text, textState } from "../design/styles";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 
 /** A box to tick, with the label screen readers announce, and what people read beside it. */
@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
     borderColor: colours.faint,
     borderWidth: lines.stroke,
     borderRadius: radii.sticker,
-    overflow: "hidden",
+    ...clipped,
   },
   ticked: { backgroundColor: colours.faint, borderColor: colours.faint },
   tick: { ...text.label, ...textState.reversed },

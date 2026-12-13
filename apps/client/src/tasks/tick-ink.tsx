@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, type TextStyle, View } from "react-native";
 import { moveAt } from "../design/motion";
 import { DrawnLines, DrawnPicture } from "../design/pictures";
-import { textState } from "../design/styles";
+import { clipped, textState } from "../design/styles";
 import { colours, paces, pressedRing, radii, struckLine } from "../design/tokens";
 import { linesThrough } from "./struck-lines";
 import { useTextLines } from "./text-lines";
@@ -162,7 +162,7 @@ export function StruckTitle({
 }
 
 const styles = StyleSheet.create({
-  ring: { borderRadius: radii.round, borderColor: colours.faint, overflow: "hidden" },
+  ring: { borderRadius: radii.round, borderColor: colours.faint, ...clipped },
   fill: { flex: 1, backgroundColor: pressedRing.fill },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },
 });

@@ -6,7 +6,7 @@ import {
   minutesOf,
 } from "@foyer/shared";
 import { StyleSheet, Text, View } from "react-native";
-import { text } from "../design/styles";
+import { clipped, text } from "../design/styles";
 import { colours, lines, radii, sizes, textLooks } from "../design/tokens";
 import {
   describeHour,
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   },
   unshrunk: { flexShrink: 0 },
   weekday: { position: "absolute" },
-  ring: { position: "absolute", borderColor: colours.strong, overflow: "hidden" },
+  ring: { position: "absolute", borderColor: colours.strong, ...clipped },
   desk: { position: "absolute", backgroundColor: colours.surface },
   now: { position: "absolute", backgroundColor: colours.red, overflow: "visible" },
   nowDot: { position: "absolute", borderRadius: radii.round, backgroundColor: colours.red },

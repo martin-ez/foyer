@@ -5,7 +5,7 @@ import { Canvas, Group } from "react-native-skia";
 import { PictureButton, Sinking } from "../design/buttons";
 import { moveAt, reducingMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
-import { text } from "../design/styles";
+import { clipped, text } from "../design/styles";
 import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "../design/tokens";
 import { Arrows } from "../shell/title-row";
 import { Printed, type Ruling } from "./page-drawing";
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     bottom: 0,
-    overflow: "hidden",
+    ...clipped,
     pointerEvents: "none",
   },
   onNext: { position: "absolute", left: 0, top: 0, transformOrigin: "top left" },
