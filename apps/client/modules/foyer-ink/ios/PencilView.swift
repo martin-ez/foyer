@@ -229,8 +229,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
   private func applyTool() {
     canvas.drawingGestureRecognizer.isEnabled = tool != .eraser
     guard tool != .eraser else { return }
-    var ink = PKInk.InkType.pen
-    if #available(iOS 17.0, *), tool == .monoline { ink = .monoline }
+    let ink: PKInk.InkType = tool == .monoline ? .monoline : .pen
     canvas.tool = PKInkingTool(ink, color: Self.color(colour), width: size / 2 + 2)
   }
 
@@ -288,8 +287,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
       altitude.append(Double(point.altitude))
       azimuth.append(Double(point.azimuth))
     }
-    var monoline = false
-    if #available(iOS 17.0, *) { monoline = stroke.ink.inkType == .monoline }
+    let monoline = stroke.ink.inkType == .monoline
     let byPencil = !drawsWithMouse
     return [
       "handoff": handoff,
