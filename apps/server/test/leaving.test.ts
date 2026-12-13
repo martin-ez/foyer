@@ -150,6 +150,21 @@ describe("a member who leaves the allowlist", () => {
     expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
   });
 
+  it("has Foyer's access revoked in a later run when Google can't be reached", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+    await connected(alex);
+
+    fakeGoogle.down = true;
+    await workWithout(alex);
+    const afterLeaving = fakeGoogle.hasAccess(alexsAccount);
+    fakeGoogle.down = false;
+    vi.advanceTimersByTime(60_000);
+    await workWithout(alex);
+
+    expect(afterLeaving).toBe(true);
+    expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+  });
+
   it("keeps their personal spaces' calendars, paused, and resumes them when back and connected again", async () => {
     const alexs = await connected(alex);
     const personal = (await seenBy(alexs.device)).spaceNamed("Personal")?.id ?? "";

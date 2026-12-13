@@ -564,6 +564,11 @@ export const householdMigrations: readonly Migration[] = [
   ALTER TABLE pages ADD COLUMN guides_at INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE pages ADD COLUMN guides_change_id TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE household ADD COLUMN generation TEXT NOT NULL DEFAULT ''`,
+  `CREATE TABLE google_revocations (
+    refresh_token TEXT PRIMARY KEY,
+    tries INTEGER NOT NULL,
+    next_attempt_at INTEGER NOT NULL
+  )`,
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration
