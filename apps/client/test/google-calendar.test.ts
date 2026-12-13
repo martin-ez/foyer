@@ -1,6 +1,7 @@
 import { App, GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { CalendarState, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { connectGoogleCalendar as connectOnIPad } from "../src/calendar/connect-google";
 import { connectGoogleCalendar, problemFromConnecting } from "../src/calendar/connect-google.web";
 import {
   describeConnection,
@@ -11,6 +12,9 @@ import {
 } from "../src/calendar/google-calendar";
 
 vi.mock("expo-router", () => ({ router: { setParams: vi.fn() } }));
+vi.mock("expo-web-browser", () => ({
+  openAuthSessionAsync: vi.fn(async () => ({ type: "success", url: "foyer://google-calendar" })),
+}));
 
 const me = "019a8f4e-5c00-7000-8000-000000000001";
 const housemate = "019a8f4e-5c00-7000-8000-000000000002";
@@ -155,6 +159,22 @@ function openWebAppAt(address: string) {
   vi.stubGlobal("window", browser);
   return browser;
 }
+
+describe("connectGoogleCalendar on the iPad", () => {
+  it("asks the backend where to connect, for the iPad, with the member's other calendars when they choose", async () => {
+    const startConnecting = vi.fn(async () => ({
+      address: "http://localhost:8787/auth/dev/google",
+    }));
+
+    await connectOnIPad({ startConnecting } as never, true);
+
+    expect(startConnecting).toHaveBeenCalledWith({
+      app: App.IPAD,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      otherCalendars: true,
+    });
+  });
+});
 
 describe("connectGoogleCalendar on the web", () => {
   it("asks the backend where to connect, for the web app in the device's time zone, and goes there", async () => {

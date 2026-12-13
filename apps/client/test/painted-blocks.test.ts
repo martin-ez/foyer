@@ -108,6 +108,16 @@ describe("painting on a day's page", () => {
     ]);
   });
 
+  it("keeps an event that ends at midnight on its own day", () => {
+    const blocks = paintedBlocks(
+      layout,
+      [timed("Late show", "2026-12-13", 21 * 60, 0, monday)],
+      measures,
+    );
+
+    expect(blocks).toEqual([]);
+  });
+
   it("paints nothing for events on other days, or without events", () => {
     expect(paintedBlocks(layout, [timed("Standup", tuesday, 9 * 60, 10 * 60)], measures)).toEqual(
       [],

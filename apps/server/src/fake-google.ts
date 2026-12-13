@@ -36,6 +36,7 @@ export type FakeEvent = {
   recurrence?: string[];
   recurringEventId?: string;
   originalStartTime?: FakeEventTime;
+  attendees?: { self?: boolean; responseStatus?: string }[];
   version: number;
 };
 
@@ -45,7 +46,7 @@ export type FakeEventTime = { date?: string; dateTime?: string; timeZone?: strin
 
 /** The fields of an event that a test sets as if someone changed it in Google Calendar. */
 export type FakeEventFields = Partial<
-  Pick<FakeEvent, "summary" | "description" | "start" | "end" | "recurrence">
+  Pick<FakeEvent, "summary" | "description" | "start" | "end" | "recurrence" | "attendees">
 >;
 
 /** The account that the fake Google's page offers besides the one asked for. */

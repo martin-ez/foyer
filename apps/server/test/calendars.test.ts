@@ -302,6 +302,28 @@ describe("the fake Google, locally", () => {
     expect(connectionIn(await received(device))).toBeUndefined();
   });
 
+  it("offers to continue without reading other calendars when Foyer asks to read them", async () => {
+    const { token, device } = await member(alex);
+    const local = calendars(token, { baseUrl: localBackendUrl });
+    const asking = await local.startConnecting(undefined, undefined, true);
+    const choices = await choicesAt(asking.address);
+    const without = `Continue as ${alexsAccount}, without reading other calendars`;
+
+    await requestBackend(choices.get(without) ?? "");
+
+    expect([...choices.keys()]).toEqual([
+      `Continue as ${alexsAccount}`,
+      without,
+      "Continue with another account",
+      "Continue without calendar access",
+      "Cancel",
+    ]);
+    expect(connectionIn(await received(device))?.state).toBe(GoogleConnectionState.CONNECTED);
+    await expect(calendars(token).listGoogleCalendars()).rejects.toMatchObject({
+      code: Code.FailedPrecondition,
+    });
+  });
+
   it("isn't there on a deployed backend, and returns only to the backend it's on", async () => {
     const page = "/auth/dev/google?state=calendar.x&scope=openid";
     const elsewhere = encodeURIComponent("https://example.com/auth/google/callback");

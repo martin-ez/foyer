@@ -1,10 +1,11 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { OtherCalendar, OtherEvent } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
+import { theHousehold } from "../src/household";
 import { calendars, connectGoogle, work } from "./calendar-helpers";
 import { Device, signIn } from "./sync-device";
 
@@ -14,6 +15,8 @@ const alexsAccount = `dev:${alex}`;
 const samsAccount = `dev:${sam}`;
 const listScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 const eventsScope = "https://www.googleapis.com/auth/calendar.events.readonly";
+const foyersScope = "https://www.googleapis.com/auth/calendar.app.created";
+const readAllScope = "https://www.googleapis.com/auth/calendar.readonly";
 const minute = 60_000;
 
 const devices: Device[] = [];
@@ -114,6 +117,14 @@ describe("asking to read a member's other calendars", () => {
     expect((await calendars(token).listGoogleCalendars()).calendars).toEqual([]);
   });
 
+  it("takes Google's access to read every calendar as letting Foyer read them", async () => {
+    const { token } = await member(alex);
+
+    await connectGoogle(token, { scope: `openid ${foyersScope} ${readAllScope}` });
+
+    expect((await calendars(token).listGoogleCalendars()).calendars).toEqual([]);
+  });
+
   it("needs someone signed in", async () => {
     expect(await refusal(calendars().listGoogleCalendars())).toBe(Code.Unauthenticated);
     expect(await refusal(calendars().showGoogleCalendar("anything"))).toBe(Code.Unauthenticated);
@@ -141,6 +152,32 @@ describe("listing a member's Google calendars", () => {
       { googleCalendarId: work, name: "Work", busyOnly: false, otherCalendarId: "" },
       { googleCalendarId: club, name: "Club", busyOnly: true, otherCalendarId: "" },
     ]);
+  });
+
+  it("lists them by the names Google has now, renaming those shown", async () => {
+    const { token, device } = await readingMember(alex);
+    const google = fakeGoogle.addOtherCalendar(alexsAccount, "Work");
+    await calendars(token).showGoogleCalendar(google);
+    await work();
+    await heldBy(device);
+    const renamed = fakeGoogle.calendars.get(google);
+    if (renamed) renamed.name = "Day job";
+
+    const { calendars: listed } = await calendars(token).listGoogleCalendars();
+
+    expect(listed.map(({ name }) => name)).toEqual(["Day job"]);
+    expect([...(await heldBy(device)).otherCalendars.values()].map(({ name }) => name)).toEqual([
+      "Day job",
+    ]);
+  });
+
+  it("says Google can't be reached when it can't list or show them", async () => {
+    const { token } = await readingMember(alex);
+    const google = fakeGoogle.addOtherCalendar(alexsAccount, "Work");
+    fakeGoogle.down = true;
+
+    expect(await refusal(calendars(token).listGoogleCalendars())).toBe(Code.Unavailable);
+    expect(await refusal(calendars(token).showGoogleCalendar(google))).toBe(Code.Unavailable);
   });
 });
 
@@ -207,6 +244,28 @@ describe("showing an other calendar", () => {
     expect(rows.flatMap(({ row }) => (row.case === "otherEvent" ? [row.value.title] : []))).toEqual(
       ["Standup"],
     );
+  });
+
+  it("leaves out the events the member declined", async () => {
+    const { token, device } = await readingMember(alex);
+    const google = fakeGoogle.addOtherCalendar(alexsAccount, "Work");
+    fakeGoogle.addEvent(google, {
+      summary: "Offsite",
+      start: { dateTime: soon(1, 9) },
+      end: { dateTime: soon(1, 17) },
+      attendees: [{ self: true, responseStatus: "declined" }],
+    });
+    fakeGoogle.addEvent(google, {
+      summary: "Review",
+      start: { dateTime: soon(2, 9) },
+      end: { dateTime: soon(2, 10) },
+      attendees: [{ self: true, responseStatus: "accepted" }, { responseStatus: "declined" }],
+    });
+
+    await calendars(token).showGoogleCalendar(google);
+    await work();
+
+    expect(titles((await heldBy(device)).otherEvents)).toEqual(["Review"]);
   });
 
   it("titles what the member only sees when they're busy as busy", async () => {
@@ -282,6 +341,37 @@ describe("keeping an other calendar in step", () => {
     expect(titles(after.otherEvents)).toEqual(["Planning", "Review"]);
     const planning = after.otherEvents.find(({ title }) => title === "Planning");
     expect(planning?.id).toBe(before.otherEvents.find(({ title }) => title === "Standup")?.id);
+  });
+
+  it("reads it every hour while no device is connected", async () => {
+    const { token, device } = await readingMember(alex);
+    const google = fakeGoogle.addOtherCalendar(alexsAccount, "Work");
+    await calendars(token).showGoogleCalendar(google);
+    await work();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    const asked: string[] = [];
+    const answer = fakeGoogle.answer.bind(fakeGoogle);
+    vi.spyOn(fakeGoogle, "answer").mockImplementation((request) => {
+      asked.push(new URL(request.url).pathname);
+      return answer(request);
+    });
+    const reads = () => asked.filter((path) => path.includes(encodeURIComponent(google))).length;
+    device.close();
+    devices.splice(0);
+    await vi.waitFor(async () =>
+      expect(await runInDurableObject(theHousehold(), (_, state) => state.getWebSockets())).toEqual(
+        [],
+      ),
+    );
+
+    vi.advanceTimersByTime(59 * minute);
+    await work();
+    const tooSoon = reads();
+    vi.advanceTimersByTime(minute);
+    await work();
+
+    expect(tooSoon).toBe(0);
+    expect(reads()).toBe(1);
   });
 
   it("forgets a calendar Google no longer has", async () => {
