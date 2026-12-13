@@ -28,15 +28,16 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
   private var ticks = 0
   private var stillTicks = 0
   private var placedAt: Viewport?
+  private var touching = false
   private var writing = false
-  private var awaitingStroke = false
-  private var liftedAt = 0
+  private var strokesAwaited = 0
+  private var liftedAt: CFTimeInterval = 0
   private var knownStrokes = 0
   private var nextHandoff = 0
   private var handedOff: [(handoff: Int, drawnAt: Int?)] = []
 
   private static let ticksToKeepDrawnStrokes = 4
-  private static let ticksToAwaitStroke = 30
+  private static let secondsToAwaitStroke: CFTimeInterval = 1
   private static let pencilMaximumForce = 4.166666666666667
 
   required init(appContext: AppContext? = nil) {
@@ -64,6 +65,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     super.didMoveToWindow()
     link?.invalidate()
     link = nil
+    touching = false
     guard window != nil else {
       sheet?.removeGestureRecognizer(pencilTouches)
       canvas.addGestureRecognizer(canvas.drawingGestureRecognizer)
@@ -94,22 +96,19 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     let at = touch.location(in: self)
     switch phase {
     case .began:
+      touching = true
       stopScrolling()
       if let viewport = currentViewport(), placedAt.map({ !$0.isSame(as: viewport) }) ?? true {
         place(at: viewport)
       }
       DispatchQueue.main.async { [weak self] in self?.cancelReactNativeTouches() }
-      if tool == .eraser {
-        writing = true
-        erase("start", at: at)
-      }
+      if tool == .eraser { erase("start", at: at) }
     case .moved:
       if tool == .eraser { erase("move", at: at) }
     case .ended:
-      if tool == .eraser {
-        writing = false
-        erase("end", at: at)
-      }
+      touching = false
+      liftedAt = CACurrentMediaTime()
+      if tool == .eraser { erase("end", at: at) }
     }
   }
 
@@ -202,6 +201,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
 
   @objc private func tick() {
     ticks += 1
+    stopAwaitingStrokesNeverAdded()
     guard let scroll else { return }
     let zoomed = scroll.delegate?.viewForZooming?(in: scroll)
     let moving = scroll.isTracking || scroll.isDragging || scroll.isZooming || scroll.isDecelerating
@@ -220,7 +220,14 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
   }
 
   private var strokeInFlight: Bool {
-    writing || (awaitingStroke && ticks - liftedAt <= Self.ticksToAwaitStroke)
+    touching || writing || strokesAwaited > 0
+  }
+
+  private func stopAwaitingStrokesNeverAdded() {
+    guard strokesAwaited > 0, !touching, !writing,
+      CACurrentMediaTime() - liftedAt > Self.secondsToAwaitStroke
+    else { return }
+    strokesAwaited = 0
   }
 
   // MARK: Strokes
@@ -234,19 +241,19 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
 
   func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
     writing = true
-    awaitingStroke = true
+    strokesAwaited += 1
   }
 
   func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
     writing = false
-    liftedAt = ticks
+    liftedAt = CACurrentMediaTime()
   }
 
   func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
     let strokes = canvasView.drawing.strokes
     defer { knownStrokes = strokes.count }
     guard strokes.count > knownStrokes else { return }
-    awaitingStroke = false
+    strokesAwaited = max(0, strokesAwaited - (strokes.count - knownStrokes))
     for stroke in strokes[knownStrokes...] {
       nextHandoff += 1
       handedOff.append((nextHandoff, nil))
