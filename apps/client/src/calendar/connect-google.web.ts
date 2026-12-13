@@ -6,9 +6,8 @@ const errorParameter = "google-calendar-error";
 const addressKey = "foyer.address-before-connecting";
 
 /** Leaves the web app for Google, which returns to the app's first page once the backend has kept
- *  the access, remembering in the tab the address of the view it left from. With `otherCalendars`,
- *  it also asks to read the member's other calendars. The page is replaced, so this never
- *  resolves. */
+ *  the access, remembering in the tab the view it left; `otherCalendars` also asks to read the
+ *  member's other calendars. The page is replaced, so this never resolves. */
 export async function connectGoogleCalendar(
   calendars: Calendars,
   otherCalendars = false,

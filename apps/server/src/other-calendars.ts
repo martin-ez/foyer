@@ -24,8 +24,6 @@ export const otherReadIntervalWhileAway = 60 * minute;
  *  event without one. */
 export const busyEvent = "Busy";
 
-/** The most rows one update to devices holds, so a calendar read for the first time reaches them in
- *  several. */
 const rowsPerUpdate = 500;
 
 /** Calls Google with a member's access, as `WithAccess` does, within a budget of calls of its own
@@ -387,8 +385,6 @@ export class OtherCalendars {
   }
 }
 
-/** What the household keeps of an event in an other calendar, or nothing for one it can't read, or
- *  that the member declined. */
 function readEventOf(event: GoogleEvent, busyOnly: boolean): ReadEvent[] {
   if (event.status === "cancelled") return [];
   if (event.attendees?.some((each) => each.self && each.responseStatus === "declined")) return [];

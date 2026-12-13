@@ -17,9 +17,8 @@ const measures: PaintMeasures = {
 };
 
 /** The events of the member's other calendars, painted on a calendar page as washes of time already
- *  taken, under everything on it, with their times and titles printed on them. They're part of the
- *  paper: nothing on them can be tapped, moved or opened. `small` on a month too small to print
- *  on. */
+ *  taken, under everything on it, as part of the paper that nothing can tap, move or open. `small`
+ *  on a month too small to print on. */
 export function PaintedEvents({
   layout,
   small = false,

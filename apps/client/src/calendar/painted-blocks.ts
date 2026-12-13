@@ -16,15 +16,17 @@ import { describeTime, minutesIntoLocalDay, momentInLocalDay } from "../page/cal
  *  points, with the lines printed on it, which may be none. */
 export type PaintedBlock = { key: string; box: Box; lines: string[] };
 
-/** How a painted block is laid out on a page, in its points: how far in from a day's column its
- *  wash stops, how far in its words are from its sides, half that above and below them, how tall
- *  a line of them is, and how far into a month's square it starts, right of the date, on a month
- *  printed at its size and on one too small to print on. */
+/** How a painted block is laid out on a page, in its points. */
 export type PaintMeasures = {
+  /** How far in from a day's column its wash stops. */
   inset: number;
+  /** How far in its words are from its sides, and half that from its top and bottom. */
   padding: number;
+  /** How tall a line of its words is. */
   line: number;
+  /** How far into a month's square it starts, right of the date. */
   fromDate: number;
+  /** How far into a month's square it starts where the month is too small to print on. */
   fromSmallDate: number;
 };
 
@@ -36,12 +38,9 @@ type OnDay = {
   startsThatDay: boolean;
 };
 
-/** The washes a calendar page paints for the events of the member's other calendars, under
- *  everything on it, in the device's time zone. On a day's or a week's page, an event with times
- *  runs down its day's column from its start to its end on the timeline, with its time and title
- *  at its top, and the day's all-day events share a strip between the head and the timeline. On a
- *  month's page, a day's events are printed right of its date, two lines at most, or, `small`, a
- *  wash alone says it has some. */
+/** The washes a calendar page paints for the member's other calendars' events, by the device's
+ *  clock, with their times and titles: down a day's column from start to end, all-day ones under
+ *  its head, or right of a month's date in two lines at most, without words when `small`. */
 export function paintedBlocks(
   layout: CalendarLayout,
   events: Iterable<OtherEvent>,

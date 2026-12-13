@@ -38,8 +38,6 @@ async function member(email: string): Promise<Member> {
   return { memberId, token, device };
 }
 
-/** Signs a member in and connects their Google account, letting Foyer read their other calendars,
- *  with Foyer's own calendars made. */
 async function readingMember(email: string): Promise<Member> {
   const signedIn = await member(email);
   await connectGoogle(signedIn.token, { otherCalendars: true });
@@ -51,7 +49,6 @@ async function received(device: Device): Promise<Row[]> {
   return (await device.catchUp()).flatMap(({ rows }) => rows);
 }
 
-/** The other calendars and events a device holds once it has caught up. */
 async function heldBy(device: Device) {
   const otherCalendars = new Map<string, OtherCalendar>();
   const otherEvents = new Map<string, OtherEvent>();

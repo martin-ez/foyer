@@ -9,8 +9,6 @@ import { bundleBuildTimeout } from "./tasks";
 
 const account = `dev:${member}`;
 
-/** A moment on a weekday of next week, counted from Monday as 0, by the browser's clock, as the
- *  fake Google takes it. */
 function nextWeekAt(page: Page, weekday: number, minutes: number): Promise<string> {
   return page.evaluate(
     ([day, after]) => {
@@ -44,8 +42,6 @@ async function otherCalendars(page: Page) {
   return accountMenu(page);
 }
 
-/** Signs in, connects the fake Google, gives the account a Work calendar with an event titled
- *  `title`, lets Foyer read it and shows it, and gives the event as painted. */
 async function showWork(page: Page, title: string) {
   await signIn(page, member);
   await upToDate(page);

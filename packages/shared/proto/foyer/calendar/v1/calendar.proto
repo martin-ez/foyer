@@ -5,9 +5,8 @@ package foyer.calendar.v1;
 import "google/protobuf/timestamp.proto";
 
 // Connects a member's Google account to Foyer, so that the household can make a Google calendar for
-// each of their spaces, and shows the member's other Google calendars to them. Foyer writes only to
-// the calendars it creates itself, and reads others only when the member asks. Calls carry the
-// session, as SessionService's do.
+// each of their spaces, and shows the member their other calendars. Foyer writes only to those it
+// creates and reads others only when asked. Calls carry the session, as SessionService's do.
 service CalendarService {
   // Returns the address the app opens to ask Google for access to the calendars Foyer creates, in
   // the account the member signs in with. Fails as unauthenticated when nobody is signed in, and as
@@ -17,15 +16,13 @@ service CalendarService {
   // are in their account become paused. Their calendars and events stay in Google, and connecting
   // again resumes them. Does nothing for a member who isn't connected.
   rpc Disconnect(DisconnectRequest) returns (DisconnectResponse);
-  // Lists the calendars in the member's Google account other than Foyer's own, which they can show
-  // as their other calendars. Fails as unauthenticated when nobody is signed in, and as a failed
-  // precondition when the member isn't connected or hasn't let Foyer read their other calendars,
-  // which StartConnecting with other_calendars asks for.
+  // Lists the calendars in the member's Google account but Foyer's, which they can show. Fails as
+  // unauthenticated when nobody is signed in, as a failed precondition until StartConnecting's
+  // other_calendars lets Foyer read them, and as unavailable when Google can't be reached.
   rpc ListGoogleCalendars(ListGoogleCalendarsRequest) returns (ListGoogleCalendarsResponse);
-  // Shows one of the member's Google calendars on their Calendar, to them alone: the household reads
-  // its events, which reach only their devices, as OtherCalendar and OtherEvent rows. Does nothing
-  // for a calendar already shown. Fails as a failed precondition as ListGoogleCalendars does, and as
-  // not found for a calendar that isn't in their list.
+  // Shows one of the member's Google calendars on their Calendar, read into OtherCalendar and
+  // OtherEvent rows that reach only their devices. Does nothing for one already shown. Fails as
+  // ListGoogleCalendars does, and as not found for a calendar that isn't in its list.
   rpc ShowGoogleCalendar(ShowGoogleCalendarRequest) returns (ShowGoogleCalendarResponse);
   // Stops showing one of the member's other calendars, and forgets it and its events. Does nothing
   // for a calendar that isn't shown.

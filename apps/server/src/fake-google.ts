@@ -3,15 +3,15 @@ import { type FakeOccurrence, fakeOccurrences } from "./fake-series";
 import { theHouseholdName } from "./households";
 import { toBase64Url } from "./secrets";
 
-/** A calendar that the fake Google holds: the account it's in, the household whose access made it,
- *  or that it was added for, its name, its time zone and its events by id, including those
- *  deleted. `version` counts its events' changes, and sync tokens from before `droppedBefore` are
- *  no longer accepted. One Foyer didn't make is only read, and with `busyOnly` its account only
- *  sees when it's busy in it. */
+/** A calendar that the fake Google holds: the account it's in, the household it's seen from, its
+ *  name, its time zone and its events by id, including those deleted. `version` counts its events'
+ *  changes, and sync tokens from before `droppedBefore` are no longer accepted. */
 export type FakeCalendar = {
   subject: string;
   household: string;
+  /** Whether Foyer made it: one it didn't is only read. */
   madeByFoyer: boolean;
+  /** Whether its account only sees when it's busy in it. */
   busyOnly?: boolean;
   name: string;
   timeZone: string;
@@ -888,8 +888,6 @@ function idClaims(subject: string, clientId: string) {
 
 const accessLifetimeSeconds = 3600;
 
-/** Who gave access, to which household, with which permissions, separated by spaces. Tokens made
- *  before the fake kept permissions count as giving Foyer's own calendars only. */
 type Holder = { subject: string; household: string; scope?: string };
 
 function gaveTo(holder: Holder, subject: string, household?: string): boolean {

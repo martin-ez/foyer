@@ -46,10 +46,9 @@ export function calendarClient(): GoogleClient | null {
   return id && secret ? { id, secret } : fakeClient;
 }
 
-/** The address that asks Google for lasting access to the calendars Foyer creates, and who the
- *  account is, preferring the account `accountHint` names, adding to the access the account gave
- *  before. With `otherCalendars`, it also asks to list and read the account's other calendars.
- *  With the fake Google, it's the fake's page on the backend at `origin`. */
+/** The address that asks Google who the account is, preferring `accountHint`, for lasting access to
+ *  the calendars Foyer creates, added to what it gave before, and with `otherCalendars` to read its
+ *  other ones. With the fake Google, it's the fake's page on the backend at `origin`. */
 export function connectingAddress(
   client: GoogleClient,
   request: {

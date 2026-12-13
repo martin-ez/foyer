@@ -211,9 +211,7 @@ export function Tab({
 
 /** A chip printed under the capture's line, naming what's chosen, such as where it goes, after a
  *  mark `before` it or a `picture`; a tap opens what changes it, `expanded` while open. `faint`
- *  while it names nothing yet; named by `label` for screen readers, holding the `title`. With
- *  `chosen` it's a choice of a radio group, or with `checked` one of a list of choices that each
- *  turn on or off, filled while on. */
+ *  while it names nothing yet; named by `label` for screen readers, holding the `title`. */
 export function Chip({
   title,
   label,

@@ -365,18 +365,20 @@ export const calendarPrint = {
     count: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1 },
     countGap: 14,
   },
-  /** The events of the member's other calendars, painted on the paper: their time and title
-   *  printed in `label`, `padding` in from the wash's edges, which stop `inset` from a day's
-   *  column, round its corners by `corner`, are never less than a line tall, and have an `edge`
-   *  down their left side. On a month's square, they start `fromDate` in, right of its date, and
-   *  `fromSmallDate` in where the month is too small to print on and its dates are larger. */
+  /** The events of the member's other calendars, painted on the paper as washes at least a line
+   *  tall, with rounded corners and an `edge` down their left side. */
   painted: {
+    /** Their time and title. */
     label: { family: "printed", weight: "regular", size: 12, colour: "label", lineHeight: 1.2 },
+    /** How far in from a wash's edges its words are. */
     padding: 3,
+    /** How far in from a day's column a wash stops. */
     inset: 4,
     corner: 3,
     edge: 3,
+    /** How far into a month's square a wash starts, right of its date. */
     fromDate: 64,
+    /** The same where the month is too small to print on, and its dates larger. */
     fromSmallDate: 96,
   },
   smallSquare: {

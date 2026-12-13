@@ -45,8 +45,6 @@ type CopyState = { nextAt: number; copying?: Copying; cleaning?: boolean };
 const stateKey = "backups";
 const rowidColumn = "rowid_in_copy";
 
-/** Tables copies leave out: tokens waiting to be revoked, and the events of members' other
- *  calendars, which reading Google again rebuilds. */
 const leftOutOfCopies: ReadonlySet<string> = new Set(["google_revocations", "other_events"]);
 
 /** The household's tables, by name, leaving out SQLite's and Cloudflare's own. */
