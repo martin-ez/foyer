@@ -111,7 +111,6 @@ const styles = StyleSheet.create({
   block: {
     position: "absolute",
     borderColor: colours.shading,
-    borderStyle: "dashed",
     borderRadius: painted.corner,
     paddingHorizontal: painted.padding,
     pointerEvents: "none",
