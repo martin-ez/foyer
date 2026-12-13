@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkEvery,
   isDue,
   jobPath,
   launchAgent,
@@ -136,26 +137,48 @@ describe("jobPath", () => {
 });
 
 describe("launchAgent", () => {
-  const job = launchAgent({
+  const settings = {
     label: "io.github.example.ipad",
     command: ["/usr/bin/caffeinate", "-i", "/opt/homebrew/bin/pnpm", "refresh"],
     env: { PATH: "/usr/bin", EXPO_PUBLIC_BACKEND_URL: "https://example.com/?a=1&b=<2>" },
     log: "/Users/someone/Library/Logs/Foyer/ipad.log",
-  });
+  };
+  const job = launchAgent(settings);
 
-  it("runs the command, its arguments in order", () => {
-    const strings = [...job.matchAll(/<string>(.*?)<\/string>/g)].map((match) => match[1]);
-    const start = strings.indexOf("/usr/bin/caffeinate");
-    expect(strings.slice(start, start + 4)).toEqual([
-      "/usr/bin/caffeinate",
-      "-i",
-      "/opt/homebrew/bin/pnpm",
-      "refresh",
-    ]);
+  it("runs the command every checkEvery seconds, with its settings, writing to the log", () => {
+    expect(readJob(job)).toEqual({
+      Label: settings.label,
+      ProgramArguments: settings.command,
+      EnvironmentVariables: settings.env,
+      StartInterval: checkEvery,
+      StandardOutPath: settings.log,
+      StandardErrorPath: settings.log,
+    });
   });
 
   it("escapes what XML would read as markup", () => {
-    expect(job).toContain("https://example.com/?a=1&amp;b=&lt;2&gt;");
-    expect(job).not.toContain("<2>");
+    expect(job).not.toMatch(/<2>|&b=/);
   });
 });
+
+/** Reads a launchd job back, as far as the property lists `launchAgent` makes go. */
+function readJob(xml: string): Record<string, unknown> {
+  const text = (raw = "") =>
+    raw.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  const entries = (raw: string) =>
+    [
+      ...raw.matchAll(
+        /<key>(.*?)<\/key>\s*(<string>.*?<\/string>|<integer>.*?<\/integer>|<array>[\s\S]*?<\/array>|<dict>[\s\S]*?<\/dict>)/g,
+      ),
+    ].map(([, key = "", value = ""]): [string, unknown] => [text(key), read(value)]);
+  const read = (value: string): unknown => {
+    if (value.startsWith("<integer>")) return Number(value.replace(/<\/?integer>/g, ""));
+    if (value.startsWith("<string>"))
+      return text(value.slice("<string>".length, -"</string>".length));
+    if (value.startsWith("<array>"))
+      return [...value.matchAll(/<string>(.*?)<\/string>/g)].map((match) => text(match[1]));
+    return Object.fromEntries(entries(value.slice("<dict>".length)));
+  };
+  const top = xml.slice(xml.indexOf("<dict>") + "<dict>".length, xml.lastIndexOf("</dict>"));
+  return Object.fromEntries(entries(top));
+}
