@@ -330,14 +330,14 @@ export class HouseholdSync {
   #reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   #keepAliveTimer: ReturnType<typeof setInterval> | undefined;
 
-  /** `today` gives the device's date, by default from its clock, and `textHeight` how tall typed
-   *  text is, by default estimated. `unsent` keeps unsent changes between launches, sent first once
-   *  started, and `store` what the household sends, which the device starts from and catches up
-   *  from. Neither is forgotten when the session ends. */
+  /** `today` gives the device's date, by default from its clock. `unsent` keeps unsent changes
+   *  between launches, sent first once started, and `store` what the household sends, which the
+   *  device starts from and catches up from. Neither is forgotten when the session ends. */
   constructor(options: {
     memberId: string;
     connect: Connect;
     today?: () => string;
+    /** How tall typed text is, by default estimated, for placing stickers below it. */
     textHeight?: TextHeight;
     unsent?: UnsentChanges;
     store?: HouseholdStore;

@@ -19,11 +19,10 @@ export const estimateTextHeight: TextHeight = (group, blocks) => {
       markers[index] === null ? 0 : content.indent * pageText.indentStep + pageText.markerWidth;
     const width = Math.max(group.width - left, 1);
     const characters = Math.max(plainTextOf(content.runs).length, 1);
-    const lines = Math.ceil((characters * look.size * wideCharacter) / width);
+    const lines = Math.ceil((characters * look.size * characterWidthInEms) / width);
     bottom = top + lines * look.size * pageText.lineHeight;
   });
   return bottom;
 };
 
-/** How wide a character is taken to be, in ems: wider than most in the font typed text is in. */
-const wideCharacter = 0.6;
+const characterWidthInEms = 0.6;
