@@ -161,7 +161,6 @@ describe("launchAgent", () => {
   });
 });
 
-/** Reads a launchd job back, as far as the property lists `launchAgent` makes go. */
 function readJob(xml: string): Record<string, unknown> {
   const text = (raw = "") =>
     raw.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");

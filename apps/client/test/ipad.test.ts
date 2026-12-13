@@ -8,10 +8,6 @@ const client = path.join(import.meta.dirname, "..");
 const day = 24 * 60 * 60 * 1000;
 const settings = { APPLE_TEAM_ID: "ABCDE12345", EXPO_PUBLIC_BACKEND_URL: "https://foyer.example" };
 
-/**
- * A home folder of its own, so the commands never reach the real launchd job or settings, with a
- * copy of the scripts in someone's checkout and, unless `scheduled` is false, in the job's.
- */
 function sandbox({ scheduled = true } = {}) {
   const home = mkdtempSync(path.join(tmpdir(), "ipad-"));
   const support = path.join(home, "Library", "Application Support", "Foyer");
@@ -26,7 +22,7 @@ function sandbox({ scheduled = true } = {}) {
   const ipad = (where: string, args: string[], env: Record<string, string>) => {
     const run = spawnSync(process.execPath, [path.join(where, "scripts", "ipad.mjs"), ...args], {
       encoding: "utf8",
-      env: { PATH: process.env.PATH ?? "", HOME: home, ...env },
+      env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", HOME: home, ...env },
     });
     return { exitCode: run.status, said: run.stdout + run.stderr };
   };
@@ -89,7 +85,11 @@ describe("ipad", () => {
 
     it("asks for the household's address, over HTTPS", () => {
       const home = sandbox();
-      for (const address of [{}, { EXPO_PUBLIC_BACKEND_URL: "http://localhost:8787" }]) {
+      const addresses: Record<string, string>[] = [
+        {},
+        { EXPO_PUBLIC_BACKEND_URL: "http://localhost:8787" },
+      ];
+      for (const address of addresses) {
         const { exitCode, said } = home.inMine(["install"], {
           APPLE_TEAM_ID: "ABCDE12345",
           ...address,

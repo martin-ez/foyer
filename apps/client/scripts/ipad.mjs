@@ -1,6 +1,6 @@
 // `pnpm --filter @foyer/client ipad <command>` installs the iPad app on the household's iPad from
 // this Mac, signed by a free Apple account, whose signature lasts 7 days, and keeps renewing it
-// over Wi-Fi. docs/installing.md explains the commands and what they need.
+// over Wi-Fi.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -70,17 +70,17 @@ try {
 function install() {
   const config = readConfig();
   const ipad = findIPad(config.ipad);
-  startBuildLog();
+  rotateBuildLog();
   const commit = run("git", ["rev-parse", "HEAD"]).trim();
   const changed = run("git", ["status", "--porcelain"]).trim() !== "";
   step("Generating the contracts", "pnpm", ["--filter", "@foyer/shared", "generate"]);
   step(
     "Generating the iPad app's project",
     "pnpm",
-    [...["exec", "expo", "prebuild", "--platform", "ios", "--clean"]],
+    ["exec", "expo", "prebuild", "--platform", "ios", "--clean"],
     { cwd: client, env: { CI: "1", EXPO_NO_GIT_STATUS: "1", EXPO_NO_TELEMETRY: "1" } },
   );
-  const app = build(config, ipad);
+  const app = buildWithNewSignature(config, ipad);
   step(`Installing it on ${ipad.name}`, "xcrun", [
     ...["devicectl", "device", "install", "app", "--device", ipad.id, app.path],
     ...["--timeout", "600"],
@@ -130,19 +130,20 @@ function refresh(options) {
 function renew(installed) {
   const config = readConfig();
   findIPad(config.ipad);
-  startBuildLog();
+  rotateBuildLog();
   say("Fetching main…");
   run("git", ["fetch", "--quiet", "origin", "main"]);
   const main = run("git", ["rev-parse", "FETCH_HEAD"]).trim();
   try {
     installCommit(main);
   } catch (error) {
-    // Only a commit installed as it is can be built again here.
-    const lastGood = installed?.changed ? undefined : installed?.commit;
+    const lastCommitted = installed?.changed ? undefined : installed?.commit;
     if (!(error instanceof Failure) || error.exitCode !== exitCodes.build) throw error;
-    if (!lastGood || lastGood === main) throw error;
-    say(`main doesn't build, so this installs the last build that did, ${lastGood.slice(0, 7)}.`);
-    installCommit(lastGood);
+    if (!lastCommitted || lastCommitted === main) throw error;
+    say(
+      `main doesn't build, so this installs the last build that did, ${lastCommitted.slice(0, 7)}.`,
+    );
+    installCommit(lastCommitted);
   }
 }
 
@@ -150,21 +151,11 @@ function renew(installed) {
 function installCommit(commit) {
   run("git", ["checkout", "--quiet", "--force", "--detach", commit]);
   step(`Installing the dependencies of ${commit.slice(0, 7)}`, "pnpm", [
-    ...["install", "--frozen-lockfile"],
+    "install",
+    "--frozen-lockfile",
   ]);
-  // A process of its own runs the script as this commit has it, and keeps its exit code, which
-  // pnpm would turn into 1.
-  const installing = spawnSync(
-    process.execPath,
-    [path.join(client, "scripts", "ipad.mjs"), "install"],
-    {
-      cwd: root,
-      stdio: "inherit",
-    },
-  );
-  if (installing.status !== 0) {
-    throw new Failure(`Installing ${commit.slice(0, 7)} failed.`, installing.status ?? 1);
-  }
+  const exitCode = runScriptOf(root, ["install"]);
+  if (exitCode !== 0) throw new Failure(`Installing ${commit.slice(0, 7)} failed.`, exitCode);
 }
 
 /** @param {string[]} options */
@@ -173,13 +164,23 @@ function refreshInJobCheckout(options) {
     throw new Failure("Nothing is scheduled: run `pnpm --filter @foyer/client ipad schedule`.");
   }
   const config = readConfig();
-  const script = path.join(jobCheckout, "apps", "client", "scripts", "ipad.mjs");
-  const refreshing = spawnSync(process.execPath, [script, "refresh", ...options], {
-    cwd: jobCheckout,
+  const env = { ...process.env, ...configEnv(config) };
+  process.exitCode = runScriptOf(jobCheckout, ["refresh", ...options], env);
+}
+
+/**
+ * @param {string} checkout
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+function runScriptOf(checkout, args, env = process.env) {
+  const script = path.join(checkout, "apps", "client", "scripts", "ipad.mjs");
+  const run = spawnSync(process.execPath, [script, ...args], {
+    cwd: checkout,
     stdio: "inherit",
-    env: { ...process.env, ...configEnv(config) },
+    env,
   });
-  process.exitCode = refreshing.status ?? 1;
+  return run.status ?? exitCodes.failed;
 }
 
 /** Sets up the launchd job that renews the iPad app, then renews it at once if it's due. */
@@ -188,8 +189,8 @@ function schedule() {
   if (!fs.existsSync(jobCheckout)) {
     say(`Cloning Foyer into ${jobCheckout}, for the job to build from…`);
     fs.mkdirSync(support, { recursive: true });
-    run("git", ["clone", "--quiet", "--branch", "main", publicRemote(), jobCheckout]);
-    startBuildLog();
+    run("git", ["clone", "--quiet", "--branch", "main", httpsRemote(), jobCheckout]);
+    rotateBuildLog();
     step("Installing its dependencies", "pnpm", ["install", "--frozen-lockfile"], {
       cwd: jobCheckout,
     });
@@ -292,12 +293,10 @@ function findIPad(wanted) {
 }
 
 /**
- * Builds and signs the release build with a new provisioning profile, which Xcode only asks Apple
- * for when it has none cached: so the cached ones are moved aside, and put back if the build fails.
  * @param {ReturnType<typeof readConfig>} config
  * @param {import("./ipad-plan.mjs").IPad} ipad
  */
-function build(config, ipad) {
+function buildWithNewSignature(config, ipad) {
   const checkout = createHash("sha256").update(root).digest("hex").slice(0, 12);
   const derivedData = path.join(support, "builds", checkout);
   const app = path.join(
@@ -308,9 +307,10 @@ function build(config, ipad) {
     `${appConfig.name}.app`,
   );
   const appId = `${config.team}.${appConfig.ios.bundleIdentifier}`;
-  // A build for any iPad signs with the team's registered devices; one for this iPad registers it.
-  for (const destination of ["generic/platform=iOS", `id=${ipad.udid}`]) {
-    const aside = moveProfilesAside(appId);
+  const forRegisteredIPads = "generic/platform=iOS";
+  const registeringThisIPad = `id=${ipad.udid}`;
+  for (const destination of [forRegisteredIPads, registeringThisIPad]) {
+    const aside = moveCachedProfilesAside(appId);
     try {
       xcodebuild(config, derivedData, destination);
     } catch (error) {
@@ -358,7 +358,7 @@ function xcodebuild(config, derivedData, destination) {
 }
 
 /** @param {string} appId */
-function moveProfilesAside(appId) {
+function moveCachedProfilesAside(appId) {
   fs.mkdirSync(support, { recursive: true });
   const aside = fs.mkdtempSync(path.join(support, "profiles-"));
   /** @type {{ from: string, to: string }[]} */
@@ -445,7 +445,6 @@ function describe(installed) {
   return `${installed.commit.slice(0, 7)}${installed.changed ? " with uncommitted changes" : ""}`;
 }
 
-/** Runs a command and returns what it printed, or fails with what it said. */
 function run(/** @type {string} */ command, /** @type {string[]} */ args, cwd = root) {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });
   if (result.status !== 0) {
@@ -457,7 +456,6 @@ function run(/** @type {string} */ command, /** @type {string[]} */ args, cwd = 
 }
 
 /**
- * Runs one step of a build, writing what it prints to the build log.
  * @param {string} title
  * @param {string} command
  * @param {string[]} args
@@ -483,8 +481,7 @@ function step(title, command, args, options = {}) {
   }
 }
 
-/** Starts the build log afresh, keeping the one before beside it. */
-function startBuildLog() {
+function rotateBuildLog() {
   fs.mkdirSync(logs, { recursive: true });
   if (fs.existsSync(buildLog) && fs.statSync(buildLog).size > 20 * 1024 * 1024) {
     fs.renameSync(buildLog, buildLog.replace(/\.log$/, ".old.log"));
@@ -501,7 +498,6 @@ function lastOf(file, bytes) {
   return buffer.toString("utf8");
 }
 
-/** Says what's happening, with the time when it's written to the job's log rather than a terminal. */
 function say(/** @type {string} */ message) {
   console.log(process.stdout.isTTY ? message : `${new Date().toISOString()} ${message}`);
 }
@@ -524,8 +520,7 @@ function when(time) {
   });
 }
 
-/** The checkout's GitHub remote, over HTTPS, which the job can fetch without an SSH key. */
-function publicRemote() {
+function httpsRemote() {
   const remote = run("git", ["remote", "get-url", "origin"]).trim();
   const ssh = /^git@github\.com:(.+)$/.exec(remote);
   return ssh ? `https://github.com/${ssh[1]}` : remote;
