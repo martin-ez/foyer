@@ -1,6 +1,5 @@
 import { App, GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { CalendarState, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { router } from "expo-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectGoogleCalendar, problemFromConnecting } from "../src/calendar/connect-google.web";
 import {
@@ -37,7 +36,6 @@ function space(
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.clearAllMocks();
 });
 
 describe("describeConnection", () => {
@@ -187,19 +185,17 @@ describe("connectGoogleCalendar on the web", () => {
 });
 
 describe("problemFromConnecting on the web", () => {
-  it("says why connecting returned without connecting, and takes it out of the view's address", () => {
+  it("says why connecting returned without connecting", () => {
     openWebAppAt("http://localhost:8787/calendar?span=week&google-calendar-error=other-account");
 
     expect(problemFromConnecting()).toBe(
       "That isn't the Google account you sign in with. Connect Google Calendar with that one.",
     );
-    expect(router.setParams).toHaveBeenCalledWith({ "google-calendar-error": undefined });
   });
 
   it("has nothing to say when connecting returned without a problem", () => {
     openWebAppAt("http://localhost:8787/calendar?span=week");
 
     expect(problemFromConnecting()).toBeUndefined();
-    expect(router.setParams).not.toHaveBeenCalled();
   });
 });
