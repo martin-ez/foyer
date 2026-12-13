@@ -145,12 +145,19 @@ export async function columnInView(page: Page, day: string) {
     const box = await restingBoxOf(page, label);
     if (box.x >= besideTheHours && box.x + box.width <= width) return;
     await page.mouse.move(width / 2, box.y + box.height * 2);
-    await page.mouse.wheel(box.x - besideTheHours, 0);
+    await wheelSideways(page, box.x - besideTheHours);
   }
   throw new Error(`The column of ${day} doesn't come into view.`);
 }
 
 const besideTheHours = 48;
+
+/** Turns the wheel to move what's under the mouse `points` sideways. Chromium divides a wheel's
+ *  distance by the emulated screen's pixel ratio, 3 on a phone, so it's turned that much further. */
+export async function wheelSideways(page: Page, points: number) {
+  const pixelRatio = await page.evaluate(() => window.devicePixelRatio);
+  await page.mouse.wheel(points * pixelRatio, 0);
+}
 
 /** Where `locator` lies once it has stopped moving, as a page sliding or growing into place comes
  *  to rest. */
