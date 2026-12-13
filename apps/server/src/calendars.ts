@@ -17,11 +17,20 @@ import {
   createCalendar,
   type GoogleAnswer,
   grantedAccessFor,
+  readsOtherCalendars,
   refreshAccess,
   renameCalendar,
   revokeAccess,
 } from "./google-calendar";
 import { deleteItemForHousehold } from "./items";
+import {
+  type CallBudget,
+  type GoogleCalendarListing,
+  OtherCalendars,
+  type OtherCalendarsRefusal,
+  otherReadIntervalWhileAway,
+  otherReadIntervalWhileConnected,
+} from "./other-calendars";
 import { nextSeq, type RowKey } from "./rows";
 
 /** What became of connecting Google Calendar: connected, or refused because the person chose
@@ -75,7 +84,8 @@ export class Calendars {
   #retryDelay = minute;
   #nextAttemptAt = 0;
   readonly #toReadNow = new Set<string>();
-  #callsLeft = callsPerRun;
+  #budget: CallBudget = { left: callsPerRun };
+  readonly #others: OtherCalendars;
   #running: Promise<void> = Promise.resolve();
 
   constructor(
@@ -95,6 +105,11 @@ export class Calendars {
       (memberId, call) => this.#withAccess(memberId, call),
       changed,
       (spaceId) => this.#calendarLost(spaceId),
+    );
+    this.#others = new OtherCalendars(
+      storage,
+      (memberId, call, budget) => this.#withAccess(memberId, call, budget),
+      changed,
     );
   }
 
@@ -148,7 +163,10 @@ export class Calendars {
       );
       sql.exec("DELETE FROM tombstones WHERE kind = 'google_connection' AND id = ?", memberId);
       wakeWaitingWrites(sql);
-      return [connectionKey(memberId), ...this.#touchHeldSpaces(memberId, seq)];
+      const readsOthers = readsOtherCalendars(granted.scopes);
+      if (readsOthers) this.#others.readAllOfSoon(memberId);
+      const others = readsOthers ? [] : this.#others.forgetAllOf(memberId);
+      return [connectionKey(memberId), ...this.#touchHeldSpaces(memberId, seq), ...others];
     });
     this.#changed(changed);
     this.readSoon();
@@ -163,6 +181,29 @@ export class Calendars {
     const refreshToken = this.#forgetConnection(memberId);
     if (refreshToken === null) return;
     this.#afterRevoking(refreshToken, 0, await revokeAccess(refreshToken));
+  }
+
+  /** The calendars in a member's Google account other than Foyer's, which they can show. */
+  listGoogleCalendars(memberId: string): Promise<GoogleCalendarListing[] | OtherCalendarsRefusal> {
+    return this.#others.list(memberId);
+  }
+
+  /** Shows one of a member's Google calendars to them, read now, and returns the other calendar
+   *  showing it. */
+  async showGoogleCalendar(
+    memberId: string,
+    googleCalendarId: string,
+  ): Promise<string | OtherCalendarsRefusal> {
+    const shown = await this.#others.show(memberId, googleCalendarId);
+    if (shown !== "not-allowed" && shown !== "not-found" && shown !== "failed") {
+      this.#wake(Date.now());
+    }
+    return shown;
+  }
+
+  /** Stops showing one of a member's other calendars, and forgets its events. */
+  hideGoogleCalendar(memberId: string, otherCalendarId: string): void {
+    this.#others.hide(memberId, otherCalendarId);
   }
 
   /** Asks for Google's work to be done now, if there is any: after a change that may need a
@@ -199,22 +240,22 @@ export class Calendars {
   }
 
   async #workNow(): Promise<void> {
-    this.#callsLeft = callsPerRun;
+    this.#budget = { left: callsPerRun };
     await this.#letLeaversGo();
     await this.#revokeWaiting();
     let failed = false;
     if (Date.now() >= this.#nextAttemptAt) {
       for (const memberId of this.#connectedMembers()) {
-        if (this.#callsLeft <= 0) break;
+        if (this.#budget.left <= 0) break;
         if ((await this.#workFor(memberId)) === "failed") failed = true;
       }
     }
-    if (this.#callsLeft > 0) {
+    if (this.#budget.left > 0) {
       for (const memberId of await this.#events.writeDue()) this.#accessStopped(memberId);
     }
     if (Date.now() < this.#nextAttemptAt) return;
     for (const calendar of this.#calendarsDue()) {
-      if (this.#callsLeft <= 0) break;
+      if (this.#budget.left <= 0) break;
       const outcome = await this.#events.read(calendar);
       if (outcome === "postponed") break;
       this.#toReadNow.delete(calendar.space_id);
@@ -222,8 +263,15 @@ export class Calendars {
       if (outcome === "failed") failed = true;
     }
     for (const { series, calendar } of this.#events.seriesDue()) {
-      if (this.#callsLeft <= 0) break;
+      if (this.#budget.left <= 0) break;
       const outcome = await this.#events.makeOccurrences(series, calendar);
+      if (typeof outcome === "object") this.#accessStopped(outcome.accessStopped);
+      if (outcome === "failed") failed = true;
+    }
+    for (const calendar of this.#others.due(this.#otherReadInterval())) {
+      if (this.#budget.left <= 0) break;
+      const outcome = await this.#others.read(calendar);
+      if (outcome === "postponed") break;
       if (typeof outcome === "object") this.#accessStopped(outcome.accessStopped);
       if (outcome === "failed") failed = true;
     }
@@ -245,13 +293,15 @@ export class Calendars {
     for (const calendar of this.#readableCalendars()) {
       times.push(Math.max(this.#readDueAt(calendar), this.#nextAttemptAt));
     }
+    const otherRead = this.#others.nextReadAt(this.#otherReadInterval());
+    if (otherRead !== null) times.push(Math.max(otherRead, this.#nextAttemptAt));
     const next = times.filter((time): time is number => time !== null);
     if (next.length > 0) this.#wake(Math.max(Math.min(...next), Date.now()));
   }
 
   async #letLeaversGo(): Promise<void> {
     for (const memberId of this.#leaversConnected()) {
-      if (this.#callsLeft <= 0) break;
+      if (this.#budget.left <= 0) break;
       const refreshToken = this.#forgetConnection(memberId);
       if (refreshToken === null) continue;
       this.#afterRevoking(refreshToken, 0, await this.#ask(() => revokeAccess(refreshToken)));
@@ -268,7 +318,7 @@ export class Calendars {
       )
       .toArray();
     for (const { refresh_token, tries } of due) {
-      if (this.#callsLeft <= 0) break;
+      if (this.#budget.left <= 0) break;
       this.#afterRevoking(refresh_token, tries, await this.#ask(() => revokeAccess(refresh_token)));
     }
   }
@@ -352,6 +402,7 @@ export class Calendars {
   async #withAccess<T>(
     memberId: string,
     call: (accessToken: string) => Promise<CalendarAnswer<T>>,
+    budget = this.#budget,
   ): Promise<CalendarAnswer<T> | OutOfCalls> {
     const [held] = this.#storage.sql
       .exec<{ access_token: string | null; access_token_expires_at: number | null }>(
@@ -362,27 +413,30 @@ export class Calendars {
     const fresh = (held?.access_token_expires_at ?? 0) > Date.now() + minute;
     let accessToken = fresh ? held?.access_token : null;
     if (!accessToken) {
-      const refreshed = await this.#refresh(memberId);
+      const refreshed = await this.#refresh(memberId, budget);
       if (!("ok" in refreshed)) return refreshed;
       accessToken = refreshed.ok;
     }
     const token = accessToken;
-    const answer = await this.#ask(() => call(token));
+    const answer = await this.#ask(() => call(token), budget);
     if (!("unauthorized" in answer)) return answer;
-    const refreshed = await this.#refresh(memberId);
+    const refreshed = await this.#refresh(memberId, budget);
     if (!("ok" in refreshed)) return refreshed;
     const newToken = refreshed.ok;
-    const again = await this.#ask(() => call(newToken));
+    const again = await this.#ask(() => call(newToken), budget);
     return "unauthorized" in again ? { failed: "Google didn't accept a new access token" } : again;
   }
 
-  #ask<T>(asking: () => Promise<T>): Promise<T | OutOfCalls> {
-    if (this.#callsLeft <= 0) return Promise.resolve({ outOfCalls: true });
-    this.#callsLeft -= 1;
+  #ask<T>(asking: () => Promise<T>, budget = this.#budget): Promise<T | OutOfCalls> {
+    if (budget.left <= 0) return Promise.resolve({ outOfCalls: true });
+    budget.left -= 1;
     return asking();
   }
 
-  async #refresh(memberId: string): Promise<CalendarAnswer<string> | OutOfCalls> {
+  async #refresh(
+    memberId: string,
+    budget = this.#budget,
+  ): Promise<CalendarAnswer<string> | OutOfCalls> {
     const { sql } = this.#storage;
     const client = calendarClient();
     const [connection] = sql
@@ -392,7 +446,10 @@ export class Calendars {
       )
       .toArray();
     if (!client || !connection) return { failed: "The member isn't connected to Google" };
-    const refreshed = await this.#ask(() => refreshAccess(client, connection.refresh_token));
+    const refreshed = await this.#ask(
+      () => refreshAccess(client, connection.refresh_token),
+      budget,
+    );
     if (!("ok" in refreshed)) return refreshed;
     sql.exec(
       `UPDATE google_connections SET access_token = ?, access_token_expires_at = ?
@@ -448,7 +505,11 @@ export class Calendars {
         memberId,
         seq,
       );
-      return [connectionKey(memberId), ...this.#touchHeldSpaces(memberId, seq)];
+      return [
+        connectionKey(memberId),
+        ...this.#touchHeldSpaces(memberId, seq),
+        ...this.#others.forgetAllOf(memberId),
+      ];
     });
     this.#changed(changed);
     return connection.refresh_token;
@@ -714,6 +775,10 @@ export class Calendars {
 
   #calendarsDue(): SpaceCalendar[] {
     return this.#readableCalendars().filter((calendar) => this.#readDueAt(calendar) <= Date.now());
+  }
+
+  #otherReadInterval(): number {
+    return this.#devicesConnected() ? otherReadIntervalWhileConnected : otherReadIntervalWhileAway;
   }
 
   #readDueAt(calendar: SpaceCalendar): number {

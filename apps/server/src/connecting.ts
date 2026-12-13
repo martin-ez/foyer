@@ -13,22 +13,20 @@ const keyLabel = "Foyer: connecting Google Calendar";
 
 type Connecting = { memberId: string; app: ConnectingApp; timeZone: string; expiresAt: number };
 
-/** The address that asks Google for access to a member's calendars, returning to `app`, or null
- *  when Google isn't set up. Who is connecting travels in its signed `state`, valid for 10 minutes,
- *  so it works from the iPad's sign-in sheet, which carries no session. */
+type ConnectingRequest = {
+  household: DurableObjectStub<Household>;
+  memberId: string;
+  app: ConnectingApp;
+  timeZone: string;
+  otherCalendars?: boolean;
+};
+
+/** The address that asks Google for access to a member's calendars, and with `otherCalendars` to
+ *  read their other ones, returning to `app`, or null when Google isn't set up. Who's connecting
+ *  travels in its signed `state`, valid 10 minutes, as the iPad's sign-in sheet has no session. */
 export async function startConnecting(
   url: URL,
-  {
-    household,
-    memberId,
-    app,
-    timeZone,
-  }: {
-    household: DurableObjectStub<Household>;
-    memberId: string;
-    app: ConnectingApp;
-    timeZone: string;
-  },
+  { household, memberId, app, timeZone, otherCalendars = false }: ConnectingRequest,
 ): Promise<string | null> {
   const client = calendarClient();
   if (!client) return null;
@@ -48,6 +46,7 @@ export async function startConnecting(
     state,
     codeChallenge: toBase64Url(await sha256(codeVerifier)),
     accountHint: (await household.googleSubjectOf(memberId)) ?? "",
+    otherCalendars,
   });
 }
 

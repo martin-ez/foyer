@@ -1,3 +1,5 @@
+import type { Box } from "@foyer/shared";
+
 /** A straight line, from its first end to its second, in points. */
 export type Line = readonly [x1: number, y1: number, x2: number, y2: number];
 
@@ -93,4 +95,97 @@ function awayFrom([x, y]: PenPoint, [x1, y1]: PenPoint, [x2, y2]: PenPoint): num
   const length = Math.hypot(x2 - x1, y2 - y1);
   if (length === 0) return Math.hypot(x - x1, y - y1);
   return Math.abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1)) / length;
+}
+
+/** A line drawn as part of a picture, fading out to nothing over its first `fadeStart` and its
+ *  last `fadeEnd` points, which are 0 where it doesn't. */
+export type Stroke = { line: Line; fadeStart: number; fadeEnd: number };
+
+/** Pencil shading hatched across a box `width` by `height` points: strokes leaning up to the right
+ *  about `apart` points from each other, uneven as by hand, the same for the same `seed`, and
+ *  fading out short of `clear`, such as around words, without moving the others. */
+export function hatching(
+  width: number,
+  height: number,
+  apart: number,
+  seed: string,
+  clear?: Box,
+): Stroke[] {
+  if (width <= 0 || height <= 0 || apart <= 0) return [];
+  const next = unevenFrom(seed);
+  const [across, down] = [Math.sin(hatchSlant), Math.cos(hatchSlant)];
+  const reach = width * across + height * down;
+  const fade = apart * hatchFade;
+  const strokes: Stroke[] = [];
+  for (let at = apart * next(); at < reach; at += apart * (1 + hatchSpacing * (2 * next() - 1))) {
+    const slant = hatchSlant + hatchTilt * (2 * next() - 1);
+    const [dx, dy] = [Math.cos(slant), -Math.sin(slant)];
+    const [x, y] = [at * across, at * down];
+    const crossed = crossing([x, y], [dx, dy], width, height);
+    if (crossed === null) continue;
+    const from = crossed[0] + apart * hatchRagged * next();
+    const to = crossed[1] - apart * hatchRagged * next();
+    const [before, after] = [apart * hatchRagged * next(), apart * hatchRagged * next()];
+    const kept = clear
+      ? crossing([x - clear.x, y - clear.y], [dx, dy], clear.width, clear.height)
+      : null;
+    const pieces =
+      kept === null || kept[1] <= from || kept[0] >= to
+        ? [{ start: from, end: to, fadeStart: 0, fadeEnd: 0 }]
+        : [
+            { start: from, end: kept[0] - before, fadeStart: 0, fadeEnd: fade },
+            { start: kept[1] + after, end: to, fadeStart: fade, fadeEnd: 0 },
+          ];
+    for (const { start, end, fadeStart, fadeEnd } of pieces) {
+      const length = end - start;
+      if (length < apart) continue;
+      strokes.push({
+        line: [x + dx * start, y + dy * start, x + dx * end, y + dy * end],
+        fadeStart: Math.min(fadeStart, length),
+        fadeEnd: Math.min(fadeEnd, length),
+      });
+    }
+  }
+  return strokes;
+}
+
+const hatchSlant = (50 * Math.PI) / 180;
+const hatchTilt = (1.2 * Math.PI) / 180;
+const hatchSpacing = 0.18;
+const hatchRagged = 0.4;
+const hatchFade = 3;
+
+function crossing(
+  [x, y]: PenPoint,
+  [dx, dy]: PenPoint,
+  width: number,
+  height: number,
+): [number, number] | null {
+  let [from, to] = [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
+  for (const [start, step, size] of [
+    [x, dx, width],
+    [y, dy, height],
+  ] as const) {
+    if (Math.abs(step) < 1e-9) {
+      if (start < 0 || start > size) return null;
+      continue;
+    }
+    const [a, b] = [-start / step, (size - start) / step];
+    from = Math.max(from, Math.min(a, b));
+    to = Math.min(to, Math.max(a, b));
+  }
+  return to > from ? [from, to] : null;
+}
+
+function unevenFrom(seed: string): () => number {
+  let state = 2166136261;
+  for (let index = 0; index < seed.length; index++) {
+    state = Math.imul(state ^ seed.charCodeAt(index), 16777619);
+  }
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
 }

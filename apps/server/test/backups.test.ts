@@ -285,6 +285,33 @@ describe("the household's weekly copy", () => {
     for (const calendar of calendars) expect(calendar.google_calendar_id).toMatch(/\S/);
   });
 
+  it("leaves out the events of members' other calendars, which Google still has", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { token, device } = await connected(alex);
+    await connectGoogle(token, { otherCalendars: true });
+    const google = fakeGoogle.addOtherCalendar(`dev:${alex}`, "Work");
+    fakeGoogle.addEvent(google, {
+      summary: "Standup",
+      start: { dateTime: "2036-11-20T09:00:00Z" },
+      end: { dateTime: "2036-11-20T10:00:00Z" },
+    });
+    await calendars(token).showGoogleCalendar(google);
+    await runAlarm();
+    device.close();
+    const read = await runInDurableObject(
+      theHousehold(),
+      (_, state) => state.storage.sql.exec("SELECT id FROM other_events").toArray().length,
+    );
+
+    await copyAt(firstCopyAt, firstCopy);
+
+    expect(read).toBe(1);
+    expect(await rowsOf(firstCopy, "other_calendars")).toHaveLength(1);
+    expect((await keys(`${firstCopy}/`)).filter((key) => key.includes("/other_events/"))).toEqual(
+      [],
+    );
+  });
+
   it("leaves out the Google tokens waiting to be revoked", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
     const { token } = await signIn(alex);

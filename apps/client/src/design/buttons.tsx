@@ -221,6 +221,7 @@ export function Chip({
   counted,
   faint = false,
   chosen,
+  checked,
   expanded,
   onPress,
 }: {
@@ -235,15 +236,19 @@ export function Chip({
   faint?: boolean;
   /** Makes it a choice of a radio group, filled while chosen. */
   chosen?: boolean;
+  /** Makes it a choice that turns on or off on its own, filled while on. */
+  checked?: boolean;
   expanded?: boolean;
   onPress: () => void;
 }) {
-  const choice = chosen !== undefined;
-  const ink = chosen ? colours.sticker : faint ? colours.faint : colours.strong;
+  const on = chosen ?? checked;
+  const ink = on ? colours.sticker : faint ? colours.faint : colours.strong;
   return (
     <Sinking
-      accessibilityRole={choice ? "radio" : "button"}
-      aria-checked={chosen}
+      accessibilityRole={
+        chosen !== undefined ? "radio" : checked !== undefined ? "checkbox" : "button"
+      }
+      aria-checked={on}
       aria-expanded={expanded}
       accessibilityLabel={label}
       hitSlop={(sizes.touchTarget - sizes.captureSheet.chip) / 2}
@@ -251,16 +256,13 @@ export function Chip({
       look={(pressed) => [
         styles.chip,
         faint ? styles.chipFaint : null,
-        chosen ? styles.chosen : pressed || expanded ? looks.pencil.pressed : null,
+        on ? styles.chosen : pressed || expanded ? looks.pencil.pressed : null,
       ]}
     >
       {before}
       {picture ? <Picture picture={picture} size={sizes.mark.small} colour={ink} /> : null}
       <Text
-        style={[
-          text.smallButton,
-          chosen ? textState.reversed : faint ? styles.chipFaintText : null,
-        ]}
+        style={[text.smallButton, on ? textState.reversed : faint ? styles.chipFaintText : null]}
         numberOfLines={1}
       >
         {title}

@@ -35,6 +35,11 @@ export const colours = {
   fold: "rgba(60, 48, 30, 0.16)",
   /** The Pencil's blue, which also shows how far an event reaches through its day. */
   blue: "#2255AA",
+  /** Pencil shading on the paper, and the outline around it, such as over an event of one of the
+   *  member's other calendars: time already taken, to plan around. */
+  shading: "rgba(110, 103, 92, 0.4)",
+  /** The same shading faded to nothing, where its strokes fade out, such as near words. */
+  shadingFaded: "rgba(110, 103, 92, 0)",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
   red: "#B0302A",
   /** The line under handwriting in a field that couldn't be read, the Pencil's red half seen. */
@@ -359,6 +364,22 @@ export const calendarPrint = {
     today: { box: 34, width: 48, height: 41, stroke: 2.1 },
     count: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1 },
     countGap: 14,
+  },
+  /** The events of the member's other calendars, shaded on the paper in pencil, inside a rounded
+   *  outline at least a title tall. */
+  painted: {
+    /** An event's title. */
+    title: { family: "typed", weight: "regular", size: 14, colour: "strong", lineHeight: 1.2 },
+    /** An event's time, under its title, and the small line of a day's all-day events. */
+    time: { family: "printed", weight: "light", size: 12.5, colour: "label", lineHeight: 1.2 },
+    /** How far in from a block's sides its words are, and at most half that from its top. */
+    padding: 6,
+    /** How far in from a day's column a block stops. */
+    inset: 4,
+    corner: 6,
+    /** How far apart the shading's strokes are, in the screen's points, to read as pencil at any
+     *  size. */
+    apart: 4.5,
   },
   smallSquare: {
     date: { family: "printed", weight: "medium", size: 52, colour: "strong", lineHeight: 1 },

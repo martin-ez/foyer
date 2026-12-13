@@ -31,15 +31,20 @@ export function calendars(
   const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
   const client = createClient(CalendarService, transport);
   return {
-    startConnecting: (app = App.WEB, timeZone = "Europe/Madrid") =>
-      client.startConnecting({ app, timeZone }, { headers }),
+    startConnecting: (app = App.WEB, timeZone = "Europe/Madrid", otherCalendars = false) =>
+      client.startConnecting({ app, timeZone, otherCalendars }, { headers }),
     disconnect: () => client.disconnect({}, { headers }),
+    listGoogleCalendars: () => client.listGoogleCalendars({}, { headers }),
+    showGoogleCalendar: (googleCalendarId: string) =>
+      client.showGoogleCalendar({ googleCalendarId }, { headers }),
+    hideGoogleCalendar: (otherCalendarId: string) =>
+      client.hideGoogleCalendar({ otherCalendarId }, { headers }),
   };
 }
 
 /** Connects a member's Google account through the fake Google, as the account they sign in with
- *  and with access to Foyer's calendars unless `options` say otherwise, and returns where the
- *  backend then sends the app. */
+ *  and with access to Foyer's calendars unless `options` say otherwise, and with `otherCalendars`
+ *  to their other calendars too, and returns where the backend then sends the app. */
 export async function connectGoogle(
   token: string,
   options: {
@@ -47,10 +52,15 @@ export async function connectGoogle(
     account?: string;
     scope?: string;
     timeZone?: string;
+    otherCalendars?: boolean;
     returned?: (callback: URL) => void;
   } = {},
 ): Promise<URL> {
-  const { address } = await calendars(token).startConnecting(options.app, options.timeZone);
+  const { address } = await calendars(token).startConnecting(
+    options.app,
+    options.timeZone,
+    options.otherCalendars,
+  );
   const google = new URL(address);
   const callback = new URL(google.searchParams.get("redirect_uri") ?? "");
   const account = options.account ?? google.searchParams.get("login_hint") ?? "";

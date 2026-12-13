@@ -5,11 +5,29 @@ import { type GoogleClient, googleClient, readIdToken } from "./google";
 /** The permission Foyer asks for to make and use calendars: only those it creates itself. */
 export const calendarScope = "https://www.googleapis.com/auth/calendar.app.created";
 
+/** The permissions Foyer asks for, only once a member wants to, to list their other calendars and
+ *  read their events. */
+export const otherCalendarsScopes = [
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+  "https://www.googleapis.com/auth/calendar.events.readonly",
+] as const;
+
+/** Whether permissions Google granted let Foyer list a member's other calendars and read them. */
+export function readsOtherCalendars(scopes: readonly string[]): boolean {
+  const broad = [
+    "https://www.googleapis.com/auth/calendar",
+    "https://www.googleapis.com/auth/calendar.readonly",
+  ];
+  if (scopes.some((scope) => broad.includes(scope))) return true;
+  return otherCalendarsScopes.every((scope) => scopes.includes(scope));
+}
+
 const authorizationEndpoint = "https://accounts.google.com/o/oauth2/v2/auth";
 const fakeAuthorizationPath = "/auth/dev/google";
 const tokenEndpoint = "https://oauth2.googleapis.com/token";
 const revocationEndpoint = "https://oauth2.googleapis.com/revoke";
 const calendarsEndpoint = "https://www.googleapis.com/calendar/v3/calendars";
+const calendarListEndpoint = "https://www.googleapis.com/calendar/v3/users/me/calendarList";
 
 const fakeClient: GoogleClient = { id: "fake-google-client", secret: "fake-google-client-secret" };
 
@@ -28,9 +46,9 @@ export function calendarClient(): GoogleClient | null {
   return id && secret ? { id, secret } : fakeClient;
 }
 
-/** The address that asks Google for lasting access to the calendars Foyer creates, and who the
- *  account is, preferring the account `accountHint` names. With the fake Google, it's the fake's
- *  page on the backend at `origin`. */
+/** The address that asks Google who the account is, preferring `accountHint`, for lasting access to
+ *  the calendars Foyer creates, added to what it gave before, and with `otherCalendars` to read its
+ *  other ones. With the fake Google, it's the fake's page on the backend at `origin`. */
 export function connectingAddress(
   client: GoogleClient,
   request: {
@@ -39,6 +57,7 @@ export function connectingAddress(
     state: string;
     codeChallenge: string;
     accountHint: string;
+    otherCalendars?: boolean;
   },
 ): string {
   const address = new URL(
@@ -48,8 +67,11 @@ export function connectingAddress(
     client_id: client.id,
     redirect_uri: request.redirectUri,
     response_type: "code",
-    scope: `openid ${calendarScope}`,
+    scope: ["openid", calendarScope, ...(request.otherCalendars ? otherCalendarsScopes : [])].join(
+      " ",
+    ),
     access_type: "offline",
+    include_granted_scopes: "true",
     prompt: "consent",
     state: request.state,
     code_challenge: request.codeChallenge,
@@ -215,6 +237,10 @@ export type GoogleEvent = {
   updated?: string;
   recurrence?: string[];
   recurringEventId?: string;
+  /** Who can see what it is: "private" when only its calendar's owners can. */
+  visibility?: string;
+  /** Who it's with, the account the access is for marked `self`. */
+  attendees?: { self?: boolean; responseStatus?: string }[];
 };
 
 /** How many of a series' occurrences Google sends at most in one page, its largest page. */
@@ -286,6 +312,85 @@ export async function listInstances(
   if (from.pageToken) query.set("pageToken", from.pageToken);
   const address = `${eventAddress(calendarId, seriesId)}/instances?${query}`;
   const answer = await callCalendars(accessToken, address, "GET");
+  if (!("ok" in answer)) return answer;
+  const page = answer.ok as { items?: unknown; nextPageToken?: unknown };
+  return {
+    ok: {
+      events: Array.isArray(page.items) ? (page.items as GoogleEvent[]) : [],
+      ...(typeof page.nextPageToken === "string" ? { nextPageToken: page.nextPageToken } : {}),
+    },
+  };
+}
+
+/** A calendar in the account an access token is for, as Google lists it for that account: its id,
+ *  its name there, and whether the account only sees when it's busy in it. */
+export type ListedCalendar = { id: string; name: string; busyOnly: boolean };
+
+/** Reads one page of the calendars in the account an access token is for, as Google Calendar
+ *  lists them, leaving out those hidden there. */
+export async function listCalendars(
+  accessToken: string,
+  pageToken?: string,
+): Promise<CalendarAnswer<{ calendars: ListedCalendar[]; nextPageToken?: string }>> {
+  const query = new URLSearchParams({ maxResults: "250" });
+  if (pageToken) query.set("pageToken", pageToken);
+  const answer = await callCalendars(accessToken, `${calendarListEndpoint}?${query}`, "GET");
+  if (!("ok" in answer)) return answer;
+  const page = answer.ok as { items?: unknown; nextPageToken?: unknown };
+  const items = Array.isArray(page.items) ? page.items : [];
+  return {
+    ok: {
+      calendars: items.flatMap((item) => {
+        const listed = listedCalendarOf(item);
+        return listed ? [listed] : [];
+      }),
+      ...(typeof page.nextPageToken === "string" ? { nextPageToken: page.nextPageToken } : {}),
+    },
+  };
+}
+
+/** One calendar in the account an access token is for, as Google lists it for that account. */
+export async function readListedCalendar(
+  accessToken: string,
+  calendarId: string,
+): Promise<CalendarAnswer<ListedCalendar>> {
+  const address = `${calendarListEndpoint}/${encodeURIComponent(calendarId)}`;
+  const answer = await callCalendars(accessToken, address, "GET");
+  if (!("ok" in answer)) return answer;
+  const listed = listedCalendarOf(answer.ok);
+  return listed ? { ok: listed } : { failed: "Google's calendar has no id" };
+}
+
+function listedCalendarOf(item: unknown): ListedCalendar | null {
+  const entry = item as {
+    id?: unknown;
+    summary?: unknown;
+    summaryOverride?: unknown;
+    accessRole?: unknown;
+    deleted?: unknown;
+  } | null;
+  if (typeof entry?.id !== "string" || entry.deleted === true) return null;
+  const names = [entry.summaryOverride, entry.summary, entry.id];
+  const name = names.find((each): each is string => typeof each === "string" && each.trim() !== "");
+  return { id: entry.id, name: name ?? entry.id, busyOnly: entry.accessRole === "freeBusyReader" };
+}
+
+/** Reads one page of the events in a calendar that happen at least partly between two moments, in
+ *  milliseconds since 1970, each occurrence of a repeating event on its own, leaving out those
+ *  deleted. */
+export async function listEventsBetween(
+  accessToken: string,
+  calendarId: string,
+  from: { timeMin: number; timeMax: number; pageToken?: string },
+): Promise<CalendarAnswer<EventPage>> {
+  const query = new URLSearchParams({
+    maxResults: String(instancesPerPage),
+    singleEvents: "true",
+    timeMin: new Date(from.timeMin).toISOString(),
+    timeMax: new Date(from.timeMax).toISOString(),
+  });
+  if (from.pageToken) query.set("pageToken", from.pageToken);
+  const answer = await callCalendars(accessToken, `${eventsAddress(calendarId)}?${query}`, "GET");
   if (!("ok" in answer)) return answer;
   const page = answer.ok as { items?: unknown; nextPageToken?: unknown };
   return {

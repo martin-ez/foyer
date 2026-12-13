@@ -3,12 +3,16 @@ import { type FakeOccurrence, fakeOccurrences } from "./fake-series";
 import { theHouseholdName } from "./households";
 import { toBase64Url } from "./secrets";
 
-/** A calendar that the fake Google holds: the account it's in, the household whose access made it,
- *  its name, its time zone and its events by id, including those deleted. `version` counts its
- *  events' changes, and sync tokens from before `droppedBefore` are no longer accepted. */
+/** A calendar that the fake Google holds: the account it's in, the household it's seen from, its
+ *  name, its time zone and its events by id, including those deleted. `version` counts its events'
+ *  changes, and sync tokens from before `droppedBefore` are no longer accepted. */
 export type FakeCalendar = {
   subject: string;
   household: string;
+  /** Whether Foyer made it: one it didn't is only read. */
+  madeByFoyer: boolean;
+  /** Whether its account only sees when it's busy in it. */
+  busyOnly?: boolean;
   name: string;
   timeZone: string;
   events: Map<string, FakeEvent>;
@@ -32,6 +36,7 @@ export type FakeEvent = {
   recurrence?: string[];
   recurringEventId?: string;
   originalStartTime?: FakeEventTime;
+  attendees?: { self?: boolean; responseStatus?: string }[];
   version: number;
 };
 
@@ -41,7 +46,7 @@ export type FakeEventTime = { date?: string; dateTime?: string; timeZone?: strin
 
 /** The fields of an event that a test sets as if someone changed it in Google Calendar. */
 export type FakeEventFields = Partial<
-  Pick<FakeEvent, "summary" | "description" | "start" | "end" | "recurrence">
+  Pick<FakeEvent, "summary" | "description" | "start" | "end" | "recurrence" | "attendees">
 >;
 
 /** The account that the fake Google's page offers besides the one asked for. */
@@ -83,9 +88,42 @@ export class FakeGoogle {
     );
   }
 
-  /** The calendars in an account. */
+  /** The calendars Foyer made in an account. */
   calendarsOf(subject: string): FakeCalendar[] {
-    return [...this.calendars.values()].filter((calendar) => calendar.subject === subject);
+    return [...this.calendars.values()].filter(
+      (calendar) => calendar.subject === subject && calendar.madeByFoyer,
+    );
+  }
+
+  /** Adds a calendar that Foyer didn't make to an account, as seen from a household, as if someone
+   *  made it in Google Calendar, subscribed to it or had it shared with them, and returns its id.
+   *  With `busyOnly`, the account only sees when it's busy in it. */
+  addOtherCalendar(
+    subject: string,
+    name: string,
+    { household = theHouseholdName, busyOnly = false, timeZone = "UTC" } = {},
+  ): string {
+    const id = `fake-other-${newId()}@group.calendar.google.com`;
+    this.calendars.set(id, {
+      subject,
+      household,
+      madeByFoyer: false,
+      busyOnly,
+      name,
+      timeZone,
+      events: new Map(),
+      version: 0,
+      droppedBefore: 0,
+    });
+    return id;
+  }
+
+  /** The permissions an account gave a household, in access Google still accepts. */
+  grantedScopesOf(subject: string, household: string): string[] {
+    const scopes = [...this.#grants]
+      .filter(([grant, holder]) => gaveTo(holder, subject, household) && !this.#revoked.has(grant))
+      .flatMap(([, holder]) => (holder.scope ?? "").split(" "));
+    return [...new Set(scopes)].filter((scope) => scope !== "");
   }
 
   /** The events in a calendar that aren't deleted, or none when it doesn't exist: single events,
@@ -251,6 +289,9 @@ export class FakeGoogle {
     if (url.origin === "https://www.googleapis.com" && url.pathname.startsWith(calendarsPath)) {
       return this.#calendarsCall(request, url);
     }
+    if (url.origin === "https://www.googleapis.com" && url.pathname.startsWith(calendarListPath)) {
+      return this.#calendarListCall(request, url);
+    }
     return new Response(null, { status: 404 });
   }
 
@@ -259,7 +300,7 @@ export class FakeGoogle {
       const granted = decodeCode(form.get("code") ?? "");
       if (!granted) return Response.json({ error: "invalid_grant" }, { status: 400 });
       const grant = newId();
-      this.#grants.set(grant, { subject: granted.subject, household: granted.household });
+      this.#grants.set(grant, granted);
       const idToken = [{ alg: "none" }, idClaims(granted.subject, form.get("client_id") ?? "")]
         .map((part) => encode(JSON.stringify(part)))
         .concat("fake-signature")
@@ -310,6 +351,7 @@ export class FakeGoogle {
       const calendar: FakeCalendar = {
         subject: held.subject,
         household: held.household,
+        madeByFoyer: true,
         name: String(body.summary ?? ""),
         timeZone: String(body.timeZone ?? "UTC"),
         events: new Map(),
@@ -321,6 +363,14 @@ export class FakeGoogle {
     }
     const calendar = this.calendars.get(calendarId);
     if (!calendar || calendar.subject !== held.subject) return notFound();
+    if (!calendar.madeByFoyer) {
+      if (calendar.household !== held.household) return notFound();
+      if (!allows(held, eventsReadScopes)) return forbidden();
+      if (collection !== "events" || eventId !== undefined || request.method !== "GET") {
+        return forbidden();
+      }
+      return this.#listOtherEvents(calendarId, calendar, url);
+    }
     if (collection === "events") {
       return this.#eventsCall(request, url, { calendarId, calendar, eventId, action, body });
     }
@@ -428,6 +478,62 @@ export class FakeGoogle {
     });
   }
 
+  #calendarListCall(request: Request, url: URL): Response {
+    const bearer = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    const held = this.#accepted(bearer, "access");
+    if (!held) return Response.json({ error: { code: 401 } }, { status: 401 });
+    if (!allows(held, calendarListScopes)) return forbidden();
+    if (request.method !== "GET") return new Response(null, { status: 405 });
+    const [calendarId] = url.pathname
+      .slice(calendarListPath.length + 1)
+      .split("/")
+      .filter((part) => part !== "")
+      .map(decodeURIComponent);
+    const listed = [...this.calendars].filter(
+      ([, calendar]) => calendar.subject === held.subject && calendar.household === held.household,
+    );
+    if (calendarId !== undefined) {
+      const found = listed.find(([id]) => id === calendarId);
+      return found ? Response.json(listEntry(...found)) : notFound();
+    }
+    return Response.json({
+      kind: "calendar#calendarList",
+      items: listed.map(([id, calendar]) => listEntry(id, calendar)),
+    });
+  }
+
+  #listOtherEvents(calendarId: string, calendar: FakeCalendar, url: URL): Response {
+    const momentIn = (name: string) => {
+      const at = Date.parse(url.searchParams.get(name) ?? "");
+      return Number.isNaN(at) ? undefined : at;
+    };
+    const from = momentIn("timeMin") ?? Number.NEGATIVE_INFINITY;
+    const to = momentIn("timeMax") ?? Date.now() + 3 * 365 * day;
+    const events = [...calendar.events.values()]
+      .filter((event) => event.status !== "cancelled" && event.recurringEventId === undefined)
+      .flatMap((event) =>
+        event.recurrence ? this.instancesOf(calendarId, event.id, { from, to }) : [event],
+      )
+      .filter((event) => {
+        const [start, end] = [event.start, event.end].map(momentOf);
+        return (end ?? 0) > from && (start ?? 0) < to;
+      })
+      .sort((a, b) => (momentOf(a.start) ?? 0) - (momentOf(b.start) ?? 0))
+      .map((event) => {
+        const { summary: _, description: __, ...busy } = event;
+        return calendar.busyOnly ? busy : event;
+      });
+    const pageSize = Math.min(Number(url.searchParams.get("maxResults") ?? "250") || 250, 2500);
+    const offset = Number(url.searchParams.get("pageToken")?.replace(/^fake-page\./, "") ?? "0");
+    const more = offset + pageSize < events.length;
+    return Response.json({
+      kind: "calendar#events",
+      timeZone: calendar.timeZone,
+      items: events.slice(offset, offset + pageSize).map(eventAnswer),
+      ...(more ? { nextPageToken: `fake-page.${offset + pageSize}` } : {}),
+    });
+  }
+
   #listEvents(calendar: FakeCalendar, url: URL): Response {
     const pageToken = url.searchParams.get("pageToken");
     const syncToken = url.searchParams.get("syncToken");
@@ -512,9 +618,25 @@ export function fakeConsentPage(url: URL, household: string): Response {
     }
     return escapeHtml(address.toString());
   };
-  const code = (subject: string, scopes: string) => fakeGoogle.codeFor(subject, scopes, household);
+  const adding = url.searchParams.get("include_granted_scopes") === "true";
+  const code = (subject: string, scopes: string) => {
+    const granted = adding ? fakeGoogle.grantedScopesOf(subject, household) : [];
+    const all = [...new Set([...granted, ...scopes.split(" ")])].join(" ");
+    return fakeGoogle.codeFor(subject, all, household);
+  };
+  const asked = scope.split(" ");
+  const asksOthers = asked.some((each) => eventsReadScopes.includes(each));
+  const foyersOnly = asked.filter((each) => !otherCalendarsScopes.includes(each)).join(" ");
   const choices = [
     [`Continue as ${account}`, back({ code: code(account, scope) })],
+    ...(asksOthers
+      ? [
+          [
+            `Continue as ${account}, without reading other calendars`,
+            back({ code: fakeGoogle.codeFor(account, foyersOnly, household) }),
+          ],
+        ]
+      : []),
     ["Continue with another account", back({ code: code(fakeOtherAccount, scope) })],
     ["Continue without calendar access", back({ code: code(account, "openid") })],
     ["Cancel", back({ error: "access_denied" })],
@@ -524,7 +646,7 @@ export function fakeConsentPage(url: URL, household: string): Response {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Fake Google</title></head>
 <body style="font-family: sans-serif; padding: 24px">
 <h1>Fake Google</h1>
-<p>Stands in for Google while developing Foyer. Foyer asks to see, create, change and delete the calendars it creates.</p>
+<p>Stands in for Google while developing Foyer. Foyer asks to see, create, change and delete the calendars it creates${asksOthers ? ", and to see your other calendars and their events" : ""}.</p>
 <ul>${choices.map(([label, href]) => `<li><a href="${href}">${escapeHtml(label ?? "")}</a></li>`).join("")}</ul>
 </body>
 </html>`;
@@ -565,6 +687,12 @@ export async function fakeCalendarPage(request: Request, household: string): Pro
         case "stop-accepting-access":
           fakeGoogle.revokeAccessOf(form.get("account") ?? "", household);
           break;
+        case "add-calendar":
+          fakeGoogle.addOtherCalendar(form.get("account") ?? "", form.get("name") ?? "", {
+            household,
+            busyOnly: form.get("busy-only") === "on",
+          });
+          break;
       }
     } catch (error) {
       return new Response(String(error), { status: 400 });
@@ -585,12 +713,23 @@ ${fields}<button>${escapeHtml(label)}</button></form>`;
 <input type="hidden" name="action" value="stop-accepting-access">
 <input type="hidden" name="account" value="${escapeHtml(account)}">
 <button>Stop accepting ${escapeHtml(account)}'s access</button></form>`;
+    const add = `<form method="post" style="display: inline">
+<input type="hidden" name="action" value="add-calendar">
+<input type="hidden" name="account" value="${escapeHtml(account)}">
+<input name="name" aria-label="Name of a calendar for ${escapeHtml(account)}" placeholder="Work" required>
+<label><input type="checkbox" name="busy-only"> Only when busy</label>
+<button>Add a calendar to ${escapeHtml(account)}</button></form>`;
     return fakeGoogle.hasAccess(account, household)
-      ? `<li>${escapeHtml(account)}: access accepted ${stop}</li>`
-      : `<li>${escapeHtml(account)}: access no longer accepted. Connecting again gives new access.</li>`;
+      ? `<li>${escapeHtml(account)}: access accepted ${stop} ${add}</li>`
+      : `<li>${escapeHtml(account)}: access no longer accepted. Connecting again gives new access. ${add}</li>`;
   });
   const calendars = made.map(([id, calendar]) => {
-    const name = `${calendar.name} (${calendar.subject})`;
+    const kind = calendar.madeByFoyer
+      ? ""
+      : calendar.busyOnly
+        ? ", only when busy"
+        : ", not Foyer's";
+    const name = `${calendar.name} (${calendar.subject}${kind})`;
     const events = fakeGoogle.eventsOf(id).map((event) => {
       const [from, to] = [event.start, event.end].map((time) => time.date ?? time.dateTime);
       const summary = escapeHtml(event.summary ?? "");
@@ -652,6 +791,39 @@ function fakeEventFields(form: URLSearchParams, calendar?: FakeCalendar): FakeEv
 }
 
 const calendarsPath = "/calendar/v3/calendars";
+const calendarListPath = "/calendar/v3/users/me/calendarList";
+
+const broadScopes = [
+  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/calendar.readonly",
+];
+const otherCalendarsScopes = [
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+  "https://www.googleapis.com/auth/calendar.events.readonly",
+];
+const calendarListScopes = [...broadScopes, otherCalendarsScopes[0] ?? ""];
+const eventsReadScopes = [...broadScopes, otherCalendarsScopes[1] ?? ""];
+
+function allows(held: Holder, scopes: readonly string[]): boolean {
+  const granted = (held.scope ?? "").split(" ");
+  return scopes.some((scope) => granted.includes(scope));
+}
+
+function listEntry(id: string, calendar: FakeCalendar) {
+  const accessRole = calendar.madeByFoyer
+    ? "owner"
+    : calendar.busyOnly
+      ? "freeBusyReader"
+      : "reader";
+  return { kind: "calendar#calendarListEntry", id, summary: calendar.name, accessRole };
+}
+
+function forbidden(): Response {
+  return Response.json(
+    { error: { code: 403, message: "Insufficient Permission" } },
+    { status: 403 },
+  );
+}
 
 async function formIn(request: Request): Promise<URLSearchParams> {
   return new URLSearchParams(new TextDecoder().decode(await request.arrayBuffer()));
@@ -716,14 +888,15 @@ function idClaims(subject: string, clientId: string) {
 
 const accessLifetimeSeconds = 3600;
 
-type Holder = { subject: string; household: string };
+type Holder = { subject: string; household: string; scope?: string };
 
 function gaveTo(holder: Holder, subject: string, household?: string): boolean {
   return holder.subject === subject && (household === undefined || holder.household === household);
 }
 
 function token(kind: "access" | "refresh", holder: Holder, grant: string): string {
-  const parts = [`fake-${kind}`, encode(JSON.stringify([holder.subject, holder.household])), grant];
+  const named = [holder.subject, holder.household, holder.scope ?? calendarScopeOnly];
+  const parts = [`fake-${kind}`, encode(JSON.stringify(named)), grant];
   const expiresAt = Date.now() + accessLifetimeSeconds * 1000;
   return (kind === "access" ? [...parts, String(expiresAt), newId()] : parts).join(".");
 }
@@ -743,11 +916,15 @@ function holderIn(text: string): Holder | null {
   const decoded = decode(text);
   if (decoded === null) return null;
   try {
-    const [subject, household] = JSON.parse(decoded);
-    if (typeof subject === "string" && typeof household === "string") return { subject, household };
+    const [subject, household, scope] = JSON.parse(decoded);
+    if (typeof subject === "string" && typeof household === "string") {
+      return { subject, household, scope: typeof scope === "string" ? scope : calendarScopeOnly };
+    }
   } catch {}
-  return { subject: decoded, household: theHouseholdName };
+  return { subject: decoded, household: theHouseholdName, scope: calendarScopeOnly };
 }
+
+const calendarScopeOnly = "openid https://www.googleapis.com/auth/calendar.app.created";
 
 function decodeCode(code: string): ({ scope: string } & Holder) | null {
   if (!code.startsWith("fake-code.")) return null;

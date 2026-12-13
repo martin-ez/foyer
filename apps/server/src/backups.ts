@@ -45,7 +45,7 @@ type CopyState = { nextAt: number; copying?: Copying; cleaning?: boolean };
 const stateKey = "backups";
 const rowidColumn = "rowid_in_copy";
 
-const leftOutOfCopies: ReadonlySet<string> = new Set(["google_revocations"]);
+const leftOutOfCopies: ReadonlySet<string> = new Set(["google_revocations", "other_events"]);
 
 /** The household's tables, by name, leaving out SQLite's and Cloudflare's own. */
 export function householdTables(sql: SqlStorage): string[] {

@@ -2,9 +2,11 @@ syntax = "proto3";
 
 package foyer.calendar.v1;
 
+import "google/protobuf/timestamp.proto";
+
 // Connects a member's Google account to Foyer, so that the household can make a Google calendar for
-// each of their spaces. Foyer asks only for access to the calendars it creates itself. Calls carry
-// the session, as SessionService's do.
+// each of their spaces, and shows the member their other calendars. Foyer writes only to those it
+// creates and reads others only when asked. Calls carry the session, as SessionService's do.
 service CalendarService {
   // Returns the address the app opens to ask Google for access to the calendars Foyer creates, in
   // the account the member signs in with. Fails as unauthenticated when nobody is signed in, and as
@@ -14,6 +16,17 @@ service CalendarService {
   // are in their account become paused. Their calendars and events stay in Google, and connecting
   // again resumes them. Does nothing for a member who isn't connected.
   rpc Disconnect(DisconnectRequest) returns (DisconnectResponse);
+  // Lists the calendars in the member's Google account but Foyer's, which they can show. Fails as
+  // unauthenticated when nobody is signed in, as a failed precondition until StartConnecting's
+  // other_calendars lets Foyer read them, and as unavailable when Google can't be reached.
+  rpc ListGoogleCalendars(ListGoogleCalendarsRequest) returns (ListGoogleCalendarsResponse);
+  // Shows one of the member's Google calendars on their Calendar, read into OtherCalendar and
+  // OtherEvent rows that reach only their devices. Does nothing for one already shown. Fails as
+  // ListGoogleCalendars does, and as not found for a calendar that isn't in its list.
+  rpc ShowGoogleCalendar(ShowGoogleCalendarRequest) returns (ShowGoogleCalendarResponse);
+  // Stops showing one of the member's other calendars, and forgets it and its events. Does nothing
+  // for a calendar that isn't shown.
+  rpc HideGoogleCalendar(HideGoogleCalendarRequest) returns (HideGoogleCalendarResponse);
 }
 
 message StartConnectingRequest {
@@ -22,6 +35,9 @@ message StartConnectingRequest {
   // The device's time zone, an IANA name such as "Europe/Madrid", which the Google calendars Foyer
   // creates for the member take.
   string time_zone = 2;
+  // Also asks for permission to list and read the member's other Google calendars, adding it to the
+  // access they already gave, which keeps working.
+  bool other_calendars = 3;
 }
 
 message StartConnectingResponse {
@@ -34,6 +50,40 @@ message StartConnectingResponse {
 message DisconnectRequest {}
 
 message DisconnectResponse {}
+
+message ListGoogleCalendarsRequest {}
+
+message ListGoogleCalendarsResponse {
+  // In the order Google Calendar lists them.
+  repeated GoogleCalendar calendars = 1;
+}
+
+// A calendar in a member's Google account, as Google names it for them.
+message GoogleCalendar {
+  // Google's id for the calendar.
+  string google_calendar_id = 1;
+  string name = 2;
+  // Whether the member only sees when they're busy in it, not what they're doing.
+  bool busy_only = 3;
+  // The other calendar showing it, or empty when it isn't shown.
+  string other_calendar_id = 4;
+}
+
+message ShowGoogleCalendarRequest {
+  // Google's id for one of the calendars ListGoogleCalendars lists.
+  string google_calendar_id = 1;
+}
+
+message ShowGoogleCalendarResponse {
+  // The other calendar that shows it.
+  string other_calendar_id = 1;
+}
+
+message HideGoogleCalendarRequest {
+  string other_calendar_id = 1;
+}
+
+message HideGoogleCalendarResponse {}
 
 // The app a person is connecting from, which the backend returns to.
 enum App {
@@ -58,4 +108,34 @@ enum GoogleConnectionState {
   // Google stopped accepting Foyer's access, as when the person removes it in their Google account.
   // Connecting again restores it.
   GOOGLE_CONNECTION_STATE_NEEDS_RECONNECTING = 2;
+}
+
+// One of a member's Google calendars that they show on their Calendar, read only. Only that member
+// receives it, and its events.
+message OtherCalendar {
+  // A UUID version 7 the household makes.
+  string id = 1;
+  string member_id = 2;
+  // The calendar's name, as Google names it for the member.
+  string name = 3;
+}
+
+// An event in one of a member's other calendars, each occurrence of a repeating one on its own, from
+// the start of last month to 18 months ahead. Only that member receives it. Foyer never changes it:
+// it is painted on their Calendar, and changed where it lives. Exactly one pair is set.
+message OtherEvent {
+  // A UUID version 7 the household makes.
+  string id = 1;
+  // The other calendar it's in.
+  string calendar_id = 2;
+  // Its title, "Busy" when the member only sees when they're busy, or "(No title)" when it has none.
+  string title = 3;
+  // The first day of an all-day event, as a plain ISO 8601 date.
+  string starts_on = 4;
+  // The last day of an all-day event, as a plain ISO 8601 date, never before starts_on.
+  string ends_on = 5;
+  // When an event with times starts.
+  google.protobuf.Timestamp starts_at = 6;
+  // When an event with times ends, never before starts_at.
+  google.protobuf.Timestamp ends_at = 7;
 }

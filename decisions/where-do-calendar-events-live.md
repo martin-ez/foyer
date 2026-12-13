@@ -1,11 +1,11 @@
 # Where do calendar events live?
-Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230 and #329
+Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329 and #732
 
-**Applies when:** showing, creating, moving or storing events, reading repeating events, keeping events in step with Google, archiving or restoring a space, asking Google for access, or handling a member who leaves the household.
+**Applies when:** showing, creating, moving or storing events, reading repeating events, keeping events in step with Google, archiving or restoring a space, asking Google for access, showing a member's other calendars, or handling a member who leaves the household.
 
 **Answer:**
 - **Google Calendar is the source of truth.** Every event in Foyer is a Google Calendar event. An event created in Foyer, or a task turned into one, is created in Google, and every change is written back. An event's body page and stickers live in Foyer.
-- **Foyer uses only the calendars it creates,** one for each space except Inboxes, with Google's `calendar.app.created` permission. It cannot see a person's other calendars.
+- **Foyer writes only to the calendars it creates,** one for each space except Inboxes, with Google's `calendar.app.created` permission. It reads a member's other calendars only when they choose to show them, for them alone (below).
   - Each member connects their own Google account, the one they sign in with. Foyer refuses any other account.
   - A personal space's calendar is in its owner's account.
   - A shared space's calendar is in its creator's account if they connected Google, otherwise in the account of the member who connected first. If nobody connected yet, the next member who connects holds every shared space that has no calendar.
@@ -46,6 +46,12 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230 and #329
   - **Changes in Google** to a series or an occurrence (rule, time, title, end, delete, or a move to another Foyer calendar) are read back like any change. Occurrences are added, changed, moved or deleted to match, keeping their ids, stickers and body pages where they still exist. Google gives every occurrence a new id when the series' time changes, so an occurrence Google no longer lists becomes the one it lists for the same series and day. A deleted occurrence's children move up, as for any deleted event.
   - **Calls:** a series' occurrences are listed again when the series or an occurrence changes in Google, and once a day for the next day, one or two calls each, within the run's budget.
   - A calendar deleted in Google, or taken over from a departed member, loses its series' occurrences: Foyer cannot write series back.
+- **A member's other calendars,** such as work, a team's fixtures or someone else's shifts, subscribed to in Google Calendar or not, are time they plan around, never Foyer's events:
+  - **Choosing:** from Other calendars in the account menu, a member lists the calendars in their Google account, Foyer's own left out, and picks those to show (`ListGoogleCalendars`, `ShowGoogleCalendar`, `HideGoogleCalendar`, calls of `CalendarService`). Listing first asks for two more permissions, `calendar.calendarlist.readonly` and `calendar.events.readonly`, added to the member's connection with `include_granted_scopes`. Foyer never asks for them when connecting otherwise.
+  - **What the household keeps:** `other_calendars`, one row per calendar a member shows: the member, Google's calendar id, its name, whether Google shows only when its owner is busy, and when it was last read. `other_events`, one row per event, occurrences included: the calendar, Google's event id, the title, and the dates of an all-day event or the moments of one with times. Nothing else of the event is read or kept.
+  - **What the member sees,** they alone, through sync: each of their calendars (`OtherCalendar`) and its events (`OtherEvent`). They are shaded on the Calendar's day and week, under the household's stickers and ink, with their title and, where there's room, their time, and the month counts them among each day's events. They can't be moved, opened, changed, ticked or written on. An event the calendar shows only as busy, or a private one with no title, is "Busy". Cancelled events, and those the member declined, are left out.
+  - **Reads:** every 5 minutes while a device is connected and every hour otherwise, after Foyer's own calendars and series within the run's call budget. Each read lists the calendar's events from the start of last month to 18 months ahead, occurrences each on its own, and adds, changes and deletes rows to match.
+  - **Stopping:** hiding a calendar forgets it and its events. A calendar gone from Google is forgotten too. While Google stops accepting the member's access, their events stay as they were. Disconnecting, or connecting again without the two permissions, forgets all of the member's other calendars.
 - **A member who leaves the allowlist** (`what-is-a-household-and-who-can-join-it.md`):
   - The household treats them as disconnected: it revokes Foyer's access, forgets their connection and pauses their calendars, which stay in their Google account.
   - It checks members with a connection or a calendar against the allowlist at the start of each run and at each sign-in. A missing, malformed or empty allowlist makes nobody leave, as a departure cannot be undone.
@@ -61,7 +67,9 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230 and #329
 - Settling field by field keeps edits made in Foyer and in Google to different fields.
 - Saving a paused space's changes, and remaking a deleted calendar, keeps what people did, without a stopped space.
 - One calendar for each space makes Google's sharing match Foyer's spaces, so a personal event stays private in Google too.
-- Access to Foyer's calendars only keeps everything else private from Foyer.
+- Writing only to Foyer's calendars keeps the rest of a person's account out of its reach. Reading their other calendars only when they choose, for them alone, keeps them private from the household.
+- People plan their time around what they can't change from Foyer, such as work or fixtures. Painting it on the paper, not as stickers, shows that it's taken without making it something to manage.
+- Reading the whole window each time keeps no sync state for calendars Foyer only reads, and keeps the household's copy matching Google within a read.
 - The sign-in account stores nothing new about people.
 - Showing every member a calendar's holder and state tells them why a shared space stopped updating, and whose access to fix.
 - Revoking a departed member's access stops Foyer from using an account the household no longer trusts. Taking over their shared spaces stops one departure from stopping a space for good.
@@ -79,5 +87,9 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230 and #329
 - Keeping a departed member's access, which goes on using their account without telling anyone, or leaving their shared spaces paused for good.
 - Only logging a failed revocation, or telling the person it failed and how to remove Foyer's access in their Google account: the access would stay valid at Google after they were told it was revoked, or the work would be left to them.
 - One Foyer calendar for the household: every personal event shows to everyone in Google.
-- Access to all of a person's calendars, which Foyer does not need.
+- Never seeing a person's other calendars: members had no way to plan around time taken elsewhere.
+- Their other calendars as stickers, or as the household's events: they'd look like something to move, tick or open, and every member would see them.
+- Reading feeds such as Outlook's or a club's by their own address: Google Calendar already subscribes to them, so one permission covers them all.
+- Keeping other calendars once the member disconnects: their events would go stale with nobody reading them.
+- Read and write access to all of a person's calendars, which Foyer does not need.
 - One shared "hub" Google account: personal calendars do not fit it.

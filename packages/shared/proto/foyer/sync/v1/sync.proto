@@ -189,6 +189,8 @@ message Row {
     foyer.text.v1.TextGroup text_group = 10;
     foyer.text.v1.TextBlock text_block = 11;
     foyer.ink.v1.Stroke stroke = 12;
+    foyer.calendar.v1.OtherCalendar other_calendar = 13;
+    foyer.calendar.v1.OtherEvent other_event = 14;
   }
 }
 
@@ -211,4 +213,6 @@ enum RowKind {
   ROW_KIND_TEXT_GROUP = 8;
   ROW_KIND_TEXT_BLOCK = 9;
   ROW_KIND_STROKE = 10;
+  ROW_KIND_OTHER_CALENDAR = 11;
+  ROW_KIND_OTHER_EVENT = 12;
 }

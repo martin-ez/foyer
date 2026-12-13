@@ -1510,6 +1510,25 @@ describe("the fake Google Calendar, locally", () => {
     expect(after).toContain(`${alexsAccount}: access no longer accepted`);
   });
 
+  it("adds a calendar Foyer didn't make to an account, shown only when busy if asked", async () => {
+    await member(alex);
+
+    await post({ action: "add-calendar", account: alexsAccount, name: "Work" });
+    await post({ action: "add-calendar", account: alexsAccount, name: "Club", "busy-only": "on" });
+    const listed = await (await requestBackend(page)).text();
+
+    expect(listed).toContain(`Work (${alexsAccount}, not Foyer's)`);
+    expect(listed).toContain(`Club (${alexsAccount}, only when busy)`);
+    expect(
+      [...fakeGoogle.calendars.values()]
+        .filter(({ madeByFoyer }) => !madeByFoyer)
+        .map(({ subject, name, busyOnly }) => ({ subject, name, busyOnly })),
+    ).toEqual([
+      { subject: alexsAccount, name: "Work", busyOnly: false },
+      { subject: alexsAccount, name: "Club", busyOnly: true },
+    ]);
+  });
+
   it("isn't there on a deployed backend", async () => {
     const response = await requestBackend(`${backendUrl}/auth/dev/google/calendar`);
 

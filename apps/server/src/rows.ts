@@ -3,6 +3,8 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   GoogleConnectionSchema,
   GoogleConnectionState,
+  OtherCalendarSchema,
+  OtherEventSchema,
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { Input, type Stroke, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { ItemKind, ItemSchema, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -26,7 +28,9 @@ export type RowKey = {
     | "google_connection"
     | "text_group"
     | "text_block"
-    | "stroke";
+    | "stroke"
+    | "other_calendar"
+    | "other_event";
   id: string;
 };
 
@@ -59,6 +63,7 @@ const pulledTables = [
   ["members", "spaces", "pages", "google_connections"],
   ["items", "stickers", "completions", "tombstones", "hidden_rows"],
   ["text_groups", "text_blocks"],
+  ["other_calendars", "other_events"],
 ];
 
 /** The rows a member can see that changed after a cursor, oldest change first. The limit counts
@@ -212,6 +217,10 @@ function readCurrentRows(
       return readAs(`${selectTextBlocks} AND text_blocks.id IN ${inJson}`, textBlockRow);
     case "stroke":
       return readAs(`${selectStrokes} AND strokes.id IN ${inJson}`, strokeRow);
+    case "other_calendar":
+      return readAs(`${selectOtherCalendars} WHERE id IN ${inJson}`, otherCalendarRow);
+    case "other_event":
+      return readAs(`${selectOtherEvents} WHERE other_events.id IN ${inJson}`, otherEventRow);
   }
 }
 
@@ -368,6 +377,20 @@ type StrokeRow = {
   owner_id: string | null;
 };
 
+type OtherCalendarRow = { id: string; member_id: string; name: string; seq: number };
+
+type OtherEventRow = {
+  id: string;
+  calendar_id: string;
+  title: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  starts_at: number | null;
+  ends_at: number | null;
+  seq: number;
+  member_id: string;
+};
+
 type Tombstone = { kind: RowKey["kind"]; id: string; visible_to: string | null; seq: number };
 
 const memberColumns = "id, name, seq";
@@ -460,6 +483,13 @@ const seenItemsAmong = `SELECT items.id, spaces.owner_id FROM ${itemsWithOwner}
 const seenTextGroupsAmong = `SELECT text_groups.id, spaces.owner_id FROM ${textGroupsWithOwner}
   AND text_groups.id IN ${inJson} AND ${pageSeenBy}`;
 
+const selectOtherCalendars = "SELECT id, member_id, name, seq FROM other_calendars";
+
+const selectOtherEvents = `SELECT other_events.id, other_events.calendar_id, other_events.title,
+  other_events.starts_on, other_events.ends_on, other_events.starts_at, other_events.ends_at,
+  other_events.seq, other_calendars.member_id
+  FROM other_events JOIN other_calendars ON other_calendars.id = other_events.calendar_id`;
+
 const selectTombstones = "SELECT kind, id, visible_to, seq FROM tombstones";
 
 const selectHiddenRows = "SELECT kind, id, member_id AS visible_to, seq FROM hidden_rows";
@@ -501,6 +531,8 @@ const rowKinds = {
   text_group: RowKind.TEXT_GROUP,
   text_block: RowKind.TEXT_BLOCK,
   stroke: RowKind.STROKE,
+  other_calendar: RowKind.OTHER_CALENDAR,
+  other_event: RowKind.OTHER_EVENT,
 } as const;
 
 const googleConnectionStates = {
@@ -562,6 +594,21 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     (block) => block.group_id,
     seenAmong(seenTextGroupsAmong),
   ).map(textBlockRow);
+  const otherCalendars = readAll<OtherCalendarRow>(
+    sql,
+    `${selectOtherCalendars} WHERE seq > ? AND seq <= ? AND member_id = ?`,
+    after,
+    upTo,
+    memberId,
+  ).map(otherCalendarRow);
+  const otherEvents = readAll<OtherEventRow>(
+    sql,
+    `${selectOtherEvents} WHERE other_events.seq > ? AND other_events.seq <= ?
+     AND other_calendars.member_id = ?`,
+    after,
+    upTo,
+    memberId,
+  ).map(otherEventRow);
   const tombstones = readAll<Tombstone>(
     sql,
     `${selectTombstones} WHERE seq > ? AND seq <= ? AND (visible_to IS NULL OR visible_to = ?)`,
@@ -586,6 +633,8 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     ...googleConnections,
     ...textGroups,
     ...textBlocks,
+    ...otherCalendars,
+    ...otherEvents,
     ...tombstones,
     ...hidden,
   ]
@@ -793,6 +842,34 @@ function strokeRow(stroke: StrokeRow): VisibleRow {
     samples: new Uint8Array(stroke.samples),
   });
   return { row: create(RowSchema, { seq, row: { case: "stroke", value } }), ...visible };
+}
+
+function otherCalendarRow(calendar: OtherCalendarRow): VisibleRow {
+  const value = create(OtherCalendarSchema, {
+    id: calendar.id,
+    memberId: calendar.member_id,
+    name: calendar.name,
+  });
+  return {
+    row: create(RowSchema, { seq: BigInt(calendar.seq), row: { case: "otherCalendar", value } }),
+    visibleTo: calendar.member_id,
+  };
+}
+
+function otherEventRow(event: OtherEventRow): VisibleRow {
+  const value = create(OtherEventSchema, {
+    id: event.id,
+    calendarId: event.calendar_id,
+    title: event.title,
+    startsOn: event.starts_on ?? "",
+    endsOn: event.ends_on ?? "",
+    ...(event.starts_at === null ? {} : { startsAt: timestampFromMs(event.starts_at) }),
+    ...(event.ends_at === null ? {} : { endsAt: timestampFromMs(event.ends_at) }),
+  });
+  return {
+    row: create(RowSchema, { seq: BigInt(event.seq), row: { case: "otherEvent", value } }),
+    visibleTo: event.member_id,
+  };
 }
 
 function deletedRow(tombstone: Tombstone): VisibleRow {
