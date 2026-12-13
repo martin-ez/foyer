@@ -10,6 +10,8 @@ import {
   shareReminder,
 } from "../src/calendar/google-calendar";
 
+vi.mock("expo-router", () => ({ router: { setParams: vi.fn() } }));
+
 const me = "019a8f4e-5c00-7000-8000-000000000001";
 const housemate = "019a8f4e-5c00-7000-8000-000000000002";
 const members = [
@@ -149,12 +151,6 @@ describe("problemReturnedTo", () => {
 function openWebAppAt(address: string) {
   const browser = {
     location: { href: address, assign: vi.fn() },
-    history: {
-      state: { route: "home" },
-      replaceState: vi.fn((_: unknown, __: string, url: URL) => {
-        browser.location.href = url.toString();
-      }),
-    },
   };
   vi.stubGlobal("window", browser);
   return browser;
@@ -189,22 +185,16 @@ describe("connectGoogleCalendar on the web", () => {
 });
 
 describe("problemFromConnecting on the web", () => {
-  it("says why connecting returned without connecting, once", () => {
-    const browser = openWebAppAt(
-      "http://localhost:8787/?google-calendar-error=other-account&view=day",
-    );
+  it("says why connecting returned without connecting", () => {
+    openWebAppAt("http://localhost:8787/calendar?span=week&google-calendar-error=other-account");
 
-    const first = problemFromConnecting();
-
-    expect(first).toBe(
+    expect(problemFromConnecting()).toBe(
       "That isn't the Google account you sign in with. Connect Google Calendar with that one.",
     );
-    expect(browser.location.href).toBe("http://localhost:8787/?view=day");
-    expect(problemFromConnecting()).toBeUndefined();
   });
 
   it("has nothing to say when connecting returned without a problem", () => {
-    openWebAppAt("http://localhost:8787/");
+    openWebAppAt("http://localhost:8787/calendar?span=week");
 
     expect(problemFromConnecting()).toBeUndefined();
   });

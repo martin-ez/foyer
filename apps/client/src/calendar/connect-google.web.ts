@@ -1,4 +1,5 @@
 import { App } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import { router } from "expo-router";
 import { type Calendars, describeConnectingError, deviceTimeZone } from "./google-calendar";
 
 const errorParameter = "google-calendar-error";
@@ -39,10 +40,8 @@ export function forgetAddressBeforeConnecting() {
 /** Why connecting just returned to the web app without connecting, if it did. Reading it removes
  *  it from the address, so it's reported once. */
 export function problemFromConnecting(): string | undefined {
-  const address = new URL(window.location.href);
-  const error = address.searchParams.get(errorParameter);
+  const error = new URL(window.location.href).searchParams.get(errorParameter);
   if (!error) return undefined;
-  address.searchParams.delete(errorParameter);
-  window.history.replaceState(window.history.state, "", address);
+  router.setParams({ [errorParameter]: undefined });
   return describeConnectingError(error);
 }
