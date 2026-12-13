@@ -23,7 +23,7 @@ import {
 import { RoundButton } from "../design/buttons";
 import { afterNextPaint, letGo, moveAt, useReduceMotion } from "../design/motion";
 import { PaperDrag } from "../design/paper-drag";
-import { useLayout } from "../design/styles";
+import { clipped, useLayout } from "../design/styles";
 import {
   boxShadow,
   colours,
@@ -671,5 +671,5 @@ const styles = StyleSheet.create({
     backgroundColor: colours.page,
     boxShadow: boxShadow(layerLooks.shadow),
   },
-  cut: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
+  cut: { position: "absolute", top: 0, left: 0, right: 0, ...clipped },
 });

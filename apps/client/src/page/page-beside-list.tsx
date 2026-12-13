@@ -8,7 +8,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { useLayout } from "../design/styles";
+import { clipped, useLayout } from "../design/styles";
 import { CaptureAside } from "../shell/capture-place";
 import { useCardHome } from "../shell/card-home";
 import { usePaperTravel } from "../shell/place-swipe";
@@ -306,7 +306,7 @@ function covered(
     height: Math.max(0, height),
     left: span.left,
     width: Math.max(0, Math.min(span.width, pageLeft - span.left)),
-    overflow: "hidden",
+    ...clipped,
   };
 }
 
@@ -316,5 +316,5 @@ const styles = StyleSheet.create({
   overTitle: { zIndex: 2 },
   natural: { flexShrink: 0 },
   away: { display: "none" },
-  clipped: { overflow: "hidden" },
+  clipped,
 });

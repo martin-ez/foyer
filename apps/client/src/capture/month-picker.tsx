@@ -14,7 +14,7 @@ import { describeCounts } from "../calendar/day-stickers";
 import { Button } from "../design/buttons";
 import { letGo, moveAt, useReduceMotion } from "../design/motion";
 import { HandRing, Picture } from "../design/pictures";
-import { text, textState } from "../design/styles";
+import { clipped, text, textState } from "../design/styles";
 import { colours, lines, paces, radii, sizes, spacing, travelPace } from "../design/tokens";
 import { describeDay, describeMonth, monthOf } from "../page/calendar-date";
 import { pullAfterPoints } from "../page/paper-pull";
@@ -545,7 +545,7 @@ const styles = StyleSheet.create({
     minHeight: sizes.touchTarget,
   },
   headEnd: { flexDirection: "row", alignItems: "center" },
-  body: { height: monthHeight, overflow: "hidden", userSelect: "none" },
+  body: { height: monthHeight, ...clipped, userSelect: "none" },
   layer: { position: "absolute", left: 0, right: 0, top: 0 },
   week: { flexDirection: "row" },
   letter: { flex: 1, textAlign: "center", height: weekdays },

@@ -2,6 +2,7 @@ import { type Box, calendarLayout, firstDayOfWeek, type PageSize } from "@foyer/
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-native";
 import { afterNextPaint, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
+import { clipped } from "../design/styles";
 import { paces, travelPace } from "../design/tokens";
 import { addDays } from "../page/calendar-date";
 import { pageIdOf, sizeOf } from "../page/open-page";
@@ -718,6 +719,6 @@ function movedStyle(moves: Moves, width: number, grows?: Grows) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  clipped: { overflow: "hidden" },
+  clipped,
   over: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
 });

@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { feel, useLift } from "../design/motion";
 import { Scribble } from "../design/pictures";
-import { notchShade, stuck, text } from "../design/styles";
+import { clipped, notchShade, stuck, text } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
 import { NoteInSmall } from "../notebook/note-in-small";
 import { titleOf } from "../notebook/notes";
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     backgroundColor: colours.page,
     borderColor: colours.notebookGuide,
     borderWidth: lines.hairline,
-    overflow: "hidden",
+    ...clipped,
   },
   outline: {
     borderRadius: radii.sticker,
@@ -437,10 +437,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderRadius: radii.sticker,
-    overflow: "hidden",
+    ...clipped,
     pointerEvents: "none",
   },
-  half: { position: "absolute", top: 0, bottom: 0, overflow: "hidden" },
+  half: { position: "absolute", top: 0, bottom: 0, ...clipped },
   paper: { position: "absolute", borderColor: colours.sticker },
   notch: { position: "absolute", borderRadius: radii.round, ...notchShade },
   contents: {
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.round,
     borderWidth: lines.stroke,
     borderColor: colours.faint,
-    overflow: "hidden",
+    ...clipped,
   },
   words: { flex: 1, minWidth: 0 },
   clock: { ...text.detail, fontSize: text.note.fontSize },

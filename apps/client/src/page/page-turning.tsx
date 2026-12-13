@@ -2,6 +2,7 @@ import type { PageSize } from "@foyer/shared";
 import { createContext, type ReactNode, useContext } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { useReduceMotion } from "../design/motion";
+import { clipped } from "../design/styles";
 import { boxShadow, colours, depth, pageTurn, radii } from "../design/tokens";
 import { type NextPage, PrintedOnNext } from "./page-bar";
 import { leafAngle, turnSteps } from "./page-turn";
@@ -292,7 +293,7 @@ function originOf(box: Box): string {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  leaf: { flex: 1, overflow: "hidden" },
+  leaf: { flex: 1, ...clipped },
   whole: { left: 0, top: 0, right: 0, bottom: 0 },
   onTheDesk: {
     position: "absolute",
@@ -300,12 +301,12 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    overflow: "hidden",
+    ...clipped,
     pointerEvents: "none",
   },
   page: {
     position: "absolute",
-    overflow: "hidden",
+    ...clipped,
     pointerEvents: "none",
     backgroundColor: colours.page,
     boxShadow: boxShadow([...depth.binding, ...depth.page]),

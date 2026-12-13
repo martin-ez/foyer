@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { moveAt, useReduceMotion } from "../design/motion";
-import { useLayout } from "../design/styles";
+import { clipped, useLayout } from "../design/styles";
 import { cardShadow, cards, cardTextStyle, type Pace, paces } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
@@ -212,6 +212,6 @@ function nameOf(contents: CardContents): string {
 const styles = StyleSheet.create({
   above: { zIndex: 1 },
   paper: { flex: 1 },
-  clip: { flex: 1, overflow: "hidden" },
+  clip: { flex: 1, ...clipped },
   name: { marginTop: cards.nameGap, textAlign: "center" },
 });

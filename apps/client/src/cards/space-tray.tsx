@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLandings } from "../capture/landings";
 import { FingerSpeed } from "../design/letting-go";
 import { feel, letGo, moveAt, reducingMotion, useLift, useReduceMotion } from "../design/motion";
-import { text, useLayout } from "../design/styles";
+import { clipped, text, useLayout } from "../design/styles";
 import {
   boxShadow,
   colours,
@@ -542,7 +542,7 @@ function ghostOf({ row, from }: Carried) {
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFill, overflow: "hidden", pointerEvents: "none" },
+  layer: { ...StyleSheet.absoluteFill, ...clipped, pointerEvents: "none" },
   dim: { backgroundColor: colours.underTray },
   tray: {
     position: "absolute",

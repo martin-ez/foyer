@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { useReduceMotion } from "../design/motion";
+import { clipped } from "../design/styles";
 import { colours } from "../design/tokens";
 import { useLeavingPrint, usePrintIn } from "./place-swipe";
 
@@ -37,7 +38,7 @@ export function Printed({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  clipped: { overflow: "hidden" },
+  clipped,
   unprinted: {
     position: "absolute",
     top: 0,

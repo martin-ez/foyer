@@ -34,6 +34,12 @@ export const textState = {
   past: { color: colours.label, fontWeight: weights.light },
 } as const satisfies Record<string, TextStyle>;
 
+/** Something that cuts off whatever reaches past its edges, and that nothing scrolls, not even a
+ *  browser bringing something inside it into view. */
+export const clipped: ViewStyle = {
+  overflow: Platform.OS === "web" ? ("clip" as string as ViewStyle["overflow"]) : "hidden",
+};
+
 /** One of a set of choices, such as the views or the kinds of text, at least a touch target high. */
 export const choice: ViewStyle = {
   minHeight: sizes.touchTarget,
@@ -50,13 +56,7 @@ export const joinedChoices: ViewStyle = {
   borderColor: colours.rule,
   borderWidth: lines.hairline,
   borderRadius: radii.sticker,
-  overflow: "hidden",
-};
-
-/** Something that cuts off whatever reaches past its edges, and that nothing scrolls, not even a
- *  browser bringing something inside it into view. */
-export const clipped: ViewStyle = {
-  overflow: Platform.OS === "web" ? ("clip" as string as ViewStyle["overflow"]) : "hidden",
+  ...clipped,
 };
 
 /** Something stuck to the paper, such as a sticker or a sheet. */
