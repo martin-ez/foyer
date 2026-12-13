@@ -81,8 +81,8 @@ test("swipes along a space's title row to the place beside", async ({ page, meas
       const title = await restingBoxOf(page, titleHandle(page));
       const { width } = await sizeOf(page);
       const row = onPhone(page) ? width : width / 2;
-      from = { x: row * 0.8, y: title.y + title.height / 2 };
-      to = { x: row * 0.2, y: from.y };
+      from = { x: row * 0.2, y: title.y + title.height / 2 };
+      to = { x: row * 0.8, y: from.y };
     },
     act: async () => slide(page, await fingerOn(page), from, to),
     arrived: () => expect(viewTitle(page)).not.toHaveText("House"),
