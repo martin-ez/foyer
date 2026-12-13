@@ -127,11 +127,12 @@ export function dayLabel(page: Page, day: string): Locator {
 }
 
 /** Taps an empty spot in a day's column on a week page, `down` times its label's height below
- *  its label: up to about 12 stays on the page. Waits for a page sliding in to come to rest. */
-export async function tapInDay(page: Page, day: string, down: number) {
+ *  its label, up to about 12 on the page, and `across` of the way along it, a third unless told.
+ *  Waits for a page sliding in to come to rest. */
+export async function tapInDay(page: Page, day: string, down: number, across = 1 / 3) {
   await columnInView(page, day);
   const label = await restingBoxOf(page, dayLabel(page, day));
-  await page.mouse.click(label.x + label.width / 3, label.y + label.height * (1 + down));
+  await page.mouse.click(label.x + label.width * across, label.y + label.height * (1 + down));
 }
 
 /** Brings a day's column on a week page into view, by moving the page sideways with the wheel,
