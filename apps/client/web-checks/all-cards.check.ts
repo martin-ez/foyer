@@ -312,6 +312,20 @@ test("opens the places in the row's order with ⌘ and their number", {
   await expect(viewTitle(page)).toHaveText("Inbox");
 });
 
+test("goes out to all the cards from the back button before a view's title", async ({ page }) => {
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Inbox");
+
+  await page.getByRole("button", { name: "Back to all the cards" }).click();
+  await cardsCameIn(page);
+  await expect(page.getByRole("button", { name: "Back to all the cards" })).toHaveCount(0);
+
+  await card(page, "Inbox").click();
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText("Inbox");
+});
+
 test("opens a card when it's tapped, bringing it to the front first on a phone", async ({
   page,
 }, testInfo) => {
