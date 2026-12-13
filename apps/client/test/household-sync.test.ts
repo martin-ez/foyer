@@ -449,6 +449,45 @@ describe("Google Calendar", () => {
     expect(sync.getState().googleConnection).toBeNull();
   });
 
+  it("holds the member's other calendars and their events, and lets go of those hidden", () => {
+    startUpToDate();
+    const calendarId = "019a8f4e-5c00-7000-8000-0000000000c1";
+    const eventId = "019a8f4e-5c00-7000-8000-0000000000e1";
+
+    household().update(
+      {
+        seq: 3n,
+        row: { case: "otherCalendar", value: { id: calendarId, memberId: me, name: "Work" } },
+      },
+      {
+        seq: 4n,
+        row: {
+          case: "otherEvent",
+          value: {
+            id: eventId,
+            calendarId,
+            title: "Standup",
+            startsOn: "2026-12-14",
+            endsOn: "2026-12-14",
+          },
+        },
+      },
+    );
+    const shown = sync.getState();
+    household().update(
+      { seq: 5n, row: { case: "deleted", value: { kind: RowKind.OTHER_EVENT, id: eventId } } },
+      {
+        seq: 5n,
+        row: { case: "deleted", value: { kind: RowKind.OTHER_CALENDAR, id: calendarId } },
+      },
+    );
+
+    expect(shown.otherCalendars.get(calendarId)?.name).toBe("Work");
+    expect(shown.otherEvents.get(eventId)?.title).toBe("Standup");
+    expect(sync.getState().otherCalendars.size).toBe(0);
+    expect(sync.getState().otherEvents.size).toBe(0);
+  });
+
   it("keeps where each space's calendar stands", () => {
     startUpToDate();
 

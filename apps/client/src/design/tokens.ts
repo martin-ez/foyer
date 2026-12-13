@@ -35,6 +35,11 @@ export const colours = {
   fold: "rgba(60, 48, 30, 0.16)",
   /** The Pencil's blue, which also shows how far an event reaches through its day. */
   blue: "#2255AA",
+  /** The wash painted on the paper for an event of one of the member's other calendars: time
+   *  already taken, to plan around. */
+  painted: "rgba(110, 103, 92, 0.13)",
+  /** The edge down the side of such a wash, a shade darker, as where a brush starts. */
+  paintedEdge: "rgba(110, 103, 92, 0.34)",
   /** The Pencil's red, which also marks today, now, and what Foyer couldn't do. */
   red: "#B0302A",
   /** The line under handwriting in a field that couldn't be read, the Pencil's red half seen. */
@@ -359,6 +364,20 @@ export const calendarPrint = {
     today: { box: 34, width: 48, height: 41, stroke: 2.1 },
     count: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1 },
     countGap: 14,
+  },
+  /** The events of the member's other calendars, painted on the paper: their time and title
+   *  printed in `label`, `padding` in from the wash's edges, which stop `inset` from a day's
+   *  column, round its corners by `corner`, are never less than a line tall, and have an `edge`
+   *  down their left side. On a month's square, they start `fromDate` in, right of its date, and
+   *  `fromSmallDate` in where the month is too small to print on and its dates are larger. */
+  painted: {
+    label: { family: "printed", weight: "regular", size: 12, colour: "label", lineHeight: 1.2 },
+    padding: 3,
+    inset: 4,
+    corner: 3,
+    edge: 3,
+    fromDate: 64,
+    fromSmallDate: 96,
   },
   smallSquare: {
     date: { family: "printed", weight: "medium", size: 52, colour: "strong", lineHeight: 1 },

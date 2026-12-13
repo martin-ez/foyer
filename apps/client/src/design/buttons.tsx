@@ -211,7 +211,9 @@ export function Tab({
 
 /** A chip printed under the capture's line, naming what's chosen, such as where it goes, after a
  *  mark `before` it or a `picture`; a tap opens what changes it, `expanded` while open. `faint`
- *  while it names nothing yet; named by `label` for screen readers, holding the `title`. */
+ *  while it names nothing yet; named by `label` for screen readers, holding the `title`. With
+ *  `chosen` it's a choice of a radio group, or with `checked` one of a list of choices that each
+ *  turn on or off, filled while on. */
 export function Chip({
   title,
   label,
@@ -221,6 +223,7 @@ export function Chip({
   counted,
   faint = false,
   chosen,
+  checked,
   expanded,
   onPress,
 }: {
@@ -235,15 +238,19 @@ export function Chip({
   faint?: boolean;
   /** Makes it a choice of a radio group, filled while chosen. */
   chosen?: boolean;
+  /** Makes it a choice that turns on or off on its own, filled while on. */
+  checked?: boolean;
   expanded?: boolean;
   onPress: () => void;
 }) {
-  const choice = chosen !== undefined;
-  const ink = chosen ? colours.sticker : faint ? colours.faint : colours.strong;
+  const on = chosen ?? checked;
+  const ink = on ? colours.sticker : faint ? colours.faint : colours.strong;
   return (
     <Sinking
-      accessibilityRole={choice ? "radio" : "button"}
-      aria-checked={chosen}
+      accessibilityRole={
+        chosen !== undefined ? "radio" : checked !== undefined ? "checkbox" : "button"
+      }
+      aria-checked={on}
       aria-expanded={expanded}
       accessibilityLabel={label}
       hitSlop={(sizes.touchTarget - sizes.captureSheet.chip) / 2}
@@ -251,16 +258,13 @@ export function Chip({
       look={(pressed) => [
         styles.chip,
         faint ? styles.chipFaint : null,
-        chosen ? styles.chosen : pressed || expanded ? looks.pencil.pressed : null,
+        on ? styles.chosen : pressed || expanded ? looks.pencil.pressed : null,
       ]}
     >
       {before}
       {picture ? <Picture picture={picture} size={sizes.mark.small} colour={ink} /> : null}
       <Text
-        style={[
-          text.smallButton,
-          chosen ? textState.reversed : faint ? styles.chipFaintText : null,
-        ]}
+        style={[text.smallButton, on ? textState.reversed : faint ? styles.chipFaintText : null]}
         numberOfLines={1}
       >
         {title}

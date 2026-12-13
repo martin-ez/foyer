@@ -18,6 +18,7 @@ import { allDayOn, countOnDay, moreInHead } from "./day-stickers";
 import { dayBesideMonthWidth } from "./month-layout";
 import { Moving, MovingPaper, useAhead } from "./moving";
 import type { TappedOnDay } from "./opened-on-day";
+import { PaintedEvents } from "./painted-events";
 import { PinchesBetweenPapers } from "./paper-pinch";
 
 type DayPageProps = {
@@ -200,6 +201,7 @@ function DayPage({
       onPointed={onPointed}
       withTools={withTools}
     >
+      {layout ? <PaintedEvents layout={layout} /> : null}
       {layout ? (
         <CalendarLabels
           layout={layout}

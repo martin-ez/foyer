@@ -17,6 +17,7 @@ import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead, weekDayColumns, weekStickers } from "./day-stickers";
 import { MovingPaper } from "./moving";
+import { PaintedEvents } from "./painted-events";
 import { PinchesBetweenPapers } from "./paper-pinch";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day,
@@ -68,6 +69,7 @@ export function CalendarWeek({
       inBoxes={days}
       around={layout ? <AroundCalendarPage layout={layout} held={!wide} /> : null}
     >
+      {layout ? <PaintedEvents layout={layout} /> : null}
       {layout ? (
         <CalendarLabels
           layout={layout}

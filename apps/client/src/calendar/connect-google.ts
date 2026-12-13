@@ -3,11 +3,16 @@ import { openAuthSessionAsync } from "expo-web-browser";
 import { type Calendars, deviceTimeZone, problemReturnedTo } from "./google-calendar";
 
 /** Connects Google Calendar in the system's sign-in sheet, which returns to
- *  `foyer://google-calendar`, and says why it didn't connect, if it didn't. */
-export async function connectGoogleCalendar(calendars: Calendars): Promise<string | undefined> {
+ *  `foyer://google-calendar`, and says why it didn't connect, if it didn't. With `otherCalendars`,
+ *  it also asks to read the member's other calendars. */
+export async function connectGoogleCalendar(
+  calendars: Calendars,
+  otherCalendars = false,
+): Promise<string | undefined> {
   const { address } = await calendars.startConnecting({
     app: App.IPAD,
     timeZone: deviceTimeZone(),
+    otherCalendars,
   });
   const result = await openAuthSessionAsync(address, "foyer://google-calendar");
   return result.type === "success" ? problemReturnedTo(result.url) : undefined;

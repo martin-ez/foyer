@@ -46,7 +46,11 @@ import {
   timeOfDay,
   weekPageSize,
 } from "@foyer/shared";
-import type { GoogleConnection } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import type {
+  GoogleConnection,
+  OtherCalendar,
+  OtherEvent,
+} from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import {
   type Input,
   type Stroke,
@@ -160,6 +164,10 @@ export type SyncState = {
   inkHeld: ReadonlySet<string> | null;
   /** The member's connection to their Google account, or null when they aren't connected. */
   googleConnection: GoogleConnection | null;
+  /** The calendars from the member's Google account that they show on their Calendar, by id. */
+  otherCalendars: ReadonlyMap<string, OtherCalendar>;
+  /** The events of those calendars, by id, painted on the member's Calendar and never changed. */
+  otherEvents: ReadonlyMap<string, OtherEvent>;
   /** How many changes the household hasn't saved yet. */
   unsaved: number;
   /** A sentence for each change the household refused, which the device undid. */
@@ -291,6 +299,8 @@ export class HouseholdSync {
   readonly #stickers = new Map<string, { seq: bigint; sticker: Sticker }>();
   readonly #completions = new Map<string, { seq: bigint; completion: Completion }>();
   readonly #googleConnections = new Map<string, { seq: bigint; connection: GoogleConnection }>();
+  readonly #otherCalendars = new Map<string, { seq: bigint; calendar: OtherCalendar }>();
+  readonly #otherEvents = new Map<string, { seq: bigint; event: OtherEvent }>();
   readonly #textGroups = new Map<string, { seq: bigint; group: TextGroup }>();
   readonly #textBlocks = new Map<string, { seq: bigint; block: TextBlock }>();
   readonly #strokes = new Map<string, { seq: bigint; stroke: Stroke }>();
@@ -310,6 +320,8 @@ export class HouseholdSync {
     sticker: this.#stickers,
     completion: this.#completions,
     googleConnection: this.#googleConnections,
+    otherCalendar: this.#otherCalendars,
+    otherEvent: this.#otherEvents,
     textGroup: this.#textGroups,
     textBlock: this.#textBlocks,
     stroke: this.#strokes,
@@ -1815,6 +1827,12 @@ export class HouseholdSync {
         case "googleConnection":
           this.#googleConnections.set(key.id, { seq, connection: row.value });
           break;
+        case "otherCalendar":
+          this.#otherCalendars.set(key.id, { seq, calendar: row.value });
+          break;
+        case "otherEvent":
+          this.#otherEvents.set(key.id, { seq, event: row.value });
+          break;
         case "textGroup":
           this.#textGroups.set(key.id, { seq, group: row.value });
           break;
@@ -2237,6 +2255,10 @@ export class HouseholdSync {
       strokes,
       inkHeld: this.#store && this.#restored === "done" ? new Set(this.#inkCursors.keys()) : null,
       googleConnection: this.#googleConnections.get(this.#memberId)?.connection ?? null,
+      otherCalendars: new Map(
+        [...this.#otherCalendars].map(([id, { calendar }]) => [id, calendar]),
+      ),
+      otherEvents: new Map([...this.#otherEvents].map(([id, { event }]) => [id, event])),
       unsaved: this.#pending.length,
       problems: [...this.#problems],
     };
@@ -2389,6 +2411,8 @@ type RowKindName =
   | "sticker"
   | "completion"
   | "googleConnection"
+  | "otherCalendar"
+  | "otherEvent"
   | "textGroup"
   | "textBlock"
   | "stroke";
@@ -2401,6 +2425,8 @@ const rowKindNames: Partial<Record<RowKind, RowKindName>> = {
   [RowKind.STICKER]: "sticker",
   [RowKind.COMPLETION]: "completion",
   [RowKind.GOOGLE_CONNECTION]: "googleConnection",
+  [RowKind.OTHER_CALENDAR]: "otherCalendar",
+  [RowKind.OTHER_EVENT]: "otherEvent",
   [RowKind.TEXT_GROUP]: "textGroup",
   [RowKind.TEXT_BLOCK]: "textBlock",
   [RowKind.STROKE]: "stroke",

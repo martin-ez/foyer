@@ -18,6 +18,7 @@ import { allDayOn, countOnDay, monthStickers, moreInHead } from "./day-stickers"
 import { monthHeightByWidth } from "./month-layout";
 import { MovingPaper } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
+import { PaintedEvents } from "./painted-events";
 import { PinchesBetweenPapers } from "./paper-pinch";
 
 /** The Calendar on a month, with the view's day ringed and its page under it on a phone, which a tap
@@ -173,6 +174,7 @@ function MonthPage({
           onPointed={onPointed}
           withTools={withTools}
         >
+          {layout ? <PaintedEvents layout={layout} small={!wide} /> : null}
           {layout ? (
             <CalendarLabels
               layout={layout}

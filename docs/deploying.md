@@ -41,10 +41,10 @@ People sign in with Google, through a Google OAuth client the Worker holds in tw
 
 ## Google Calendar
 
-Each member connects their own Google account from the account menu, and the household then keeps a Google calendar for each of their spaces, as [the decision](../decisions/where-do-calendar-events-live.md) says. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks only for `https://www.googleapis.com/auth/calendar.app.created`: access to the calendars Foyer creates, and nothing else in the person's account. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
+Each member connects their own Google account from the account menu, and the household then keeps a Google calendar for each of their spaces, as [the decision](../decisions/where-do-calendar-events-live.md) says. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks for `https://www.googleapis.com/auth/calendar.app.created`: access to the calendars Foyer creates, and nothing else in the person's account. Only a member who chooses to show their other calendars is also asked for `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly`, to read them. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
 
 1. Enable the Google Calendar API, under APIs & Services.
-2. Add the `.../auth/calendar.app.created` scope to the consent screen's data access.
+2. Add the `.../auth/calendar.app.created`, `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly` scopes to the consent screen's data access.
 3. Publish the app "In production", without asking Google to verify it. In testing, Google stops accepting its access after 7 days. Unverified, Google shows a "Google hasn't verified this app" screen when someone connects, which they continue past.
 
 Until these are done, connecting fails and says so in the app. The household tries Google again later when it can't reach it, and a member whose access Google stops accepting is asked to reconnect.

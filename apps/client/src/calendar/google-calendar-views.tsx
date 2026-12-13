@@ -11,6 +11,7 @@ import { useHousehold } from "../shell/household";
 import { useOfferUndo } from "../shell/undo-message";
 import { connectGoogleCalendar, problemFromConnecting } from "./connect-google";
 import { describeConnection, needsReconnecting, shareReminder } from "./google-calendar";
+import { OtherCalendarsPanel } from "./other-calendars-panel";
 
 /** The member's connection to Google Calendar, and ways to change it. */
 export type GoogleCalendar = {
@@ -21,7 +22,9 @@ export type GoogleCalendar = {
    *  connecting. */
   cameBackWith?: string;
   busy: boolean;
-  connect: () => void;
+  /** Connects, or connects again, asking to read the member's other calendars too with
+   *  `otherCalendars`, or when they already show some. */
+  connect: (otherCalendars?: boolean) => void;
   disconnect: () => void;
 };
 
@@ -58,7 +61,10 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
     problem,
     cameBackWith,
     busy,
-    connect: () => attempt("connect Google Calendar", () => connectGoogleCalendar(calendarClient)),
+    connect: (otherCalendars = state.otherCalendars.size > 0) =>
+      attempt("connect Google Calendar", () =>
+        connectGoogleCalendar(calendarClient, otherCalendars),
+      ),
     disconnect: () =>
       attempt("disconnect Google Calendar", async () => {
         await calendarClient.disconnect({});
@@ -76,12 +82,14 @@ export function useGoogleCalendar(): GoogleCalendar {
 }
 
 /** The account menu's entry for Google Calendar, the one place Foyer asks to connect it: where the
- *  member's connection stands, with ways to connect, reconnect or disconnect. Disconnecting asks
- *  first. */
+ *  member's connection stands, with ways to connect, reconnect or disconnect, and once connected
+ *  the member's other calendars to show. Disconnecting asks first. */
 export function GoogleCalendarEntry() {
   const { connection, problem, busy, connect, disconnect } = useGoogleCalendar();
   const [confirming, setConfirming] = useState(false);
+  const [othersShown, setOthersShown] = useState(false);
   const reconnect = needsReconnecting(connection);
+  const connected = connection !== null && !reconnect;
 
   return (
     <View style={styles.entry}>
@@ -98,6 +106,7 @@ export function GoogleCalendarEntry() {
         <View style={styles.entry}>
           <Text style={styles.line}>
             The calendars in your Google account pause until you connect again. They stay in Google.
+            Foyer stops showing your other calendars.
           </Text>
           <View style={styles.row}>
             <Button
@@ -118,9 +127,15 @@ export function GoogleCalendarEntry() {
               title={reconnect ? "Reconnect Google Calendar" : "Connect Google Calendar"}
               look="ink"
               disabled={busy}
-              onPress={connect}
+              onPress={() => connect()}
             />
           )}
+          {connected ? (
+            <Button
+              title={othersShown ? "Hide other calendars" : "Other calendars"}
+              onPress={() => setOthersShown(!othersShown)}
+            />
+          ) : null}
           {connection ? (
             <Button
               title="Disconnect Google Calendar"
@@ -130,6 +145,9 @@ export function GoogleCalendarEntry() {
           ) : null}
         </View>
       )}
+      {connected && othersShown && !confirming ? (
+        <OtherCalendarsPanel allow={() => connect(true)} busy={busy} />
+      ) : null}
     </View>
   );
 }

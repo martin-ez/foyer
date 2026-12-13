@@ -163,9 +163,9 @@ export class Calendars {
       );
       sql.exec("DELETE FROM tombstones WHERE kind = 'google_connection' AND id = ?", memberId);
       wakeWaitingWrites(sql);
-      const others = readsOtherCalendars(granted.scopes)
-        ? (this.#others.readAllOfSoon(memberId), [])
-        : this.#others.forgetAllOf(memberId);
+      const readsOthers = readsOtherCalendars(granted.scopes);
+      if (readsOthers) this.#others.readAllOfSoon(memberId);
+      const others = readsOthers ? [] : this.#others.forgetAllOf(memberId);
       return [connectionKey(memberId), ...this.#touchHeldSpaces(memberId, seq), ...others];
     });
     this.#changed(changed);

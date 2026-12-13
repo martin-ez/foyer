@@ -168,7 +168,22 @@ describe("connectGoogleCalendar on the web", () => {
     expect(startConnecting).toHaveBeenCalledWith({
       app: App.WEB,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      otherCalendars: false,
     });
+  });
+
+  it("asks to see the member's other calendars too when they choose to show them", async () => {
+    openWebAppAt("http://localhost:8787/calendar");
+    const address = "http://localhost:8787/auth/dev/google?state=calendar.x";
+    const startConnecting = vi.fn(async () => ({ address }));
+
+    void connectGoogleCalendar({ startConnecting } as never, true);
+
+    await vi.waitFor(() =>
+      expect(startConnecting).toHaveBeenCalledWith(
+        expect.objectContaining({ otherCalendars: true }),
+      ),
+    );
   });
 
   it("fails when the backend refuses to start connecting", async () => {
