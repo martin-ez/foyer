@@ -39,6 +39,10 @@ public class FoyerInkModule: Module {
       Events("onRest")
     }
 
+    View(PencilTouchView.self) {
+      Events("onTouch")
+    }
+
     Constant("readsHandwriting") { () -> Bool in
       if #available(iOS 27.0, *) { return HandwritingView.readsDeviceLanguage() }
       return false

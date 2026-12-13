@@ -18,6 +18,7 @@ import { Picture } from "../design/pictures";
 import { text, titleStyle, useLayout } from "../design/styles";
 import { colours, letGoPoints, sizes, spacing, titleTurn } from "../design/tokens";
 import { fingerOf } from "../design/touches";
+import { usePencilTouch } from "../ink/pencil-touch";
 import { usePageTools, useToolsCompact, useToolsInTitle } from "../page/page-tools";
 import { type CardsHandle, useCardsHandle } from "./cards-handle";
 import type { Way } from "./next-place";
@@ -204,7 +205,7 @@ function SwipesAlong({
   onLayout: (laid: LayoutRectangle) => void;
   children: ReactNode;
 }) {
-  const pencil = useRef(false);
+  const { pencil, holder, sensor } = usePencilTouch();
   const width = useRef(0);
   const latest = useRef(swipe);
   latest.current = swipe;
@@ -225,20 +226,19 @@ function SwipesAlong({
       onPanResponderTerminate: letGo,
       onPanResponderTerminationRequest: () => false,
     });
-  }, []);
+  }, [pencil]);
   return (
     <Animated.View
       style={style}
       {...responder.panHandlers}
-      onPointerDown={({ nativeEvent }) => {
-        pencil.current = nativeEvent.pointerType === "pen";
-      }}
+      {...holder}
       onLayout={({ nativeEvent }) => {
         if (!laidOut(nativeEvent.layout)) return;
         width.current = nativeEvent.layout.width;
         onLayout(nativeEvent.layout);
       }}
     >
+      {sensor}
       {children}
     </Animated.View>
   );
@@ -331,7 +331,7 @@ function Handle({
   children: ReactNode;
 }) {
   const ignoreTheClickAfterAPull = useRef(false);
-  const pencil = useRef(false);
+  const { pencil, holder, sensor } = usePencilTouch();
   const latest = useRef(cards);
   latest.current = cards;
   const responder = useMemo(() => {
@@ -354,7 +354,7 @@ function Handle({
       onPanResponderTerminate: letGo,
       onPanResponderTerminationRequest: () => false,
     });
-  }, []);
+  }, [pencil]);
   const next = beside?.[1];
   const before = beside?.[-1];
   const actions = [
@@ -362,12 +362,8 @@ function Handle({
     ...(before ? [{ name: "previous", label: `Place before: ${before.title}` }] : []),
   ];
   return (
-    <View
-      {...responder.panHandlers}
-      onPointerDown={({ nativeEvent }) => {
-        pencil.current = nativeEvent.pointerType === "pen";
-      }}
-    >
+    <View {...responder.panHandlers} {...holder}>
+      {sensor}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}

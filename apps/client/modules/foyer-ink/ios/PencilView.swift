@@ -1,7 +1,6 @@
 import ExpoModulesCore
 import PencilKit
 import UIKit
-import UIKit.UIGestureRecognizerSubclass
 
 /// What the Pencil does: writes with a pen whose width follows pressure, a line of even width, or
 /// erases whole strokes.
@@ -22,7 +21,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
   var mouseDraws = false { didSet { applyMouse() } }
 
   private let canvas = PKCanvasView()
-  private let pencilTouches = PencilTouchObserver()
+  private let pencilTouches = TouchObserver()
   private weak var scroll: UIScrollView?
   private weak var sheet: UIView?
   private var link: CADisplayLink?
@@ -91,7 +90,7 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     nil
   }
 
-  private func pencilTouched(_ phase: PencilTouchObserver.Phase, _ touch: UITouch) {
+  private func pencilTouched(_ phase: TouchObserver.Phase, _ touch: UITouch) {
     let at = touch.location(in: self)
     switch phase {
     case .began:
@@ -306,47 +305,5 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     UIColor(
       red: CGFloat((rgb >> 16) & 0xff) / 255, green: CGFloat((rgb >> 8) & 0xff) / 255,
       blue: CGFloat(rgb & 0xff) / 255, alpha: 1)
-  }
-}
-
-private class PencilTouchObserver: UIGestureRecognizer {
-  enum Phase { case began, moved, ended }
-
-  var onTouch: (Phase, UITouch) -> Void = { _, _ in }
-
-  override init(target: Any?, action: Selector?) {
-    super.init(target: target, action: action)
-    cancelsTouchesInView = false
-    delaysTouchesBegan = false
-    delaysTouchesEnded = false
-  }
-
-  convenience init() {
-    self.init(target: nil, action: nil)
-  }
-
-  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-    if let touch = touches.first { onTouch(.began, touch) }
-  }
-
-  override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-    if let touch = touches.first { onTouch(.moved, touch) }
-  }
-
-  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-    if let touch = touches.first { onTouch(.ended, touch) }
-    state = .failed
-  }
-
-  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-    touchesEnded(touches, with: event)
-  }
-
-  override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool {
-    false
-  }
-
-  override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool {
-    false
   }
 }
