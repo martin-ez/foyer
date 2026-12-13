@@ -49,9 +49,8 @@ export function newLiveConnection(now: number): LiveConnection {
 }
 
 /** Keeps track of which page each connected device is on and where it's pointing, and tells the
- *  devices on a page about each other. Where a member last pointed stays on the page while another
- *  of their devices is there, such as a connection opened again before the old one closed. Only
- *  the day's count of positions is stored. */
+ *  devices on a page about each other. Where a member last pointed outlives the device it came
+ *  from while another of theirs is on the page. Only the day's count of positions is stored. */
 export class LiveLane {
   readonly #ctx: DurableObjectState;
   readonly #canSeePage: (memberId: string, pageId: string) => boolean;

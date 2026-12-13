@@ -507,6 +507,28 @@ describe("devices the household doesn't hear from", () => {
     expect(await sams.all("here")).toEqual([]);
   });
 
+  it("keeps where someone pointed once it takes a silent connection of theirs off the page", async () => {
+    fakeClock();
+    const [alexs, samsOld] = await onPage(today, alex, sam);
+    samsOld.point(1, 2);
+    await samsOld.settle();
+    vi.advanceTimersByTime(silenceLimit / 2);
+    const samsNew = await connect(sam);
+    samsNew.enter(today);
+    await samsNew.next("here");
+    alexs.point(3, 4);
+    await alexs.settle();
+    await alexs.all("here");
+
+    vi.advanceTimersByTime(silenceLimit / 2);
+    expect(await runDurableObjectAlarm(theHousehold())).toBe(true);
+
+    expect(describeHere(await alexs.next("here")).members).toEqual([
+      { memberId: samsOld.memberId, x: 1, y: 2 },
+    ]);
+    expect((await samsOld.closed).code).toBe(1000);
+  });
+
   it("leaves out a silent device when someone enters its page", async () => {
     fakeClock();
     const [sams] = await onPage(today, sam);
