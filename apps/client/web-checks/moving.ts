@@ -69,15 +69,23 @@ export function allCardsHeading(page: Page): Locator {
   return page.getByRole("heading", { name: "All the cards", exact: true });
 }
 
-/** The handle of the view in front: its title, which goes out to all the cards. */
+/** The handle of the view in front: its title, which a pull down takes out to all the cards. */
 export function titleHandle(page: Page): Locator {
-  return page.getByRole("button", { name: /: show all the cards$/ });
+  return page
+    .getByRole("heading")
+    .filter({ hasNotText: /^All the cards$/ })
+    .first();
+}
+
+/** The back button before the title of the view in front, which goes out to all the cards. */
+export function backToTheCards(page: Page): Locator {
+  return page.getByRole("button", { name: "Back to all the cards", exact: true });
 }
 
 /** The card named `name` among all the cards: Calendar, Inbox or a space's name. */
 export function card(page: Page, name: string): Locator {
   return page.getByRole("button", {
-    name: new RegExp(`^(?!.*: show all the cards$)${escaped(`${name}, `)}`),
+    name: new RegExp(`^${escaped(`${name}, `)}`),
   });
 }
 
@@ -86,17 +94,17 @@ export function cardNames(page: Page): Locator {
   return page.getByRole("tablist", { name: "The cards" });
 }
 
-/** Taps the title of the view in front, and waits until all the cards have come in around it,
- *  hiding the view from screen readers. */
+/** Taps the back button of the view in front, and waits until all the cards have come in around
+ *  it, hiding the view from screen readers. */
 export async function showAllCards(page: Page) {
-  await titleHandle(page).click();
+  await backToTheCards(page).click();
   await cardsCameIn(page);
 }
 
 /** Waits until all the cards have come in, hiding the view in front from screen readers. */
 export async function cardsCameIn(page: Page) {
   await expect(allCardsHeading(page)).toBeAttached();
-  await expect(titleHandle(page)).toHaveCount(0);
+  await expect(backToTheCards(page)).toHaveCount(0);
 }
 
 /** Goes out to all the cards and opens the card named `name`, choosing it by its name first on a

@@ -3,6 +3,7 @@ import { oneViewport } from "./browser";
 import { restingBoxOf, show } from "./calendar-pages";
 import {
   allCardsHeading,
+  backToTheCards,
   card,
   cardNames,
   cardsCameIn,
@@ -312,14 +313,20 @@ test("opens the places in the row's order with ⌘ and their number", {
   await expect(viewTitle(page)).toHaveText("Inbox");
 });
 
-test("goes out to all the cards from the back button before a view's title", async ({ page }) => {
+test("goes out to all the cards from the back button before a view's title, not from a tap on the title", async ({
+  page,
+}) => {
   await signIn(page);
   await upToDate(page);
   await openCard(page, "Inbox");
 
-  await page.getByRole("button", { name: "Back to all the cards" }).click();
+  await titleHandle(page).click();
+  await page.waitForTimeout(400);
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText("Inbox");
+
+  await backToTheCards(page).click();
   await cardsCameIn(page);
-  await expect(page.getByRole("button", { name: "Back to all the cards" })).toHaveCount(0);
 
   await card(page, "Inbox").click();
   await expect(allCardsHeading(page)).toBeHidden();
@@ -392,7 +399,7 @@ test("moves the keyboard from the view gathered into its card on to the cards", 
     includeHidden: true,
   });
   await expect(nextDay).toBeVisible();
-  await titleHandle(page).focus();
+  await backToTheCards(page).focus();
   await page.keyboard.press("Enter");
   await cardsCameIn(page);
 
@@ -408,7 +415,7 @@ test("moves the keyboard from the view gathered into its card on to the cards", 
 test("opens a card when two fingers spread on it", async ({ page }, testInfo) => {
   await signIn(page);
   await upToDate(page);
-  await titleHandle(page).tap();
+  await backToTheCards(page).tap();
   await cardsCameIn(page);
   if (testInfo.project.name === "phone") {
     await cardNames(page).getByRole("tab", { name: "Calendar" }).tap();

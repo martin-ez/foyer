@@ -43,7 +43,7 @@ const pullAfterPoints = 8;
 type Point = { x: number; y: number };
 
 /** A view's title row: a control before the title, if any, the title, what lies `beside` it, its
- *  page's tools and the view's controls. Inside the frame, a back button leads it, which with the
+ *  page's tools and the view's controls. Inside the frame, its back button or a pull down on the
  *  title takes the view out to all the cards, and a swipe along the row moves to the place beside. */
 export function TitleRow({
   title,
@@ -116,16 +116,13 @@ export function TitleRow({
           }}
         >
           {cards ? (
-            <View accessibilityRole="header">
-              <Handle
-                cards={cards}
-                label={`${title}: show all the cards`}
-                beside={swipes ? placesBeside : null}
-                onGo={(way) => swipe?.go(way)}
-              >
-                <Animated.Text style={look}>{title}</Animated.Text>
-              </Handle>
-            </View>
+            <Handle
+              cards={cards}
+              beside={swipes ? placesBeside : null}
+              onGo={(way) => swipe?.go(way)}
+            >
+              <Animated.Text style={look}>{title}</Animated.Text>
+            </Handle>
           ) : (
             <Animated.Text style={look} accessibilityRole="header">
               {title}
@@ -306,35 +303,26 @@ function NextName({
 
 function Handle({
   cards,
-  label,
   beside,
   onGo,
   children,
 }: {
   cards: CardsHandle;
-  label: string;
   beside: Readonly<Record<Way, PlaceTitle | null>> | null;
   onGo: (way: Way) => void;
   children: ReactNode;
 }) {
-  const ignoreTheClickAfterAPull = useRef(false);
   const { pencil, holder, sensor } = usePencilTouch();
   const latest = useRef(cards);
   latest.current = cards;
   const responder = useMemo(() => {
-    const letGo = ({ nativeEvent }: GestureResponderEvent) => {
-      setTimeout(() => {
-        ignoreTheClickAfterAPull.current = false;
-      });
+    const letGo = ({ nativeEvent }: GestureResponderEvent) =>
       latest.current.letGo(nativeEvent.timestamp);
-    };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
         !pencil.current && dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
-      onPanResponderGrant: (event) => {
-        ignoreTheClickAfterAPull.current = true;
-        latest.current.hold(fingerOf(event), event.nativeEvent.timestamp);
-      },
+      onPanResponderGrant: (event) =>
+        latest.current.hold(fingerOf(event), event.nativeEvent.timestamp),
       onPanResponderMove: (event) =>
         latest.current.pull(fingerOf(event), event.nativeEvent.timestamp),
       onPanResponderRelease: letGo,
@@ -351,21 +339,18 @@ function Handle({
   return (
     <View {...responder.panHandlers} {...holder}>
       {sensor}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
+      <View
+        accessible
+        accessibilityRole="header"
         accessibilityActions={actions.length > 0 ? actions : undefined}
         onAccessibilityAction={({ nativeEvent }: AccessibilityActionEvent) => {
           if (nativeEvent.actionName === "next") onGo(1);
           else if (nativeEvent.actionName === "previous") onGo(-1);
         }}
-        onPress={() => {
-          if (!ignoreTheClickAfterAPull.current) cards.show();
-        }}
         style={styles.handle}
       >
         {children}
-      </Pressable>
+      </View>
     </View>
   );
 }
