@@ -5,6 +5,7 @@
   "scripts": {
     "start": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo start",
     "ios": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo run:ios",
+    "ipad": "node scripts/ipad.mjs",
     "web": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo start --web",
     "export-web": "EXPO_NO_TELEMETRY=1 expo export --platform web",
     "check-web": "pnpm --filter @foyer/shared generate && playwright test",
