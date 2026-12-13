@@ -4,6 +4,7 @@ import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-n
 import { afterNextPaint, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
+import { holdMoving } from "../design/stillness";
 import { clipped } from "../design/styles";
 import { paces, travelPace } from "../design/tokens";
 import { addDays } from "../page/calendar-date";
@@ -137,6 +138,8 @@ type Latest = { shown: CalendarView; wide: boolean };
 
 type Going = { view: CalendarView; show: () => void };
 
+type Phase = "rest" | "held" | "out" | "landing" | "in" | "turned";
+
 class Mover {
   readonly along = new Motion(0);
   readonly zoom = new Animated.Value(1);
@@ -144,7 +147,8 @@ class Mover {
   readonly ruled = new Animated.Value(0);
   #turningTo: Going | null = null;
   #turnedTo: CalendarView | null = null;
-  #phase: "rest" | "held" | "out" | "landing" | "in" | "turned" = "rest";
+  #phase: Phase = "rest";
+  #moving: (() => void) | null = null;
   #heldAt = 0;
   #target: Going | null = null;
   #heading: CalendarView | null = null;
@@ -174,6 +178,15 @@ class Mover {
     this.setZooming = setZooming;
     this.setTurning = setTurning;
     this.setFingered = setFingered;
+  }
+
+  #movedTo(phase: Phase) {
+    this.#phase = phase;
+    if (phase !== "rest") this.#moving ??= holdMoving();
+    else {
+      this.#moving?.();
+      this.#moving = null;
+    }
   }
 
   #byFinger(fingered: boolean) {
@@ -265,7 +278,7 @@ class Mover {
   follow = (share: number) => {
     if (this.#phase === "out" || this.#arriving()) return;
     this.#byFinger(true);
-    this.#phase = "held";
+    this.#movedTo("held");
     this.#heldAt = share;
     this.along.set(share);
   };
@@ -286,7 +299,7 @@ class Mover {
     const held = this.#phase === "held";
     const from = held ? this.#heldAt : 0;
     if (!held) this.#byFinger(false);
-    this.#phase = "out";
+    this.#movedTo("out");
     const pace = { ...paces.alongOut, duration: outMilliseconds(-way * from) };
     this.along.to(-way, pace, ({ finished }) => {
       const target = this.#target;
@@ -299,7 +312,7 @@ class Mover {
   #arrive(next: Going, way: 1 | -1) {
     const { shown, wide } = this.latest.current;
     const move = calendarMove(shown, next.view, wide);
-    this.#phase = "landing";
+    this.#movedTo("landing");
     this.#arrived = drawnKey(next.view);
     this.#drawnYet = false;
     this.#unlaid = new Set(this.#papers);
@@ -337,10 +350,10 @@ class Mover {
   }
 
   #settle() {
-    this.#phase = "in";
+    this.#movedTo("in");
     this.along.to(0, paces.alongIn, ({ finished }) => {
       if (!finished || this.#phase !== "in") return;
-      this.#phase = "rest";
+      this.#movedTo("rest");
       this.#heading = null;
       this.#byFinger(false);
     });
@@ -401,7 +414,7 @@ class Mover {
   #turnedOver(next: Going) {
     this.#turningTo = null;
     this.#turnedTo = next.view;
-    this.#phase = "turned";
+    this.#movedTo("turned");
     this.#arrived = drawnKey(next.view);
     this.#drawnYet = false;
     this.#unlaid = new Set(this.#papers);
@@ -415,7 +428,7 @@ class Mover {
     const view = this.#turnedTo;
     this.#stopLanding();
     this.#unlaid.clear();
-    this.#phase = "rest";
+    this.#movedTo("rest");
     if (!view) return;
     this.setTurning({ view, stage: "lying" });
     moveAt(this.ruled, 0, paces.fade, useNativeDriver).start(({ finished }) => {
@@ -435,7 +448,7 @@ class Mover {
     if (this.#phase === "turned") {
       this.#stopLanding();
       this.#unlaid.clear();
-      this.#phase = "rest";
+      this.#movedTo("rest");
     }
     turning?.show();
     this.setTurning(null);
@@ -459,7 +472,7 @@ class Mover {
     this.#stopLanding();
     this.#unlaid.clear();
     this.along.set(0);
-    this.#phase = "rest";
+    this.#movedTo("rest");
     this.#target = null;
     this.#heading = null;
     this.#byFinger(false);

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Motion, type MovedElement } from "../src/design/compositor-motion";
+import { stillAfterMilliseconds, whenStill } from "../src/design/stillness";
 
 type Ran = { keyframes: Keyframe[]; options: KeyframeAnimationOptions; cancelled: boolean };
 
@@ -28,6 +29,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.runAllTimers();
   vi.useRealTimers();
 });
 
@@ -113,6 +115,31 @@ describe("Motion on the web", () => {
     motion.set(1);
 
     expect(view.style.transform).toBe("translateX(0px)");
+  });
+
+  it("holds the page as moving while a move runs, so work waiting for stillness waits", () => {
+    const motion = new Motion(0);
+    const work = vi.fn();
+
+    motion.to(1, evenly);
+    whenStill(work);
+    vi.advanceTimersByTime(evenly.duration + stillAfterMilliseconds - 1);
+    expect(work).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the page be still once a move is stopped", () => {
+    const motion = new Motion(0);
+    const work = vi.fn();
+    motion.to(1, evenly);
+    whenStill(work);
+
+    motion.stop();
+    vi.advanceTimersByTime(stillAfterMilliseconds);
+
+    expect(work).toHaveBeenCalledTimes(1);
   });
 
   it("puts the value at the end at once when the move has no time to run", () => {

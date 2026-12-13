@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Animated, type StyleProp, type ViewStyle } from "react-native";
 import { moveAt } from "./motion";
 import type { MovedLook, Track } from "./moved-look";
+import { holdMoving } from "./stillness";
 import type { Pace } from "./tokens";
 
 /** A value that moves the views bound to it, as `MovedView` binds them. On the iPad, its moves run on
@@ -26,7 +27,11 @@ export class Motion {
 
   /** Moves the value to `to` at `pace`, then calls `then`, as `Animated`'s moves do. */
   to(to: number, pace: Pace, then?: (result: { finished: boolean }) => void) {
-    moveAt(this.animated, to, pace, true).start(then);
+    const moving = holdMoving();
+    moveAt(this.animated, to, pace, true).start((result) => {
+      moving();
+      then?.(result);
+    });
   }
 }
 

@@ -6,6 +6,7 @@ import {
   styleAt,
   valueOfRun,
 } from "./moved-look";
+import { holdMoving } from "./stillness";
 import type { Pace } from "./tokens";
 
 /** What a motion moves: a view's element on the page, or anything that takes styles and runs
@@ -17,7 +18,11 @@ export type MovedElement = {
 
 type Bound = { element: MovedElement; look: MovedLook; animation: Animation | null };
 
-type Running = Run & { started: number; then?: (result: { finished: boolean }) => void };
+type Running = Run & {
+  started: number;
+  moving: () => void;
+  then?: (result: { finished: boolean }) => void;
+};
 
 /** A value that moves the views bound to it, as `MovedView` binds them. On the web, a move runs on the
  *  compositor, so it keeps its pace however busy the page is, and setting the value writes the
@@ -69,7 +74,14 @@ export class Motion {
       then?.({ finished: true });
       return;
     }
-    const running: Running = { from, to, pace, started: performance.now(), then };
+    const running: Running = {
+      from,
+      to,
+      pace,
+      started: performance.now(),
+      moving: holdMoving(),
+      then,
+    };
     this.#running = running;
     for (const bound of this.#bound) this.#animate(bound, running);
     this.#done = setTimeout(() => this.#finish(running), pace.duration);
@@ -109,6 +121,7 @@ export class Motion {
   }
 
   #end() {
+    this.#running?.moving();
     if (this.#done) clearTimeout(this.#done);
     this.#done = null;
     this.#running = null;

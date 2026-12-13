@@ -1210,7 +1210,7 @@ export class HouseholdSync {
       this.#inkPulling = null;
       this.#pullInk(pageId);
     }
-    this.#changed();
+    if (this.#store) this.#changed();
   }
 
   /** Shows the ink of a page beside the one the device is on, such as a week's days or a day beside
@@ -1222,7 +1222,7 @@ export class HouseholdSync {
     if (this.#inkCaughtUp.has(pageId) || pageId === this.#shownPage) return;
     this.#queueInk(pageId);
     this.#pullNextInk();
-    this.#changed();
+    if (this.#store) this.#changed();
   }
 
   /** Stops showing a page's ink in one of the places `showInk` showed it. Once it's shown nowhere,
@@ -1685,6 +1685,7 @@ export class HouseholdSync {
       case "pullReply":
         if (message.value.pageId !== "") {
           this.#receiveInk(message.value);
+          if (message.value.rows.length === 0 && !this.#store) return;
           break;
         }
         this.#apply(message.value.rows);

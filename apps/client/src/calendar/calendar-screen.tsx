@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { captureDayOf } from "../capture/when-picking";
+import { whenStill } from "../design/stillness";
 import { useLayout } from "../design/styles";
 import { BringListBack } from "../page/page-bar";
 import type { Spread } from "../page/page-beside-list";
@@ -55,9 +56,8 @@ export function CalendarScreen() {
   };
   useEffect(() => {
     const params = calendarParams(place);
-    if (inFront && !sameParams(calendarParams(calendarPlaceFrom(asked)), params)) {
-      router.setParams(params);
-    }
+    if (!inFront || sameParams(calendarParams(calendarPlaceFrom(asked)), params)) return;
+    return whenStill(() => router.setParams(params));
   });
   const latest = useRef({ today, view, place, inFront });
   latest.current = { today, view, place, inFront };
