@@ -1702,6 +1702,23 @@ describe("tasks and stickers", () => {
     ]);
   });
 
+  it("puts an item back under the item it was under keeping a sticker of it stuck there since, placing no other", () => {
+    startUpToDate(withSticker(), 6);
+    const was = sync.moveToSpace(task.id, home.id);
+    if (!was) throw new Error("It didn't move");
+    const reference = { ...sticker, id: "019a8f4e-5c00-7000-8000-0000000000d2", y: 300 };
+    household().update(stickerRow(7, reference));
+
+    sync.putBack(task.id, { ...was, position: "M" });
+
+    expect(changesIn(household().lastPush()).map((change) => change.case)).toEqual([
+      "itemSetParent",
+      "itemSetPosition",
+    ]);
+    const onParty = stickersOn(partyBody, sync.getState().stickers.values());
+    expect(onParty.map(({ id }) => id)).toEqual([reference.id]);
+  });
+
   it("puts an item back at its place in its space's list once the item it was under is gone", () => {
     startUpToDate(withSticker(), 6);
     const was = sync.moveToSpace(task.id, home.id);
