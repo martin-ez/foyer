@@ -27,7 +27,7 @@ The iPad app is installed from the owner's Mac and signed by the owner's free Ap
 `pnpm --filter @foyer/client ipad schedule` sets up the job, then installs the app at once unless it was installed less than 4 days ago:
 
 - **Every 6 hours,** the job looks at when the installed app's signature ends. Once less than 3 days are left, it fetches `main`, builds the release build, signs it with a new signature from Apple, and installs it on the iPad. The iPad keeps everything it keeps, as [What the iPad keeps](#what-the-ipad-keeps) says.
-- **When `main` doesn't build,** it installs the last commit it built again, with a new signature.
+- **When `main` doesn't build,** it installs the commit it installed last again, with a new signature, unless that one came from a checkout with uncommitted changes.
 - **When the iPad isn't reachable,** asleep or away, it tries again 6 hours later. With 3 days of margin, the iPad only has to be home and on the Wi-Fi once in a while.
 - **When the signature has less than a day left,** a failed renewal shows a notification on the Mac, with what went wrong. So does every failure only the owner can fix, such as Xcode no longer being signed in: Apple ends Xcode's session now and then, and the notification says to sign in again.
 
