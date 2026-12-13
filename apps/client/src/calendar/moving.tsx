@@ -2,6 +2,8 @@ import { type Box, calendarLayout, firstDayOfWeek, type PageSize } from "@foyer/
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-native";
 import { afterNextPaint, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
+import { Motion, MovedView } from "../design/motion-value";
+import type { MovedLook } from "../design/moved-look";
 import { clipped } from "../design/styles";
 import { paces, travelPace } from "../design/tokens";
 import { addDays } from "../page/calendar-date";
@@ -51,7 +53,7 @@ type PaperOnScreen = {
 export type Moves = {
   /** How far the view's papers lie to the right, in their own widths: the next slides in from 1 to
    *  0, and the shown one out from 0 to -1, or the other way for an earlier one. */
-  along: Animated.Value;
+  along: Motion;
   /** How far the new view has grown or shrunk into place, from 0 to 1, at rest. */
   zoom: Animated.Value;
   zooming: Zoom | null;
@@ -136,7 +138,7 @@ type Latest = { shown: CalendarView; wide: boolean };
 type Going = { view: CalendarView; show: () => void };
 
 class Mover {
-  readonly along = new Animated.Value(0);
+  readonly along = new Motion(0);
   readonly zoom = new Animated.Value(1);
   readonly turn = new Animated.Value(0);
   readonly ruled = new Animated.Value(0);
@@ -262,11 +264,10 @@ class Mover {
 
   follow = (share: number) => {
     if (this.#phase === "out" || this.#arriving()) return;
-    this.along.stopAnimation();
     this.#byFinger(true);
     this.#phase = "held";
     this.#heldAt = share;
-    this.along.setValue(share);
+    this.along.set(share);
   };
 
   release = () => {
@@ -286,9 +287,8 @@ class Mover {
     const from = held ? this.#heldAt : 0;
     if (!held) this.#byFinger(false);
     this.#phase = "out";
-    this.along.stopAnimation();
     const pace = { ...paces.alongOut, duration: outMilliseconds(-way * from) };
-    moveAt(this.along, -way, pace, useNativeDriver).start(({ finished }) => {
+    this.along.to(-way, pace, ({ finished }) => {
       const target = this.#target;
       if (!finished || this.#phase !== "out" || !target) return;
       this.#target = null;
@@ -303,7 +303,7 @@ class Mover {
     this.#arrived = drawnKey(next.view);
     this.#drawnYet = false;
     this.#unlaid = new Set(this.#papers);
-    this.along.setValue(move?.kind === "along" ? move.way : way);
+    this.along.set(move?.kind === "along" ? move.way : way);
     next.show();
     this.#stopLanding();
     this.#landing = setTimeout(() => this.#land(), landWithinMilliseconds);
@@ -338,7 +338,7 @@ class Mover {
 
   #settle() {
     this.#phase = "in";
-    moveAt(this.along, 0, paces.alongIn, useNativeDriver).start(({ finished }) => {
+    this.along.to(0, paces.alongIn, ({ finished }) => {
       if (!finished || this.#phase !== "in") return;
       this.#phase = "rest";
       this.#heading = null;
@@ -458,8 +458,7 @@ class Mover {
   #endAlong() {
     this.#stopLanding();
     this.#unlaid.clear();
-    this.along.stopAnimation();
-    this.along.setValue(0);
+    this.along.set(0);
     this.#phase = "rest";
     this.#target = null;
     this.#heading = null;
@@ -514,7 +513,9 @@ export function Moving({ children }: { children: ReactNode }) {
       style={[styles.fill, styles.clipped]}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
     >
-      <Animated.View style={[styles.fill, movedStyle(moves, width)]}>{children}</Animated.View>
+      <MovedView motion={moves.along} look={alongLook(moves, width)} style={styles.fill}>
+        <Animated.View style={[styles.fill, grownStyle(moves)]}>{children}</Animated.View>
+      </MovedView>
     </View>
   );
 }
@@ -622,22 +623,24 @@ export function MovingPaper({
       style={[styles.fill, zooming ? null : styles.clipped]}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
     >
-      <Animated.View style={[styles.fill, movedStyle(moves, width, grows)]}>
-        {content}
-        {turn && fitted ? (
-          <Animated.View
-            style={[styles.over, { opacity: turn.stage === "turning" ? 0 : moves.ruled }]}
-          >
-            <UnderTheLeaf
-              turning={ruledOver}
-              frame={{
-                camera: { x: fitted.left, y: fitted.top, scale: fitted.width / size.width },
-                size,
-              }}
-            />
-          </Animated.View>
-        ) : null}
-      </Animated.View>
+      <MovedView motion={moves.along} look={alongLook(moves, width)} style={styles.fill}>
+        <Animated.View style={[styles.fill, grownStyle(moves, grows)]}>
+          {content}
+          {turn && fitted ? (
+            <Animated.View
+              style={[styles.over, { opacity: turn.stage === "turning" ? 0 : moves.ruled }]}
+            >
+              <UnderTheLeaf
+                turning={ruledOver}
+                frame={{
+                  camera: { x: fitted.left, y: fitted.top, scale: fitted.width / size.width },
+                  size,
+                }}
+              />
+            </Animated.View>
+          ) : null}
+        </Animated.View>
+      </MovedView>
     </View>
   );
 }
@@ -694,22 +697,20 @@ function grow(grows: Grows, { x, y, scale }: Moved) {
   grows.scale.setValue(scale);
 }
 
-function movedStyle(moves: Moves, width: number, grows?: Grows) {
-  const { along, zoom } = moves;
-  if (moves.dissolves) {
-    const shown = along.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
-    return { opacity: Animated.multiply(shown, zoom) };
-  }
-  const slid = {
-    translateX: along.interpolate({ inputRange: [-1, 1], outputRange: [-width, width] }),
-  };
+function alongLook(moves: Moves, width: number): MovedLook {
+  if (moves.dissolves) return { opacity: { at: [-1, 0, 1], is: [0, 1, 0] } };
+  return { translateX: { at: [-1, 1], is: [-width, width] } };
+}
+
+function grownStyle(moves: Moves, grows?: Grows) {
+  const { zoom } = moves;
+  if (moves.dissolves) return { opacity: zoom };
   const opacity = zoom.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] });
-  if (!grows) return { opacity, transform: [slid] };
+  if (!grows) return { opacity };
   const left = Animated.subtract(1, zoom);
   return {
     opacity,
     transform: [
-      slid,
       { translateX: Animated.multiply(grows.x, left) },
       { translateY: Animated.multiply(grows.y, left) },
       { scale: Animated.add(1, Animated.multiply(Animated.subtract(grows.scale, 1), left)) },
