@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "io.github.martin-ez.foyer",
       "supportsTablet": true,
-      "isTabletOnly": true
+      "isTabletOnly": true,
+      "deploymentTarget": "17.0"
     },
     "web": {
       "bundler": "metro",

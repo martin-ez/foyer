@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description    = 'Draws the stroke being written with PencilKit, inside the page that iOS zooms, and turns handwriting in fields into typed text.'
   s.author         = ''
   s.homepage       = 'https://docs.expo.dev/modules/'
-  s.platforms      = { :ios => '16.4' }
+  s.platforms      = { :ios => '17.0' }
   s.source         = { git: '' }
   s.static_framework = true
 
