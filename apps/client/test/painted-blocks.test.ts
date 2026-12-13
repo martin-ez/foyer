@@ -7,13 +7,16 @@ import {
   dayTimeline,
   heightOfTime,
   monthLayout,
-  monthSquare,
   weekLayout,
   weekPageSize,
 } from "@foyer/shared";
 import { type OtherEvent, OtherEventSchema } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { describe, expect, it } from "vitest";
-import { type PaintMeasures, paintedBlocks } from "../src/calendar/painted-blocks";
+import {
+  otherEventsByDay,
+  type PaintMeasures,
+  paintedBlocks,
+} from "../src/calendar/painted-blocks";
 import { describeTime, momentInLocalDay } from "../src/page/calendar-date";
 
 const measures: PaintMeasures = {
@@ -21,8 +24,6 @@ const measures: PaintMeasures = {
   padding: 3,
   title: 16,
   time: 14,
-  fromDate: 64,
-  fromSmallDate: 96,
 };
 const timeline = dayTimeline(a4Portrait);
 const monday = "2026-12-14";
@@ -65,7 +66,7 @@ describe("shading a day's page", () => {
       width: dayColumn.width - 8,
       height: heightOfTime(timeline, 10 * 60) - heightOfTime(timeline, 9 * 60),
     });
-    expect(block?.words).toEqual({ title: "Standup", time: hours(9 * 60, 10 * 60) });
+    expect(block?.words).toEqual({ title: "Standup", time: hours(9 * 60, 10 * 60), small: false });
   });
 
   it("shades the day's all-day events together, in a small line between its head and its timeline", () => {
@@ -85,7 +86,7 @@ describe("shading a day's page", () => {
           width: dayColumn.width - 8,
           height: timeline.top - dayColumn.head,
         },
-        words: { lines: [{ time: "", title: "Bank holiday · Conference" }], more: 0 },
+        words: { title: "Bank holiday · Conference", time: null, small: true },
       },
     ]);
     const [strip] = blocks;
@@ -104,10 +105,10 @@ describe("shading a day's page", () => {
     );
 
     expect(blocks.map(({ box, words }) => [box.height, words])).toEqual([
-      [measures.title + measures.padding, { title: "Call", time: null }],
+      [measures.title + measures.padding, { title: "Call", time: null, small: false }],
       [
         heightOfTime(timeline, 16 * 60) - heightOfTime(timeline, 15 * 60),
-        { title: "Review", time: hours(15 * 60, 16 * 60) },
+        { title: "Review", time: hours(15 * 60, 16 * 60), small: false },
       ],
       [heightOfTime(timeline, 16 * 60) - heightOfTime(timeline, 15 * 60 + 5), null],
     ]);
@@ -121,7 +122,7 @@ describe("shading a day's page", () => {
     );
 
     expect(blocks[0]?.box.height).toBeLessThan(measures.title + measures.time + measures.padding);
-    expect(blocks[0]?.words).toEqual({ title: "Catch-up", time: null });
+    expect(blocks[0]?.words).toEqual({ title: "Catch-up", time: null, small: false });
   });
 
   it("keeps an event that ends at midnight on its own day", () => {
@@ -154,82 +155,45 @@ describe("shading a week's page", () => {
     const tuesdayColumn = layout.days[1]?.box;
 
     expect(blocks.map(({ key }) => key.split(" ")[0])).toEqual([monday, tuesday]);
-    expect(blocks[0]?.words).toEqual({ title: "Night shift", time: hours(20 * 60, 8 * 60) });
+    expect(blocks[0]?.words).toEqual({
+      title: "Night shift",
+      time: hours(20 * 60, 8 * 60),
+      small: false,
+    });
     expect(blocks[1]?.box.x).toBe((tuesdayColumn?.x ?? 0) + measures.inset);
     expect(blocks[1]?.box.y).toBe(timeline.top);
-    expect(blocks[1]?.words).toEqual({ title: "Night shift", time: hours(20 * 60, 8 * 60) });
+    expect(blocks[1]?.words).toEqual(blocks[0]?.words);
   });
 });
 
-describe("shading a month's page", () => {
+describe("a month's page", () => {
   const layout = monthLayout("2026-12", { width: 0, height: 0 });
-  const square = layout.days.find(({ date }) => date === monday)?.box;
+  const dates = layout.days.map(({ date }) => date);
 
-  it("prints a day's events right of its date, all-day ones first", () => {
-    const [block] = paintedBlocks(
-      layout,
-      [timed("Standup", monday, 9 * 60, 10 * 60), allDay("Bank holiday", monday)],
-      measures,
+  it("shades nothing, its days counting the events instead", () => {
+    expect(paintedBlocks(layout, [timed("Standup", monday, 9 * 60, 10 * 60)], measures)).toEqual(
+      [],
     );
-
-    expect(block?.box).toEqual({
-      x: (square?.x ?? 0) + measures.fromDate,
-      y: (square?.y ?? 0) + monthSquare.date.y,
-      width: (square?.width ?? 0) - measures.fromDate - monthSquare.date.x,
-      height: 2 * measures.time + measures.padding,
-    });
-    expect(block?.words).toEqual({
-      lines: [
-        { time: "", title: "Bank holiday" },
-        { time: describeTime(9 * 60), title: "Standup" },
-      ],
-      more: 0,
-    });
   });
 
-  it("says how many more there are when they don't fit", () => {
-    const [block] = paintedBlocks(
-      layout,
+  it("counts each day's events, on each day they reach into", () => {
+    const counts = otherEventsByDay(
       [
         timed("Standup", monday, 9 * 60, 10 * 60),
-        timed("Lunch", monday, 12 * 60, 13 * 60),
-        timed("Review", monday, 15 * 60, 16 * 60),
+        timed("Night shift", monday, 20 * 60, 8 * 60, tuesday),
+        allDay("Conference", "2026-12-13", tuesday),
+        timed("Late show", "2026-12-13", 21 * 60, 0, monday),
       ],
-      measures,
+      dates,
     );
 
-    expect(block?.words).toEqual({
-      lines: [{ time: describeTime(9 * 60), title: "Standup" }],
-      more: 2,
-    });
+    expect(Object.fromEntries(counts)).toEqual({ "2026-12-13": 2, [monday]: 3, [tuesday]: 2 });
   });
 
-  it("fits its lines in the date's row, starting them nearer its top when they nearly fill it", () => {
-    const roomy = { ...measures, padding: 6, time: 15 };
-    const [block] = paintedBlocks(
-      layout,
-      [timed("Standup", monday, 9 * 60, 10 * 60), timed("Lunch", monday, 12 * 60, 13 * 60)],
-      roomy,
+  it("counts nothing on days without events, or without any events", () => {
+    expect(otherEventsByDay([timed("Standup", monday, 9 * 60, 10 * 60)], ["2026-12-20"])).toEqual(
+      new Map(),
     );
-
-    expect(block?.box.height).toBe(monthSquare.date.height);
-    expect((block?.above ?? 0) + 2 * roomy.time).toBeLessThanOrEqual(monthSquare.date.height);
-  });
-
-  it("shades without words on a month too small to print on, clear of its larger date", () => {
-    const [block] = paintedBlocks(
-      layout,
-      [timed("Standup", monday, 9 * 60, 10 * 60)],
-      measures,
-      true,
-    );
-
-    expect(block?.words).toBeNull();
-    expect(block?.box).toEqual({
-      x: (square?.x ?? 0) + measures.fromSmallDate,
-      y: (square?.y ?? 0) + monthSquare.date.y,
-      width: (square?.width ?? 0) - measures.fromSmallDate - monthSquare.date.x,
-      height: monthSquare.date.height,
-    });
+    expect(otherEventsByDay([], dates)).toEqual(new Map());
   });
 });

@@ -1,7 +1,16 @@
-import { expect, type Page, test } from "@playwright/test";
-import { columnInView, describeTimeInBrowser, describeWeekday, openWeek } from "./calendar-pages";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  backToToday,
+  columnInView,
+  describeMonthOfWeekday,
+  describeTimeInBrowser,
+  describeWeekday,
+  openWeek,
+  show,
+} from "./calendar-pages";
 import { accountMenu, connectAtFakeGoogle, openAccount, readGoogleNow } from "./google-calendar";
 import { allCardsHeading, closeAllCards, openCard } from "./moving";
+import { describeMonthInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
@@ -57,6 +66,28 @@ async function showWork(page: Page, title: string) {
   return page.getByText(title, { exact: true });
 }
 
+async function showWednesdayInMonth(page: Page): Promise<Locator> {
+  if ((await allCardsHeading(page).count()) > 0) await closeAllCards(page);
+  await openCard(page, "Calendar");
+  await show(page, "Month");
+  await backToToday(page);
+  await expect(
+    page.getByLabel(await describeMonthInBrowser(page, 0), { exact: true }),
+  ).toBeVisible();
+  const month = await describeMonthOfWeekday(page, 1, 2);
+  if (month !== (await describeMonthInBrowser(page, 0))) {
+    await page.getByRole("button", { name: "Next month" }).click();
+  }
+  await expect(page.getByLabel(month, { exact: true })).toBeVisible();
+  const day = await describeWeekday(page, 1, 2);
+  return page.getByRole("button", { name: new RegExp(`^(Pick|Open) ${day}(, |$)`) });
+}
+
+async function eventsOn(square: Locator): Promise<number> {
+  const name = (await square.getAttribute("aria-label")) ?? "";
+  return Number(/(\d+) events?$/.exec(name)?.[1] ?? 0);
+}
+
 async function showWednesday(page: Page) {
   if ((await allCardsHeading(page).count()) > 0) await closeAllCards(page);
   await openCard(page, "Calendar");
@@ -85,6 +116,23 @@ test("paints a calendar the member shows on their week, until they hide it", asy
   await expect(shown).not.toBeChecked();
   await showWednesday(page);
   await expect(painted).toHaveCount(0);
+});
+
+test("counts a calendar the member shows among each day's events on their month, without shading it", async ({
+  page,
+}) => {
+  const painted = await showWork(page, `Standup ${Date.now()}`);
+  const wednesday = await showWednesdayInMonth(page);
+  const events = await eventsOn(wednesday);
+
+  expect(events).toBeGreaterThan(0);
+  await expect(painted).toHaveCount(0);
+
+  const shown = (await otherCalendars(page)).getByRole("checkbox", { name: "Work", exact: true });
+  await shown.click();
+  await expect(shown).not.toBeChecked();
+  await showWednesdayInMonth(page);
+  await expect.poll(() => eventsOn(wednesday)).toBe(events - 1);
 });
 
 test("asks to read the member's other calendars again when they reconnect with some shown", async ({

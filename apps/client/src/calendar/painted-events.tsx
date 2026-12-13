@@ -21,27 +21,16 @@ const measures: PaintMeasures = {
   padding: painted.padding,
   title: Number(titleLook.lineHeight),
   time: Number(timeLook.lineHeight),
-  fromDate: painted.fromDate,
-  fromSmallDate: painted.fromSmallDate,
 };
 
-/** The events of the member's other calendars, shaded on a calendar page in pencil as time already
- *  taken, under everything on it, as part of the paper that nothing can tap, move or open. `small`
- *  on a month too small to print on. */
-export function PaintedEvents({
-  layout,
-  small = false,
-}: {
-  layout: CalendarLayout;
-  small?: boolean;
-}) {
+/** The events of the member's other calendars, shaded in pencil on a day's or a week's page as
+ *  time already taken, under everything on it, as part of the paper that nothing can tap, move or
+ *  open. */
+export function PaintedEvents({ layout }: { layout: CalendarLayout }) {
   const { state } = useHousehold();
   const scale = useSheetScale();
   const events = state.otherEvents;
-  const blocks = useMemo(
-    () => paintedBlocks(layout, events.values(), measures, small),
-    [layout, events, small],
-  );
+  const blocks = useMemo(() => paintedBlocks(layout, events.values(), measures), [layout, events]);
   return (
     <>
       {blocks.map((block) => (
@@ -90,6 +79,7 @@ function Shaded({
         apart={painted.apart / scale}
         stroke={stroke}
         colour={colours.shading}
+        faded={colours.shadingFaded}
         seed={key}
         clear={clear}
       />
@@ -103,31 +93,9 @@ function Shaded({
 }
 
 function Words({ words }: { words: NonNullable<PaintedWords> }) {
-  if ("lines" in words) {
-    return (
-      <>
-        {words.lines.map(({ time, title }, index) => (
-          <Text
-            // biome-ignore lint/suspicious/noArrayIndexKey: a day's events keep their order.
-            key={index}
-            style={[styles.title, styles.inSquare]}
-            numberOfLines={1}
-          >
-            {time === "" ? null : <Text style={styles.time}>{time} </Text>}
-            {title}
-          </Text>
-        ))}
-        {words.more > 0 ? (
-          <Text style={styles.time} numberOfLines={1}>
-            +{words.more} more
-          </Text>
-        ) : null}
-      </>
-    );
-  }
   return (
     <>
-      <Text style={styles.title} numberOfLines={1}>
+      <Text style={words.small ? [styles.title, styles.small] : styles.title} numberOfLines={1}>
         {words.title}
       </Text>
       {words.time === null ? null : (
@@ -143,6 +111,7 @@ const styles = StyleSheet.create({
   block: {
     position: "absolute",
     borderColor: colours.shading,
+    borderStyle: "dashed",
     borderRadius: painted.corner,
     paddingHorizontal: painted.padding,
     pointerEvents: "none",
@@ -151,5 +120,5 @@ const styles = StyleSheet.create({
   words: { position: "relative", alignSelf: "flex-start", maxWidth: "100%" },
   title: titleLook,
   time: timeLook,
-  inSquare: { fontSize: timeLook.fontSize, lineHeight: timeLook.lineHeight },
+  small: { fontSize: timeLook.fontSize, lineHeight: timeLook.lineHeight },
 });

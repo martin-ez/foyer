@@ -1,7 +1,7 @@
 import type { Box } from "@foyer/shared";
 import { useMemo } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { hatching, type Line, strokeSpans } from "./strokes";
+import { hatching, type Line, type Stroke, strokeSpans } from "./strokes";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
@@ -598,15 +598,16 @@ export function Writing({
 
 const writingShareOfHeight = { step: 0.47, high: 0.25, low: 0.72 };
 
-/** Pencil shading hatched across a box `width` by `height` points, its strokes `stroke` wide and
- *  about `apart` from each other, uneven as by hand but the same for the same `seed`, and kept
- *  `clear` of a box within it, such as around words. Screen readers skip it. */
+/** Pencil shading hatched in `colour` across a box `width` by `height` points, its strokes `stroke`
+ *  wide and about `apart` apart, uneven as by hand but the same for the same `seed`, and fading to
+ *  `faded` short of `clear`, a box within it such as around words. Screen readers skip it. */
 export function Hatching({
   width,
   height,
   apart,
   stroke,
   colour,
+  faded,
   seed,
   clear,
 }: {
@@ -615,6 +616,7 @@ export function Hatching({
   apart: number;
   stroke: number;
   colour: string;
+  faded: string;
   seed: string;
   clear?: Box;
 }) {
@@ -634,15 +636,41 @@ export function Hatching({
   );
   return (
     <View aria-hidden style={[styles.over, { width, height }]}>
-      {strokes.map((line, index) => (
+      {strokes.map((each, index) => (
         <View
           // biome-ignore lint/suspicious/noArrayIndexKey: hatching's strokes never change order.
           key={index}
-          style={markStyle({ line }, 1, stroke, colour)}
+          style={hatchStyle(each, stroke, colour, faded)}
         />
       ))}
     </View>
   );
+}
+
+function hatchStyle(
+  { line: [x1, y1, x2, y2], fadeStart, fadeEnd }: Stroke,
+  width: number,
+  colour: string,
+  faded: string,
+) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  const solidFrom = (100 * fadeStart) / length;
+  const solidTo = 100 - (100 * fadeEnd) / length;
+  const shade =
+    fadeStart === 0 && fadeEnd === 0
+      ? { backgroundColor: colour }
+      : {
+          backgroundImage: `linear-gradient(to right, ${fadeStart > 0 ? faded : colour} 0%, ${colour} ${solidFrom}%, ${colour} ${solidTo}%, ${fadeEnd > 0 ? faded : colour} 100%)`,
+        };
+  return {
+    position: "absolute",
+    left: (x1 + x2) / 2 - length / 2,
+    top: (y1 + y2) / 2 - width / 2,
+    width: length,
+    height: width,
+    ...shade,
+    transform: [{ rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` }],
+  } as const;
 }
 
 /** A note's first page in small, `size` points tall: a sheet of paper with the start of its

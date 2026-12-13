@@ -7,22 +7,17 @@ import {
   dayColumn,
   dayTimeline,
   heightOfTime,
-  monthSquare,
 } from "@foyer/shared";
 import type { OtherEvent } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { describeTime, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
 
-/** A block shaded on a calendar page for the events of the member's other calendars, in the page's
- *  points, keyed to stay the same while they do, with the words printed on it `above` its top. */
+/** A block shaded on a day's column for an event of the member's other calendars, in the page's
+ *  points, keyed to stay the same while it does, with the words printed on it `above` its top. */
 export type PaintedBlock = { key: string; box: Box; words: PaintedWords; above: number };
 
-/** What a painted block prints: nothing; an event's title, with its time under it where there's
- *  room; or lines set small, each a time, if any, before titles, and how many more events there
- *  are than lines. */
-export type PaintedWords =
-  | null
-  | { title: string; time: string | null }
-  | { lines: { time: string; title: string }[]; more: number };
+/** What a painted block prints: nothing, or an event's title with its time under it where there's
+ *  room, set `small` where only a small line fits, as in the strip under a day's head. */
+export type PaintedWords = null | { title: string; time: string | null; small: boolean };
 
 /** How a painted block is laid out on a page, in its points. */
 export type PaintMeasures = {
@@ -32,12 +27,8 @@ export type PaintMeasures = {
   padding: number;
   /** How tall a line of an event's title is. */
   title: number;
-  /** How tall a line of an event's time is, and a line of a month's square. */
+  /** How tall a line of an event's time is, and a small line. */
   time: number;
-  /** How far into a month's square it starts, right of the date. */
-  fromDate: number;
-  /** How far into a month's square it starts where the month is too small to print on. */
-  fromSmallDate: number;
 };
 
 type OnDay = {
@@ -45,29 +36,38 @@ type OnDay = {
   allDay: boolean;
   from: number;
   to: number;
-  startsThatDay: boolean;
   time: string;
 };
 
-/** The blocks a calendar page shades for the member's other calendars' events, by the device's
- *  clock: down a day's column from start to end, all-day ones under its head, or right of a
- *  month's date in two lines at most, without words when `small`. */
+/** The blocks a day's or a week's page shades for the member's other calendars' events, by the
+ *  device's clock: down a day's column from start to end, and all-day ones under its head. */
 export function paintedBlocks(
   layout: CalendarLayout,
   events: Iterable<OtherEvent>,
   measures: PaintMeasures,
-  small = false,
 ): PaintedBlock[] {
   const all = [...events];
-  if (all.length === 0) return [];
-  const onDays = layout.head !== null || layout.band !== null;
+  if (all.length === 0 || (layout.head === null && layout.band === null)) return [];
   return layout.days.flatMap(({ date, box }) => {
     const today = otherEventsOnDay(all, date);
-    if (today.length === 0) return [];
-    return onDays
-      ? paintedInColumn(layout, date, box, today, measures)
-      : paintedInSquare(date, box, today, measures, small);
+    return today.length === 0 ? [] : paintedInColumn(layout, date, box, today, measures);
   });
+}
+
+/** How many of the member's other calendars' events reach into each of `dates`, by the device's
+ *  clock, leaving out the days they don't. */
+export function otherEventsByDay(
+  events: Iterable<OtherEvent>,
+  dates: Iterable<string>,
+): Map<string, number> {
+  const all = [...events];
+  const counts = new Map<string, number>();
+  if (all.length === 0) return counts;
+  for (const date of dates) {
+    const count = otherEventsOnDay(all, date).length;
+    if (count > 0) counts.set(date, count);
+  }
+  return counts;
 }
 
 function paintedInColumn(
@@ -88,11 +88,8 @@ function paintedInColumn(
     blocks.push({
       key: `${date} all day`,
       box: { x, y: top, width, height },
-      words: {
-        lines: [{ time: "", title: allDay.map(({ event }) => event.title).join(" · ") }],
-        more: 0,
-      },
-      above: wordsAbove(height, time, padding),
+      words: { title: allDay.map(({ event }) => event.title).join(" · "), time: null, small: true },
+      above: Math.max(0, Math.min(padding / 2, (height - time) / 2)),
     });
   }
   let printedTo = Number.NEGATIVE_INFINITY;
@@ -105,44 +102,13 @@ function paintedInColumn(
     blocks.push({
       key: `${date} ${each.event.id}`,
       box: { x, y: top, width, height: bottom - top },
-      words: roomy ? { title: each.event.title, time: timed ? each.time : null } : null,
+      words: roomy
+        ? { title: each.event.title, time: timed ? each.time : null, small: false }
+        : null,
       above: padding / 2,
     });
   }
   return blocks;
-}
-
-function paintedInSquare(
-  date: string,
-  square: Box,
-  events: OnDay[],
-  { padding, time, fromDate, fromSmallDate }: PaintMeasures,
-  small: boolean,
-): PaintedBlock[] {
-  const row = monthSquare.date;
-  const from = small ? fromSmallDate : fromDate;
-  const x = square.x + from;
-  const width = square.width - from - row.x;
-  const box = (height: number) => ({ x, y: square.y + row.y, width, height });
-  if (small) return [{ key: `${date} painted`, box: box(row.height), words: null, above: 0 }];
-  const room = Math.floor(row.height / time);
-  const fits = events.length <= room ? events.length : Math.max(room - 1, 0);
-  const lines = Math.min(events.length, room);
-  const height = Math.min(lines * time + padding, row.height);
-  return [
-    {
-      key: `${date} painted`,
-      box: box(height),
-      above: wordsAbove(height, lines * time, padding),
-      words: {
-        lines: events.slice(0, fits).map(({ event, allDay, from, startsThatDay }) => ({
-          time: allDay || !startsThatDay ? "" : describeTime(from),
-          title: event.title,
-        })),
-        more: events.length - fits,
-      },
-    },
-  ];
 }
 
 function otherEventsOnDay(events: readonly OtherEvent[], date: string): OnDay[] {
@@ -159,7 +125,6 @@ function otherEventsOnDay(events: readonly OtherEvent[], date: string): OnDay[] 
               allDay: true,
               from: 0,
               to: 0,
-              startsThatDay: event.startsOn === date,
               time: "",
             },
           ]
@@ -178,7 +143,6 @@ function otherEventsOnDay(events: readonly OtherEvent[], date: string): OnDay[] 
         allDay: false,
         from: minutesFrom(from),
         to: minutesFrom(to),
-        startsThatDay: starts >= dayStart,
         time: `${clockAt(starts)} – ${clockAt(ends)}`,
       },
     ];
@@ -195,8 +159,4 @@ function otherEventsOnDay(events: readonly OtherEvent[], date: string): OnDay[] 
 function clockAt(at: number): string {
   const moment = new Date(at);
   return describeTime(moment.getHours() * 60 + moment.getMinutes());
-}
-
-function wordsAbove(height: number, words: number, padding: number): number {
-  return Math.max(0, Math.min(padding / 2, (height - words) / 2));
 }

@@ -113,7 +113,9 @@ describe("hatching", () => {
     const strokes = hatching(120, 40, 5, "standup");
 
     expect(strokes.length).toBeGreaterThan(0);
-    for (const [x1, y1, x2, y2] of strokes) {
+    for (const {
+      line: [x1, y1, x2, y2],
+    } of strokes) {
       expect([within(x1, 120), within(x2, 120), within(y1, 40), within(y2, 40)]).toEqual([
         true,
         true,
@@ -129,7 +131,7 @@ describe("hatching", () => {
     const apart = 5;
     const strokes = hatching(120, 40, apart, "standup");
     const nearest = (x: number, y: number) =>
-      Math.min(...strokes.map((line) => distanceTo(line, x, y)));
+      Math.min(...strokes.map(({ line }) => distanceTo(line, x, y)));
 
     for (let x = apart; x <= 120 - apart; x += 1) {
       for (let y = apart; y <= 40 - apart; y += 1) {
@@ -156,7 +158,9 @@ describe("hatching", () => {
       x > clear.x + 1e-6 && x < clear.width - 1e-6 && y > clear.y + 1e-6 && y < clear.height - 1e-6;
 
     expect(strokes.length).toBeGreaterThan(0);
-    for (const [x1, y1, x2, y2] of strokes) {
+    for (const {
+      line: [x1, y1, x2, y2],
+    } of strokes) {
       for (let step = 0; step <= 20; step++) {
         const along = step / 20;
         expect(inside(x1 + (x2 - x1) * along, y1 + (y2 - y1) * along)).toBe(false);
@@ -167,10 +171,41 @@ describe("hatching", () => {
   it("keeps the strokes that don't reach what it keeps clear of as they were", () => {
     const clear = { x: 0, y: 0, width: 60, height: 20 };
     const reaches = (line: Line) => distanceToBox(line, clear) < 1;
-    const untouched = hatching(120, 40, 5, "standup").filter((line) => !reaches(line));
+    const untouched = hatching(120, 40, 5, "standup").filter(({ line }) => !reaches(line));
 
     expect(untouched.length).toBeGreaterThan(0);
     expect(hatching(120, 40, 5, "standup", clear)).toEqual(expect.arrayContaining(untouched));
+  });
+
+  it("fades no stroke where it keeps nothing clear", () => {
+    const fades = hatching(120, 40, 5, "standup").filter(
+      ({ fadeStart, fadeEnd }) => fadeStart > 0 || fadeEnd > 0,
+    );
+
+    expect(fades).toEqual([]);
+  });
+
+  it("fades strokes out over about three times `apart` at the end that stops short of what it keeps clear of", () => {
+    const apart = 5;
+    const clear = { x: 0, y: 0, width: 60, height: 20 };
+    const faded = hatching(120, 40, apart, "standup", clear).filter(
+      ({ fadeStart, fadeEnd }) => fadeStart > 0 || fadeEnd > 0,
+    );
+    const away = (x: number, y: number) => distanceToBox([x, y, x, y], clear);
+
+    expect(faded.length).toBeGreaterThan(0);
+    for (const {
+      line: [x1, y1, x2, y2],
+      fadeStart,
+      fadeEnd,
+    } of faded) {
+      const [fading, other] =
+        fadeStart > 0 ? [away(x1, y1), away(x2, y2)] : [away(x2, y2), away(x1, y1)];
+      expect(Math.min(fadeStart, fadeEnd)).toBe(0);
+      expect(Math.max(fadeStart, fadeEnd)).toBeLessThanOrEqual(3 * apart);
+      expect(fading).toBeLessThanOrEqual(0.4 * apart + 1e-6);
+      expect(fading).toBeLessThan(other);
+    }
   });
 
   it("draws nothing in a box without room, or without room between strokes", () => {

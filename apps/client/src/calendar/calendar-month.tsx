@@ -18,7 +18,7 @@ import { allDayOn, countOnDay, monthStickers, moreInHead } from "./day-stickers"
 import { monthHeightByWidth } from "./month-layout";
 import { MovingPaper } from "./moving";
 import { useOpenedOnDay } from "./opened-on-day";
-import { PaintedEvents } from "./painted-events";
+import { otherEventsByDay } from "./painted-blocks";
 import { PinchesBetweenPapers } from "./paper-pinch";
 
 /** The Calendar on a month, with the view's day ringed and its page under it on a phone, which a tap
@@ -150,6 +150,19 @@ function MonthPage({
     () => calendarLayout(pageId, { width: pageWidth, height: pageHeight }),
     [pageId, pageWidth, pageHeight],
   );
+  const otherEvents = state.otherEvents;
+  const others = useMemo(
+    () =>
+      otherEventsByDay(
+        otherEvents.values(),
+        (layout?.days ?? []).map(({ date }) => date),
+      ),
+    [otherEvents, layout],
+  );
+  const countOn = (date: string) => {
+    const { tasks, events } = countOnDay(date, state.items.values(), state.stickers.values());
+    return { tasks, events: events + (others.get(date) ?? 0) };
+  };
   const tap = (at: { x: number; y: number }) => {
     const tapped = tapOnCalendar(pageId, size, at);
     if (tapped !== null) onTapDay(tapped.date);
@@ -174,12 +187,11 @@ function MonthPage({
           onPointed={onPointed}
           withTools={withTools}
         >
-          {layout ? <PaintedEvents layout={layout} small={!wide} /> : null}
           {layout ? (
             <CalendarLabels
               layout={layout}
               today={today}
-              countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
+              countOn={countOn}
               allDayOn={(date) => allDayOn(date, state.stickers.values())}
               moreOn={(date) => moreInHead(date, state.stickers.values())}
               picked={picked}
