@@ -49,7 +49,9 @@ export function newLiveConnection(now: number): LiveConnection {
 }
 
 /** Keeps track of which page each connected device is on and where it's pointing, and tells the
- *  devices on a page about each other. Only the day's count of positions is stored. */
+ *  devices on a page about each other. Where a member last pointed stays on the page while another
+ *  of their devices is there, such as a connection opened again before the old one closed. Only
+ *  the day's count of positions is stored. */
 export class LiveLane {
   readonly #ctx: DurableObjectState;
   readonly #canSeePage: (memberId: string, pageId: string) => boolean;
@@ -75,6 +77,7 @@ export class LiveLane {
     const device = this.#device(socket);
     if (!device) return;
     const left = device.live.page?.id;
+    this.#handOver(device, now);
     const visible = this.#canSeePage(device.attachment.memberId, pageId);
     device.live.page = visible ? { id: pageId, position: null, pointedAt: 0 } : null;
     device.live.heardAt = now;
@@ -92,6 +95,7 @@ export class LiveLane {
     const device = this.#device(socket);
     if (!device) return;
     const left = device.live.page?.id;
+    this.#handOver(device, now);
     device.live.page = null;
     device.live.heardAt = now;
     this.#keep(device);
@@ -152,6 +156,7 @@ export class LiveLane {
     if (!attachment?.live) return;
     const device = { socket, attachment, live: attachment.live };
     const left = device.live.page?.id;
+    this.#handOver(device, now);
     this.#savePoints(device.live, now);
     device.live.page = null;
     this.#keep(device);
@@ -187,6 +192,22 @@ export class LiveLane {
       } catch {}
     }
     this.#scheduleSilenceCheck(now);
+  }
+
+  #handOver(device: Device, now: number): void {
+    const page = device.live.page;
+    if (!page?.position) return;
+    const memberId = device.attachment.memberId;
+    const others = this.#onPage(page.id, now).filter(
+      (other) => other.socket !== device.socket && other.attachment.memberId === memberId,
+    );
+    const pointedSince = others.some(
+      ({ live }) => live.page?.position && live.page.pointedAt >= page.pointedAt,
+    );
+    const [heir] = others;
+    if (!heir?.live.page || pointedSince) return;
+    heir.live.page = { ...heir.live.page, position: page.position, pointedAt: page.pointedAt };
+    this.#keep(heir);
   }
 
   #announce(pageId: string, now: number): void {

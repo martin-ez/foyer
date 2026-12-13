@@ -392,6 +392,56 @@ describe("where people point", () => {
     ]);
   });
 
+  it("keeps where someone pointed once the connection they pointed from closes after they entered again", async () => {
+    const [alexs, samsOld] = await onPage(today, alex, sam);
+    samsOld.point(1, 2);
+    await samsOld.settle();
+    const samsNew = await connect(sam);
+    samsNew.enter(today);
+    await samsNew.next("here");
+    await alexs.all("here");
+
+    samsOld.close();
+
+    expect(describeHere(await alexs.next("here")).members).toEqual([
+      { memberId: samsOld.memberId, x: 1, y: 2 },
+    ]);
+  });
+
+  it.each([
+    ["leaves the page", (device: Device) => device.leave()],
+    ["moves to another page", (device: Device) => device.enter(tomorrow)],
+  ])(
+    "keeps where someone pointed from a device that %s while another of theirs stays",
+    async (_, goes) => {
+      const [alexs, samsPhone] = await onPage(today, alex, sam, sam);
+      samsPhone.point(1, 2);
+      await samsPhone.settle();
+
+      goes(samsPhone);
+
+      expect(describeHere(await alexs.next("here")).members).toEqual([
+        { memberId: samsPhone.memberId, x: 1, y: 2 },
+      ]);
+    },
+  );
+
+  it("keeps where someone pointed last when another of their devices pointed after the one that leaves", async () => {
+    fakeClock();
+    const [alexs, samsPhone, samsTablet] = await onPage(today, alex, sam, sam);
+    samsPhone.point(1, 2);
+    await samsPhone.settle();
+    vi.advanceTimersByTime(1000);
+    samsTablet.point(3, 4);
+    await samsTablet.settle();
+
+    samsPhone.leave();
+
+    expect(describeHere(await alexs.next("here")).members).toEqual([
+      { memberId: samsTablet.memberId, x: 3, y: 4 },
+    ]);
+  });
+
   it("passes nothing on from a device on no page", async () => {
     const [alexs] = await onPage(today, alex);
     const sams = await connect(sam);
