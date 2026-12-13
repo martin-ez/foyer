@@ -1,6 +1,14 @@
+import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ReactNode, useMemo, useRef, useState } from "react";
-import { ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type HostInstance,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { ShareCalendarReminder } from "../calendar/google-calendar-views";
 import type { Place } from "../cards/card-contents";
 import { Button } from "../design/buttons";
@@ -13,15 +21,16 @@ import { useNotebook } from "../notebook/use-notebook";
 import { PageBesideList, type Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
-import { KeptWhileHidden, ViewPlaceContext } from "../shell/in-front";
+import { KeptWhileHidden, useInFront, ViewPlaceContext } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
 import { PapersOverList } from "../shell/papers-over-list";
 import { clearOfPile } from "../shell/pile-places";
 import { useLayOnArrival } from "../shell/place-swipe";
 import { Printed } from "../shell/printed";
 import { TitleRow } from "../shell/title-row";
+import { currentOccurrence } from "../tasks/repeats";
 import { TaskList } from "../tasks/task-list";
-import { spaceTree, whoTicked } from "../tasks/task-lists";
+import { spaceTree, tickedSinceShown, whoTicked } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { spaceCoverColour } from "./space-colours";
 import { SpaceChips, SpaceMenu } from "./space-tools";
@@ -78,7 +87,6 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const scroller = useRef<ScrollViewInstance>(null);
   const [spread, setSpread] = useState<Spread>("beside");
   const [notebookShown, setNotebookShown] = useState(false);
-  const tick = useTick();
   const open = useOpenItem();
   const notebook = useNotebook(spaceId, { onOpenItem: open });
   const [laidWide, setLaidWide] = useState(wide);
@@ -143,17 +151,12 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
         ]}
         scrollEnabled={!holding}
       >
-        <TaskList
+        <SpaceTasks
+          spaceId={spaceId}
           heading={name}
-          headingShown={false}
-          tasks={spaceTree(spaceId, state.items.values())}
-          ticked={whoTicked(state.items, state.completions.values())}
-          members={state.members}
-          onOpenTask={open}
-          onTick={tick}
-          onMove={archived ? undefined : (itemId, after) => sync.moveInList(itemId, after)}
-          carries={!archived}
+          archived={archived}
           scrollsIn={scroller}
+          onOpenTask={open}
           onHolding={setHolding}
         />
       </ScrollView>
@@ -215,6 +218,62 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
         onLay={(paper) => setNotebookShown(paper !== null)}
       />
     </>
+  );
+}
+
+function SpaceTasks({
+  spaceId,
+  heading,
+  archived,
+  scrollsIn,
+  onOpenTask,
+  onHolding,
+}: {
+  spaceId: string;
+  heading: string;
+  archived: boolean;
+  scrollsIn: RefObject<HostInstance | null>;
+  onOpenTask: (itemId: string) => void;
+  onHolding: (holding: boolean) => void;
+}) {
+  const { state, sync } = useHousehold();
+  const tick = useTick();
+  const inFront = useInFront();
+  const repeatingShown = useRef(new Map<string, Item>());
+  const kept = inFront
+    ? tickedSinceShown(repeatingShown.current, state.items, state.completions.values())
+    : new Map<string, { item: Item; doneBy: string }>();
+  const tasks = spaceTree(
+    spaceId,
+    [...state.items.values()].map((item) => kept.get(item.id)?.item ?? item),
+  );
+  const ticked = new Map([
+    ...whoTicked(state.items, state.completions.values()),
+    ...[...kept].map(([id, { doneBy }]) => [id, doneBy] as const),
+  ]);
+  const onTick = (itemId: string, ticking: boolean) => {
+    const was = kept.get(itemId)?.item;
+    tick(itemId, ticking, was ? currentOccurrence(was) : undefined);
+  };
+  useEffect(() => {
+    const repeating = tasks.flatMap(({ item }) => (item.repeat === "" ? [] : [item]));
+    repeatingShown.current = new Map(inFront ? repeating.map((item) => [item.id, item]) : []);
+  });
+
+  return (
+    <TaskList
+      heading={heading}
+      headingShown={false}
+      tasks={tasks}
+      ticked={ticked}
+      members={state.members}
+      onOpenTask={onOpenTask}
+      onTick={onTick}
+      onMove={archived ? undefined : (itemId, after) => sync.moveInList(itemId, after)}
+      carries={!archived}
+      scrollsIn={scrollsIn}
+      onHolding={onHolding}
+    />
   );
 }
 
