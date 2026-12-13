@@ -57,6 +57,8 @@ export class FakeGoogle {
   down = false;
   /** While true, Google refuses every event it's asked to create or change as invalid. */
   refusingEvents = false;
+  /** How many revocations Google has answered since the last reset. */
+  revocationsAnswered = 0;
   readonly #grants = new Map<string, Holder>();
   readonly #revoked = new Set<string>();
 
@@ -184,6 +186,7 @@ export class FakeGoogle {
     this.#revoked.clear();
     this.down = false;
     this.refusingEvents = false;
+    this.revocationsAnswered = 0;
   }
 
   #calendar(calendarId: string): FakeCalendar {
@@ -283,6 +286,7 @@ export class FakeGoogle {
   }
 
   #revoke(form: URLSearchParams): Response {
+    this.revocationsAnswered += 1;
     const read = readToken(form.get("token") ?? "");
     if (!read || this.#revoked.has(read.grant)) {
       return Response.json({ error: "invalid_token" }, { status: 400 });

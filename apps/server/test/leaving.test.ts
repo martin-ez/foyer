@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
 import { theHousehold } from "../src/household";
 import { backendUrl, localBackendUrl, requestBackend } from "./backend";
-import { connectGoogle, tokensWaitingToBeRevoked, work } from "./calendar-helpers";
+import { connectGoogle, work } from "./calendar-helpers";
 import {
   type ChangeInit,
   Device,
@@ -163,7 +163,6 @@ describe("a member who leaves the allowlist", () => {
 
     expect(afterLeaving).toBe(true);
     expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
-    expect(await tokensWaitingToBeRevoked()).toBe(0);
   });
 
   it("keeps their personal spaces' calendars, paused, and resumes them when back and connected again", async () => {

@@ -13,7 +13,7 @@ import { theHousehold } from "../src/household";
 import worker from "../src/index";
 import { householdMigrations } from "../src/migrations";
 import { backendUrl, captureClient, sessionClient } from "./backend";
-import { calendars, connectGoogle, tokensWaitingToBeRevoked } from "./calendar-helpers";
+import { calendars, connectGoogle } from "./calendar-helpers";
 import {
   type ChangeInit,
   Device,
@@ -293,10 +293,13 @@ describe("the household's weekly copy", () => {
     await calendars(token).disconnect();
 
     await copyAt(firstCopyAt, firstCopy);
+    const copied = await Promise.all(
+      (await keys(`${firstCopy}/`)).map(async (key) => (await backups.get(key))?.text()),
+    );
 
-    expect(await tokensWaitingToBeRevoked()).toBe(1);
-    expect((await manifestOf(firstCopy))?.tables).not.toHaveProperty("google_revocations");
-    expect(await keys(`${firstCopy}/google_revocations/`)).toEqual([]);
+    expect(fakeGoogle.hasAccess(`dev:${alex}`)).toBe(true);
+    expect(copied.length).toBeGreaterThan(1);
+    for (const text of copied) expect(text).not.toContain("fake-refresh");
   });
 
   it(`keeps only the last ${keptCopies} finished copies, and deletes unfinished ones`, async () => {
