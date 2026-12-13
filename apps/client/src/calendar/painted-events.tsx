@@ -1,22 +1,31 @@
-import type { CalendarLayout } from "@foyer/shared";
-import { useMemo } from "react";
+import type { Box, CalendarLayout } from "@foyer/shared";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { Hatching } from "../design/pictures";
 import { clipped } from "../design/styles";
-import { calendarPrint, colours, textStyle } from "../design/tokens";
+import { calendarPrint, colours, lines, textStyle } from "../design/tokens";
+import { useSheetScale } from "../page/page-scale";
 import { useHousehold } from "../shell/household";
-import { type PaintMeasures, paintedBlocks } from "./painted-blocks";
+import {
+  type PaintedBlock,
+  type PaintedWords,
+  type PaintMeasures,
+  paintedBlocks,
+} from "./painted-blocks";
 
 const { painted } = calendarPrint;
-const label = textStyle(painted.label);
+const titleLook = textStyle(painted.title);
+const timeLook = textStyle(painted.time);
 const measures: PaintMeasures = {
   inset: painted.inset,
   padding: painted.padding,
-  line: Number(label.lineHeight),
+  title: Number(titleLook.lineHeight),
+  time: Number(timeLook.lineHeight),
   fromDate: painted.fromDate,
   fromSmallDate: painted.fromSmallDate,
 };
 
-/** The events of the member's other calendars, painted on a calendar page as washes of time already
+/** The events of the member's other calendars, shaded on a calendar page in pencil as time already
  *  taken, under everything on it, as part of the paper that nothing can tap, move or open. `small`
  *  on a month too small to print on. */
 export function PaintedEvents({
@@ -27,6 +36,7 @@ export function PaintedEvents({
   small?: boolean;
 }) {
   const { state } = useHousehold();
+  const scale = useSheetScale();
   const events = state.otherEvents;
   const blocks = useMemo(
     () => paintedBlocks(layout, events.values(), measures, small),
@@ -34,18 +44,97 @@ export function PaintedEvents({
   );
   return (
     <>
-      {blocks.map(({ key, box, lines }) => (
-        <View
-          key={key}
-          style={[styles.block, { left: box.x, top: box.y, width: box.width, height: box.height }]}
-        >
-          {lines.map((line) => (
-            <Text key={line} style={styles.line} numberOfLines={1}>
-              {line}
-            </Text>
-          ))}
-        </View>
+      {blocks.map((block) => (
+        <Shaded key={block.key} block={block} scale={scale} />
       ))}
+    </>
+  );
+}
+
+function Shaded({
+  block: { key, box, words, above },
+  scale,
+}: {
+  block: PaintedBlock;
+  scale: number;
+}) {
+  const stroke = lines.hairline / scale;
+  const [written, setWritten] = useState<Box | null>(null);
+  const around = painted.padding / 2;
+  const clear =
+    words === null || written === null
+      ? undefined
+      : {
+          x: 0,
+          y: 0,
+          width: written.x + written.width + around,
+          height: written.y + written.height + around,
+        };
+  return (
+    <View
+      style={[
+        styles.block,
+        {
+          left: box.x,
+          top: box.y,
+          width: box.width,
+          height: box.height,
+          borderWidth: stroke,
+          paddingTop: above,
+        },
+      ]}
+    >
+      <Hatching
+        width={box.width}
+        height={box.height}
+        apart={painted.apart / scale}
+        stroke={stroke}
+        colour={colours.shading}
+        seed={key}
+        clear={clear}
+      />
+      {words === null ? null : (
+        <View style={styles.words} onLayout={({ nativeEvent }) => setWritten(nativeEvent.layout)}>
+          <Words words={words} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Words({ words }: { words: NonNullable<PaintedWords> }) {
+  if ("lines" in words) {
+    return (
+      <>
+        {words.lines.map(({ time, title }, index) => (
+          <Text
+            // biome-ignore lint/suspicious/noArrayIndexKey: a day's events keep their order.
+            key={index}
+            style={[styles.title, styles.inSquare]}
+            numberOfLines={1}
+          >
+            {time === "" ? null : <Text style={styles.time}>{time} </Text>}
+            {title}
+          </Text>
+        ))}
+        {words.more > 0 ? (
+          <Text style={styles.time} numberOfLines={1}>
+            +{words.more} more
+          </Text>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <Text style={styles.title} numberOfLines={1}>
+        {words.title}
+      </Text>
+      {words.time === null ? null : (
+        <Text style={styles.time} numberOfLines={1}>
+          {words.time}
+        </Text>
+      )}
     </>
   );
 }
@@ -53,14 +142,14 @@ export function PaintedEvents({
 const styles = StyleSheet.create({
   block: {
     position: "absolute",
-    backgroundColor: colours.painted,
-    borderLeftColor: colours.paintedEdge,
-    borderLeftWidth: painted.edge,
+    borderColor: colours.shading,
     borderRadius: painted.corner,
     paddingHorizontal: painted.padding,
-    paddingVertical: painted.padding / 2,
     pointerEvents: "none",
     ...clipped,
   },
-  line: label,
+  words: { position: "relative", alignSelf: "flex-start", maxWidth: "100%" },
+  title: titleLook,
+  time: timeLook,
+  inSquare: { fontSize: timeLook.fontSize, lineHeight: timeLook.lineHeight },
 });

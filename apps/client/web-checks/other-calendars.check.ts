@@ -54,7 +54,7 @@ async function showWork(page: Page, title: string) {
   const work = (await otherCalendars(page)).getByRole("checkbox", { name: "Work", exact: true });
   await work.click();
   await expect(work).toBeChecked();
-  return page.getByText(`${await describeTimeInBrowser(page, 9 * 60 + 30)} ${title}`);
+  return page.getByText(title, { exact: true });
 }
 
 async function showWednesday(page: Page) {
@@ -75,6 +75,9 @@ test("paints a calendar the member shows on their week, until they hide it", asy
   await showWednesday(page);
 
   await expect(painted).toBeVisible();
+  const from = await describeTimeInBrowser(page, 9 * 60 + 30);
+  const to = await describeTimeInBrowser(page, 10 * 60 + 30);
+  await expect(page.getByText(`${from} – ${to}`, { exact: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "other-calendar-painted");
 
   const shown = (await otherCalendars(page)).getByRole("checkbox", { name: "Work", exact: true });

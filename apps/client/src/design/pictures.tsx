@@ -1,5 +1,7 @@
+import type { Box } from "@foyer/shared";
+import { useMemo } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { type Line, strokeSpans } from "./strokes";
+import { hatching, type Line, strokeSpans } from "./strokes";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
@@ -595,6 +597,53 @@ export function Writing({
 }
 
 const writingShareOfHeight = { step: 0.47, high: 0.25, low: 0.72 };
+
+/** Pencil shading hatched across a box `width` by `height` points, its strokes `stroke` wide and
+ *  about `apart` from each other, uneven as by hand but the same for the same `seed`, and kept
+ *  `clear` of a box within it, such as around words. Screen readers skip it. */
+export function Hatching({
+  width,
+  height,
+  apart,
+  stroke,
+  colour,
+  seed,
+  clear,
+}: {
+  width: number;
+  height: number;
+  apart: number;
+  stroke: number;
+  colour: string;
+  seed: string;
+  clear?: Box;
+}) {
+  const { x, y, width: clearWidth, height: clearHeight } = clear ?? {};
+  const strokes = useMemo(
+    () =>
+      hatching(
+        width,
+        height,
+        apart,
+        seed,
+        clearWidth === undefined || clearHeight === undefined
+          ? undefined
+          : { x: x ?? 0, y: y ?? 0, width: clearWidth, height: clearHeight },
+      ),
+    [width, height, apart, seed, x, y, clearWidth, clearHeight],
+  );
+  return (
+    <View aria-hidden style={[styles.over, { width, height }]}>
+      {strokes.map((line, index) => (
+        <View
+          // biome-ignore lint/suspicious/noArrayIndexKey: hatching's strokes never change order.
+          key={index}
+          style={markStyle({ line }, 1, stroke, colour)}
+        />
+      ))}
+    </View>
+  );
+}
 
 /** A note's first page in small, `size` points tall: a sheet of paper with the start of its
  *  writing, a line in the Pencil's blue over two in its black. Screen readers skip it. */
