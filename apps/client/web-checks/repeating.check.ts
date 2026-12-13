@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
+import { openToday } from "./calendar-pages";
+import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -39,6 +41,28 @@ function shortDayInBrowser(page: Page, date: string): Promise<string> {
   }, date);
 }
 
+function rowOf(page: Page, title: string) {
+  return page.getByRole("list", { name: space }).getByRole("listitem").filter({ hasText: title });
+}
+
+function tickBox(page: Page, title: string) {
+  return page.getByRole("list", { name: space }).getByRole("checkbox", { name: `Done: ${title}` });
+}
+
+async function leaveAndComeBack(page: Page) {
+  await openToday(page);
+  await openCard(page, space);
+}
+
+async function addWeeklyTask(page: Page, date: string): Promise<string> {
+  const title = await openNewTask(page, date);
+  await page.getByRole("radio", { name: "Weekly" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await closeItem(page, title);
+  await saved(page);
+  return title;
+}
+
 async function openNewTask(page: Page, date: string): Promise<string> {
   const title = await addTask(page);
   await openTaskDetails(page, title);
@@ -73,9 +97,12 @@ test(
 
     const other = await sameMemberOnAnotherDevice(page, space);
     const nextWeekSaid = `${await shortDayInBrowser(page, nextWeek)} · every week`;
-    await expectOnAnotherDevice(taskRow(other, title)).toContainText(nextWeekSaid);
+    await expectOnAnotherDevice(rowOf(other, title)).toContainText(nextWeekSaid);
     await closeItem(page, title);
-    await expect(taskRow(page, title)).toContainText(nextWeekSaid);
+    await expect(tickBox(page, title)).toBeChecked();
+    await expect(rowOf(page, title)).toContainText("Today · every week");
+    await leaveAndComeBack(page);
+    await expect(rowOf(page, title)).toContainText(nextWeekSaid);
     await saveScreenshot(page, testInfo, "repeating-row");
     await openTaskDetails(page, title);
 
@@ -83,7 +110,50 @@ test(
 
     await expect(page.getByLabel("Date", { exact: true })).toHaveValue(today);
     await expect(doneBefore).toBeHidden();
-    await expectOnAnotherDevice(taskRow(other, title)).toContainText("Today · every week");
+    await expectOnAnotherDevice(rowOf(other, title)).toContainText("Today · every week");
+  },
+);
+
+test(
+  "keeps a repeating task ticked in its space's list crossed out on its day until the list is left, ticked here or on another device",
+  {
+    tag: oneViewport,
+  },
+  async ({ page }, testInfo) => {
+    const today = await todayInBrowser(page);
+    const nextWeekSaid = `${await shortDayInBrowser(page, addDays(today, 7))} · every week`;
+    const here = await addWeeklyTask(page, today);
+    const there = await addWeeklyTask(page, today);
+    const other = await sameMemberOnAnotherDevice(page, space);
+    await expectOnAnotherDevice(tickBox(other, there)).toBeVisible();
+
+    await tickBox(page, here).click();
+
+    await expect(tickBox(page, here)).toBeChecked();
+    await expect(rowOf(page, here)).toContainText("Today · every week");
+    await expectOnAnotherDevice(tickBox(other, here)).toBeChecked();
+    await expect(rowOf(other, here)).toContainText("Today · every week");
+    await saved(page);
+    await saveScreenshot(page, testInfo, "repeating-ticked-in-list");
+
+    await tickBox(page, here).click();
+    await expect(tickBox(page, here)).not.toBeChecked();
+    await expect(rowOf(page, here)).toContainText("Today · every week");
+    await saved(page);
+    await tickBox(page, here).click();
+    await expect(tickBox(page, here)).toBeChecked();
+
+    await tickBox(other, there).click();
+    await expectOnAnotherDevice(tickBox(page, there)).toBeChecked();
+    await expect(rowOf(page, there)).toContainText("Today · every week");
+    await saved(page);
+
+    await leaveAndComeBack(page);
+
+    await expect(tickBox(page, here)).not.toBeChecked();
+    await expect(rowOf(page, here)).toContainText(nextWeekSaid);
+    await expect(tickBox(page, there)).not.toBeChecked();
+    await expect(rowOf(page, there)).toContainText(nextWeekSaid);
   },
 );
 

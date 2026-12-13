@@ -3,6 +3,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   a4Portrait,
   calendarStickerSize,
+  dayColumn,
   itemPageId,
   itemStickerSize,
   noteHeadRoom,
@@ -14,7 +15,15 @@ import {
 import { PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { StickerKind, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { describe, expect, it } from "vitest";
-import { keepOnPage, spotOnPage, stickerSize, stickersOn } from "../src/page/sticker-layout";
+import { sizes } from "../src/design/tokens";
+import {
+  keepOnPage,
+  type LyingSticker,
+  spotOnPage,
+  stickerSize,
+  stickersOn,
+  ticksUnderStickers,
+} from "../src/page/sticker-layout";
 
 const firstPage = itemPageId("019a8f4e-5c00-7000-8000-0000000000c1");
 
@@ -119,5 +128,67 @@ describe("spotOnPage", () => {
       x: pageMargin,
       y: low,
     });
+  });
+});
+
+describe("ticksUnderStickers", () => {
+  const { left, step, hour, timelineTop } = dayColumn;
+  const tick = sizes.sticker.oneLine.tick;
+  const nine = timelineTop + 2 * hour;
+
+  function lying(id: string, fields: Partial<LyingSticker> & { level: number }): LyingSticker {
+    const at = { x: left, y: nine };
+    return { id, kind: StickerKind.TASK, at, size: calendarStickerSize, reach: null, ...fields };
+  }
+
+  it("finds a task whose checkbox's middle lies under a sticker stacked above it a step aside", () => {
+    const stickers = [
+      lying("under", { level: 1 }),
+      lying("above", { at: { x: left + step, y: nine }, level: 3 }),
+    ];
+
+    expect(ticksUnderStickers(stickers, tick)).toEqual(new Set(["under"]));
+  });
+
+  it("finds one under a sticker a quarter of an hour later, which covers the middle of its checkbox", () => {
+    const stickers = [
+      lying("under", { level: 1 }),
+      lying("above", { at: { x: left + step, y: nine + hour / 4 }, level: 3 }),
+    ];
+
+    expect(ticksUnderStickers(stickers, tick)).toEqual(new Set(["under"]));
+  });
+
+  it("leaves one whose checkbox shows but for its lower edge, under a sticker half an hour later", () => {
+    const stickers = [
+      lying("under", { level: 1 }),
+      lying("above", { at: { x: left + step, y: nine + hour / 2 }, level: 3 }),
+    ];
+
+    expect(ticksUnderStickers(stickers, tick)).toEqual(new Set());
+  });
+
+  it("goes by how stickers stack, not by which one stepped aside", () => {
+    const stickers = [
+      lying("over", { level: 3 }),
+      lying("stepped under", { at: { x: left + step, y: nine }, level: 1 }),
+    ];
+
+    expect(ticksUnderStickers(stickers, tick)).toEqual(new Set(["stepped under"]));
+  });
+
+  it("finds one under an event that runs down over its checkbox, and never an event", () => {
+    const stickers = [
+      lying("event under", { kind: StickerKind.EVENT, at: { x: left, y: nine - hour }, level: 1 }),
+      lying("task", { at: { x: left + step, y: nine }, level: 3 }),
+      lying("event", {
+        kind: StickerKind.EVENT,
+        at: { x: left, y: nine - hour },
+        reach: hour * 2,
+        level: 5,
+      }),
+    ];
+
+    expect(ticksUnderStickers(stickers, tick)).toEqual(new Set(["task"]));
   });
 });

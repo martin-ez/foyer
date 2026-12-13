@@ -18,7 +18,7 @@ import { describeSticker, stickerClock } from "./describe-sticker";
 import { usePageScale } from "./page-scale";
 import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
-import { keepOnPage, stickerSize } from "./sticker-layout";
+import { keepOnPage, stickerSize, ticksUnderStickers } from "./sticker-layout";
 
 type Shape = "label" | "ticket" | "slip";
 
@@ -31,8 +31,8 @@ const shapes: Partial<Record<StickerKind, Shape>> = {
 type Look = (typeof sizes.sticker)["twoLines" | "oneLine"];
 
 /** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. One
- *  whose item the member sees can be dragged, ticked if a task, and tapped to grow its item's layer
- *  out of it; one they can't see is drawn in its spot and shape, scribbled over, and stays put. */
+ *  whose item the member sees can be dragged, tapped to grow its item's layer out of it, and ticked
+ *  if a task whose checkbox shows; one they can't see is drawn scribbled over, and stays put. */
 export function PageStickers({
   pageId,
   stickers,
@@ -78,6 +78,19 @@ export function PageStickers({
 }) {
   const oneLine = calendarPageOf(pageId) !== null;
   const today = useToday();
+  const under = oneLine
+    ? ticksUnderStickers(
+        stickers.map((sticker) => ({
+          id: sticker.id,
+          kind: sticker.kind,
+          at: placeOf(sticker),
+          size: stickerSize(sticker.kind, pageId),
+          reach: reachOf(sticker),
+          level: levelOf(sticker),
+        })),
+        sizes.sticker.oneLine.tick,
+      )
+    : null;
   return stickers.map((sticker) => {
     const ticked = tickedBy(sticker);
     return (
@@ -88,6 +101,7 @@ export function PageStickers({
         ticked={ticked}
         fixed={isFixed(sticker)}
         pinned={isPinned(sticker)}
+        tickable={!under?.has(sticker.id)}
         size={stickerSize(sticker.kind, pageId)}
         oneLine={oneLine}
         today={today}
@@ -110,6 +124,7 @@ function StickerView({
   ticked,
   fixed,
   pinned,
+  tickable,
   size,
   oneLine,
   today,
@@ -127,6 +142,7 @@ function StickerView({
   ticked: string | null;
   fixed: boolean;
   pinned: boolean;
+  tickable: boolean;
   size: PageSize;
   oneLine: boolean;
   today: string;
@@ -186,6 +202,12 @@ function StickerView({
   const shape = shapes[sticker.kind];
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
+  const ticks = task && item !== undefined && tickable;
+  const said = [
+    describeSticker(sticker, item),
+    ...(task && item && !tickable && ticked !== null ? ["done"] : []),
+    ...(fixed && item ? ["archived"] : []),
+  ].join(", ");
   const zIndex = dragged ? top : level;
   const slip = shape === "slip";
   const lift = useLift(dragged !== null || pressed || openFromHere, {
@@ -198,7 +220,7 @@ function StickerView({
         {...drag}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={`${describeSticker(sticker, item)}${fixed && item ? ", archived" : ""}`}
+        accessibilityLabel={said}
         accessibilityState={{ disabled: item === undefined }}
         style={[
           styles.sticker,
@@ -228,7 +250,7 @@ function StickerView({
           <Scribble width={drawn.width} height={drawn.height} colour={colours.faint} />
         ) : null}
       </Animated.View>
-      {task && item ? (
+      {ticks ? (
         <TickTarget
           title={item.title}
           done={ticked !== null}

@@ -21,9 +21,11 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  closeItem,
   createSpaceOfItsOwn,
   drag,
   itemGone,
+  itemLayer,
   lyingStill,
   openApp,
   openDetails,
@@ -52,9 +54,15 @@ async function openCalendarWithSpaceOfItsOwn(page: Page): Promise<string> {
   return space;
 }
 
-async function addTaskToDay(page: Page, day: string, down: number, space: string): Promise<string> {
+async function addTaskToDay(
+  page: Page,
+  day: string,
+  down: number,
+  space: string,
+  across?: number,
+): Promise<string> {
   const title = `Pick up the parcel ${Date.now()}`;
-  await tapInDay(page, day, down);
+  await tapInDay(page, day, down, across);
   await expect(page.getByText(`Add to ${day}`)).toBeVisible();
   await page.getByLabel("Title").fill(title);
   await page.getByRole("checkbox", { name: `In ${space}` }).click();
@@ -151,6 +159,41 @@ test("ticks a task on the calendar, which shows as done on its other pages and d
   await expectOnAnotherDevice(done(page)).not.toBeChecked();
 
   await deleteTask(page, title);
+});
+
+const rightOfStickers = 0.9;
+
+test("opens a task whose checkbox lies under another task's sticker when its edge is tapped, rather than ticking it", async ({
+  page,
+}, testInfo) => {
+  const weeks = weeksAhead(testInfo);
+  const space = await openCalendarWithSpaceOfItsOwn(page);
+  await openWeek(page, weeks);
+  const wednesday = await describeWeekday(page, weeks, 2);
+  const under = await addTaskToDay(page, wednesday, 5, space);
+  const above = await addTaskToDay(page, wednesday, 5, space, rightOfStickers);
+  const done = (title: string) => page.getByRole("checkbox", { name: `Done: ${title}` });
+  await lyingStill(stickerOf(page, above));
+
+  await expect(done(under)).toHaveCount(0);
+  await expect(done(above)).toBeVisible();
+  const edge = await boxOf(stickerOf(page, under));
+  const covering = await boxOf(stickerOf(page, above));
+  await saveScreenshot(page, testInfo, "task-under-task");
+  await page.mouse.click((edge.x + covering.x) / 2, edge.y + edge.height / 2);
+
+  await expect(itemLayer(page, under)).toBeVisible();
+  const doneInLayer = itemLayer(page, under).getByRole("checkbox", { name: `Done: ${under}` });
+  await expect(doneInLayer).not.toBeChecked();
+  await doneInLayer.click();
+  await expect(doneInLayer).toBeChecked();
+  await closeItem(page, under);
+  await expect(stickerOf(page, under)).toHaveAccessibleName(/, done\b/);
+  await done(above).click();
+  await expect(done(above)).toBeChecked();
+
+  await deleteTask(page, above);
+  await deleteTask(page, under);
 });
 
 test("gives an open task without a date the day tapped", async ({ page }, testInfo) => {
