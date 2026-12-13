@@ -284,7 +284,9 @@ export class FakeGoogle {
 
   #revoke(form: URLSearchParams): Response {
     const read = readToken(form.get("token") ?? "");
-    if (!read) return Response.json({ error: "invalid_token" }, { status: 400 });
+    if (!read || this.#revoked.has(read.grant)) {
+      return Response.json({ error: "invalid_token" }, { status: 400 });
+    }
     this.#revoked.add(read.grant);
     return new Response(null, { status: 200 });
   }

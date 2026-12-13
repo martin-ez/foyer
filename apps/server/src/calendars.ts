@@ -15,6 +15,7 @@ import {
   calendarClient,
   calendarScope,
   createCalendar,
+  type GoogleAnswer,
   grantedAccessFor,
   refreshAccess,
   renameCalendar,
@@ -155,13 +156,13 @@ export class Calendars {
     return "connected";
   }
 
-  /** Forgets a member's Google access, and revokes it at Google. The spaces whose calendars are in
-   *  their account become paused. Does nothing for a member who isn't connected. */
+  /** Forgets a member's Google access, and revokes it at Google, or keeps its token to try again
+   *  later when that fails. The spaces whose calendars are in their account become paused. Does
+   *  nothing for a member who isn't connected. */
   async disconnect(memberId: string): Promise<void> {
     const refreshToken = this.#forgetConnection(memberId);
     if (refreshToken === null) return;
-    const revoked = await revokeAccess(refreshToken);
-    if ("failed" in revoked) console.error(`Revoking Google access failed: ${revoked.failed}`);
+    this.#afterRevoking(refreshToken, 0, await revokeAccess(refreshToken));
   }
 
   /** Asks for Google's work to be done now, if there is any: after a change that may need a
@@ -180,9 +181,9 @@ export class Calendars {
     this.#wake(Date.now());
   }
 
-  /** Makes and renames calendars, then writes, reads and makes occurrences, waiting longest first,
-   *  in runs of at most `callsPerRun` calls to Google, the next starting at once. Refused access
-   *  pauses its spaces; other failures wait twice as long each time, up to `longestRetryDelay`. */
+  /** Revokes leavers' access and failed revocations now due, makes and renames calendars, then
+   *  writes, reads and makes occurrences, longest waiting first, in runs of `callsPerRun` calls to
+   *  Google. Refused access pauses its spaces; other failures wait up to `longestRetryDelay`. */
   work(): Promise<void> {
     const run = this.#running.then(() => this.#work());
     this.#running = run.catch(() => {});
@@ -200,6 +201,7 @@ export class Calendars {
   async #workNow(): Promise<void> {
     this.#callsLeft = callsPerRun;
     await this.#letLeaversGo();
+    await this.#revokeWaiting();
     let failed = false;
     if (Date.now() >= this.#nextAttemptAt) {
       for (const memberId of this.#connectedMembers()) {
@@ -235,7 +237,7 @@ export class Calendars {
   }
 
   #wakeForNextWork(): void {
-    const times = [this.#events.nextWriteAt()];
+    const times = [this.#events.nextWriteAt(), this.#nextRevocationAt()];
     if (this.#nextAttemptAt > Date.now()) times.push(this.#nextAttemptAt);
     else if (this.#hasCalendarWork() || this.#events.seriesDue().length > 0) {
       times.push(Date.now());
@@ -252,10 +254,57 @@ export class Calendars {
       if (this.#callsLeft <= 0) break;
       const refreshToken = this.#forgetConnection(memberId);
       if (refreshToken === null) continue;
-      const revoked = await this.#ask(() => revokeAccess(refreshToken));
-      if ("failed" in revoked) console.error(`Revoking Google access failed: ${revoked.failed}`);
+      this.#afterRevoking(refreshToken, 0, await this.#ask(() => revokeAccess(refreshToken)));
     }
     for (const spaceId of this.#spacesToTakeOver()) this.#takeOver(spaceId);
+  }
+
+  async #revokeWaiting(): Promise<void> {
+    const due = this.#storage.sql
+      .exec<{ refresh_token: string; tries: number }>(
+        `SELECT refresh_token, tries FROM google_revocations WHERE next_attempt_at <= ?
+         ORDER BY next_attempt_at, refresh_token`,
+        Date.now(),
+      )
+      .toArray();
+    for (const { refresh_token, tries } of due) {
+      if (this.#callsLeft <= 0) break;
+      this.#afterRevoking(refresh_token, tries, await this.#ask(() => revokeAccess(refresh_token)));
+    }
+  }
+
+  #afterRevoking(
+    refreshToken: string,
+    tries: number,
+    revoked: GoogleAnswer<null> | OutOfCalls,
+  ): void {
+    const { sql } = this.#storage;
+    if (!("failed" in revoked) && !("outOfCalls" in revoked)) {
+      sql.exec("DELETE FROM google_revocations WHERE refresh_token = ?", refreshToken);
+      return;
+    }
+    let failed = tries;
+    let nextAttemptAt = Date.now();
+    if ("failed" in revoked) {
+      console.error(`Revoking Google access failed: ${revoked.failed}`);
+      failed += 1;
+      nextAttemptAt += Math.min(minute * 2 ** (failed - 1), longestRetryDelay);
+    }
+    sql.exec(
+      `INSERT INTO google_revocations (refresh_token, tries, next_attempt_at) VALUES (?, ?, ?)
+       ON CONFLICT (refresh_token) DO UPDATE SET tries = excluded.tries,
+         next_attempt_at = excluded.next_attempt_at`,
+      refreshToken,
+      failed,
+      nextAttemptAt,
+    );
+    this.#wake(nextAttemptAt);
+  }
+
+  #nextRevocationAt(): number | null {
+    return this.#storage.sql
+      .exec<{ at: number | null }>("SELECT min(next_attempt_at) AS at FROM google_revocations")
+      .one().at;
   }
 
   async #workFor(memberId: string): Promise<Done> {

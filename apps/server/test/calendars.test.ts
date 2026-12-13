@@ -1,4 +1,4 @@
-import { reset, runInDurableObject } from "cloudflare:test";
+import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { toBinary } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -14,7 +14,7 @@ import { longestRetryDelay } from "../src/calendars";
 import { fakeGoogle } from "../src/fake-google";
 import { theHousehold } from "../src/household";
 import { backendUrl, localBackendUrl, locationOf, requestBackend } from "./backend";
-import { calendars, connectGoogle, work } from "./calendar-helpers";
+import { calendars, connectGoogle, tokensWaitingToBeRevoked, work } from "./calendar-helpers";
 import { Device, idOf, signIn, spaceCreate, spaceRename, spaceSetArchived } from "./sync-device";
 
 const alex = "member@example.com";
@@ -22,6 +22,7 @@ const sam = "housemate@example.com";
 const alexsAccount = `dev:${alex}`;
 const samsAccount = `dev:${sam}`;
 const calendarScope = "https://www.googleapis.com/auth/calendar.app.created";
+const minute = 60_000;
 
 const devices: Device[] = [];
 
@@ -566,6 +567,87 @@ describe("disconnecting", () => {
 
     expect(before).toBe(true);
     expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+  });
+
+  it("revokes the access in a later run when Google can't be reached, waiting longer each time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+    const { token } = await signIn(alex);
+    await connectGoogle(token);
+    await work();
+
+    fakeGoogle.down = true;
+    await calendars(token).disconnect();
+    const afterDisconnecting = fakeGoogle.hasAccess(alexsAccount);
+    vi.advanceTimersByTime(minute);
+    await work();
+    fakeGoogle.down = false;
+    vi.advanceTimersByTime(minute);
+    await work();
+    const tooSoon = fakeGoogle.hasAccess(alexsAccount);
+    vi.advanceTimersByTime(minute);
+    await work();
+
+    expect(afterDisconnecting).toBe(true);
+    expect(tooSoon).toBe(true);
+    expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+    expect(await tokensWaitingToBeRevoked()).toBe(0);
+  });
+
+  it("wakes the household to revoke the access again, even with nobody else connected", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+    const { token } = await signIn(alex);
+    await connectGoogle(token);
+    await runDurableObjectAlarm(theHousehold());
+
+    fakeGoogle.down = true;
+    await calendars(token).disconnect();
+    const failedAt = Date.now();
+    const alarm = await runInDurableObject(theHousehold(), (_, { storage }) => storage.getAlarm());
+    fakeGoogle.down = false;
+    vi.advanceTimersByTime(minute);
+    await runDurableObjectAlarm(theHousehold());
+
+    expect(alarm).toBe(failedAt + minute);
+    expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+  });
+
+  it("forgets the token once Google says it's no longer valid", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+    const { token } = await signIn(alex);
+    await connectGoogle(token);
+
+    fakeGoogle.down = true;
+    await calendars(token).disconnect();
+    const waiting = await tokensWaitingToBeRevoked();
+    fakeGoogle.down = false;
+    fakeGoogle.revokeAccessOf(alexsAccount);
+    vi.advanceTimersByTime(minute);
+    await work();
+
+    expect(waiting).toBe(1);
+    expect(await tokensWaitingToBeRevoked()).toBe(0);
+  });
+
+  it("still revokes the old access of a member who connects again meanwhile, and keeps the new", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+    const alexs = await member(alex);
+    await connectGoogle(alexs.token);
+    await work();
+
+    fakeGoogle.down = true;
+    await calendars(alexs.token).disconnect();
+    fakeGoogle.down = false;
+    await connectGoogle(alexs.token);
+    vi.advanceTimersByTime(minute);
+    await work();
+    const afterRevoking = await received(alexs.device);
+    const personal = spacesIn(afterRevoking).find(({ name }) => name === "Personal");
+    await alexs.device.push(spaceRename(personal?.id ?? "", "Mine"));
+    await work();
+
+    expect(await tokensWaitingToBeRevoked()).toBe(0);
+    expect(connectionIn(afterRevoking)?.state).toBe(GoogleConnectionState.CONNECTED);
+    expect(calendarNames(alexsAccount)).toEqual(["Foyer · Mine"]);
   });
 
   it("needs someone signed in", async () => {

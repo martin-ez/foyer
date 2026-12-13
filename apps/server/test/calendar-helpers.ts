@@ -65,3 +65,11 @@ export async function connectGoogle(
 export async function work(): Promise<void> {
   await runInDurableObject(theHousehold(), (household) => household.alarm());
 }
+
+/** How many of Google's tokens the household keeps only to revoke them. */
+export async function tokensWaitingToBeRevoked(): Promise<number> {
+  return runInDurableObject(
+    theHousehold(),
+    (_, { storage }) => storage.sql.exec("SELECT 1 FROM google_revocations").toArray().length,
+  );
+}
