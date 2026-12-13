@@ -1,5 +1,5 @@
 # What does a sticker's position mean?
-Decided in #10, #27, #28, #60, #148, #152, #333, #345, #434, #528 and #558
+Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528 and #558
 
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
@@ -8,6 +8,7 @@ Decided in #10, #27, #28, #60, #148, #152, #333, #345, #434, #528 and #558
 - **On free pages** (notebook and body pages), position means nothing: a sticker is placed by hand.
   - When an item is put under another, or stuck on a page with Stick something here, its device places its sticker at the next free spot on that page: at the left margin, below the lowest sticker, typed text or ink it holds, and on a note's first page below its title. A full page takes its lowest spot. Ink the device has not pulled can still be covered.
   - When an item is deleted with children its device did not move, such as ones added offline elsewhere, the household moves them up to its parent and places their stickers there by the same rules, in the same change, so no device has to repair a missing sticker. It places them below the lowest sticker only, since it lays out no text and reads no ink. Children moved up to the top of the space go to the end of its list, with no sticker.
+  - An item put or moved up under one whose first page already holds its sticker, such as a reference stuck there, keeps that sticker as its place, where it is, and gets no other. Taking the item out removes it, as it removes any place, since nothing records which stickers were stuck by hand.
 - **On calendar pages,** stickers are only on day pages, where height means time. Weeks and months draw their days from the day pages (`what-is-a-page.md`).
 - **What gets a calendar sticker:** every event, on each of its days, and every task with a date and a time.
   - A task gets its sticker when it gets a time, loses it when its time or date is cleared, and moves with them. An untimed task is on no calendar page; the list beside the day holds all its tasks.
@@ -28,6 +29,7 @@ Decided in #10, #27, #28, #60, #148, #152, #333, #345, #434, #528 and #558
 - Moving a sticker should feel like rescheduling in a paper planner, where how far down something is says when.
 - Fixed spots keep the page identical for everyone, so shared scribbles stay beside the sticker they are about.
 - On free pages, where nothing hangs on height, a new sticker goes below the writing so it doesn't hide what someone wrote, and people drag it beside what it is about.
+- An item has one place on its parent's first page (`what-is-a-sticker.md`). A second sticker there would show it twice, and the household would keep both, since it refuses taking a task's place off its parent's page.
 - Weeks and months show the day pages themselves, so every board shows every dated item and the scribbles beside it, with no copies.
 - Rules keep height meaning time, and stepping aside keeps everything at the same time in sight and in reach.
 - Positions are stored, not drawn from items, because members who cannot see an item never receive it, yet see its hidden sticker in place.

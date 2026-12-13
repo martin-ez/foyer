@@ -19,8 +19,8 @@ export type MovedUp = { id: string; kind: StickerKindName; created_by: string | 
 export type Placer = { by: string | null; at: number };
 
 /** Places a sticker for each item moved up under another, on its new parent's first page, made if
- *  need be, below its stickers and a note's head but not its writing, which the household doesn't
- *  lay out. Items moved to the top of their space get none. Returns the rows changed, in `seq`. */
+ *  need be, below its stickers and a note's head but not its writing, unless it has one there.
+ *  Items moved to the top of their space get none. Returns the rows changed, in `seq`. */
 export function stickMovedUp(
   sql: SqlStorage,
   moved: readonly MovedUp[],
@@ -37,6 +37,7 @@ export function stickMovedUp(
     .toArray();
   const top = parent?.kind === "note" ? noteHeadRoom : undefined;
   return moved.flatMap((item): RowKey[] => {
+    if (isStuckOn(sql, pageId, item.id)) return [];
     const by = placer.by ?? memberFor(sql, { ...item, space_id: to.spaceId });
     const [made] = sql
       .exec<PageSize>("SELECT width, height FROM pages WHERE id = ?", pageId)
@@ -77,4 +78,12 @@ export function stickMovedUp(
     changed.push({ kind: "sticker", id: stickerId });
     return changed;
   });
+}
+
+function isStuckOn(sql: SqlStorage, pageId: string, itemId: string): boolean {
+  return (
+    sql
+      .exec("SELECT 1 FROM stickers WHERE page_id = ? AND item_id = ? LIMIT 1", pageId, itemId)
+      .toArray().length > 0
+  );
 }

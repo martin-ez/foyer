@@ -651,6 +651,31 @@ describe("deleting an item with items under it", () => {
       },
     ]);
   });
+
+  it("keeps a sticker one already has on its new parent's body page as its place, placing no other", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const party = await newTask(device, inbox);
+    const food = await newTask(device, inbox, party);
+    const cake = await newTask(device, inbox, food);
+    const reference = stickerPlace({ pageId: await bodyPageOf(device, party), itemId: cake });
+    await device.push(reference);
+    await device.updates();
+
+    await device.push(itemDelete(food));
+
+    expect(stickersIn(await device.updates())).toEqual([]);
+    const cakeStickers = (await rowsCaughtUpBy(device)).flatMap(({ row }) =>
+      row.case === "sticker" && row.value.itemId === cake ? [row.value.id] : [],
+    );
+    expect(cakeStickers).toEqual([idOf(reference)]);
+    expect((await device.push(stickerRemove(idOf(reference)))).results.map(resultOf)).toEqual([
+      {
+        refused:
+          "A task's sticker stays on its parent's body page until the task is deleted or moved.",
+      },
+    ]);
+  });
 });
 
 describe("deleting a task with everything under it", () => {
