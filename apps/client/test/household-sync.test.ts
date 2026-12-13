@@ -34,6 +34,7 @@ import {
   RowKind,
   RowSchema,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
+import { TextBlockSchema, TextGroupSchema } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boundsOf } from "../src/ink/stroke-outline";
 import { untitledNoteTitle } from "../src/notebook/notes";
@@ -58,6 +59,7 @@ import {
 import { keptPages, recentPagesKept } from "../src/sync/kept-pages";
 import { reportEvents, syncAddress } from "../src/sync/socket";
 import { blocksIn } from "../src/text/text-groups";
+import { estimateTextHeight } from "../src/text/text-height";
 
 type RowInit = MessageInitShape<typeof RowSchema>;
 
@@ -2309,6 +2311,42 @@ describe("nesting tasks", () => {
     const added = sync.addTaskUnder(party.id, "Drinks");
 
     expect(spot.y).toBe(48 + itemStickerSize.height + stickerGap);
+    const placed = stickersOn(partyBody, sync.getState().stickers.values()).find(
+      ({ itemId }) => itemId === added,
+    );
+    expect({ x: placed?.x, y: placed?.y }).toEqual(spot);
+  });
+
+  it("says where the next task added under another goes below the typed text on its body page, and adds it there", () => {
+    const group = create(TextGroupSchema, {
+      id: "019a8f4e-5c00-7000-8000-0000000000e1",
+      pageId: partyBody,
+      x: 280,
+      y: 200,
+      width: 240,
+    });
+    const block = create(TextBlockSchema, {
+      id: "019a8f4e-5c00-7000-8000-0000000000e2",
+      groupId: group.id,
+      order: "V",
+      markdown: "Balloons, and the long string to tie them to the gate with",
+    });
+    startUpToDate(
+      [
+        ...nested(),
+        { seq: 13n, row: { case: "textGroup", value: group } },
+        { seq: 14n, row: { case: "textBlock", value: block } },
+      ],
+      14,
+    );
+
+    const spot = sync.nextSpotUnder(party.id);
+    const added = sync.addTaskUnder(party.id, "Drinks");
+
+    expect(spot).toEqual({
+      x: pageMargin,
+      y: 200 + estimateTextHeight(group, [block]) + stickerGap,
+    });
     const placed = stickersOn(partyBody, sync.getState().stickers.values()).find(
       ({ itemId }) => itemId === added,
     );

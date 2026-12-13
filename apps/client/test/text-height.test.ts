@@ -1,7 +1,7 @@
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { describe, expect, it } from "vitest";
 import { estimateTextHeight } from "../src/text/text-height";
-import { layOutGroup } from "../src/text/text-layout";
+import { layOutGroup, measureText } from "../src/text/text-layout";
 import { textFonts } from "./text-fonts";
 
 const { Skia, fonts } = textFonts();
@@ -43,4 +43,32 @@ describe("estimateTextHeight", () => {
       });
     }
   }
+});
+
+describe("measureText", () => {
+  const text = texts["a list under a heading"];
+
+  it("is as tall as the text lays out in its fonts", () => {
+    expect(measureText(Skia, fonts, group(300), text)).toBe(
+      layOutGroup(Skia, fonts, group(300), text).height,
+    );
+  });
+
+  it("is estimated while the fonts haven't loaded", () => {
+    expect(measureText(Skia, null, group(300), text)).toBe(estimateTextHeight(group(300), text));
+  });
+
+  it("measures a group again once its text changes", () => {
+    const measured = group(300);
+    const longer = [...text, ...blocks("And one more line at the end")];
+
+    measureText(Skia, fonts, measured, text);
+
+    expect(measureText(Skia, fonts, measured, longer)).toBe(
+      layOutGroup(Skia, fonts, measured, longer).height,
+    );
+    expect(measureText(Skia, fonts, measured, longer)).toBeGreaterThan(
+      layOutGroup(Skia, fonts, measured, text).height,
+    );
+  });
 });
