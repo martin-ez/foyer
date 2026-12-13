@@ -57,6 +57,13 @@ export const SharpZoomView: ComponentType<{
   style?: StyleProp<ViewStyle>;
 }> = requireNativeView("FoyerInk", "SharpZoomView");
 
+/** A view laid inside another, filling it, which says as each touch on that view begins whether
+ *  it's the Pencil's. It takes no touches itself. */
+export const PencilTouchView: ComponentType<{
+  onTouch?: (event: { nativeEvent: { pencil: boolean } }) => void;
+  style?: StyleProp<ViewStyle>;
+}> = requireNativeView("FoyerInk", "PencilTouchView");
+
 /** A stroke the Pencil wrote over a field, where it lies in the field's handwriting view's points,
  *  ink included. */
 export type FieldStroke = { id: string; left: number; top: number; right: number; bottom: number };
