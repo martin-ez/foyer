@@ -569,6 +569,33 @@ export const householdMigrations: readonly Migration[] = [
     tries INTEGER NOT NULL,
     next_attempt_at INTEGER NOT NULL
   )`,
+  `CREATE TABLE other_calendars (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES members (id),
+    google_calendar_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    busy_only INTEGER NOT NULL,
+    read_at INTEGER,
+    seq INTEGER NOT NULL,
+    UNIQUE (member_id, google_calendar_id)
+  );
+  CREATE INDEX other_calendars_by_seq ON other_calendars (seq);
+  CREATE TABLE other_events (
+    id TEXT PRIMARY KEY,
+    calendar_id TEXT NOT NULL REFERENCES other_calendars (id),
+    google_event_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    starts_on TEXT,
+    ends_on TEXT,
+    starts_at INTEGER,
+    ends_at INTEGER,
+    seq INTEGER NOT NULL,
+    UNIQUE (calendar_id, google_event_id),
+    CHECK ((starts_on IS NULL) = (ends_on IS NULL)),
+    CHECK ((starts_at IS NULL) = (ends_at IS NULL)),
+    CHECK ((starts_on IS NULL) != (starts_at IS NULL))
+  );
+  CREATE INDEX other_events_by_seq ON other_events (seq)`,
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

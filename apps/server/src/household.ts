@@ -33,6 +33,7 @@ import {
 } from "./load-copy";
 import { householdMigrations, migrateHousehold, runJobs } from "./migrations";
 import { isOfflineLocally, takeOfflineLocally } from "./offline";
+import type { GoogleCalendarListing, OtherCalendarsRefusal } from "./other-calendars";
 import { canSeePage } from "./pages";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
 import { hashSecret, newSecret } from "./secrets";
@@ -377,6 +378,29 @@ export class Household extends DurableObject<Env> {
   strokesToRecord(pageId: string | null): { pageId: string; strokes: unknown[] } | null {
     const found = strokesToRecord(this.ctx.storage.sql, pageId);
     return found && { pageId: found.pageId, strokes: strokeFixtureOf(found.strokes) };
+  }
+
+  /** The calendars in a member's Google account other than Foyer's, which they can show on their
+   *  Calendar, or why they can't. */
+  listGoogleCalendars(memberId: string): Promise<GoogleCalendarListing[] | OtherCalendarsRefusal> {
+    this.#refuseWhileRestoring();
+    return this.#calendars.listGoogleCalendars(memberId);
+  }
+
+  /** Shows one of a member's Google calendars on their Calendar, to them alone, and returns the
+   *  other calendar showing it, or why it can't. */
+  showGoogleCalendar(
+    memberId: string,
+    googleCalendarId: string,
+  ): Promise<string | OtherCalendarsRefusal> {
+    this.#refuseWhileRestoring();
+    return this.#calendars.showGoogleCalendar(memberId, googleCalendarId);
+  }
+
+  /** Stops showing one of a member's other calendars, and forgets its events. */
+  hideGoogleCalendar(memberId: string, otherCalendarId: string): void {
+    this.#refuseWhileRestoring();
+    this.#calendars.hideGoogleCalendar(memberId, otherCalendarId);
   }
 
   /** Disconnects a member's Google account, revoking Foyer's access at Google. The spaces they hold
