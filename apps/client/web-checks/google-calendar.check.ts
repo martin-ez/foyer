@@ -348,6 +348,7 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await deleteEvent(changed, `${title} with Sam`);
   await deleteEvent(added, fromGoogle);
   await openWeek(page, weeks);
+  await columnInView(page, wednesday);
   await deleteEvent(onItsDay, fromDay);
 });
 

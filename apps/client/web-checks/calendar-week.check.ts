@@ -44,6 +44,7 @@ test("shows each day's ink in its column of the week as it's written, and puts a
   ]);
 
   await openWeek(page, weeks);
+  await columnInView(page, await describeWeekday(page, weeks, 2));
   const week = page.getByLabel(await describeWeekInBrowser(page, weeks), { exact: true });
   await expect.poll(() => inkPixels(page, week)).toBeGreaterThan(20);
   const onWednesday = await inkPixels(page, week);
