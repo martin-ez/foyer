@@ -813,8 +813,8 @@ export class HouseholdSync {
   }
 
   /** Puts an item at the end of the items under a task or a note, with its sticker going to that
-   *  item's first page, or back at the end of its space's list when `parentId` is null. Under an
-   *  item in another space, it moves there with what's under it. */
+   *  item's first page unless one is there already, or back at the end of its space's list when
+   *  `parentId` is null. Under an item in another space, it moves there with what's under it. */
   putUnder(itemId: string, parentId: string | null): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.parentId === (parentId ?? "")) return;
@@ -1523,8 +1523,18 @@ export class HouseholdSync {
       ({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }),
     );
     const placing =
-      parentId !== null ? this.#stickOnBody(parentId, itemId, stickerKindOf(item), layout) : [];
+      parentId === null || this.#isStuckOn(itemPageId(parentId), itemId, layout)
+        ? []
+        : this.#stickOnBody(parentId, itemId, stickerKindOf(item), layout);
     return [set, ...removals, ...placing];
+  }
+
+  #isStuckOn(pageId: string, itemId: string, layout?: Layout): boolean {
+    const stickers = layout?.stickers ?? this.#state.stickers.values();
+    for (const sticker of stickers) {
+      if (sticker.pageId === pageId && sticker.itemId === itemId) return true;
+    }
+    return false;
   }
 
   #childrenOf(item: Item): Item[] {

@@ -2419,6 +2419,17 @@ describe("nesting tasks", () => {
     expect(itemsStuckOn(partyBody)).toEqual([cake.id]);
   });
 
+  it("keeps the sticker an item moved up from a deleted task already has on its new parent's body page", () => {
+    startUpToDate([...nested(), stuck(13, cake.id, partyBody)], 13);
+
+    sync.deleteTask(food.id, "move-up");
+
+    expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: party.id });
+    expect(stickersOn(partyBody, sync.getState().stickers.values()).map(({ id }) => id)).toEqual([
+      stickerId(13),
+    ]);
+  });
+
   it("moves the items under a deleted task to the end of its space's list", () => {
     startUpToDate(nested(), 12);
 
@@ -2892,6 +2903,37 @@ describe("notes", () => {
       x: pageMargin,
       y: noteHeadRoom,
     });
+  });
+
+  it("keeps a task's sticker already on a note's first page as its place when it's put under the note, and takes it off when it's taken out", () => {
+    const firstPage = itemPageId(ideas.id);
+    const reference = "019a8f4e-5c00-7000-8000-0000000000f3";
+    startUpToDate(
+      [
+        ...withNote(),
+        pageRow(8, { id: firstPage, kind: PageKind.ITEM, itemId: ideas.id }),
+        stickerRow(9, { id: reference, pageId: firstPage, itemId: party.id, y: 300 }),
+      ],
+      9,
+    );
+
+    sync.putUnder(party.id, ideas.id);
+    const putUnder = household().lastPush();
+    const kept = stickersOn(firstPage, sync.getState().stickers.values());
+    sync.putUnder(party.id, null);
+
+    expect(changesIn(putUnder)).toEqual([
+      {
+        case: "itemSetParent",
+        value: expect.objectContaining({ itemId: party.id, parentId: ideas.id }),
+      },
+    ]);
+    expect(kept.map(({ id, y }) => ({ id, y }))).toEqual([{ id: reference, y: 300 }]);
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "itemSetParent", value: expect.objectContaining({ itemId: party.id, parentId: "" }) },
+      { case: "stickerRemove", value: expect.objectContaining({ stickerId: reference }) },
+    ]);
+    expect(stickersOn(firstPage, sync.getState().stickers.values())).toEqual([]);
   });
 
   it("sticks a note on a page added to a note, below what's already stuck there", () => {
@@ -4931,6 +4973,40 @@ describe("turning tasks", () => {
       parentId: "",
       spaceId: personal.id,
     });
+  });
+
+  it("keeps the sticker an item moved up already has on its new parent's body page as its place", () => {
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, personal),
+        itemRow(4, party),
+        itemRow(5, { ...food, parentId: party.id }),
+        itemRow(6, { ...cake, parentId: food.id }),
+        pageRow(7, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
+        pageRow(8, { id: itemPageId(food.id), kind: PageKind.ITEM, itemId: food.id }),
+        stuck(11, food.id, itemPageId(party.id)),
+        stuck(12, cake.id, itemPageId(food.id)),
+        stuck(13, cake.id, itemPageId(party.id)),
+      ],
+      13,
+    );
+
+    sync.turnIntoEvent(food.id, {
+      time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
+      spaceId: personal.id,
+      under: "move-up",
+    });
+
+    const placedForCake = household()
+      .lastPush()
+      .changes.filter(
+        ({ change }) => change.case === "stickerPlace" && change.value.itemId === cake.id,
+      );
+    expect(placedForCake).toEqual([]);
+    expect(stickersOf(cake.id).map(({ id, pageId }) => ({ id, pageId }))).toEqual([
+      { id: stickerId(13), pageId: itemPageId(party.id) },
+    ]);
   });
 
   it("puts the items moved up from a task with no parent at the end of its space's list", () => {
