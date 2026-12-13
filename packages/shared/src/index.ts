@@ -140,6 +140,7 @@ export {
   noteStickerSize,
   type PagePoint,
   pageMargin,
+  type SpotLimits,
   type StickerKindName,
   type StickerOnPage,
   stickerGap,

@@ -21,6 +21,12 @@ export function useTextFonts(withEmoji: boolean): SkTypefaceFontProvider | null 
   const emojiFace = useTypeface(withEmoji && loaded.emoji === undefined ? emoji : null);
   if (emojiFace && loaded.emoji === undefined) loaded.emoji = emojiFace;
 
+  return loadedTextFonts(withEmoji);
+}
+
+/** The fonts typed text is drawn in, with emoji if `withEmoji` and they've loaded too, once a page
+ *  has loaded them, or null until then. */
+export function loadedTextFonts(withEmoji: boolean): SkTypefaceFontProvider | null {
   return fontsFor(withEmoji && loaded.emoji !== undefined);
 }
 

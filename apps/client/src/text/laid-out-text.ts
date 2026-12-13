@@ -1,8 +1,9 @@
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { useEffect, useMemo, useRef } from "react";
-import { Skia } from "react-native-skia";
-import { useTextFonts } from "./text-fonts";
+import { Skia, type SkTypefaceFontProvider } from "react-native-skia";
+import { loadedTextFonts, useTextFonts } from "./text-fonts";
 import { blocksIn, groupsOn } from "./text-groups";
+import { estimateTextHeight, type TextHeight } from "./text-height";
 import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "./text-layout";
 
 /** The text groups on a page, or on pages shown together, bottom first, laid out once their fonts
@@ -50,3 +51,25 @@ export function useLaidOutText(
 }
 
 const drawnPicturesLinger = 1000;
+
+/** How tall a group's text is on its page, in points: as pages lay it out, once a page has loaded
+ *  its fonts, or estimated until then. */
+export const textHeightOf: TextHeight = (group, blocks) => {
+  const fonts = loadedTextFonts(blocks.some(({ markdown }) => hasEmoji(markdown)));
+  if (!fonts) return estimateTextHeight(group, blocks);
+  const known = measured.get(group);
+  if (known?.fonts === fonts && sameBlocks(known.blocks, blocks)) return known.height;
+  const laidOut = layOutGroup(Skia, fonts, group, blocks);
+  disposeGroup(laidOut);
+  measured.set(group, { fonts, blocks, height: laidOut.height });
+  return laidOut.height;
+};
+
+const measured = new WeakMap<
+  TextGroup,
+  { fonts: SkTypefaceFontProvider; blocks: readonly TextBlock[]; height: number }
+>();
+
+function sameBlocks(a: readonly TextBlock[], b: readonly TextBlock[]): boolean {
+  return a.length === b.length && a.every((block, index) => block === b[index]);
+}

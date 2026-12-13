@@ -1,13 +1,13 @@
 # What does a sticker's position mean?
-Decided in #10, #27, #28, #60, #148, #152, #333, #345 and #434
+Decided in #10, #27, #28, #60, #148, #152, #333, #345, #434 and #558
 
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
 **Answer:**
 - **Every sticker has a fixed spot on its page,** the same for everyone. Each kind of page adds its own placing rules, set in `@foyer/shared` and shared by the devices and the household.
 - **On free pages** (notebook and body pages), position means nothing: a sticker is placed by hand.
-  - When an item is put under another, its device places its sticker at the next free spot on the parent's body page: at the left margin, below the lowest sticker, and on a note's first page below its title.
-  - When an item is deleted with children its device did not move, such as ones added offline elsewhere, the household moves them up to its parent and places their stickers there by the same rules, in the same change, so no device has to repair a missing sticker. Children moved up to the top of the space go to the end of its list, with no sticker.
+  - When an item is put under another, or stuck on a page with Stick something here, its device places its sticker at the next free spot on that page: at the left margin, below the lowest sticker, typed text or ink it holds, and on a note's first page below its title. A full page takes its lowest spot. Ink the device has not pulled can still be covered.
+  - When an item is deleted with children its device did not move, such as ones added offline elsewhere, the household moves them up to its parent and places their stickers there by the same rules, in the same change, so no device has to repair a missing sticker. It places them below the lowest sticker only, since it lays out no text and reads no ink. Children moved up to the top of the space go to the end of its list, with no sticker.
 - **On calendar pages,** stickers are only on day pages, where height means time. Weeks and months draw their days from the day pages (`what-is-a-page.md`).
 - **What gets a calendar sticker:** every event, on each of its days, and every task with a date and a time.
   - A task gets its sticker when it gets a time, loses it when its time or date is cleared, and moves with them. An untimed task is on no calendar page; the list beside the day holds all its tasks.
@@ -26,12 +26,14 @@ Decided in #10, #27, #28, #60, #148, #152, #333, #345 and #434
 **Why:**
 - Moving a sticker should feel like rescheduling in a paper planner, where how far down something is says when.
 - Fixed spots keep the page identical for everyone, so shared scribbles stay beside the sticker they are about.
+- On free pages, where nothing hangs on height, a new sticker goes below the writing so it doesn't hide what someone wrote, and people drag it beside what it is about.
 - Weeks and months show the day pages themselves, so every board shows every dated item and the scribbles beside it, with no copies.
 - Rules keep height meaning time, and stepping aside keeps everything at the same time in sight and in reach.
 - Positions are stored, not drawn from items, because members who cannot see an item never receive it, yet see its hidden sticker in place.
 - Devices place stickers so a date set offline shows at once. The household checks afterwards, since only it knows how conflicts settled and an event's day in its calendar's time zone.
 
 **Rejected:**
+- On free pages, placing below stickers only, which covered what was typed or written (#558).
 - Tasks always 20 points from the edge, so tasks at the same time hid each other; or a count on the top one, which gave tapping a new meaning (#434).
 - A sticker on every calendar page for each item, in the next free spot of its day's box around the ink, moved freely and onto another day after a question, with untimed tasks in a strip at the top of the day page and long events on their first day only (#148): the copies disagreed, a month's square could not hold a busy day, and placing around ink weakened height as time.
 - Drawing an event's other days, or its length, from the event alone: members who cannot see it never receive it.

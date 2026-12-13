@@ -1,3 +1,4 @@
+import type { Box } from "./calendar-layout";
 import type { PageSize } from "./page";
 
 /** What a sticker links to, which sets its size: a task, an event or a note. */
@@ -37,31 +38,34 @@ export type PagePoint = { x: number; y: number };
 /** A sticker already on a page, as placing the next one needs it: its top edge and its kind. */
 export type StickerOnPage = { y: number; kind: StickerKindName | null };
 
+/** How high automatic placement may put a sticker on a page: no higher than `top`, and below
+ *  `writing`, the boxes of the ink and typed text on it, in the page's points. */
+export type SpotLimits = { top?: number; writing?: readonly Box[] };
+
 /** The next free spot on a page for a sticker of `kind`: at the left margin, below the lowest
- *  sticker on it and no higher than `top`, or null when it wouldn't fit above the bottom margin. */
+ *  sticker and the lowest writing on it and no higher than `top`, or null when it wouldn't fit
+ *  above the bottom margin. */
 export function nextStickerSpot(
   page: PageSize,
   stickers: readonly StickerOnPage[],
   kind: StickerKindName | null,
-  top = pageMargin,
+  { top = pageMargin, writing = [] }: SpotLimits = {},
 ): PagePoint | null {
-  const lowest = Math.max(
-    top - stickerGap,
-    ...stickers.map(({ y, kind }) => y + stickerSizeOf(kind).height),
-  );
+  let lowest = top - stickerGap;
+  for (const { y, kind } of stickers) lowest = Math.max(lowest, y + stickerSizeOf(kind).height);
+  for (const { y, height } of writing) lowest = Math.max(lowest, y + height);
   const at = { x: pageMargin, y: lowest + stickerGap };
   return at.y + stickerSizeOf(kind).height <= page.height - pageMargin ? at : null;
 }
 
 /** Where a new sticker of `kind` goes on a page that doesn't continue on another, such as a task's
- *  body page: the next free spot below the last one and no higher than `top`, or the lowest spot
- *  on it when it's full. */
+ *  body page: the next free spot within `limits`, or the lowest spot on it when it's full. */
 export function stickerSpotOnPage(
   page: PageSize,
   stickers: readonly StickerOnPage[],
   kind: StickerKindName | null,
-  top = pageMargin,
+  limits: SpotLimits = {},
 ): PagePoint {
   const lowest = Math.max(page.height - pageMargin - stickerSizeOf(kind).height, 0);
-  return nextStickerSpot(page, stickers, kind, top) ?? { x: pageMargin, y: lowest };
+  return nextStickerSpot(page, stickers, kind, limits) ?? { x: pageMargin, y: lowest };
 }

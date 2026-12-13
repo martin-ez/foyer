@@ -38,6 +38,7 @@ import {
   type RepeatFrom,
   type RepeatRule,
   type SpaceColour,
+  type SpotLimits,
   type StrokeSamples,
   signedOutCloseCode,
   spaceNameProblem,
@@ -84,13 +85,15 @@ import {
   type TextGroup,
   TextGroupSchema,
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { boundsOf } from "../ink/stroke-outline";
 import { guidesBefore, notebookPages, pagesOfNote, titleOf } from "../notebook/notes";
 import { localToday, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
 import type { Point } from "../page/sheet-camera";
 import { spotOnPage } from "../page/sticker-layout";
 import { currentOccurrence, firstDateOf, repeatFromKind, tickOf } from "../tasks/repeats";
 import { itemsUnder } from "../tasks/task-lists";
-import { blocksIn } from "../text/text-groups";
+import { blocksIn, groupsOn } from "../text/text-groups";
+import { estimateTextHeight, type TextHeight } from "../text/text-height";
 import { keptPages } from "./kept-pages";
 
 /** What happens to the items under a task when it's deleted: they're deleted too, they move up to
@@ -276,6 +279,7 @@ export class HouseholdSync {
   readonly #memberId: string;
   readonly #connect: Connect;
   readonly #today: () => string;
+  readonly #textHeight: TextHeight;
   readonly #unsent: UnsentChanges | undefined;
   readonly #store: HouseholdStore | undefined;
   #restored: "not-yet" | "restoring" | "done";
@@ -326,19 +330,22 @@ export class HouseholdSync {
   #reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   #keepAliveTimer: ReturnType<typeof setInterval> | undefined;
 
-  /** `today` gives the device's date, by default from its clock. `unsent` keeps unsent changes
-   *  between launches, sent first once started, and `store` what the household sends, which the
-   *  device starts from and catches up from. Neither is forgotten when the session ends. */
+  /** `today` gives the device's date, by default from its clock, and `textHeight` how tall typed
+   *  text is, by default estimated. `unsent` keeps unsent changes between launches, sent first once
+   *  started, and `store` what the household sends, which the device starts from and catches up
+   *  from. Neither is forgotten when the session ends. */
   constructor(options: {
     memberId: string;
     connect: Connect;
     today?: () => string;
+    textHeight?: TextHeight;
     unsent?: UnsentChanges;
     store?: HouseholdStore;
   }) {
     this.#memberId = options.memberId;
     this.#connect = options.connect;
     this.#today = options.today ?? (() => localToday());
+    this.#textHeight = options.textHeight ?? estimateTextHeight;
     this.#unsent = options.unsent;
     this.#store = options.store;
     this.#restored = options.unsent || options.store ? "not-yet" : "done";
@@ -653,16 +660,15 @@ export class HouseholdSync {
   }
 
   /** Sticks a task, event or note on a free page, such as a note's page or a task's body page, as a
-   *  reference, in the next free spot below the stickers already on it, making the page if nothing
-   *  is on it yet. */
+   *  reference, in the next free spot below the stickers, ink and text the device holds of it,
+   *  making the page if nothing is on it yet. */
   stickOnPage(pageId: string, itemId: string): void {
     const item = this.#state.items.get(itemId);
     if (!item) return;
     const { pages, stickers } = this.#state;
     const kind = stickerKindOf(item);
     const size = pageSizeFor("item");
-    const top = this.#belowHead(pageId);
-    const spot = spotOnPage(pageId, kind, pages, stickers.values(), size, top);
+    const spot = spotOnPage(pageId, kind, pages, stickers.values(), size, this.#limitsOn(pageId));
     const value = { stickerId: newId(), pageId, ...spot.at, itemId, kind };
     this.#make(`sticking “${titleOf(item)}” on a page`, ...this.#creatingPage(pageId), {
       case: "stickerPlace",
@@ -895,8 +901,8 @@ export class HouseholdSync {
     const pageId = itemPageId(parentId);
     const { stickers, pages } = this.#state;
     const size = pageSizeFor("item");
-    const top = this.#belowHead(pageId);
-    return spotOnPage(pageId, StickerKind.TASK, pages, stickers.values(), size, top).at;
+    const limits = this.#limitsOn(pageId);
+    return spotOnPage(pageId, StickerKind.TASK, pages, stickers.values(), size, limits).at;
   }
 
   /** Deletes a task or a note, its stickers on every page, and its pages. The items under it are
@@ -1536,7 +1542,7 @@ export class HouseholdSync {
     const stickers = layout?.stickers ?? this.#state.stickers.values();
     const pageId = itemPageId(parentId);
     const size = pageSizeFor("item");
-    const spot = spotOnPage(pageId, kind, pages, stickers, size, this.#belowHead(pageId));
+    const spot = spotOnPage(pageId, kind, pages, stickers, size, this.#limitsOn(pageId));
     const changes: ChangeInit[] = [];
     if (spot.isNewPage) {
       const guides = this.guidesOf(pageId);
@@ -1548,6 +1554,18 @@ export class HouseholdSync {
     changes.push({ case: "stickerPlace", value: sticker });
     layout?.stickers.push(create(StickerSchema, { id: sticker.stickerId, ...sticker }));
     return changes;
+  }
+
+  #limitsOn(pageId: string): SpotLimits {
+    const { strokes, textGroups, textBlocks } = this.#state;
+    const ink = [...strokes.values()].filter((stroke) => stroke.pageId === pageId).map(boundsOf);
+    const text = groupsOn(pageId, textGroups).flatMap((group) => {
+      const blocks = blocksIn(group.id, textBlocks);
+      if (blocks.length === 0) return [];
+      const height = this.#textHeight(group, blocks);
+      return [{ x: group.x, y: group.y, width: group.width, height }];
+    });
+    return { top: this.#belowHead(pageId), writing: [...ink, ...text] };
   }
 
   #belowHead(pageId: string): number | undefined {
