@@ -183,7 +183,7 @@ test("marks the member's chip among the cards while Google stops accepting Foyer
 });
 
 test(
-  "says so when someone connects another Google account",
+  "says once when someone connects another Google account, and not again on reloading",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     await signInDisconnected(page, member);
@@ -198,6 +198,14 @@ test(
     await expect(accountMenu(page).getByText("Google Calendar: Not connected")).toBeVisible();
     await expect(connectButton(page)).toBeVisible();
     await saveScreenshot(page, testInfo, "google-calendar-other-account-menu");
+
+    await expect(page).not.toHaveURL(/google-calendar-error/);
+    await page.reload();
+    await upToDate(page);
+    await expect(connectingMessage(page)).toHaveCount(0);
+    await openAccount(page);
+    await expect(accountMenu(page).getByText("Google Calendar: Not connected")).toBeVisible();
+    await expect(accountMenu(page).getByText(otherAccount)).toHaveCount(0);
   },
 );
 

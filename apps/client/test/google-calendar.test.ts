@@ -1,5 +1,6 @@
 import { App, GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { CalendarState, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { router } from "expo-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectGoogleCalendar, problemFromConnecting } from "../src/calendar/connect-google.web";
 import {
@@ -9,6 +10,8 @@ import {
   problemReturnedTo,
   shareReminder,
 } from "../src/calendar/google-calendar";
+
+vi.mock("expo-router", () => ({ router: { setParams: vi.fn() } }));
 
 const me = "019a8f4e-5c00-7000-8000-000000000001";
 const housemate = "019a8f4e-5c00-7000-8000-000000000002";
@@ -34,6 +37,7 @@ function space(
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
 
 describe("describeConnection", () => {
@@ -149,12 +153,6 @@ describe("problemReturnedTo", () => {
 function openWebAppAt(address: string) {
   const browser = {
     location: { href: address, assign: vi.fn() },
-    history: {
-      state: { route: "home" },
-      replaceState: vi.fn((_: unknown, __: string, url: URL) => {
-        browser.location.href = url.toString();
-      }),
-    },
   };
   vi.stubGlobal("window", browser);
   return browser;
@@ -189,23 +187,19 @@ describe("connectGoogleCalendar on the web", () => {
 });
 
 describe("problemFromConnecting on the web", () => {
-  it("says why connecting returned without connecting, once", () => {
-    const browser = openWebAppAt(
-      "http://localhost:8787/?google-calendar-error=other-account&view=day",
-    );
+  it("says why connecting returned without connecting, and takes it out of the view's address", () => {
+    openWebAppAt("http://localhost:8787/calendar?span=week&google-calendar-error=other-account");
 
-    const first = problemFromConnecting();
-
-    expect(first).toBe(
+    expect(problemFromConnecting()).toBe(
       "That isn't the Google account you sign in with. Connect Google Calendar with that one.",
     );
-    expect(browser.location.href).toBe("http://localhost:8787/?view=day");
-    expect(problemFromConnecting()).toBeUndefined();
+    expect(router.setParams).toHaveBeenCalledWith({ "google-calendar-error": undefined });
   });
 
   it("has nothing to say when connecting returned without a problem", () => {
-    openWebAppAt("http://localhost:8787/");
+    openWebAppAt("http://localhost:8787/calendar?span=week");
 
     expect(problemFromConnecting()).toBeUndefined();
+    expect(router.setParams).not.toHaveBeenCalled();
   });
 });
