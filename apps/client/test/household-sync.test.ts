@@ -19,7 +19,7 @@ import {
   weekPageSize,
 } from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
-import { Input, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
+import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { CalendarState, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -34,7 +34,9 @@ import {
   RowKind,
   RowSchema,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
+import { TextBlockSchema, TextGroupSchema } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { boundsOf } from "../src/ink/stroke-outline";
 import { untitledNoteTitle } from "../src/notebook/notes";
 import { localToday } from "../src/page/calendar-date";
 import { stickersOn } from "../src/page/sticker-layout";
@@ -57,6 +59,7 @@ import {
 import { keptPages, recentPagesKept } from "../src/sync/kept-pages";
 import { reportEvents, syncAddress } from "../src/sync/socket";
 import { blocksIn } from "../src/text/text-groups";
+import { estimateTextHeight } from "../src/text/text-height";
 
 type RowInit = MessageInitShape<typeof RowSchema>;
 
@@ -2314,6 +2317,42 @@ describe("nesting tasks", () => {
     expect({ x: placed?.x, y: placed?.y }).toEqual(spot);
   });
 
+  it("says where the next task added under another goes below the typed text on its body page, and adds it there", () => {
+    const group = create(TextGroupSchema, {
+      id: "019a8f4e-5c00-7000-8000-0000000000e1",
+      pageId: partyBody,
+      x: 280,
+      y: 200,
+      width: 240,
+    });
+    const block = create(TextBlockSchema, {
+      id: "019a8f4e-5c00-7000-8000-0000000000e2",
+      groupId: group.id,
+      order: "V",
+      markdown: "Balloons, and the long string to tie them to the gate with",
+    });
+    startUpToDate(
+      [
+        ...nested(),
+        { seq: 13n, row: { case: "textGroup", value: group } },
+        { seq: 14n, row: { case: "textBlock", value: block } },
+      ],
+      14,
+    );
+
+    const spot = sync.nextSpotUnder(party.id);
+    const added = sync.addTaskUnder(party.id, "Drinks");
+
+    expect(spot).toEqual({
+      x: pageMargin,
+      y: 200 + estimateTextHeight(group, [block]) + stickerGap,
+    });
+    const placed = stickersOn(partyBody, sync.getState().stickers.values()).find(
+      ({ itemId }) => itemId === added,
+    );
+    expect({ x: placed?.x, y: placed?.y }).toEqual(spot);
+  });
+
   it("says where the first task added under one with no body page yet goes", () => {
     startUpToDate(nested(), 12);
 
@@ -2876,6 +2915,66 @@ describe("notes", () => {
         }),
       },
     ]);
+  });
+
+  it("sticks a task on a page below the typed text on it, as tall as the device lays it out", () => {
+    sync = new HouseholdSync({
+      memberId: me,
+      connect,
+      textHeight: (_, blocks) => blocks.length * 20,
+    });
+    const lines = ["Gifts", "Cake"].map((markdown, index) => ({
+      seq: BigInt(8 + index),
+      row: {
+        case: "textBlock",
+        value: {
+          id: `019a8f4e-5c00-7000-8000-0000000000a${index}`,
+          groupId: group.id,
+          order: `${index + 1}`,
+          markdown,
+        },
+      },
+    })) satisfies RowInit[];
+    startUpToDate([...withNote(), ...lines], 9);
+
+    sync.stickOnPage(added, party.id);
+
+    const placed = changesIn(household().lastPush()).find(
+      (change) => change.case === "stickerPlace",
+    );
+    expect(placed?.value).toMatchObject({ pageId: added, x: pageMargin, y: 60 + 40 + stickerGap });
+  });
+
+  it("puts a task under a note below the ink the device holds on the note's first page", () => {
+    const firstPage = itemPageId(ideas.id);
+    const stroke = {
+      id: inkOnAdded,
+      pageId: firstPage,
+      drawnBy: me,
+      input: Input.PENCIL,
+      tool: Tool.PEN,
+      colour: 0x1a1a1a,
+      size: 2,
+      samples: encodeSamples({ x: [300, 320], y: [150, 180], time: [0, 4] }),
+    };
+    startUpToDate(
+      [...withNote(), pageRow(8, { id: firstPage, kind: PageKind.ITEM, itemId: ideas.id })],
+      8,
+    );
+    sync.followInk(firstPage);
+    household().inkReply(firstPage, [{ seq: 9n, row: { case: "stroke", value: stroke } }], 9);
+
+    sync.putUnder(party.id, ideas.id);
+
+    const ink = boundsOf(create(StrokeSchema, stroke));
+    const placed = changesIn(household().lastPush()).find(
+      (change) => change.case === "stickerPlace",
+    );
+    expect(placed?.value).toMatchObject({
+      pageId: firstPage,
+      x: pageMargin,
+      y: ink.y + ink.height + stickerGap,
+    });
   });
 
   it("takes a sticker off its page at once, leaving its item as it is", () => {

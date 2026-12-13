@@ -105,9 +105,18 @@ describe("spotOnPage", () => {
   });
 
   it("goes no higher than it's told, as below a note's head", () => {
-    expect(spotOnPage(body, StickerKind.TASK, made, [], a4Portrait, noteHeadRoom).at).toEqual({
+    expect(
+      spotOnPage(body, StickerKind.TASK, made, [], a4Portrait, { top: noteHeadRoom }).at,
+    ).toEqual({ x: pageMargin, y: noteHeadRoom });
+  });
+
+  it("goes below the writing on the page and the last sticker", () => {
+    const stickers = [sticker("a", { pageId: body, y: 100 })];
+    const writing = [{ x: 200, y: 140, width: 160, height: 60 }];
+
+    expect(spotOnPage(body, StickerKind.TASK, made, stickers, a4Portrait, { writing }).at).toEqual({
       x: pageMargin,
-      y: noteHeadRoom,
+      y: 200 + stickerGap,
     });
   });
 

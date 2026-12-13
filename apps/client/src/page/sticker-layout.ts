@@ -2,6 +2,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   type Box,
   type PageSize,
+  type SpotLimits,
   type StickerKindName,
   type StickerOnPage,
   stickerSizeOn,
@@ -100,7 +101,7 @@ function meet(a: Box, b: Box): boolean {
 }
 
 /** Where a new sticker of `kind` goes on a page such as a task's body page: the next free spot
- *  below the last one and no higher than `top`, or the lowest spot on it when it's full. Says
+ *  below the stickers on it and within `limits`, or the lowest spot on it when it's full. Says
  *  whether the page still has to be created. */
 export function spotOnPage(
   pageId: string,
@@ -108,10 +109,10 @@ export function spotOnPage(
   pages: ReadonlyMap<string, Page>,
   stickers: Iterable<Sticker>,
   newPageSize: PageSize,
-  top?: number,
+  limits: SpotLimits = {},
 ): { at: Point; isNewPage: boolean } {
   const page = pages.get(pageId) ?? newPageSize;
-  const at = stickerSpotOnPage(page, onPage(pageId, stickers), kindNames[kind] ?? null, top);
+  const at = stickerSpotOnPage(page, onPage(pageId, stickers), kindNames[kind] ?? null, limits);
   return { at, isNewPage: !pages.has(pageId) };
 }
 

@@ -11,6 +11,7 @@ import {
 } from "react-native-skia";
 import { blockLooks, families, pageText } from "../design/tokens";
 import { describeText, listMarkers } from "./text-groups";
+import { estimateTextHeight } from "./text-height";
 
 /** A block laid out in its group: its top, from the group's top, its height, how far its text is
  *  from the group's left, and how wide it is, all in points, with its paragraph and its marker's. */
@@ -79,6 +80,32 @@ export function layOutGroup(
     return { id, top, height, left, width, paragraph, marker: markerParagraph, markerLeft: indent };
   });
   return { group, height: bottom, blocks: laidOut, text: describeText(blocks) };
+}
+
+/** How tall a group's text is on its page, in points: laid out in `fonts`, as pages draw it, or
+ *  estimated without them while they haven't loaded (null). */
+export function measureText(
+  skia: typeof Skia,
+  fonts: SkTypefaceFontProvider | null,
+  group: TextGroup,
+  blocks: readonly TextBlock[],
+): number {
+  if (!fonts) return estimateTextHeight(group, blocks);
+  const known = measured.get(group);
+  if (known?.fonts === fonts && sameBlocks(known.blocks, blocks)) return known.height;
+  const laidOut = layOutGroup(skia, fonts, group, blocks);
+  disposeGroup(laidOut);
+  measured.set(group, { fonts, blocks, height: laidOut.height });
+  return laidOut.height;
+}
+
+const measured = new WeakMap<
+  TextGroup,
+  { fonts: SkTypefaceFontProvider; blocks: readonly TextBlock[]; height: number }
+>();
+
+function sameBlocks(a: readonly TextBlock[], b: readonly TextBlock[]): boolean {
+  return a.length === b.length && a.every((block, index) => block === b[index]);
 }
 
 /** Lets go of the paragraphs a laid-out group holds. */

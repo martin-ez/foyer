@@ -43,18 +43,55 @@ describe("nextStickerSpot", () => {
   });
 
   it("starts no higher than it's told, as below a note's head, and below the lowest sticker", () => {
-    expect(nextStickerSpot(a4Portrait, [], "task", noteHeadRoom)).toEqual({
+    expect(nextStickerSpot(a4Portrait, [], "task", { top: noteHeadRoom })).toEqual({
       x: pageMargin,
       y: noteHeadRoom,
     });
-    expect(nextStickerSpot(a4Portrait, [{ y: 20, kind: "task" }], "task", noteHeadRoom)).toEqual({
+    expect(
+      nextStickerSpot(a4Portrait, [{ y: 20, kind: "task" }], "task", { top: noteHeadRoom }),
+    ).toEqual({
       x: pageMargin,
       y: noteHeadRoom,
     });
-    expect(nextStickerSpot(a4Portrait, [{ y: 100, kind: "task" }], "task", noteHeadRoom)).toEqual({
+    expect(
+      nextStickerSpot(a4Portrait, [{ y: 100, kind: "task" }], "task", { top: noteHeadRoom }),
+    ).toEqual({
       x: pageMargin,
       y: 100 + itemStickerSize.height + stickerGap,
     });
+  });
+
+  it("goes below the lowest writing, wherever it is across the page, and the lowest sticker", () => {
+    const writing = [
+      { x: 300, y: 200, width: 120, height: 40 },
+      { x: 40, y: 120, width: 200, height: 30 },
+    ];
+
+    expect(nextStickerSpot(a4Portrait, [], "task", { writing })).toEqual({
+      x: pageMargin,
+      y: 240 + stickerGap,
+    });
+    expect(nextStickerSpot(a4Portrait, [{ y: 220, kind: "task" }], "task", { writing })).toEqual({
+      x: pageMargin,
+      y: 220 + itemStickerSize.height + stickerGap,
+    });
+  });
+
+  it("goes below writing in a note's head, and below the head when the writing is higher", () => {
+    const top = { top: noteHeadRoom };
+
+    expect(
+      nextStickerSpot(a4Portrait, [], "task", {
+        ...top,
+        writing: [{ x: 300, y: 60, width: 100, height: 50 }],
+      }),
+    ).toEqual({ x: pageMargin, y: 110 + stickerGap });
+    expect(
+      nextStickerSpot(a4Portrait, [], "task", {
+        ...top,
+        writing: [{ x: 300, y: 20, width: 100, height: 30 }],
+      }),
+    ).toEqual({ x: pageMargin, y: noteHeadRoom });
   });
 
   it("goes below a note's slip by its own height", () => {
@@ -84,7 +121,7 @@ describe("stickerSpotOnPage", () => {
   });
 
   it("goes no higher than it's told", () => {
-    expect(stickerSpotOnPage(a4Portrait, [], "note", noteHeadRoom)).toEqual({
+    expect(stickerSpotOnPage(a4Portrait, [], "note", { top: noteHeadRoom })).toEqual({
       x: pageMargin,
       y: noteHeadRoom,
     });
@@ -92,6 +129,15 @@ describe("stickerSpotOnPage", () => {
 
   it("takes the lowest spot on a full page", () => {
     expect(stickerSpotOnPage(a4Portrait, [{ y: lastThatFits, kind: "task" }], "task")).toEqual({
+      x: pageMargin,
+      y: lastThatFits,
+    });
+  });
+
+  it("takes the lowest spot on a page written to its bottom", () => {
+    const writing = [{ x: 40, y: 600, width: 300, height: a4Portrait.height - 600 }];
+
+    expect(stickerSpotOnPage(a4Portrait, [], "task", { writing })).toEqual({
       x: pageMargin,
       y: lastThatFits,
     });

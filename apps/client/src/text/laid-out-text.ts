@@ -1,9 +1,10 @@
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { useEffect, useMemo, useRef } from "react";
 import { Skia } from "react-native-skia";
-import { useTextFonts } from "./text-fonts";
+import { loadedTextFonts, useTextFonts } from "./text-fonts";
 import { blocksIn, groupsOn } from "./text-groups";
-import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup } from "./text-layout";
+import type { TextHeight } from "./text-height";
+import { disposeGroup, hasEmoji, type LaidOutGroup, layOutGroup, measureText } from "./text-layout";
 
 /** The text groups on a page, or on pages shown together, bottom first, laid out once their fonts
  *  have loaded, each again as it changes. What a layout drew is let go a moment after it's
@@ -50,3 +51,10 @@ export function useLaidOutText(
 }
 
 const drawnPicturesLinger = 1000;
+
+/** How tall a group's text is on its page, in points: as pages lay it out, once a page has loaded
+ *  its fonts, or estimated until then. */
+export const textHeightOf: TextHeight = (group, blocks) => {
+  const withEmoji = blocks.some(({ markdown }) => hasEmoji(markdown));
+  return measureText(Skia, loadedTextFonts(withEmoji), group, blocks);
+};

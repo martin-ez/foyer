@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { textHeightOf } from "../text/laid-out-text";
 import { connectToHousehold } from "./connect";
 import { deviceStorageOf } from "./device-storage";
 import { HouseholdSync } from "./household-sync";
@@ -13,7 +14,12 @@ export function useHouseholdSync(
 ) {
   const sync = useMemo(
     () =>
-      new HouseholdSync({ memberId, connect: connectToHousehold, ...deviceStorageOf(memberId) }),
+      new HouseholdSync({
+        memberId,
+        connect: connectToHousehold,
+        textHeight: textHeightOf,
+        ...deviceStorageOf(memberId),
+      }),
     [memberId],
   );
   useEffect(() => {
