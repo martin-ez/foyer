@@ -34,7 +34,6 @@ import { spaceTree, tickedSinceShown, whoTicked } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { spaceCoverColour } from "./space-colours";
 import { SpaceChips, SpaceMenu } from "./space-tools";
-import { describeWhoSees } from "./who-sees";
 
 /** The views of the spaces opened at their own addresses, each kept with its state while another
  *  is shown, showing the space `spaceId`'s. */
@@ -119,17 +118,10 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const archived = shownSpace.archived;
   const name = shownSpace.kind === SpaceKind.INBOX ? "Inbox" : shownSpace.name;
   const spreadNow = wide && spread !== "beside" && notebook.onPage;
-  const saysWhoSees = !wide || shownSpace.kind === SpaceKind.INBOX;
-  const subtitle = archived
-    ? "Archived · restore it to change it"
-    : saysWhoSees
-      ? describeWhoSees(shownSpace)
-      : undefined;
 
   const title = (
     <TitleRow
       title={name}
-      subtitle={subtitle}
       beside={archived ? undefined : <SpaceChips space={shownSpace} members={state.members} />}
     >
       {archived ? (

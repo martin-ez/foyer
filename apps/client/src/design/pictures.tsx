@@ -3,15 +3,16 @@ import { type Line, strokeSpans } from "./strokes";
 import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
-/** What a picture shows: a plus, crosses, a chevron, arrows, dots, a calendar's spans, corners,
- *  ticks, a task's ring, an event's ticket, a note's page, a page's tools, and in the capture, its
- *  send arrow, a calendar, a description's lines, a clock and the mark of a task that repeats. */
+/** What a picture shows: a plus, crosses, a chevron, back, arrows, dots, a calendar's spans,
+ *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, and in the
+ *  capture, its send arrow, a calendar, a description's lines, a clock and a repeat's mark. */
 export type PictureName =
   | "add"
   | "addPage"
   | "close"
   | "cross"
   | "down"
+  | "back"
   | "previous"
   | "next"
   | "more"
@@ -80,6 +81,10 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
   down: {
     stroke: marks.stroke,
     marks: [{ line: [6, 9, 12, 15] }, { line: [12, 15, 18, 9] }],
+  },
+  back: {
+    stroke: marks.stroke,
+    marks: [{ line: [19, 12, 5, 12] }, { line: [11, 6, 5, 12] }, { line: [5, 12, 11, 18] }],
   },
   previous: {
     stroke: marks.stroke,

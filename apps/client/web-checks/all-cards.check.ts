@@ -3,6 +3,7 @@ import { oneViewport } from "./browser";
 import { restingBoxOf, show } from "./calendar-pages";
 import {
   allCardsHeading,
+  backToTheCards,
   card,
   cardNames,
   cardsCameIn,
@@ -312,6 +313,26 @@ test("opens the places in the row's order with ⌘ and their number", {
   await expect(viewTitle(page)).toHaveText("Inbox");
 });
 
+test("goes out to all the cards from the back button before a view's title, not from a tap on the title", async ({
+  page,
+}) => {
+  await signIn(page);
+  await upToDate(page);
+  await openCard(page, "Inbox");
+
+  await titleHandle(page).click();
+  await page.waitForTimeout(400);
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText("Inbox");
+
+  await backToTheCards(page).click();
+  await cardsCameIn(page);
+
+  await card(page, "Inbox").click();
+  await expect(allCardsHeading(page)).toBeHidden();
+  await expect(viewTitle(page)).toHaveText("Inbox");
+});
+
 test("opens a card when it's tapped, bringing it to the front first on a phone", async ({
   page,
 }, testInfo) => {
@@ -378,7 +399,7 @@ test("moves the keyboard from the view gathered into its card on to the cards", 
     includeHidden: true,
   });
   await expect(nextDay).toBeVisible();
-  await titleHandle(page).focus();
+  await backToTheCards(page).focus();
   await page.keyboard.press("Enter");
   await cardsCameIn(page);
 
@@ -394,7 +415,7 @@ test("moves the keyboard from the view gathered into its card on to the cards", 
 test("opens a card when two fingers spread on it", async ({ page }, testInfo) => {
   await signIn(page);
   await upToDate(page);
-  await titleHandle(page).tap();
+  await backToTheCards(page).tap();
   await cardsCameIn(page);
   if (testInfo.project.name === "phone") {
     await cardNames(page).getByRole("tab", { name: "Calendar" }).tap();
@@ -648,7 +669,7 @@ test("lists archived spaces, to open them read-only and to restore them", async 
   await openCard(page, space);
   await spaceMenu(page).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
-  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(spaceMenu(page)).toHaveCount(0);
   await saved(page);
 
@@ -673,7 +694,7 @@ test("lists archived spaces, to open them read-only and to restore them", async 
   await page.getByRole("button", { name: `Open ${space}` }).click();
   await expect(allCardsHeading(page)).toBeHidden();
   await expect(viewTitle(page)).toHaveText(space);
-  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
 
   await showAllCards(page);
   await archived.click();

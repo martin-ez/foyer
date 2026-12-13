@@ -41,7 +41,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
 
   if (testInfo.project.name === "phone") {
     await expect(page.getByText("Personal", { exact: true }).filter({ visible: true })).toHaveCount(
-      1,
+      0,
     );
     const corner = notebookInCorner(page);
     await expect(corner).toHaveAccessibleName("Notebook, No notes yet");
@@ -52,7 +52,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
     await expect(notebookOnItsOwn(page)).toBeVisible();
     await expect(viewTitle(page)).toHaveText(space);
     await expect(page.getByText("Notebook", { exact: true }).filter({ visible: true })).toHaveCount(
-      1,
+      0,
     );
     await expect(page.getByRole("button", { name: `Back to ${space}` })).toHaveCount(0);
     await expect(corner).toHaveCount(0);
@@ -89,7 +89,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
   await expect(viewTitle(page)).toHaveText(space);
   await expect(page.getByText("Notebook", { exact: true }).filter({ visible: true })).toHaveCount(
-    1,
+    0,
   );
   await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
   await expect(taskRow(page, task)).toBeHidden();

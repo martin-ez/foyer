@@ -13,9 +13,10 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { PictureButton } from "../design/buttons";
 import { useReduceMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
-import { clipped, text, titleStyle, useLayout } from "../design/styles";
+import { clipped, titleStyle, useLayout } from "../design/styles";
 import { colours, letGoPoints, sizes, spacing, titleTurn } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { usePencilTouch } from "../ink/pencil-touch";
@@ -41,18 +42,16 @@ const pullAfterPoints = 8;
 
 type Point = { x: number; y: number };
 
-/** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
- *  line under it, its page's tools and the view's controls. Inside the frame, the title takes the
- *  view out to all the cards, and a swipe along the row moves to the place beside. */
+/** A view's title row: a control before the title, if any, the title, what lies `beside` it, its
+ *  page's tools and the view's controls. Inside the frame, its back button or a pull down on the
+ *  title takes the view out to all the cards, and a swipe along the row moves to the place beside. */
 export function TitleRow({
   title,
-  subtitle,
   before,
   beside,
   children,
 }: {
   title: string;
-  subtitle?: string;
   before?: ReactNode;
   beside?: ReactNode;
   children?: ReactNode;
@@ -85,14 +84,13 @@ export function TitleRow({
   const words = arrival?.name === title ? null : rest;
   const swipes = cards !== null && swipe !== null && !across && !shown?.whole;
   const look = [titleStyle(layout), styles.words, words as Animated.WithAnimatedValue<TextStyle>];
-  const drop = layout.wide ? sizes.handleDrop.wide : sizes.handleDrop.phone;
-  const named = (
+  const leading = cards ? (
     <>
-      <Animated.Text style={look}>{title}</Animated.Text>
-      <Animated.View style={[{ marginTop: drop }, words]}>
-        <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
-      </Animated.View>
+      <PictureButton label="Back to all the cards" picture="back" onPress={() => cards.show()} />
+      {before}
     </>
+  ) : (
+    before
   );
   return (
     <SwipesAlong
@@ -110,7 +108,7 @@ export function TitleRow({
           if (laidOut(nativeEvent.layout)) setContentsAt(nativeEvent.layout);
         }}
       >
-        {before ? <Animated.View style={[styles.before, rest]}>{before}</Animated.View> : null}
+        {leading ? <Animated.View style={[styles.before, rest]}>{leading}</Animated.View> : null}
         <View
           style={styles.title}
           onLayout={({ nativeEvent }) => {
@@ -118,26 +116,18 @@ export function TitleRow({
           }}
         >
           {cards ? (
-            <View accessibilityRole="header">
-              <Handle
-                cards={cards}
-                label={`${title}: show all the cards`}
-                beside={swipes ? placesBeside : null}
-                onGo={(way) => swipe?.go(way)}
-              >
-                {named}
-              </Handle>
-            </View>
+            <Handle
+              cards={cards}
+              beside={swipes ? placesBeside : null}
+              onGo={(way) => swipe?.go(way)}
+            >
+              <Animated.Text style={look}>{title}</Animated.Text>
+            </Handle>
           ) : (
             <Animated.Text style={look} accessibilityRole="header">
               {title}
             </Animated.Text>
           )}
-          {subtitle ? (
-            <Animated.Text style={[text.subtitle, rest as Animated.WithAnimatedValue<TextStyle>]}>
-              {subtitle}
-            </Animated.Text>
-          ) : null}
         </View>
         {shown?.whole ? (
           <Animated.View style={[styles.whole, rest]}>{shown.tools}</Animated.View>
@@ -164,7 +154,6 @@ export function TitleRow({
           titleAt={at}
           inset={layout.margin}
           look={[titleStyle(layout), styles.words]}
-          drop={drop}
         />
       ) : null}
     </SwipesAlong>
@@ -249,13 +238,11 @@ function NextName({
   titleAt,
   inset,
   look,
-  drop,
 }: {
   width: number;
   titleAt: Point;
   inset: number;
   look: StyleProp<TextStyle>;
-  drop: number;
 }) {
   const here = useSwipeHere();
   const values = useSwipeValues();
@@ -308,9 +295,6 @@ function NextName({
           <Text style={look} numberOfLines={1}>
             {name}
           </Text>
-          <View style={{ marginTop: drop }}>
-            <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
-          </View>
         </Animated.View>
       ) : null}
     </View>
@@ -319,35 +303,26 @@ function NextName({
 
 function Handle({
   cards,
-  label,
   beside,
   onGo,
   children,
 }: {
   cards: CardsHandle;
-  label: string;
   beside: Readonly<Record<Way, PlaceTitle | null>> | null;
   onGo: (way: Way) => void;
   children: ReactNode;
 }) {
-  const ignoreTheClickAfterAPull = useRef(false);
   const { pencil, holder, sensor } = usePencilTouch();
   const latest = useRef(cards);
   latest.current = cards;
   const responder = useMemo(() => {
-    const letGo = ({ nativeEvent }: GestureResponderEvent) => {
-      setTimeout(() => {
-        ignoreTheClickAfterAPull.current = false;
-      });
+    const letGo = ({ nativeEvent }: GestureResponderEvent) =>
       latest.current.letGo(nativeEvent.timestamp);
-    };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
         !pencil.current && dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
-      onPanResponderGrant: (event) => {
-        ignoreTheClickAfterAPull.current = true;
-        latest.current.hold(fingerOf(event), event.nativeEvent.timestamp);
-      },
+      onPanResponderGrant: (event) =>
+        latest.current.hold(fingerOf(event), event.nativeEvent.timestamp),
       onPanResponderMove: (event) =>
         latest.current.pull(fingerOf(event), event.nativeEvent.timestamp),
       onPanResponderRelease: letGo,
@@ -364,21 +339,18 @@ function Handle({
   return (
     <View {...responder.panHandlers} {...holder}>
       {sensor}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
+      <View
+        accessible
+        accessibilityRole="header"
         accessibilityActions={actions.length > 0 ? actions : undefined}
         onAccessibilityAction={({ nativeEvent }: AccessibilityActionEvent) => {
           if (nativeEvent.actionName === "next") onGo(1);
           else if (nativeEvent.actionName === "previous") onGo(-1);
         }}
-        onPress={() => {
-          if (!ignoreTheClickAfterAPull.current) cards.show();
-        }}
         style={styles.handle}
       >
         {children}
-      </Pressable>
+      </View>
     </View>
   );
 }
@@ -456,7 +428,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  before: { marginLeft: -(sizes.touchTarget - sizes.icon.large) / 2 },
+  before: { flexDirection: "row", marginLeft: -(sizes.touchTarget - sizes.icon.large) / 2 },
   title: { flexShrink: 1 },
   beside: { marginLeft: spacing.extraSmall },
   handle: { flexDirection: "row", alignItems: "flex-start", gap: spacing.extraSmall },

@@ -2,7 +2,8 @@ appId: io.github.martin-ez.foyer
 name: The app opens, signs in and shows the Calendar on today
 ---
 - runFlow: steps/open-and-sign-in.yaml
-- assertVisible: "Today: show all the cards"
+- assertVisible: "Today"
+- assertVisible: "Back to all the cards"
 - takeScreenshot: first-page-ipad
 - runFlow: steps/open-account.yaml
 - assertVisible: Signed in as .*

@@ -27,7 +27,7 @@ export function CalendarTitleRow({
   const named =
     view.span === "day" ? todayTitle(view.date, today) : calendarTitle(view, today, wide);
   return (
-    <TitleRow title={named.title} subtitle={named.subtitle} before={before}>
+    <TitleRow title={named.title} before={before}>
       {showsToday(view, today) ? null : (
         <Button title="Today" small onPress={() => onView({ ...view, date: today })} />
       )}

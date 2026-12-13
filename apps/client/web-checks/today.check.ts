@@ -104,7 +104,7 @@ test("moves a day at a time with its arrows, listing that day's tasks, and Today
   await page.getByRole("button", { name: "Next day" }).click();
 
   await expect(viewTitle(page)).toHaveText("Tomorrow");
-  await expect(underViewTitle(page, await describeNearDay(page, 1))).toBeVisible();
+  await expect(underViewTitle(page, await describeNearDay(page, 1))).toBeHidden();
   const tasks = todayTasks(page, "tomorrow");
   await expect(tasks.getByRole("button", { name: tomorrow })).toBeVisible();
   await expect(tasks.getByRole("button", { name: today })).toBeHidden();

@@ -47,7 +47,6 @@ test("swipes the title row to the place beside past a third of the row, and the 
   await finger.up(200);
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(viewTitle(page)).toHaveText("Inbox");
-  await expect(page.getByText("Only you · what has no space yet")).toBeVisible();
   await saveScreenshot(page, testInfo, "place-swipe-printed");
 
   await swipeTitleRow(page, 0.45);

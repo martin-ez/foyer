@@ -29,9 +29,6 @@ test("shows the Inbox as the member's own, with what waits to be sorted and sinc
   await openCard(page, "Inbox");
 
   await expect(viewTitle(page)).toHaveText("Inbox");
-  await expect(
-    page.getByText("Only you · what has no space yet", { exact: true }).filter({ visible: true }),
-  ).toHaveCount(1);
   await expect(page.getByRole("img", { name: /^Seen by / })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "This space: rename, change its colour or archive" }),
