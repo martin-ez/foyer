@@ -41,7 +41,6 @@ function shortDayInBrowser(page: Page, date: string): Promise<string> {
   }, date);
 }
 
-/** The row of the task `title` in the space's list, with its date line. */
 function rowOf(page: Page, title: string) {
   return page.getByRole("list", { name: space }).getByRole("listitem").filter({ hasText: title });
 }
@@ -50,7 +49,6 @@ function tickBox(page: Page, title: string) {
   return page.getByRole("list", { name: space }).getByRole("checkbox", { name: `Done: ${title}` });
 }
 
-/** Shows Today, then the space's list again. */
 async function leaveAndComeBack(page: Page) {
   await openToday(page);
   await openCard(page, space);
