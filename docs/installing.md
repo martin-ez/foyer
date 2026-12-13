@@ -1,0 +1,67 @@
+# Installing
+
+How Foyer gets onto the household's devices: the iPad app from the owner's Mac, and the web app on phones and computers.
+
+## The iPad
+
+The iPad app is installed from the owner's Mac and signed by the owner's free Apple account. Apple's signature on it lasts 7 days. After that, the app stays on the iPad, with everything it keeps, but doesn't open until it's installed again. A job on the Mac does that every few days, over Wi-Fi, and installs the latest `main` each time, so the iPad also keeps up with the household's Worker, which Workers Builds deploys from `main` too.
+
+### Once: the Mac and the iPad
+
+1. **Xcode, signed in to the owner's Apple account,** in Xcode's Settings, under Accounts. The account's free team, shown as a Personal Team, signs the app. Run `defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier` and take the `teamID` listed with `teamType = "Personal Team"`. Always sign with the same team: the iPad keeps its sign-in in a place only that team's apps can read.
+2. **The iPad, paired with the Mac.** Plug it in and trust the Mac. In Xcode, open Window, then Devices and Simulators, choose the iPad and turn on **Connect via network**. From then on the Mac reaches the iPad over Wi-Fi whenever both are on the same network and the iPad is awake.
+3. **The settings,** in `apps/client/.env.local`, which git ignores:
+
+   ```sh
+   EXPO_PUBLIC_BACKEND_URL=https://foyer.<subdomain>.workers.dev  # the household's address
+   APPLE_TEAM_ID=<the Personal Team's id>
+   IPAD=<the iPad's name>  # only when several iPads are paired with the Mac
+   ```
+
+4. **The first install,** `pnpm --filter @foyer/client ipad install`, with the iPad unlocked. The iPad then asks for two things once:
+   - **Developer Mode,** in the Settings app, under Privacy & Security. Turning it on restarts the iPad. Run the install again afterwards.
+   - **Trusting the Apple account,** in the Settings app, under General, then VPN & Device Management. Until then the app says it comes from an untrusted developer.
+
+### Keeping it installed
+
+`pnpm --filter @foyer/client ipad schedule` sets up the job, then installs the app at once unless it was installed less than 4 days ago:
+
+- **Every 6 hours,** the job looks at when the installed app's signature ends. Once less than 3 days are left, it fetches `main`, builds the release build, signs it with a new signature from Apple, and installs it on the iPad. The iPad keeps everything it keeps, as [What the iPad keeps](#what-the-ipad-keeps) says.
+- **When `main` doesn't build,** it installs the last commit it built again, with a new signature.
+- **When the iPad isn't reachable,** asleep or away, it tries again 6 hours later. With 3 days of margin, the iPad only has to be home and on the Wi-Fi once in a while.
+- **When the signature has less than a day left,** a failed renewal shows a notification on the Mac, with what went wrong. So does every failure only the owner can fix, such as Xcode no longer being signed in: Apple ends Xcode's session now and then, and the notification says to sign in again.
+
+The Mac must be awake and logged in for the job to run: it runs as soon as the Mac wakes, and keeps it awake while it builds. The job builds in a checkout of its own, `~/Library/Application Support/Foyer/checkout`, so it never touches yours, and keeps a copy of the settings: run `schedule` again after changing them.
+
+The other commands, each run as `pnpm --filter @foyer/client ipad <command>`:
+
+- **`status`** says whether the job is on, which commit is installed, and until when it's signed.
+- **`refresh --now`** installs the latest `main` at once, through the job's checkout.
+- **`install`** builds your checkout, as it is, and installs it at once, such as for the [release checks](release-checks.md). The job carries on from its signature.
+- **`unschedule`** stops the job. The app keeps opening until its signature ends.
+
+The job says what it did in `~/Library/Logs/Foyer/ipad.log`, and the output of the last build is in `ipad-build.log` beside it.
+
+### What the iPad keeps
+
+Installing the app again keeps everything it keeps: its copy of the household, its unsent changes and its sign-in ([What devices keep offline](../decisions/what-do-devices-keep-offline.md)). So does a signature that ends: the app doesn't open, but nothing is lost, and it opens again once it's installed.
+
+Two things lose it:
+
+- **Deleting the app** from the iPad loses its unsent changes and signs it out.
+- **Installing it any other way** than these commands or Xcode: re-signing apps such as SideStore or AltStore change the app's identity, so the iPad gets a second, empty app.
+
+A development build installed on the iPad, as [Development](development.md) explains, is the same app: the job replaces it with a release build at its next renewal. Run `unschedule` while you need one there, and `schedule` once you're done.
+
+## Phones
+
+Phones use the web app, installed on the home screen:
+
+- **iPhone:** open the household's address in Safari, tap Share, then **Add to Home Screen**.
+- **Android:** open the household's address in Chrome, and install it from Chrome's menu.
+
+It then opens from its own icon, without the browser's bars. Sign in from the icon. It updates itself with every deploy.
+
+## Computers
+
+Computers open the household's address in a browser.

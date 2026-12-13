@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import {
+  isDue,
+  jobPath,
+  launchAgent,
+  pickIPad,
+  renewBefore,
+  shouldWarn,
+  signingProblem,
+  warnBefore,
+} from "../scripts/ipad-plan.mjs";
+
+const now = Date.parse("2026-12-13T12:00:00Z");
+const hour = 60 * 60 * 1000;
+const endingIn = (time: number) => ({ expires: new Date(now + time).toISOString() });
+
+describe("isDue", () => {
+  it("renews at once when these scripts installed nothing yet", () => {
+    expect(isDue(undefined, now)).toBe(true);
+  });
+
+  it("waits while more of the signature is left than it renews before", () => {
+    expect(isDue(endingIn(renewBefore + hour), now)).toBe(false);
+  });
+
+  it("renews once less is left, or the signature has ended", () => {
+    expect(isDue(endingIn(renewBefore - hour), now)).toBe(true);
+    expect(isDue(endingIn(-hour), now)).toBe(true);
+  });
+});
+
+describe("shouldWarn", () => {
+  it("stays quiet while a failed renewal has time to try again", () => {
+    expect(shouldWarn(endingIn(warnBefore + hour), now, false)).toBe(false);
+  });
+
+  it("warns once the signature is about to end, or has ended", () => {
+    expect(shouldWarn(endingIn(warnBefore - hour), now, false)).toBe(true);
+    expect(shouldWarn(endingIn(-hour), now, false)).toBe(true);
+  });
+
+  it("always warns when only the owner can fix it", () => {
+    expect(shouldWarn(endingIn(renewBefore), now, true)).toBe(true);
+    expect(shouldWarn(undefined, now, true)).toBe(true);
+  });
+});
+
+const ipad = (name: string, udid: string, tunnelState = "disconnected") => ({
+  identifier: `id-${udid}`,
+  deviceProperties: { name },
+  hardwareProperties: { udid, reality: "physical", deviceType: "iPad" },
+  connectionProperties: { tunnelState },
+});
+const simulator = {
+  identifier: "sim",
+  deviceProperties: { name: "iPad Pro 11-inch (M4)" },
+  hardwareProperties: { udid: "sim", reality: "simulated", deviceType: "iPad" },
+  connectionProperties: { tunnelState: "connected" },
+};
+const phone = {
+  identifier: "phone",
+  deviceProperties: { name: "Phone" },
+  hardwareProperties: { udid: "phone", reality: "physical", deviceType: "iPhone" },
+  connectionProperties: { tunnelState: "connected" },
+};
+
+describe("pickIPad", () => {
+  it("picks the only real iPad, leaving out simulators and phones", () => {
+    expect(pickIPad([simulator, phone, ipad("Kitchen", "0001")], undefined)).toEqual({
+      ipad: { id: "id-0001", udid: "0001", name: "Kitchen", reachable: true },
+    });
+  });
+
+  it("says when no iPad is paired", () => {
+    const picked = pickIPad([simulator, phone], undefined);
+    expect(picked).toEqual({ problem: expect.stringContaining("No iPad is paired") });
+  });
+
+  it("asks which iPad when several are paired, naming them", () => {
+    const picked = pickIPad([ipad("Kitchen", "0001"), ipad("Desk", "0002")], undefined);
+    expect("problem" in picked && picked.problem).toMatch(/Kitchen \(0001\), Desk \(0002\)/);
+  });
+
+  it("picks the iPad named, by its name, identifier or UDID", () => {
+    const ipads = [ipad("Kitchen", "0001"), ipad("Desk", "0002")];
+    for (const wanted of ["Desk", "id-0002", "0002"]) {
+      expect(pickIPad(ipads, wanted)).toMatchObject({ ipad: { udid: "0002" } });
+    }
+  });
+
+  it("says when the iPad named isn't paired", () => {
+    const picked = pickIPad([ipad("Kitchen", "0001")], "Desk");
+    expect("problem" in picked && picked.problem).toMatch(/called Desk.*Kitchen/);
+  });
+
+  it("knows an iPad away from this Mac can't be reached", () => {
+    const picked = pickIPad([ipad("Kitchen", "0001", "unavailable")], undefined);
+    expect(picked).toMatchObject({ ipad: { reachable: false } });
+  });
+});
+
+describe("signingProblem", () => {
+  it("finds the line where Xcode couldn't sign the app", () => {
+    const output = [
+      "CompileSwift normal arm64",
+      '/foyer/ios/Foyer.xcodeproj: error: No Account for Team "ABCDE12345". Add a new account.',
+      "** BUILD FAILED **",
+    ].join("\n");
+    expect(signingProblem(output)).toBe(
+      '/foyer/ios/Foyer.xcodeproj: error: No Account for Team "ABCDE12345". Add a new account.',
+    );
+  });
+
+  it("finds nothing when the build failed for another reason", () => {
+    const output = [
+      "/foyer/src/app.tsx: error: Unexpected token",
+      "Signing Identity: Apple Development",
+      "** BUILD FAILED **",
+    ].join("\n");
+    expect(signingProblem(output)).toBeUndefined();
+  });
+});
+
+describe("jobPath", () => {
+  it("keeps the path's folders once each, without the checkout's packages", () => {
+    const path = [
+      "/foyer/node_modules/.bin",
+      "/foyer/apps/client/node_modules/.bin",
+      "/opt/homebrew/bin",
+      "/usr/bin",
+      "/opt/homebrew/bin",
+      "",
+    ].join(":");
+    expect(jobPath(path)).toBe("/opt/homebrew/bin:/usr/bin");
+  });
+});
+
+describe("launchAgent", () => {
+  const job = launchAgent({
+    label: "io.github.example.ipad",
+    command: ["/usr/bin/caffeinate", "-i", "/opt/homebrew/bin/pnpm", "refresh"],
+    env: { PATH: "/usr/bin", EXPO_PUBLIC_BACKEND_URL: "https://example.com/?a=1&b=<2>" },
+    log: "/Users/someone/Library/Logs/Foyer/ipad.log",
+  });
+
+  it("runs the command, its arguments in order", () => {
+    const strings = [...job.matchAll(/<string>(.*?)<\/string>/g)].map((match) => match[1]);
+    const start = strings.indexOf("/usr/bin/caffeinate");
+    expect(strings.slice(start, start + 4)).toEqual([
+      "/usr/bin/caffeinate",
+      "-i",
+      "/opt/homebrew/bin/pnpm",
+      "refresh",
+    ]);
+  });
+
+  it("escapes what XML would read as markup", () => {
+    expect(job).toContain("https://example.com/?a=1&amp;b=&lt;2&gt;");
+    expect(job).not.toContain("<2>");
+  });
+});
