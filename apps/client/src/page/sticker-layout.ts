@@ -58,6 +58,47 @@ const shadowReach = Math.max(
   ...depth.stuck.map(({ x, y, blur, spread = 0 }) => Math.abs(x) + Math.abs(y) + blur + spread),
 );
 
+/** A sticker as it lies on a page: where it's drawn, its size, how far down an event's runs, or
+ *  null for its kind's own height, and the level it stacks at. */
+export type LyingSticker = {
+  id: string;
+  kind: StickerKind;
+  at: Point;
+  size: PageSize;
+  reach: number | null;
+  level: number;
+};
+
+/** The task stickers whose checkbox, a ring `tick` points wide at the sticker's start, lies under
+ *  another sticker: one stacked above it covers the middle of the ring, the half around its centre,
+ *  so all that shows of the checkbox is its edge. */
+export function ticksUnderStickers(stickers: readonly LyingSticker[], tick: number): Set<string> {
+  const under = new Set<string>();
+  for (const sticker of stickers) {
+    if (sticker.kind !== StickerKind.TASK) continue;
+    const { at, size } = sticker;
+    const middle = {
+      x: at.x + size.height / 2 - tick / 4,
+      y: at.y + size.height / 2 - tick / 4,
+      width: tick / 2,
+      height: tick / 2,
+    };
+    const covered = stickers.some(
+      (above) => above.level > sticker.level && meet(paperOf(above), middle),
+    );
+    if (covered) under.add(sticker.id);
+  }
+  return under;
+}
+
+function paperOf({ at, size, reach }: LyingSticker): Box {
+  return { ...at, width: size.width, height: Math.max(reach ?? 0, size.height) };
+}
+
+function meet(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
 /** Where a new sticker of `kind` goes on a page such as a task's body page: the next free spot
  *  below the last one and no higher than `top`, or the lowest spot on it when it's full. Says
  *  whether the page still has to be created. */

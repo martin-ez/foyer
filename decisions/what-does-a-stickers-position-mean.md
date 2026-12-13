@@ -1,5 +1,5 @@
 # What does a sticker's position mean?
-Decided in #10, #27, #28, #60, #148, #152, #333, #345 and #434
+Decided in #10, #27, #28, #60, #148, #152, #333, #345, #434 and #528
 
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
@@ -18,6 +18,7 @@ Decided in #10, #27, #28, #60, #148, #152, #333, #345 and #434
   - **The timeline** runs from 07:00 to 22:00. A sticker's top edge is at its time (a task's, or an event's start), 20 points from the page's left edge. A height becomes a time by where it falls between the first and last hours, snapped to 15 minutes; earlier and later times sit at the ends.
   - **An event's sticker runs down to its end,** never shorter than a sticker elsewhere. Members who see the event draw it from start to end in their own time zone. The household stores the length as the sticker's `height` (`what-is-a-sticker.md`), so members who cannot see the event draw the same block, which shows only that something takes that time.
   - **Overlapping stickers step aside:** each goes 16 points right of each earlier one it overlaps, and lies on top, as far as the column allows, so each can be seen and tapped at its edge. A task's sticker is a sticker's height; an event's runs to its end. Stickers starting together go in the order of their items' ids.
+  - **A task whose checkbox lies under another sticker opens when its edge is tapped,** on a day's page and a week's, where it can be read and ticked. A task whose checkbox shows ticks from it.
 - **Moving by hand** happens only on a day page, and only up and down. On the timeline, a task takes the time it is dropped at, and an event starts then and keeps its length; an all-day event dropped there lasts an hour, as in Google Calendar. In the head, an event becomes all-day, and a task loses its time and its sticker.
 - **Weeks and months:** a week shows its seven day pages' left columns side by side, stickers where they are. A month's square shows its date and first two all-day events, or on a phone, where they are too small to read, the shape of the first. A month also shows, muted, the neighbouring months' days in its weeks. Stickers there can be tapped and ticked, not moved. Each square counts its day's tasks and events from the items the device sees, so hidden ones are not counted, and nothing is stored.
 - **Adding from a day:** tapping an empty spot of a day on any calendar page offers a new task, a new event, or one of the member's undated open tasks, for that day: at the time tapped on a day's timeline or a week's column, all day otherwise. A new item asks for its space, starting on the last one picked from the calendar, which each device keeps unsynced. Events offer only spaces with a Google calendar.
@@ -33,6 +34,7 @@ Decided in #10, #27, #28, #60, #148, #152, #333, #345 and #434
 
 **Rejected:**
 - Tasks always 20 points from the edge, so tasks at the same time hid each other; or a count on the top one, which gave tapping a new meaning (#434).
+- A covered task's edge ticking it, though its title is hidden; or tasks stepping further aside than events, so their checkbox and time show, which fits only two side by side in a column (#528).
 - A sticker on every calendar page for each item, in the next free spot of its day's box around the ink, moved freely and onto another day after a question, with untimed tasks in a strip at the top of the day page and long events on their first day only (#148): the copies disagreed, a month's square could not hold a busy day, and placing around ink weakened height as time.
 - Drawing an event's other days, or its length, from the event alone: members who cannot see it never receive it.
 - Stickers arranged for each person: scribbles end up beside the wrong sticker.
