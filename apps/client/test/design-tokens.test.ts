@@ -52,7 +52,7 @@ describe("layoutFor", () => {
         device: "phone",
         wide: false,
         margin: 20,
-        titleSize: 32,
+        titleSize: 24,
       });
     }
   });

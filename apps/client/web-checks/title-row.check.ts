@@ -111,7 +111,7 @@ test("says who sees a space, renames and archives it from its menu, and restores
   const name = await openSpaceOfItsOwn(page);
   await expect(page.getByRole("img", { name: /^Seen by / })).toBeVisible();
   if (testInfo.project.name === "phone") {
-    await expect(page.getByText("Personal", { exact: true })).toBeVisible();
+    await expect(page.getByText("Personal", { exact: true })).toBeHidden();
   }
 
   const menuName = "This space: rename, change its colour or archive";

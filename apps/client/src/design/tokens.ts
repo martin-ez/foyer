@@ -144,7 +144,7 @@ export const sizes = {
   touchTarget: 44,
   wideFrom: 700,
   margin: { phone: 20, iPad: 26, desktop: 32 },
-  title: { phone: 32, wide: 36 },
+  title: { phone: 24, wide: 36 },
   /** The height of a small pencil button among a view's arrows, such as Today, which still takes
    *  a touch target's height to tap. */
   smallButton: 34,
@@ -276,7 +276,7 @@ export const textLooks = {
     colour: "strong",
     lineHeight: 1.1,
   },
-  /** Under a view's title: another day's date, a week's days, or who sees a space. */
+  /** Where a page is, beside its bar's name or a view's title, such as a day's date. */
   subtitle: {
     family: "printed",
     weight: "light",
