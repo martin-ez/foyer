@@ -13,9 +13,10 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { PictureButton } from "../design/buttons";
 import { useReduceMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
-import { clipped, text, titleStyle, useLayout } from "../design/styles";
+import { clipped, titleStyle, useLayout } from "../design/styles";
 import { colours, letGoPoints, sizes, spacing, titleTurn } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { usePencilTouch } from "../ink/pencil-touch";
@@ -41,18 +42,16 @@ const pullAfterPoints = 8;
 
 type Point = { x: number; y: number };
 
-/** A view's title row: a control before the title, if any, the title, what lies `beside` it, the
- *  line under it, its page's tools and the view's controls. Inside the frame, the title takes the
- *  view out to all the cards, and a swipe along the row moves to the place beside. */
+/** A view's title row: a control before the title, if any, the title, what lies `beside` it, its
+ *  page's tools and the view's controls. Inside the frame, a back button leads it, which with the
+ *  title takes the view out to all the cards, and a swipe along the row moves to the place beside. */
 export function TitleRow({
   title,
-  subtitle,
   before,
   beside,
   children,
 }: {
   title: string;
-  subtitle?: string;
   before?: ReactNode;
   beside?: ReactNode;
   children?: ReactNode;
@@ -85,14 +84,13 @@ export function TitleRow({
   const words = arrival?.name === title ? null : rest;
   const swipes = cards !== null && swipe !== null && !across && !shown?.whole;
   const look = [titleStyle(layout), styles.words, words as Animated.WithAnimatedValue<TextStyle>];
-  const drop = layout.wide ? sizes.handleDrop.wide : sizes.handleDrop.phone;
-  const named = (
+  const leading = cards ? (
     <>
-      <Animated.Text style={look}>{title}</Animated.Text>
-      <Animated.View style={[{ marginTop: drop }, words]}>
-        <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
-      </Animated.View>
+      <PictureButton label="Back to all the cards" picture="back" onPress={() => cards.show()} />
+      {before}
     </>
+  ) : (
+    before
   );
   return (
     <SwipesAlong
@@ -110,7 +108,7 @@ export function TitleRow({
           if (laidOut(nativeEvent.layout)) setContentsAt(nativeEvent.layout);
         }}
       >
-        {before ? <Animated.View style={[styles.before, rest]}>{before}</Animated.View> : null}
+        {leading ? <Animated.View style={[styles.before, rest]}>{leading}</Animated.View> : null}
         <View
           style={styles.title}
           onLayout={({ nativeEvent }) => {
@@ -125,7 +123,7 @@ export function TitleRow({
                 beside={swipes ? placesBeside : null}
                 onGo={(way) => swipe?.go(way)}
               >
-                {named}
+                <Animated.Text style={look}>{title}</Animated.Text>
               </Handle>
             </View>
           ) : (
@@ -133,11 +131,6 @@ export function TitleRow({
               {title}
             </Animated.Text>
           )}
-          {subtitle ? (
-            <Animated.Text style={[text.subtitle, rest as Animated.WithAnimatedValue<TextStyle>]}>
-              {subtitle}
-            </Animated.Text>
-          ) : null}
         </View>
         {shown?.whole ? (
           <Animated.View style={[styles.whole, rest]}>{shown.tools}</Animated.View>
@@ -164,7 +157,6 @@ export function TitleRow({
           titleAt={at}
           inset={layout.margin}
           look={[titleStyle(layout), styles.words]}
-          drop={drop}
         />
       ) : null}
     </SwipesAlong>
@@ -249,13 +241,11 @@ function NextName({
   titleAt,
   inset,
   look,
-  drop,
 }: {
   width: number;
   titleAt: Point;
   inset: number;
   look: StyleProp<TextStyle>;
-  drop: number;
 }) {
   const here = useSwipeHere();
   const values = useSwipeValues();
@@ -308,9 +298,6 @@ function NextName({
           <Text style={look} numberOfLines={1}>
             {name}
           </Text>
-          <View style={{ marginTop: drop }}>
-            <Picture picture="down" size={sizes.icon.small} colour={colours.strong} />
-          </View>
         </Animated.View>
       ) : null}
     </View>
@@ -456,7 +443,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  before: { marginLeft: -(sizes.touchTarget - sizes.icon.large) / 2 },
+  before: { flexDirection: "row", marginLeft: -(sizes.touchTarget - sizes.icon.large) / 2 },
   title: { flexShrink: 1 },
   beside: { marginLeft: spacing.extraSmall },
   handle: { flexDirection: "row", alignItems: "flex-start", gap: spacing.extraSmall },

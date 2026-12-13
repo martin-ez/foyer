@@ -76,7 +76,7 @@ export async function openSpaceMenu(page: Page, name: string) {
 export async function archiveSpace(page: Page, name: string) {
   await openSpaceMenu(page, name);
   await page.getByRole("menuitem", { name: "Archive" }).click();
-  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
 }
 
 /** The open view's title, such as "Inbox". */

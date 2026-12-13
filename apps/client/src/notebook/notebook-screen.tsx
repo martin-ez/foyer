@@ -32,7 +32,7 @@ export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
         fit="width"
         inset={{ left: phonePageInset - deskMargin, right: -deskMargin }}
         above={
-          <TitleRow title={notebook.name} subtitle="Notebook">
+          <TitleRow title={notebook.name}>
             <Arrows unit="page" {...notebook.turning} />
             {notebook.writable ? <NoteMenu notebook={notebook} withAddPage /> : null}
           </TitleRow>
@@ -100,7 +100,7 @@ function NextPageOnPhone({ notebook, fitted }: { notebook: Notebook; fitted: Fit
  *  that turn it, Add page and the note's menu. */
 export function SpreadNotebookTitle({ notebook }: { notebook: Notebook }) {
   return (
-    <TitleRow title={notebook.name} subtitle="Notebook" before={<BringListBack kind="notebook" />}>
+    <TitleRow title={notebook.name} before={<BringListBack kind="notebook" />}>
       {notebook.where ? <Text style={text.subtitle}>{notebook.where}</Text> : null}
       <Arrows unit="page" {...notebook.turning} />
       {notebook.writable ? (

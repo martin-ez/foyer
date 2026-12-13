@@ -52,7 +52,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
 
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(title).toHaveText("Tomorrow");
-  await expect(underViewTitle(page, tomorrow)).toBeVisible();
+  await expect(underViewTitle(page, tomorrow)).toBeHidden();
   await expect(today).toBeVisible();
   await saveScreenshot(page, testInfo, "title-row-another-day");
   await today.click();
@@ -61,7 +61,7 @@ test("names the Calendar's day, week and month, and offers Today away from today
 
   await show(page, "Week");
   await expect(title).toHaveText("This week");
-  await expect(underViewTitle(page, days)).toBeVisible();
+  await expect(underViewTitle(page, days)).toBeHidden();
   if (wide) await expect(views.getByRole("radio", { name: "Week", checked: true })).toBeVisible();
   await saveScreenshot(page, testInfo, "title-row-week");
   await page.getByRole("button", { name: "Next week", exact: true }).click();
@@ -152,7 +152,7 @@ test("says who sees a space, renames and archives it from its menu, and restores
   await menu.click();
   await archive.click();
   await expect(viewTitle(page)).toHaveText(`${name} again`);
-  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(menu).toHaveCount(0);
   await saveScreenshot(page, testInfo, "title-row-archived");
   await page.getByRole("button", { name: "Restore" }).click();
@@ -160,7 +160,7 @@ test("says who sees a space, renames and archives it from its menu, and restores
   await saved(page);
 
   await openCard(page, "Inbox");
-  await expect(page.getByText("Only you · what has no space yet")).toBeVisible();
+  await expect(viewTitle(page)).toHaveText("Inbox");
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole("img", { name: /^Seen by / })).toHaveCount(0);
   await saveScreenshot(page, testInfo, "title-row-inbox");

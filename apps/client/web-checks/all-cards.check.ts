@@ -648,7 +648,7 @@ test("lists archived spaces, to open them read-only and to restore them", async 
   await openCard(page, space);
   await spaceMenu(page).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
-  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(spaceMenu(page)).toHaveCount(0);
   await saved(page);
 
@@ -673,7 +673,7 @@ test("lists archived spaces, to open them read-only and to restore them", async 
   await page.getByRole("button", { name: `Open ${space}` }).click();
   await expect(allCardsHeading(page)).toBeHidden();
   await expect(viewTitle(page)).toHaveText(space);
-  await expect(page.getByText("Archived · restore it to change it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
 
   await showAllCards(page);
   await archived.click();
