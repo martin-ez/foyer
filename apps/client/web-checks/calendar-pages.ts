@@ -152,9 +152,9 @@ export async function columnInView(page: Page, day: string) {
 
 const besideTheHours = 48;
 
-/** Turns the wheel to move the page `points` sideways. Chromium divides a wheel's distance by the
- *  emulated screen's pixel ratio, 3 on a phone, so it's turned that much further. */
-async function wheelSideways(page: Page, points: number) {
+/** Turns the wheel to move what's under the mouse `points` sideways. Chromium divides a wheel's
+ *  distance by the emulated screen's pixel ratio, 3 on a phone, so it's turned that much further. */
+export async function wheelSideways(page: Page, points: number) {
   const pixelRatio = await page.evaluate(() => window.devicePixelRatio);
   await page.mouse.wheel(points * pixelRatio, 0);
 }
