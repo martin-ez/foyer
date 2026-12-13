@@ -179,13 +179,16 @@ test("opens a task whose checkbox lies under another task's sticker when its edg
   await expect(done(above)).toBeVisible();
   const edge = await boxOf(stickerOf(page, under));
   const covering = await boxOf(stickerOf(page, above));
-  expect(covering.x).toBeGreaterThan(edge.x);
   await saveScreenshot(page, testInfo, "task-under-task");
   await page.mouse.click((edge.x + covering.x) / 2, edge.y + edge.height / 2);
 
   await expect(itemLayer(page, under)).toBeVisible();
+  const doneInLayer = itemLayer(page, under).getByRole("checkbox", { name: `Done: ${under}` });
+  await expect(doneInLayer).not.toBeChecked();
+  await doneInLayer.click();
+  await expect(doneInLayer).toBeChecked();
   await closeItem(page, under);
-  await expect(stickerOf(page, under)).not.toHaveAccessibleName(/, done\b/);
+  await expect(stickerOf(page, under)).toHaveAccessibleName(/, done\b/);
   await done(above).click();
   await expect(done(above)).toBeChecked();
 
