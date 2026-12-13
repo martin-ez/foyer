@@ -7,9 +7,10 @@ import {
   HouseholdMessageSchema,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { type Camera, fittedCamera, pointOnPage } from "../src/page/sheet-camera";
+import { sizes } from "../src/design/tokens";
+import { type Camera, type Desk, fittedCamera, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
-import { dayPage, describeDayOfMonth, openDayInMonth } from "./calendar-pages";
+import { dayPage, describeDayOfMonth, openDayInMonth, restingBoxOf } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
@@ -76,8 +77,10 @@ test("shows who else is on the page and where they point, through the household"
 
   const fitted = await sheetOf(alex.page, day);
   await zoomIn(alex.page, fitted);
+  await expect
+    .poll(() => topLeftCorner(samsMarker))
+    .not.toEqual(nearly(toScreen(fitted, pointedAt)));
   const zoomedMarker = await settled(samsMarker);
-  expect(zoomedMarker).not.toEqual(nearly(toScreen(fitted, pointedAt)));
   await alex.page.mouse.move(zoomedMarker.x, zoomedMarker.y);
   await expect.poll(() => distance(lastPoint(alex), pointedAt)).toBeLessThan(1);
   await saveScreenshot(alex.page, testInfo, "presence-zoomed");
@@ -166,6 +169,7 @@ test("leaves the view's page while an item is open in front of it, and comes bac
 async function openDayNoOtherCheckOpens(device: Member, day = dayNoOtherCheckOpens) {
   const name = await openDayInMonth(device.page, day.months, day.dayOfMonth);
   await expect(dayPage(device.page, name)).toBeVisible();
+  await restingBoxOf(device.page, dayPage(device.page, name));
   const pageId = `day:${await dateOf(device.page, day)}`;
   await expect.poll(() => entered(device).at(-1)).toBe(pageId);
   return { pageId, name };
@@ -236,7 +240,12 @@ async function topLeftCorner(marker: Locator): Promise<Point> {
 async function sheetOf(page: Page, day: string): Promise<Sheet> {
   const box = await page.getByLabel(day).boundingBox();
   if (!box) throw new Error("The page isn't shown");
-  return { box, camera: fittedCamera(box, a4Portrait) };
+  return { box, camera: fittedCamera(besideItsHours(box), a4Portrait) };
+}
+
+function besideItsHours(box: Box): Desk {
+  const { width, gap } = sizes.aroundPage.hours;
+  return { ...box, aside: width + gap };
 }
 
 function toPage({ box, camera }: Sheet, at: Point): Point {
@@ -313,7 +322,9 @@ async function startRecordingPath(page: Page, email: string, day: string) {
       return recorded.seen;
     });
     await recording.dispose();
-    return frames.map(({ at, box }) => toPage({ box, camera: fittedCamera(box, a4Portrait) }, at));
+    return frames.map(({ at, box }) =>
+      toPage({ box, camera: fittedCamera(besideItsHours(box), a4Portrait) }, at),
+    );
   };
 }
 
