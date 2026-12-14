@@ -13,6 +13,7 @@ import {
   openDayInWeek,
   openWeek,
   openWeekdayPage,
+  restingBoxOf,
   show,
   tapInDay,
   tapOnTimeline,
@@ -400,6 +401,7 @@ test("puts an event on a day page's timeline when it starts, as long as it lasts
     y: await toHour(page, day, event(ten, eleven), 15 * 60),
   });
   await expect(event(three, four)).toBeVisible();
+  await restingBoxOf(page, event(three, four));
   expect(await toHour(page, day, event(three, four), 15 * 60)).toBeCloseTo(0, 0);
 
   await event(three, four).click();

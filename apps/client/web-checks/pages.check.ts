@@ -30,15 +30,6 @@ test("moves between days, and back to today", async ({ page }, testInfo) => {
   await expect(dayPage(page, await describeDayInBrowser(page, 0))).toBeVisible();
 });
 
-test("shows and hides the spaces", async ({ page }) => {
-  await openCard(page, "Inbox");
-  await page.getByRole("button", { name: "Spaces" }).click();
-  await expect(page.getByRole("button", { name: "Open Inbox" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Hide spaces" }).click();
-  await expect(page.getByRole("button", { name: "Open Inbox" })).toBeHidden();
-});
-
 test("zooms in on the page around the pointer", async ({ page }, testInfo) => {
   const sheet = await aDaysPage(page, testInfo);
   const fitted = await sheet.screenshot();

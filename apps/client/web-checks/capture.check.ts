@@ -362,6 +362,7 @@ test("opens an untitled note from the capture, made only once something is put o
   const note = itemLayer(page, `Note: ${title}`);
   await expect(note).toBeVisible();
   await expect(note.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await restingBoxOf(page, note.getByRole("textbox", { name: "Text" }));
   await pullNoteDownByItsBar(page, note);
   await itemGone(page, `Note: ${title}`);
   await saved(page);

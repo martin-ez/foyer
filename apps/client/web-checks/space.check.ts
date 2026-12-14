@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { closeCapture } from "./capture";
 import { onPhone } from "./moving";
 import {
   freshPage,
@@ -82,8 +83,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   await capture.click();
   await expect(captureSheet.getByRole("textbox", { name: "Title" })).toBeFocused();
   await saveScreenshot(page, testInfo, "space-capturing");
-  await captureSheet.getByRole("button", { name: "Close" }).click();
-  await expect(captureSheet).toBeHidden();
+  await closeCapture(page);
 
   await typeOn(page, freshPage(page), "Tulips by the gate");
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
