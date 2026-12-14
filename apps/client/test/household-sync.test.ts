@@ -4053,6 +4053,35 @@ describe("ink on pages", () => {
     expect(household().inkPulls()).toEqual([{ pageId: day, cursor: 5 }]);
   });
 
+  it("tells subscribers nothing as it shows pages with no ink, on a device that keeps none", () => {
+    startUpToDate();
+    const listener = vi.fn();
+    sync.subscribe(listener);
+
+    sync.followInk(day);
+    sync.showInk(nextDay);
+    household().inkReply(day, [], 3);
+    household().inkReply(nextDay, [], 3);
+
+    expect(household().inkPulls()).toEqual([
+      { pageId: day, cursor: 0 },
+      { pageId: nextDay, cursor: 0 },
+    ]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("tells subscribers when the ink of a page it shows arrives", () => {
+    startUpToDate();
+    sync.followInk(day);
+    const listener = vi.fn();
+    sync.subscribe(listener);
+
+    household().inkReply(day, [strokeRow(3, first)], 3);
+
+    expect(listener).toHaveBeenCalled();
+    expect(strokeIds()).toEqual([first]);
+  });
+
   it("doesn't pull a page's ink again while it's on it", () => {
     startUpToDate();
     sync.followInk(day);

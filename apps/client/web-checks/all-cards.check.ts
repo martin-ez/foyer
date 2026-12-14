@@ -135,7 +135,7 @@ test("stops a view under a finger that touches it on its way out to the cards, t
   const finger = await fingerOn(page);
 
   await stopTheClock(page);
-  await tapOnStoppedClock(page, finger, middleOf(title));
+  await tapOnStoppedClock(page, finger, middleOf(await boxOf(backToTheCards(page))));
   await page.clock.runFor(80);
   await finger.down(at);
   const caught = await boxOf(titleHandle(page));
@@ -555,11 +555,11 @@ test("keeps the cards in place on a phone when something brings a card into view
   await signIn(page);
   await upToDate(page);
   await openCard(page, "Calendar");
-  const title = middleOf(await boxOf(titleHandle(page)));
+  const back = middleOf(await boxOf(backToTheCards(page)));
   const finger = await fingerOn(page);
 
   await stopTheClock(page);
-  await tapOnStoppedClock(page, finger, title);
+  await tapOnStoppedClock(page, finger, back);
   await page.clock.runFor(100);
   await card(page, "Inbox").evaluate((element) =>
     element.scrollIntoView({ block: "nearest", inline: "nearest" }),

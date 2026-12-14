@@ -24,7 +24,7 @@ After that:
   - Wrangler's messages about secrets don't apply to the backend's tests: "Using secrets defined in .dev.vars", or, without `apps/server/.dev.vars`, a warning of missing secrets. The tests' configuration, `apps/server/vitest.config.ts`, sets every setting itself, so none of the file's values reaches them.
   - Lines the Workers runtime prints during the backend's tests don't mean a test failed: `NOSENTRY SQLite alarm …`, when the household's alarm moves while it's due, and a stack of addresses after `Application called deleteAllDurableObjects()`, when a test resets storage while the household is still busy, such as running its alarm. A failed test is listed by name in the summary at the end.
 - `pnpm update-golden-images` saves the current page drawings as the new golden images, for when a drawing changes on purpose.
-- `pnpm --filter @foyer/client check-web`, `pnpm --filter @foyer/client check-web-export`, `pnpm --filter @foyer/client check-ios-bundle` and `pnpm --filter @foyer/client check-ios-simulator` check the app as a whole, as [Checking the app](#checking-the-app) explains.
+- `pnpm --filter @foyer/client check-web`, `pnpm --filter @foyer/client check-web-export`, `pnpm --filter @foyer/client check-motion`, `pnpm --filter @foyer/client check-ios-bundle` and `pnpm --filter @foyer/client check-ios-simulator` check the app as a whole, as [Checking the app](#checking-the-app) explains.
 
 ## Checking the app
 
@@ -65,6 +65,8 @@ The tests check pieces of code on their own. Four more checks look at the app as
   - Each check first deploys the version it needs, by replacing the files the backend serves, and waits until the backend has restarted with them, as after a deploy. So the checks run one at a time.
   - The checks are in `apps/client/web-export-checks/`, with their screenshots in `screenshots/` and failures in `results/` there. Arguments after `check-web-export` go to `playwright test`, as with `check-web`.
   - A run that's stopped before it's done can leave its backend running, and the next run then fails at the start. Stop it with `pkill -f -- '--port [8]789'`.
+- **How smoothly the web app moves:** `pnpm --filter @foyer/client check-motion` exports the web app as deploys do and measures its moves, such as opening a card or laying a phone's paper over its list: how long each takes to start and to finish, the frames it shows and drops, its worst stutter, and the work on the page's main thread. Run it for changes to how something moves or to what happens while it moves. [Its README](../apps/client/motion-checks/README.md) explains how to read it and how to run it on a phone. It takes about 15 minutes.
+  - Its backend, at `http://localhost:8790`, serves the export, with one household for each viewport, filled once as a household's would be, stored in `apps/server/.wrangler/motion-checks`, which it empties when it starts. A stopped run can leave it running: stop it with `pkill -f -- '--port [8]790'`.
 - **The iPad app's bundle:** `pnpm --filter @foyer/client check-ios-bundle` builds the JavaScript the iPad app runs, compiled for Hermes, into a temporary folder that it deletes afterwards. It fails on code that doesn't build for iOS, such as a broken import in a file only the iPad app uses, and needs no Mac. It takes about 30 seconds.
 
 - **On the iPad simulator:** `pnpm --filter @foyer/client check-ios-simulator` runs the Maestro flows in `apps/client/ios-checks/` on the iPad simulator. It needs a Mac, as [The iPad simulator](#the-ipad-simulator) explains.

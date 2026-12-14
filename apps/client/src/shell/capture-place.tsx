@@ -1,4 +1,11 @@
-import { createContext, type ReactNode, use, useLayoutEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { StyleSheet, View } from "react-native";
 import { CaptureButton } from "../design/buttons";
 import { useLayout } from "../design/styles";
@@ -23,19 +30,22 @@ export type CapturePlace = {
 
 export const CapturePlaceContext = createContext<CapturePlace | null>(null);
 
+/** Where the capture starts, as the view in front last said, which `useCaptureStart` follows. A
+ *  view saying it never renders the frame, so turning the Calendar's day renders only the day. */
+export type CaptureStarts = {
+  now: () => CaptureStart;
+  subscribe: (listener: () => void) => () => void;
+};
+
 /** The frame's capture, opened with `shown`, whether a view in front holds its button out of the
  *  corner, and where the view in front starts it: the Inbox, with no date, unless it says. */
-export function useCapturePlace(): CapturePlace & { cornerHeld: boolean; start: CaptureStart } {
+export function useCapturePlace(): CapturePlace & { cornerHeld: boolean; starts: CaptureStarts } {
   const [shown, setShown] = useState(false);
   const [holders, setHolders] = useState(0);
-  const [start, setStart] = useState<CaptureStart>(fromInbox);
+  const [{ starts, startFrom }] = useState(startsOfViews);
   const [holdCorner] = useState(() => () => {
     setHolders((count) => count + 1);
     return () => setHolders((count) => count - 1);
-  });
-  const [startFrom] = useState(() => (from: CaptureStart) => {
-    setStart(from);
-    return () => setStart((was) => (was === from ? fromInbox : was));
   });
   return {
     shown,
@@ -43,11 +53,41 @@ export function useCapturePlace(): CapturePlace & { cornerHeld: boolean; start: 
     holdCorner,
     startFrom,
     cornerHeld: holders > 0,
-    start,
+    starts,
   };
 }
 
+/** Where the capture starts now, following what the view in front says. */
+export function useCaptureStart(starts: CaptureStarts): CaptureStart {
+  return useSyncExternalStore(starts.subscribe, starts.now, starts.now);
+}
+
 const fromInbox: CaptureStart = {};
+
+function startsOfViews() {
+  let start = fromInbox;
+  const listeners = new Set<() => void>();
+  const startAt = (next: CaptureStart) => {
+    start = next;
+    for (const listener of listeners) listener();
+  };
+  const starts: CaptureStarts = {
+    now: () => start,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  const startFrom = (from: CaptureStart) => {
+    startAt(from);
+    return () => {
+      if (start === from) startAt(fromInbox);
+    };
+  };
+  return { starts, startFrom };
+}
 
 /** The capture button, in the corner of the frame. */
 export function CaptureInCorner({ capture }: { capture: CapturePlace }) {

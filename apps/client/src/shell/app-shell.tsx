@@ -27,7 +27,13 @@ import { colours, lines, sizes, spacing } from "../design/tokens";
 import { CapturedNote } from "../notebook/captured-note";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { ItemPage, layerLabel } from "../tasks/item-page";
-import { CaptureInCorner, CapturePlaceContext, useCapturePlace } from "./capture-place";
+import {
+  CaptureInCorner,
+  CapturePlaceContext,
+  type CaptureStarts,
+  useCapturePlace,
+  useCaptureStart,
+} from "./capture-place";
 import type { CardWay } from "./card-frames";
 import { CardHomesContext } from "./card-home";
 import { CardsHandleContext } from "./cards-handle";
@@ -49,7 +55,7 @@ import { ViewBoundary } from "./view-boundary";
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
-  const { cornerHeld, start, ...capture } = useCapturePlace();
+  const { cornerHeld, starts, ...capture } = useCapturePlace();
   const { device, wide } = useLayout();
   const { member, state } = useHousehold();
   const cards = useCardsMove(inFront);
@@ -127,7 +133,7 @@ export function AppShell() {
                         <OffersUndo>
                           <CarriesToSpaces>
                             {capture.shown ? (
-                              <CaptureSheet start={start} onClose={capture.toggle} />
+                              <StartedCapture starts={starts} onClose={capture.toggle} />
                             ) : null}
                             <Problems />
                             <WhyConnectingFailed />
@@ -270,3 +276,7 @@ const styles = StyleSheet.create({
   },
   problem: { ...text.detail, ...textState.alert },
 });
+
+function StartedCapture({ starts, onClose }: { starts: CaptureStarts; onClose: () => void }) {
+  return <CaptureSheet start={useCaptureStart(starts)} onClose={onClose} />;
+}

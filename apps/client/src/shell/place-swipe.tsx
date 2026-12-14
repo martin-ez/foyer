@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Animated, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import type { Place } from "../cards/card-contents";
@@ -25,6 +26,13 @@ import { placeHref } from "./places";
 /** The title the view of a place shows, `title`, and where its row prints it, `at`, from the row's
  *  top left corner, if that view has opened. */
 export type PlaceTitle = { title: string; at: { x: number; y: number } | null };
+
+/** The titles the views' title rows say, by place. Saying one never renders the frame, so the
+ *  Calendar turning its day renders only the day. */
+export type SaidTitles = {
+  now: () => ReadonlyMap<string, PlaceTitle>;
+  subscribe: (listener: () => void) => () => void;
+};
 
 /** What a view's title row tells the frame of a finger swiping along it to the place beside. */
 export type SwipeHandle = {
@@ -84,8 +92,12 @@ export type PlaceSwipeFrame = {
   handle: SwipeHandle;
   swipe: Swipe;
   inFront: Place;
-  /** The titles of the places beside the view in front, each way. */
-  beside: Readonly<Record<Way, PlaceTitle | null>>;
+  /** The titles the views' title rows say, which `usePlacesBeside` follows. */
+  titles: SaidTitles;
+  /** The places, in the order a swipe goes through them. */
+  places: readonly Place[];
+  /** The household's spaces, which name the places no view has said a title for. */
+  spaces: readonly Space[];
   arrival: Arrival | null;
   /** Says the title the title row `by` shows for the view of `place`, or that it no longer does. */
   sayTitle: (place: Place, by: number, title: PlaceTitle | null) => void;
@@ -143,7 +155,7 @@ export function usePlaceSwipe({
 }): PlaceSwipeFrame {
   const [swipe, setSwipeNow] = useState<Swipe>({ at: "still" });
   const [arrival, setArrival] = useState<Arrival | null>(null);
-  const [titles, setTitles] = useState<ReadonlyMap<string, PlaceTitle>>(() => new Map());
+  const [{ titles, sayAt }] = useState(saidTitles);
   const [gone] = useState(() => new Animated.Value(0));
   const [named] = useState(() => new Animated.Value(0));
   const [away] = useState(() => new Animated.Value(0));
@@ -215,7 +227,7 @@ export function usePlaceSwipe({
   const handle = useMemo((): SwipeHandle => {
     const besideOf = (place: Place) => {
       const { places, spaces, titles } = latest.current;
-      return titlesBeside(places, place, (beside) => titleOf(beside, titles, spaces));
+      return titlesBeside(places, place, (beside) => titleOf(beside, titles.now(), spaces));
     };
 
     const cross = (crossed: boolean) => {
@@ -389,31 +401,26 @@ export function usePlaceSwipe({
     [away, deskWidth, shown, say, travelling, from],
   );
 
-  const beside = useMemo(
-    () => titlesBeside(places, inFront, (place) => titleOf(place, titles, spaces)),
-    [places, spaces, titles, inFront],
-  );
   const sayers = useRef(new Map<string, number>());
-  const sayTitle = useCallback((place: Place, by: number, title: PlaceTitle | null) => {
-    const key = placeHref(place);
-    if (title === null && sayers.current.get(key) !== by) return;
-    if (title === null) sayers.current.delete(key);
-    else sayers.current.set(key, by);
-    setTitles((now) => {
-      if (sameTitle(now.get(key) ?? null, title)) return now;
-      const next = new Map(now);
-      if (title === null) next.delete(key);
-      else next.set(key, title);
-      return next;
-    });
-  }, []);
+  const sayTitle = useCallback(
+    (place: Place, by: number, title: PlaceTitle | null) => {
+      const key = placeHref(place);
+      if (title === null && sayers.current.get(key) !== by) return;
+      if (title === null) sayers.current.delete(key);
+      else sayers.current.set(key, by);
+      sayAt(key, title);
+    },
+    [sayAt],
+  );
 
   return useMemo(
     () => ({
       handle,
       swipe,
       inFront,
-      beside,
+      titles,
+      places,
+      spaces,
       arrival,
       sayTitle,
       along,
@@ -422,7 +429,21 @@ export function usePlaceSwipe({
       printing,
       paper,
     }),
-    [handle, swipe, inFront, beside, arrival, sayTitle, along, gone, named, printing, paper],
+    [
+      handle,
+      swipe,
+      inFront,
+      titles,
+      places,
+      spaces,
+      arrival,
+      sayTitle,
+      along,
+      gone,
+      named,
+      printing,
+      paper,
+    ],
   );
 }
 
@@ -470,8 +491,48 @@ export function usePlaceSwipeHandle(): SwipeHandle | null {
 /** The titles of the places beside the calling component's view, each way, while it's in front. */
 export function usePlacesBeside(): Readonly<Record<Way, PlaceTitle | null>> | null {
   const { frame, place } = usePlaceSwipeFrame();
-  if (!frame || !place || !samePlace(place, frame.inFront)) return null;
-  return frame.beside;
+  const titles = useSyncExternalStore(
+    frame?.titles.subscribe ?? noTitlesSaid,
+    frame?.titles.now ?? noTitles,
+    frame?.titles.now ?? noTitles,
+  );
+  const inFront = frame !== null && place !== null && samePlace(place, frame.inFront);
+  const places = frame?.places;
+  const spaces = frame?.spaces;
+  const front = frame?.inFront;
+  return useMemo(() => {
+    if (!inFront || !places || !spaces || !front) return null;
+    return titlesBeside(places, front, (beside) => titleOf(beside, titles, spaces));
+  }, [inFront, places, spaces, front, titles]);
+}
+
+const noneSaid: ReadonlyMap<string, PlaceTitle> = new Map();
+
+const noTitles = () => noneSaid;
+
+const noTitlesSaid = () => () => {};
+
+function saidTitles() {
+  let said: ReadonlyMap<string, PlaceTitle> = new Map();
+  const listeners = new Set<() => void>();
+  const titles: SaidTitles = {
+    now: () => said,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  const sayAt = (key: string, title: PlaceTitle | null) => {
+    if (sameTitle(said.get(key) ?? null, title)) return;
+    const next = new Map(said);
+    if (title === null) next.delete(key);
+    else next.set(key, title);
+    said = next;
+    for (const listener of listeners) listener();
+  };
+  return { titles, sayAt };
 }
 
 /** Tells the frame the title the calling component's view shows, `title`, printed `at` in its

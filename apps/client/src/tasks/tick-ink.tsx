@@ -84,8 +84,11 @@ export function RingTick({
   ink: TickInk;
   pressed: boolean;
 }) {
-  const [sink] = useState(() => new Animated.Value(0));
+  const [sink] = useState(() => new Animated.Value(pressed ? 1 : 0));
+  const sunk = useRef(pressed);
   useEffect(() => {
+    if (sunk.current === pressed) return;
+    sunk.current = pressed;
     const moving = moveAt(sink, pressed ? 1 : 0, paces.touch, false);
     moving.start();
     return () => moving.stop();

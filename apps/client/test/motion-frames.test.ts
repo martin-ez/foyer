@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { motionsIn, type TraceEvent } from "../motion-checks/frames";
+
+const page = 7;
+const main = 1;
+const compositor = 2;
+
+function measure(name: string, from: number, to: number): TraceEvent[] {
+  const event = { name, cat: "blink.user_timing", pid: page, tid: main, id2: { local: "0x55" } };
+  return [
+    { ...event, ph: "b", ts: from },
+    { ...event, ph: "e", ts: to },
+  ];
+}
+
+function frame(endsAt: number, state: string, pid = page): TraceEvent[] {
+  const event = { name: "PipelineReporter", pid, tid: compositor, id2: { local: "0x1" } };
+  return [
+    { ...event, ph: "b", ts: endsAt - 10_000, args: { frame_reporter: { state } } },
+    { ...event, ph: "e", ts: endsAt },
+  ];
+}
+
+function onMain(name: string, ts: number, dur: number): TraceEvent {
+  return { name, ph: "X", ts, dur, pid: page, tid: main };
+}
+
+const shown = "STATE_PRESENTED_ALL";
+
+describe("motionsIn", () => {
+  it("measures each move from its touch to the frame that shows its last change", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_300_000),
+      ...frame(1_050_000, shown),
+      ...frame(1_067_000, "STATE_PRESENTED_PARTIAL"),
+      ...frame(1_083_000, "STATE_DROPPED"),
+      ...frame(1_150_000, shown),
+      ...frame(1_310_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #")).toEqual([
+      expect.objectContaining({
+        response: 50,
+        duration: 300,
+        shown: 4,
+        dropped: 1,
+        longestGap: 160,
+      }),
+    ]);
+  });
+
+  it("leaves out frames with nothing to draw, other processes' frames and later frames", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_100_000),
+      ...frame(1_016_000, shown),
+      ...frame(1_033_000, "STATE_NO_UPDATE_DESIRED"),
+      ...frame(1_050_000, "STATE_DROPPED", 99),
+      ...frame(1_400_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #")).toEqual([
+      expect.objectContaining({ shown: 1, dropped: 0, longestGap: 0 }),
+    ]);
+  });
+
+  it("leaves out of its stutters the pauses where nothing needed drawing", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_400_000),
+      ...frame(1_016_000, shown),
+      ...frame(1_033_000, "STATE_NO_UPDATE_DESIRED"),
+      ...frame(1_300_000, shown),
+      ...frame(1_340_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #")).toEqual([
+      expect.objectContaining({ shown: 3, longestGap: 40 }),
+    ]);
+  });
+
+  it("gives the main thread's longest task and its work while each move runs", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_300_000),
+      ...frame(1_016_000, shown),
+      onMain("RunTask", 1_100_000, 40_000),
+      onMain("FunctionCall", 1_100_000, 30_000),
+      onMain("Layout", 1_130_000, 5_000),
+      onMain("RunTask", 2_000_000, 90_000),
+      onMain("FunctionCall", 2_000_000, 90_000),
+    ];
+
+    expect(motionsIn(events, "motion #")).toEqual([
+      expect.objectContaining({
+        longestTask: 40,
+        work: { script: 30, style: 0, layout: 5, paint: 0, gc: 0 },
+      }),
+    ]);
+  });
+
+  it("tells moves apart in the order they were made, though Chrome reuses their ids", () => {
+    const events = [
+      ...measure("motion #2", 2_000_000, 2_100_000),
+      ...measure("motion #1", 1_000_000, 1_200_000),
+      ...frame(1_020_000, shown),
+      ...frame(2_030_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #")).toEqual([
+      expect.objectContaining({ duration: 200, response: 20 }),
+      expect.objectContaining({ duration: 100, response: 30 }),
+    ]);
+  });
+
+  it("finds no moves in a trace without them", () => {
+    expect(motionsIn(frame(1_000_000, shown), "motion #")).toEqual([]);
+  });
+});
