@@ -5,6 +5,7 @@ vi.mock("react-native", () => import("react-native-web"));
 vi.stubEnv("NODE_ENV", "development");
 const { PaperDrag } = await import("../src/design/paper-drag");
 const { paces } = await import("../src/design/tokens");
+const { stillAfterMilliseconds, whenStill } = await import("../src/design/stillness");
 
 type Options = ConstructorParameters<typeof PaperDrag>[1];
 
@@ -15,7 +16,10 @@ beforeEach(() => {
   vibrate = animateFrameByFrame();
 });
 
-afterEach(stopAnimatingFrameByFrame);
+afterEach(() => {
+  vi.runAllTimers();
+  stopAnimatingFrameByFrame();
+});
 
 function paper(at = 0, options: Partial<Options> = {}) {
   const rested: number[] = [];
@@ -295,6 +299,40 @@ describe("moving paper on its own", () => {
     vi.advanceTimersByTime(1500);
     expect(lying()).toBe(1);
     expect(rested).toEqual([1]);
+  });
+
+  it("holds the page as moving until it comes to rest", () => {
+    const { drag } = paper();
+    const work = vi.fn();
+    drag.moveTo(1, paces.travelIn);
+    whenStill(work);
+    vi.advanceTimersByTime(paces.travelIn.duration - 50);
+    vi.advanceTimersByTime(stillAfterMilliseconds);
+    expect(work).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(100 + stillAfterMilliseconds);
+    expect(work).toHaveBeenCalledOnce();
+  });
+
+  it("lets the page be still once it's stopped where it is", () => {
+    const { drag } = paper();
+    const work = vi.fn();
+    drag.moveTo(1, paces.travelIn);
+    vi.advanceTimersByTime(100);
+    drag.restAt(0);
+    whenStill(work);
+    vi.advanceTimersByTime(stillAfterMilliseconds + 20);
+    expect(work).toHaveBeenCalledOnce();
+  });
+
+  it("lets the page be still once a move sent elsewhere comes to rest", () => {
+    const { drag } = paper();
+    const work = vi.fn();
+    drag.moveTo(1, paces.travelIn);
+    vi.advanceTimersByTime(100);
+    drag.moveTo(0, paces.travelIn);
+    whenStill(work);
+    vi.advanceTimersByTime(paces.travelIn.duration + 50 + stillAfterMilliseconds);
+    expect(work).toHaveBeenCalledOnce();
   });
 
   it("lies at a rest at once, stopping a move", () => {

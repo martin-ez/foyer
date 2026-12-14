@@ -1,6 +1,7 @@
 import { Animated } from "react-native";
 import { crossesLetGo, type Ends, FingerSpeed, pastTheEnds, restAfterLetGo } from "./letting-go";
 import { feel, letGo, moveAt } from "./motion";
+import { holdMoving } from "./stillness";
 import type { LetGoPoint, Pace } from "./tokens";
 
 /** How paper dragged along one line lies and comes to rest. */
@@ -37,8 +38,8 @@ function pointsOf(pointsPerUnit: number | ((at: number) => number), at: number):
 }
 
 /** Paper a finger drags along one line: exactly with the finger, then on at its speed once let go,
- *  to the rest its let-go point gives, and stopped where it is by a touch. `value` is where it
- *  lies, in the drag's own units, such as a page's turn or a card's place in a row. */
+ *  to the rest its let-go point gives, and stopped where it is by a touch, the page held as moving
+ *  while it moves on its own. `value` is where it lies, in its own units, such as a page's turn. */
 export class PaperDrag {
   readonly value: Animated.Value;
   #options: PaperDragOptions;
@@ -187,7 +188,9 @@ export class PaperDrag {
     this.#stop();
     this.#heading = rest;
     this.#moving = animation;
+    const stillAgain = holdMoving();
     animation.start(({ finished }) => {
+      stillAgain();
       if (!finished || this.#moving !== animation) return;
       this.#moving = null;
       this.#heading = null;
