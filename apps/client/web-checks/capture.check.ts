@@ -362,6 +362,7 @@ test("opens an untitled note from the capture, made only once something is put o
   const note = itemLayer(page, `Note: ${title}`);
   await expect(note).toBeVisible();
   await expect(note.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await restingBoxOf(page, note.getByRole("textbox", { name: "Text" }));
   await pullNoteDownByItsBar(page, note);
   await itemGone(page, `Note: ${title}`);
   await saved(page);
@@ -952,7 +953,7 @@ test("closes the capture when it's pulled down, on a phone", async ({ page }, te
 
   await captureButton(page, false).click();
   await expect(captureField(page)).toBeFocused();
-  const sheet = await boxOf(captureSheet(page));
+  const sheet = await restingBoxOf(page, captureSheet(page));
   const grab = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();

@@ -50,6 +50,7 @@ test("picks a day on the month, which shows its page with the month, and opens t
   if (testInfo.project.name === "phone") {
     await expect(paperPile(page)).toHaveAttribute("aria-label", "Day page, week and month");
     await layPaper(page, "Day page");
+    await expect(dayPage(page, twentieth), "once the page it was under has gone").toHaveCount(1);
   } else {
     await expect(page.getByRole("radio", { name: "Day", checked: true })).toBeVisible();
   }
