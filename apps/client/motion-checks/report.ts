@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Motion } from "./frames";
-import { type Measured, motionsFile } from "./motion";
+import { type Measured, motionsFile, worstGapOf } from "./motion";
 
 /** Prints a table of every move the motion checks measured: the median of each number over the
- *  times it was made, and the worst stutter of any. */
+ *  times it was made, the worst stutter of any, and whether its worst gap kept to its budget. */
 export default function report() {
   if (!existsSync(motionsFile)) return;
   const measured = readFileSync(motionsFile, "utf8")
@@ -13,7 +13,7 @@ export default function report() {
   console.table(measured.map(summary));
 }
 
-function summary({ project, cpuSlowdown, move, motions }: Measured) {
+function summary({ project, cpuSlowdown, move, budget, motions }: Measured) {
   const median = (pick: (motion: Motion) => number) => {
     const sorted = motions.map(pick).sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)] ?? 0;
@@ -26,7 +26,8 @@ function summary({ project, cpuSlowdown, move, motions }: Measured) {
     "response ms": median((m) => m.response),
     "duration ms": median((m) => m.duration),
     "dropped %": Math.round((dropped / Math.max(1, shown + dropped)) * 100),
-    "worst gap ms": median((m) => m.longestGap),
+    "worst gap ms": worstGapOf(motions),
+    "budget ms": worstGapOf(motions) <= budget ? budget : `${budget} OVER`,
     "worst gap of all ms": Math.max(...motions.map((m) => m.longestGap)),
     "longest task ms": median((m) => m.longestTask),
     "script ms": median((m) => m.work.script),

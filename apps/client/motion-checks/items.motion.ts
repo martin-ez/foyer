@@ -76,6 +76,7 @@ test("ticks a task in its list", async ({ page, measure }) => {
   let at = { x: 0, y: 0 };
   await inView(page, "Groceries");
   await measure("ticks a task", {
+    budget: { phone: 60 },
     prepare: async () => {
       title = groceries.shift() ?? "";
       at = await restingMiddleOf(page, page.getByRole("checkbox", { name: `Done: ${title}` }));

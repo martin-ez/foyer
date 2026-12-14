@@ -23,6 +23,7 @@ pnpm --filter @foyer/client ios                          # build and run on an i
 pnpm --filter @foyer/client test                         # the app's tests
 pnpm --filter @foyer/client check-web <files>            # run the web checks in those files
 pnpm --filter @foyer/client check-web-export             # check the web app as deploys export and serve it
+pnpm --filter @foyer/client check-motion                 # measure how smoothly the web app moves
 pnpm --filter @foyer/client check-ios-bundle             # build the iPad app's bundle
 pnpm --filter @foyer/client check-ios-simulator          # check the iPad app on the simulator, on a Mac
 pnpm check                                               # type checks, lint, formatting and design values
@@ -61,7 +62,7 @@ Build views from the building blocks below, never from React Native's own or fro
 
 - **Buttons:** `src/design/buttons.tsx`, never React Native's `Button`. Pick the look the boards use. Anything else people do is a gesture on the paper.
 - **Fields:** `Field` from `src/design/field.tsx` wherever people type, except on a page, never a bare `TextInput`.
-- **Motion:** `moveAt`, `letGo` and `useLift` from `src/design/motion.ts`, never `Animated.timing`, `Animated.spring` or `Easing`.
+- **Motion:** a move that runs on its own, such as a slide, a fade or paper growing, goes through `Motion` and `MovedView` from `src/design/motion-value.tsx`, and a finger moves one with `Motion.set`. `moveAt`, `letGo` and `useLift` from `src/design/motion.ts` are for what `Motion` can't do yet, such as springs. Never `Animated.timing`, `Animated.spring` or `Easing`.
 - **Dragging paper** along one line: `PaperDrag` from `src/design/paper-drag.ts`, never a drag of your own.
 - **Pictures:** drawn with views in `src/design/pictures.tsx`, by their marks on the boards' 24-point grid, never image files.
 - **Menus:** `src/design/menu.tsx`. **A view's title row:** `TitleRow` from `src/shell/title-row.tsx`.
@@ -69,6 +70,18 @@ Build views from the building blocks below, never from React Native's own or fro
 - **Opening an item** in front of a view: `useOpenItem()` and `useCloseLayer()` from `src/shell/layers.tsx`.
 - **Today:** `useToday()` from `src/shell/today.ts`, never `localToday()` while drawing, or views disagree on the day once midnight has passed.
 - **A note's name:** `titleOf`, and `spokenNote` for screen readers, from `src/notebook/notes.ts`, never its `title`, which an untitled note leaves empty.
+
+## Moving smoothly
+
+Paper moves in and out of sight all the time in Foyer, and a phone shows every stutter. `check-motion` measures each move and fails one that stutters past its budget (`motion-checks/README.md`).
+
+- **Only where a view lies, its scale and its opacity move,** as `MovedView`'s `look` says. A move that changes a size, a margin, a colour or a layout lays the page out and paints it again on every frame.
+- **A move never renders.** `Motion` moves its views on the compositor on the web and on the native driver on the iPad, and `Motion.set` writes a finger's place straight to them. Keep a moving value out of React state and context.
+- **A view never renders the frame around it,** which renders every view, those out of sight included. What a view tells the frame or the views beside it, such as where the capture starts or its title, goes in a store that only its readers follow (`CaptureStarts` in `src/shell/capture-place.tsx`).
+- **Sync's state renders every view that reads the household,** so `#changed()` in `src/sync/household-sync.ts` is only for changes to what views read.
+- **Work the next frame doesn't need waits for the page to be still,** with `whenStill` from `src/design/stillness.ts`, such as writing the address, which renders every view. A move made of parts, with gaps between them, holds the page with `holdMoving` from its start until it lands.
+- **A move that goes nowhere still runs every frame.** Start a value where its view rests, and move it only when where it rests changes.
+- **Measure a new or changed move** in `motion-checks/`, and keep it within its budget.
 
 ## Pitfalls
 

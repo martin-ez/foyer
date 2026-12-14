@@ -34,10 +34,26 @@ export type Move = {
   prepare?: () => Promise<void>;
   act: () => Promise<void>;
   arrived: () => Promise<void>;
+  /** The worst gap the move may have in each viewport, where it stutters more than `gapBudget`
+   *  today: a debt to pay off, never a goal. */
+  budget?: Partial<Record<Viewport, number>>;
 };
 
-/** One measured move, as `motionsFile` keeps it. */
-export type Measured = { project: string; cpuSlowdown: number; move: string; motions: Motion[] };
+/** The viewports the motion checks measure in. A phone reached over USB counts as a phone. */
+export type Viewport = "phone" | "ipad";
+
+/** The worst gap a move may have, in milliseconds, as the median of the times it's made: three
+ *  frames at 60 Hz, past which a person sees it jump. */
+export const gapBudget = 50;
+
+/** One measured move, as `motionsFile` keeps it, with the worst gap it may have. */
+export type Measured = {
+  project: string;
+  cpuSlowdown: number;
+  move: string;
+  budget: number;
+  motions: Motion[];
+};
 
 const categories = [
   "devtools.timeline",
@@ -87,10 +103,13 @@ export const test = base.extend<
       const { traceEvents } = JSON.parse(trace.toString()) as { traceEvents: TraceEvent[] };
       const motions = motionsIn(traceEvents, windowPrefix);
       expect(motions, "every move made while tracing is in the trace").toHaveLength(repeats);
+      const viewport: Viewport = testInfo.project.name.startsWith("phone") ? "phone" : "ipad";
+      const budget = move.budget?.[viewport] ?? gapBudget;
       const measured: Measured = {
         project: testInfo.project.name,
         cpuSlowdown,
         move: name,
+        budget,
         motions,
       };
       appendFileSync(motionsFile, `${JSON.stringify(measured)}\n`);
@@ -98,6 +117,10 @@ export const test = base.extend<
         body: JSON.stringify(motions, null, 2),
         contentType: "application/json",
       });
+      expect(
+        worstGapOf(motions),
+        `the worst gap of "${name}", in milliseconds`,
+      ).toBeLessThanOrEqual(budget);
       return motions;
     });
   },
@@ -167,6 +190,7 @@ async function stillFor(still: number) {
     observer.observe(document.body, { attributes: true, childList: true, subtree: true });
     const look = () => {
       const now = performance.now();
+      if (document.getAnimations().some(({ playState }) => playState === "running")) last = now;
       if (now - last >= still || now - started > 10_000) {
         observer.disconnect();
         resolve();
@@ -255,7 +279,7 @@ const inbox = [
 let household = "";
 
 /** Signs in to the household the motion checks share in this project's run, filling it first, the
- *  first time, with spaces of tasks, some dated across this week. */
+ *  first time, with spaces of tasks, House's dated a day apart from three days ago to three ahead. */
 export async function openHousehold(page: Page) {
   const first = household === "";
   if (first) household = `motion-${test.info().project.name}-${Date.now()}`;
@@ -277,6 +301,7 @@ async function fill(page: Page) {
     await page.getByLabel("Space name").fill(name);
     await page.getByRole("button", { name: `Create ${kind}` }).click();
     await expect(card(page, name)).toBeAttached();
+    await page.evaluate(stillFor, 300);
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await expect(allCardsHeading(page)).toBeHidden();
   }
@@ -287,11 +312,16 @@ async function fill(page: Page) {
     await captureTasks(page, tasks);
   }
   await openCard(page, "House");
-  for (const [days, title] of spaces.House.slice(0, 4).entries()) {
+  for (const [index, title] of spaces.House.slice(0, 7).entries()) {
+    const days = index - 3;
+    await page.evaluate(stillFor, 300);
     await taskRow(page, title).click();
+    await page.evaluate(stillFor, 300);
     await openDetails(page, title);
+    await page.evaluate(stillFor, 300);
     await page.getByLabel("Date", { exact: true }).fill((await dayInBrowser(page, days)).date);
     await page.getByRole("button", { name: "Save" }).click();
+    await page.evaluate(stillFor, 300);
     await closeItem(page, title);
   }
 }
@@ -331,4 +361,10 @@ function slug(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+/** The worst gap of a move made several times: the median of each time's. */
+export function worstGapOf(motions: readonly Motion[]): number {
+  const gaps = motions.map((motion) => motion.longestGap).sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length / 2)] ?? 0;
 }

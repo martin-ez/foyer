@@ -46,6 +46,7 @@ test("opens a space from all the cards", async ({ page, measure }) => {
 test("goes out to all the cards from a space with the back button", async ({ page, measure }) => {
   let at = { x: 0, y: 0 };
   await measure("goes out to all the cards with the back button", {
+    budget: { phone: 65 },
     prepare: async () => {
       await inView(page, "House");
       at = await restingMiddleOf(page, backToTheCards(page));
@@ -58,6 +59,7 @@ test("goes out to all the cards from a space with the back button", async ({ pag
 test("pulls a space's title down out to all the cards", async ({ page, measure }) => {
   let from = { x: 0, y: 0 };
   await measure("pulls the title down out to all the cards", {
+    budget: { phone: 65 },
     prepare: async () => {
       await inView(page, "House");
       const title = await restingBoxOf(page, titleHandle(page));
@@ -76,6 +78,7 @@ test("swipes along a space's title row to the place beside", async ({ page, meas
   let from = { x: 0, y: 0 };
   let to = { x: 0, y: 0 };
   await measure("swipes along the title row to the place beside", {
+    budget: { phone: 110 },
     prepare: async () => {
       await inView(page, "House");
       const title = await restingBoxOf(page, titleHandle(page));
