@@ -29,10 +29,13 @@ import { NotebookLayer } from "../notebook/notebook-layer";
 import { ItemPage, layerLabel } from "../tasks/item-page";
 import {
   CaptureInCorner,
+  type CapturePlace,
   CapturePlaceContext,
   type CaptureStarts,
+  type CornerHolds,
   useCapturePlace,
   useCaptureStart,
+  useCornerHeld,
 } from "./capture-place";
 import type { CardWay } from "./card-frames";
 import { CardHomesContext } from "./card-home";
@@ -55,8 +58,8 @@ import { ViewBoundary } from "./view-boundary";
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
-  const { cornerHeld, starts, ...capture } = useCapturePlace();
-  const { device, wide } = useLayout();
+  const { corner, starts, ...capture } = useCapturePlace();
+  const { wide } = useLayout();
   const { member, state } = useHousehold();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
@@ -143,11 +146,7 @@ export function AppShell() {
                                 {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
                               </ViewBoundary>
                             </CoveredByLayers>
-                            {cornerHeld ? null : (
-                              <View style={[styles.inCorner, sizes.captureCorner[device]]}>
-                                <CaptureInCorner capture={capture} />
-                              </View>
-                            )}
+                            <CaptureCorner corner={corner} capture={capture} />
                             <LayersInFront
                               content={(opened) =>
                                 opened.kind === "item" ? (
@@ -279,4 +278,14 @@ const styles = StyleSheet.create({
 
 function StartedCapture({ starts, onClose }: { starts: CaptureStarts; onClose: () => void }) {
   return <CaptureSheet start={useCaptureStart(starts)} onClose={onClose} />;
+}
+
+function CaptureCorner({ corner, capture }: { corner: CornerHolds; capture: CapturePlace }) {
+  const { device } = useLayout();
+  if (useCornerHeld(corner)) return null;
+  return (
+    <View style={[styles.inCorner, sizes.captureCorner[device]]}>
+      <CaptureInCorner capture={capture} />
+    </View>
+  );
 }
