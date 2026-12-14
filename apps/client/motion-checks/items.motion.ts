@@ -44,6 +44,7 @@ test("closes a task back to its row", async ({ page, measure }) => {
 test("opens the capture", async ({ page, measure }) => {
   let at = { x: 0, y: 0 };
   await measure("opens the capture", {
+    budget: { ipad: 80 },
     prepare: async () => {
       if (await captureSheet(page).isVisible()) await closeCapture(page);
       at = await restingMiddleOf(page, captureButton(page, false));
@@ -57,6 +58,7 @@ test("adds a task with the capture, which lands in its list", async ({ page, mea
   let title = "";
   let added = 0;
   await measure("adds a task with the capture", {
+    budget: { phone: 55 },
     prepare: async () => {
       if (!(await captureSheet(page).isVisible())) await openCapture(page);
       added += 1;
@@ -76,6 +78,7 @@ test("ticks a task in its list", async ({ page, measure }) => {
   let at = { x: 0, y: 0 };
   await inView(page, "Groceries");
   await measure("ticks a task", {
+    budget: { phone: 60 },
     prepare: async () => {
       title = groceries.shift() ?? "";
       at = await restingMiddleOf(page, page.getByRole("checkbox", { name: `Done: ${title}` }));

@@ -14,9 +14,15 @@ const vars = Object.entries(settings)
   .map(([name, value]) => `--var '${name}:${value}'`)
   .join(" ");
 
+const onTheGpu = {
+  ...browser.launchOptions,
+  channel: "chromium",
+  args: ["--enable-gpu", "--ignore-gpu-blocklist"],
+};
+
 /** Measures how smoothly the web app moves, as deploys export it: in a phone's viewport with its
  *  main thread slowed to about a phone's, in an iPad's at this computer's speed, or, with
- *  `PHONE_OVER_USB=1`, in a phone's Chrome. One move at a time, so nothing else runs meanwhile. */
+ *  `PHONE_OVER_USB=1`, in a phone's Chrome. One move at a time, drawn on the GPU as a device's is. */
 export default defineConfig<MotionOptions>({
   testDir: "motion-checks",
   testMatch: "*.motion.ts",
@@ -26,7 +32,7 @@ export default defineConfig<MotionOptions>({
   reporter: "list",
   workers: 1,
   timeout: 240_000,
-  use: { ...browser, baseURL: motionChecksBackend, actionTimeout: 15_000 },
+  use: { ...browser, launchOptions: onTheGpu, baseURL: motionChecksBackend, actionTimeout: 15_000 },
   projects:
     process.env.PHONE_OVER_USB === "1"
       ? [{ name: "phone over USB", use: { phoneOverUsb: true } }]

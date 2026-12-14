@@ -12,10 +12,19 @@ Each move is made once to warm up, then five times while Chrome traces it. A mov
 - **duration:** from the touch to the last change on the page.
 - **dropped %:** the frames Chrome dropped while it moved, of all the frames it had to draw.
 - **worst gap:** the longest time between two frames shown while it moved, so the worst stutter. A screen shows a frame every 17 ms at 60 Hz: a gap of 50 ms is a visible jump. "Worst gap of all" is the worst of the five.
+- **budget:** the worst gap the move may have, marked OVER when it had more.
 - **longest task:** the longest the page's main thread was busy without a break. Moves driven from JavaScript can't draw a frame meanwhile.
 - **script, style and layout, paint:** the main thread's time on each while it moved.
 
 Each move's trace is kept in `results/<viewport>/<move>.json`: load it in Chrome's DevTools, in the Performance panel, to see what ran. `MOTION_PROFILE=1` adds JavaScript's call stacks to the traces, which slows the page a little, and `MOTION_REPEATS=10` makes each move ten times. Arguments go to `playwright test`, such as a file name or `--grep "lays the week"`.
+
+## Budgets
+
+A move whose worst gap passes its budget fails. The budget is `gapBudget` in `motion.ts`, 50 ms, past which a person sees the page jump. A move that stutters more today has a budget of its own for the viewport where it does, in its `budget`: a debt to pay off. A move's worst gap moves by up to a fifth from one run to the next, and further when its stutter is one long task that lands inside the move or just after it, so set a budget a fifth above the most it has measured in two runs. Lower it when a change makes the move smoother, and take it away once the move keeps to 50 ms. Never raise a budget to let a change through: find what the change made slower.
+
+The budgets hold where the browser draws on the computer's GPU, as phones and iPads do, which the report names first. Without a GPU, as in a cloud session, Chromium draws WebGL in software, where copying a page's Skia canvas to the screen takes tens of milliseconds, about twenty times a GPU's: there, compare a change against `main` instead.
+
+To find it, `MOTION_PROFILE=1` traces where the main thread's time goes. Most stutters come from rendering more than the move needs, such as every view rendering because one told the frame around them something, or from a move run in JavaScript rather than by `Motion`, as `apps/client/AGENTS.md` explains.
 
 ## On a phone
 
@@ -31,6 +40,6 @@ It opens a tab of its own in the phone's Chrome, at its own speed, and closes it
 
 ## Writing a move
 
-`measure(name, { prepare, act })` from `motion.ts` measures one. `prepare` sets the move up, untimed, such as opening the view it starts from, and `act` makes it with the touch or the finger's moves that start it and nothing else, so the move's time is the app's alone. `tap` and `slide` touch as a finger does.
+`measure(name, { prepare, act, arrived })` from `motion.ts` measures one. `prepare` sets the move up, untimed, such as opening the view it starts from, and `act` makes it with the touch or the finger's moves that start it and nothing else, so the move's time is the app's alone. `arrived` expects where the move ends, so a move that went nowhere fails rather than measuring nothing. `tap` and `slide` touch as a finger does.
 
 Every move in a viewport works on the same household, filled once at the start with the spaces and tasks in `spaces`, so a move that changes it, such as ticking a task, uses its own tasks.

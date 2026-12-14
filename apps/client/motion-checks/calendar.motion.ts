@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { paperPile, show } from "../web-checks/calendar-pages";
+import { backToToday, paperPile, show } from "../web-checks/calendar-pages";
 import { fingerOn, onPhone } from "../web-checks/moving";
 import { viewTitle } from "../web-checks/tasks";
 import { inView, openHousehold, restingMiddleOf, sizeOf, slide, tap, test } from "./motion";
@@ -7,6 +7,7 @@ import { inView, openHousehold, restingMiddleOf, sizeOf, slide, tap, test } from
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);
   await inView(page, "Calendar");
+  await backToToday(page);
 });
 
 async function showOnly(page: Page, span: "Day" | "Week") {
@@ -79,6 +80,7 @@ test("lays the Calendar's week over its day on a phone", async ({ page, measure 
   test.skip(!onPhone(page), "Only a phone lays the week over the day.");
   let at = { x: 0, y: 0 };
   await measure("lays the week over the day", {
+    budget: { phone: 80 },
     prepare: async () => {
       await showOnly(page, "Day");
       await paperPile(page).click();
@@ -94,6 +96,7 @@ test("pulls the Calendar's week off its day on a phone", async ({ page, measure 
   let from = { x: 0, y: 0 };
   let to = { x: 0, y: 0 };
   await measure("pulls the week off the day", {
+    budget: { phone: 60 },
     prepare: async () => {
       await showOnly(page, "Week");
       const { width, height } = await sizeOf(page);
