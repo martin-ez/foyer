@@ -2,14 +2,18 @@ import { existsSync, readFileSync } from "node:fs";
 import { type Motion, worstGapOf } from "./frames";
 import { type Measured, motionsFile } from "./motion";
 
-/** Prints a table of every move the motion checks measured: the median of each number over the
- *  times it was made, the worst stutter of any, and whether its worst gap kept to its budget. */
+/** Prints what drew the moves the motion checks measured, then a table of every move: the median
+ *  of each number over the times it was made, the worst stutter of any, and whether its worst gap
+ *  kept to its budget. */
 export default function report() {
   if (!existsSync(motionsFile)) return;
   const measured = readFileSync(motionsFile, "utf8")
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line) as Measured);
+  for (const drawnBy of new Set(measured.map((move) => move.drawnBy))) {
+    console.log(`Drawn by ${drawnBy}`);
+  }
   console.table(measured.map(summary));
 }
 

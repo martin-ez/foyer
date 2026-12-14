@@ -46,12 +46,14 @@ export type Viewport = "phone" | "ipad";
  *  frames at 60 Hz, past which a person sees it jump. */
 export const gapBudget = 50;
 
-/** One measured move, as `motionsFile` keeps it, with the worst gap it may have. */
+/** One measured move, as `motionsFile` keeps it, with the worst gap it may have and what drew it:
+ *  the renderer WebGL reports, such as the computer's GPU, or SwiftShader drawing in software. */
 export type Measured = {
   project: string;
   cpuSlowdown: number;
   move: string;
   budget: number;
+  drawnBy: string;
   motions: Motion[];
 };
 
@@ -105,11 +107,13 @@ export const test = base.extend<
       expect(motions, "every move made while tracing is in the trace").toHaveLength(repeats);
       const viewport: Viewport = testInfo.project.name.startsWith("phone") ? "phone" : "ipad";
       const budget = move.budget?.[viewport] ?? gapBudget;
+      const drawnBy = await page.evaluate(rendererOfWebGl);
       const measured: Measured = {
         project: testInfo.project.name,
         cpuSlowdown,
         move: name,
         budget,
+        drawnBy,
         motions,
       };
       appendFileSync(motionsFile, `${JSON.stringify(measured)}\n`);
@@ -119,12 +123,20 @@ export const test = base.extend<
       });
       expect(
         worstGapOf(motions),
-        `the worst gap of "${name}", in milliseconds`,
+        `the worst gap of "${name}", in milliseconds, drawn by ${drawnBy}`,
       ).toBeLessThanOrEqual(budget);
       return motions;
     });
   },
 });
+
+function rendererOfWebGl(): string {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const info = gl?.getExtension("WEBGL_debug_renderer_info");
+  const renderer = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "no WebGL";
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return renderer;
+}
 
 async function makeMove(page: Page, move: Move, window: string | null) {
   await move.prepare?.();

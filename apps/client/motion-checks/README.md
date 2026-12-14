@@ -22,6 +22,8 @@ Each move's trace is kept in `results/<viewport>/<move>.json`: load it in Chrome
 
 A move whose worst gap passes its budget fails. The budget is `gapBudget` in `motion.ts`, 50 ms, past which a person sees the page jump. A move that stutters more today has a budget of its own for the viewport where it does, in its `budget`: a debt to pay off. A move's worst gap moves by up to a fifth from one run to the next, and further when its stutter is one long task that lands inside the move or just after it, so set a budget a fifth above the most it has measured in two runs. Lower it when a change makes the move smoother, and take it away once the move keeps to 50 ms. Never raise a budget to let a change through: find what the change made slower.
 
+The budgets hold where the browser draws on the computer's GPU, as phones and iPads do, which the report names first. Without a GPU, as in a cloud session, Chromium draws WebGL in software, where copying a page's Skia canvas to the screen takes tens of milliseconds, about twenty times a GPU's: there, compare a change against `main` instead.
+
 To find it, `MOTION_PROFILE=1` traces where the main thread's time goes. Most stutters come from rendering more than the move needs, such as every view rendering because one told the frame around them something, or from a move run in JavaScript rather than by `Motion`, as `apps/client/AGENTS.md` explains.
 
 ## On a phone

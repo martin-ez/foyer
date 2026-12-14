@@ -38,7 +38,6 @@ test("switches the Calendar from its day to its week, on a wide screen", async (
   test.skip(onPhone(page), "A phone lays the week over the day from its pile.");
   let at = { x: 0, y: 0 };
   await measure("switches the Calendar from day to week", {
-    budget: { ipad: 145 },
     prepare: async () => {
       await showOnly(page, "Day");
       at = await restingMiddleOf(page, page.getByRole("radio", { name: "Week" }));
@@ -81,7 +80,7 @@ test("lays the Calendar's week over its day on a phone", async ({ page, measure 
   test.skip(!onPhone(page), "Only a phone lays the week over the day.");
   let at = { x: 0, y: 0 };
   await measure("lays the week over the day", {
-    budget: { phone: 140 },
+    budget: { phone: 80 },
     prepare: async () => {
       await showOnly(page, "Day");
       await paperPile(page).click();
@@ -97,7 +96,7 @@ test("pulls the Calendar's week off its day on a phone", async ({ page, measure 
   let from = { x: 0, y: 0 };
   let to = { x: 0, y: 0 };
   await measure("pulls the week off the day", {
-    budget: { phone: 80 },
+    budget: { phone: 60 },
     prepare: async () => {
       await showOnly(page, "Week");
       const { width, height } = await sizeOf(page);
