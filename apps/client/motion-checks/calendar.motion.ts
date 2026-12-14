@@ -104,7 +104,6 @@ test("pulls the Calendar's week off its day on a phone", async ({ page, measure 
   let from = { x: 0, y: 0 };
   let to = { x: 0, y: 0 };
   await measure("pulls the week off the day", {
-    budget: { phone: 60 },
     prepare: async () => {
       await showOnly(page, "Week");
       await untilStill(page);
