@@ -134,7 +134,7 @@ test("stops a paper flicked away under a finger that touches it, to lay it back 
   const { width = 0, height = 0 } = page.viewportSize() ?? {};
   const at = { x: width * 0.85, y: height * 0.68 };
   const week = page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true });
-  const lying = await boxOf(week);
+  const lying = await restingBoxOf(page, week);
   const finger = await fingerOn(page);
   const flickAndCatch = async () => {
     await stopTheClock(page);
