@@ -23,6 +23,7 @@ import { OutOfSight } from "../capture/landings";
 import { restAfterLetGo } from "../design/letting-go";
 import { moveAt, reducingMotion } from "../design/motion";
 import { PaperDrag } from "../design/paper-drag";
+import { holdMoving } from "../design/stillness";
 import { onSurface } from "../design/styles";
 import {
   colours,
@@ -68,6 +69,7 @@ type Layer<Paper> = {
   card: CardBox;
   shrinksFrom: number | null;
   unseen: boolean;
+  prepared: boolean;
   leaving: boolean;
   resting: boolean;
   pulled: boolean;
@@ -319,12 +321,18 @@ export function PapersOverList<Paper extends string>({
       fanned: wasFanned,
       cardWidth,
     })[index];
+    const from = place ? cardBox(place, size.height) : undefined;
     setFan({ at: "lifting", paper, fanned: wasFanned });
+    if (from) desk.prepare(paper, from);
     if (lifting.current) clearTimeout(lifting.current);
     lifting.current = setTimeout(() => {
       lifting.current = null;
-      if (latestFan.current.at !== "lifting") return;
-      lay(paper, place ? cardBox(place, size.height) : undefined);
+      if (latestFan.current.at !== "lifting") {
+        desk.unprepare();
+        return;
+      }
+      desk.reveal(paper);
+      lay(paper, from);
     }, paces.touch.duration);
   };
   const holdAt = (event: GestureResponderEvent) => {
@@ -609,8 +617,10 @@ class Desk<Paper> {
 
   lay(onDesk: Paper | null, inPlace = false): void {
     this.onDesk = onDesk;
+    this.#dropPrepared(onDesk);
     for (const layer of this.layers) {
       if (layer.paper === onDesk && !(layer.leaving && this.#lies(onDesk))) {
+        layer.prepared = false;
         layer.leaving = false;
         if (!layer.resting && !layer.drag.held && layer.drag.heading !== 0) this.move(layer, 0);
       } else if (!layer.leaving && layer !== this.#leftFromWide) {
@@ -628,6 +638,26 @@ class Desk<Paper> {
     this.#lifted = null;
     this.#retitle();
     this.#redraw();
+  }
+
+  prepare(paper: Paper, card: CardBox): void {
+    this.#dropPrepared(null);
+    if (this.returning(paper)) return;
+    const layer = this.#newLayer(paper, card, card.top, 0);
+    layer.shown.setValue(0);
+    layer.unseen = true;
+    layer.prepared = true;
+    this.#redraw();
+  }
+
+  reveal(paper: Paper): void {
+    for (const layer of this.layers) {
+      if (layer.prepared && layer.paper === paper) layer.shown.setValue(1);
+    }
+  }
+
+  unprepare(): void {
+    if (this.#dropPrepared(null)) this.#redraw();
   }
 
   moving(): Layer<Paper> | null {
@@ -721,6 +751,7 @@ class Desk<Paper> {
       card,
       shrinksFrom,
       unseen: false,
+      prepared: false,
       leaving: false,
       resting: at === 0,
       pulled: false,
@@ -760,6 +791,13 @@ class Desk<Paper> {
     this.#redraw();
   }
 
+  #dropPrepared(kept: Paper | null): boolean {
+    const dropped = this.layers.filter((layer) => layer.prepared && layer.paper !== kept);
+    for (const layer of dropped) layer.drag.value.removeAllListeners();
+    this.layers = this.layers.filter((layer) => !dropped.includes(layer));
+    return dropped.length > 0;
+  }
+
   #lies(paper: Paper | null): boolean {
     return this.layers.some((layer) => layer.paper === paper && !layer.leaving);
   }
@@ -792,7 +830,9 @@ class Desk<Paper> {
     const turning =
       going.length > 0 ? Animated.sequence([Animated.parallel(going), coming]) : coming;
     this.#turning = turning;
+    const stillAgain = holdMoving();
     turning.start(({ finished }) => {
+      stillAgain();
       if (finished && this.#turning === turning) this.#turning = null;
     });
   }
