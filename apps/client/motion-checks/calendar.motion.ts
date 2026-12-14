@@ -2,7 +2,16 @@ import { expect, type Page } from "@playwright/test";
 import { backToToday, paperPile, show } from "../web-checks/calendar-pages";
 import { fingerOn, onPhone } from "../web-checks/moving";
 import { viewTitle } from "../web-checks/tasks";
-import { inView, openHousehold, restingMiddleOf, sizeOf, slide, tap, test } from "./motion";
+import {
+  inView,
+  openHousehold,
+  restingMiddleOf,
+  sizeOf,
+  slide,
+  tap,
+  test,
+  untilStill,
+} from "./motion";
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);
@@ -99,6 +108,7 @@ test("pulls the Calendar's week off its day on a phone", async ({ page, measure 
     budget: { phone: 60 },
     prepare: async () => {
       await showOnly(page, "Week");
+      await untilStill(page);
       const { width, height } = await sizeOf(page);
       from = { x: width * 0.85, y: height * 0.68 };
       to = { x: width * 0.85, y: height * 0.99 };

@@ -212,9 +212,14 @@ async function stillFor(still: number) {
   });
 }
 
+/** Waits until nothing on the page has moved for a while, as a person would before touching it. */
+export async function untilStill(page: Page) {
+  await page.evaluate(stillFor, 300);
+}
+
 /** Where what `locator` finds lies once nothing on the page has moved for a while, to touch it. */
 export async function restingBoxOf(page: Page, locator: Locator) {
-  await page.evaluate(stillFor, 300);
+  await untilStill(page);
   return boxOf(locator);
 }
 

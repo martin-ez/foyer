@@ -37,22 +37,25 @@ export type CaptureStarts = {
   subscribe: (listener: () => void) => () => void;
 };
 
+/** Whether a view in front holds the capture button out of the frame's corner, which
+ *  `useCornerHeld` follows. A view holding it never renders the frame, nor the views in it. */
+export type CornerHolds = {
+  held: () => boolean;
+  subscribe: (listener: () => void) => () => void;
+};
+
 /** The frame's capture, opened with `shown`, whether a view in front holds its button out of the
  *  corner, and where the view in front starts it: the Inbox, with no date, unless it says. */
-export function useCapturePlace(): CapturePlace & { cornerHeld: boolean; starts: CaptureStarts } {
+export function useCapturePlace(): CapturePlace & { corner: CornerHolds; starts: CaptureStarts } {
   const [shown, setShown] = useState(false);
-  const [holders, setHolders] = useState(0);
+  const [{ corner, holdCorner }] = useState(cornerHoldsOfViews);
   const [{ starts, startFrom }] = useState(startsOfViews);
-  const [holdCorner] = useState(() => () => {
-    setHolders((count) => count + 1);
-    return () => setHolders((count) => count - 1);
-  });
   return {
     shown,
     toggle: () => setShown((was) => !was),
     holdCorner,
     startFrom,
-    cornerHeld: holders > 0,
+    corner,
     starts,
   };
 }
@@ -60,6 +63,40 @@ export function useCapturePlace(): CapturePlace & { cornerHeld: boolean; starts:
 /** Where the capture starts now, following what the view in front says. */
 export function useCaptureStart(starts: CaptureStarts): CaptureStart {
   return useSyncExternalStore(starts.subscribe, starts.now, starts.now);
+}
+
+/** Whether a view in front holds the capture button out of the frame's corner now. */
+export function useCornerHeld(corner: CornerHolds): boolean {
+  return useSyncExternalStore(corner.subscribe, corner.held, corner.held);
+}
+
+function cornerHoldsOfViews() {
+  let holders = 0;
+  const listeners = new Set<() => void>();
+  const tell = () => {
+    for (const listener of listeners) listener();
+  };
+  const corner: CornerHolds = {
+    held: () => holders > 0,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  const holdCorner = () => {
+    holders += 1;
+    if (holders === 1) tell();
+    let holding = true;
+    return () => {
+      if (!holding) return;
+      holding = false;
+      holders -= 1;
+      if (holders === 0) tell();
+    };
+  };
+  return { corner, holdCorner };
 }
 
 const fromInbox: CaptureStart = {};
