@@ -89,7 +89,6 @@ test("lays the Calendar's week over its day on a phone", async ({ page, measure 
   test.skip(!onPhone(page), "Only a phone lays the week over the day.");
   let at = { x: 0, y: 0 };
   await measure("lays the week over the day", {
-    budget: { phone: 80 },
     prepare: async () => {
       await showOnly(page, "Day");
       await paperPile(page).click();

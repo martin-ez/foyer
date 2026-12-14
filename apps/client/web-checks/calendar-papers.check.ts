@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { dayPage, layPaper, paperPile, putPaperBack } from "./calendar-pages";
+import { dayPage, layPaper, paperPile, putPaperBack, restingBoxOf } from "./calendar-pages";
 import { fingerOn, openCard, stopTheClock } from "./moving";
 import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -110,6 +110,7 @@ test("puts the held pile back when let go before a card is swiped up", async ({ 
 
 test("springs a paper back over the list when it's pulled down only a little", async ({ page }) => {
   await layPaper(page, "Week");
+  await restingBoxOf(page, page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true }));
   const { width = 0, height = 0 } = page.viewportSize() ?? {};
   await page.mouse.move(width * 0.85, height * 0.68);
   await page.mouse.down();

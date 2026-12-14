@@ -640,8 +640,6 @@ class Desk<Paper> {
     this.#redraw();
   }
 
-  /** Draws `paper` out of sight at `card`, where its card lifts to, so that laying it a moment
-   *  later only moves it, the work of drawing it done before the move starts. */
   prepare(paper: Paper, card: CardBox): void {
     this.#dropPrepared(null);
     if (this.returning(paper)) return;
@@ -652,14 +650,12 @@ class Desk<Paper> {
     this.#redraw();
   }
 
-  /** Shows the paper drawn for `paper`'s lift, under its card, which has lifted over it. */
   reveal(paper: Paper): void {
     for (const layer of this.layers) {
       if (layer.prepared && layer.paper === paper) layer.shown.setValue(1);
     }
   }
 
-  /** Drops the paper drawn for a lift that didn't lay it. */
   unprepare(): void {
     if (this.#dropPrepared(null)) this.#redraw();
   }
