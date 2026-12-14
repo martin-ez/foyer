@@ -1,5 +1,5 @@
 import { dayPageId, firstDayOfWeek } from "@foyer/shared";
-import { type ReactNode, useMemo, useRef } from "react";
+import { memo, type ReactNode, useMemo, useRef, useState } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
 import { monthDays } from "../cards/card-contents";
 import { useFollowInk } from "../ink/page-ink";
@@ -32,7 +32,7 @@ import { weekInSmall } from "./week-in-small";
 
 /** The Calendar on a phone: the view's day's list, which a sideways swipe moves a day, under the
  *  day's page, week or month laid from the pile in the corner, or swapped as two fingers move
- *  between them. The paper lying there moves the list's day with it. */
+ *  between them. The paper lying there moves the list's day with it, and renders only as it does. */
 export function CalendarOnPhone({
   view,
   today,
@@ -45,6 +45,9 @@ export function CalendarOnPhone({
   const day = view.date;
   const faces = usePileFaces(day, today);
   const { zooming } = usePinchMoves();
+  const latestOnView = useRef(onView);
+  latestOnView.current = onView;
+  const [show] = useState(() => (next: CalendarView) => latestOnView.current(next));
   return (
     <PapersOverList
       papers={papers}
@@ -54,14 +57,14 @@ export function CalendarOnPhone({
       words={wordsOf(faces)}
       card={(paper, width) => <PileCard face={faces[paper]} width={width} />}
       list={<DayList day={day} today={today} onView={onView} />}
-      paperView={(paper) => <PaperView paper={paper} day={day} today={today} onView={onView} />}
+      paperView={(paper) => <PaperView paper={paper} day={day} today={today} onView={show} />}
       swaps={zooming}
       onLay={(paper) => onView(withPaper(view, paper))}
     />
   );
 }
 
-function PaperView({
+const PaperView = memo(function PaperView({
   paper,
   day,
   today,
@@ -78,7 +81,7 @@ function PaperView({
     return <CalendarMonth view={{ span: "month", date: day }} today={today} onView={onView} />;
   }
   return <DayPaper day={day} today={today} onView={onView} />;
-}
+});
 
 function DayPaper({
   day,
