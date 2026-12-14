@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { motionsIn, type TraceEvent } from "../motion-checks/frames";
+import { type Motion, motionsIn, type TraceEvent, worstGapOf } from "../motion-checks/frames";
 
 const page = 7;
 const main = 1;
@@ -112,5 +112,29 @@ describe("motionsIn", () => {
 
   it("finds no moves in a trace without them", () => {
     expect(motionsIn(frame(1_000_000, shown), "motion #")).toEqual([]);
+  });
+});
+
+describe("worstGapOf", () => {
+  const withGap = (longestGap: number): Motion => ({
+    response: 0,
+    duration: 0,
+    shown: 0,
+    dropped: 0,
+    longestGap,
+    longestTask: 0,
+    work: { script: 0, style: 0, layout: 0, paint: 0, gc: 0 },
+  });
+
+  it("gives the median of each time's longest gap", () => {
+    expect(worstGapOf([withGap(90), withGap(20), withGap(30)])).toBe(30);
+  });
+
+  it("gives the higher of the middle two when the move was made an even number of times", () => {
+    expect(worstGapOf([withGap(40), withGap(10), withGap(20), withGap(30)])).toBe(30);
+  });
+
+  it("gives 0 for a move that wasn't made", () => {
+    expect(worstGapOf([])).toBe(0);
   });
 });

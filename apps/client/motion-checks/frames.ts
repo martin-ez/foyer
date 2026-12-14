@@ -179,3 +179,10 @@ function idOf(e: TraceEvent): string {
 function ms(microseconds: number): number {
   return Math.round(microseconds / 100) / 10;
 }
+
+/** The worst gap of a move made several times: the median of each time's, the higher of the middle
+ *  two when it was made an even number of times, or 0 when it wasn't made. */
+export function worstGapOf(motions: readonly Motion[]): number {
+  const gaps = motions.map((motion) => motion.longestGap).sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length / 2)] ?? 0;
+}

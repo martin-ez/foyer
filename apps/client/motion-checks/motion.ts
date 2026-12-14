@@ -14,7 +14,7 @@ import {
 } from "../web-checks/moving";
 import { member } from "../web-checks/sign-in";
 import { boxOf, closeItem, dayInBrowser, openDetails, taskRow } from "../web-checks/tasks";
-import { type Motion, motionsIn, type TraceEvent } from "./frames";
+import { type Motion, motionsIn, type TraceEvent, worstGapOf } from "./frames";
 
 /** The address of the motion checks' backend, which serves the web app as deploys export it. */
 export const motionChecksBackend = "http://localhost:8790";
@@ -361,10 +361,4 @@ function slug(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-}
-
-/** The worst gap of a move made several times: the median of each time's. */
-export function worstGapOf(motions: readonly Motion[]): number {
-  const gaps = motions.map((motion) => motion.longestGap).sort((a, b) => a - b);
-  return gaps[Math.floor(gaps.length / 2)] ?? 0;
 }

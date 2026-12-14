@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import type { Motion } from "./frames";
-import { type Measured, motionsFile, worstGapOf } from "./motion";
+import { type Motion, worstGapOf } from "./frames";
+import { type Measured, motionsFile } from "./motion";
 
 /** Prints a table of every move the motion checks measured: the median of each number over the
  *  times it was made, the worst stutter of any, and whether its worst gap kept to its budget. */
