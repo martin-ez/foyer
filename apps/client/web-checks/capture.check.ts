@@ -952,7 +952,7 @@ test("closes the capture when it's pulled down, on a phone", async ({ page }, te
 
   await captureButton(page, false).click();
   await expect(captureField(page)).toBeFocused();
-  const sheet = await boxOf(captureSheet(page));
+  const sheet = await restingBoxOf(page, captureSheet(page));
   const grab = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();

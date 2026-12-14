@@ -115,7 +115,8 @@ test("moves a space's list and its notebook's fresh page on to the next day once
   const task = await addDatedTask(page, tomorrow.date, {
     title: `Collect the parcel ${Date.now()}`,
   });
-  await expect(taskRow(page, task)).toContainText(tomorrow.said);
+  const row = page.getByRole("listitem").filter({ hasText: task });
+  await expect(row).toContainText(tomorrow.said);
   const [today, next] = [await noteDayInBrowser(page, 0), await noteDayInBrowser(page, 1)];
   if (onPhone(page)) await openNotebookOf(page, space);
   await expect(page.getByLabel(`Note, ${today.date}, page 1`, { exact: true })).toBeVisible();
@@ -130,7 +131,7 @@ test("moves a space's list and its notebook's fresh page on to the next day once
   await upToDate(page);
   await saveScreenshot(page, testInfo, "space-after-midnight-notebook");
   if (onPhone(page)) await putNotebookBack(page);
-  await expect(taskRow(page, task)).toContainText("Today");
+  await expect(row).toContainText("Today");
   await saveScreenshot(page, testInfo, "space-after-midnight-list");
 });
 

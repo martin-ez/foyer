@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { paperPile } from "./calendar-pages";
+import { dayPage, paperPile, restingBoxOf } from "./calendar-pages";
 import { openCard } from "./moving";
 import {
   addNotePage,
@@ -11,6 +11,7 @@ import {
   notePage,
   openNotebookOf,
 } from "./notes";
+import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { bundleBuildTimeout, openApp, openSpaceOfItsOwn } from "./tasks";
 
@@ -76,7 +77,7 @@ test("lays a space's notebook that had the whole width over its list when the wi
 }, async ({ page }) => {
   const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
-  await expect(freshPage(page)).toBeVisible();
+  await restingBoxOf(page, freshPage(page));
   const wide = page.viewportSize() ?? { width: 1194, height: 834 };
 
   await resizeTo(page, phoneWide);
@@ -122,6 +123,7 @@ test("puts the Calendar's day page into the pile when the window narrows, unless
   await dayBar.getByRole("button", { name: "Give the page the whole width" }).click();
   const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
   await expect(bringBack).toBeVisible();
+  await restingBoxOf(page, dayPage(page, await describeDayInBrowser(page, 0)));
   await resizeTo(page, phoneWide);
   await expect(paperPile(page)).toHaveAttribute("aria-label", "Week and month");
   await resizeTo(page, wide);
