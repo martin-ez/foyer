@@ -4164,6 +4164,18 @@ describe("text on pages", () => {
     ]);
   });
 
+  it("deletes the group when no lines are left to write", () => {
+    startWithText();
+
+    sync.writeLines(group.id, []);
+
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "textGroupDelete", value: expect.objectContaining({ groupId: group.id }) },
+    ]);
+    expect(sync.getState().textGroups.size).toBe(0);
+    expect(sync.getState().textBlocks.size).toBe(0);
+  });
+
   it("pushes nothing when the lines are as they're stored", () => {
     startWithText();
 
