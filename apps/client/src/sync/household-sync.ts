@@ -226,6 +226,15 @@ export type UnsentChanges = {
   forget(changeIds: string[]): void;
 };
 
+/** Where a device keeps the household's spaces between launches, to show them before it has
+ *  caught up, such as for the capture to add to while offline. */
+export type KeptSpaces = {
+  /** The spaces kept when the device last caught up. */
+  load(): Promise<Space[]>;
+  /** Keeps the spaces the household has sent, archived ones too, in place of those kept. */
+  keep(spaces: Space[]): void;
+};
+
 /** A row a device keeps, by its kind and id, with the page a stroke is on. */
 export type KeptRow = { kind: string; id: string; pageId: string | null; row: Row };
 
@@ -289,6 +298,10 @@ export class HouseholdSync {
   readonly #today: () => string;
   readonly #textHeight: TextHeight;
   readonly #unsent: UnsentChanges | undefined;
+  readonly #keptSpaces: KeptSpaces | undefined;
+  #spacesBefore = new Map<string, Space>();
+  #spacesKept = "";
+  #caughtUp = false;
   readonly #store: HouseholdStore | undefined;
   #restored: "not-yet" | "restoring" | "done";
   readonly #listeners = new Set<() => void>();
@@ -344,7 +357,7 @@ export class HouseholdSync {
 
   /** `today` gives the device's date, by default from its clock. `unsent` keeps unsent changes
    *  between launches, sent first once started, and `store` what the household sends, which the
-   *  device starts from and catches up from. Neither is forgotten when the session ends. */
+   *  device starts from and catches up from. `keptSpaces` shows spaces until it has caught up. */
   constructor(options: {
     memberId: string;
     connect: Connect;
@@ -353,6 +366,7 @@ export class HouseholdSync {
     textHeight?: TextHeight;
     unsent?: UnsentChanges;
     store?: HouseholdStore;
+    keptSpaces?: KeptSpaces;
   }) {
     this.#memberId = options.memberId;
     this.#connect = options.connect;
@@ -360,7 +374,8 @@ export class HouseholdSync {
     this.#textHeight = options.textHeight ?? estimateTextHeight;
     this.#unsent = options.unsent;
     this.#store = options.store;
-    this.#restored = options.unsent || options.store ? "not-yet" : "done";
+    this.#keptSpaces = options.keptSpaces;
+    this.#restored = options.unsent || options.store || options.keptSpaces ? "not-yet" : "done";
     this.#state = this.#currentState();
   }
 
@@ -383,8 +398,10 @@ export class HouseholdSync {
     this.#restored = "restoring";
     const unsent = this.#unsent?.load().catch(() => []) ?? Promise.resolve([]);
     const kept = this.#store?.load().catch(() => null) ?? Promise.resolve(null);
-    Promise.all([unsent, kept]).then(([changes, household]) => {
+    const spaces = this.#keptSpaces?.load().catch(() => []) ?? Promise.resolve([]);
+    Promise.all([unsent, kept, spaces]).then(([changes, household, before]) => {
       if (household) this.#restoreHousehold(household);
+      if (!this.#caughtUp) this.#spacesBefore = new Map(before.map((space) => [space.id, space]));
       this.#restoreUnsent(changes);
       this.#restored = "done";
       if (this.#store && !this.#stopped && !this.#connection) this.#open();
@@ -1690,6 +1707,8 @@ export class HouseholdSync {
         }
         this.#apply(message.value.rows);
         if (message.value.done) {
+          this.#caughtUp = true;
+          this.#spacesBefore.clear();
           this.#cursor = message.value.cursor;
           this.#store?.keepCursor("", this.#cursor);
           this.#status = "up-to-date";
@@ -1919,12 +1938,22 @@ export class HouseholdSync {
   }
 
   #changed(): void {
+    this.#keepSpaces();
     this.#state = this.#currentState();
     for (const listener of this.#listeners) listener();
   }
 
+  #keepSpaces(): void {
+    if (!this.#keptSpaces || this.#status !== "up-to-date") return;
+    const received = [...this.#spaces].map(([id, { seq }]) => `${id} ${seq}`).join();
+    if (received === this.#spacesKept) return;
+    this.#spacesKept = received;
+    this.#keptSpaces.keep([...this.#spaces.values()].map(({ space }) => space));
+  }
+
   #currentState(): SyncState {
-    const spaces = new Map([...this.#spaces].map(([id, { space }]) => [id, space]));
+    const spaces = new Map(this.#spacesBefore);
+    for (const [id, { space }] of this.#spaces) spaces.set(id, space);
     const pages = new Map([...this.#pages].map(([id, { page }]) => [id, page]));
     const items = new Map([...this.#items].map(([id, { item }]) => [id, item]));
     const stickers = new Map([...this.#stickers].map(([id, { sticker }]) => [id, sticker]));

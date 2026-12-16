@@ -22,7 +22,12 @@ import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calen
 import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
-import { CalendarState, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import {
+  CalendarState,
+  type Space,
+  SpaceKind,
+  SpaceSchema,
+} from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import {
   type Change,
@@ -50,6 +55,7 @@ import {
   type KeptChange,
   type KeptHousehold,
   type KeptRow,
+  type KeptSpaces,
   keepAliveInterval,
   longestReconnectDelay,
   pushChangeLimit,
@@ -1320,6 +1326,143 @@ describe("keeping unsent changes between launches", () => {
     sync.renameSpace(home.id, "Our home");
 
     expect(household().lastPush().changes).toHaveLength(1);
+  });
+});
+
+describe("keeping the household's spaces between launches", () => {
+  class SpacesOnDevice implements KeptSpaces {
+    kept: Space[] = [];
+    keeps = 0;
+    loading: Promise<Space[]> | null = null;
+    load = () => this.loading ?? Promise.resolve([...this.kept]);
+    keep = (spaces: Space[]) => {
+      this.kept = [...spaces];
+      this.keeps += 1;
+    };
+  }
+
+  const garden = { id: "019a8f4e-5c00-7000-8000-0000000000a3", name: "Garden" };
+  let keptSpaces: SpacesOnDevice;
+
+  async function launched(...spaces: { id: string; name: string; kind?: SpaceKind }[]) {
+    keptSpaces.kept = spaces.map((space) =>
+      create(SpaceSchema, { kind: SpaceKind.SHARED, ...space }),
+    );
+    sync.stop();
+    sync = new HouseholdSync({ memberId: me, connect, keptSpaces });
+    sync.start();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  function keptNames() {
+    return keptSpaces.kept.map(({ name, kind }) => (kind === SpaceKind.INBOX ? "Inbox" : name));
+  }
+
+  beforeEach(() => {
+    keptSpaces = new SpacesOnDevice();
+  });
+
+  it("shows the spaces kept from before while it can't reach the household", async () => {
+    await launched(inbox, home);
+    household().closeWith(1006);
+
+    expect(names()).toEqual(["Inbox", "Home"]);
+    expect(sync.getState().status).not.toBe("up-to-date");
+  });
+
+  it("adds a task to a kept space while offline, and sends it once it connects", async () => {
+    await launched(inbox, home);
+    household().closeWith(1006);
+
+    const itemId = sync.addTask(inbox.id, "Buy milk");
+    expect(sync.getState().items.get(itemId)?.spaceId).toBe(inbox.id);
+    vi.advanceTimersByTime(longestReconnectDelay);
+    household().welcome(2);
+
+    const [made] = household().lastPush().changes;
+    expect(made?.change).toMatchObject({
+      case: "itemCreate",
+      value: { itemId, spaceId: inbox.id },
+    });
+  });
+
+  it("shows the household's spaces in place of those kept once it has caught up", async () => {
+    await launched(inbox, home, garden);
+    household().welcome(2);
+    household().reply([spaceRow(1, inbox)], 1, false);
+    const whileCatchingUp = names();
+
+    household().reply([spaceRow(2, { ...home, name: "Our home" })], 2);
+
+    expect(whileCatchingUp).toEqual(["Inbox", "Home", "Garden"]);
+    expect(names()).toEqual(["Inbox", "Our home"]);
+  });
+
+  it("drops the spaces kept from before once it has caught up, even if they're read after", async () => {
+    let read = (_: Space[]) => {};
+    keptSpaces.loading = new Promise((resolve) => {
+      read = resolve;
+    });
+    sync.stop();
+    sync = new HouseholdSync({ memberId: me, connect, keptSpaces });
+
+    startUpToDate([spaceRow(1, inbox)], 1);
+    read([create(SpaceSchema, home)]);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(names()).toEqual(["Inbox"]);
+    expect(sync.getState().status).toBe("up-to-date");
+  });
+
+  it("keeps the household's spaces once it has caught up, and again when they change", async () => {
+    await launched();
+    household().welcome(2);
+    household().reply([spaceRow(1, inbox)], 1, false);
+    const whileCatchingUp = keptSpaces.keeps;
+
+    household().reply([spaceRow(2, home)], 2);
+    const caughtUp = keptNames();
+    household().update(spaceRow(3, { ...home, name: "Our home" }));
+
+    expect(whileCatchingUp).toBe(0);
+    expect(caughtUp).toEqual(["Inbox", "Home"]);
+    expect(keptNames()).toEqual(["Inbox", "Our home"]);
+  });
+
+  it("keeps nothing while it catches up from the start after the household is restored", async () => {
+    await launched();
+    startUpToDate();
+    household().closeWith(1001);
+    vi.advanceTimersByTime(longestReconnectDelay);
+    household().welcome(3, me, "019b0a00-0000-7000-8000-000000000001");
+
+    household().reply([spaceRow(1, inbox)], 1, false);
+    const whileCatchingUp = keptNames();
+    household().reply([spaceRow(3, garden)], 3);
+
+    expect(whileCatchingUp).toEqual(["Inbox", "Home"]);
+    expect(keptNames()).toEqual(["Inbox", "Garden"]);
+  });
+
+  it("keeps the spaces again only when the household changes one", async () => {
+    await launched();
+    startUpToDate();
+    const keeps = keptSpaces.keeps;
+
+    household().update(memberRow(3, { id: me, name: "Sam" }));
+    sync.renameSpace(home.id, "Our home");
+
+    expect(keeps).toBe(1);
+    expect(keptSpaces.keeps).toBe(1);
+  });
+
+  it("keeps the spaces the household sends, not the changes it hasn't saved yet", async () => {
+    await launched();
+    startUpToDate();
+    sync.renameSpace(home.id, "Our home");
+    household().update(spaceRow(3, garden));
+
+    expect(keptNames()).toEqual(["Inbox", "Home", "Garden"]);
   });
 });
 

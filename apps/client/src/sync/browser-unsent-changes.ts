@@ -1,57 +1,14 @@
+import { inStore, unsentChangesStore } from "./browser-database";
 import type { KeptChange, UnsentChanges } from "./household-sync";
-
-const databaseName = "foyer";
-const storeName = "unsent-changes";
 
 type StoredChange = KeptChange & { memberId: string };
 
-let opened: Promise<IDBDatabase | null> | undefined;
-
-function database(): Promise<IDBDatabase | null> {
-  opened ??= new Promise((resolve) => {
-    try {
-      const request = indexedDB.open(databaseName, 1);
-      request.onupgradeneeded = () => {
-        const store = request.result.createObjectStore(storeName, { autoIncrement: true });
-        store.createIndex("memberId", "memberId");
-        store.createIndex("changeId", "changeId");
-      };
-      request.onsuccess = () => {
-        const db = request.result;
-        db.onversionchange = () => {
-          db.close();
-          opened = undefined;
-        };
-        resolve(db);
-      };
-      request.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-  return opened;
-}
-
-function inStore<T>(
+function inUnsentChanges<T>(
   mode: IDBTransactionMode,
   fallback: T,
   work: (store: IDBObjectStore) => () => T,
 ): Promise<T> {
-  return database().then(
-    (db) =>
-      new Promise<T>((resolve) => {
-        if (!db) return resolve(fallback);
-        try {
-          const transaction = db.transaction(storeName, mode);
-          const result = work(transaction.objectStore(storeName));
-          transaction.oncomplete = () => resolve(result());
-          transaction.onerror = () => resolve(fallback);
-          transaction.onabort = () => resolve(fallback);
-        } catch {
-          resolve(fallback);
-        }
-      }),
-  );
+  return inStore(unsentChangesStore, mode, fallback, work);
 }
 
 function deleteEach(store: IDBObjectStore, request: IDBRequest<IDBValidKey[]>): void {
@@ -66,7 +23,7 @@ function deleteEach(store: IDBObjectStore, request: IDBRequest<IDBValidKey[]>): 
 export function unsentChangesOf(memberId: string): UnsentChanges | undefined {
   return {
     load: () =>
-      inStore<KeptChange[]>("readonly", [], (store) => {
+      inUnsentChanges<KeptChange[]>("readonly", [], (store) => {
         const request = store.index("memberId").getAll(memberId);
         return () =>
           (request.result as StoredChange[]).map(({ changeId, encoded, describe }) => ({
@@ -76,14 +33,14 @@ export function unsentChangesOf(memberId: string): UnsentChanges | undefined {
           }));
       }),
     keep: (changes) => {
-      inStore("readwrite", undefined, (store) => {
+      inUnsentChanges("readwrite", undefined, (store) => {
         for (const change of changes) store.add({ ...change, memberId } satisfies StoredChange);
         store.transaction.commit();
         return () => undefined;
       });
     },
     forget: (changeIds) => {
-      inStore("readwrite", undefined, (store) => {
+      inUnsentChanges("readwrite", undefined, (store) => {
         const byChange = store.index("changeId");
         for (const changeId of changeIds) deleteEach(store, byChange.getAllKeys(changeId));
         return () => undefined;
@@ -94,7 +51,7 @@ export function unsentChangesOf(memberId: string): UnsentChanges | undefined {
 
 /** Forgets every unsent change kept for the member, as when they sign out. */
 export function forgetUnsentChanges(memberId: string): Promise<void> {
-  return inStore("readwrite", undefined, (store) => {
+  return inUnsentChanges("readwrite", undefined, (store) => {
     deleteEach(store, store.index("memberId").getAllKeys(memberId));
     return () => undefined;
   });

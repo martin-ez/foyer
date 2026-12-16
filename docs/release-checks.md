@@ -84,8 +84,8 @@ On A's phone, an iPhone.
   - **Passes when** the task appears in A's Inbox on the iPad within a few seconds, and the Shortcut shows no error.
 - **From the Shortcut, offline:** capture with airplane mode on.
   - **Passes when** the Shortcut shows an error, and nothing is added.
-- **In the app, offline:** in the web app, turn on airplane mode, capture a task, and close the tab. Turn airplane mode off and open Foyer again.
-  - **Passes when** the task is in A's Inbox, on the phone and the iPad.
+- **In the app, offline:** with airplane mode on, open Foyer from the home screen, capture a task, and close it. Turn airplane mode off and open Foyer again.
+  - **Passes when** Foyer opens signed in and takes the task while offline, and the task is then in A's Inbox, on the phone and the iPad.
 
 ## 6. The iPad offline
 
