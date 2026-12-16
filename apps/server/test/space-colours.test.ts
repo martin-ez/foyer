@@ -274,12 +274,14 @@ describe("storage from before space colours", () => {
     const samSees = spacesIn((await samDevice.catchUp(before)).flatMap(({ rows }) => rows));
 
     expect(coloursByName(alexSees)).toEqual({
+      Inbox: "",
       Personal: "berry",
       Home: "terracotta",
       "Old flat": "sage",
       Garden: "sage",
     });
     expect(coloursByName(samSees)).toEqual({
+      Inbox: "",
       Personal: "berry",
       Work: "slate",
       Home: "terracotta",

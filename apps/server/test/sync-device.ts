@@ -9,6 +9,7 @@ import {
   type ItemSetKindSchema,
   RepeatFrom,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { ListLineCreateSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import type { PageCreateSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import {
@@ -269,6 +270,12 @@ export function spaceSetArchived(spaceId: string, archived: boolean, made: Made 
   return { ...madeNow(made), change: { case: "spaceSetArchived", value: { spaceId, archived } } };
 }
 
+/** Shows or hides a space's done tasks for everyone in it, made by the device now unless `made`
+ *  says otherwise. */
+export function spaceSetShowDone(spaceId: string, showDone: boolean, made: Made = {}): ChangeInit {
+  return { ...madeNow(made), change: { case: "spaceSetShowDone", value: { spaceId, showDone } } };
+}
+
 /** Creates a page, made by the device now unless `made` says otherwise. */
 export function pageCreate(
   page: MessageInitShape<typeof PageCreateSchema>,
@@ -423,6 +430,7 @@ export function idOf({ change }: ChangeInit): string {
     case "spaceCreate":
     case "spaceRename":
     case "spaceSetArchived":
+    case "spaceSetShowDone":
       return change.value.spaceId ?? "";
     case "pageCreate":
     case "pageDelete":
@@ -440,7 +448,14 @@ export function idOf({ change }: ChangeInit): string {
     case "itemSetKind":
     case "itemSetPosition":
     case "taskUntick":
+    case "taskToListLine":
       return change.value.itemId ?? "";
+    case "listLineCreate":
+    case "listLineEdit":
+    case "listLineMove":
+    case "listLineDelete":
+    case "listLineToTask":
+      return change.value.lineId ?? "";
     case "taskTick":
       return change.value.completionId ?? "";
     case "stickerPlace":
@@ -493,6 +508,27 @@ export function textChange(
       | "textBlockEdit"
       | "textBlockDelete"
       | "textBlockMove";
+  },
+  made: Made = {},
+): ChangeInit {
+  return { ...madeNow(made), change };
+}
+
+/** Adds a line of text to a space's list, at its top at position "V" unless `line` says otherwise,
+ *  made by the device now unless `made` says otherwise. */
+export function listLineCreate(
+  line: Omit<MessageInitShape<typeof ListLineCreateSchema>, "$typeName"> & { spaceId: string },
+  made: Made = {},
+): ChangeInit {
+  const value = { lineId: newId(), position: "V", markdown: "Seeds to buy", ...line };
+  return { ...madeNow(made), change: { case: "listLineCreate", value } };
+}
+
+/** Makes any other change to a list's lines, made by the device now unless `made` says
+ *  otherwise. */
+export function listLineChange(
+  change: Exclude<ChangeInit["change"], undefined> & {
+    case: "listLineEdit" | "listLineMove" | "listLineDelete" | "listLineToTask" | "taskToListLine";
   },
   made: Made = {},
 ): ChangeInit {

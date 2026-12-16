@@ -4,9 +4,9 @@ import { paperPile, show } from "./calendar-pages";
 import { allCardsHeading, card, openCard, showAllCards } from "./moving";
 import { dayTitleInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
-import { signIn } from "./sign-in";
+import { housemate, signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { bundleBuildTimeout, viewTitle } from "./tasks";
+import { bundleBuildTimeout, captureTask, viewTitle } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
@@ -139,6 +139,19 @@ test("shows and hides the account menu among the cards, and signs out from it", 
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   await expect(allCardsHeading(page)).toBeHidden();
   await expect(card(page, "Calendar")).toHaveCount(0);
+});
+
+test("captures to the spaces it kept before the household sends them, and keeps them from another member", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await page.routeWebSocket(/\/sync$/, () => {});
+  await page.reload();
+
+  await captureTask(page, "Call the plumber");
+  await signIn(page, housemate);
+  await page.goto("/inbox");
+
+  await expect(page.getByText("Waiting for the household's spaces…")).toBeVisible();
 });
 
 test("says it's waiting for the spaces until the household sends them", {

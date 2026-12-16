@@ -8,6 +8,7 @@ import {
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { Input, type Stroke, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { ItemKind, ItemSchema, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { MemberSchema } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -30,7 +31,8 @@ export type RowKey = {
     | "text_block"
     | "stroke"
     | "other_calendar"
-    | "other_event";
+    | "other_event"
+    | "list_line";
   id: string;
 };
 
@@ -62,7 +64,7 @@ export function nextSeqs(sql: SqlStorage, count: number): number[] {
 const pulledTables = [
   ["members", "spaces", "pages", "google_connections"],
   ["items", "stickers", "completions", "tombstones", "hidden_rows"],
-  ["text_groups", "text_blocks"],
+  ["text_groups", "text_blocks", "list_lines"],
   ["other_calendars", "other_events"],
 ];
 
@@ -221,6 +223,8 @@ function readCurrentRows(
       return readAs(`${selectOtherCalendars} WHERE id IN ${inJson}`, otherCalendarRow);
     case "other_event":
       return readAs(`${selectOtherEvents} WHERE other_events.id IN ${inJson}`, otherEventRow);
+    case "list_line":
+      return readAs(`${selectListLines} WHERE list_lines.id IN ${inJson}`, listLineRow);
   }
 }
 
@@ -270,6 +274,7 @@ type SpaceRow = {
   calendar_holder_state: "connected" | "needs_reconnecting" | null;
   archived: number;
   colour: string;
+  show_done: number;
 };
 
 type GoogleConnectionRow = {
@@ -309,6 +314,18 @@ type ItemRow = {
   ends_at: number | null;
   series_id: string | null;
   position: string;
+  seq: number;
+  owner_id: string | null;
+};
+
+type ListLineRow = {
+  id: string;
+  space_id: string;
+  parent_id: string | null;
+  position: string;
+  markdown: string;
+  created_by: string;
+  created_at: number;
   seq: number;
   owner_id: string | null;
 };
@@ -398,7 +415,7 @@ const memberColumns = "id, name, seq";
 const selectMembers = `SELECT ${memberColumns} FROM members`;
 
 const selectSpaces = `SELECT spaces.id, spaces.kind, spaces.owner_id, spaces.name, spaces.seq,
-  spaces.archived, spaces.colour, space_calendars.member_id AS calendar_member_id,
+  spaces.archived, spaces.colour, spaces.show_done, space_calendars.member_id AS calendar_member_id,
   google_connections.state AS calendar_holder_state
   FROM spaces LEFT JOIN space_calendars ON space_calendars.space_id = spaces.id
   LEFT JOIN google_connections ON google_connections.member_id = space_calendars.member_id`;
@@ -428,6 +445,13 @@ const itemColumns = `items.id, items.kind, items.space_id, items.title, items.de
   items.seq`;
 
 const selectItems = `SELECT ${itemColumns}, spaces.owner_id FROM ${itemsWithOwner}`;
+
+const listLineColumns = `list_lines.id, list_lines.space_id, list_lines.parent_id,
+  list_lines.position, list_lines.markdown, list_lines.created_by, list_lines.created_at,
+  list_lines.seq`;
+
+const selectListLines = `SELECT ${listLineColumns}, spaces.owner_id
+  FROM list_lines JOIN spaces ON spaces.id = list_lines.space_id`;
 
 const stickersWithOwner = `stickers JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
   WHERE (pages.kind != 'item' OR page_items.id IS NOT NULL)`;
@@ -533,6 +557,7 @@ const rowKinds = {
   stroke: RowKind.STROKE,
   other_calendar: RowKind.OTHER_CALENDAR,
   other_event: RowKind.OTHER_EVENT,
+  list_line: RowKind.LIST_LINE,
 } as const;
 
 const googleConnectionStates = {
@@ -567,6 +592,11 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     (item) => item.space_id,
     seenAmong(seenSpacesAmong),
   ).map(itemRow);
+  const listLines = keepSeen(
+    changedIn<Unowned<ListLineRow>>("list_lines", listLineColumns),
+    (line) => line.space_id,
+    seenAmong(seenSpacesAmong),
+  ).map(listLineRow);
   const stickers = keepSeen(
     changedIn<Unowned<StickerRow>>("stickers", stickerColumns),
     (sticker) => sticker.page_id,
@@ -628,6 +658,7 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     ...spaces,
     ...pages,
     ...items,
+    ...listLines,
     ...stickers,
     ...completions,
     ...googleConnections,
@@ -679,6 +710,7 @@ function spaceRow(space: SpaceRow): VisibleRow {
     calendarState: calendarStateOf(space),
     archived: space.archived !== 0,
     colour: space.colour,
+    showDone: space.show_done !== 0,
   });
   return {
     row: create(RowSchema, { seq: BigInt(space.seq), row: { case: "space", value } }),
@@ -745,6 +777,22 @@ function itemRow(item: ItemRow): VisibleRow {
   return {
     row: create(RowSchema, { seq: BigInt(item.seq), row: { case: "item", value } }),
     visibleTo: item.owner_id,
+  };
+}
+
+function listLineRow(line: ListLineRow): VisibleRow {
+  const value = create(ListLineSchema, {
+    id: line.id,
+    spaceId: line.space_id,
+    parentId: line.parent_id ?? "",
+    position: line.position,
+    markdown: line.markdown,
+    createdBy: line.created_by,
+    createdAt: timestampFromMs(line.created_at),
+  });
+  return {
+    row: create(RowSchema, { seq: BigInt(line.seq), row: { case: "listLine", value } }),
+    visibleTo: line.owner_id,
   };
 }
 
