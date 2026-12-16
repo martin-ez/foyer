@@ -1,4 +1,5 @@
 import { isId, textBlockProblem, textOrderProblem } from "@foyer/shared";
+import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import type {
   TextBlockCreate,
   TextBlockDelete,
@@ -408,4 +409,43 @@ function isOnPage(at: { x: number; y: number }, page: PageSize): boolean {
 
 function fitsOnPage(width: number, page: PageSize): boolean {
   return Number.isFinite(width) && width > 0 && width <= page.width;
+}
+
+/** The page a text block is on, or null for a block the household doesn't hold. */
+export function pageOfBlock(sql: SqlStorage, blockId: string): string | null {
+  const [block] = sql
+    .exec<{ page_id: string }>(
+      `SELECT text_groups.page_id FROM text_blocks
+       JOIN text_groups ON text_groups.id = text_blocks.group_id
+       WHERE text_blocks.id = ?`,
+      blockId,
+    )
+    .toArray();
+  return block?.page_id ?? null;
+}
+
+/** The text blocks a change would change the text of or take away from their group: those it
+ *  edits, deletes or moves into another group, and a deleted group's. */
+export function blocksTouchedBy(sql: SqlStorage, change: Change["change"]): string[] {
+  switch (change.case) {
+    case "textBlockEdit":
+    case "textBlockDelete":
+      return [change.value.blockId];
+    case "textBlockMove": {
+      const [block] = sql
+        .exec<{ group_id: string }>(
+          "SELECT group_id FROM text_blocks WHERE id = ?",
+          change.value.blockId,
+        )
+        .toArray();
+      return block && block.group_id !== change.value.groupId ? [change.value.blockId] : [];
+    }
+    case "textGroupDelete":
+      return sql
+        .exec<{ id: string }>("SELECT id FROM text_blocks WHERE group_id = ?", change.value.groupId)
+        .toArray()
+        .map(({ id }) => id);
+    default:
+      return [];
+  }
 }

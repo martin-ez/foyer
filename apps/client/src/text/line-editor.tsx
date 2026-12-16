@@ -10,6 +10,7 @@ import { useLineSwipe } from "./line-swipe";
 import type { LineTyping } from "./line-typing";
 import type { Line, LineKind } from "./lines";
 import { listMarkers } from "./text-groups";
+import { noWriters, WriterMark, type Writers } from "./writer-mark";
 
 /** What each kind of line is called, as its field is labelled for screen readers. */
 export const lineKindNames: Record<LineKind, string> = {
@@ -41,7 +42,8 @@ type Part = { key: string; fresh: boolean; by: number };
 
 /** The lines a place holds, each typed in its own field in the place's look, which keys, swipes
  *  and taps on a ring change. `scale` gives how many screen points a line's point is, such as a
- *  zoomed page's, and `doneBy` the ink of whoever ticked a task, if anyone did. */
+ *  zoomed page's, and `doneBy` the ink of whoever ticked a task, if anyone did. A line someone
+ *  else is writing in, as `writers` says, can't be changed, and shows who it is. */
 export function LineEditor({
   typing,
   looks,
@@ -49,6 +51,7 @@ export function LineEditor({
   scale = unscaled,
   doneBy = notDone,
   placeholder,
+  writers = noWriters,
 }: {
   typing: LineTyping;
   looks: LineLooks;
@@ -56,6 +59,7 @@ export function LineEditor({
   scale?: () => number;
   doneBy?: (lineId: string) => string | null;
   placeholder?: string;
+  writers?: Writers;
 }) {
   const { lines } = typing;
   const markers = listMarkers(
@@ -93,6 +97,8 @@ export function LineEditor({
           looks={looks}
           typing={typing}
           editable={editable}
+          writer={writers.byLine.get(line.id) ?? null}
+          writers={writers}
           scale={scale}
           done={line.kind === "task" ? doneBy(line.id) : null}
           placeholder={index === 0 && lines.length === 1 ? placeholder : undefined}
@@ -118,7 +124,9 @@ function EditedLine({
   part,
   looks,
   typing,
-  editable,
+  editable: placeEditable,
+  writer,
+  writers,
   scale,
   done,
   placeholder,
@@ -130,11 +138,14 @@ function EditedLine({
   looks: LineLooks;
   typing: LineTyping;
   editable: boolean;
+  writer: string | null;
+  writers: Writers;
   scale: () => number;
   done: string | null;
   placeholder: string | undefined;
 }) {
   const look = looks.of(line.kind);
+  const editable = placeEditable && writer === null;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [height, setHeight] = useState(0);
   const [moves] = useState(() => ({
@@ -247,6 +258,7 @@ function EditedLine({
     <MovedView motion={moves.parting} look={across} style={{ marginTop: first ? 0 : look.above }}>
       <MovedView motion={moves.showing} look={showing}>
         <View {...swipe} style={[styles.line, typing.picked.has(line.id) ? styles.picked : null]}>
+          {writer !== null ? <WriterMark memberId={writer} writers={writers} /> : null}
           {gone ? (
             <MovedView
               motion={moves.gone}

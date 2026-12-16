@@ -295,9 +295,160 @@ describe("the daily limit for positions", () => {
   });
 });
 
+describe("the line the device's person writes in", () => {
+  const shopping = "019a8f4e-5c00-7000-8000-00000000000a";
+  const milk = "019a8f4e-5c00-7000-8000-00000000000b";
+
+  function onPage() {
+    lane.connected();
+    lane.enter(today);
+    sentSince();
+  }
+
+  it("locks each line its person writes in, which moves their lock there", () => {
+    onPage();
+
+    lane.write(shopping);
+    lane.write(shopping);
+    lane.write(milk);
+
+    expect(sentSince()).toEqual([
+      ["lock", { lineId: shopping }],
+      ["lock", { lineId: milk }],
+    ]);
+  });
+
+  it("unlocks the line once its person leaves it, unless they're already in another", () => {
+    onPage();
+    lane.write(shopping);
+    lane.write(milk);
+    sentSince();
+
+    lane.stopWriting(shopping);
+    lane.stopWriting(milk);
+    lane.write(null);
+
+    expect(sentSince()).toEqual([["unlock", { lineId: milk }]]);
+  });
+
+  it("locks the line again while its person types, at most every 5 seconds", () => {
+    onPage();
+    lane.write(shopping);
+    sentSince();
+
+    lane.typed(shopping);
+    vi.advanceTimersByTime(4999);
+    lane.typed(shopping);
+    expect(sentSince()).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    lane.typed(shopping);
+    lane.typed(shopping);
+    expect(sentSince()).toEqual([["lock", { lineId: shopping }]]);
+  });
+
+  it("locks a line its person types in that it doesn't hold", () => {
+    onPage();
+
+    lane.typed(shopping);
+
+    expect(sentSince()).toEqual([["lock", { lineId: shopping }]]);
+  });
+
+  it("locks the line again on coming back to the foreground, and on connecting again", () => {
+    onPage();
+    lane.write(shopping);
+    sentSince();
+
+    lane.setActive(false);
+    lane.setActive(true);
+    lane.disconnected();
+    lane.connected();
+
+    expect(sentSince()).toEqual([
+      ["leave", {}],
+      ["enter", { pageId: today }],
+      ["lock", { lineId: shopping }],
+      ["enter", { pageId: today }],
+      ["lock", { lineId: shopping }],
+    ]);
+  });
+
+  it("locks nothing until it's on a page, then the line its person is in", () => {
+    lane.enter(today);
+
+    lane.write(shopping);
+    expect(sentSince()).toEqual([]);
+    lane.connected();
+
+    expect(sentSince()).toEqual([
+      ["enter", { pageId: today }],
+      ["lock", { lineId: shopping }],
+    ]);
+  });
+
+  it("leaves its person's line behind with the page", () => {
+    for (const away of [() => lane.leave(today), () => lane.enter(tomorrow)]) {
+      onPage();
+      lane.write(shopping);
+      away();
+      sentSince();
+
+      lane.write(null);
+      lane.connected();
+
+      expect(sentSince().filter(([kind]) => kind !== "enter")).toEqual([]);
+    }
+  });
+});
+
+describe("the lines others write in", () => {
+  const shopping = "019a8f4e-5c00-7000-8000-00000000000a";
+
+  function locks(pageId: string, ...lines: { lineId: string; memberId: string }[]) {
+    say({ case: "locks", value: { pageId, lines } });
+  }
+
+  it("keeps who the household says is writing in which line of its page", () => {
+    lane.connected();
+    lane.enter(today);
+
+    locks(today, { lineId: shopping, memberId: sam });
+
+    expect(lane.getState().held).toEqual([{ lineId: shopping, memberId: sam }]);
+  });
+
+  it("ignores the lines of a page it isn't on", () => {
+    lane.connected();
+    lane.enter(tomorrow);
+
+    locks(today, { lineId: shopping, memberId: sam });
+
+    expect(lane.getState().held).toEqual([]);
+  });
+
+  it("forgets them when it leaves, goes to the background or loses its connection", () => {
+    for (const away of [
+      () => lane.leave(today),
+      () => lane.setActive(false),
+      () => lane.disconnected(),
+    ]) {
+      lane = new LiveLane(() => {});
+      lane.connected();
+      lane.enter(today);
+      locks(today, { lineId: shopping, memberId: sam });
+
+      away();
+
+      expect(lane.getState().held).toEqual([]);
+    }
+  });
+});
+
 describe("messages", () => {
   it("keeps only the live lane's messages", () => {
     expect(say({ case: "welcome", value: { seq: 1n } })).toBe(false);
     expect(say({ case: "liveLimit", value: {} })).toBe(true);
+    expect(say({ case: "locks", value: { pageId: today } })).toBe(true);
   });
 });

@@ -167,7 +167,7 @@ function ShownPage({
   );
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
-  const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes);
+  const editing = useTextEditing(pageId, size, state, sync, live, archived, inBoxes);
   const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
   const waits = useRef({ editing, at: textWaits?.at });
   waits.current = { editing, at: textWaits?.at };

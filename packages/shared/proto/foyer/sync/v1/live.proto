@@ -2,9 +2,10 @@ syntax = "proto3";
 
 package foyer.sync.v1;
 
-// The live lane carries who is on which page and where they point between devices, over the sync
-// connection, in points from the page's top-left corner. The household keeps it in memory with each
-// connection and never stores it, so after a restart devices send Enter again.
+// The live lane carries who is on which page, where they point, in points from the page's top-left
+// corner, and which lines of typed text they're writing in, between devices, over the sync
+// connection. The household keeps it in memory with each connection and never stores it, so after a
+// restart devices send Enter, and Lock for the line they're in, again.
 
 // This device is now on a page. Sent on opening a page, and again on returning from the background
 // or connecting again. The household answers every device on the page, this one included, with
@@ -59,3 +60,36 @@ message Pointed {
 // plan's count of daily requests starts again. Sent to every device when it's reached, and to a
 // device that enters a page or points while it is. Enter and Leave keep working.
 message LiveLimit {}
+
+// This device's person is writing in a line of typed text: a text block on the device's page, or on
+// a day its week page shows. Nobody else can change the line until it's released, and the others
+// who see it are told. Sent when the caret comes into the line, again at least every 5 seconds
+// while they type, and again on entering the page or connecting again. A lock ends 10 seconds after
+// the last Lock or saved change to the line from this device, when the device sends Unlock, leaves
+// the page, locks another line, or its connection closes. A Lock for a line someone else is
+// writing in takes nothing, and the device is sent Locks again; one for a line its page doesn't
+// show is ignored. Doesn't count towards the day's limit for positions.
+message Lock {
+  string line_id = 1;
+}
+
+// This device's person left the line they were writing in, after sending what they typed there.
+message Unlock {
+  string line_id = 1;
+}
+
+// Who is writing in which lines the device's page shows: its own and, on a week, its days'. Sent to
+// every device on the page whenever a lock starts or ends there, and to a device that enters a page
+// where someone is writing. The household refuses changes to the text of a line someone else holds,
+// to deleting it or its group, and to moving it into another group.
+message Locks {
+  string page_id = 1;
+  // Each line someone else is writing in, never one the device's own member holds.
+  repeated LineLock lines = 2;
+}
+
+// A line of typed text a member is writing in.
+message LineLock {
+  string line_id = 1;
+  string member_id = 2;
+}

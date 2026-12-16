@@ -1,5 +1,5 @@
 # How do people see who else is on a page?
-Decided in #15, #58 and #341
+Decided in #15, #51, #58 and #341
 
 **Applies when:** showing who else is on a page or where they point, changing how a person is shown live, or sending anything short-lived between devices that is not stored, such as presence, text locks, live sticker drags or live strokes.
 
@@ -17,10 +17,12 @@ Decided in #15, #58 and #341
   - `Enter {page_id}`: on opening a page, on returning from the background, and on reconnecting.
   - `Leave {}`: on leaving its page or going to the background.
   - `Point {x, y}`: only while the household says someone else is on the page, and only while the pointer moves, at most 4 a second, the latest position last.
+  - `Lock {line_id}` and `Unlock {line_id}`: the line of typed text its person is writing in, as `how-is-typed-text-stored.md` says.
 - **The household sends:**
   - `Here {page_id, members[]}`: the other members on the page, to every device on it, whenever someone enters or leaves. Each member is listed once, with their last position from whichever of their devices pointed last, or none. A device never receives its own member.
   - `Pointed {member_id, x, y}`: a `Point` passed on to the other members' devices on the page. Positions sent faster than 4 a second are dropped.
   - `LiveLimit {}`: the day's limit is reached. Sent to every device then, and to any device that enters or points while it holds.
+  - `Locks {page_id, lines[]}`: who is writing in which lines the page shows, as `how-is-typed-text-stored.md` says.
 - **Who receives it:** only members who can see the page (`what-is-a-space-and-who-can-see-it.md`), even before anything is on it. A device that enters a page its member cannot see is on no page, and nobody is told. Nobody learns that someone is on a page they cannot see.
 - **Lost connections:** a device not heard from for a minute, by a message or the "ping" keep-alive, is taken off its page, the others get a new `Here`, and its connection is closed, so a device still there reconnects and enters again.
 - **Daily limit:** every position a device sends counts. At 33,333 positions, a third of the free plan's 100,000 daily requests, the household stops passing positions on and leaves them out of `Here` until midnight UTC, and devices stop sending them. `Enter` and `Leave` keep working. Only the day's count is stored, so the limit holds while the household sleeps.
