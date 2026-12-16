@@ -1,16 +1,8 @@
-// The web app's service worker. `scripts/write-service-worker.mjs` writes it into each export of
-// the web app as `sw.js`, with that version's files in place of the empty list below.
-//
-// It keeps every file of its version on the device, and the app opens from them without waiting
-// on the network. Each open, the app asks the browser to look for a newer `sw.js` in the
-// background: a newer version keeps its own files, takes over once it has them all, and the next
-// open uses it. The version before stays kept, so a page still open on it can open its views.
+// The web app's service worker, written into each export as `sw.js` with its version's files. The
+// app opens from the files it keeps, while a newer version keeps its own in the background and
+// takes over for the next open, keeping the version before for pages still open on it.
 
-/** Every file of this version, at the address the app asks for it, with a SHA-256 hash of its
- *  content. `/` is the app's page, which answers every page address. */
 const files = /* files */ [];
-
-/** This version's name, from its files. */
 const version = /* version */ "";
 
 const keptPrefix = "foyer-version-";
@@ -38,9 +30,6 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(fromKept(url.href, request));
 });
 
-/** Keeps every file of this version. A file an earlier version kept with the same content is
- *  copied from it, so a new version downloads only what changed. A file already kept by an
- *  attempt that failed part way isn't downloaded again. */
 async function keepFiles() {
   const cache = await caches.open(kept);
   const earlier = (await caches.keys()).filter(
@@ -71,8 +60,6 @@ async function keptWith(cache, url, revision) {
   return found?.headers.get(revisionHeader) === revision ? found : null;
 }
 
-/** Forgets every version but this one and the one in use before it, which a page still open on
- *  it may need. */
 async function forgetOlderVersions() {
   const noted = await caches.open(notes);
   const before = await (await noted.match(inUseNote))?.text();
@@ -83,8 +70,6 @@ async function forgetOlderVersions() {
   await noted.put(inUseNote, new Response(version));
 }
 
-/** Answers with the file this version keeps at `address`, or a file the version before it kept
- *  there, or else from the network. */
 async function fromKept(address, request) {
   const own = await (await caches.open(kept)).match(address);
   if (own) return own;
@@ -92,8 +77,6 @@ async function fromKept(address, request) {
   return before ?? fetch(request);
 }
 
-/** Whether `url` is one of the app's pages, which the Worker answers with the app's page: any
- *  address but sign-in's whose last part has no dot, as a file's has. */
 function isPage(url) {
   const name = url.pathname.split("/").pop() ?? "";
   return !url.pathname.startsWith("/auth/") && !name.includes(".");

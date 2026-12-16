@@ -1,8 +1,7 @@
 #!/bin/sh
-# Exports the web app into web-export-checks/versions/: current/ as deploys do, and earlier/ without
-# minifying, so every file has another name, standing in for the version a deploy replaces. Each
-# gets its service worker, as deploys' exports do. The export checks' backend serves served/, which
-# starts as a copy of current/.
+# Exports the web app with its service worker into web-export-checks/versions/: current/ as deploys
+# do, and earlier/ without minifying, so every file has another name, standing in for the version a
+# deploy replaces. The export checks' backend serves served/, which starts as a copy of current/.
 set -eu
 cd "$(dirname "$0")/.."
 versions=web-export-checks/versions

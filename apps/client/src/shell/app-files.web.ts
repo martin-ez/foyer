@@ -42,10 +42,9 @@ export function reloadApp(): void {
   window.location.reload();
 }
 
-/** Keeps the app's files on the device, with the service worker that deploys export as `sw.js`,
- *  once the page is still. The next open then comes from them, without waiting on the network.
- *  Looks for a new deploy now and each time the app comes back into sight, so that the next open
- *  has it. Development builds keep nothing. */
+/** Keeps the app's files on the device with the service worker deploys export, once the page is
+ *  still, so the next open needn't wait on the network. Looks for a new deploy now and whenever
+ *  the app comes back into sight. Development builds keep nothing. */
 export function keepAppFiles(): void {
   if (__DEV__ || !("serviceWorker" in navigator)) return;
   whenStill(async () => {

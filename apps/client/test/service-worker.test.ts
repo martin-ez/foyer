@@ -9,8 +9,6 @@ const origin = "https://foyer.example";
 
 type Stored = { body: ArrayBuffer; headers: [string, string][] };
 
-/** The browser's Cache Storage, kept in memory, shared by every version of the worker as a
- *  browser's is. */
 class CacheStorageInMemory {
   readonly stores = new Map<string, Map<string, Stored>>();
 
@@ -39,7 +37,6 @@ class CacheStorageInMemory {
     return undefined;
   }
 
-  /** Every address kept, by every version. */
   keptAddresses(): string[] {
     return [...this.stores.values()].flatMap((store) => [...store.keys()]);
   }
@@ -60,7 +57,6 @@ function cacheOf(store: Map<string, Stored>) {
 
 type Request = { url: string; method: string; mode: string };
 
-/** The network, answering the files of the export it serves, and what it was asked for. */
 class Network {
   files: Record<string, string> = {};
   online = true;
@@ -85,8 +81,6 @@ function typeOf(file: string): string {
 
 type Listener = (event: object) => void;
 
-/** A version of the web app's service worker, as `sw.js` from the export the network serves, run
- *  as a browser runs it, with `caches` and the network. */
 class Worker {
   private readonly listeners = new Map<string, Listener>();
 
@@ -100,17 +94,14 @@ class Worker {
     runInNewContext(source, { self, caches, fetch: network.fetch, crypto, Response, URL });
   }
 
-  /** Installs the worker, keeping its version's files. */
   install(): Promise<void> {
     return this.untilDone("install");
   }
 
-  /** Lets the worker take over from the version before it. */
   activate(): Promise<void> {
     return this.untilDone("activate");
   }
 
-  /** What the worker answers a request with, or null when it leaves it to the network. */
   async answer(address: string, { method = "GET", mode = "cors" } = {}) {
     let answered: Promise<Response> | null = null;
     this.listeners.get("fetch")?.({
@@ -143,7 +134,6 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-/** Deploys an export holding `files`, and gives its service worker, as the browser finds it. */
 function deploy(files: Record<string, string>): Worker {
   rmSync(folder, { recursive: true, force: true });
   for (const [file, content] of Object.entries(files)) {
@@ -229,7 +219,11 @@ describe("the web app's service worker", () => {
 
   it.each([
     ["sign-in's pages", "/auth/google", { mode: "navigate" }],
-    ["what's sent to the backend", "/foyer.session.v1.SessionService/GetSession", { method: "POST" }],
+    [
+      "what's sent to the backend",
+      "/foyer.session.v1.SessionService/GetSession",
+      { method: "POST" },
+    ],
     ["other sites", "https://accounts.google.com/o/oauth2", {}],
   ])("leaves %s to the network", async (_, address, request) => {
     const worker = await installed(deploy(first));

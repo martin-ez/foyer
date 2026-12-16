@@ -12,9 +12,6 @@ export const serviceWorkerFile = "sw.js";
 
 const workerSource = fileURLToPath(new URL("../service-worker.js", import.meta.url));
 
-/** Files of an export the service worker doesn't keep: what Expo and Cloudflare read rather than
- *  serve, the worker itself, and the emoji font, about 5 MB, which pages fetch only once some
- *  text needs it. */
 const notKept = [
   /^\/metadata\.json$/,
   /^\/_headers$/,
@@ -27,8 +24,7 @@ const notKept = [
 
 /**
  * The files of the export in `folder` that the service worker keeps, each at the address the app
- * asks for it, with a SHA-256 hash of its content. The app's page, `index.html`, is kept at `/`,
- * where it opens.
+ * asks for it, with a SHA-256 hash of its content. `index.html` is kept at `/`, where it opens.
  * @param {string} folder
  * @returns {{ url: string; revision: string }[]}
  */

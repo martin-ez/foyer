@@ -20,13 +20,8 @@ function isPage(request: Request, url: URL): boolean {
   return (request.method === "GET" || request.method === "HEAD") && !name.includes(".");
 }
 
-/** Where exports of the web app serve the service worker that keeps their files on the device. */
 const serviceWorkerAddress = "/sw.js";
 
-/** Takes the place of the service worker of an export tried at the local backend's address, once
- *  it forwards to the development server again: it forgets the files the export's worker kept,
- *  stops answering, and reloads the app's pages, so the development server's app shows. Development
- *  builds never ask for a worker of their own. */
 function serviceWorkerThatLetsGo(): Response {
   const worker = `self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
