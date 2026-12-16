@@ -209,6 +209,24 @@ function itemRow(
   return { seq: BigInt(seq), row: { case: "item", value: { kind: ItemKind.TASK, ...item } } };
 }
 
+function lineRow(
+  seq: number,
+  line: { id: string; spaceId: string; markdown: string; parentId?: string; position?: string },
+): RowInit {
+  return { seq: BigInt(seq), row: { case: "listLine", value: { position: "V", ...line } } };
+}
+
+function lineGoneRow(seq: number, id: string): RowInit {
+  return { seq: BigInt(seq), row: { case: "deleted", value: { kind: RowKind.LIST_LINE, id } } };
+}
+
+function linesOf(spaceId: string): string[] {
+  return [...sync.getState().listLines.values()]
+    .filter((line) => line.spaceId === spaceId)
+    .sort(byPosition)
+    .map(({ markdown }) => markdown);
+}
+
 function listOf(spaceId: string, parentId = ""): string[] {
   return [...sync.getState().items.values()]
     .filter((item) => item.spaceId === spaceId && item.parentId === parentId)
@@ -416,6 +434,54 @@ describe("pages", () => {
     });
 
     expect(sync.getState().pages.size).toBe(0);
+  });
+});
+
+describe("a space's list lines", () => {
+  const heading = "019a8f4e-5c00-7000-8000-0000000000c1";
+  const seeds = "019a8f4e-5c00-7000-8000-0000000000c2";
+
+  it("keeps the lines the household sends, by id, and drops a deleted one", () => {
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, home),
+        lineRow(3, { id: heading, spaceId: home.id, markdown: "# Spring", position: "U" }),
+      ],
+      3,
+    );
+
+    household().update(lineRow(4, { id: seeds, spaceId: home.id, markdown: "Seeds to buy" }));
+    expect(linesOf(home.id)).toEqual(["# Spring", "Seeds to buy"]);
+    expect(sync.getState().listLines.get(seeds)).toMatchObject({ position: "V", parentId: "" });
+
+    household().update(lineGoneRow(5, heading));
+    expect(linesOf(home.id)).toEqual(["Seeds to buy"]);
+  });
+
+  it("holds a line turned into a task as the task, in its place, and back again", () => {
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, home),
+        lineRow(3, { id: seeds, spaceId: home.id, markdown: "Seeds to buy" }),
+      ],
+      3,
+    );
+
+    household().update(
+      lineGoneRow(4, seeds),
+      itemRow(4, { id: seeds, spaceId: home.id, title: "Seeds to buy", position: "V" }),
+    );
+    expect(linesOf(home.id)).toEqual([]);
+    expect(listOf(home.id)).toEqual([seeds]);
+
+    household().update(
+      { seq: 5n, row: { case: "deleted", value: { kind: RowKind.ITEM, id: seeds } } },
+      lineRow(5, { id: seeds, spaceId: home.id, markdown: "Seeds to buy" }),
+    );
+    expect(listOf(home.id)).toEqual([]);
+    expect(linesOf(home.id)).toEqual(["Seeds to buy"]);
   });
 });
 
@@ -4572,6 +4638,25 @@ describe("keeping the household on the device", () => {
     expect(names()).toEqual(["Our home"]);
     household().welcome(6);
     expect(household().pulls()).toEqual([6]);
+  });
+
+  it("keeps a space's list lines for the next launch, and forgets one once it's deleted", async () => {
+    const seeds = "019a8f4e-5c00-7000-8000-0000000000c2";
+    const leeks = "019a8f4e-5c00-7000-8000-0000000000c3";
+    await caughtUp(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, home),
+        lineRow(3, { id: seeds, spaceId: home.id, markdown: "Seeds to buy" }),
+        lineRow(4, { id: leeks, spaceId: home.id, markdown: "- Leeks", position: "W" }),
+      ],
+      4,
+    );
+    household().update(lineGoneRow(5, leeks));
+
+    launch();
+    await started();
+    expect(linesOf(home.id)).toEqual(["Seeds to buy"]);
   });
 
   it("forgets what it kept once the household was restored, and keeps the generation", async () => {
