@@ -107,7 +107,8 @@ Paper moves in and out of sight all the time in Foyer, and a phone shows every s
 - **Touches on a page** go to the page unless a view on it asks for them with `pointerEvents: "auto"`. On the web the page captures the pointer, so a `Pressable` on a page never hears a press: a view on a page that's only tapped uses the sticker drag's hook with only `tapped` (`src/page/sticker-drag.ts`).
 - **Stacking:** stickers, ink and text stack in the order they were placed (`decisions/what-is-a-page.md`), through `stackOnPage` (`src/page/stacking.ts`), never by an order of a view's own.
 - **Skia's canvas draws a frame later than React,** so let go of a replaced picture a moment after. On the web, ink is drawn from pictures of each layer (`src/page/ink-snapshots.tsx`), and a new element draws them again, so make one only when what the layer draws changes.
-- **The Apple Pencil** writes through a native view from `modules/foyer-ink`, inside the zoomed sheet. PencilKit adds a stroke to its drawing a frame after the pen lifts, and replacing its drawing in between loses the stroke, so the view lets go of drawn strokes only while none is on its way in (`modules/foyer-ink/ios/PencilView.swift`). The web app draws ink but can't write it.
+- **The Apple Pencil** writes through a native view from `modules/foyer-ink`, inside the zoomed sheet. PencilKit adds a stroke to its drawing a frame after the pen lifts, and replacing its drawing in between loses the stroke, so the view lets go of drawn strokes only while none is on its way in (`modules/foyer-ink/ios/PencilView.swift`).
+- **A pen on the web,** such as a tablet's, writes through the web sheet, which hands its pointer, never a finger's or the mouse's, to the view `pencil` puts over the page (`src/page/pen-sheet.ts`).
 
 ## The web app's files
 

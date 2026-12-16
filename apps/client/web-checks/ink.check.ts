@@ -1,10 +1,11 @@
 import { a4Portrait } from "@foyer/shared";
 import { Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { inkColours } from "../src/ink/pencil-choice";
 import { openingCamera, type Point, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { framesSentBy, handwriting, inkDevice, inkPixels, lastInkPulled, line } from "./ink";
+import { framesSentBy, handwriting, inkDevice, inkPixels, lastInkPulled, line, penOn } from "./ink";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -13,6 +14,7 @@ import {
   boxOf,
   bundleBuildTimeout,
   itemPage,
+  lyingStill,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
@@ -127,6 +129,101 @@ test(
     await saveScreenshot(page, testInfo, "ink-handwriting-zoomed");
   },
 );
+
+test("writes with a pen from its first touch, in the ink chosen at the page's foot, and erases with it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone shows ink but doesn't write it.");
+  await openSpaceOfItsOwn(page);
+  const party = await addTask(page, `Party ${Date.now()}`);
+  await taskRow(page, party).click();
+  const sheet = sheetOf(page, party);
+  await lyingStill(sheet);
+  const palette = page.getByRole("toolbar", { name: "Ink" });
+  await expect(palette).toBeHidden();
+  const [black, blue] = inkColours;
+  const pen = await penOn(page);
+
+  await pen.draw(await across(page, sheet, 0.55));
+  await expect(palette).toBeVisible();
+  expect((await sceneOn(page))?.strokes).toEqual([
+    expect.objectContaining({
+      input: "stylus",
+      brush: { tool: "pen", colour: black.colour, size: expect.closeTo(1.4, 5) },
+    }),
+  ]);
+
+  const abovePalette = await above(page, sheet, palette);
+  await palette.getByRole("button", { name: "Blue ink" }).click();
+  await pen.draw(await across(page, sheet, 0.65));
+  await expect.poll(() => inkPixels(page, abovePalette, blue.colour)).toBeGreaterThan(50);
+  expect((await sceneOn(page))?.strokes.map(({ brush }) => brush.colour)).toEqual([
+    black.colour,
+    blue.colour,
+  ]);
+  await saved(page);
+  await saveScreenshot(page, testInfo, "pen-on-the-web");
+
+  await palette.getByRole("button", { name: "Eraser" }).click();
+  await pen.draw(await down(page, sheet, 0.5));
+  await expect.poll(async () => (await sceneOn(page))?.strokes.length).toBe(0);
+  await expect.poll(() => inkPixels(page, abovePalette, blue.colour)).toBe(0);
+});
+
+test("leaves a pen on a phone's page to move it, with no tools for ink", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone doesn't write.");
+  await openSpaceOfItsOwn(page);
+  const party = await addTask(page, `Party ${Date.now()}`);
+  await taskRow(page, party).click();
+  const sheet = sheetOf(page, party);
+  await lyingStill(sheet);
+  const pen = await penOn(page);
+
+  await pen.draw(await down(page, sheet, 0.5));
+  expect((await sceneOn(page))?.strokes).toEqual([]);
+  await expect(page.getByRole("toolbar", { name: "Ink" })).toBeHidden();
+});
+
+function sceneOn(page: Page) {
+  return page.evaluate(() => window.foyerTest?.scene?.());
+}
+
+/** Points across the middle of what shows of `sheet`, `down` of the way down it. */
+async function across(page: Page, sheet: Locator, down: number): Promise<Point[]> {
+  const shown = await shownOf(page, sheet);
+  return Array.from({ length: 20 }, (_, step) => ({
+    x: shown.x + shown.width * (0.3 + (0.4 * step) / 19),
+    y: shown.y + shown.height * down,
+  }));
+}
+
+/** Points down what shows of `sheet`, through the middle of its height, `along` across it. */
+async function down(page: Page, sheet: Locator, along: number): Promise<Point[]> {
+  const shown = await shownOf(page, sheet);
+  return Array.from({ length: 20 }, (_, step) => ({
+    x: shown.x + shown.width * along,
+    y: shown.y + shown.height * (0.45 + (0.3 * step) / 19),
+  }));
+}
+
+/** What shows of `sheet` above `palette`, whose inks are drawn in their own colours. */
+async function above(page: Page, sheet: Locator, palette: Locator) {
+  const shown = await shownOf(page, sheet);
+  const { y } = await boxOf(palette);
+  return { ...shown, height: y - shown.y };
+}
+
+async function shownOf(page: Page, sheet: Locator) {
+  const box = await boxOf(sheet);
+  const screen = page.viewportSize() ?? { width: box.x + box.width, height: box.y + box.height };
+  const x = Math.max(0, box.x);
+  const y = Math.max(0, box.y);
+  const right = Math.min(screen.width, box.x + box.width);
+  const bottom = Math.min(screen.height, box.y + box.height);
+  return { x, y, width: right - x, height: bottom - y };
+}
 
 function sheetOf(page: Page, title: string): Locator {
   return itemPage(page, title);

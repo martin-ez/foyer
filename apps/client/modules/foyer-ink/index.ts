@@ -27,22 +27,36 @@ export type StrokeDrawn = {
  *  screen points one page point takes. */
 export type EraserMoved = { phase: "start" | "move" | "end"; x: number; y: number; zoom: number };
 
+/** A tool chosen in iPadOS's palette, with its ink unless it's the eraser. */
+export type ToolChosen = { tool: PencilTool; colour?: number };
+
 /** Calls on the Pencil's view. */
 export type PencilViewHandle = {
   /** Says Skia drew every stroke up to hand-off `handoff`, so PencilKit can let go of them. */
   strokeDrawn(handoff: number): Promise<void>;
+  /** Chooses `tool` in iPadOS's palette, in the ink `colour` if it's the pen, which tells
+   *  `onToolChosen` as when someone chooses it. */
+  chooseTool(tool: PencilTool, colour: number): Promise<void>;
 };
 
 /** The Pencil's view, laid over a page in its own points, inside the view that zooms the page. It
- *  takes only the Pencil's touches. */
+ *  takes only the Pencil's touches, and says when the Pencil touches the page or hovers over it.
+ *  While `showsTools`, iPadOS's own palette shows over the page, with the pen in each of `inks`,
+ *  the even line in the first and the eraser, and says what's chosen in it; in the simulator, also
+ *  whether the mouse draws. */
 export const PencilView: ComponentType<{
   ref?: Ref<PencilViewHandle>;
   tool: PencilTool;
   colour: number;
   size: number;
   mouseDraws?: boolean;
+  showsTools: boolean;
+  inks: readonly number[];
   onStrokeDrawn?: (event: { nativeEvent: StrokeDrawn }) => void;
   onErase?: (event: { nativeEvent: EraserMoved }) => void;
+  onPencilSeen?: () => void;
+  onToolChosen?: (event: { nativeEvent: ToolChosen }) => void;
+  onMouseDrawsChosen?: (event: { nativeEvent: { mouseDraws: boolean } }) => void;
   style?: StyleProp<ViewStyle>;
 }> = requireNativeView("FoyerInk");
 

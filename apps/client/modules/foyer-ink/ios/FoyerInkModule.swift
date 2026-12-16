@@ -15,7 +15,7 @@ public class FoyerInkModule: Module {
     }
 
     View(PencilView.self) {
-      Events("onStrokeDrawn", "onErase")
+      Events("onStrokeDrawn", "onErase", "onPencilSeen", "onToolChosen", "onMouseDrawsChosen")
 
       Prop("tool") { (view: PencilView, tool: String) in
         view.tool = PencilTool(rawValue: tool) ?? .pen
@@ -29,9 +29,18 @@ public class FoyerInkModule: Module {
       Prop("mouseDraws") { (view: PencilView, mouseDraws: Bool) in
         view.mouseDraws = mouseDraws
       }
+      Prop("showsTools") { (view: PencilView, showsTools: Bool) in
+        view.showsTools = showsTools
+      }
+      Prop("inks") { (view: PencilView, inks: [Int]) in
+        view.inks = inks
+      }
 
       AsyncFunction("strokeDrawn") { (view: PencilView, handoff: Int) in
         view.strokeDrawn(handoff)
+      }
+      AsyncFunction("chooseTool") { (view: PencilView, tool: String, colour: Int) in
+        view.chooseTool(tool, colour: colour)
       }
     }
 

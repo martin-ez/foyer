@@ -20,6 +20,7 @@ import {
   widthsBetweenPapers,
 } from "./paper-change";
 import { pullAfterPoints, usePaperPull } from "./paper-pull";
+import { type PenListener, type PenPoint, type PenSheet, PenSheetContext } from "./pen-sheet";
 import {
   atTop,
   type Camera,
@@ -45,7 +46,8 @@ import { useWriting } from "./writing";
 
 /** A page on the desk, drawn by Skia, fitted as its layout asks. Pinching, or ctrl and scrolling,
  *  zooms it, or from its fitted size moves between papers where its view lets it. Dragging or
- *  scrolling moves it, down from its top pulls off a paper it lies on, and a still click taps. */
+ *  scrolling moves it, down from its top pulls off a paper it lies on, and a still click taps. A
+ *  pen writes on it, through `pencil`, unless that lets it move the page as a finger does. */
 export function PageSheet({
   size,
   ruling,
@@ -55,6 +57,7 @@ export function PageSheet({
   onTap,
   children,
   layers = noLayers,
+  pencil,
   around,
   controls,
 }: {
@@ -76,7 +79,9 @@ export function PageSheet({
    *  a canvas stacked among `children` at its level, drawn again only when given a new element and
    *  shown from pictures of it while the page moves and zooms, unless it's `live`. */
   layers?: readonly DrawnLayer[];
-  /** The Apple Pencil's view, which the web app doesn't have. */
+  /** Views over the whole page, unturned with it, that hear a pen on it through `usePenSheet` and
+   *  take the touches they ask for, such as a pen's tools: a pen touching them, or what the page
+   *  holds in `controls`, doesn't write. */
   pencil?: ReactNode;
   /** Views a view draws around the page and over it rather than on it, such as the hours beside a
    *  day and the line of now, laid out in the page's points, sized for the screen by
@@ -94,12 +99,27 @@ export function PageSheet({
     (view: unknown) => setControlsHost(view as HTMLElement | null),
     [],
   );
+  const [pencilHost, setPencilHost] = useState<HTMLElement | null>(null);
+  const keepPencil = useCallback((view: unknown) => setPencilHost(view as HTMLElement | null), []);
   useEffect(() => {
-    if (!controlsHost) return;
+    const hosts = [controlsHost, pencilHost].filter((host) => host !== null);
     const keep = (event: PointerEvent) => event.stopPropagation();
-    controlsHost.addEventListener("pointerdown", keep);
-    return () => controlsHost.removeEventListener("pointerdown", keep);
-  }, [controlsHost]);
+    for (const host of hosts) host.addEventListener("pointerdown", keep);
+    return () => {
+      for (const host of hosts) host.removeEventListener("pointerdown", keep);
+    };
+  }, [controlsHost, pencilHost]);
+  const overPage = useRef<(target: EventTarget | null) => boolean>(() => false);
+  overPage.current = (target) =>
+    target instanceof Node &&
+    ((controlsHost?.contains(target) ?? false) || (pencilHost?.contains(target) ?? false));
+  const penListener = useRef<PenListener | null>(null);
+  const listen = useCallback((listener: PenListener) => {
+    penListener.current = listener;
+    return () => {
+      if (penListener.current === listener) penListener.current = null;
+    };
+  }, []);
   const page = useRef(size);
   page.current = size;
   const pull = usePaperPull();
@@ -236,7 +256,25 @@ export function PageSheet({
       }
       settleBack();
     };
+    const hearPen = (
+      phase: "down" | "move" | "up" | "cancel",
+      points: readonly PenPoint[],
+      erasing = false,
+    ) => {
+      const camera = shown.current;
+      const onPage = points.map((point) => ({ ...point, ...pointOnPage(camera, point) }));
+      return (
+        penListener.current?.({ phase, points: onPage, erasing, zoom: camera.scale || 1 }) ?? false
+      );
+    };
     return followGestures(host, {
+      pen: {
+        down: (target, point, erasing) =>
+          !overPage.current(target) && hearPen("down", [point], erasing),
+        move: (points) => hearPen("move", points),
+        up: (points) => hearPen("up", points),
+        cancel: () => hearPen("cancel", []),
+      },
       pinches: () => {
         back.current?.stop();
         back.current = null;
@@ -398,6 +436,7 @@ export function PageSheet({
     () => <DeskDrawing page={size} ruling={ruling} bound={bound} camera={camera} bare={bare} />,
     [size, ruling, bound, camera, bare],
   );
+  const penSheet = useMemo<PenSheet>(() => ({ camera, listen }), [camera, listen]);
   return (
     <View
       ref={keepHost}
@@ -443,6 +482,11 @@ export function PageSheet({
           </View>
         ) : null}
       </TurningLeaf>
+      {pencil ? (
+        <View ref={keepPencil} style={styles.pencil}>
+          <PenSheetContext value={penSheet}>{pencil}</PenSheetContext>
+        </View>
+      ) : null}
       <LeafComingBack turning={turning} frame={frame} />
     </View>
   );
@@ -485,6 +529,14 @@ function fitsAs(
 }
 
 type Gestures = {
+  /** A pen, which writes while `down` says so, as it touches `target`, rather than moving the
+   *  page or reaching what's under it. Its points are on the screen, from the page's top-left. */
+  pen: {
+    down(target: EventTarget | null, point: PenPoint, erasing: boolean): boolean;
+    move(points: readonly PenPoint[]): void;
+    up(points: readonly PenPoint[]): void;
+    cancel(): void;
+  };
   pinches(): void;
   zoom(factor: number, focus: Point, pan: Point): void;
   pan(by: Point): void;
@@ -524,9 +576,13 @@ type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: nu
 
 const still: Point = { x: 0, y: 0 };
 
+/** The button a pen's eraser end presses, as pointer events number it. */
+const penEraserButton = 5;
+
 const wheelLetsGoAfter = 150;
 
 function followGestures(element: HTMLElement, gestures: Gestures): () => void {
+  let pen: number | null = null;
   const pointersOnScreen = new Map<number, Point>();
   const touching = new Map<number, Point>();
   let tapFrom: { pointerId: number; at: Point } | null = null;
@@ -628,7 +684,69 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     }
   };
 
+  const penPoint = (event: PointerEvent): PenPoint => {
+    const { altitudeAngle, azimuthAngle } = event as PointerEvent & {
+      altitudeAngle?: number;
+      azimuthAngle?: number;
+    };
+    return {
+      ...at(event),
+      time: event.timeStamp,
+      pressure: event.pressure,
+      ...(typeof altitudeAngle === "number" && typeof azimuthAngle === "number"
+        ? { altitude: altitudeAngle, azimuth: azimuthAngle }
+        : {}),
+    };
+  };
+  const penPoints = (event: PointerEvent): PenPoint[] => {
+    const coalesced = event.getCoalescedEvents?.() ?? [];
+    return (coalesced.length > 0 ? coalesced : [event]).map(penPoint);
+  };
+  const penTakes = (event: PointerEvent): boolean => {
+    if (event.pointerId !== pen) return false;
+    event.stopImmediatePropagation();
+    return true;
+  };
+
   const listeners: [string, (event: never) => void, AddEventListenerOptions?][] = [
+    [
+      "pointerdown",
+      (event: PointerEvent) => {
+        if (event.pointerType !== "pen" || pen !== null) return;
+        const erasing = event.button === penEraserButton;
+        if (!gestures.pen.down(event.target, penPoint(event), erasing)) return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        element.setPointerCapture(event.pointerId);
+        pen = event.pointerId;
+      },
+      { capture: true },
+    ],
+    [
+      "pointermove",
+      (event: PointerEvent) => {
+        if (penTakes(event)) gestures.pen.move(penPoints(event));
+      },
+      { capture: true },
+    ],
+    [
+      "pointerup",
+      (event: PointerEvent) => {
+        if (!penTakes(event)) return;
+        pen = null;
+        gestures.pen.up([]);
+      },
+      { capture: true },
+    ],
+    [
+      "pointercancel",
+      (event: PointerEvent) => {
+        if (!penTakes(event)) return;
+        pen = null;
+        gestures.pen.cancel();
+      },
+      { capture: true },
+    ],
     ["pointerdown", touched, { capture: true }],
     [
       "pointermove",
@@ -814,4 +932,5 @@ const styles = StyleSheet.create({
     pointerEvents: "box-none",
   },
   untouched: { pointerEvents: "none" },
+  pencil: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, pointerEvents: "box-none" },
 });

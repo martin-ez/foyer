@@ -11,17 +11,31 @@ enum PencilTool: String {
 /// A view laid over a page, in the page's own points, inside the scroll view that zooms the page.
 /// PencilKit draws only the stroke being written, at the screen's resolution; when the pen lifts,
 /// the stroke goes to JavaScript, and PencilKit lets go of it a few frames after Skia drew it.
-class PencilView: ExpoView, PKCanvasViewDelegate {
+/// While `showsTools`, iPadOS's palette of the Pencil's tools shows over the page.
+class PencilView: ExpoView, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
   let onStrokeDrawn = EventDispatcher()
   let onErase = EventDispatcher()
+  let onPencilSeen = EventDispatcher()
+  let onToolChosen = EventDispatcher()
+  let onMouseDrawsChosen = EventDispatcher()
 
   var tool = PencilTool.pen { didSet { applyTool() } }
   var colour = 0x1a1a1a { didSet { applyTool() } }
   var size = 1.4 { didSet { applyTool() } }
-  var mouseDraws = false { didSet { applyMouse() } }
+  var mouseDraws = false {
+    didSet {
+      applyMouse()
+      PencilTools.shared.showMouse(drawing: mouseDraws)
+    }
+  }
+  var showsTools = false { didSet { showOrHideTools() } }
+  var inks: [Int] = [] { didSet { showOrHideTools() } }
 
   private let canvas = PKCanvasView()
   private let pencilTouches = TouchObserver()
+  private lazy var hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered))
+  private var hovering = false
+  private var hasTools = false
   private weak var scroll: UIScrollView?
   private weak var sheet: UIView?
   private var link: CADisplayLink?
@@ -58,6 +72,14 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     canvas.delegate = self
     addSubview(canvas)
     pencilTouches.onTouch = { [weak self] phase, touch in self?.pencilTouched(phase, touch) }
+    hover.delegate = self
+    let typingEnds = [
+      UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification,
+    ]
+    for ended in typingEnds {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(textEnded), name: ended, object: nil)
+    }
     applyTool()
   }
 
@@ -68,7 +90,9 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     touching = false
     guard window != nil else {
       sheet?.removeGestureRecognizer(pencilTouches)
+      sheet?.removeGestureRecognizer(hover)
       canvas.addGestureRecognizer(canvas.drawingGestureRecognizer)
+      hideTools()
       return
     }
     scroll = enclosingScrollView()
@@ -78,7 +102,9 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     }
     sheet?.addGestureRecognizer(canvas.drawingGestureRecognizer)
     sheet?.addGestureRecognizer(pencilTouches)
+    sheet?.addGestureRecognizer(hover)
     applyMouse()
+    showOrHideTools()
     let link = CADisplayLink(target: self, selector: #selector(tick))
     link.add(to: .main, forMode: .common)
     self.link = link
@@ -96,6 +122,8 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
     let at = touch.location(in: self)
     switch phase {
     case .began:
+      if touch.type == .pencil { onPencilSeen() }
+      claimTools()
       touching = true
       stopScrolling()
       if let viewport = currentViewport(), placedAt.map({ !$0.isSame(as: viewport) }) ?? true {
@@ -158,6 +186,82 @@ class PencilView: ExpoView, PKCanvasViewDelegate {
       "phase": phase, "x": Double(point.x), "y": Double(point.y),
       "zoom": Double(currentViewport()?.zoom ?? 1),
     ])
+  }
+
+  // MARK: The Pencil's tools
+
+  override var canBecomeFirstResponder: Bool { true }
+
+  /// Shows iPadOS's palette while the view shows the tools and is in a window, and hides it
+  /// otherwise.
+  private func showOrHideTools() {
+    if showsTools, window != nil { claimTools() } else { hideTools() }
+  }
+
+  /// Shows the palette over this view's page, by becoming the first responder, unless something
+  /// else is, such as a field being typed in, which keeps it until it's done.
+  func claimTools() {
+    guard showsTools, window != nil, !inks.isEmpty else { return }
+    let tools = PencilTools.shared
+    let picker = tools.picker(for: self, inks: inks, width: size / 2 + 2)
+    if !hasTools {
+      hasTools = true
+      if let chosen = tools.chosen { toolsChose(chosen) }
+    }
+    picker.setVisible(true, forFirstResponder: self)
+    guard !isFirstResponder else { return }
+    let current = FirstResponder.current
+    if current == nil || current is PencilView { becomeFirstResponder() }
+  }
+
+  private func hideTools() {
+    guard hasTools else { return }
+    hasTools = false
+    let tools = PencilTools.shared
+    tools.forget(self)
+    let wasFirst = isFirstResponder
+    if wasFirst { resignFirstResponder() }
+    tools.hide(for: self)
+    if wasFirst { DispatchQueue.main.async { tools.claimByAnother() } }
+  }
+
+  /// Hears what's chosen in the palette, to tell JavaScript.
+  func toolsChose(_ chosen: PencilTools.Chosen) {
+    switch chosen {
+    case let .tool(tool, colour):
+      var event: [String: Any] = ["tool": tool.rawValue]
+      if let colour { event["colour"] = colour }
+      onToolChosen(event)
+    case let .mouseDraws(drawing):
+      onMouseDrawsChosen(["mouseDraws": drawing])
+    }
+  }
+
+  /// Chooses a tool in the palette, as development links do.
+  func chooseTool(_ tool: String, colour: Int) {
+    PencilTools.shared.choose(PencilTool(rawValue: tool) ?? .pen, colour: colour)
+  }
+
+  @objc private func textEnded() {
+    DispatchQueue.main.async { [weak self] in self?.claimTools() }
+  }
+
+  @objc private func hovered(_ recognizer: UIHoverGestureRecognizer) {
+    switch recognizer.state {
+    case .began, .changed:
+      guard !hovering, recognizer.zOffset > 0 else { return }
+      hovering = true
+      onPencilSeen()
+    default:
+      hovering = false
+    }
+  }
+
+  func gestureRecognizer(
+    _ gestureRecognizer: UIGestureRecognizer,
+    shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+  ) -> Bool {
+    true
   }
 
   // MARK: Where PencilKit draws
