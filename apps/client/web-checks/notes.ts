@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { onPhone, openCard, pullPaperOff } from "./moving";
-import { choosePageTool, pageToolsMenu } from "./pages";
+import { choosePageTool } from "./pages";
 import { saved } from "./sync-status";
-import { boxOf, viewTitle } from "./tasks";
+import { boxOf, lyingStill, viewTitle } from "./tasks";
 
 /** Opens the notebook of the space `space` on its own, unless its view was left on it: on a wide
  *  screen by giving it the whole width, and on a phone by tapping it in the corner, which lays it
@@ -93,31 +93,64 @@ export function freshPage(page: Page): Locator {
   return page.getByLabel(/^Note, .+, page 1$/).last();
 }
 
-/** Chooses the guides `name` for the note page the open notebook shows: from the Guides menu
- *  among its tools on a wide screen, and on a phone from the menu that holds its tools. */
-export async function chooseGuides(page: Page, name: string) {
-  await (onPhone(page)
-    ? pageToolsMenu(page)
-    : page.getByRole("button", { name: /^Guides: / })
-  ).click();
-  await page
-    .getByRole("radiogroup", { name: "Guides" })
-    .getByRole("radio", { name, exact: true })
-    .click();
+/** The button just inside the top corner of the page shown, named by the paper it's printed
+ *  with, such as "Paper: Dotted", which shows only while a pointer is near it. */
+export function paperButton(page: Page): Locator {
+  return page.getByRole("button", { name: /^Paper: / });
 }
 
-/** Expects the note page the open notebook shows to have the guides `name`: named by its Guides
- *  menu on a wide screen, and on a phone chosen in the menu that holds its tools. */
+/** How much of the page's paper button shows, from 0, nothing, while it's away, to 1, all of it,
+ *  with the views around it faded as they are. */
+export function paperButtonShows(page: Page): Promise<number> {
+  return paperButton(page).evaluate((element) => {
+    let shown = 1;
+    for (let at: Element | null = element; at; at = at.parentElement) {
+      shown *= Number(getComputedStyle(at).opacity);
+    }
+    return shown;
+  });
+}
+
+/** The papers the page's paper button slides out, while they're out. */
+export function papers(page: Page): Locator {
+  return page.getByRole("radiogroup", { name: "The page's paper" });
+}
+
+/** Brings the papers out of the corner of the page shown, by moving the pointer beside its paper
+ *  button, then onto it. */
+export async function bringPapersOut(page: Page) {
+  await lyingStill(paperButton(page));
+  const button = await boxOf(paperButton(page));
+  const middle = button.y + button.height / 2;
+  await page.mouse.move(button.x - button.width / 2, middle, { steps: 4 });
+  await expect.poll(() => paperButtonShows(page)).toBe(1);
+  await page.mouse.move(button.x + button.width / 2, middle, { steps: 4 });
+  await expect(papers(page)).toBeVisible();
+}
+
+/** Moves the pointer away from the page's corner, which puts its papers away. */
+export async function leaveCorner(page: Page) {
+  await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1, { steps: 4 });
+  await expect(papers(page)).toHaveCount(0);
+}
+
+/** Chooses the paper `name`, such as "Dotted", for the note page the open notebook shows, from
+ *  the papers its corner's button slides out, and moves the pointer away again. */
+export async function chooseGuides(page: Page, name: string) {
+  await bringPapersOut(page);
+  await papers(page)
+    .getByRole("radio", { name: `${name} paper`, exact: true })
+    .click();
+  await expect(
+    papers(page).getByRole("radio", { name: `${name} paper`, exact: true, checked: true }),
+  ).toBeVisible();
+  await leaveCorner(page);
+}
+
+/** Expects the note page the open notebook shows to be printed with the paper `name`, as its
+ *  corner's button is named. */
 export async function expectGuides(page: Page, name: string) {
-  if (!onPhone(page)) {
-    await expect(page.getByRole("button", { name: `Guides: ${name}`, exact: true })).toBeVisible();
-    return;
-  }
-  const guides = page.getByRole("radiogroup", { name: "Guides" });
-  await pageToolsMenu(page).click();
-  await expect(guides.getByRole("radio", { name, exact: true, checked: true })).toBeVisible();
-  await pageToolsMenu(page).click();
-  await expect(guides).toBeHidden();
+  await expect(page.getByRole("button", { name: `Paper: ${name}`, exact: true })).toHaveCount(1);
 }
 
 /** Types `text` on the open page, `sheet`, near its top-left corner, and waits until it's saved. */

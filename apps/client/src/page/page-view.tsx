@@ -20,6 +20,7 @@ import { TextAcross, textTakesBar } from "../text/text-bar";
 import { useTextEditing } from "../text/text-editing";
 import { showsWithin } from "../text/text-groups";
 import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
+import { useGuidesReprint } from "./guides-reprint";
 import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
 import type { Bound, Ruling } from "./page-drawing";
@@ -35,6 +36,8 @@ import {
   useToolsCompact,
   useToolsHeld,
 } from "./page-tools";
+import { PaperCorner } from "./paper-corner";
+import { PageTaps } from "./paper-corner-state";
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
 import type { Point } from "./sheet-camera";
@@ -134,13 +137,19 @@ function ShownPage({
   const finishesText = useBarFinishesText();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
   const [toolOpen, setToolOpen] = useState<ToolMenu | null>(null);
+  const [taps] = useState(() => new PageTaps());
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
   const live = useSyncExternalStore(sync.live.subscribe, sync.live.getState);
   const markers = live.pageId === pageId ? markersOn(live.here, state.members) : [];
   const { width, height } = sizeOf(page, state.pages);
   const size = useMemo(() => ({ width, height }), [width, height]);
-  const guides = page.kind === "item" ? sync.guidesOf(pageId) : null;
+  const reprint = useGuidesReprint(
+    pageId,
+    page.kind === "item" && !ruling ? sync.guidesOf(pageId) : null,
+    size,
+  );
+  const guides = reprint.printed;
   const printed = useMemo(
     () => ruling ?? (guides ? notebookRuling(guides, { width, height }) : undefined),
     [ruling, guides, width, height],
@@ -179,6 +188,7 @@ function ShownPage({
     editing.split({ x: edited.group.x, y });
   };
   const tapPage = (at: Point) => {
+    taps.tapped(at);
     if (editing.placing) editing.place(at);
     else if (editing.groupId !== null) editing.finish();
     else onTapPage?.(at);
@@ -253,6 +263,7 @@ function ShownPage({
     tick(sticker.itemId, done, done ? undefined : onDay);
   };
 
+  const stickOn = takesReferences && page.kind === "item" ? page.itemId : undefined;
   const sheet = (
     <PageSheet
       key={pageId}
@@ -275,7 +286,13 @@ function ShownPage({
         )
       }
       around={around}
+      controls={
+        held && stickOn ? (
+          <PaperCorner key={pageId} pageId={pageId} pageWidth={width} taps={taps} />
+        ) : undefined
+      }
     >
+      {reprint.paper}
       {children}
       <PageText
         groups={text}
@@ -311,14 +328,12 @@ function ShownPage({
   );
 
   const writable = withTools && !archived;
-  const stickOn = takesReferences && page.kind === "item" ? page.itemId : undefined;
   const stick = () => setStickingOn(pageId);
   const focusedKind = editing.focusedKind;
   const textInBar = writable && textTakesBar(editing);
 
   const tools = {
     editing: writable ? editing : undefined,
-    guidesOf: stickOn ? pageId : undefined,
     onStick: stickOn ? stick : undefined,
   };
 

@@ -75,6 +75,7 @@ export function PageSheet({
   layers = noLayers,
   pencil,
   around,
+  controls,
 }: {
   size: PageSize;
   /** What's printed on the page, such as a calendar's grid. */
@@ -99,6 +100,10 @@ export function PageSheet({
    *  day and the line of now, laid out in the page's points, sized for the screen by
    *  `useSheetScale` as the page last came to rest. They take no touches. */
   around?: ReactNode;
+  /** Controls laid over the page, above everything on it, such as its paper button: laid out in
+   *  its points and sized for the screen by `useSheetScale`, as `around` is, and taking the touches
+   *  they ask for before the page does. */
+  controls?: ReactNode;
 }) {
   const { fit: fitBy, aside, across, down, from, margin, onFitted, spread } = usePageFitting();
   const spreading = useRef(spread);
@@ -492,6 +497,11 @@ export function PageSheet({
               ) : null}
               <SharpZoomView style={[sheet, styles.over]} onRest={rested} />
               {pencil ? <View style={[sheet, styles.over]}>{pencil}</View> : null}
+              {controls ? (
+                <View style={[sheet, styles.over]}>
+                  <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{controls}</SheetScale>
+                </View>
+              ) : null}
             </View>
           </ScrollView>
         ) : null}
