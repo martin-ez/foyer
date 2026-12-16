@@ -1,5 +1,5 @@
 # What do devices keep, and what works offline?
-Decided in #20, #89, #147, #268, #291 and #317
+Decided in #20, #89, #147, #268, #291, #317 and #747
 
 **Applies when:** storing anything on a device, opening the app without a connection, deciding what works offline, or deleting what a device keeps when someone signs out or another member signs in.
 
@@ -8,6 +8,7 @@ Decided in #20, #89, #147, #268, #291 and #317
   - It keeps its member's unsent changes, and nothing else, in the browser's IndexedDB, encoded as sent: from when each is made until the household commits or refuses it.
   - When it next opens and connects, it sends them again, as the same changes, before anything new, each action's changes together. A change kept by two tabs is applied once.
   - They are kept for the member who made them, and forgotten when that member signs out or their session ends. Another member signing in on the browser never sends them.
+  - It keeps its own files, those of the deployed version, in the browser's Cache Storage, with a service worker, and opens from them without waiting on the network, with a connection or without. It also keeps the version in use before, for a page still open on it, and forgets older ones. Installed on a phone or a computer, it asks the browser to keep them even when space runs short. The emoji font isn't kept: pages fetch it when some text needs it. How a deploy replaces them is in `how-do-changes-reach-the-household.md`.
 - **The iPad** keeps a copy of what it receives in a SQLite database of the signed-in member's own (`expo-sqlite`).
   - The copy holds the rows the household sends, the strokes of the pages it keeps, uncommitted changes, the household's cursor and generation, and each kept page's cursor.
   - At launch the iPad reads it, then catches up from its cursor.
@@ -32,6 +33,7 @@ Decided in #20, #89, #147, #268, #291 and #317
 **Why:**
 - The iPad is where people write, and it must work without a connection (#20). People write next on the current calendar and the pages in use, and a fixed set keeps the kept ink from growing with use.
 - Kept pages are no use offline if the app waits for the backend before showing them.
+- Every open of the web app waited on a dozen round trips before showing anything, seconds on a phone's signal, and nothing opened offline, so capture was slowest away from Wi-Fi (#747). The app's files are only code, the same for every member, so keeping them holds nothing private.
 - Ink is most of the data. Everything else is small enough for every device to hold, so lists, search and capture work offline.
 - SQLite writes only the rows that change; a file is written whole and slows once a page holds thousands of strokes.
 - A change made offline in a tab, such as a captured task, was lost if the tab closed before the connection returned (#147). Only unsent changes exist nowhere else: what a device received comes back when it catches up.
@@ -41,6 +43,7 @@ Decided in #20, #89, #147, #268, #291 and #317
 
 **Rejected:**
 - Every device holding the whole household, ink included: it grows by gigabytes over the years.
+- Only letting the browser cache the web app's files whose names hold a hash: each open still waits on the network for the page, and nothing opens offline.
 - The iPad's copy as JSON files, written whole.
 - The ink of every page opened in the last 30 days, which grows with use; or of calendar pages only, which leaves notes and body pages needing a connection.
 - Opening a page the iPad does not keep blank offline, with others' ink appearing later.

@@ -60,7 +60,7 @@ Phones use the web app, installed on the home screen:
 - **iPhone:** open the household's address in Safari, tap Share, then **Add to Home Screen**.
 - **Android:** open the household's address in Chrome, and install it from Chrome's menu.
 
-It then opens from its own icon, without the browser's bars. Sign in from the icon. It updates itself with every deploy.
+It then opens from its own icon, without the browser's bars. Sign in from the icon. It keeps its files on the phone and opens from them at once, even without a connection. It picks up each deploy in the background and switches to it the next time it's out of sight, unless something is open or being typed.
 
 ## Computers
 

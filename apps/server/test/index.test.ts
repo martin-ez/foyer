@@ -148,6 +148,16 @@ describe("the web app's pages", () => {
     },
   );
 
+  it("replace an export's service worker at the local backend's address with one that lets go, while the development server serves the app", async () => {
+    const devServer = vi.spyOn(globalThis, "fetch");
+
+    const worker = await requestPage("http://localhost:8787/sw.js", "http://localhost:8081");
+
+    expect(worker.status).toBe(200);
+    expect(worker.headers.get("Content-Type")).toMatch(/^text\/javascript/);
+    expect(devServer).not.toHaveBeenCalled();
+  });
+
   it("are the app's index.html at the local backend's address without a development server", async () => {
     await expectTheApp(await requestPage("http://localhost:8787/notes/1", undefined));
   });

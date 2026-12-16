@@ -2,6 +2,7 @@ import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { createContext, type ReactNode, use, useEffect, useRef } from "react";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { useHouseholdSync } from "../sync/use-household-sync";
+import { useHoldsReload } from "./reload-holds";
 import { setTestHooks } from "./test-hooks";
 
 /** The signed-in member, what this device knows of their household, and ways to change it. */
@@ -31,6 +32,7 @@ export function HouseholdProvider({
   children: ReactNode;
 }) {
   const { state, sync } = useHouseholdSync(member.id, onSignedOut, onAnotherMember);
+  useHoldsReload(state.unsaved > 0);
   const latest = useRef(state);
   latest.current = state;
   useEffect(() => {

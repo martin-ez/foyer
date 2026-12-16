@@ -23,3 +23,6 @@ export const canReloadApp = false;
 
 /** Does nothing on the iPad, whose app can't reload itself. */
 export function reloadApp(): void {}
+
+/** Does nothing on the iPad, whose app carries all its files. */
+export function keepAppFiles(): void {}
