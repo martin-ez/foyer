@@ -1,0 +1,415 @@
+import type { TextBlockKind } from "@foyer/shared";
+import { type Selection, wrapSelection } from "./typed-text";
+
+/** What a typed line is: one of a text block's kinds, or a task. */
+export type LineKind = TextBlockKind | "task";
+
+/** A typed line: its kind, how many steps it's stepped in, and its text as typed, with stars
+ *  around words for bold and italic. */
+export type Line = {
+  readonly id: string;
+  readonly kind: LineKind;
+  readonly depth: number;
+  readonly text: string;
+};
+
+/** What a place allows its lines: the kinds they take, how many steps in each kind goes at most,
+ *  the kind of a line Return makes after one, whether a line fits, and new lines' ids. */
+export type LineRules = {
+  readonly kinds: readonly LineKind[];
+  deepest(kind: LineKind): number;
+  after(kind: LineKind): LineKind;
+  fits(line: Line): boolean;
+  newId(): string;
+};
+
+/** Where the caret is: in a line, with a selection of its text. */
+export type Caret = { readonly lineId: string; readonly selection: Selection };
+
+/** Whole lines picked with ⇧↑ and ⇧↓, from the line picking started at to the one it reached. */
+export type Picked = { readonly from: string; readonly to: string };
+
+/** Lines as someone types them, with the caret, and whole lines picked, if any. */
+export type Typing = {
+  readonly lines: readonly Line[];
+  readonly caret: Caret;
+  readonly picked: Picked | null;
+};
+
+const headings: readonly LineKind[] = ["heading1", "heading2", "heading3"];
+
+/** Whether a line of this kind is a heading, which steps between sizes rather than in and out. */
+export function isHeading(kind: LineKind): boolean {
+  return headings.includes(kind);
+}
+
+/** Whether bold and italic apply to a line of this kind: anything but a task, whose title stays
+ *  plain. */
+export function takesStyles(kind: LineKind): boolean {
+  return kind !== "task";
+}
+
+const starts: readonly [string, LineKind][] = [
+  ["### ", "heading3"],
+  ["## ", "heading2"],
+  ["# ", "heading1"],
+  ["[ ] ", "task"],
+  ["- ", "bulleted"],
+  ["* ", "bulleted"],
+  ["1. ", "numbered"],
+];
+
+/** The kind Markdown's start of a line asks for, such as "# " for Heading 1 or "[ ] " for a task,
+ *  among the kinds a place takes, with what's typed after it, or null. */
+export function lineStart(
+  typed: string,
+  kinds: readonly LineKind[],
+): { kind: LineKind; prefix: string; text: string } | null {
+  const found = starts.find(([prefix, kind]) => typed.startsWith(prefix) && kinds.includes(kind));
+  return found ? { kind: found[1], prefix: found[0], text: typed.slice(found[0].length) } : null;
+}
+
+/** Takes the text typed into the caret's line, as the keyboard leaves it: Return and Tab typed
+ *  into it act as those keys, lines pasted become lines, and Markdown's start of a line, just
+ *  typed, turns it into that kind. Text that doesn't fit the line changes nothing. */
+export function typeText(typing: Typing, rules: LineRules, typed: string): Typing {
+  const at = caretLine(typing);
+  if (!at) return typing;
+  const { line } = at;
+  const change = changeOf(line.text, typed, typing.caret.selection);
+  const kept = line.text.slice(0, change.start) + line.text.slice(change.end);
+  const unpicked = { ...typing, picked: null };
+  if (change.inserted === "\n" || change.inserted === "\r\n") {
+    const left = withLine(unpicked, { ...line, text: kept }, collapsed(change.start));
+    return pressReturn(left, rules);
+  }
+  if (change.inserted === "\t") return stepIn(unpicked, rules, 1);
+  const [first = "", ...more] = change.inserted.split(/\r?\n/);
+  const before = line.text.slice(0, change.start);
+  const after = line.text.slice(change.end);
+  if (more.length === 0) {
+    const text = before + first + after;
+    const caret = before.length + first.length;
+    const started = before.length < 4 ? startOf(line, text, rules) : null;
+    if (started) {
+      const shift = caret - started.prefix.length;
+      const turned = { ...line, ...started.line };
+      return rules.fits(turned)
+        ? withLine(unpicked, turned, collapsed(Math.max(0, shift)))
+        : typing;
+    }
+    const changed = { ...line, text };
+    return rules.fits(changed) ? withLine(unpicked, changed, collapsed(caret)) : typing;
+  }
+  const kind = rules.after(line.kind);
+  const pasted = more.map((part, index): Line => {
+    const text = index === more.length - 1 ? part + after : part;
+    const fresh: Line = { id: rules.newId(), kind, depth: depthFor(rules, kind, line.depth), text };
+    const started = lineStart(text, rules.kinds);
+    return started
+      ? { ...fresh, ...turnedTo(rules, fresh, started.kind), text: started.text }
+      : fresh;
+  });
+  const lines = [{ ...line, text: before + first }, ...pasted];
+  if (!lines.every((each) => rules.fits(each))) return typing;
+  const last = pasted[pasted.length - 1];
+  const caretAt = (last?.text.length ?? 0) - after.length;
+  const all = [...typing.lines];
+  all.splice(at.index, 1, ...lines);
+  return {
+    lines: all,
+    caret: { lineId: last?.id ?? line.id, selection: collapsed(Math.max(0, caretAt)) },
+    picked: null,
+  };
+}
+
+/** Return: a new line after the caret's, of the kind that follows it at the same depth, taking the
+ *  text after the caret. At a line's start, the new line goes above it. On an empty line, one step
+ *  out, or at the left edge it turns into text, so Return twice ends a run of tasks or bullets. */
+export function pressReturn(typing: Typing, rules: LineRules): Typing {
+  if (typing.picked) return { ...typing, picked: null };
+  const at = caretLine(typing);
+  if (!at) return typing;
+  const { line, index } = at;
+  const { start, end } = typing.caret.selection;
+  const text = line.text.slice(0, start) + line.text.slice(end);
+  if (text === "" && (line.depth > 0 || line.kind !== "paragraph")) {
+    const emptied = withLine(typing, { ...line, text }, collapsed(0));
+    if (line.depth > 0 && !isHeading(line.kind)) {
+      const out = stepIn(emptied, rules, -1);
+      if (out !== emptied) return out;
+    }
+    const turned = { ...line, ...turnedTo(rules, line, "paragraph"), text };
+    return withLine(emptied, turned, collapsed(0));
+  }
+  const kind = rules.after(line.kind);
+  const fresh = (text: string): Line => ({
+    id: rules.newId(),
+    kind,
+    depth: depthFor(rules, kind, line.depth),
+    text,
+  });
+  const lines = [...typing.lines];
+  if (start === 0 && text !== "") {
+    lines.splice(index, 1, fresh(""), { ...line, text });
+    return { lines, caret: { lineId: line.id, selection: collapsed(0) }, picked: null };
+  }
+  const added = fresh(line.text.slice(end));
+  lines.splice(index, 1, { ...line, text: line.text.slice(0, start) }, added);
+  return { lines, caret: { lineId: added.id, selection: collapsed(0) }, picked: null };
+}
+
+/** Tab or ⇧Tab, or a swipe along a line: the line, or the lines picked, step in under the line
+ *  above or out a step, with what's under them. A heading turns a size smaller or bigger instead.
+ *  Anything that can't step leaves the lines as they were. */
+export function stepIn(typing: Typing, rules: LineRules, by: 1 | -1, lineId?: string): Typing {
+  const range = acted(typing, lineId);
+  if (!range) return typing;
+  const lines = [...typing.lines];
+  const stepped: number[] = [];
+  for (let index = range.first; index <= range.last; index += 1) {
+    const line = lines[index];
+    if (!line) continue;
+    if (!isHeading(line.kind)) {
+      stepped.push(index);
+      continue;
+    }
+    const kind = headings[headings.indexOf(line.kind) + by];
+    if (kind === undefined || !rules.kinds.includes(kind)) return typing;
+    lines[index] = { ...line, kind };
+  }
+  const first = stepped[0];
+  const last = stepped[stepped.length - 1];
+  if (first === undefined || last === undefined) return { ...typing, lines };
+  const head = typing.lines[first];
+  const above = typing.lines[first - 1];
+  if (!head || (by === 1 && (!above || head.depth > above.depth))) return typing;
+  const end = underEnd(typing.lines, { first, last });
+  for (let index = first; index < end; index += 1) {
+    const line = lines[index];
+    if (!line || isHeading(line.kind)) continue;
+    const depth = line.depth + by;
+    if (depth < 0 || depth > rules.deepest(line.kind)) return typing;
+    lines[index] = { ...line, depth };
+  }
+  return { ...typing, lines };
+}
+
+/** Whether the line can step in or out a step, as `stepIn` would step it. */
+export function canStep(typing: Typing, rules: LineRules, by: 1 | -1, lineId: string): boolean {
+  const unpicked = { ...typing, picked: null };
+  return stepIn(unpicked, rules, by, lineId) !== unpicked;
+}
+
+/** ⌫ at the start of a line: it turns into text, or text joins the line above, the caret between
+ *  them. With lines picked, they're deleted, leaving at least one line. */
+export function backspaceAtStart(typing: Typing, rules: LineRules): Typing {
+  if (typing.picked) return deletePicked(typing, rules);
+  const at = caretLine(typing);
+  if (!at) return typing;
+  const { line, index } = at;
+  if (line.kind !== "paragraph") {
+    return withLine(typing, { ...line, ...turnedTo(rules, line, "paragraph") }, collapsed(0));
+  }
+  const above = typing.lines[index - 1];
+  if (!above) return typing;
+  const joined = { ...above, text: above.text + line.text };
+  if (!rules.fits(joined)) return typing;
+  const lines = [...typing.lines];
+  lines.splice(index - 1, 2, joined);
+  const caret = { lineId: above.id, selection: collapsed(above.text.length) };
+  return { lines, caret, picked: null };
+}
+
+/** ⌥↑ or ⌥↓: the line, or the lines picked, with what's under them, move past the line above or
+ *  the line below with what's under it, stepping out as far as they must to fit where they land. */
+export function moveLines(typing: Typing, by: 1 | -1): Typing {
+  const range = acted(typing);
+  if (!range) return typing;
+  const { lines } = typing;
+  const end = underEnd(lines, range);
+  const block = lines.slice(range.first, end);
+  const head = block[0];
+  if (!head) return typing;
+  const rest = [...lines.slice(0, range.first), ...lines.slice(end)];
+  let to: number;
+  if (by === -1) {
+    if (range.first === 0) return typing;
+    let above = range.first - 1;
+    while (above > 0 && (lines[above]?.depth ?? 0) > head.depth) above -= 1;
+    to = above;
+  } else {
+    if (end >= lines.length) return typing;
+    to = underEnd(lines, { first: end, last: end }) - block.length;
+  }
+  const ceiling = to === 0 ? 0 : (rest[to - 1]?.depth ?? 0) + 1;
+  const out = Math.min(0, ceiling - head.depth);
+  const moved = block.map((line) =>
+    out === 0 || isHeading(line.kind) ? line : { ...line, depth: line.depth + out },
+  );
+  rest.splice(to, 0, ...moved);
+  return { ...typing, lines: rest };
+}
+
+/** ⇧↑ or ⇧↓: picks the caret's line whole, then each press picks one more line that way. */
+export function pickLines(typing: Typing, by: 1 | -1): Typing {
+  if (!typing.picked) {
+    const { lineId } = typing.caret;
+    return { ...typing, picked: { from: lineId, to: lineId } };
+  }
+  const { lines, picked } = typing;
+  const index = lines.findIndex(({ id }) => id === picked.to);
+  const next = lines[Math.max(0, Math.min(index + by, lines.length - 1))];
+  return next ? { ...typing, picked: { ...picked, to: next.id } } : typing;
+}
+
+/** The lines picked, from first to last in their order, or none. */
+export function pickedLines(typing: Typing): readonly Line[] {
+  const range = typing.picked ? acted(typing) : null;
+  return range ? typing.lines.slice(range.first, range.last + 1) : [];
+}
+
+/** ⌘B or ⌘I: puts bold or italic around the words selected, or takes it off them if they have it.
+ *  Nothing changes on a task, whose title stays plain. */
+export function toggleStyle(typing: Typing, rules: LineRules, style: "bold" | "italic"): Typing {
+  const at = caretLine(typing);
+  if (!at || !takesStyles(at.line.kind)) return typing;
+  const { line } = at;
+  const { text, selection } = restyled(line.text, typing.caret.selection, style);
+  const changed = { ...line, text };
+  return rules.fits(changed) ? withLine(typing, changed, selection) : typing;
+}
+
+/** Turns the caret's line, or the lines picked, into another kind, stepping them out as far as the
+ *  kind must. */
+export function turnInto(typing: Typing, rules: LineRules, kind: LineKind): Typing {
+  const range = acted(typing);
+  if (!range || !rules.kinds.includes(kind)) return typing;
+  const lines = typing.lines.map((line, index) =>
+    index < range.first || index > range.last ? line : { ...line, ...turnedTo(rules, line, kind) },
+  );
+  return { ...typing, lines };
+}
+
+function deletePicked(typing: Typing, rules: LineRules): Typing {
+  const range = acted(typing);
+  if (!range) return typing;
+  const lines = [...typing.lines];
+  lines.splice(range.first, range.last - range.first + 1);
+  const above = lines[range.first - 1];
+  if (above) {
+    const caret = { lineId: above.id, selection: collapsed(above.text.length) };
+    return { lines, caret, picked: null };
+  }
+  const below = lines[range.first];
+  if (below) return { lines, caret: { lineId: below.id, selection: collapsed(0) }, picked: null };
+  const first = typing.lines[range.first];
+  if (!first) return typing;
+  const emptied: Line = { ...first, ...turnedTo(rules, first, "paragraph"), text: "" };
+  return { lines: [emptied], caret: { lineId: emptied.id, selection: collapsed(0) }, picked: null };
+}
+
+function caretLine(typing: Typing): { line: Line; index: number } | null {
+  const index = typing.lines.findIndex(({ id }) => id === typing.caret.lineId);
+  const line = typing.lines[index];
+  return line ? { line, index } : null;
+}
+
+function withLine(typing: Typing, line: Line, selection: Selection): Typing {
+  const lines = typing.lines.map((each) => (each.id === line.id ? line : each));
+  return { ...typing, lines, caret: { lineId: line.id, selection } };
+}
+
+function collapsed(at: number): Selection {
+  return { start: at, end: at };
+}
+
+function depthFor(rules: LineRules, kind: LineKind, depth: number): number {
+  return Math.max(0, Math.min(depth, rules.deepest(kind)));
+}
+
+function turnedTo(rules: LineRules, line: Line, kind: LineKind): { kind: LineKind; depth: number } {
+  return { kind, depth: depthFor(rules, kind, line.depth) };
+}
+
+function startOf(line: Line, typed: string, rules: LineRules) {
+  const started = lineStart(typed, rules.kinds);
+  if (!started || line.text.startsWith(started.prefix)) return null;
+  const turned = { ...turnedTo(rules, line, started.kind), text: started.text };
+  return { prefix: started.prefix, line: turned };
+}
+
+function acted(typing: Typing, lineId?: string): { first: number; last: number } | null {
+  const indexOf = (id: string) => typing.lines.findIndex((line) => line.id === id);
+  if (lineId === undefined && typing.picked) {
+    const from = indexOf(typing.picked.from);
+    const to = indexOf(typing.picked.to);
+    if (from < 0 || to < 0) return null;
+    return { first: Math.min(from, to), last: Math.max(from, to) };
+  }
+  const index = indexOf(lineId ?? typing.caret.lineId);
+  return index < 0 ? null : { first: index, last: index };
+}
+
+function underEnd(lines: readonly Line[], range: { first: number; last: number }): number {
+  let end = range.last + 1;
+  let shallowest = Number.POSITIVE_INFINITY;
+  for (let index = range.first; index <= range.last; index += 1) {
+    shallowest = Math.min(shallowest, lines[index]?.depth ?? 0);
+  }
+  while (end < lines.length && (lines[end]?.depth ?? 0) > shallowest) end += 1;
+  return end;
+}
+
+function changeOf(
+  was: string,
+  now: string,
+  selection: Selection,
+): { start: number; end: number; inserted: string } {
+  const start = Math.min(selection.start, selection.end, was.length);
+  const end = Math.min(Math.max(selection.start, selection.end), was.length);
+  const insertedLength = now.length - (was.length - (end - start));
+  if (
+    insertedLength >= 0 &&
+    now.startsWith(was.slice(0, start)) &&
+    now.endsWith(was.slice(end)) &&
+    start + insertedLength <= now.length
+  ) {
+    return { start, end, inserted: now.slice(start, start + insertedLength) };
+  }
+  let same = 0;
+  while (same < was.length && same < now.length && was[same] === now[same]) same += 1;
+  let tail = 0;
+  while (
+    tail < was.length - same &&
+    tail < now.length - same &&
+    was[was.length - 1 - tail] === now[now.length - 1 - tail]
+  ) {
+    tail += 1;
+  }
+  return { start: same, end: was.length - tail, inserted: now.slice(same, now.length - tail) };
+}
+
+function restyled(
+  typed: string,
+  selection: Selection,
+  style: "bold" | "italic",
+): { text: string; selection: Selection } {
+  const stars = style === "bold" ? "**" : "*";
+  const { start, end } = selection;
+  const opens = start >= stars.length && typed.slice(start - stars.length, start) === stars;
+  const closes = typed.slice(end, end + stars.length) === stars;
+  const runsOn = (at: number) => typed.charAt(at) === "*";
+  const lone =
+    style === "bold" ||
+    (!runsOn(start - 2) && !runsOn(end + 1)) ||
+    (runsOn(start - 3) && runsOn(end + 2));
+  if (start < end && opens && closes && lone) {
+    const text =
+      typed.slice(0, start - stars.length) +
+      typed.slice(start, end) +
+      typed.slice(end + stars.length);
+    return { text, selection: { start: start - stars.length, end: end - stars.length } };
+  }
+  return wrapSelection(typed, selection, style);
+}

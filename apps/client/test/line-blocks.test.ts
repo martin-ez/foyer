@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { blockChanges, lineOf, markdownOf, pageLineRules } from "../src/text/line-blocks";
+import type { Line } from "../src/text/lines";
+
+const line = (id: string, text: string, kind: Line["kind"] = "paragraph", depth = 0): Line => ({
+  id,
+  kind,
+  depth,
+  text,
+});
+
+describe("lineOf and markdownOf", () => {
+  it("read a block's Markdown as a line and write it back", () => {
+    const block = { id: "a", markdown: "    1. Sow **inside** in *Feb*" };
+    expect(lineOf(block)).toEqual(line("a", "Sow **inside** in *Feb*", "numbered", 2));
+    expect(markdownOf(lineOf(block))).toBe(block.markdown);
+    expect(markdownOf(line("b", "# not a heading"))).toBe("\\# not a heading");
+  });
+
+  it("write a task as text, which a page's blocks can't hold", () => {
+    expect(markdownOf(line("a", "Buy compost", "task", 1))).toBe("Buy compost");
+  });
+});
+
+describe("pageLineRules", () => {
+  it("steps only list items in, and makes text after a heading", () => {
+    expect(pageLineRules.kinds).not.toContain("task");
+    expect(pageLineRules.deepest("bulleted")).toBe(5);
+    expect(pageLineRules.deepest("paragraph")).toBe(0);
+    expect(pageLineRules.after("heading2")).toBe("paragraph");
+    expect(pageLineRules.after("numbered")).toBe("numbered");
+  });
+
+  it("refuses a line too long for a block", () => {
+    expect(pageLineRules.fits(line("a", "x".repeat(10_000)))).toBe(true);
+    expect(pageLineRules.fits(line("a", "x".repeat(10_001)))).toBe(false);
+  });
+});
+
+describe("blockChanges", () => {
+  const blocks = [
+    { id: "a", order: "4", markdown: "Pots" },
+    { id: "b", order: "8", markdown: "Seeds" },
+    { id: "c", order: "C", markdown: "Soil" },
+  ];
+
+  it("changes nothing for the lines as they're stored", () => {
+    expect(blockChanges(blocks, blocks.map(lineOf))).toEqual([]);
+  });
+
+  it("edits lines whose Markdown changed", () => {
+    const lines = [line("a", "Pots"), line("b", "Seeds", "bulleted"), line("c", "Soil")];
+    expect(blockChanges(blocks, lines)).toEqual([
+      { kind: "edit", blockId: "b", markdown: "- Seeds" },
+    ]);
+  });
+
+  it("makes new lines between their neighbours' orders, and deletes lines gone", () => {
+    const lines = [line("a", "Pots"), line("n", "New"), line("c", "Soil")];
+    const changes = blockChanges(blocks, lines);
+    expect(changes).toContainEqual({ kind: "delete", blockId: "b" });
+    const made = changes.find((change) => change.kind === "create");
+    expect(made).toMatchObject({ blockId: "n", markdown: "New" });
+    expect(made?.kind === "create" && made.order > "4" && made.order < "C").toBe(true);
+  });
+
+  it("gives new orders only to the lines that moved", () => {
+    const lines = [line("c", "Soil"), line("a", "Pots"), line("b", "Seeds")];
+    const changes = blockChanges(blocks, lines);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ kind: "move", blockId: "c" });
+    const order = changes[0]?.kind === "move" ? changes[0].order : "";
+    expect(order < "4").toBe(true);
+  });
+
+  it("gives a new order to one of two blocks that share an order", () => {
+    const tied = [
+      { id: "a", order: "4", markdown: "Pots" },
+      { id: "b", order: "4", markdown: "Seeds" },
+    ];
+    const changes = blockChanges(tied, tied.map(lineOf));
+    expect(changes).toHaveLength(1);
+    const moved = changes[0];
+    if (moved?.kind !== "move") throw new Error("Expected a move.");
+    const orders = tied.map(({ id, order }) => (id === moved.blockId ? moved.order : order));
+    expect((orders[0] ?? "") < (orders[1] ?? "")).toBe(true);
+  });
+});

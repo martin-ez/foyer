@@ -5,8 +5,6 @@ import {
   type PageSize,
   readBlockMarkdown,
   type TextBlockKind,
-  textBlockProblem,
-  writeBlockMarkdown,
 } from "@foyer/shared";
 import {
   type TextBlock,
@@ -19,6 +17,9 @@ import { boxesShownOn, type PageInBox } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { BlockDrafts } from "./block-drafts";
+import { lineOf, markdownOf, pageLineRules } from "./line-blocks";
+import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
+import type { Line } from "./lines";
 import {
   blocksIn,
   groupBelow,
@@ -28,24 +29,10 @@ import {
   type ShownPart,
   showsWithin,
 } from "./text-groups";
-import {
-  blockShortcut,
-  readTypedText,
-  type Selection,
-  type TypedBlock,
-  typedTextOf,
-  wrapSelection,
-} from "./typed-text";
 
-/** How many levels a list item can be nested. */
-export const indentLimit = 5;
-
-/** New text waiting where the cursor is, before anything is typed: its group and first block, as
+/** New text waiting where the caret is, before anything is typed: its group and first block, as
  *  they'll be made once something is, and the `box` its page shows in, as a shown group's. */
 export type WaitingText = { group: TextGroup; block: TextBlock; box: Box };
-
-/** A request to put the cursor in a block, at a selection. Each new request has a new serial. */
-export type FocusRequest = { blockId: string; selection: Selection; serial: number };
 
 /** Typed text on a page as someone edits it, and what they can do to it. Text can be changed only
  *  while the device is up to date with the household, and never on a read-only page. */
@@ -57,23 +44,19 @@ export type TextEditing = {
   groupId: string | null;
   /** New text waiting for something to be typed, which makes it, or null. */
   waiting: WaitingText | null;
-  /** The block the cursor was last in, while a group is edited. */
+  /** Typing in the lines of the group edited. */
+  typing: LineTyping;
+  /** The block the caret is in, while a group is edited. */
   focusedBlockId: string | null;
-  focusRequest: FocusRequest | null;
-  /** A block as it's edited: what's typed in the focused one, or else its stored Markdown. */
-  typedOf(block: TextBlock): TypedBlock;
+  /** The kind of the block the caret is in, if any. */
+  focusedKind: TextBlockKind | null;
   startPlacing(): void;
   cancelPlacing(): void;
   place(tap: Point): void;
-  /** Puts the cursor where new text would go at `tap`, as `place` does, but makes the text only
+  /** Puts the caret where new text would go at `tap`, as `place` does, but makes the text only
    *  once something is typed, so that leaving it makes nothing. */
   waitAt(tap: Point): void;
   edit(groupId: string): void;
-  focus(blockId: string): void;
-  select(blockId: string, selection: Selection): void;
-  leave(blockId: string): void;
-  change(blockId: string, typed: string): void;
-  backspaceAtStart(blockId: string): void;
   setKind(kind: TextBlockKind): void;
   indent(by: 1 | -1): void;
   toggleStyle(style: "bold" | "italic"): void;
@@ -87,11 +70,9 @@ export type TextEditing = {
   finish(): void;
 };
 
-type Focused = { blockId: string; typed: TypedBlock; selection: Selection };
-
 /** Edits the text on a page, unless `readOnly`, such as an archived space's, and that of the pages
  *  in `inBoxes`, where text placed within a box goes and stays. Sends a block's text when typing
- *  pauses or the cursor leaves it, and ends editing offline or when the page changes. */
+ *  pauses or the caret leaves it, and ends editing offline or when the page changes. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,
@@ -103,64 +84,78 @@ export function useTextEditing(
   const editable = !readOnly && state.status === "up-to-date";
   const [placing, setPlacing] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
-  const [focused, setFocused] = useState<Focused | null>(null);
-  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [waiting, setWaiting] = useState<WaitingText | null>(null);
   const drafts = useMemo(
-    () => new BlockDrafts((blockId, markdown) => sync.editBlock(blockId, markdown)),
+    () =>
+      new BlockDrafts((blockId, markdown) => {
+        const block = sync.getState().textBlocks.get(blockId);
+        if (block && block.markdown !== markdown) sync.editBlock(blockId, markdown);
+      }),
     [sync],
   );
-  const latest = useRef({ state, groupId });
-  latest.current = { state, groupId };
-  const serial = useRef(0);
 
-  const stored = useCallback((block: TextBlock): TypedBlock => {
-    const content = readBlockMarkdown(block.markdown);
-    return { kind: content.kind, indent: content.indent, text: typedTextOf(content.runs) };
-  }, []);
-  const typedOf = (block: TextBlock) =>
-    focused?.blockId === block.id ? focused.typed : stored(block);
-  const requestFocus = (blockId: string, selection: Selection) => {
-    serial.current += 1;
-    setFocusRequest({ blockId, selection, serial: serial.current });
+  const blocks = useMemo(
+    () => (groupId === null ? [] : blocksIn(groupId, state.textBlocks)),
+    [groupId, state.textBlocks],
+  );
+  const lines = useMemo(
+    () => (waiting && waiting.group.id === groupId ? [lineOf(waiting.block)] : blocks.map(lineOf)),
+    [waiting, groupId, blocks],
+  );
+  const makeWaiting = (made: readonly Line[]): boolean => {
+    if (!waiting || waiting.group.id !== groupId) return false;
+    const { group } = waiting;
+    sync.addLines(group.pageId, { x: group.x, y: group.y }, group.width, group.id, made);
+    setWaiting(null);
+    return true;
   };
-  const blockOf = (blockId: string) =>
-    latest.current.state.textBlocks.get(blockId) ?? sync.getState().textBlocks.get(blockId);
-  const send = (blockId: string, typed: TypedBlock) => {
-    drafts.drop(blockId);
-    const block = blockOf(blockId);
-    const markdown = markdownOf(typed);
-    if (block && block.markdown !== markdown && !textBlockProblem(markdown)) {
-      sync.editBlock(blockId, markdown);
-    }
-  };
-  const setTyped = (blockId: string, typed: TypedBlock, selection?: Selection) => {
-    const kept = focused?.blockId === blockId ? focused.selection : { start: 0, end: 0 };
-    setFocused({ blockId, typed, selection: selection ?? kept });
-  };
-
+  const latest = useRef({ groupId, stop: () => {} });
   const finish = useCallback(() => {
     drafts.flush();
     const now = sync.getState();
     const editing = latest.current.groupId;
     if (editing) {
-      const blocks = blocksIn(editing, now.textBlocks);
-      const empty = blocks.every(({ markdown }) => readBlockMarkdown(markdown).runs.length === 0);
+      const empty = blocksIn(editing, now.textBlocks).every(
+        ({ markdown }) => readBlockMarkdown(markdown).runs.length === 0,
+      );
       if (now.textGroups.has(editing) && empty) sync.deleteTextGroup(editing);
     }
+    latest.current.stop();
     setGroupId(null);
-    setFocused(null);
     setPlacing(false);
     setWaiting(null);
   }, [drafts, sync]);
+
+  const place: LinePlace = {
+    rules: pageLineRules,
+    lines,
+    editable,
+    write: (written) => {
+      drafts.dropAll();
+      if (makeWaiting(written)) return;
+      if (groupId !== null) sync.writeLines(groupId, written);
+    },
+    type: (line) => {
+      if (waiting?.block.id === line.id) {
+        if (line.text !== "") makeWaiting([line]);
+        return;
+      }
+      drafts.type(line.id, markdownOf(line));
+    },
+    leave: (lineId) => drafts.leave(lineId),
+    finish,
+  };
+  const typing = useLineTyping(place);
+  latest.current = { groupId, stop: typing.stop };
+  const caretLineId = typing.caretLineId;
 
   const groupGone =
     groupId !== null && !state.textGroups.has(groupId) && waiting?.group.id !== groupId;
   useEffect(() => {
     if (groupGone) {
       drafts.flush();
+      latest.current.stop();
       setGroupId(null);
-      setFocused(null);
     }
   }, [groupGone, drafts]);
   useEffect(() => {
@@ -171,22 +166,14 @@ export function useTextEditing(
     return () => finish();
   }, [pageId, finish]);
 
-  const edit = (next: string) => {
-    if (!editable) return;
+  const startEditing = (next: string) => {
     if (groupId !== null && groupId !== next) finish();
     setPlacing(false);
     setGroupId(next);
-    const last = blocksIn(next, state.textBlocks).at(-1);
-    if (last) {
-      const typed = stored(last);
-      setFocused({ blockId: last.id, typed, selection: endOf(typed) });
-      requestFocus(last.id, endOf(typed));
-    }
   };
 
   const group = groupId === null ? undefined : state.textGroups.get(groupId);
-  const blocks = groupId === null ? [] : blocksIn(groupId, state.textBlocks);
-  const focusedIndex = blocks.findIndex(({ id }) => id === focused?.blockId);
+  const caretIndex = blocks.findIndex(({ id }) => id === caretLineId);
   const shown: ShownPart = (group && boxesShownOn(pageId, page, inBoxes).get(group.pageId)) ?? page;
   const below = group
     ? groupBelow(
@@ -194,15 +181,16 @@ export function useTextEditing(
         groupsOn(group.pageId, state.textGroups).filter((each) => showsWithin(each, shown)),
       )
     : null;
+  const focusedLine = typing.lines.find(({ id }) => id === caretLineId);
 
   return {
     editable,
     placing,
     groupId,
     waiting,
-    focusedBlockId: focused?.blockId ?? null,
-    focusRequest,
-    typedOf,
+    typing,
+    focusedBlockId: caretLineId,
+    focusedKind: focusedLine && focusedLine.kind !== "task" ? focusedLine.kind : null,
     startPlacing: () => {
       if (!editable) return;
       finish();
@@ -213,152 +201,59 @@ export function useTextEditing(
       if (!editable) return;
       const spot = newTextSpot(pageId, page, inBoxes, tap);
       const made = sync.addText(spot.pageId, spot.at, spot.width, "");
-      setPlacing(false);
-      setGroupId(made.groupId);
-      const typed: TypedBlock = { kind: "paragraph", indent: 0, text: "" };
-      setFocused({ blockId: made.blockId, typed, selection: { start: 0, end: 0 } });
-      requestFocus(made.blockId, { start: 0, end: 0 });
+      startEditing(made.groupId);
+      typing.caretAt(made.blockId, { start: 0, end: 0 });
     },
     waitAt: (tap) => {
       if (!editable) return;
       if (waiting) {
-        requestFocus(waiting.block.id, { start: 0, end: 0 });
+        typing.caretAt(waiting.block.id, { start: 0, end: 0 });
         return;
       }
       finish();
       const spot = newTextSpot(pageId, page, inBoxes, tap);
       const box = boxesShownOn(pageId, page, inBoxes).get(spot.pageId) ?? { x: 0, y: 0, ...page };
-      const group = create(TextGroupSchema, {
+      const made = create(TextGroupSchema, {
         id: newId(),
         pageId: spot.pageId,
         ...spot.at,
         width: spot.width,
       });
-      const block = create(TextBlockSchema, { id: newId(), groupId: group.id, markdown: "" });
-      setWaiting({ group, block, box });
-      setGroupId(group.id);
-      const typed: TypedBlock = { kind: "paragraph", indent: 0, text: "" };
-      setFocused({ blockId: block.id, typed, selection: { start: 0, end: 0 } });
-      requestFocus(block.id, { start: 0, end: 0 });
+      const block = create(TextBlockSchema, { id: newId(), groupId: made.id, markdown: "" });
+      setWaiting({ group: made, block, box });
+      setGroupId(made.id);
+      typing.caretAt(block.id, { start: 0, end: 0 });
     },
-    edit,
-    focus: (blockId) => {
-      if (focused?.blockId === blockId) return;
-      if (focused) drafts.leave(focused.blockId);
-      const block = blockOf(blockId);
-      if (block) setFocused({ blockId, typed: stored(block), selection: { start: 0, end: 0 } });
+    edit: (next) => {
+      if (!editable) return;
+      startEditing(next);
+      const last = blocksIn(next, state.textBlocks).at(-1);
+      if (!last) return;
+      const end = lineOf(last).text.length;
+      typing.caretAt(last.id, { start: end, end });
     },
-    select: (blockId, selection) => {
-      if (focused?.blockId === blockId) setFocused({ ...focused, selection });
-    },
-    leave: (blockId) => drafts.leave(blockId),
-    change: (blockId, text) => {
-      if (waiting?.block.id === blockId) {
-        if (!editable || text === "") return;
-        const { group, block } = waiting;
-        sync.addText(group.pageId, { x: group.x, y: group.y }, group.width, "", {
-          groupId: group.id,
-          blockId: block.id,
-        });
-        setWaiting(null);
-      }
-      const block = blockOf(blockId);
-      if (!block || groupId === null || !editable) return;
-      const before = typedOf(block);
-      const [first = "", ...more] = text.split(/\r?\n/);
-      let typed: TypedBlock = { ...before, text: first };
-      const shortcut = before.kind === "paragraph" ? blockShortcut(first) : null;
-      if (shortcut) typed = { kind: shortcut.kind, indent: 0, text: shortcut.text };
-      const isList = typed.kind === "bulleted" || typed.kind === "numbered";
-      if (more.length === 0) {
-        const markdown = markdownOf(typed);
-        if (textBlockProblem(markdown)) return;
-        setTyped(blockId, typed, shortcut ? { start: 0, end: 0 } : undefined);
-        if (shortcut) requestFocus(blockId, { start: 0, end: 0 });
-        drafts.type(blockId, markdown);
-        return;
-      }
-      if (isList && first === "" && more.length === 1 && more[0] === "") {
-        const paragraph: TypedBlock = { kind: "paragraph", indent: 0, text: "" };
-        send(blockId, paragraph);
-        setTyped(blockId, paragraph);
-        return;
-      }
-      send(blockId, typed);
-      let after = blockId;
-      let last: TypedBlock = typed;
-      for (const line of more) {
-        last = {
-          kind: isList ? typed.kind : "paragraph",
-          indent: isList ? typed.indent : 0,
-          text: line,
-        };
-        after = sync.addBlock(groupId, after, markdownOf(last));
-      }
-      setFocused({ blockId: after, typed: last, selection: { start: 0, end: 0 } });
-      requestFocus(after, { start: 0, end: 0 });
-    },
-    backspaceAtStart: (blockId) => {
-      const block = blockOf(blockId);
-      if (!block || groupId === null || !editable) return;
-      const typed = typedOf(block);
-      if (typed.kind !== "paragraph") {
-        const paragraph = { ...typed, kind: "paragraph" as const, indent: 0 };
-        send(blockId, paragraph);
-        setTyped(blockId, paragraph, { start: 0, end: 0 });
-        return;
-      }
-      const index = blocks.findIndex(({ id }) => id === blockId);
-      const previous = blocks[index - 1];
-      if (!previous) return;
-      const joined = stored(previous);
-      const caret = joined.text.length;
-      const merged = { ...joined, text: joined.text + typed.text };
-      drafts.drop(blockId);
-      sync.deleteBlock(blockId);
-      send(previous.id, merged);
-      setFocused({ blockId: previous.id, typed: merged, selection: { start: caret, end: caret } });
-      requestFocus(previous.id, { start: caret, end: caret });
-    },
-    setKind: (kind) => {
-      if (!focused || !editable) return;
-      const isList = kind === "bulleted" || kind === "numbered";
-      const typed = { ...focused.typed, kind, indent: isList ? focused.typed.indent : 0 };
-      send(focused.blockId, typed);
-      setTyped(focused.blockId, typed);
-      requestFocus(focused.blockId, focused.selection);
-    },
+    setKind: (kind) => typing.turnInto(kind),
     indent: (by) => {
-      if (!focused || !editable) return;
-      const { kind, indent } = focused.typed;
-      if (kind !== "bulleted" && kind !== "numbered") return;
-      const typed = { ...focused.typed, indent: Math.max(0, Math.min(indent + by, indentLimit)) };
-      send(focused.blockId, typed);
-      setTyped(focused.blockId, typed);
-      requestFocus(focused.blockId, focused.selection);
+      if (caretLineId !== null) typing.step(caretLineId, by);
     },
-    toggleStyle: (style) => {
-      if (!focused || !editable) return;
-      const wrapped = wrapSelection(focused.typed.text, focused.selection, style);
-      const typed = { ...focused.typed, text: wrapped.text };
-      send(focused.blockId, typed);
-      setTyped(focused.blockId, typed, wrapped.selection);
-      requestFocus(focused.blockId, wrapped.selection);
-    },
-    canSplit: editable && focusedIndex > 0,
+    toggleStyle: (style) => typing.toggleStyle(style),
+    canSplit: editable && caretIndex > 0,
     split: (at) => {
-      if (!focused || focusedIndex <= 0 || !editable) return;
+      const caret = typing.caret();
+      if (!caret || caretIndex <= 0 || !editable) return;
       drafts.flush();
-      const made = sync.splitTextGroup(focused.blockId, at);
+      const made = sync.splitTextGroup(caret.lineId, at);
       if (!made) return;
+      typing.forget();
       setGroupId(made);
-      requestFocus(focused.blockId, focused.selection);
+      typing.caretAt(caret.lineId, caret.selection);
     },
     canJoin: editable && below !== null,
     joinBelow: () => {
       if (!group || !below || !editable) return;
       drafts.flush();
       sync.joinTextGroups(group.id, below.id);
+      typing.forget();
     },
     resize: (width) => {
       if (!group || !editable) return;
@@ -371,21 +266,13 @@ export function useTextEditing(
     },
     remove: () => {
       if (!group) return;
-      for (const { id } of blocks) drafts.drop(id);
+      drafts.dropAll();
       sync.deleteTextGroup(group.id);
+      typing.stop();
       setGroupId(null);
-      setFocused(null);
     },
     finish,
   };
 }
 
 const noBoxes: readonly PageInBox[] = [];
-
-function markdownOf(typed: TypedBlock): string {
-  return writeBlockMarkdown({ ...typed, runs: readTypedText(typed.text) });
-}
-
-function endOf(typed: TypedBlock): Selection {
-  return { start: typed.text.length, end: typed.text.length };
-}

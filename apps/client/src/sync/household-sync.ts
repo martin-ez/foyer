@@ -97,6 +97,8 @@ import type { Point } from "../page/sheet-camera";
 import { spotOnPage } from "../page/sticker-layout";
 import { currentOccurrence, firstDateOf, repeatFromKind, tickOf } from "../tasks/repeats";
 import { itemsUnder } from "../tasks/task-lists";
+import { type BlockChange, blockChanges, markdownOf } from "../text/line-blocks";
+import type { Line } from "../text/lines";
 import { blocksIn, groupsOn } from "../text/text-groups";
 import { estimateTextHeight, type TextHeight } from "../text/text-height";
 import { keptPages } from "./kept-pages";
@@ -1111,6 +1113,43 @@ export class HouseholdSync {
       },
     );
     return { groupId, blockId };
+  }
+
+  /** Puts a text group on a page, with its corner `at` and these lines as its blocks, as one
+   *  action, creating the page if nothing is on it yet. */
+  addLines(
+    pageId: string,
+    at: Point,
+    width: number,
+    groupId: string,
+    lines: readonly Line[],
+  ): void {
+    let order: string | null = null;
+    const blocks = lines.map((line): ChangeInit => {
+      order = orderBetween(order, null);
+      const value = { blockId: line.id, groupId, order, markdown: markdownOf(line) };
+      return { case: "textBlockCreate", value };
+    });
+    this.#make(
+      "adding text",
+      ...this.#creatingPage(pageId),
+      { case: "textGroupCreate", value: { groupId, pageId, ...at, width } },
+      ...blocks,
+    );
+  }
+
+  /** Makes a text group's blocks these lines, in this order, as one action: lines new to it are
+   *  made, changed ones edited, ones out of their order moved, and ones gone deleted. */
+  writeLines(groupId: string, lines: readonly Line[]): void {
+    if (!this.#state.textGroups.has(groupId)) return;
+    if (lines.length === 0) {
+      this.deleteTextGroup(groupId);
+      return;
+    }
+    const changes = blockChanges(blocksIn(groupId, this.#state.textBlocks), lines).map((change) =>
+      blockChangeOf(groupId, change),
+    );
+    if (changes.length > 0) this.#make("changing text", ...changes);
   }
 
   /** Adds a block to a text group, after the block `after`, or at its start when null, and returns
@@ -2479,3 +2518,24 @@ const kindOrder: Record<SpaceKind, number> = {
   [SpaceKind.SHARED]: 2,
   [SpaceKind.UNSPECIFIED]: 3,
 };
+
+function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {
+  switch (change.kind) {
+    case "create": {
+      const { blockId, order, markdown } = change;
+      return { case: "textBlockCreate", value: { blockId, groupId, order, markdown } };
+    }
+    case "edit":
+      return {
+        case: "textBlockEdit",
+        value: { blockId: change.blockId, markdown: change.markdown },
+      };
+    case "move":
+      return {
+        case: "textBlockMove",
+        value: { blockId: change.blockId, groupId, order: change.order },
+      };
+    case "delete":
+      return { case: "textBlockDelete", value: { blockId: change.blockId } };
+  }
+}

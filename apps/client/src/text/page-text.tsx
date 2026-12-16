@@ -1,7 +1,5 @@
-import type { TextBlockKind } from "@foyer/shared";
-import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
-import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import {
   blockLooks,
   colours,
@@ -11,40 +9,27 @@ import {
   radii,
   sizes,
   spacing,
-  weights,
 } from "../design/tokens";
+import { usePageScale } from "../page/page-scale";
 import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
 import { useKeepPointer } from "./keep-pointer";
+import { LineEditor, type LineLooks } from "./line-editor";
 import type { TextEditing } from "./text-editing";
-import { groupMovedTo, listMarkers, narrowestGroup, widestGroup } from "./text-groups";
+import { groupMovedTo, narrowestGroup, widestGroup } from "./text-groups";
 import type { ShownGroup } from "./text-layout";
-import type { TypedBlock } from "./typed-text";
-
-/** What each kind of block is called, as the editor's inputs are labelled. */
-export const blockKindNames: Record<TextBlockKind, string> = {
-  paragraph: "Text",
-  heading1: "Heading 1",
-  heading2: "Heading 2",
-  heading3: "Heading 3",
-  bulleted: "Bulleted item",
-  numbered: "Numbered item",
-};
 
 /** The views over a page's text, in its own points, for a `PageSheet` to hold: one over what shows
  *  of each group in its box, which a screen reader reads and which is tapped to edit it or dragged
  *  to move it within the box, and the editor over the group edited. Skia draws the text itself. */
 export function PageText({
   groups,
-  blocks,
   editing,
   onDragging,
   levelOf = () => 0,
   top = 1,
 }: {
   groups: readonly ShownGroup[];
-  /** The blocks of the group being edited, in their order. */
-  blocks: readonly TextBlock[];
   editing: TextEditing;
   /** Called as a group is dragged, with how far, and with null once it's let go. */
   onDragging: (moving: { groupId: string; by: Point } | null) => void;
@@ -57,7 +42,6 @@ export function PageText({
   const edited =
     groups.find(({ group }) => group.id === editing.groupId) ??
     (waiting ? { ...waiting, height: 0, blocks: [], text: "" } : undefined);
-  const editedBlocks = waiting && edited?.group === waiting.group ? [waiting.block] : blocks;
   return (
     <>
       {groups
@@ -71,9 +55,7 @@ export function PageText({
             onDragging={onDragging}
           />
         ))}
-      {edited ? (
-        <TextEditor laidOut={edited} blocks={editedBlocks} editing={editing} level={top} />
-      ) : null}
+      {edited ? <TextEditor laidOut={edited} editing={editing} level={top} /> : null}
     </>
   );
 }
@@ -134,12 +116,10 @@ function TextTarget({
 
 function TextEditor({
   laidOut,
-  blocks,
   editing,
   level,
 }: {
   laidOut: ShownGroup;
-  blocks: readonly TextBlock[];
   editing: TextEditing;
   level: number;
 }) {
@@ -159,8 +139,7 @@ function TextEditor({
     },
     true,
   );
-  const typed = blocks.map((block) => editing.typedOf(block));
-  const markers = listMarkers(typed.map(({ kind, indent }) => ({ kind, indent, runs: [] })));
+  const scale = usePageScale();
   return (
     <View
       {...keep}
@@ -174,16 +153,13 @@ function TextEditor({
         },
       ]}
     >
-      {blocks.map((block, index) => (
-        <BlockInput
-          key={block.id}
-          block={block}
-          typed={typed[index] ?? { kind: "paragraph", indent: 0, text: "" }}
-          marker={markers[index] ?? null}
-          first={index === 0}
-          editing={editing}
-        />
-      ))}
+      <LineEditor
+        typing={editing.typing}
+        looks={pageLooks}
+        editable={editing.editable}
+        scale={scale}
+        placeholder="Type here"
+      />
       <View
         {...resize}
         accessible
@@ -195,85 +171,22 @@ function TextEditor({
   );
 }
 
-function BlockInput({
-  block,
-  typed,
-  marker,
-  first,
-  editing,
-}: {
-  block: TextBlock;
-  typed: TypedBlock;
-  marker: string | null;
-  first: boolean;
-  editing: TextEditing;
-}) {
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const selection = useRef({ start: 0, end: 0 });
-  const [height, setHeight] = useState(0);
-  const look = blockLooks[typed.kind];
-  const lineHeight = Math.round(look.size * pageText.lineHeight);
-  const request = editing.focusRequest;
-  useEffect(() => {
-    if (!request || request.blockId !== block.id) return;
-    const node = input.current as unknown as {
-      focus(): void;
-      setSelection?: (start: number, end: number) => void;
-      setSelectionRange?: (start: number, end: number) => void;
-    } | null;
-    node?.focus();
-    const { start, end } = request.selection;
-    if (node?.setSelectionRange) node.setSelectionRange(start, end);
-    else node?.setSelection?.(start, end);
-  }, [request, block.id]);
-
-  return (
-    <View
-      style={[
-        styles.block,
-        { marginTop: first ? 0 : pageText.blockGap + look.above },
-        marker === null ? null : { paddingLeft: typed.indent * pageText.indentStep },
-      ]}
-    >
-      {marker === null ? null : (
-        <Text style={[styles.marker, { fontSize: look.size, lineHeight }]}>{marker}</Text>
-      )}
-      <TextInput
-        ref={input}
-        multiline
-        rows={1}
-        scrollEnabled={false}
-        value={typed.text}
-        placeholder={first && typed.text === "" ? "Type here" : undefined}
-        accessibilityLabel={blockKindNames[typed.kind]}
-        onChangeText={(text) => editing.change(block.id, text)}
-        onFocus={() => editing.focus(block.id)}
-        onBlur={() => editing.leave(block.id)}
-        onSelectionChange={({ nativeEvent }) => {
-          selection.current = nativeEvent.selection;
-          editing.select(block.id, nativeEvent.selection);
-        }}
-        onKeyPress={(event) => {
-          const { start, end } = selection.current;
-          if (event.nativeEvent.key === "Backspace" && start === 0 && end === 0) {
-            event.preventDefault();
-            editing.backspaceAtStart(block.id);
-          }
-        }}
-        onContentSizeChange={({ nativeEvent }) => setHeight(nativeEvent.contentSize.height)}
-        style={[
-          styles.input,
-          {
-            fontSize: look.size,
-            lineHeight,
-            fontWeight: look.bold ? weights.bold : weights.regular,
-            height: Math.max(height, lineHeight),
-          },
-        ]}
-      />
-    </View>
-  );
-}
+const pageLooks: LineLooks = {
+  of: (kind) => {
+    const look = blockLooks[kind === "task" ? "paragraph" : kind];
+    return {
+      size: look.size,
+      lineHeight: Math.round(look.size * pageText.lineHeight),
+      bold: look.bold,
+      above: pageText.blockGap + look.above,
+    };
+  },
+  colour: pageText.colour,
+  family: families.typed,
+  step: pageText.indentStep,
+  marker: pageText.markerWidth,
+  ring: sizes.mark.small,
+};
 
 const styles = StyleSheet.create({
   target: { position: "absolute", pointerEvents: "auto" },
@@ -285,16 +198,6 @@ const styles = StyleSheet.create({
     outlineWidth: lines.hairline,
     pointerEvents: "auto",
     userSelect: "text",
-  },
-  block: { flexDirection: "row" },
-  marker: { width: pageText.markerWidth, fontFamily: families.typed, color: pageText.colour },
-  input: {
-    flex: 1,
-    padding: 0,
-    margin: 0,
-    fontFamily: families.typed,
-    color: pageText.colour,
-    borderWidth: 0,
   },
   handle: {
     position: "absolute",

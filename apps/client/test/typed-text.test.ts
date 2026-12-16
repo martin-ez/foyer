@@ -1,6 +1,6 @@
 import type { TextRun } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
-import { blockShortcut, readTypedText, typedTextOf, wrapSelection } from "../src/text/typed-text";
+import { readTypedText, typedTextOf, wrapSelection } from "../src/text/typed-text";
 
 const plain = (text: string): TextRun => ({ text, bold: false, italic: false });
 const bold = (text: string): TextRun => ({ text, bold: true, italic: false });
@@ -50,23 +50,6 @@ describe("typedTextOf", () => {
       plain(" "),
       both("!"),
     ]);
-  });
-});
-
-describe("blockShortcut", () => {
-  it("turns Markdown's prefixes into a block's kind", () => {
-    expect(blockShortcut("# Shopping")).toEqual({ kind: "heading1", text: "Shopping" });
-    expect(blockShortcut("## ")).toEqual({ kind: "heading2", text: "" });
-    expect(blockShortcut("### Notes")).toEqual({ kind: "heading3", text: "Notes" });
-    expect(blockShortcut("- Oat milk")).toEqual({ kind: "bulleted", text: "Oat milk" });
-    expect(blockShortcut("* Oat milk")).toEqual({ kind: "bulleted", text: "Oat milk" });
-    expect(blockShortcut("1. Call")).toEqual({ kind: "numbered", text: "Call" });
-  });
-
-  it("leaves other text as it is", () => {
-    expect(blockShortcut("#hashtag")).toBe(null);
-    expect(blockShortcut("2. Two")).toBe(null);
-    expect(blockShortcut("Buy milk")).toBe(null);
   });
 });
 

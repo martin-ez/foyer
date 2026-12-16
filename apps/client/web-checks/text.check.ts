@@ -12,7 +12,7 @@ import { fittedCamera, openingCamera } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openDayInWeek } from "./calendar-pages";
-import { onPhone, openCard } from "./moving";
+import { fingerOn, onPhone, openCard } from "./moving";
 import { choosePageTool, pageToolsMenu } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
@@ -101,6 +101,8 @@ test("types headings, lists, bold and italic on a day page, and the household se
   await page.keyboard.type("Sourdough");
   await page.getByRole("button", { name: "Indent" }).click();
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Bulleted item" })).toHaveCount(3);
   await page.keyboard.press("Enter");
   await page.keyboard.type("Call the plumber");
   await page.getByRole("radio", { name: "Numbered item" }).click();
@@ -203,6 +205,78 @@ test("styles and nests lines with the bar and the keyboard, and deletes text", a
   await expect(written).toBeHidden();
   await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
   await saved(page);
+});
+
+test("nests, moves, picks and undoes lines with the keys, and stops at Escape", async ({
+  page,
+}, testInfo) => {
+  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 4));
+  await addTextAt(page, openPage(page, day), 0.1, 0.1);
+  await page.keyboard.type("- Bread");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Milk");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Eggs");
+  const items = page.getByRole("textbox", { name: "Bulleted item" });
+  await expect(items).toHaveCount(3);
+  const leftOf = async (index: number) => (await boxOf(items.nth(index))).x;
+  const outer = await leftOf(0);
+
+  await page.keyboard.press("Tab");
+  await expect.poll(() => leftOf(2)).toBeGreaterThan(outer + 1);
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => leftOf(2)).toBeCloseTo(outer, 0);
+
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(items.nth(1)).toHaveValue("Eggs");
+  await expect(items.nth(1)).toBeFocused();
+
+  await items.nth(2).click();
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Tab");
+  await expect.poll(() => leftOf(1)).toBeGreaterThan(outer + 1);
+  await expect.poll(() => leftOf(2)).toBeCloseTo(await leftOf(1), 0);
+  await saveScreenshot(page, testInfo, "text-lines-picked");
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => leftOf(1)).toBeCloseTo(outer, 0);
+  await expect.poll(() => leftOf(2)).toBeCloseTo(outer, 0);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(textGroupNamed(page, "• Bread\n• Eggs\n• Milk")).toBeVisible();
+  await saved(page);
+});
+
+test("steps a list item in and out with a finger swiped along it", async ({ page }, testInfo) => {
+  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 5));
+  await addTextAt(page, openPage(page, day), 0.1, 0.1);
+  await page.keyboard.type("- Bread");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Sourdough");
+  const items = page.getByRole("textbox", { name: "Bulleted item" });
+  const leftOf = async (index: number) => (await boxOf(items.nth(index))).x;
+  const outer = await leftOf(0);
+  const swipe = async (by: number) => {
+    const box = await boxOf(items.nth(1));
+    const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+    const finger = await fingerOn(page);
+    await finger.down(from);
+    for (let step = 1; step <= 12; step++) {
+      await finger.move({ x: from.x + (by * step) / 12, y: from.y });
+    }
+    await finger.up();
+  };
+
+  await swipe(80);
+  await expect.poll(() => leftOf(1)).toBeGreaterThan(outer + 1);
+  await saveScreenshot(page, testInfo, "text-swiped-in");
+  await swipe(-80);
+  await expect.poll(() => leftOf(1)).toBeCloseTo(outer, 0);
+  await done(page);
+  await expect(textGroupNamed(page, "• Bread\n• Sourdough")).toBeVisible();
 });
 
 test(

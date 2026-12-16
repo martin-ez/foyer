@@ -1,0 +1,373 @@
+import { describe, expect, it } from "vitest";
+import {
+  backspaceAtStart,
+  canStep,
+  type Line,
+  type LineKind,
+  type LineRules,
+  lineStart,
+  moveLines,
+  pickedLines,
+  pickLines,
+  pressReturn,
+  stepIn,
+  type Typing,
+  toggleStyle,
+  turnInto,
+  typeText,
+} from "../src/text/lines";
+
+const allKinds: LineKind[] = [
+  "paragraph",
+  "heading1",
+  "heading2",
+  "heading3",
+  "task",
+  "bulleted",
+  "numbered",
+];
+
+function rulesWith(overrides: Partial<LineRules> = {}): LineRules {
+  let made = 0;
+  return {
+    kinds: allKinds,
+    deepest: (kind) => (kind === "paragraph" || kind.startsWith("heading") ? 0 : 3),
+    after: (kind) => (kind.startsWith("heading") ? "paragraph" : kind),
+    fits: (line) => line.text.length <= 40,
+    newId: () => {
+      made += 1;
+      return `new${made}`;
+    },
+    ...overrides,
+  };
+}
+
+function sketch(...rows: string[]): Line[] {
+  return rows.map((row, index) => {
+    const spaces = /^ */.exec(row)?.[0].length ?? 0;
+    const rest = row.slice(spaces);
+    const started = lineStart(rest, allKinds);
+    return {
+      id: `l${index + 1}`,
+      kind: started?.kind ?? "paragraph",
+      depth: spaces / 2,
+      text: started ? started.text : rest,
+    };
+  });
+}
+
+function drawn(lines: readonly Line[]): string[] {
+  const starts: Record<LineKind, string> = {
+    paragraph: "",
+    heading1: "# ",
+    heading2: "## ",
+    heading3: "### ",
+    task: "[ ] ",
+    bulleted: "- ",
+    numbered: "1. ",
+  };
+  return lines.map(({ kind, depth, text }) => "  ".repeat(depth) + starts[kind] + text);
+}
+
+function typingIn(lines: Line[], lineId: string, start: number, end = start): Typing {
+  return { lines, caret: { lineId, selection: { start, end } }, picked: null };
+}
+
+describe("lineStart", () => {
+  it("reads the kind Markdown's start of a line asks for, and what's typed after it", () => {
+    expect(lineStart("# Shopping", allKinds)).toEqual({
+      kind: "heading1",
+      prefix: "# ",
+      text: "Shopping",
+    });
+    expect(lineStart("## ", allKinds)).toEqual({ kind: "heading2", prefix: "## ", text: "" });
+    expect(lineStart("### Notes", allKinds)?.kind).toBe("heading3");
+    expect(lineStart("[ ] Call the plumber", allKinds)?.kind).toBe("task");
+    expect(lineStart("- Oat milk", allKinds)?.kind).toBe("bulleted");
+    expect(lineStart("* Oat milk", allKinds)?.kind).toBe("bulleted");
+    expect(lineStart("1. Call", allKinds)?.text).toBe("Call");
+  });
+
+  it("reads nothing from other text, or from a start whose kind the place doesn't take", () => {
+    expect(lineStart("#hashtag", allKinds)).toBe(null);
+    expect(lineStart("2. Two", allKinds)).toBe(null);
+    expect(lineStart("Buy milk", allKinds)).toBe(null);
+    expect(lineStart("[ ] Call", ["paragraph", "bulleted"])).toBe(null);
+  });
+});
+
+describe("typeText", () => {
+  it("takes what's typed in the caret's line, with the caret after it", () => {
+    const typing = typingIn(sketch("Buy mil"), "l1", 7);
+    const typed = typeText(typing, rulesWith(), "Buy milk");
+    expect(drawn(typed.lines)).toEqual(["Buy milk"]);
+    expect(typed.caret).toEqual({ lineId: "l1", selection: { start: 8, end: 8 } });
+  });
+
+  it("turns a line into the kind of Markdown's start typed at its beginning", () => {
+    const rules = rulesWith();
+    const cases: [string, string][] = [
+      ["# ", "# "],
+      ["## ", "## "],
+      ["### ", "### "],
+      ["[ ] ", "[ ] "],
+      ["- ", "- "],
+      ["* ", "- "],
+      ["1. ", "1. "],
+    ];
+    for (const [start, kind] of cases) {
+      const typing = typingIn(sketch(`${start.slice(0, -1)}Spring`), "l1", start.length - 1);
+      const typed = typeText(typing, rules, `${start}Spring`);
+      expect(drawn(typed.lines)).toEqual([`${kind}Spring`]);
+      expect(typed.caret.selection).toEqual({ start: 0, end: 0 });
+    }
+  });
+
+  it("leaves a start typed as it is where the place doesn't take its kind", () => {
+    const rules = rulesWith({ kinds: allKinds.filter((kind) => kind !== "task") });
+    const typed = typeText(typingIn(sketch("[ ]"), "l1", 3), rules, "[ ] ");
+    expect(typed.lines[0]).toMatchObject({ kind: "paragraph", text: "[ ] " });
+  });
+
+  it("doesn't turn a line again for an edit after a start it already has", () => {
+    const lines: Line[] = [{ id: "l1", kind: "paragraph", depth: 0, text: "# tag" }];
+    const typed = typeText(typingIn(lines, "l1", 5), rulesWith(), "# tags");
+    expect(typed.lines[0]).toMatchObject({ kind: "paragraph", text: "# tags" });
+  });
+
+  it("acts as Return when Return types a line break, and as Tab when Tab types a tab", () => {
+    const rules = rulesWith();
+    const returned = typeText(typingIn(sketch("- Seeds"), "l1", 2), rules, "Se\neds");
+    expect(drawn(returned.lines)).toEqual(["- Se", "- eds"]);
+    const tabbed = typeText(typingIn(sketch("- Pots", "- Seeds"), "l2", 0), rules, "\tSeeds");
+    expect(drawn(tabbed.lines)).toEqual(["- Pots", "  - Seeds"]);
+  });
+
+  it("makes lines of what's pasted, each of the kind Return would make, or the kind it starts", () => {
+    const typing = typingIn(sketch("- Buy  please"), "l1", 4);
+    const typed = typeText(typing, rulesWith(), "Buy oats\nmilk\n# Later\n please");
+    expect(drawn(typed.lines)).toEqual(["- Buy oats", "- milk", "# Later", "-  please"]);
+    expect(typed.caret.lineId).toBe(typed.lines[3]?.id);
+    expect(typed.caret.selection).toEqual({ start: 0, end: 0 });
+  });
+
+  it("changes nothing when the text doesn't fit", () => {
+    const typing = typingIn(sketch("Short"), "l1", 5);
+    expect(typeText(typing, rulesWith(), "x".repeat(41))).toBe(typing);
+  });
+});
+
+describe("pressReturn", () => {
+  const rules = rulesWith();
+
+  it("moves the text after the caret to a new line of the same kind and depth", () => {
+    const typed = pressReturn(typingIn(sketch("  - Sow inside"), "l1", 3), rules);
+    expect(drawn(typed.lines)).toEqual(["  - Sow", "  -  inside"]);
+    expect(typed.caret).toEqual({ lineId: typed.lines[1]?.id, selection: { start: 0, end: 0 } });
+  });
+
+  it("drops the words selected", () => {
+    const typed = pressReturn(typingIn(sketch("Sow seeds inside"), "l1", 3, 9), rules);
+    expect(drawn(typed.lines)).toEqual(["Sow", " inside"]);
+  });
+
+  it("puts a new line above at a line's start, keeping the caret in its line", () => {
+    const typed = pressReturn(typingIn(sketch("[ ] Order bulbs"), "l1", 0), rules);
+    expect(drawn(typed.lines)).toEqual(["[ ] ", "[ ] Order bulbs"]);
+    expect(typed.caret).toEqual({ lineId: "l1", selection: { start: 0, end: 0 } });
+  });
+
+  it("makes the kind the place says follows a heading", () => {
+    const typed = pressReturn(typingIn(sketch("# Spring"), "l1", 6), rules);
+    expect(drawn(typed.lines)).toEqual(["# Spring", ""]);
+  });
+
+  it("steps an empty line out, then turns it into text, so Return twice ends a list", () => {
+    const once = pressReturn(typingIn(sketch("- Pots", "  - "), "l2", 0), rules);
+    expect(drawn(once.lines)).toEqual(["- Pots", "- "]);
+    const twice = pressReturn(once, rules);
+    expect(drawn(twice.lines)).toEqual(["- Pots", ""]);
+    const empty = pressReturn(typingIn(sketch("## "), "l1", 0), rules);
+    expect(drawn(empty.lines)).toEqual([""]);
+  });
+
+  it("adds a new line after an empty one at the left edge", () => {
+    const typed = pressReturn(typingIn(sketch("Title", ""), "l2", 0), rules);
+    expect(drawn(typed.lines)).toEqual(["Title", "", ""]);
+  });
+
+  it("only lets go of the lines picked", () => {
+    const typing: Typing = {
+      ...typingIn(sketch("One"), "l1", 0),
+      picked: { from: "l1", to: "l1" },
+    };
+    expect(pressReturn(typing, rules)).toEqual({ ...typing, picked: null });
+  });
+});
+
+describe("stepIn", () => {
+  const rules = rulesWith();
+
+  it("steps a line in under the one above, with what's under it", () => {
+    const lines = sketch("- Pots", "- Seeds", "  - Tomato", "- Soil");
+    const typed = stepIn(typingIn(lines, "l2", 0), rules, 1);
+    expect(drawn(typed.lines)).toEqual(["- Pots", "  - Seeds", "    - Tomato", "- Soil"]);
+    expect(drawn(stepIn(typed, rules, -1).lines)).toEqual(drawn(lines));
+  });
+
+  it("never steps a line further in than under the one above", () => {
+    const first = typingIn(sketch("- Pots"), "l1", 0);
+    expect(stepIn(first, rules, 1)).toBe(first);
+    const under = typingIn(sketch("- Pots", "  - Seeds"), "l2", 0);
+    expect(stepIn(under, rules, 1)).toBe(under);
+  });
+
+  it("keeps a line within the steps the place allows its kind, and never left of the edge", () => {
+    const deep = typingIn(sketch("- A", "  - B", "    - C", "      - D", "      - E"), "l5", 0);
+    expect(stepIn(deep, rules, 1)).toBe(deep);
+    const text = typingIn(sketch("Pots", "Seeds"), "l2", 0);
+    expect(stepIn(text, rules, 1)).toBe(text);
+    const edge = typingIn(sketch("- Pots"), "l1", 0);
+    expect(stepIn(edge, rules, -1)).toBe(edge);
+  });
+
+  it("turns a heading a size smaller or bigger, and leaves the lines after it", () => {
+    const lines = sketch("# Garden", "  - Pots");
+    const smaller = stepIn(typingIn(lines, "l1", 0), rules, 1);
+    expect(drawn(smaller.lines)).toEqual(["## Garden", "  - Pots"]);
+    const smallest = stepIn(stepIn(smaller, rules, 1), rules, 1);
+    expect(drawn(smallest.lines)).toEqual(["### Garden", "  - Pots"]);
+    expect(stepIn(typingIn(lines, "l1", 0), rules, -1).lines).toEqual(lines);
+  });
+
+  it("steps every line picked together", () => {
+    const lines = sketch("- A", "- B", "- C", "- D");
+    const typing: Typing = { ...typingIn(lines, "l2", 0), picked: { from: "l3", to: "l2" } };
+    expect(drawn(stepIn(typing, rules, 1).lines)).toEqual(["- A", "  - B", "  - C", "- D"]);
+  });
+
+  it("steps the line given rather than the caret's", () => {
+    const typed = stepIn(typingIn(sketch("- A", "- B"), "l1", 0), rules, 1, "l2");
+    expect(drawn(typed.lines)).toEqual(["- A", "  - B"]);
+  });
+});
+
+describe("canStep", () => {
+  it("says whether a line can step that way", () => {
+    const typing = typingIn(sketch("- A", "- B"), "l1", 0);
+    expect(canStep(typing, rulesWith(), 1, "l2")).toBe(true);
+    expect(canStep(typing, rulesWith(), 1, "l1")).toBe(false);
+    expect(canStep(typing, rulesWith(), -1, "l2")).toBe(false);
+  });
+});
+
+describe("backspaceAtStart", () => {
+  const rules = rulesWith();
+
+  it("turns a line into text, then joins it to the line above", () => {
+    const lines = sketch("Pots", "  - Seeds");
+    const turned = backspaceAtStart(typingIn(lines, "l2", 0), rules);
+    expect(drawn(turned.lines)).toEqual(["Pots", "Seeds"]);
+    const joined = backspaceAtStart(turned, rules);
+    expect(drawn(joined.lines)).toEqual(["PotsSeeds"]);
+    expect(joined.caret).toEqual({ lineId: "l1", selection: { start: 4, end: 4 } });
+  });
+
+  it("does nothing on the first line's text", () => {
+    const typing = typingIn(sketch("Pots"), "l1", 0);
+    expect(backspaceAtStart(typing, rules)).toBe(typing);
+  });
+
+  it("deletes the lines picked, leaving one at least", () => {
+    const lines = sketch("A", "B", "C");
+    const some: Typing = { ...typingIn(lines, "l2", 0), picked: { from: "l2", to: "l3" } };
+    const deleted = backspaceAtStart(some, rules);
+    expect(drawn(deleted.lines)).toEqual(["A"]);
+    expect(deleted.caret).toEqual({ lineId: "l1", selection: { start: 1, end: 1 } });
+    const all: Typing = {
+      ...typingIn(sketch("# A", "B"), "l1", 0),
+      picked: { from: "l1", to: "l2" },
+    };
+    expect(drawn(backspaceAtStart(all, rules).lines)).toEqual([""]);
+  });
+});
+
+describe("moveLines", () => {
+  it("moves a line with what's under it past the line above or below", () => {
+    const lines = sketch("- A", "- B", "  - b", "- C");
+    const up = moveLines(typingIn(lines, "l2", 0), -1);
+    expect(drawn(up.lines)).toEqual(["- B", "  - b", "- A", "- C"]);
+    const down = moveLines(typingIn(lines, "l2", 0), 1);
+    expect(drawn(down.lines)).toEqual(["- A", "- C", "- B", "  - b"]);
+  });
+
+  it("moves past what's under the line above", () => {
+    const lines = sketch("- A", "  - a", "- B");
+    expect(drawn(moveLines(typingIn(lines, "l3", 0), -1).lines)).toEqual(["- B", "- A", "  - a"]);
+  });
+
+  it("steps a line out as far as it must where it lands", () => {
+    const lines = sketch("- A", "  - a");
+    expect(drawn(moveLines(typingIn(lines, "l2", 0), -1).lines)).toEqual(["- a", "- A"]);
+  });
+
+  it("does nothing past the first or last line", () => {
+    const typing = typingIn(sketch("A", "B"), "l1", 0);
+    expect(moveLines(typing, -1)).toBe(typing);
+    const last = typingIn(sketch("A", "B"), "l2", 0);
+    expect(moveLines(last, 1)).toBe(last);
+  });
+
+  it("moves the lines picked together", () => {
+    const lines = sketch("A", "B", "C", "D");
+    const typing: Typing = { ...typingIn(lines, "l2", 0), picked: { from: "l2", to: "l3" } };
+    expect(drawn(moveLines(typing, 1).lines)).toEqual(["A", "D", "B", "C"]);
+  });
+});
+
+describe("pickLines", () => {
+  it("picks the caret's line, then one more line each time", () => {
+    const typing = typingIn(sketch("A", "B", "C"), "l2", 0);
+    const one = pickLines(typing, 1);
+    expect(pickedLines(one).map(({ text }) => text)).toEqual(["B"]);
+    const two = pickLines(one, 1);
+    expect(pickedLines(two).map(({ text }) => text)).toEqual(["B", "C"]);
+    expect(pickedLines(pickLines(two, 1)).map(({ text }) => text)).toEqual(["B", "C"]);
+    const back = pickLines(pickLines(two, -1), -1);
+    expect(pickedLines(back).map(({ text }) => text)).toEqual(["A", "B"]);
+  });
+});
+
+describe("toggleStyle", () => {
+  const rules = rulesWith();
+
+  it("puts bold or italic around the words selected, and takes it off again", () => {
+    const typing = typingIn(sketch("Buy oat milk"), "l1", 4, 7);
+    const bold = toggleStyle(typing, rules, "bold");
+    expect(bold.lines[0]?.text).toBe("Buy **oat** milk");
+    expect(bold.caret.selection).toEqual({ start: 6, end: 9 });
+    const both = toggleStyle(bold, rules, "italic");
+    expect(both.lines[0]?.text).toBe("Buy ***oat*** milk");
+    const italic = toggleStyle(both, rules, "bold");
+    expect(italic.lines[0]?.text).toBe("Buy *oat* milk");
+    expect(toggleStyle(italic, rules, "italic").lines[0]?.text).toBe("Buy oat milk");
+  });
+
+  it("leaves a task's title plain", () => {
+    const typing = typingIn(sketch("[ ] Buy milk"), "l1", 0, 3);
+    expect(toggleStyle(typing, rules, "bold")).toBe(typing);
+  });
+});
+
+describe("turnInto", () => {
+  it("turns the caret's line into another kind, stepping out as far as the kind must", () => {
+    const typed = turnInto(typingIn(sketch("- A", "  - B"), "l2", 0), rulesWith(), "heading2");
+    expect(drawn(typed.lines)).toEqual(["- A", "## B"]);
+  });
+
+  it("turns only into a kind the place takes", () => {
+    const rules = rulesWith({ kinds: ["paragraph"] });
+    const typing = typingIn(sketch("A"), "l1", 0);
+    expect(turnInto(typing, rules, "task")).toBe(typing);
+  });
+});

@@ -33,6 +33,11 @@ export class BlockDrafts {
     this.#unsent.delete(blockId);
   }
 
+  /** Forgets every block's unsent text, as when what's typed is saved another way. */
+  dropAll(): void {
+    for (const blockId of [...this.#unsent.keys()]) this.drop(blockId);
+  }
+
   /** Sends every block's unsent text now. */
   flush(): void {
     for (const blockId of [...this.#unsent.keys()]) this.leave(blockId);
