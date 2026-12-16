@@ -42,7 +42,6 @@ function rulesWith(overrides: Partial<LineRules> = {}): LineRules {
   };
 }
 
-/** Lines from a sketch, one a line: its kind's Markdown start, two spaces a step, then its text. */
 function sketch(...rows: string[]): Line[] {
   return rows.map((row, index) => {
     const spaces = /^ */.exec(row)?.[0].length ?? 0;
@@ -57,7 +56,6 @@ function sketch(...rows: string[]): Line[] {
   });
 }
 
-/** The lines drawn back as a sketch. */
 function drawn(lines: readonly Line[]): string[] {
   const starts: Record<LineKind, string> = {
     paragraph: "",
