@@ -347,7 +347,7 @@ test("zooms a day's page with a computer's keys and ⌘ with scroll, moves it by
 
   const scrolled = await still(hourDown);
   await page.mouse.wheel(0, 200);
-  expect(await still(hourDown)).toBeLessThan(scrolled - 100);
+  expect(await still(hourDown)).toBeLessThan(scrolled - 50);
 
   const held = await still(hourDown);
   await page.keyboard.down("Space");

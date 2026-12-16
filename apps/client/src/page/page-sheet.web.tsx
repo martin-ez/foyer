@@ -451,7 +451,12 @@ export function PageSheet({
         },
         catches: () => latestTurning.current?.swipes === true && latestTurning.current.catches(),
         hold: (dx, time, since) =>
-          latestTurning.current?.hold(page.current.width * shown.current.scale, dx, time, since),
+          latestTurning.current?.hold(
+            Math.min(page.current.width * shown.current.scale, shownDesk.current.width),
+            dx,
+            time,
+            since,
+          ),
         follow: (dx, time) => latestTurning.current?.follow(dx, time),
         letGo: (time) => latestTurning.current?.letGo(time),
       },

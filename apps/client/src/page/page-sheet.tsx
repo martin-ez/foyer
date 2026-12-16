@@ -393,7 +393,8 @@ export function PageSheet({
     let fromTop = false;
     let swiping = false;
     let edges = { left: false, right: false };
-    const width = () => sized.current.width * scale();
+    const width = () =>
+      Math.min(sized.current.width * scale(), shownView.current?.width ?? Number.POSITIVE_INFINITY);
     const swipes = (dx: number, dy: number, x0: number) => {
       const shown = shownView.current;
       if (
