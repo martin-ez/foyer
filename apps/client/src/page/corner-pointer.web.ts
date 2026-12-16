@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from "react";
 import type { HostInstance } from "react-native";
+import { whenStill } from "../design/stillness";
 import type { CornerViews } from "./corner-pointer";
 
 export type { CornerViews } from "./corner-pointer";
@@ -36,8 +37,12 @@ export function useCornerPointer(
   useEffect(() => {
     followPointer();
     let told = { near: false, over: false };
-    let last = pointer;
-    let frame: number | null = last ? requestAnimationFrame(() => judge()) : null;
+    let last: { x: number; y: number } | null = null;
+    let frame: number | null = null;
+    const settled = whenStill(() => {
+      last = pointer;
+      if (last && frame === null) frame = requestAnimationFrame(judge);
+    });
     const tell = (near: boolean, over: boolean) => {
       if (near === told.near && over === told.over) return;
       told = { near, over };
@@ -69,6 +74,7 @@ export function useCornerPointer(
     document.addEventListener("pointermove", moved, { passive: true });
     page.addEventListener("pointerleave", left);
     return () => {
+      settled();
       if (frame !== null) cancelAnimationFrame(frame);
       document.removeEventListener("pointermove", moved);
       page.removeEventListener("pointerleave", left);

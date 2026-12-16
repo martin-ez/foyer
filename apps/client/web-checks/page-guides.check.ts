@@ -14,13 +14,13 @@ import {
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
+import { boxOf, bundleBuildTimeout, lyingStill, openSpaceOfItsOwn } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-test("chooses a note page's guides, which stay after a reload, and a page added after it starts with them", async ({
+test("chooses a note page's guides, which stay after a reload, and a page added after it starts with them, and shows the paper button for a while on a page turned to, or while the pointer is near", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwn(page);
@@ -53,16 +53,35 @@ test("chooses a note page's guides, which stay after a reload, and a page added 
   await page.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(notePage(page, title, 2)).toBeVisible();
   await expectGuides(page, "Grid");
+
+  await leaveCorner(page);
+  const shows = () => expect.poll(() => paperButtonShows(page));
+  await shows().toBe(0);
+  await page.getByRole("button", { name: "Previous page", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(notePage(page, title, 1)).toBeVisible();
+  await shows().toBe(1);
+  await shows().toBe(0);
+
+  await lyingStill(paperButton(page));
+  const button = await boxOf(paperButton(page));
+  await page.mouse.move(button.x - button.width / 2, button.y + button.height / 2, { steps: 4 });
+  await shows().toBe(1);
+  await page.getByRole("button", { name: "Next page", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(notePage(page, title, 2)).toBeVisible();
+  const pastTheWhileATouchShowsIt = 2_500;
+  await page.waitForTimeout(pastTheWhileATouchShowsIt);
+  expect(await paperButtonShows(page)).toBe(1);
 });
 
-test("shows a page's paper button only near its top corner: while a pointer is near, and on a touch screen for a while as the page opens or a finger taps near the corner", async ({
+test("shows a page's paper button only near its top corner: while a pointer is near, and on a touch screen for a while after a finger taps near the corner", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
   await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1);
   const shows = () => expect.poll(() => paperButtonShows(page));
-  await shows().toBe(1);
   await shows().toBe(0);
 
   const button = await boxOf(paperButton(page));
