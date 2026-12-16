@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { fingerOn, middleOf } from "../web-checks/moving";
+import { middleOf } from "../web-checks/moving";
 import {
   bringPapersOut,
   expectOnFreshPage,
@@ -12,7 +12,7 @@ import {
   putNotebookBack,
 } from "../web-checks/notes";
 import { choosePageTool } from "../web-checks/pages";
-import { openHousehold, restingBoxOf, slide, test, untilStill } from "./motion";
+import { openHousehold, restingBoxOf, test, untilStill } from "./motion";
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);
@@ -86,7 +86,7 @@ test("prints a page's guides again as another paper is chosen", async ({ page, m
   });
 });
 
-test("narrows a note's text a square at a time under a finger", async ({ page, measure }) => {
+test("narrows a note's text a square at a time as its edge is dragged", async ({ page, measure }) => {
   await page.getByRole("button", { name: "New note" }).click();
   await expectOnFreshPage(page);
   await choosePageTool(page, "Add text");
@@ -96,19 +96,18 @@ test("narrows a note's text a square at a time under a finger", async ({ page, m
   await page.keyboard.type("Bring seeds in labelled envelopes; there will be tables, and tea.");
   const handle = page.getByLabel("Width of the text");
   let from = { x: 0, y: 0 };
-  let finger: Awaited<ReturnType<typeof fingerOn>> | null = null;
   await measure("narrows text a square at a time", {
     prepare: async () => {
-      const wide = middleOf(await restingBoxOf(page, handle));
-      await page.mouse.move(wide.x, wide.y);
-      await page.mouse.down();
-      await page.mouse.move(paper.x + paper.width, wide.y, { steps: 4 });
-      await page.mouse.up();
       from = middleOf(await restingBoxOf(page, handle));
-      finger = await fingerOn(page);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
     },
     act: async () => {
-      if (finger) await slide(page, finger, from, { x: from.x - paper.width / 3, y: from.y });
+      for (let step = 1; step <= 12; step++) {
+        await page.waitForTimeout(16);
+        await page.mouse.move(from.x - (step * paper.width) / 36, from.y);
+      }
+      await page.mouse.up();
     },
     arrived: () =>
       expect
