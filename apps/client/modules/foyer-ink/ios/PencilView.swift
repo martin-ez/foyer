@@ -11,7 +11,6 @@ enum PencilTool: String {
 /// A view laid over a page, in the page's own points, inside the scroll view that zooms the page.
 /// PencilKit draws only the stroke being written, at the screen's resolution; when the pen lifts,
 /// the stroke goes to JavaScript, and PencilKit lets go of it a few frames after Skia drew it.
-/// While `showsTools`, iPadOS's palette of the Pencil's tools shows over the page.
 class PencilView: ExpoView, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
   let onStrokeDrawn = EventDispatcher()
   let onErase = EventDispatcher()
@@ -28,7 +27,9 @@ class PencilView: ExpoView, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
       PencilTools.shared.showMouse(drawing: mouseDraws)
     }
   }
+  /// Whether iPadOS's palette of the Pencil's tools shows over the page.
   var showsTools = false { didSet { showOrHideTools() } }
+  /// The inks the palette offers the pen in, as 0xRRGGBB; the even line takes the first.
   var inks: [Int] = [] { didSet { showOrHideTools() } }
 
   private let canvas = PKCanvasView()
@@ -192,8 +193,6 @@ class PencilView: ExpoView, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
 
   override var canBecomeFirstResponder: Bool { true }
 
-  /// Shows iPadOS's palette while the view shows the tools and is in a window, and hides it
-  /// otherwise.
   private func showOrHideTools() {
     if showsTools, window != nil { claimTools() } else { hideTools() }
   }

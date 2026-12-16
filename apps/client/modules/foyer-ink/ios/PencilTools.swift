@@ -1,10 +1,9 @@
 import PencilKit
 import UIKit
 
-/// iPadOS's own palette of the Pencil's tools, one for the app, holding only Foyer's: the pen in
-/// each of its inks, the even line and the eraser, with no colour wheel. It shows while one of the
-/// Pencil's views is the first responder, and tells every view when someone chooses a tool in it,
-/// or with the Pencil's double tap or squeeze, which it answers as Settings say.
+/// iPadOS's palette of the Pencil's tools, one for the app, with only Foyer's pens, even line and
+/// eraser. It shows while a Pencil's view is the first responder, and tells every view what's
+/// chosen in it, also by the Pencil's double tap or squeeze, which it answers as Settings say.
 @MainActor
 final class PencilTools: NSObject, PKToolPickerObserver {
   static let shared = PencilTools()

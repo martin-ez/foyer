@@ -40,22 +40,24 @@ export type PencilViewHandle = {
 };
 
 /** The Pencil's view, laid over a page in its own points, inside the view that zooms the page. It
- *  takes only the Pencil's touches, and says when the Pencil touches the page or hovers over it.
- *  While `showsTools`, iPadOS's own palette shows over the page, with the pen in each of `inks`,
- *  the even line in the first and the eraser, and says what's chosen in it; in the simulator, also
- *  whether the mouse draws. */
+ *  takes only the Pencil's touches. */
 export const PencilView: ComponentType<{
   ref?: Ref<PencilViewHandle>;
   tool: PencilTool;
   colour: number;
   size: number;
   mouseDraws?: boolean;
+  /** Whether iPadOS's palette of the Pencil's tools shows over the page. */
   showsTools: boolean;
+  /** The inks the palette offers the pen in; the even line takes the first. */
   inks: readonly number[];
   onStrokeDrawn?: (event: { nativeEvent: StrokeDrawn }) => void;
   onErase?: (event: { nativeEvent: EraserMoved }) => void;
+  /** Says the Pencil touched the page or hovered over it. */
   onPencilSeen?: () => void;
+  /** Says what's chosen in the palette. */
   onToolChosen?: (event: { nativeEvent: ToolChosen }) => void;
+  /** Says, in the simulator, whether the mouse draws, as chosen beside the palette's tools. */
   onMouseDrawsChosen?: (event: { nativeEvent: { mouseDraws: boolean } }) => void;
   style?: StyleProp<ViewStyle>;
 }> = requireNativeView("FoyerInk");

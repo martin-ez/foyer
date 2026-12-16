@@ -19,11 +19,9 @@ import { useInkWriting } from "./ink-writing";
 import { penTouched, usePenSeen } from "./pen-seen";
 import { choosePencil, inkNamed, inks, usePencilChoice } from "./pencil-choice";
 
-/** The Apple Pencil's view over a page. It adds what the pen writes, on the page, or on another
- *  page the page shows in a box, `inkFrom`, that the stroke lies wholly within, and erases the
- *  strokes the eraser passes over, of either, hiding them with `onErasing` until it lifts. Once
- *  this iPad has seen a Pencil, iPadOS's palette of its tools shows over the page while nothing
- *  lies in front of it; in the simulator, which has no Pencil, it always does. */
+/** The Apple Pencil's view over a page, writing and erasing its ink, and that of the pages it shows
+ *  in boxes, `inkFrom`, as `useInkWriting` does. Once this iPad has seen a Pencil, or always in the
+ *  simulator, iPadOS's palette of its tools shows over the page while nothing lies in front. */
 export function PagePencil({
   pageId,
   strokes,

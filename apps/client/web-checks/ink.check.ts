@@ -141,7 +141,7 @@ test("writes with a pen from its first touch, in the ink chosen at the page's fo
   await lyingStill(sheet);
   const palette = page.getByRole("toolbar", { name: "Ink" });
   await expect(palette).toBeHidden();
-  const [black, blue] = inkColours;
+  const [black, blue, red] = inkColours;
   const pen = await penOn(page);
 
   await pen.draw(await across(page, sheet, 0.55));
@@ -164,10 +164,24 @@ test("writes with a pen from its first touch, in the ink chosen at the page's fo
   await saved(page);
   await saveScreenshot(page, testInfo, "pen-on-the-web");
 
+  await pen.draw([await middleOf(palette.getByRole("button", { name: "Even line" }))]);
+  await pen.draw(await across(page, sheet, 0.6));
+  expect((await sceneOn(page))?.strokes.map(({ brush }) => brush)).toEqual([
+    expect.objectContaining({ tool: "pen" }),
+    expect.objectContaining({ tool: "pen" }),
+    expect.objectContaining({ tool: "monoline", colour: blue.colour }),
+  ]);
+
   await palette.getByRole("button", { name: "Eraser" }).click();
   await pen.draw(await down(page, sheet, 0.5));
   await expect.poll(async () => (await sceneOn(page))?.strokes.length).toBe(0);
   await expect.poll(() => inkPixels(page, abovePalette, blue.colour)).toBe(0);
+
+  await palette.getByRole("button", { name: "Red ink" }).click();
+  await pen.draw(await across(page, sheet, 0.6));
+  expect((await sceneOn(page))?.strokes.map(({ brush }) => brush)).toEqual([
+    expect.objectContaining({ tool: "pen", colour: red.colour }),
+  ]);
 });
 
 test("leaves a pen on a phone's page to move it, with no tools for ink", async ({
@@ -190,7 +204,6 @@ function sceneOn(page: Page) {
   return page.evaluate(() => window.foyerTest?.scene?.());
 }
 
-/** Points across the middle of what shows of `sheet`, `down` of the way down it. */
 async function across(page: Page, sheet: Locator, down: number): Promise<Point[]> {
   const shown = await shownOf(page, sheet);
   return Array.from({ length: 20 }, (_, step) => ({
@@ -199,7 +212,6 @@ async function across(page: Page, sheet: Locator, down: number): Promise<Point[]
   }));
 }
 
-/** Points down what shows of `sheet`, through the middle of its height, `along` across it. */
 async function down(page: Page, sheet: Locator, along: number): Promise<Point[]> {
   const shown = await shownOf(page, sheet);
   return Array.from({ length: 20 }, (_, step) => ({
@@ -208,7 +220,11 @@ async function down(page: Page, sheet: Locator, along: number): Promise<Point[]>
   }));
 }
 
-/** What shows of `sheet` above `palette`, whose inks are drawn in their own colours. */
+async function middleOf(locator: Locator): Promise<Point> {
+  const box = await boxOf(locator);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 async function above(page: Page, sheet: Locator, palette: Locator) {
   const shown = await shownOf(page, sheet);
   const { y } = await boxOf(palette);

@@ -6,7 +6,8 @@ const day = 24 * 60 * 60 * 1000;
 /** How long a device remembers a pen after it last touched a page, in milliseconds. */
 export const penRemembered = 30 * day;
 
-/** Whether a device a pen last touched at `touchedAt`, or never when null, remembers it at `now`. */
+/** Whether a device that a pen last touched at `touchedAt`, or never when null, still remembers
+ *  it at `now`. */
 export function remembersPen(touchedAt: number | null, now: number): boolean {
   return touchedAt !== null && now - touchedAt < penRemembered;
 }

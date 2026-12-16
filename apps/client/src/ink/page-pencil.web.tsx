@@ -16,10 +16,8 @@ import { penTouched, usePenSeen } from "./pen-seen";
 import { PenStroke, strokeOf } from "./pen-stroke";
 import { usePencilChoice } from "./pencil-choice";
 
-/** How long a stroke a pen lifted stays drawn over the page once the page has it, while the page
- *  draws its ink again, in milliseconds; and how long at most, if the page never shows it. */
-const drawnAgainWithin = 300;
-const shownWithin = 3000;
+const liftedKeptAfterShownMs = 300;
+const liftedKeptAtMostMs = 3000;
 
 type Lifted = { ids: readonly string[]; stroke: Stroke; liftedAt: number; shownAt: number | null };
 
@@ -27,12 +25,9 @@ type Pen = { stroke: PenStroke } | { erasing: PenPoint };
 
 const noInk: readonly ShownInk[] = [];
 
-/** A pen over a page on the web, such as a drawing tablet's or a touch screen's. It writes from its
- *  first touch, as the Apple Pencil does on the iPad: it adds what it writes, on the page, or on
- *  another page the page shows in a box, `inkFrom`, that the stroke lies wholly within, and erases
- *  the strokes the eraser, or the pen's own eraser, passes over, of either, hiding them with
- *  `onErasing` until it lifts. Once the browser has seen a pen, its tools show at the page's foot
- *  while nothing lies in front of it. Phones show ink but never write it. */
+/** A pen over a page on the web, such as a tablet's, writing and erasing from its first touch, as
+ *  `useInkWriting` does. Once the browser has seen a pen, its palette shows at the page's foot
+ *  while nothing lies in front. Phones show ink but never write it. */
 export function PagePencil({
   pageId,
   strokes,
@@ -128,7 +123,7 @@ export function PagePencil({
   useEffect(() => {
     if (lifted.length === 0) return;
     const until = ({ liftedAt, shownAt }: Lifted) =>
-      shownAt === null ? liftedAt + shownWithin : shownAt + drawnAgainWithin;
+      shownAt === null ? liftedAt + liftedKeptAtMostMs : shownAt + liftedKeptAfterShownMs;
     const next = Math.min(...lifted.map(until));
     const timer = setTimeout(
       () => {

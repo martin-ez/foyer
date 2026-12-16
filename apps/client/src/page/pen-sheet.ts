@@ -1,16 +1,18 @@
 import { createContext, useContext } from "react";
 import type { Camera } from "./sheet-camera";
 
-/** Where a pen was on a page, in the page's points, when, in milliseconds by the page's clock, and
- *  what it told: how hard it pressed, from 0 to 1, and, when it can tell, its tilt in radians: how
- *  far it leans from flat, and which way it points from its tip, from the page's right turning
- *  towards its bottom. */
+/** Where a pen was on a page, in the page's points, and what it told there. */
 export type PenPoint = {
   x: number;
   y: number;
+  /** When, in milliseconds by the page's clock. */
   time: number;
+  /** How hard it pressed, from 0 to 1. */
   pressure: number;
+  /** How far it leans from flat, in radians, when it can tell. */
   altitude?: number;
+  /** Which way it points from its tip, in radians from the page's right towards its bottom, when
+   *  it can tell. */
   azimuth?: number;
 };
 

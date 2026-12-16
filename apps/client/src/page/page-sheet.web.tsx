@@ -46,8 +46,7 @@ import { useWriting } from "./writing";
 
 /** A page on the desk, drawn by Skia, fitted as its layout asks. Pinching, or ctrl and scrolling,
  *  zooms it, or from its fitted size moves between papers where its view lets it. Dragging or
- *  scrolling moves it, down from its top pulls off a paper it lies on, and a still click taps. A
- *  pen writes on it, through `pencil`, unless that lets it move the page as a finger does. */
+ *  scrolling moves it, down from its top pulls off a paper it lies on, and a still click taps. */
 export function PageSheet({
   size,
   ruling,
@@ -79,9 +78,9 @@ export function PageSheet({
    *  a canvas stacked among `children` at its level, drawn again only when given a new element and
    *  shown from pictures of it while the page moves and zooms, unless it's `live`. */
   layers?: readonly DrawnLayer[];
-  /** Views over the whole page, unturned with it, that hear a pen on it through `usePenSheet` and
-   *  take the touches they ask for, such as a pen's tools: a pen touching them, or what the page
-   *  holds in `controls`, doesn't write. */
+  /** Views over the page, unturned with it, that take the touches they ask for, such as a pen's
+   *  tools. A pen elsewhere on the page, but for `controls`, writes through them, which hear it
+   *  with `usePenSheet`, unless they let it move the page as a finger does. */
   pencil?: ReactNode;
   /** Views a view draws around the page and over it rather than on it, such as the hours beside a
    *  day and the line of now, laid out in the page's points, sized for the screen by
@@ -529,8 +528,6 @@ function fitsAs(
 }
 
 type Gestures = {
-  /** A pen, which writes while `down` says so, as it touches `target`, rather than moving the
-   *  page or reaching what's under it. Its points are on the screen, from the page's top-left. */
   pen: {
     down(target: EventTarget | null, point: PenPoint, erasing: boolean): boolean;
     move(points: readonly PenPoint[]): void;
@@ -576,7 +573,6 @@ type SafariTrackpadPinch = Event & { scale: number; clientX: number; clientY: nu
 
 const still: Point = { x: 0, y: 0 };
 
-/** The button a pen's eraser end presses, as pointer events number it. */
 const penEraserButton = 5;
 
 const wheelLetsGoAfter = 150;
