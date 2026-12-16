@@ -15,6 +15,7 @@ import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
+import type { LineExtra } from "../text/line-choices";
 import { PageText } from "../text/page-text";
 import { TextAcross, textTakesBar } from "../text/text-bar";
 import { useTextEditing } from "../text/text-editing";
@@ -158,7 +159,17 @@ function ShownPage({
   );
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
-  const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes);
+  const freshNote = page.kind === "item" ? sync.freshNoteOf(page.itemId) : undefined;
+  const takesReferences = pageItem !== undefined ? !archived : freshNote !== undefined;
+  const sticks = takesReferences && page.kind === "item";
+  const extras = useMemo(
+    (): readonly LineExtra[] =>
+      sticks
+        ? [{ name: "Stick something", picture: "sticker", act: () => setStickingOn(pageId) }]
+        : [],
+    [sticks, pageId],
+  );
+  const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes, extras);
   const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
   const waits = useRef({ editing, at: textWaits?.at });
   waits.current = { editing, at: textWaits?.at };
@@ -245,8 +256,6 @@ function ShownPage({
     const dropped = dropOnDayPage(pageId, size, to.y);
     if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
   };
-  const freshNote = page.kind === "item" ? sync.freshNoteOf(page.itemId) : undefined;
-  const takesReferences = pageItem !== undefined ? !archived : freshNote !== undefined;
   const tickSticker = (sticker: Sticker, done: boolean) => {
     const item = state.items.get(sticker.itemId);
     const onDay = item?.repeat && sticker.occurrence !== "" ? sticker.occurrence : undefined;

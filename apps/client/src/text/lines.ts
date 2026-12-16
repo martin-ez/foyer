@@ -280,10 +280,15 @@ export function toggleStyle(typing: Typing, rules: LineRules, style: "bold" | "i
   return rules.fits(changed) ? withLine(typing, changed, selection) : typing;
 }
 
-/** Turns the caret's line, or the lines picked, into another kind, stepping them out as far as the
- *  kind must. */
-export function turnInto(typing: Typing, rules: LineRules, kind: LineKind): Typing {
-  const range = acted(typing);
+/** Turns the caret's line, or the lines picked, or the line `lineId` when it's given, into another
+ *  kind, stepping them out as far as the kind must. */
+export function turnInto(
+  typing: Typing,
+  rules: LineRules,
+  kind: LineKind,
+  lineId?: string,
+): Typing {
+  const range = acted(typing, lineId);
   if (!range || !rules.kinds.includes(kind)) return typing;
   const lines = typing.lines.map((line, index) =>
     index < range.first || index > range.last ? line : { ...line, ...turnedTo(rules, line, kind) },
@@ -291,9 +296,57 @@ export function turnInto(typing: Typing, rules: LineRules, kind: LineKind): Typi
   return { ...typing, lines };
 }
 
+/** A new empty line right under the line `lineId`, at its depth, of `kind`, or of the kind Return
+ *  makes after it, with the caret in it, as a line's + adds one. */
+export function addLineBelow(
+  typing: Typing,
+  rules: LineRules,
+  lineId: string,
+  kind?: LineKind,
+): Typing {
+  const index = typing.lines.findIndex(({ id }) => id === lineId);
+  const line = typing.lines[index];
+  if (!line) return typing;
+  const made = kind !== undefined && rules.kinds.includes(kind) ? kind : rules.after(line.kind);
+  const added: Line = {
+    id: rules.newId(),
+    kind: made,
+    depth: depthFor(rules, made, line.depth),
+    text: "",
+  };
+  const lines = [...typing.lines];
+  lines.splice(index + 1, 0, added);
+  return { lines, caret: { lineId: added.id, selection: collapsed(0) }, picked: null };
+}
+
+/** Deletes the line `lineId` with what's under it, as its menu does, the caret going to the end of
+ *  the line above, or the start of the one below, and leaving at least one empty line. */
+export function deleteLine(typing: Typing, rules: LineRules, lineId: string): Typing {
+  const range = acted(typing, lineId);
+  if (!range) return typing;
+  return deleteRange(typing, rules, {
+    first: range.first,
+    last: underEnd(typing.lines, range) - 1,
+  });
+}
+
+/** Empties the line `lineId`, the caret at its start, as choosing from the / menu takes away the /
+ *  and what was typed after it. */
+export function emptyLine(typing: Typing, lineId: string): Typing {
+  const line = typing.lines.find(({ id }) => id === lineId);
+  return line ? withLine(typing, { ...line, text: "" }, collapsed(0)) : typing;
+}
+
 function deletePicked(typing: Typing, rules: LineRules): Typing {
   const range = acted(typing);
-  if (!range) return typing;
+  return range ? deleteRange(typing, rules, range) : typing;
+}
+
+function deleteRange(
+  typing: Typing,
+  rules: LineRules,
+  range: { first: number; last: number },
+): Typing {
   const lines = [...typing.lines];
   lines.splice(range.first, range.last - range.first + 1);
   const above = lines[range.first - 1];

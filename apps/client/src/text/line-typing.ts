@@ -1,10 +1,14 @@
 import { useRef, useState } from "react";
+import { choicesFor, type LineChoice, type LineExtra, nextKind, slashQuery } from "./line-choices";
 import type { LineKey } from "./line-keys";
 import { LineUndo } from "./line-undo";
 import {
+  addLineBelow,
   backspaceAtStart,
   type Caret,
   canStep,
+  deleteLine,
+  emptyLine,
   type Line,
   type LineKind,
   type LineRules,
@@ -38,9 +42,31 @@ export type LinePlace = {
   tick?(lineId: string): void;
   /** Opens a task. */
   open?(lineId: string): void;
+  /** Picks a task's date, as the date button over the keyboard does. */
+  date?(lineId: string): void;
+  /** What the place offers in the menu of kinds besides them, such as sticking something on a
+   *  page. */
+  readonly extras?: readonly LineExtra[];
   /** Stops typing, as Escape does. */
   finish(): void;
 };
+
+/** Where a menu of kinds was opened from, which says where it lies and what choosing does: the
+ *  strip over the keyboard's + turns an empty line into the kind or adds a line of it below, and
+ *  the others turn the line into it. */
+export type KindsFrom = "slash" | "strip" | "handle" | "words";
+
+/** A menu open over the lines: the kinds, the one Return takes highlighted, or a line's own menu,
+ *  opened by its grip. */
+export type LineMenu =
+  | {
+      readonly kind: "kinds";
+      readonly from: KindsFrom;
+      readonly lineId: string;
+      readonly choices: readonly LineChoice[];
+      readonly highlight: number;
+    }
+  | { readonly kind: "line"; readonly lineId: string };
 
 /** A request to put the caret in a line, at a selection. Each new request has a new serial. */
 export type FocusRequest = { lineId: string; selection: Selection; serial: number };
@@ -53,6 +79,16 @@ export type LineTyping = {
   readonly caretLineId: string | null;
   /** The ids of the lines picked whole. */
   readonly picked: ReadonlySet<string>;
+  /** Whether words are selected in the caret's line. */
+  readonly selecting: boolean;
+  /** Whether the keyboard's focus is in one of the lines. */
+  readonly focused: boolean;
+  /** The menu open over the lines, if any. */
+  readonly menu: LineMenu | null;
+  /** The kinds of line the place takes. */
+  readonly kinds: readonly LineKind[];
+  /** Whether the lines can be changed now. */
+  readonly editable: boolean;
   readonly focusRequest: FocusRequest | null;
   /** The caret's line and selection now, or null. */
   caret(): Caret | null;
@@ -75,7 +111,30 @@ export type LineTyping = {
   /** Ticks or unticks a task by its ring. */
   tick(lineId: string): void;
   turnInto(kind: LineKind): void;
+  /** Turns the caret's line into the next of text and the headings, as Aa over the keyboard does. */
+  nextKind(): void;
   toggleStyle(style: "bold" | "italic"): void;
+  /** Opens the kinds from the strip over the keyboard, the menu of the line `lineId`, or the strip
+   *  over selected words. */
+  openKinds(from: Exclude<KindsFrom, "slash">, lineId?: string): void;
+  /** Opens the menu of the line `lineId`, as tapping its grip does. */
+  openLineMenu(lineId: string): void;
+  /** Closes the menu open, leaving a / typed as it is. */
+  closeMenu(): void;
+  /** Takes a choice of the menu of kinds open. */
+  choose(choice: LineChoice): void;
+  /** Adds an empty line under the line `lineId`, as its + does. */
+  addBelow(lineId: string): void;
+  /** Deletes the line `lineId` with what's under it, as its menu does. */
+  remove(lineId: string): void;
+  /** Whether the line `lineId` is a task the place opens. */
+  opens(lineId: string): boolean;
+  /** Opens the task `lineId`, as its menu does. */
+  open(lineId: string): void;
+  /** Picks the date of the task `lineId`, or null where the place doesn't. */
+  readonly date: ((lineId: string) => void) | null;
+  /** Stops typing, as Done does. */
+  finish(): void;
   /** Takes back the last change, as ⌘Z does. */
   undo(): void;
   /** Forgets every change kept for Undo, as when the lines are changed some other way. */
@@ -90,6 +149,11 @@ export function useLineTyping(place: LinePlace): LineTyping {
   const [typed, setTyped] = useState<{ lineId: string; text: string } | null>(null);
   const [picked, setPicked] = useState<Typing["picked"]>(null);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [slash, setSlash] = useState<{ lineId: string; dismissed: boolean } | null>(null);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [highlight, setHighlight] = useState(0);
   const selection = useRef<Selection>({ start: 0, end: 0 });
   const [undo] = useState(() => new LineUndo());
   const serial = useRef(0);
@@ -108,12 +172,16 @@ export function useLineTyping(place: LinePlace): LineTyping {
     serial.current += 1;
     setFocusRequest({ ...caret, serial: serial.current });
   };
+  const keepSelection = (at: Selection) => {
+    selection.current = at;
+    setSelecting(at.start !== at.end);
+  };
   const show = (next: Typing) => {
     const line = next.lines.find(({ id }) => id === next.caret.lineId);
     setTyped(line ? { lineId: line.id, text: line.text } : null);
     setCaretLineId(next.caret.lineId);
     setPicked(next.picked);
-    selection.current = next.caret.selection;
+    keepSelection(next.caret.selection);
     requestFocus(next.caret);
   };
   const apply = (before: Typing, next: Typing, typed = true): boolean => {
@@ -122,13 +190,14 @@ export function useLineTyping(place: LinePlace): LineTyping {
       return false;
     }
     if (!place.editable) return true;
+    setOpened(null);
     const typingIn = onlyTextOf(before, next);
     undo.keep(before, typed ? typingIn : null, Date.now());
     if (typingIn !== null) {
       const line = next.lines.find(({ id }) => id === typingIn);
       if (!line) return true;
       setTyped({ lineId: line.id, text: line.text });
-      selection.current = next.caret.selection;
+      keepSelection(next.caret.selection);
       place.type(line);
       if (!typed) requestFocus(next.caret);
       return true;
@@ -149,11 +218,85 @@ export function useLineTyping(place: LinePlace): LineTyping {
     show(back);
   };
   const now = typingNow();
+  const extras = place.extras ?? noExtras;
+  const menu = menuOf();
+  function menuOf(): LineMenu | null {
+    if (opened?.kind === "line") return opened;
+    if (opened) {
+      const choices = choicesFor(rules.kinds, opened.from === "strip" ? extras : noExtras);
+      return { ...opened, kind: "kinds", choices, highlight: within(highlight, choices) };
+    }
+    const line = caretLine();
+    const query = line && slash?.lineId === line.id && !slash.dismissed && slashQuery(line.text);
+    if (!line || typeof query !== "string") return null;
+    const choices = choicesFor(rules.kinds, extras, query);
+    if (choices.length === 0) return null;
+    return {
+      kind: "kinds",
+      from: "slash",
+      lineId: line.id,
+      choices,
+      highlight: within(highlight, choices),
+    };
+  }
+  const leaveMenus = () => {
+    setOpened(null);
+    setSlash(null);
+    setHighlight(0);
+  };
+  const choose = (choice: LineChoice) => {
+    if (menu?.kind !== "kinds") return;
+    const { from, lineId } = menu;
+    leaveMenus();
+    if ("extra" in choice) {
+      if (from === "slash") acting((typing) => emptyLine(typing, lineId), lineId);
+      choice.extra.act();
+      return;
+    }
+    const { kind } = choice.kind;
+    const text = lines.find(({ id }) => id === lineId)?.text;
+    acting(
+      (typing) => {
+        if (from === "slash") return turnInto(emptyLine(typing, lineId), rules, kind, lineId);
+        if (from === "strip" && text !== "") return addLineBelow(typing, rules, lineId, kind);
+        return turnInto(typing, rules, kind, lineId);
+      },
+      lineId,
+      false,
+    );
+  };
+  const inMenu = (key: LineKey): boolean => {
+    if (!menu) return false;
+    if (key === "escape") {
+      if (menu.kind === "kinds" && menu.from === "slash") {
+        setSlash({ lineId: menu.lineId, dismissed: true });
+      } else setOpened(null);
+      return true;
+    }
+    if (menu.kind !== "kinds") return false;
+    const { choices } = menu;
+    if (key === "up" || key === "down") {
+      const by = key === "up" ? -1 : 1;
+      setHighlight((menu.highlight + by + choices.length) % choices.length);
+      return true;
+    }
+    if (key === "return") {
+      const choice = choices[menu.highlight];
+      if (choice) choose(choice);
+      return true;
+    }
+    return false;
+  };
 
   return {
     lines,
     caretLineId,
     picked: new Set(now ? pickedLines(now).map(({ id }) => id) : []),
+    selecting,
+    focused,
+    menu,
+    kinds: rules.kinds,
+    editable: place.editable,
     focusRequest,
     caret: () =>
       caretLineId === null ? null : { lineId: caretLineId, selection: selection.current },
@@ -163,27 +306,41 @@ export function useLineTyping(place: LinePlace): LineTyping {
       setTyped(line ? { lineId, text: line.text } : null);
       setCaretLineId(lineId);
       setPicked(null);
-      selection.current = at;
+      if (lineId !== caretLineId) leaveMenus();
+      keepSelection(at);
       requestFocus({ lineId, selection: at });
     },
     focus: (lineId) => {
+      setFocused(true);
       if (lineId === caretLineId) return;
       if (caretLineId !== null) place.leave(caretLineId);
       const line = place.lines.find(({ id }) => id === lineId);
       setTyped(line ? { lineId, text: line.text } : null);
       setCaretLineId(lineId);
       setPicked(null);
-      selection.current = { start: 0, end: 0 };
+      leaveMenus();
+      keepSelection({ start: 0, end: 0 });
     },
     select: (lineId, at) => {
-      if (lineId === caretLineId) selection.current = at;
+      if (lineId === caretLineId) keepSelection(at);
     },
-    leave: (lineId) => place.leave(lineId),
+    leave: (lineId) => {
+      setFocused(false);
+      place.leave(lineId);
+    },
     change: (lineId, text) => {
       if (lineId !== caretLineId) return;
+      const was = caretLine()?.text ?? "";
+      if (menu?.kind === "kinds" && text.includes("\n") && !was.includes("\n")) {
+        inMenu("return");
+        return;
+      }
+      if (was === "" && text === "/") setSlash({ lineId, dismissed: false });
+      setHighlight(0);
       acting((typing) => typeText(typing, rules, text));
     },
     press: (key) => {
+      if (inMenu(key)) return true;
       const before = typingNow();
       if (!before) return false;
       const line = caretLine();
@@ -209,6 +366,9 @@ export function useLineTyping(place: LinePlace): LineTyping {
         case "pickDown":
           setPicked(pickLines(before, key === "pickUp" ? -1 : 1).picked);
           return true;
+        case "up":
+        case "down":
+          return false;
         case "bold":
         case "italic":
           apply(before, toggleStyle(before, rules, key), false);
@@ -240,8 +400,42 @@ export function useLineTyping(place: LinePlace): LineTyping {
     turnInto: (kind) => {
       acting((typing) => turnInto(typing, rules, kind), undefined, false);
     },
+    nextKind: () => {
+      const line = caretLine();
+      if (!line) return;
+      acting((typing) => turnInto(typing, rules, nextKind(line.kind, rules.kinds)), line.id, false);
+    },
     toggleStyle: (style) => {
       acting((typing) => toggleStyle(typing, rules, style), undefined, false);
+    },
+    openKinds: (from, lineId = caretLineId ?? undefined) => {
+      if (lineId === undefined || !place.editable) return;
+      setHighlight(0);
+      setOpened({ kind: "kinds", from, lineId });
+    },
+    openLineMenu: (lineId) => {
+      if (place.editable) setOpened({ kind: "line", lineId });
+    },
+    closeMenu: () => {
+      inMenu("escape");
+    },
+    choose,
+    addBelow: (lineId) => {
+      acting((typing) => addLineBelow(typing, rules, lineId), lineId, false);
+    },
+    remove: (lineId) => {
+      acting((typing) => deleteLine(typing, rules, lineId), lineId, false);
+    },
+    opens: (lineId) =>
+      place.open !== undefined && lines.find(({ id }) => id === lineId)?.kind === "task",
+    open: (lineId) => {
+      setOpened(null);
+      if (lines.find(({ id }) => id === lineId)?.kind === "task") place.open?.(lineId);
+    },
+    date: place.date ? (lineId) => place.date?.(lineId) : null,
+    finish: () => {
+      leaveMenus();
+      place.finish();
     },
     undo: () => undoLast(typingNow()),
     forget: () => undo.forget(),
@@ -250,8 +444,21 @@ export function useLineTyping(place: LinePlace): LineTyping {
       setCaretLineId(null);
       setTyped(null);
       setPicked(null);
+      setSelecting(false);
+      setFocused(false);
+      leaveMenus();
     },
   };
+}
+
+type Opened =
+  | { kind: "kinds"; from: Exclude<KindsFrom, "slash">; lineId: string }
+  | { kind: "line"; lineId: string };
+
+const noExtras: readonly LineExtra[] = [];
+
+function within(highlight: number, choices: readonly LineChoice[]): number {
+  return Math.max(0, Math.min(highlight, choices.length - 1));
 }
 
 function onlyTextOf(before: Typing, next: Typing): string | null {

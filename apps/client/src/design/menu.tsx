@@ -1,8 +1,30 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { type HostInstance, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  type HostInstance,
+  Pressable,
+  ScrollView,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
+import { useReduceMotion } from "./motion";
+import { Motion, MovedView } from "./motion-value";
+import type { MovedLook } from "./moved-look";
 import { Picture, type PictureName } from "./pictures";
 import { choice, sheet, text, textState } from "./styles";
-import { colours, lines, radii, sizes, spacing } from "./tokens";
+import {
+  boxShadow,
+  colours,
+  depth,
+  liftedMenu,
+  lines,
+  paces,
+  radii,
+  sizes,
+  spacing,
+} from "./tokens";
 
 /** A menu at the end of a view's title row, opened by its dots, named by `label` for screen
  *  readers. While it's `open`, its `children` lie under it: its items, or what one of them
@@ -127,7 +149,156 @@ export function MenuPanel({ heading, children }: { heading?: string; children: R
   );
 }
 
+/** What lifts out of where it's called while `shown`, such as the / menu: it rises at Touch from
+ *  `from` its place and goes at Put away, taking no touches meanwhile, or with Reduce Motion on
+ *  only fades. */
+export function Lifted({
+  shown,
+  from,
+  style,
+  children,
+}: {
+  shown: boolean;
+  from: "below" | "above";
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const [motion] = useState(() => new Motion(0));
+  const [kept, setKept] = useState(shown);
+  const last = useRef(children);
+  if (shown) last.current = children;
+  if (shown && !kept) setKept(true);
+  const reduce = useReduceMotion();
+  useLayoutEffect(() => {
+    if (shown) {
+      motion.to(1, paces.touch);
+      return;
+    }
+    motion.to(0, paces.putAway, ({ finished }) => {
+      if (finished) setKept(false);
+    });
+  }, [shown, motion]);
+  if (!kept) return null;
+  return (
+    <MovedView
+      motion={motion}
+      look={reduce ? fading : from === "below" ? liftingDown : liftingUp}
+      style={[
+        style,
+        from === "below" ? styles.fromTop : styles.fromBottom,
+        shown ? null : styles.going,
+      ]}
+    >
+      {last.current}
+    </MovedView>
+  );
+}
+
+/** A small menu lifted out of what opens it, such as the / menu under the caret or a line's own
+ *  menu beside its grip, on sticker paper, named by `label` for screen readers, with a `heading`
+ *  over its rows when there's one to say what they do. */
+export function LiftedMenu({
+  label,
+  heading,
+  children,
+}: {
+  label: string;
+  heading?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View accessibilityRole="menu" accessibilityLabel={label} style={styles.lifted}>
+      {heading ? <Text style={styles.liftedHeading}>{heading}</Text> : null}
+      {children}
+    </View>
+  );
+}
+
+/** What goes before a lifted menu's row: a short mark, such as H1, or a picture. */
+export type RowMark = { text: string } | { picture: PictureName };
+
+/** One row of a lifted menu, named by its `title`, after its `mark` and before a `hint`, such as
+ *  the Markdown or the keys that do the same. `highlighted` while Return takes it. */
+export function LiftedMenuItem({
+  title,
+  mark,
+  hint,
+  highlighted = false,
+  onPress,
+}: {
+  title: string;
+  mark: RowMark;
+  hint?: string;
+  highlighted?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="menuitem"
+      accessibilityLabel={title}
+      aria-selected={highlighted}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.liftedItem,
+        highlighted ? styles.highlighted : null,
+        pressed ? styles.pressed : null,
+      ]}
+    >
+      <View style={styles.liftedMark}>
+        {"text" in mark ? (
+          <Text style={text.tag}>{mark.text}</Text>
+        ) : (
+          <Picture picture={mark.picture} size={sizes.icon.button} colour={colours.strong} />
+        )}
+      </View>
+      <Text style={[text.smallButton, styles.liftedTitle]} numberOfLines={1}>
+        {title}
+      </Text>
+      {hint ? <Text style={text.detail}>{hint}</Text> : null}
+    </Pressable>
+  );
+}
+
+const lifting = { at: [0, 1], is: [liftedMenu.scale, 1] };
+const fading: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
+const liftingDown: MovedLook = {
+  ...fading,
+  translateY: { at: [0, 1], is: [-liftedMenu.rise, 0] },
+  scale: lifting,
+};
+const liftingUp: MovedLook = {
+  ...fading,
+  translateY: { at: [0, 1], is: [liftedMenu.rise, 0] },
+  scale: lifting,
+};
+
 const styles = StyleSheet.create({
+  fromTop: { transformOrigin: "left top" },
+  fromBottom: { transformOrigin: "left bottom" },
+  going: { pointerEvents: "none" },
+  lifted: {
+    width: sizes.typing.menu.width,
+    paddingBottom: spacing.extraSmall,
+    backgroundColor: colours.sticker,
+    borderRadius: radii.menu,
+    boxShadow: boxShadow(depth.lifted),
+  },
+  liftedHeading: {
+    ...text.label,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.extraSmall,
+    paddingHorizontal: spacing.medium,
+  },
+  liftedItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.small,
+    minHeight: sizes.typing.menu.row,
+    paddingHorizontal: spacing.medium,
+  },
+  liftedMark: { width: sizes.typing.menu.mark, alignItems: "center" },
+  liftedTitle: { flex: 1 },
+  highlighted: { backgroundColor: colours.picked },
   more: {
     width: sizes.touchTarget,
     height: sizes.touchTarget,

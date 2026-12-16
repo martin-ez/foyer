@@ -18,6 +18,7 @@ import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { BlockDrafts } from "./block-drafts";
 import { lineOf, markdownOf, pageLineRules } from "./line-blocks";
+import type { LineExtra } from "./line-choices";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
 import type { Line } from "./lines";
 import {
@@ -70,9 +71,9 @@ export type TextEditing = {
   finish(): void;
 };
 
-/** Edits the text on a page, unless `readOnly`, such as an archived space's, and that of the pages
- *  in `inBoxes`, where text placed within a box goes and stays. Sends a block's text when typing
- *  pauses or the caret leaves it, and ends editing offline or when the page changes. */
+/** Edits the text on a page, unless `readOnly`, and that of the pages in `inBoxes`, offering
+ *  `extras` in its menu of kinds. Sends a block's text when typing pauses or the caret leaves it,
+ *  and ends editing offline or when the page changes. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,
@@ -80,6 +81,7 @@ export function useTextEditing(
   sync: HouseholdSync,
   readOnly = false,
   inBoxes: readonly PageInBox[] = noBoxes,
+  extras: readonly LineExtra[] = noExtras,
 ): TextEditing {
   const editable = !readOnly && state.status === "up-to-date";
   const [placing, setPlacing] = useState(false);
@@ -143,6 +145,7 @@ export function useTextEditing(
       drafts.type(line.id, markdownOf(line));
     },
     leave: (lineId) => drafts.leave(lineId),
+    extras,
     finish,
   };
   const typing = useLineTyping(place);
@@ -276,3 +279,5 @@ export function useTextEditing(
 }
 
 const noBoxes: readonly PageInBox[] = [];
+
+const noExtras: readonly LineExtra[] = [];
