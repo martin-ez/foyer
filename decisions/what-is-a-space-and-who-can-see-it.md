@@ -1,7 +1,7 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98 and #328
+Decided in #10, #13, #30, #72, #98, #328 and #753
 
-**Applies when:** creating, renaming, colouring, archiving or restoring a space, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
+**Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
 **Answer:**
 - **Spaces decide who sees what.** Every task, event and note lives in exactly one space, and every member who can see a space can see and edit its items. There are no rules for single items. Moving an item to another space changes who sees it.
@@ -13,7 +13,7 @@ Decided in #10, #13, #30, #72, #98 and #328
 - **Calendar pages are the exception:** their ink and typed text are always the whole household's, while the stickers under them keep their own space's visibility. Private handwriting belongs in a personal notebook or on an item's body page.
 - **Archiving** replaces deleting: a finished space is archived, and can be restored.
   - An archived space and its items leave every list and space picker for everyone, until restored. Everything is kept, and devices keep receiving it, so restoring is instant.
-  - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.": changing its items, creating items in it or moving them in or out, changing its items' stickers on any page, making or writing on its pages and its items' pages, and renaming it. In an archived space a member does not see, a change is refused as for any space they do not see.
+  - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.": changing its items and its list's lines, creating items in it or moving them in or out, changing its items' stickers on any page, making or writing on its pages and its items' pages, and renaming it or showing or hiding its done tasks. In an archived space a member does not see, a change is refused as for any space they do not see.
   - Its items' stickers stay on calendar pages, read-only and fixed, so the calendar keeps its history. The household's ink and text there can still change around them.
   - Its Google calendar stays in Google, unread and unwritten until restored (`where-do-calendar-events-live.md`).
   - Its name still counts: creating a space with it adds a number, and renaming to it is refused with "An archived space is called “Home”." Restoring never renames.
@@ -27,6 +27,7 @@ Decided in #10, #13, #30, #72, #98 and #328
   - **The palette:** eight muted notebook-cover colours, stored by name, in this order: `terracotta`, `sage`, `berry`, `slate`, `ochre`, `plum`, `teal`, `moss`. The names are the contract; how they look is design. An unknown or empty name is drawn neutral grey.
   - **A new space** takes the first colour that no space its creator sees uses, archived ones left out; once all eight are used, the least used, the earliest on a tie. The device sends it in `SpaceCreate`'s `colour`, so a space made offline has it at once. The household stores an empty or unknown colour as the one it works out the same way. The "Personal" space made on joining gets its colour the same way.
   - **Changing it:** whoever can rename a space. The household refuses names outside the palette, the Inbox (always grey), and archived spaces. Restoring keeps the colour.
+- **Done tasks:** each space shows its done tasks in its list, or hides them, the same for everyone who sees it, shown by default. Whoever can rename a space can change it. The household refuses it on the Inbox, whose done tasks always show, and on archived spaces. Restoring keeps it. Text, headings, notes and events never hide (`what-does-a-spaces-list-hold.md`).
 - **Storage:** the `spaces` table holds:
   - `id`: a UUID version 7, made by the creating device, or by the server for the Inbox and "Personal" space it makes on joining;
   - `kind`: `inbox`, `personal` or `shared`;
@@ -35,7 +36,10 @@ Decided in #10, #13, #30, #72, #98 and #328
   - `created_by`, `created_at`;
   - `archived`, with `archived_at` and `archived_change_id`;
   - `colour`, with `colour_at` and `colour_change_id`, empty for the Inbox.
-- **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived` and `colour`.
+  - `show_done`, true unless someone hid the space's done tasks, with `show_done_at` and `show_done_change_id`.
+- **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}`, `SpaceSetShowDone {space_id, show_done}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour, whether done tasks show and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived`, `colour` and `show_done`.
+
+Not built yet: showing or hiding a space's done tasks in the app, #760.
 
 **Why:**
 - One rule per container is easier to understand and enforce than permissions on each item.
@@ -45,6 +49,7 @@ Decided in #10, #13, #30, #72, #98 and #328
 - The calendar is the household's board, like one on the fridge; one shared layer of ink avoids separate boards or layers.
 - Unique names keep spaces apart in every list without revealing anyone's private spaces.
 - A colour tells spaces apart where their items meet, such as on Today. Storing it lets people choose it and keeps it the same everywhere; storing a name lets the palette change without conversion.
+- Done tasks are shown or hidden for a whole space, so everyone who shares it sees the same list, and a long list of chores can stay short without losing the record of what got done.
 - Archiving tidies lists without loss, and can be undone. Read-only keeps a restore exact, stickers on the calendar keep its history, and counting archived names means restoring never renames.
 
 **Rejected:**

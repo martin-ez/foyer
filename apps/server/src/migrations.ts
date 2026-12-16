@@ -596,6 +596,34 @@ export const householdMigrations: readonly Migration[] = [
     CHECK ((starts_on IS NULL) != (starts_at IS NULL))
   );
   CREATE INDEX other_events_by_seq ON other_events (seq)`,
+  (sql) => {
+    sql.exec(`ALTER TABLE spaces ADD COLUMN show_done INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE spaces ADD COLUMN show_done_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE spaces ADD COLUMN show_done_change_id TEXT NOT NULL DEFAULT ''`);
+    const spaces = sql.exec<{ spaces: number }>("SELECT EXISTS (SELECT 1 FROM spaces) AS spaces");
+    if (!spaces.one().spaces) return;
+    const seq = sql
+      .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+      .one().seq;
+    sql.exec("UPDATE spaces SET seq = ?", seq);
+  },
+  `CREATE TABLE list_lines (
+    id TEXT PRIMARY KEY,
+    space_id TEXT NOT NULL REFERENCES spaces (id),
+    parent_id TEXT,
+    position TEXT NOT NULL,
+    place_at INTEGER NOT NULL,
+    place_change_id TEXT NOT NULL,
+    markdown TEXT NOT NULL,
+    markdown_at INTEGER NOT NULL,
+    markdown_change_id TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES members (id),
+    created_at INTEGER NOT NULL,
+    seq INTEGER NOT NULL
+  );
+  CREATE INDEX list_lines_by_seq ON list_lines (seq);
+  CREATE INDEX list_lines_by_space ON list_lines (space_id, parent_id);
+  CREATE INDEX list_lines_by_parent ON list_lines (parent_id) WHERE parent_id IS NOT NULL`,
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

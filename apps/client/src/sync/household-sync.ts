@@ -64,6 +64,7 @@ import {
   ItemSchema,
   RepeatFrom as RepeatFromKind,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Page, PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -152,6 +153,8 @@ export type SyncState = {
   stickers: ReadonlyMap<string, Sticker>;
   /** The completions of the tasks the member sees, by id: one each time a task was ticked. */
   completions: ReadonlyMap<string, Completion>;
+  /** The lines of text in the lists of the spaces the member sees, between their items, by id. */
+  listLines: ReadonlyMap<string, ListLine>;
   /** The text groups on the pages the member sees, by id. */
   textGroups: ReadonlyMap<string, TextGroup>;
   /** The blocks of those text groups, by id. */
@@ -311,6 +314,7 @@ export class HouseholdSync {
   readonly #items = new Map<string, { seq: bigint; item: Item }>();
   readonly #stickers = new Map<string, { seq: bigint; sticker: Sticker }>();
   readonly #completions = new Map<string, { seq: bigint; completion: Completion }>();
+  readonly #listLines = new Map<string, { seq: bigint; line: ListLine }>();
   readonly #googleConnections = new Map<string, { seq: bigint; connection: GoogleConnection }>();
   readonly #otherCalendars = new Map<string, { seq: bigint; calendar: OtherCalendar }>();
   readonly #otherEvents = new Map<string, { seq: bigint; event: OtherEvent }>();
@@ -332,6 +336,7 @@ export class HouseholdSync {
     item: this.#items,
     sticker: this.#stickers,
     completion: this.#completions,
+    listLine: this.#listLines,
     googleConnection: this.#googleConnections,
     otherCalendar: this.#otherCalendars,
     otherEvent: this.#otherEvents,
@@ -1844,6 +1849,9 @@ export class HouseholdSync {
         case "completion":
           this.#completions.set(key.id, { seq, completion: row.value });
           break;
+        case "listLine":
+          this.#listLines.set(key.id, { seq, line: row.value });
+          break;
         case "googleConnection":
           this.#googleConnections.set(key.id, { seq, connection: row.value });
           break;
@@ -2280,6 +2288,7 @@ export class HouseholdSync {
       items,
       stickers,
       completions,
+      listLines: new Map([...this.#listLines].map(([id, { line }]) => [id, line])),
       textGroups,
       textBlocks,
       strokes,
@@ -2440,6 +2449,7 @@ type RowKindName =
   | "item"
   | "sticker"
   | "completion"
+  | "listLine"
   | "googleConnection"
   | "otherCalendar"
   | "otherEvent"
@@ -2454,6 +2464,7 @@ const rowKindNames: Partial<Record<RowKind, RowKindName>> = {
   [RowKind.ITEM]: "item",
   [RowKind.STICKER]: "sticker",
   [RowKind.COMPLETION]: "completion",
+  [RowKind.LIST_LINE]: "listLine",
   [RowKind.GOOGLE_CONNECTION]: "googleConnection",
   [RowKind.OTHER_CALENDAR]: "otherCalendar",
   [RowKind.OTHER_EVENT]: "otherEvent",

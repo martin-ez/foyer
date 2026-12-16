@@ -1,12 +1,12 @@
 # What is an item?
-Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335 and #590
+Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590 and #753
 
 **Applies when:** storing, syncing or changing tasks, events or notes, adding a field or a kind of item, or turning an item into another kind.
 
 **Answer:**
 - **An item is a task, an event or a note,** in the household's one `items` table with its `kind`. Fields one kind does not use are empty. Each item lives in one space, which decides who sees and changes it (`what-is-a-space-and-who-can-see-it.md`), and can have stickers on several pages (`what-is-a-sticker.md`).
 - **Fields of every kind:**
-  - `id`: a UUID version 7 made by the creating device (`what-does-an-id-look-like.md`).
+  - `id`: a UUID version 7 made by the creating device (`what-does-an-id-look-like.md`), which no item or list line has had, but for a line turned into a task.
   - `kind`: `task`, `event` or `note`.
   - `space_id`.
   - `title`: trimmed, at most 500 Unicode code points, and never blank but on a note, which is untitled when it's empty (below).
@@ -14,7 +14,7 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335 and #590
   - `date`: an optional ISO 8601 date (`how-are-dates-and-times-stored.md`). Only the household sets an event's. Notes have none: it is refused on a note in `ItemCreate` and `ItemSetDate`.
   - `created_by`, `created_at`. An event added in Google Calendar has no `created_by`, and Google's time as `created_at`.
   - `parent_id`: the task or note it is under, or empty (`can-items-hold-other-items.md`).
-  - `position`: its place in its list, among items in the same space under the same parent (`how-do-tasks-work.md`). It uses 0-9, A-Z and a-z, never ends in 0, has at most 1,000 characters, and sorts as text, as a fractional index: `VV` goes between `V` and `W`, so moving an item changes only its own position. Equal positions sort by id. The household puts a new item, or one moved to another space or parent, after every other in its list. It keeps `position_at` and `position_change_id`.
+  - `position`: its place in its list, among items and list lines in the same space under the same parent (`how-do-tasks-work.md`, `what-does-a-spaces-list-hold.md`). It uses 0-9, A-Z and a-z, never ends in 0, has at most 1,000 characters, and sorts as text, as a fractional index: `VV` goes between `V` and `W`, so moving an item changes only its own position. Equal positions sort by id. The household puts a new item, or one moved to another space or parent, after every other item and line in its list. It keeps `position_at` and `position_change_id`.
 - **Task fields:**
   - `repeat` and `repeat_from`: the repeat rule and where its next date comes from, empty for a task that does not repeat (`how-do-tasks-work.md`).
   - `time`: an optional ISO 8601 local time of hours and minutes, with no duration, such as `19:00`. Only a dated task has one, and clearing the date clears it. It keeps `time_at` and `time_change_id`; clearing the date counts as setting it, so an earlier time sent afterwards has no effect.
@@ -34,8 +34,9 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335 and #590
   - `ItemSetParent {item_id, parent_id}` (`can-items-hold-other-items.md`).
   - `ItemSetPosition {item_id, position}`: a position between the items it goes between. A position that breaks the rules above is refused.
   - `ItemMove {item_id, space_id}`: to another space the member sees, with everything under it, at the end of the new list. Its stickers on other pages stay, and members who cannot see the new space receive it as deleted. Events in the move need a space with a Google calendar, and take the day they start in its time zone. An occurrence of a repeating event, or an item holding one, cannot move: its series moves in Google Calendar.
-  - `ItemDelete {item_id}`: leaves a tombstone, and the household removes the item's stickers from every page.
+  - `ItemDelete {item_id}`: leaves a tombstone, and the household removes the item's stickers from every page and deletes the list lines under it.
   - `ItemSetKind {item_id, kind, starts_on, ends_on, starts_at, ends_at}`: turns a task into a note or an event.
+- **Turning a task into a line of its list,** and a line into a task, is in `what-does-a-spaces-list-hold.md`.
 - **Turning a task into a note or an event,** from its editor, after the app says what will change:
   - It keeps its id, title, description, body page, children, stickers on other items' pages, and completions, which are hidden and deleted with it. Its stickers take the new kind.
   - Only tasks turn: the household refuses turning any other item. When two devices turn a task offline, the first to arrive wins and the other is refused.

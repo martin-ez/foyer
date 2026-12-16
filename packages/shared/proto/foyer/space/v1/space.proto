@@ -26,6 +26,9 @@ message Space {
   // teal or moss. Empty for the Inbox. A name the app doesn't know, or an empty one, is drawn
   // neutral grey, so the palette can change without converting what's stored.
   string colour = 8;
+  // Whether the space's list shows its done tasks, the same for everyone who sees it. True unless
+  // someone hid them. The Inbox's always show.
+  bool show_done = 9;
 }
 
 // Where a space's Google calendar stands. Each space except the Inbox gets one: a personal space's
@@ -98,4 +101,12 @@ message SpaceSetColour {
 message SpaceSetArchived {
   string space_id = 1;
   bool archived = 2;
+}
+
+// Shows or hides a space's done tasks in its list, for everyone who sees it. Whoever can rename the
+// space can: any member for a shared space, only its owner for a personal one. Refused on the Inbox
+// and on an archived space. The change made last wins, by the device's clock.
+message SpaceSetShowDone {
+  string space_id = 1;
+  bool show_done = 2;
 }

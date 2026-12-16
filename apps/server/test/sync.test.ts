@@ -937,7 +937,7 @@ describe("storage from before sync", () => {
     const welcomed = await device.welcome();
     const replies = await device.catchUp();
 
-    expect(welcomed).toBe(3);
+    expect(welcomed).toBe(4);
     expect(describeRows(replies.flatMap(({ rows }) => rows))).toEqual([
       { member: "Alex" },
       { space: "Home", kind: SpaceKind.SHARED, ownerId: "" },
