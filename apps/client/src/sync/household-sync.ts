@@ -2,6 +2,7 @@ import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/p
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   afterPlan,
+  type Box,
   byPosition,
   calendarPageOf,
   type DayClock,
@@ -31,6 +32,7 @@ import {
   type PageGuides,
   type PageSize,
   type PlacedSticker,
+  pageMargin,
   pageSizeFor,
   planCalendarStickers,
   positionAtEnd,
@@ -863,7 +865,8 @@ export class HouseholdSync {
   }
 
   /** Turns a task into a note, which clears its date, time and repeat rule, and takes its stickers
-   *  off the calendar's pages, where notes don't go. The items under it stay. */
+   *  off the calendar's pages, where notes don't go. Its lines become text on the note's first page,
+   *  below what's on it, and the items under it stay, with a sticker there below that. */
   turnIntoNote(itemId: string): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.kind !== ItemKind.TASK) return;
@@ -871,24 +874,40 @@ export class HouseholdSync {
     const removals = [...this.#state.stickers.values()]
       .filter((sticker) => sticker.itemId === itemId && sticker.occurrence !== "")
       .map(({ id }): ChangeInit => ({ case: "stickerRemove", value: { stickerId: id } }));
-    this.#make(`turning “${item.title}” into a note`, { case: "itemSetKind", value }, ...removals);
+    const lines = [...this.#state.listLines.values()]
+      .filter(({ parentId }) => parentId === itemId)
+      .sort(byPosition);
+    const deletions = lines.map(
+      ({ id }): ChangeInit => ({ case: "listLineDelete", value: { lineId: id } }),
+    );
+    const pageId = itemPageId(itemId);
+    const layout: Layout = { ...this.#layout(), writing: [], notes: new Set([itemId]) };
+    const unplaced = this.#childrenOf(item).filter(
+      (child) => !this.#isStuckOn(pageId, child.id, layout),
+    );
+    const creating =
+      lines.length > 0 || unplaced.length > 0 ? this.#creatingNotePage(item, layout) : [];
+    const writing = this.#writingOnNotePage(item, lines, layout);
+    const placing = unplaced.flatMap((child) =>
+      this.#stickOnBody(itemId, child.id, stickerKindOf(child), layout),
+    );
+    this.#make(
+      `turning “${item.title}” into a note`,
+      ...deletions,
+      { case: "itemSetKind", value },
+      ...removals,
+      ...creating,
+      ...writing,
+      ...placing,
+    );
   }
 
   /** Turns a task into an event at `time` in `spaceId`, which has a Google calendar, moving it
-   *  there and the items under it up first, as `under` says, and its calendar stickers to the day
-   *  it starts on this device. */
-  turnIntoEvent(
-    itemId: string,
-    event: { time: EventTime; spaceId: string; under: Exclude<ItemsUnderDeleted, "delete"> },
-  ): void {
+   *  there with what's under it, and its calendar stickers to the day it starts on this device. */
+  turnIntoEvent(itemId: string, event: { time: EventTime; spaceId: string }): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.kind !== ItemKind.TASK) return;
     const { time, spaceId } = event;
-    const layout = this.#layout();
-    const target = event.under === "move-up" && item.parentId ? item.parentId : null;
-    const movingUp = this.#childrenOf(item).flatMap((child) =>
-      this.#puttingUnder(child, target, layout),
-    );
     const moving = spaceId !== item.spaceId;
     const takeOut: ChangeInit[] =
       moving && item.parentId ? [{ case: "itemSetParent", value: { itemId, parentId: "" } }] : [];
@@ -905,7 +924,6 @@ export class HouseholdSync {
     );
     this.#make(
       `turning “${item.title}” into an event`,
-      ...movingUp,
       ...takeOut,
       ...move,
       { case: "itemSetKind", value },
@@ -1625,7 +1643,7 @@ export class HouseholdSync {
     const stickers = layout?.stickers ?? this.#state.stickers.values();
     const pageId = itemPageId(parentId);
     const size = pageSizeFor("item");
-    const spot = spotOnPage(pageId, kind, pages, stickers, size, this.#limitsOn(pageId));
+    const spot = spotOnPage(pageId, kind, pages, stickers, size, this.#limitsOn(pageId, layout));
     const changes: ChangeInit[] = [];
     if (spot.isNewPage) {
       const guides = this.guidesOf(pageId);
@@ -1639,7 +1657,53 @@ export class HouseholdSync {
     return changes;
   }
 
-  #limitsOn(pageId: string): SpotLimits {
+  #creatingNotePage(task: Item, layout: Layout): ChangeInit[] {
+    const pageId = itemPageId(task.id);
+    const pages = notebookPages(this.#state, task.spaceId);
+    const guides = guidesBefore(pages, pages.length, this.#state.pages);
+    const creating = this.#creatingPage(pageId, guides);
+    if (creating.length > 0) {
+      const page = { id: pageId, kind: PageKind.ITEM, itemId: task.id, ...pageSizeFor("item") };
+      layout.pages.set(pageId, create(PageSchema, { ...page, guides }));
+    }
+    return creating;
+  }
+
+  #writingOnNotePage(task: Item, lines: readonly ListLine[], layout: Layout): ChangeInit[] {
+    if (lines.length === 0) return [];
+    const pageId = itemPageId(task.id);
+    const size = pageSizeFor("item");
+    const width = (layout.pages.get(pageId) ?? size).width - 2 * pageMargin;
+    const limits = this.#limitsOn(pageId, layout);
+    const { y } = spotOnPage(
+      pageId,
+      StickerKind.TASK,
+      layout.pages,
+      layout.stickers,
+      size,
+      limits,
+    ).at;
+    const group = create(TextGroupSchema, { id: newId(), pageId, x: pageMargin, y, width });
+    let order: string | null = null;
+    const blocks = lines.map(({ markdown }) => {
+      order = orderBetween(order, null);
+      return create(TextBlockSchema, { id: newId(), groupId: group.id, order, markdown });
+    });
+    const height = this.#textHeight(group, blocks);
+    const { x } = group;
+    layout.writing?.push({ pageId, box: { x, y, width, height } });
+    return [
+      { case: "textGroupCreate", value: { groupId: group.id, pageId, x, y, width } },
+      ...blocks.map(
+        ({ id, groupId, order, markdown }): ChangeInit => ({
+          case: "textBlockCreate",
+          value: { blockId: id, groupId, order, markdown },
+        }),
+      ),
+    ];
+  }
+
+  #limitsOn(pageId: string, layout?: Layout): SpotLimits {
     const { strokes, textGroups, textBlocks } = this.#state;
     const ink = [...strokes.values()].filter((stroke) => stroke.pageId === pageId).map(boundsOf);
     const text = groupsOn(pageId, textGroups).flatMap((group) => {
@@ -1648,13 +1712,18 @@ export class HouseholdSync {
       const height = this.#textHeight(group, blocks);
       return [{ x: group.x, y: group.y, width: group.width, height }];
     });
-    return { top: this.#belowHead(pageId), writing: [...ink, ...text] };
+    const pending = (layout?.writing ?? []).filter((each) => each.pageId === pageId);
+    const writing = [...ink, ...text, ...pending.map(({ box }) => box)];
+    return { top: this.#belowHead(pageId, layout), writing };
   }
 
-  #belowHead(pageId: string): number | undefined {
+  #belowHead(pageId: string, layout?: Layout): number | undefined {
     const [, id = ""] = pageId.split(":");
     if (pageId !== itemPageId(id)) return undefined;
-    const note = this.#state.items.get(id)?.kind === ItemKind.NOTE || this.#freshNotes.has(id);
+    const note =
+      this.#state.items.get(id)?.kind === ItemKind.NOTE ||
+      this.#freshNotes.has(id) ||
+      layout?.notes?.has(id) === true;
     return note ? noteHeadRoom : undefined;
   }
 
@@ -2438,7 +2507,12 @@ function keyOf(row: Row["row"]): { kind: RowKindName; id: string } | null {
   }
 }
 
-type Layout = { pages: Map<string, Page>; stickers: Sticker[] };
+type Layout = {
+  pages: Map<string, Page>;
+  stickers: Sticker[];
+  writing?: { pageId: string; box: Box }[];
+  notes?: ReadonlySet<string>;
+};
 
 function stickerKindOf(item: Item): StickerKind {
   if (item.kind === ItemKind.EVENT) return StickerKind.EVENT;

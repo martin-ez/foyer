@@ -2,6 +2,7 @@ import { reset } from "cloudflare:test";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { a4Portrait, itemPageId } from "@foyer/shared";
 import { type Item, ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
@@ -10,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
 import { connectGoogle, work } from "./calendar-helpers";
 import {
+  type ChangeInit,
   Device,
   idOf,
   itemCreate,
@@ -19,12 +21,15 @@ import {
   itemSetParent,
   itemSetRepeat,
   itemSetTime,
+  listLineChange,
+  listLineCreate,
   pageCreate,
   signIn,
   spaceCreate,
   spaceSetArchived,
   stickerPlace,
   taskTick,
+  together,
 } from "./sync-device";
 
 const alex = "member@example.com";
@@ -52,6 +57,7 @@ async function connect(email: string, google = false): Promise<Device> {
 
 type Known = {
   items: Map<string, Item>;
+  lines: Map<string, ListLine>;
   stickers: Map<string, Sticker>;
   completions: Set<string>;
   spaces: Map<string, { kind: SpaceKind; name: string }>;
@@ -61,12 +67,17 @@ async function knownBy(device: Device): Promise<Known> {
   const rows: Row[] = (await device.catchUp()).flatMap(({ rows }) => rows);
   const known: Known = {
     items: new Map(),
+    lines: new Map(),
     stickers: new Map(),
     completions: new Set(),
     spaces: new Map(),
   };
   for (const { row } of rows) {
     if (row.case === "item") known.items.set(row.value.id, row.value);
+    if (row.case === "listLine") known.lines.set(row.value.id, row.value);
+    if (row.case === "deleted" && row.value.kind === RowKind.LIST_LINE) {
+      known.lines.delete(row.value.id);
+    }
     if (row.case === "sticker") known.stickers.set(row.value.id, row.value);
     if (row.case === "completion") known.completions.add(row.value.itemId);
     if (row.case === "space") known.spaces.set(row.value.id, row.value);
@@ -237,25 +248,31 @@ describe("turning a task into an event", () => {
     expect(inGoogle[0]?.recurrence).toBeUndefined();
   });
 
-  it("goes with a move to a space that has a calendar, and the items under it moving up, in one push", async () => {
+  it("goes with a move to a space that has a calendar, keeping what's under it out of Google", async () => {
     const device = await connect(alex, true);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
     const personal = await spaceOf(device, SpaceKind.PERSONAL);
     const { itemId } = await newTask(device, inbox);
     const child = itemCreate({ spaceId: inbox, title: "Find the card" });
-    await device.push(child, itemSetParent(idOf(child), itemId));
+    const line = listLineCreate({ spaceId: inbox, parentId: itemId, markdown: "Ask at the desk" });
+    await device.push(child, itemSetParent(idOf(child), itemId), line);
     await device.updates();
 
     const turned = await device.push(
-      itemSetParent(idOf(child), ""),
       itemMove(itemId, personal),
       itemSetKind(itemId, ItemKind.EVENT, evening),
     );
+    await work();
 
-    expect(resultsOf(turned.results)).toEqual(turned.results.map(() => ({ committed: true })));
-    const { items } = await knownBy(device);
+    expect(resultsOf(turned.results)).toEqual([{ committed: true }, { committed: true }]);
+    const { items, lines } = await knownBy(device);
     expect(items.get(itemId)).toMatchObject({ kind: ItemKind.EVENT, spaceId: personal });
-    expect(items.get(idOf(child))).toMatchObject({ spaceId: inbox, parentId: "" });
+    expect(items.get(idOf(child))).toMatchObject({ spaceId: personal, parentId: itemId });
+    expect(lines.get(idOf(line))).toMatchObject({ spaceId: personal, parentId: itemId });
+    const [calendar] = [...fakeGoogle.calendars.keys()];
+    expect(fakeGoogle.eventsOf(calendar ?? "")).toEqual([
+      expect.objectContaining({ summary: "Dentist", description: "Bring the card" }),
+    ]);
   });
 });
 
@@ -334,19 +351,36 @@ describe("refusing to turn an item", () => {
     ]);
   });
 
-  it("refuses an event that would hold items", async () => {
-    const device = await connect(alex, true);
+  it("refuses a note while lines are under the task, so a line added meanwhile is kept", async () => {
+    const device = await connect(alex);
     const personal = await spaceOf(device, SpaceKind.PERSONAL);
     const { itemId } = await newTask(device, personal);
-    const child = itemCreate({ spaceId: personal, title: "Find the card" });
-    await device.push(child, itemSetParent(idOf(child), itemId));
+    const first = listLineCreate({
+      spaceId: personal,
+      parentId: itemId,
+      markdown: "Ask at the desk",
+    });
+    const meanwhile = listLineCreate({ spaceId: personal, parentId: itemId, position: "W" });
+    await device.push(first, meanwhile);
     await device.updates();
+    const lineDelete = (line: ChangeInit) =>
+      listLineChange({ case: "listLineDelete", value: { lineId: idOf(line) } });
 
-    const refused = await device.push(itemSetKind(itemId, ItemKind.EVENT, evening));
+    const refused = await device.push(
+      ...together([lineDelete(first), itemSetKind(itemId, ItemKind.NOTE)]),
+    );
+    const turned = await device.push(
+      ...together([lineDelete(first), lineDelete(meanwhile), itemSetKind(itemId, ItemKind.NOTE)]),
+    );
 
     expect(resultsOf(refused.results)).toEqual([
-      { refused: "An event can't hold items. Move the items under the task first." },
+      { refused: "A task's lines must be put on its page before it becomes a note." },
+      { refused: "A task's lines must be put on its page before it becomes a note." },
     ]);
+    expect(resultsOf(turned.results)).toEqual(turned.results.map(() => ({ committed: true })));
+    const { items, lines } = await knownBy(device);
+    expect(items.get(itemId)).toMatchObject({ kind: ItemKind.NOTE });
+    expect(lines.size).toBe(0);
   });
 
   it("refuses a task in an archived space", async () => {

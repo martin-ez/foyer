@@ -260,6 +260,45 @@ describe("putting an item under another", () => {
     expect((await itemAsCaughtUpBy(samDevice, party))?.parentId).toBe("");
   });
 
+  it("puts any item under an event, which Google keeps as its own event or never sees", async () => {
+    const { token } = await signIn(alex);
+    const device = await connect(alex);
+    await connectGoogle(token);
+    await work();
+    const personal = await spaceOwnedBy(device, SpaceKind.PERSONAL);
+    const event = (title: string, hour: number) =>
+      itemCreate({
+        spaceId: personal,
+        kind: ItemKind.EVENT,
+        title,
+        startsAt: timestampFromMs(Date.parse(`2026-11-20T${hour}:00:00Z`)),
+        endsAt: timestampFromMs(Date.parse(`2026-11-20T${hour + 1}:00:00Z`)),
+      });
+    const concert = event("Concert", 19);
+    const dinner = event("Dinner", 17);
+    const tickets = itemCreate({ spaceId: personal, title: "Print the tickets" });
+
+    const committed = await device.push(
+      concert,
+      dinner,
+      tickets,
+      itemSetParent(idOf(dinner), idOf(concert)),
+      itemSetParent(idOf(tickets), idOf(concert)),
+    );
+    await work();
+
+    expect(committed.results.map(resultOf)).toEqual(
+      committed.results.map(() => ({ committed: true })),
+    );
+    const items = itemsIn(await rowsCaughtUpBy(device));
+    expect(items.filter(({ parentId }) => parentId === idOf(concert)).map(({ id }) => id)).toEqual([
+      idOf(dinner),
+      idOf(tickets),
+    ]);
+    const inGoogle = [...fakeGoogle.calendars.keys()].flatMap((id) => fakeGoogle.eventsOf(id));
+    expect(inGoogle.map(({ summary }) => summary).sort()).toEqual(["Concert", "Dinner"]);
+  });
+
   it("refuses a parent that doesn't exist, or that the member doesn't see", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);

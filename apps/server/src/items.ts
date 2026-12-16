@@ -306,6 +306,10 @@ export function itemsUnder(sql: SqlStorage, itemId: string): string[] {
     .map(({ id }) => id);
 }
 
+function holdsLines(sql: SqlStorage, itemId: string): boolean {
+  return sql.exec("SELECT 1 FROM list_lines WHERE parent_id = ?", itemId).toArray().length > 0;
+}
+
 /** Whether an item or a list line has, or had, this id. */
 export function idWasUsed(sql: SqlStorage, id: string): boolean {
   return (
@@ -471,8 +475,8 @@ export function setItemKind(
   if (kind === "event" && calendarTimeZone(sql, found.item.space_id) === null) {
     return { refused: eventNeedsCalendar };
   }
-  if (kind === "event" && itemsUnder(sql, change.itemId).length > 0) {
-    return { refused: "An event can't hold items. Move the items under the task first." };
+  if (kind === "note" && holdsLines(sql, change.itemId)) {
+    return { refused: "A task's lines must be put on its page before it becomes a note." };
   }
 
   const seq = nextSeq(sql);

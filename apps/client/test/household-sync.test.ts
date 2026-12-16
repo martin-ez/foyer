@@ -5288,7 +5288,6 @@ describe("turning tasks", () => {
     sync.turnIntoEvent(dentist.id, {
       time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
       spaceId: personal.id,
-      under: "to-top",
     });
 
     const changes = changesIn(household().lastPush());
@@ -5314,7 +5313,7 @@ describe("turning tasks", () => {
     ]);
   });
 
-  it("moves an Inbox task to a space with a calendar, and the items under it up, before turning it", () => {
+  it("moves an Inbox task to a space with a calendar, with the items under it, before turning it", () => {
     startUpToDate(
       [
         spaceRow(1, inbox),
@@ -5333,88 +5332,192 @@ describe("turning tasks", () => {
     sync.turnIntoEvent(food.id, {
       time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
       spaceId: personal.id,
-      under: "move-up",
     });
 
     const changes = changesIn(household().lastPush()).filter(
       ({ case: kind }) => kind !== "pageCreate",
     );
     const changed = (value: object) => expect.objectContaining(value);
-    expect(changes.slice(0, 7)).toEqual([
-      { case: "itemSetParent", value: changed({ itemId: cake.id, parentId: party.id }) },
-      { case: "stickerRemove", value: changed({ stickerId: stickerId(12) }) },
-      { case: "stickerPlace", value: changed({ itemId: cake.id, pageId: itemPageId(party.id) }) },
+    expect(changes.slice(0, 4)).toEqual([
       { case: "itemSetParent", value: changed({ itemId: food.id, parentId: "" }) },
       { case: "itemMove", value: changed({ itemId: food.id, spaceId: personal.id }) },
       { case: "itemSetKind", value: changed({ kind: ItemKind.EVENT }) },
       { case: "stickerRemove", value: changed({ stickerId: stickerId(11) }) },
     ]);
     const { items } = sync.getState();
-    expect(items.get(cake.id)).toMatchObject({ parentId: party.id, spaceId: inbox.id });
+    expect(items.get(cake.id)).toMatchObject({ parentId: food.id, spaceId: personal.id });
     expect(items.get(food.id)).toMatchObject({
       kind: ItemKind.EVENT,
       parentId: "",
       spaceId: personal.id,
     });
+    expect(stickersOf(cake.id).map(({ id }) => id)).toEqual([stickerId(12)]);
   });
 
-  it("keeps the sticker an item moved up already has on its new parent's body page as its place", () => {
-    startUpToDate(
-      [
-        spaceRow(1, inbox),
-        spaceRow(2, personal),
-        itemRow(4, party),
-        itemRow(5, { ...food, parentId: party.id }),
-        itemRow(6, { ...cake, parentId: food.id }),
-        pageRow(7, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
-        pageRow(8, { id: itemPageId(food.id), kind: PageKind.ITEM, itemId: food.id }),
-        stuck(11, food.id, itemPageId(party.id)),
-        stuck(12, cake.id, itemPageId(food.id)),
-        stuck(13, cake.id, itemPageId(party.id)),
-      ],
-      13,
-    );
-
-    sync.turnIntoEvent(food.id, {
-      time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
-      spaceId: personal.id,
-      under: "move-up",
-    });
-
-    const placedForCake = household()
-      .lastPush()
-      .changes.filter(
-        ({ change }) => change.case === "stickerPlace" && change.value.itemId === cake.id,
-      );
-    expect(placedForCake).toEqual([]);
-    expect(stickersOf(cake.id).map(({ id, pageId }) => ({ id, pageId }))).toEqual([
-      { id: stickerId(13), pageId: itemPageId(party.id) },
-    ]);
-  });
-
-  it("puts the items moved up from a task with no parent at the end of its space's list", () => {
+  it("keeps the items under a task under the event it becomes, in their order", () => {
     startUpToDate(
       [
         spaceRow(1, inbox),
         spaceRow(2, personal),
         itemRow(4, { ...party, spaceId: personal.id, position: "V" }),
-        itemRow(5, { ...food, spaceId: personal.id, parentId: party.id }),
-        itemRow(6, { ...drinks, spaceId: personal.id, parentId: party.id }),
-        pageRow(7, { id: itemPageId(party.id), kind: PageKind.ITEM, itemId: party.id }),
-        stuck(11, food.id, itemPageId(party.id)),
-        stuck(12, drinks.id, itemPageId(party.id)),
+        itemRow(5, { ...food, spaceId: personal.id, parentId: party.id, position: "V" }),
+        itemRow(6, { ...drinks, spaceId: personal.id, parentId: party.id, position: "W" }),
       ],
-      12,
+      6,
     );
 
     sync.turnIntoEvent(party.id, {
       time: { allDay: true, startsOn: "2026-11-21", endsOn: "2026-11-21" },
       spaceId: personal.id,
-      under: "move-up",
     });
 
-    expect(listOf(personal.id)).toEqual([party.id, food.id, drinks.id]);
-    expect([...stickersOf(food.id), ...stickersOf(drinks.id)]).toEqual([]);
+    expect(listOf(personal.id)).toEqual([party.id]);
+    expect(listOf(personal.id, party.id)).toEqual([food.id, drinks.id]);
+  });
+
+  describe("into a note, with lines under the task", () => {
+    const seeds = {
+      id: "019a8f4e-5c00-7000-8000-0000000000e1",
+      spaceId: personal.id,
+      title: "Seeds",
+    };
+    const order = "019a8f4e-5c00-7000-8000-0000000000e2";
+    const carrots = "019a8f4e-5c00-7000-8000-0000000000e3";
+    const seedsPage = itemPageId(seeds.id);
+    const seedRows = () => [
+      spaceRow(1, inbox),
+      spaceRow(2, personal),
+      itemRow(4, seeds),
+      lineRow(5, {
+        id: carrots,
+        spaceId: personal.id,
+        parentId: seeds.id,
+        markdown: "- Carrots",
+        position: "W",
+      }),
+      lineRow(6, {
+        id: order,
+        spaceId: personal.id,
+        parentId: seeds.id,
+        markdown: "# Order",
+        position: "V",
+      }),
+      itemRow(7, { ...food, spaceId: personal.id, parentId: seeds.id }),
+    ];
+
+    function written(push: Push) {
+      const [group] = push.changes.flatMap(({ change }) =>
+        change.case === "textGroupCreate" ? [change.value] : [],
+      );
+      const blocks = push.changes.flatMap(({ change }) =>
+        change.case === "textBlockCreate" ? [change.value] : [],
+      );
+      return { changes: changesIn(push), group, blocks };
+    }
+
+    it("deletes them, turns it, and writes them as one text at the top of its first page, in one action", () => {
+      startUpToDate(seedRows(), 7);
+
+      sync.turnIntoNote(seeds.id);
+
+      const push = household().lastPush();
+      const { changes, group, blocks } = written(push);
+      expect(changes.slice(0, 4)).toEqual([
+        { case: "listLineDelete", value: expect.objectContaining({ lineId: order }) },
+        { case: "listLineDelete", value: expect.objectContaining({ lineId: carrots }) },
+        { case: "itemSetKind", value: expect.objectContaining({ kind: ItemKind.NOTE }) },
+        { case: "pageCreate", value: expect.objectContaining({ pageId: seedsPage }) },
+      ]);
+      expect(group).toMatchObject({
+        pageId: seedsPage,
+        x: pageMargin,
+        y: noteHeadRoom,
+        width: a4Portrait.width - 2 * pageMargin,
+      });
+      const [first, second] = blocks;
+      expect([first?.markdown, second?.markdown]).toEqual(["# Order", "- Carrots"]);
+      expect((first?.order ?? "") < (second?.order ?? "")).toBe(true);
+      expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    });
+
+    it("puts a sticker for each item under it below the text, measured as it will show", () => {
+      startUpToDate(seedRows(), 7);
+
+      sync.turnIntoNote(seeds.id);
+
+      const { changes, group, blocks } = written(household().lastPush());
+      const placed = changes.find(({ case: kind }) => kind === "stickerPlace")?.value;
+      const { x, y, width } = group ?? {};
+      const height = estimateTextHeight(
+        create(TextGroupSchema, { id: group?.groupId, x, y, width }),
+        blocks.map(({ blockId, order, markdown }) =>
+          create(TextBlockSchema, { id: blockId, order, markdown }),
+        ),
+      );
+      expect(placed).toMatchObject({
+        pageId: seedsPage,
+        itemId: food.id,
+        x: pageMargin,
+        y: noteHeadRoom + height + stickerGap,
+      });
+    });
+
+    it("puts the text below the stickers already on the task's page", () => {
+      startUpToDate(
+        [
+          ...seedRows(),
+          pageRow(8, { id: seedsPage, kind: PageKind.ITEM, itemId: seeds.id }),
+          {
+            seq: 11n,
+            row: {
+              case: "sticker",
+              value: { ...stuck(11, food.id, seedsPage).row.value, kind: StickerKind.TASK, y: 120 },
+            },
+          },
+        ],
+        11,
+      );
+
+      sync.turnIntoNote(seeds.id);
+
+      const { changes, group } = written(household().lastPush());
+      const kinds = changes.map(({ case: kind }) => kind);
+      expect(kinds).not.toContain("pageCreate");
+      expect(kinds).not.toContain("stickerPlace");
+      expect(group?.y).toBe(120 + itemStickerSize.height + stickerGap);
+    });
+
+    it("gives the items under a task with no lines a sticker on its first page, which takes its notebook's guides", () => {
+      const ideas = "019a8f4e-5c00-7000-8000-0000000000e4";
+      startUpToDate(
+        [
+          ...seedRows().filter(({ row }) => row?.case !== "listLine"),
+          {
+            seq: 8n,
+            row: {
+              case: "item",
+              value: { id: ideas, kind: ItemKind.NOTE, spaceId: personal.id, title: "Ideas" },
+            },
+          },
+          pageRow(9, { id: itemPageId(ideas), kind: PageKind.ITEM, itemId: ideas, guides: "dots" }),
+        ],
+        9,
+      );
+
+      sync.turnIntoNote(seeds.id);
+
+      const changes = changesIn(household().lastPush());
+      expect(changes.map(({ case: kind }) => kind)).not.toContain("textGroupCreate");
+      const created = changes.find(({ case: kind }) => kind === "pageCreate")?.value;
+      expect(created).toMatchObject({ pageId: seedsPage, guides: "dots" });
+      const placed = changes.find(({ case: kind }) => kind === "stickerPlace")?.value;
+      expect(placed).toMatchObject({
+        pageId: seedsPage,
+        itemId: food.id,
+        x: pageMargin,
+        y: noteHeadRoom,
+      });
+    });
   });
 
   it("puts a task back as it was when the household refuses turning it", () => {
