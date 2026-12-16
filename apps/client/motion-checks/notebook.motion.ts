@@ -101,6 +101,11 @@ test("narrows a note's text a square at a time as its edge is dragged", async ({
   let from = { x: 0, y: 0 };
   await measure("narrows text a square at a time", {
     prepare: async () => {
+      const narrowed = middleOf(await restingBoxOf(page, handle));
+      await page.mouse.move(narrowed.x, narrowed.y);
+      await page.mouse.down();
+      await page.mouse.move(paper.x + paper.width, narrowed.y, { steps: 4 });
+      await page.mouse.up();
       from = middleOf(await restingBoxOf(page, handle));
       await page.mouse.move(from.x, from.y);
       await page.mouse.down();
