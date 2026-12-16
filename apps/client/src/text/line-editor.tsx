@@ -1,15 +1,27 @@
 import { type ComponentRef, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Platform,
+  type PointerEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Lifted } from "../design/menu";
 import { feel, reducingMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
-import { colours, families, paces, lines as strokes, weights } from "../design/tokens";
+import { useLayout } from "../design/styles";
+import { colours, families, paces, sizes, lines as strokes, weights } from "../design/tokens";
 import { RingTick, useTickInk } from "../tasks/tick-ink";
 import { type KeyPress, lineKeyOf } from "./line-keys";
 import { useLineSwipe } from "./line-swipe";
-import type { LineTyping } from "./line-typing";
-import type { Line, LineKind } from "./lines";
+import { InScreenPoints, KindsMenu, LineHandle, LineMenuOf, WordsStrip } from "./line-tools";
+import type { LineMenu, LineTyping } from "./line-typing";
+import { type Line, type LineKind, takesStyles } from "./lines";
 import { listMarkers } from "./text-groups";
+import { useTypingStrip } from "./typing-strip";
 import { noWriters, WriterMark, type Writers } from "./writer-mark";
 
 /** What each kind of line is called, as its field is labelled for screen readers. */
@@ -40,14 +52,15 @@ export type LineLooks = {
 
 type Part = { key: string; fresh: boolean; by: number };
 
-/** The lines a place holds, each typed in its own field in the place's look, which keys, swipes
- *  and taps on a ring change, but for those `writers` gives to others. `scale` gives how many
- *  screen points a line's point is, and `doneBy` the ink of whoever ticked a task, if anyone. */
+/** The lines a place holds, each typed in its own field in the place's look, with the tools to type
+ *  them, but for the lines `writers` gives to others. `scale` gives how many screen points a line's
+ *  point is now, `toolScale` how many as the lines rest, and `doneBy` who ticked a task. */
 export function LineEditor({
   typing,
   looks,
   editable,
   scale = unscaled,
+  toolScale = 1,
   doneBy = notDone,
   placeholder,
   writers = noWriters,
@@ -56,11 +69,15 @@ export function LineEditor({
   looks: LineLooks;
   editable: boolean;
   scale?: () => number;
+  toolScale?: number;
   doneBy?: (lineId: string) => string | null;
   placeholder?: string;
   writers?: Writers;
 }) {
-  const { lines } = typing;
+  const { lines, caretLineId, menu, selecting } = typing;
+  const [hovered, setHovered] = useState<string | null>(null);
+  const phone = useLayout().device === "phone";
+  useTypingStrip(typing, editable && typing.focused && caretLineId !== null);
   const markers = listMarkers(
     lines.map(({ kind, depth }) => ({
       kind: kind === "task" ? "paragraph" : kind,
@@ -101,10 +118,43 @@ export function LineEditor({
           scale={scale}
           done={line.kind === "task" ? doneBy(line.id) : null}
           placeholder={index === 0 && lines.length === 1 ? placeholder : undefined}
+          tools={{
+            scale: toolScale,
+            handle:
+              editable &&
+              !writers.byLine.has(line.id) &&
+              !selecting &&
+              (menu?.lineId === line.id
+                ? openFromHandle(menu)
+                : line.id === hovered || (line.id === caretLineId && !phone)),
+            menu:
+              menu?.lineId === line.id &&
+              !writers.byLine.has(line.id) &&
+              !(menu.kind === "kinds" && menu.from === "strip")
+                ? menu
+                : null,
+            words: selecting && menu === null && line.id === caretLineId,
+          }}
+          onHover={(over) => setHovered((was) => (over ? line.id : was === line.id ? null : was))}
         />
       ))}
     </>
   );
+}
+
+type LineTools = {
+  scale: number;
+  handle: boolean;
+  menu: LineMenu | null;
+  words: boolean;
+};
+
+function byMouse(event: PointerEvent): boolean {
+  return event.nativeEvent.pointerType === "mouse";
+}
+
+function openFromHandle(menu: LineMenu): boolean {
+  return menu.kind === "line" || menu.from === "handle";
 }
 
 const unscaled = () => 1;
@@ -129,6 +179,8 @@ function EditedLine({
   scale,
   done,
   placeholder,
+  tools,
+  onHover,
 }: {
   line: Line;
   first: boolean;
@@ -142,6 +194,8 @@ function EditedLine({
   scale: () => number;
   done: string | null;
   placeholder: string | undefined;
+  tools: LineTools;
+  onHover: (over: boolean) => void;
 }) {
   const look = looks.of(line.kind);
   const editable = placeEditable && writer === null;
@@ -253,11 +307,55 @@ function EditedLine({
     fontFamily: looks.family,
     color: looks.colour,
   };
+  const { menu } = tools;
+  const kinds = menu?.kind === "kinds" ? menu : null;
+  const fromHandle = menu !== null && (menu.kind === "line" || menu.from === "handle");
+  const raised = tools.handle || menu !== null || tools.words;
   return (
-    <MovedView motion={moves.parting} look={across} style={{ marginTop: first ? 0 : look.above }}>
+    <MovedView
+      motion={moves.parting}
+      look={across}
+      style={[{ marginTop: first ? 0 : look.above }, raised ? styles.raised : null]}
+    >
       <MovedView motion={moves.showing} look={showing}>
-        <View {...swipe} style={[styles.line, typing.picked.has(line.id) ? styles.picked : null]}>
+        <View
+          {...swipe}
+          onPointerEnter={(event) => byMouse(event) && onHover(true)}
+          onPointerLeave={(event) => byMouse(event) && onHover(false)}
+          style={[styles.line, typing.picked.has(line.id) ? styles.picked : null]}
+        >
           {writer !== null ? <WriterMark memberId={writer} writers={writers} /> : null}
+          <InScreenPoints left={line.depth * looks.step} top={lineHeight / 2} scale={tools.scale}>
+            <LineHandle
+              shown={tools.handle}
+              words={line.text}
+              open={menu?.kind === "line"}
+              onAdd={() => typing.addBelow(line.id)}
+              onGrip={() =>
+                menu?.kind === "line" ? typing.closeMenu() : typing.openLineMenu(line.id)
+              }
+            />
+          </InScreenPoints>
+          <InScreenPoints left={start} top={0} scale={tools.scale} under={false}>
+            <Lifted shown={tools.words} from="above">
+              <WordsStrip typing={typing} styles={takesStyles(line.kind)} />
+            </Lifted>
+          </InScreenPoints>
+          <InScreenPoints
+            left={fromHandle ? line.depth * looks.step : start}
+            top={Math.max(height, lineHeight)}
+            scale={tools.scale}
+          >
+            <View style={fromHandle ? styles.fromGrip : null}>
+              <Lifted shown={menu !== null} from="below" style={styles.menu}>
+                {kinds ? (
+                  <KindsMenu typing={typing} menu={kinds} />
+                ) : menu ? (
+                  <LineMenuOf typing={typing} lineId={line.id} />
+                ) : null}
+              </Lifted>
+            </View>
+          </InScreenPoints>
           {gone ? (
             <MovedView
               motion={moves.gone}
@@ -357,6 +455,9 @@ function TaskRing({
 
 const styles = StyleSheet.create({
   line: { position: "relative" },
+  raised: { zIndex: 1 },
+  menu: { marginTop: sizes.typing.handle.gap / 2 },
+  fromGrip: { marginLeft: -(sizes.typing.handle.grip + sizes.typing.handle.gap) },
   picked: { backgroundColor: colours.picked },
   row: { flexDirection: "row" },
   words: { flex: 1, transformOrigin: "left top" },

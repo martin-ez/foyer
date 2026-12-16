@@ -447,7 +447,9 @@ export function PageSheet({
       <TurningLeaf turning={turning} frame={frame}>
         <Canvas style={styles.fill}>{deskDrawing}</Canvas>
         <View style={[styles.above, onCamera]}>
-          <PageScale value={scale}>{children}</PageScale>
+          <PageScale value={scale}>
+            <SheetScale value={camera.scale || 1}>{children}</SheetScale>
+          </PageScale>
           {camera.scale > 0
             ? layers.map(({ level, drawn, live }) => (
                 <View key={level} style={[styles.layer, undoingCamera(camera, desk.view, level)]}>

@@ -8,6 +8,8 @@ export type LineKey =
   | "moveDown"
   | "pickUp"
   | "pickDown"
+  | "up"
+  | "down"
   | "bold"
   | "italic"
   | "tick"
@@ -27,7 +29,8 @@ export type KeyPress = {
 
 const commands: Record<string, LineKey> = { b: "bold", i: "italic", d: "tick", z: "undo" };
 
-/** What a key does to typed lines, or null for one that types or moves the caret as usual. */
+/** What a key does to typed lines, or null for one that types or moves the caret as usual. Up and
+ *  down move the caret as usual too, unless a menu is open over the lines. */
 export function lineKeyOf(press: KeyPress): LineKey | null {
   const command = press.metaKey === true || press.ctrlKey === true;
   const shift = press.shiftKey === true;
@@ -46,6 +49,7 @@ export function lineKeyOf(press: KeyPress): LineKey | null {
       const up = press.key === "ArrowUp";
       if (option && !command && !shift) return up ? "moveUp" : "moveDown";
       if (shift && !command && !option) return up ? "pickUp" : "pickDown";
+      if (!shift && !command && !option) return up ? "up" : "down";
       return null;
     }
     case "Escape":

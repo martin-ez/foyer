@@ -10,7 +10,7 @@ import {
   sizes,
   spacing,
 } from "../design/tokens";
-import { usePageScale } from "../page/page-scale";
+import { usePageScale, useSheetScale } from "../page/page-scale";
 import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
 import { useKeepPointer } from "./keep-pointer";
@@ -170,6 +170,7 @@ function TextEditor({
     true,
   );
   const scale = usePageScale();
+  const toolScale = useSheetScale();
   return (
     <View
       {...keep}
@@ -188,6 +189,7 @@ function TextEditor({
         looks={pageLooks}
         editable={editing.editable}
         scale={scale}
+        toolScale={toolScale}
         placeholder="Type here"
         writers={editing.writers}
       />

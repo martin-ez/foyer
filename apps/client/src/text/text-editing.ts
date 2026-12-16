@@ -19,6 +19,7 @@ import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import type { LiveState } from "../sync/live-lane";
 import { BlockDrafts } from "./block-drafts";
 import { lineOf, markdownOf, pageLineRules } from "./line-blocks";
+import type { LineExtra } from "./line-choices";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
 import type { Line } from "./lines";
 import {
@@ -75,8 +76,8 @@ export type TextEditing = {
   finish(): void;
 };
 
-/** Edits the text on a page, unless `readOnly`, and on the pages in `inBoxes`, where text placed
- *  in a box goes. Sends a block when typing pauses or the caret leaves it, ends offline or on
+/** Edits the text on a page, unless `readOnly`, and on the pages in `inBoxes`, offering `extras`
+ *  in its menu of kinds. Sends a block when typing pauses or the caret leaves it, ends offline or on
  *  another page, and while `live` has the device on the page, keeps others off the caret's line. */
 export function useTextEditing(
   pageId: string,
@@ -86,6 +87,7 @@ export function useTextEditing(
   live: LiveState,
   readOnly = false,
   inBoxes: readonly PageInBox[] = noBoxes,
+  extras: readonly LineExtra[] = noExtras,
 ): TextEditing {
   const editable = !readOnly && state.status === "up-to-date";
   const onPage = live.pageId === pageId;
@@ -161,6 +163,7 @@ export function useTextEditing(
       if (onPage) sync.live.typed(line.id);
     },
     leave: (lineId) => drafts.leave(lineId),
+    extras,
     finish,
   };
   const typing = useLineTyping(place);
@@ -309,4 +312,7 @@ export function useTextEditing(
 }
 
 const noBoxes: readonly PageInBox[] = [];
+
 const noneHeld: LiveState["held"] = [];
+
+const noExtras: readonly LineExtra[] = [];

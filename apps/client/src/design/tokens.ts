@@ -192,6 +192,15 @@ export const sizes = {
   /** A row in a list: its round tick's width, and how far each level of items under an item is
    *  indented. */
   row: { tick: 22, indent: 28 },
+  /** The tools for typing lines, in screen points: the lifted menus, the handle in a line's margin
+   *  `gap` before it, the strip over selected words with square buttons, and the strip over a touch
+   *  keyboard, its buttons at least `button` wide and `press` tall. */
+  typing: {
+    menu: { width: 220, row: 36, mark: 24 },
+    handle: { add: 24, grip: 22, height: 28, gap: 8 },
+    words: { height: 40, button: 32 },
+    strip: { height: 48, button: 40, press: 38, rule: 22 },
+  },
   /** The capture button's width, on a phone and on a wide screen. */
   capture: { phone: 56, wide: 60 },
   /** The capture's sheet: the kind at its line's start, `overhang` points into the sheet's margin,
@@ -569,6 +578,10 @@ export const depth = {
 /** How something lifted is held: raised, turned and a little larger. */
 export const liftedHold = { raise: 8, turn: -3, scale: 1.04 } as const;
 
+/** How a menu or a strip lifts out of where it's called, such as the / menu under the caret: from
+ *  a little smaller, and `rise` points nearer to it. */
+export const liftedMenu = { scale: 0.96, rise: 4 } as const;
+
 /** How far a view's title rises as it fades, and comes down from as it prints, when it turns
  *  into another's. */
 export const titleTurn = { rise: 8 } as const;
@@ -625,6 +638,12 @@ export const paces = {
   /** Words Foyer writes by hand, such as a note under Today's list, written from their first
    *  stroke to their last, line under them included, at a hand's even speed. */
   handwriting: { duration: 600, curve: "even" },
+  /** A menu or a strip put away, such as the / menu or the strip over selected words, as quickly
+   *  as it lifted at `touch`. */
+  putAway: { duration: 120, curve: "leave" },
+  /** Something faded out once it's no longer where someone works, such as a line's handle in its
+   *  margin as the caret or the pointer leaves the line. */
+  fadeOut: { duration: 200, curve: "leave" },
 } as const satisfies Record<string, Pace>;
 
 /** The pace of a whole page or view arriving, `in`, or going away, `out`: a dissolve in place with
