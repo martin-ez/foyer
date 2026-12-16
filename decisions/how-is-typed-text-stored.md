@@ -25,7 +25,12 @@ Decided in #10, #30, #51, #334, #523 and #764
 - **Editing:**
   - A device sends a block's text after a one-second pause in typing, and when the person leaves the block, not on every key.
   - Text is read-only while the device is not up to date with the household.
-  - A block is locked while someone edits it: nobody else can change it until the lock is released. A lock expires after a short silence, so a disconnected device cannot hold it. Others see that someone is writing there. Locks are per block, so two people can edit different blocks of one group.
+  - **Locks:** the line someone is writing in, a block or a space's list line, is theirs until they leave it, and nobody else can change it. Locks are per line, so two people can edit different blocks of one group.
+    - They travel on the live lane (`how-do-people-see-who-else-is-on-a-page.md`) and are never stored. A device sends `Lock {line_id}` when the caret comes into a line, again at least every 5 seconds while its person types, and again on entering the page or connecting again; and `Unlock {line_id}` when they leave the line, after sending its text. Neither counts towards the day's limit for positions.
+    - A lock ends 10 seconds after the holder's last `Lock` or saved edit of the line, or when they leave the page, lock another line or lose their connection, so a device that goes away can't keep it. Another device of the same member takes it over.
+    - The household sends `Locks {page_id, lines[]}`, each line with its member, to every device on the page, and on the week that shows a day's page, whenever a lock starts or ends there, and to a device that enters where someone is writing. A device never hears of its own member's locks.
+    - The household refuses another member's change to a held line's text, deleting it or its group, or moving it to another group: "Someone else is writing here." Moving it within its group, and moving or widening its group, still work.
+    - Others see the line washed in the writer's colour, with their chip at its start, and can't change it.
   - A group that grows past the page's bottom is cut off there and marked; people move, narrow or split it.
 - **Drawing:**
   - Text keeps its size on the page, like paper, and people zoom to read it. It ignores the system's text size, which would break identical layout. A screen reader reads each group through an accessibility element over it.
@@ -33,7 +38,7 @@ Decided in #10, #30, #51, #334, #523 and #764
   - Text sits on rows as far apart as a notebook page's guides, 18 points, on every page and on blank paper too. Each line takes whole rows, two for a first or second heading and one for anything else, with its baseline on the guide at their foot, and blocks have no space of their own between them. On a page printed with a notebook's guides, new text starts at the left margin and runs to the right one, and a group moved or narrowed lands on the guides' rows and columns, never past the margin. The rows decide layout only: nothing stored changed when they came in, so text already typed moved onto them and ink beside it stayed where it was.
   - Text is drawn in IBM Plex Sans and emoji in Noto Color Emoji, both bundled with the apps (emoji loaded only when a page has some) and under the SIL Open Font License, so emoji lay out the same everywhere. Which fonts is a design choice.
 
-Not built yet: locks, #51. Until then, the edit made last wins on a whole block.
+Not built yet: locks on a space's list lines, heard by everyone in the list, #769.
 
 **Why:**
 - Markdown keeps text simple and portable, and blocks make switching a line's type easy.
@@ -45,6 +50,8 @@ Not built yet: locks, #51. Until then, the edit made last wins on a whole block.
 - Text is small, so holding all of it lets notes and search work without opening each page.
 - Every message counts against the free plan's daily requests, so typing is sent on a pause.
 - Merging simultaneous edits to the same text is the hard part of collaborative editing; for a household, locks avoid it at almost no cost.
+- Ten seconds without typing frees a line someone walked away from soon after, and saying so again every 5 seconds keeps it through typing without a pause, which sends no text, for one request at most every 5 seconds.
+- A week shows its days' text, so those on it must hear of locks there, or their edits would be refused without warning.
 
 **Rejected:**
 - A flowing, scrolling document with ink on top: ink drifts from the text it refers to.
@@ -56,3 +63,5 @@ Not built yet: locks, #51. Until then, the edit made last wins on a whole block.
 - The system's emoji fonts, which differ between the iPad and the web and change line breaks (#3).
 - Merging concurrent edits (operational transformation or a text CRDT): complex.
 - The edit made last wins on a whole block, for good: it silently loses someone's text.
+- A lock lasting 30 seconds without typing, or until its holder leaves the line: a line left with the caret in it stays locked (#51).
+- Locks heard only by devices on the line's own page: on a week, an edit to a day's locked line would be refused in a race (#51).

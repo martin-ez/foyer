@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   backspaceAtStart,
   canStep,
+  changesHeld,
   type Line,
   type LineKind,
   type LineRules,
@@ -369,5 +370,47 @@ describe("turnInto", () => {
     const rules = rulesWith({ kinds: ["paragraph"] });
     const typing = typingIn(sketch("A"), "l1", 0);
     expect(turnInto(typing, rules, "task")).toBe(typing);
+  });
+});
+
+describe("changesHeld", () => {
+  const rules = rulesWith();
+  const held = new Set(["l2"]);
+
+  it("finds a change to the text, kind or depth of a line someone else holds", () => {
+    const lines = sketch("Shopping", "- Milk", "Eggs");
+    const joined = backspaceAtStart(typingIn(lines, "l3", 0), rules);
+    const stepped = stepIn(typingIn(lines, "l2", 0), rules, 1);
+    const turned = turnInto(typingIn(lines, "l2", 0), rules, "task");
+
+    for (const next of [joined, stepped, turned]) {
+      expect(changesHeld(typingIn(lines, "l3", 0), next, held)).toBe(true);
+    }
+  });
+
+  it("finds a line someone else holds taken away", () => {
+    const lines = sketch("Shopping", "Milk");
+    const next = typingIn(sketch("Shopping"), "l1", 0);
+
+    expect(changesHeld(typingIn(lines, "l1", 0), next, held)).toBe(true);
+  });
+
+  it("lets the other lines change, and the held line move among them", () => {
+    const lines = sketch("Shopping", "Milk", "Eggs");
+    const typed = typeText(typingIn(lines, "l3", 4), rules, "Eggs and ham");
+    const returned = pressReturn(typingIn(lines, "l1", 8), rules);
+    const moved = moveLines(typingIn(lines, "l3", 0), -1);
+
+    for (const next of [typed, returned, moved]) {
+      expect(changesHeld(typingIn(lines, "l3", 0), next, held)).toBe(false);
+    }
+  });
+
+  it("finds nothing when nobody else holds a line", () => {
+    const lines = sketch("Shopping", "Milk");
+    const next = typingIn(sketch("Shopping"), "l1", 0);
+
+    expect(changesHeld(typingIn(lines, "l1", 0), next, new Set())).toBe(false);
+    expect(changesHeld(typingIn(lines, "l1", 0), next)).toBe(false);
   });
 });

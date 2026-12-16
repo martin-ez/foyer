@@ -85,7 +85,7 @@ export {
   positionsInOrder,
 } from "./item";
 export { listLinePositionProblem, listLineProblem } from "./list";
-export { liveLimitLiftsAt, pointsPerSecond } from "./live";
+export { liveLimitLiftsAt, lockRenewal, lockSilence, pointsPerSecond } from "./live";
 export {
   a4Portrait,
   dayPageId,

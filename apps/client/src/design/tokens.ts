@@ -666,6 +666,12 @@ export const sending = {
   lingers: 1200,
 } as const;
 
+/** A line of typed text someone else is writing in, which others can't change meanwhile. */
+export const someoneWriting = {
+  /** How strong the wash of the writer's colour is over the line. */
+  wash: 0.1,
+} as const;
+
 /** The spring a move goes on with once a finger lets it go: it starts at the finger's speed and is
  *  damped just enough never to pass its mark, coming to rest in about a third of a second. */
 export const letGoSpring = { stiffness: 300, mass: 1 } as const;

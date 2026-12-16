@@ -86,7 +86,10 @@ test("prints a page's guides again as another paper is chosen", async ({ page, m
   });
 });
 
-test("narrows a note's text a square at a time as its edge is dragged", async ({ page, measure }) => {
+test("narrows a note's text a square at a time as its edge is dragged", async ({
+  page,
+  measure,
+}) => {
   await page.getByRole("button", { name: "New note" }).click();
   await expectOnFreshPage(page);
   await choosePageTool(page, "Add text");

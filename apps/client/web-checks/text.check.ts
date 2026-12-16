@@ -122,6 +122,52 @@ test("types headings, lists, bold and italic on a day page, and the household se
   await other.close();
 });
 
+test("keeps the line someone else is writing in as theirs, and shows who it is", async ({
+  page,
+}, testInfo) => {
+  const weeks = weeksNoOtherCheckUses(testInfo, 6);
+  const day = await openDay(page, weeks);
+  await addTextAt(page, openPage(page, day), 0.1, 0.12);
+  await page.keyboard.type("Shopping");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Bread");
+  await done(page);
+  const other = await page.context().browser()?.newContext(testInfo.project.use);
+  if (!other) throw new Error("No other context");
+  const theirs = await other.newPage();
+  await openDay(theirs, weeks, housemate);
+  await expectOnAnotherDevice(textGroupNamed(theirs, "Shopping\nBread")).toBeVisible();
+
+  await textGroupNamed(page, "Shopping\nBread").click();
+  const writing = theirs.getByLabel(/ is writing here$/);
+  await expectOnAnotherDevice(writing).toBeVisible();
+  await saveScreenshot(theirs, testInfo, "text-someone-writing");
+  await textGroupNamed(theirs, "Shopping\nBread").click();
+  const lines = theirs.getByRole("textbox", { name: "Text" });
+  await expect(lines.last()).not.toBeEditable();
+  await expect(lines.first()).toBeEditable();
+  await saveScreenshot(theirs, testInfo, "text-editing-beside-someone-writing");
+
+  await page.getByRole("textbox", { name: "Text" }).first().click();
+  await expectOnAnotherDevice(lines.first()).not.toBeEditable();
+  await expect(lines.last()).toBeEditable();
+  await lines.last().click();
+  await theirs.keyboard.press("End");
+  await theirs.keyboard.type(" and milk");
+  const mine = page.getByRole("textbox", { name: "Text" });
+  await expectOnAnotherDevice(page.getByLabel(/ is writing here$/)).toBeVisible();
+  await expect(mine.last()).not.toBeEditable();
+  await expectOnAnotherDevice(mine.last()).toHaveValue("Bread and milk");
+  await saveScreenshot(page, testInfo, "text-writing-beside-someone");
+
+  await done(page);
+  await expectOnAnotherDevice(writing).toHaveCount(0);
+  await expect(lines.first()).toBeEditable();
+  await done(theirs);
+  await expect(textGroupNamed(page, "Shopping\nBread and milk")).toBeVisible();
+  await other.close();
+});
+
 test("moves, resizes, splits and joins text", async ({ page }, testInfo) => {
   const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 1));
   const sheet = openPage(page, day);

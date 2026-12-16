@@ -28,6 +28,8 @@ message DeviceMessage {
     Enter enter = 3;
     Leave leave = 4;
     Point point = 5;
+    Lock lock = 6;
+    Unlock unlock = 7;
   }
 }
 
@@ -119,6 +121,7 @@ message HouseholdMessage {
     Here here = 5;
     Pointed pointed = 6;
     LiveLimit live_limit = 7;
+    Locks locks = 8;
   }
 }
 
