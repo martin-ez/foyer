@@ -67,7 +67,7 @@ export function createItem(
   if (!isId(item.itemId)) return { refused: "An item's id must be a UUID version 7." };
   const kind = itemKinds[item.kind];
   if (!kind) return { refused: "An item must be a task, an event or a note." };
-  if (itemExisted(sql, item.itemId)) return { refused: "An item with this id already exists." };
+  if (idWasUsed(sql, item.itemId)) return { refused: "An item with this id already exists." };
   if (!canSee(sql, memberId, item.spaceId)) return { refused: "There's no such space." };
   const title = item.title.trim();
   const titleProblem = kind === "note" ? noteTitleProblem(title) : itemTitleProblem(title);
@@ -119,17 +119,23 @@ export function insertItem(
     setter: Setter;
     seq: number;
     seriesId?: string | null;
+    /** Where it goes in its space's list, in place of the end. */
+    place?: { parentId: string | null; position: string };
   },
 ): void {
   const { at, changeId } = item.setter;
   const time = item.time ? eventTimeFields(item.time) : null;
-  const [position = ""] = positionsAtEnd(sql, item.spaceId, null, 1);
+  const [position = ""] = item.place
+    ? [item.place.position]
+    : positionsAtEnd(sql, item.spaceId, null, 1);
   sql.exec(
     `INSERT INTO items (id, kind, space_id, title, description, date, created_by, created_at, seq,
        space_at, space_change_id, title_at, title_change_id, description_at, description_change_id,
        date_at, date_change_id, starts_on, ends_on, starts_at, ends_at, time_at, time_change_id,
-       series_id, position, position_at, position_change_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       series_id, position, position_at, position_change_id, parent_id, parent_at,
+       parent_change_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+       ?)`,
     item.itemId,
     item.kind,
     item.spaceId,
@@ -150,12 +156,15 @@ export function insertItem(
     position,
     at,
     changeId,
+    item.place?.parentId ?? null,
+    item.place ? at : 0,
+    item.place ? changeId : "",
   );
   if (time) redateEvents(sql, [item.itemId], item.setter, item.seq);
 }
 
 /** Positions for `count` items put at the end of a space's list, at its top or under `parentId`,
- *  in order, after every item there but those in `except`. */
+ *  in order, after every item and line there but the items in `except`. */
 export function positionsAtEnd(
   sql: SqlStorage,
   spaceId: string,
@@ -165,11 +174,15 @@ export function positionsAtEnd(
 ): string[] {
   const { last } = sql
     .exec<{ last: string | null }>(
-      `SELECT max(position) AS last FROM items
-       WHERE space_id = ? AND parent_id IS ? AND position != '' AND id NOT IN ${inJson}`,
+      `SELECT max(position) AS last FROM (
+         SELECT position FROM items
+         WHERE space_id = ? AND parent_id IS ? AND position != '' AND id NOT IN ${inJson}
+         UNION ALL SELECT position FROM list_lines WHERE space_id = ? AND parent_id IS ?)`,
       spaceId,
       parentId,
       JSON.stringify(except),
+      spaceId,
+      parentId,
     )
     .one();
   const positions: string[] = [];
@@ -293,13 +306,16 @@ export function itemsUnder(sql: SqlStorage, itemId: string): string[] {
     .map(({ id }) => id);
 }
 
-function itemExisted(sql: SqlStorage, itemId: string): boolean {
+/** Whether an item or a list line has, or had, this id. */
+export function idWasUsed(sql: SqlStorage, id: string): boolean {
   return (
     sql
       .exec(
-        "SELECT 1 FROM items WHERE id = ? UNION ALL SELECT 1 FROM tombstones WHERE kind = 'item' AND id = ?",
-        itemId,
-        itemId,
+        `SELECT 1 FROM items WHERE id = ? UNION ALL SELECT 1 FROM list_lines WHERE id = ?
+         UNION ALL SELECT 1 FROM tombstones WHERE kind IN ('item', 'list_line') AND id = ?`,
+        id,
+        id,
+        id,
       )
       .toArray().length > 0
   );
@@ -631,6 +647,12 @@ export function moveIntoSpace(
     ids,
   );
   sql.exec(`UPDATE completions SET seq = ? WHERE item_id IN ${inJson}`, seq, ids);
+  sql.exec(
+    `UPDATE list_lines SET space_id = ?, seq = ? WHERE parent_id IN ${inJson}`,
+    spaceId,
+    seq,
+    ids,
+  );
   sql.exec(`UPDATE pages SET seq = ? WHERE item_id IN ${inJson}`, seq, ids);
   sql.exec(`UPDATE stickers SET seq = ? WHERE page_id IN ${theirPages}`, seq, ids);
   sql.exec(`UPDATE text_groups SET seq = ? WHERE page_id IN ${theirPages}`, seq, ids);
@@ -681,7 +703,7 @@ export function moveIntoSpace(
 
 const theirPages = `(SELECT id FROM pages WHERE item_id IN ${inJson})`;
 
-/** Deletes an item, its stickers, its completions, and its pages with what's on them, leaving
+/** Deletes an item, its stickers, completions, lines and pages with what's on them, leaving
  *  tombstones for the members who saw them. Items still under it move up, with stickers placed on
  *  their new page at the household's time `now`. Deleting it again has no effect. */
 export function deleteItem(
@@ -846,6 +868,12 @@ function deleteLeaves(
       ids,
     )
     .toArray();
+  const lines = sql
+    .exec<{ id: string; parent_id: string }>(
+      `DELETE FROM list_lines WHERE parent_id IN ${inJson} RETURNING id, parent_id`,
+      ids,
+    )
+    .toArray();
   const pages = deleteBodyPages(sql, leaves);
   sql.exec(`DELETE FROM last_ticks WHERE item_id IN ${inJson}`, ids);
   sql.exec(`DELETE FROM items WHERE id IN ${inJson}`, ids);
@@ -857,6 +885,9 @@ function deleteLeaves(
   }));
   for (const { id, item_id } of completions) {
     of[turnOf.get(item_id) ?? 0]?.carried.push({ kind: "completion", id });
+  }
+  for (const { id, parent_id } of lines) {
+    of[turnOf.get(parent_id) ?? 0]?.carried.push({ kind: "list_line", id });
   }
   for (const { turn, page, text } of pages) {
     of[turn]?.carried.push(page);
@@ -925,6 +956,7 @@ function carriedBy(sql: SqlStorage, itemIds: readonly string[]): RowKey[] {
       .map(({ id }): RowKey => ({ kind, id }));
   return [
     ...keys("completion", `SELECT id FROM completions WHERE item_id IN ${inJson}`),
+    ...keys("list_line", `SELECT id FROM list_lines WHERE parent_id IN ${inJson}`),
     ...keys("page", `SELECT id FROM pages WHERE item_id IN ${inJson}`),
     ...keys("sticker", `SELECT id FROM stickers WHERE page_id IN ${theirPages}`),
     ...textOnPagesOf(sql, itemIds),

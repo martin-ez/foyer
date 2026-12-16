@@ -6,6 +6,7 @@ import "foyer/calendar/v1/calendar.proto";
 import "foyer/event/v1/event.proto";
 import "foyer/ink/v1/ink.proto";
 import "foyer/item/v1/item.proto";
+import "foyer/lists/v1/lists.proto";
 import "foyer/member/v1/member.proto";
 import "foyer/page/v1/page.proto";
 import "foyer/space/v1/space.proto";
@@ -84,6 +85,13 @@ message Change {
     foyer.space.v1.SpaceSetColour space_set_colour = 35;
     foyer.item.v1.ItemSetPosition item_set_position = 36;
     foyer.page.v1.PageSetGuides page_set_guides = 37;
+    foyer.lists.v1.ListLineCreate list_line_create = 38;
+    foyer.lists.v1.ListLineEdit list_line_edit = 39;
+    foyer.lists.v1.ListLineMove list_line_move = 40;
+    foyer.lists.v1.ListLineDelete list_line_delete = 41;
+    foyer.lists.v1.ListLineToTask list_line_to_task = 42;
+    foyer.lists.v1.TaskToListLine task_to_list_line = 43;
+    foyer.space.v1.SpaceSetShowDone space_set_show_done = 44;
   }
   // A UUID version 7 the device makes, shared by the changes it makes for one action, such as
   // putting a task under another. The household applies an action all or none: if one change is
@@ -191,6 +199,7 @@ message Row {
     foyer.ink.v1.Stroke stroke = 12;
     foyer.calendar.v1.OtherCalendar other_calendar = 13;
     foyer.calendar.v1.OtherEvent other_event = 14;
+    foyer.lists.v1.ListLine list_line = 15;
   }
 }
 
@@ -215,4 +224,5 @@ enum RowKind {
   ROW_KIND_STROKE = 10;
   ROW_KIND_OTHER_CALENDAR = 11;
   ROW_KIND_OTHER_EVENT = 12;
+  ROW_KIND_LIST_LINE = 13;
 }

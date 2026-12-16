@@ -32,6 +32,14 @@ import {
   setItemPosition,
   setItemRepeat,
 } from "./items";
+import {
+  createListLine,
+  deleteListLine,
+  editListLine,
+  moveListLine,
+  turnListLineIntoTask,
+  turnTaskIntoListLine,
+} from "./lists";
 import { setItemParent } from "./nesting";
 import { createPage, deletePage, markWrittenOn, pagesWrittenOn, setPageGuides } from "./pages";
 import { inJson, nextSeq, type RowKey } from "./rows";
@@ -257,6 +265,8 @@ function applyChange(
       return setSpaceArchived(sql, memberId, setter, change.change.value);
     case "spaceSetColour":
       return setSpaceColour(sql, memberId, setter, change.change.value);
+    case "spaceSetShowDone":
+      return setSpaceShowDone(sql, memberId, setter, change.change.value);
     case "pageCreate":
       return createPage(sql, memberId, setter, change.change.value);
     case "pageDelete":
@@ -325,6 +335,18 @@ function applyChange(
       return addStroke(sql, memberId, setter, change.change.value);
     case "strokeErase":
       return eraseStrokes(sql, memberId, change.change.value);
+    case "listLineCreate":
+      return createListLine(sql, memberId, setter, change.change.value);
+    case "listLineEdit":
+      return editListLine(sql, memberId, setter, change.change.value);
+    case "listLineMove":
+      return moveListLine(sql, memberId, setter, change.change.value);
+    case "listLineDelete":
+      return deleteListLine(sql, memberId, change.change.value);
+    case "listLineToTask":
+      return turnListLineIntoTask(sql, memberId, setter, change.change.value);
+    case "taskToListLine":
+      return turnTaskIntoListLine(sql, memberId, setter, change.change.value);
     default:
       return { refused: "The household doesn't know this kind of change." };
   }
@@ -435,6 +457,40 @@ function setSpaceColour(
   sql.exec(
     "UPDATE spaces SET colour = ?, colour_at = ?, colour_change_id = ?, seq = ? WHERE id = ?",
     change.colour,
+    setter.at,
+    setter.changeId,
+    seq,
+    change.spaceId,
+  );
+  return { seq, changed: [key], unchanged: [] };
+}
+
+function setSpaceShowDone(
+  sql: SqlStorage,
+  memberId: string,
+  setter: Setter,
+  change: { spaceId: string; showDone: boolean },
+): Applied {
+  const [space] = sql
+    .exec<{ kind: string; show_done_at: number; show_done_change_id: string }>(
+      `SELECT kind, show_done_at, show_done_change_id FROM spaces
+       WHERE id = ? AND (owner_id IS NULL OR owner_id = ?)`,
+      change.spaceId,
+      memberId,
+    )
+    .toArray();
+  if (!space) return { refused: "There's no such space." };
+  if (space.kind === "inbox") return { refused: "The Inbox always shows its done tasks." };
+
+  const key: RowKey = { kind: "space", id: change.spaceId };
+  if (!isLater(setter, { at: space.show_done_at, changeId: space.show_done_change_id })) {
+    return { seq: nextSeq(sql), changed: [], unchanged: [key] };
+  }
+  const seq = nextSeq(sql);
+  sql.exec(
+    `UPDATE spaces SET show_done = ?, show_done_at = ?, show_done_change_id = ?, seq = ?
+     WHERE id = ?`,
+    change.showDone ? 1 : 0,
     setter.at,
     setter.changeId,
     seq,

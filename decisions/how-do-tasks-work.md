@@ -1,12 +1,12 @@
 # How do tasks work?
-Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575 and #610
+Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610 and #753
 
 **Applies when:** ticking, repeating, listing or ordering tasks, or building Today. Capture is in `how-does-capture-work.md`; turning a task into a note or an event is in `what-is-an-item.md`.
 
 **Answer:**
 - **Dates and times:** a task needs no date. A dated task can also have a time of day, with no duration, which puts it on its day page's timeline (`what-does-a-stickers-position-mean.md`). An untimed task has no calendar sticker. Moving a task to another date, or ticking it to its next one, keeps its time.
-- **Lists:** a space shows its tasks as a list, the Inbox too, with each task's children after it (`can-items-hold-other-items.md`). Spaces have no pages, so no task has a sticker for its space.
-- **Order:** a list is in the order people put it in, stored as each item's `position` (`what-is-an-item.md`). New items go at the end, as do items moved to another space or parent. Holding a row and dragging it, or a screen reader's Move up and Move down, changes only the moved item's position, unless two beside it share one. A row held and let go on the tray of spaces outside a card, or off its list, goes back to its place, with nothing changed. Equal positions, from two devices adding offline, sort by id.
+- **Lists:** a space shows its tasks as a list, the Inbox too, with each task's children after it (`can-items-hold-other-items.md`). A space's list also holds lines of text between them (`what-does-a-spaces-list-hold.md`). Spaces have no pages, so no task has a sticker for its space.
+- **Order:** a list is in the order people put it in, stored as each item's and line's `position` (`what-is-an-item.md`). New items go at the end, as do items moved to another space or parent. Holding a row and dragging it, or a screen reader's Move up and Move down, changes only the moved item's position, unless two beside it share one. A row held and let go on the tray of spaces outside a card, or off its list, goes back to its place, with nothing changed. Equal positions, from two devices adding offline, sort by id.
 - **Today** lists tasks dated today or earlier: overdue first, then timed tasks, earliest first, then the rest. Ties go by space, in the order of the cards, then by each space's list order. "Today" is the device's date.
   - It shows open tasks only. A task ticked while Today is open, there or on another device, stays in place, crossed out, until the person leaves Today; unticking it restores it. Each device works this out alone, with nothing stored or synced.
 - **Ticks:** every tick adds a completion. A task is done when it has a completion for its current occurrence: a repeating task's date, or empty for one that does not repeat. So a task that stops repeating is open, whatever was ticked before.
@@ -14,7 +14,7 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
   - `TaskTick {completion_id, item_id, occurrence, next_date}` adds a completion, and does nothing if the occurrence has one. `TaskUntick {item_id, occurrence}` removes it, leaving a tombstone. Between a tick and an untick of the same occurrence, the one made last wins.
   - Anyone who sees a task can tick or untick it, whoever ticked it.
   - Devices receive `Completion {id, item_id, occurrence, done_at, done_by}`. Completions belong to their task's space: they reach the same members, move with the task and are deleted with it.
-  - A ticked task stays in its space's list, in its place, crossed out: ticking only adds the tick and the line through its title, and never moves it in the list.
+  - A ticked task stays in its space's list, in its place, crossed out: ticking only adds the tick and the line through its title, and never moves it in the list. In a space that hides its done tasks (`what-is-a-space-and-who-can-see-it.md`), it stays while the person looks, so a slip can be unticked, and folds away once they leave the list.
   - A repeating task ticked while its space's list is open, there or on another device, stays crossed out on the day ticked until the person leaves the list, as on Today. Then it shows open on its next date; unticking it in the meantime restores it. Each device works this out alone, with nothing stored or synced.
 - **Repeats:** a repeating task is one task with a rule, as in Todoist. Ticking it completes that occurrence and moves the task to its next date.
   - **The rule** is an iCalendar RRULE, as Google Calendar uses, such as `FREQ=WEEKLY;BYDAY=TU`. Foyer accepts what its picker offers, each every N up to 999: daily; weekly on chosen days; monthly on a day of the month (counted from the end when negative) or on a weekday's place in the month, such as `BYDAY=-1FR`; yearly on a day and month. The household refuses anything else, and stores a rule as `formatRepeat` in `@foyer/shared` writes it. A part the rule leaves out comes from the task's date, and a month or year without the rule's day is skipped, as in iCalendar.
@@ -24,6 +24,8 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
   - `ItemSetRepeat {item_id, repeat, repeat_from}` sets the rule and `repeat_from` together, or stops repeating when empty.
   - On a repeating task, `TaskTick`'s occurrence is the task's date. The household records the completion and sets the date to `next_date` at the tick's time, so it settles with other date changes. `TaskUntick` removes the completion, and puts the date back to the occurrence if the tick moved it and nothing has changed it since.
   - Its stickers are in `what-does-a-stickers-position-mean.md`.
+
+Not built yet: folding away the done tasks of a space that hides them, #760.
 
 **Why:**
 - Finished work staying in its list is satisfying, and visible progress is part of designing Foyer like a game whose goal is an organised household.
@@ -39,7 +41,7 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
 
 **Rejected:**
 - A duration on tasks, showing them as blocks like events; or no times on tasks.
-- Ticked tasks disappearing from a space's list.
+- Ticked tasks disappearing from every space's list, or as soon as they're ticked.
 - `done_at` and `done_by` on the task: two ways of ticking once tasks repeat.
 - Only the person who ticked a task unticking it.
 - A list of every space's tasks, with ticked ones behind a "Show done" toggle kept on each device (#431): Today and the Calendar cover dated tasks, and the design has no place for it.

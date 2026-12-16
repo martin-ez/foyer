@@ -5,9 +5,9 @@ import { inJson, joinPageSpace } from "./rows";
 /** Why the household refuses a change inside an archived space. */
 export const spaceIsArchived = "This space is archived. Restore it to change it.";
 
-/** Whether a change would change something inside an archived space the member sees: its name or
- *  colour, its items, their stickers on any page, or what's on its items' pages or their guides,
- *  or would move an item into it or out of it. Spaces the member doesn't see never count. */
+/** Whether a change would change something inside an archived space the member sees: its name,
+ *  colour or done tasks shown, its items and lines, their stickers on any page, or what's on its
+ *  items' pages, or would move an item into it or out of it. Others' spaces never count. */
 export function touchesArchivedSpace(
   sql: SqlStorage,
   memberId: string,
@@ -35,6 +35,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
   const of = (query: string) => (id: string) => (id === "" ? [] : [{ query, id }]);
   const space = of("SELECT ?");
   const ofItem = of("SELECT space_id FROM items WHERE id = ?");
+  const ofLine = of("SELECT space_id FROM list_lines WHERE id = ?");
   const ofSticker = of(
     "SELECT items.space_id FROM stickers JOIN items ON items.id = stickers.item_id WHERE stickers.id = ?",
   );
@@ -59,6 +60,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
       return [];
     case "spaceRename":
     case "spaceSetColour":
+    case "spaceSetShowDone":
       return space(change.value.spaceId);
     case "pageCreate": {
       const { kind, itemId } = change.value;
@@ -107,6 +109,16 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
       return change.value.strokeIds.length === 0
         ? []
         : ofStrokes(JSON.stringify(change.value.strokeIds));
+    case "listLineCreate":
+      return [...space(change.value.spaceId), ...ofItem(change.value.parentId)];
+    case "listLineEdit":
+    case "listLineDelete":
+    case "listLineToTask":
+      return ofLine(change.value.lineId);
+    case "listLineMove":
+      return [...ofLine(change.value.lineId), ...ofItem(change.value.parentId)];
+    case "taskToListLine":
+      return ofItem(change.value.itemId);
     default:
       return change satisfies never;
   }
