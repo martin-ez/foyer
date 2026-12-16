@@ -5401,7 +5401,7 @@ describe("turning tasks", () => {
             seq: 11n,
             row: {
               case: "sticker",
-              value: { ...stuck(11, food.id, seedsPage).row.value, kind: StickerKind.TASK },
+              value: { ...stuck(11, food.id, seedsPage).row.value, kind: StickerKind.TASK, y: 120 },
             },
           },
         ],
@@ -5414,8 +5414,33 @@ describe("turning tasks", () => {
       const kinds = changes.map(({ case: kind }) => kind);
       expect(kinds).not.toContain("pageCreate");
       expect(kinds).not.toContain("stickerPlace");
-      const stickerBottom = 36 + 11 + itemStickerSize.height;
-      expect(group?.y).toBe(Math.max(noteHeadRoom - stickerGap, stickerBottom) + stickerGap);
+      expect(group?.y).toBe(120 + itemStickerSize.height + stickerGap);
+    });
+
+    it("gives the items under a task with no lines a sticker on its first page, which takes its notebook's guides", () => {
+      const ideas = "019a8f4e-5c00-7000-8000-0000000000e4";
+      startUpToDate(
+        [
+          ...seedRows().filter(({ row }) => row.case !== "listLine"),
+          itemRow(8, { id: ideas, kind: ItemKind.NOTE, spaceId: personal.id, title: "Ideas" }),
+          pageRow(9, { id: itemPageId(ideas), kind: PageKind.ITEM, itemId: ideas, guides: "dots" }),
+        ],
+        9,
+      );
+
+      sync.turnIntoNote(seeds.id);
+
+      const changes = changesIn(household().lastPush());
+      expect(changes.map(({ case: kind }) => kind)).not.toContain("textGroupCreate");
+      const created = changes.find(({ case: kind }) => kind === "pageCreate")?.value;
+      expect(created).toMatchObject({ pageId: seedsPage, guides: "dots" });
+      const placed = changes.find(({ case: kind }) => kind === "stickerPlace")?.value;
+      expect(placed).toMatchObject({
+        pageId: seedsPage,
+        itemId: food.id,
+        x: pageMargin,
+        y: noteHeadRoom,
+      });
     });
   });
 
