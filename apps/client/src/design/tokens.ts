@@ -57,6 +57,8 @@ export const colours = {
   /** The thin strip a page's bar folds into once the page is edge to edge: its paper, letting a
    *  little of the page under it through. */
   strip: "rgba(251, 248, 241, 0.92)",
+  /** Typed lines picked whole, washed in the Pencil's blue as selected words are. */
+  picked: "rgba(34, 85, 170, 0.12)",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
@@ -677,18 +679,19 @@ export const placeSwipe = { drift: 24, fadesTo: 0.4 } as const;
 
 /** What a phone's taps are felt for: something lifting into the hand, landing on a space or opened,
  *  a task ticked, a pull crossing the point where it lets go, either way, a card passing the
- *  middle of the row or the finger, and something refused. */
-export type Felt = "lift" | "land" | "tick" | "cross" | "pass" | "refused";
+ *  middle of the row or the finger, a swiped line clicking into a step, and something refused. */
+export type Felt = "lift" | "land" | "tick" | "cross" | "pass" | "step" | "refused";
 
 /** How long each tap shakes the phone, in milliseconds, or the pattern of a warning, shaking and
- *  still in turn: soft for a lift, light for a landing or a tick, a click for a crossing or a card
- *  passing. */
+ *  still in turn: soft for a lift, light for a landing or a tick, a click for a crossing, a card
+ *  passing or a step. */
 export const taps: Record<Felt, number | readonly number[]> = {
   lift: 8,
   land: 12,
   tick: 12,
   cross: 5,
   pass: 5,
+  step: 5,
   refused: [24, 72, 24],
 };
 

@@ -1,4 +1,4 @@
-/** What a key pressed while typing a line does, as the Typing board's table of keys says. */
+/** What a key pressed while typing a line does to the lines. */
 export type LineKey =
   | "return"
   | "stepIn"

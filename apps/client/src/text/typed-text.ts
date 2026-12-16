@@ -1,8 +1,4 @@
-import { mergeRuns, type TextBlockKind, type TextRun } from "@foyer/shared";
-
-/** A block as someone edits it: its kind, how far a list item is nested, and its text as typed,
- *  with `*` around words for italic, `**` for bold and `***` for both, as Markdown has them. */
-export type TypedBlock = { kind: TextBlockKind; indent: number; text: string };
+import { mergeRuns, type TextRun } from "@foyer/shared";
 
 /** The runs of what someone typed. Stars that open and close a stretch, touching its first and
  *  last characters, style it; any other stars are kept as typed. */
@@ -52,22 +48,6 @@ export function typedTextOf(runs: readonly TextRun[]): string {
       return stars + text + stars;
     })
     .join("");
-}
-
-const shortcuts: [string, TextBlockKind][] = [
-  ["### ", "heading3"],
-  ["## ", "heading2"],
-  ["# ", "heading1"],
-  ["- ", "bulleted"],
-  ["* ", "bulleted"],
-  ["1. ", "numbered"],
-];
-
-/** The kind a paragraph becomes when someone types Markdown's prefix for it at its start, such as
- *  "# " for a heading or "- " for a bulleted item, and the text after it, or null. */
-export function blockShortcut(typed: string): { kind: TextBlockKind; text: string } | null {
-  const found = shortcuts.find(([prefix]) => typed.startsWith(prefix));
-  return found ? { kind: found[1], text: typed.slice(found[0].length) } : null;
 }
 
 /** A selection in typed text, from its start to its end. */

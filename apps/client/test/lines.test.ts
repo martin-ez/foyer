@@ -75,6 +75,29 @@ function typingIn(lines: Line[], lineId: string, start: number, end = start): Ty
   return { lines, caret: { lineId, selection: { start, end } }, picked: null };
 }
 
+describe("lineStart", () => {
+  it("reads the kind Markdown's start of a line asks for, and what's typed after it", () => {
+    expect(lineStart("# Shopping", allKinds)).toEqual({
+      kind: "heading1",
+      prefix: "# ",
+      text: "Shopping",
+    });
+    expect(lineStart("## ", allKinds)).toEqual({ kind: "heading2", prefix: "## ", text: "" });
+    expect(lineStart("### Notes", allKinds)?.kind).toBe("heading3");
+    expect(lineStart("[ ] Call the plumber", allKinds)?.kind).toBe("task");
+    expect(lineStart("- Oat milk", allKinds)?.kind).toBe("bulleted");
+    expect(lineStart("* Oat milk", allKinds)?.kind).toBe("bulleted");
+    expect(lineStart("1. Call", allKinds)?.text).toBe("Call");
+  });
+
+  it("reads nothing from other text, or from a start whose kind the place doesn't take", () => {
+    expect(lineStart("#hashtag", allKinds)).toBe(null);
+    expect(lineStart("2. Two", allKinds)).toBe(null);
+    expect(lineStart("Buy milk", allKinds)).toBe(null);
+    expect(lineStart("[ ] Call", ["paragraph", "bulleted"])).toBe(null);
+  });
+});
+
 describe("typeText", () => {
   it("takes what's typed in the caret's line, with the caret after it", () => {
     const typing = typingIn(sketch("Buy mil"), "l1", 7);
@@ -176,7 +199,10 @@ describe("pressReturn", () => {
   });
 
   it("only lets go of the lines picked", () => {
-    const typing: Typing = { ...typingIn(sketch("One"), "l1", 0), picked: { from: "l1", to: "l1" } };
+    const typing: Typing = {
+      ...typingIn(sketch("One"), "l1", 0),
+      picked: { from: "l1", to: "l1" },
+    };
     expect(pressReturn(typing, rules)).toEqual({ ...typing, picked: null });
   });
 });
@@ -260,7 +286,10 @@ describe("backspaceAtStart", () => {
     const deleted = backspaceAtStart(some, rules);
     expect(drawn(deleted.lines)).toEqual(["A"]);
     expect(deleted.caret).toEqual({ lineId: "l1", selection: { start: 1, end: 1 } });
-    const all: Typing = { ...typingIn(sketch("# A", "B"), "l1", 0), picked: { from: "l1", to: "l2" } };
+    const all: Typing = {
+      ...typingIn(sketch("# A", "B"), "l1", 0),
+      picked: { from: "l1", to: "l2" },
+    };
     expect(drawn(backspaceAtStart(all, rules).lines)).toEqual([""]);
   });
 });

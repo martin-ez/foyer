@@ -18,7 +18,7 @@ import { useLaidOutText } from "../text/laid-out-text";
 import { PageText } from "../text/page-text";
 import { TextAcross, textTakesBar } from "../text/text-bar";
 import { useTextEditing } from "../text/text-editing";
-import { blocksIn, showsWithin } from "../text/text-groups";
+import { showsWithin } from "../text/text-groups";
 import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
 import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
@@ -171,8 +171,6 @@ function ShownPage({
     editing.waitAt(at);
   }, [asked, editable]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
-  const editedBlocks = editing.groupId ? blocksIn(editing.groupId, state.textBlocks) : [];
-  const focusedBlock = editedBlocks.find(({ id }) => id === editing.focusedBlockId);
   const split = () => {
     const edited = text.find(({ group }) => group.id === editing.groupId);
     const top = edited?.blocks.find(({ id }) => id === editing.focusedBlockId)?.top ?? 0;
@@ -281,7 +279,6 @@ function ShownPage({
       {children}
       <PageText
         groups={text}
-        blocks={editedBlocks}
         editing={editing}
         onDragging={setMoving}
         levelOf={(groupId) => levelOf(`text ${groupId}`)}
@@ -316,7 +313,7 @@ function ShownPage({
   const writable = withTools && !archived;
   const stickOn = takesReferences && page.kind === "item" ? page.itemId : undefined;
   const stick = () => setStickingOn(pageId);
-  const focusedKind = focusedBlock ? editing.typedOf(focusedBlock).kind : null;
+  const focusedKind = editing.focusedKind;
   const textInBar = writable && textTakesBar(editing);
 
   const tools = {

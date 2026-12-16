@@ -51,4 +51,14 @@ describe("BlockDrafts", () => {
       ["c", "Three"],
     ]);
   });
+
+  it("forgets every block's unsent text when all are dropped", () => {
+    drafts.type("a", "One");
+    drafts.type("b", "Two");
+    drafts.dropAll();
+    drafts.flush();
+    vi.advanceTimersByTime(typingPause);
+
+    expect(sent).toEqual([]);
+  });
 });

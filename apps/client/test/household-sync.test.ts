@@ -3927,6 +3927,64 @@ describe("text on pages", () => {
     expect(sync.getState().textBlocks.size).toBe(0);
   });
 
+  it("writes a group's lines in one push: made, edited, moved and deleted", () => {
+    startWithText();
+    const made = "019a8f4e-5c00-7000-8000-0000000000f9";
+
+    sync.writeLines(group.id, [
+      { id: second.id, kind: "bulleted", depth: 1, text: "Oat milk" },
+      { id: made, kind: "paragraph", depth: 0, text: "**Soon**" },
+    ]);
+
+    expect(textOf(group.id)).toEqual(["  - Oat milk", "**Soon**"]);
+    expect(
+      changesIn(household().lastPush())
+        .map(({ case: kind }) => kind)
+        .sort(),
+    ).toEqual(["textBlockCreate", "textBlockDelete", "textBlockEdit"]);
+    expect(household().pushes()).toHaveLength(1);
+
+    sync.writeLines(group.id, [
+      { id: made, kind: "paragraph", depth: 0, text: "**Soon**" },
+      { id: second.id, kind: "bulleted", depth: 1, text: "Oat milk" },
+    ]);
+
+    expect(textOf(group.id)).toEqual(["**Soon**", "  - Oat milk"]);
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "textBlockMove",
+    ]);
+  });
+
+  it("pushes nothing when the lines are as they're stored", () => {
+    startWithText();
+
+    sync.writeLines(group.id, [
+      { id: first.id, kind: "heading1", depth: 0, text: "Shopping" },
+      { id: second.id, kind: "bulleted", depth: 0, text: "Oat milk" },
+    ]);
+
+    expect(household().pushes()).toEqual([]);
+  });
+
+  it("puts lines on a page as a new group, with the page, in one push", () => {
+    startUpToDate([spaceRow(1, inbox)], 1);
+    const groupId = newId();
+    const lines = [
+      { id: newId(), kind: "heading2" as const, depth: 0, text: "Monday" },
+      { id: newId(), kind: "numbered" as const, depth: 0, text: "Swim" },
+    ];
+
+    sync.addLines(day, { x: 40, y: 80 }, 280, groupId, lines);
+
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "pageCreate",
+      "textGroupCreate",
+      "textBlockCreate",
+      "textBlockCreate",
+    ]);
+    expect(textOf(groupId)).toEqual(["## Monday", "1. Swim"]);
+  });
+
   it("splits a group before a block into a new group, as wide, and joins it back", () => {
     startWithText();
 

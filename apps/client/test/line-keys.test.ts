@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { lineKeyOf } from "../src/text/line-keys";
 
 describe("lineKeyOf", () => {
-  it("reads the Typing board's keys", () => {
+  it("reads the keys that act on lines", () => {
     expect(lineKeyOf({ key: "Enter" })).toBe("return");
     expect(lineKeyOf({ key: "Enter", shiftKey: true })).toBe("return");
     expect(lineKeyOf({ key: "Tab" })).toBe("stepIn");

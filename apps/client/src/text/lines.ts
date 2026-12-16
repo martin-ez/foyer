@@ -94,7 +94,9 @@ export function typeText(typing: Typing, rules: LineRules, typed: string): Typin
     if (started) {
       const shift = caret - started.prefix.length;
       const turned = { ...line, ...started.line };
-      return rules.fits(turned) ? withLine(unpicked, turned, collapsed(Math.max(0, shift))) : typing;
+      return rules.fits(turned)
+        ? withLine(unpicked, turned, collapsed(Math.max(0, shift)))
+        : typing;
     }
     const changed = { ...line, text };
     return rules.fits(changed) ? withLine(unpicked, changed, collapsed(caret)) : typing;
@@ -104,7 +106,9 @@ export function typeText(typing: Typing, rules: LineRules, typed: string): Typin
     const text = index === more.length - 1 ? part + after : part;
     const fresh: Line = { id: rules.newId(), kind, depth: depthFor(rules, kind, line.depth), text };
     const started = lineStart(text, rules.kinds);
-    return started ? { ...fresh, ...turnedTo(rules, fresh, started.kind), text: started.text } : fresh;
+    return started
+      ? { ...fresh, ...turnedTo(rules, fresh, started.kind), text: started.text }
+      : fresh;
   });
   const lines = [{ ...line, text: before + first }, ...pasted];
   if (!lines.every((each) => rules.fits(each))) return typing;
@@ -401,7 +405,10 @@ function restyled(
     (!runsOn(start - 2) && !runsOn(end + 1)) ||
     (runsOn(start - 3) && runsOn(end + 2));
   if (start < end && opens && closes && lone) {
-    const text = typed.slice(0, start - stars.length) + typed.slice(start, end) + typed.slice(end + stars.length);
+    const text =
+      typed.slice(0, start - stars.length) +
+      typed.slice(start, end) +
+      typed.slice(end + stars.length);
     return { text, selection: { start: start - stars.length, end: end - stars.length } };
   }
   return wrapSelection(typed, selection, style);

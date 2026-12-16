@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, PictureButton } from "../design/buttons";
 import { choice, chosen, joinedChoices, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { blockKindNames } from "./page-text";
+import { lineKindNames } from "./line-editor";
 import type { TextEditing } from "./text-editing";
 
 const kinds: TextBlockKind[] = [
@@ -103,7 +103,7 @@ function EditingTools({ editing, focusedKind, onSplit }: TextToolsProps) {
               onPress={() => editing.setKind(kind)}
               style={[styles.kind, picked ? styles.picked : null]}
             >
-              <Text style={picked ? styles.pickedName : styles.name}>{blockKindNames[kind]}</Text>
+              <Text style={picked ? styles.pickedName : styles.name}>{lineKindNames[kind]}</Text>
             </Pressable>
           );
         })}
