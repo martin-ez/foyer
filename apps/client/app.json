@@ -11,7 +11,7 @@
       "bundleIdentifier": "io.github.martin-ez.foyer",
       "supportsTablet": true,
       "isTabletOnly": true,
-      "deploymentTarget": "17.0"
+      "deploymentTarget": "18.0"
     },
     "web": {
       "bundler": "metro",

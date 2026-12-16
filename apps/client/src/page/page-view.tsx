@@ -15,6 +15,7 @@ import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
+import type { LineExtra } from "../text/line-choices";
 import { PageText } from "../text/page-text";
 import { TextAcross, textTakesBar } from "../text/text-bar";
 import { useTextEditing } from "../text/text-editing";
@@ -31,7 +32,6 @@ import {
   HeldTools,
   PageToolPictures,
   PageToolsMenu,
-  type ToolMenu,
   useBarFinishesText,
   useToolsCompact,
   useToolsHeld,
@@ -136,7 +136,7 @@ function ShownPage({
   const compact = useToolsCompact();
   const finishesText = useBarFinishesText();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
-  const [toolOpen, setToolOpen] = useState<ToolMenu | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [taps] = useState(() => new PageTaps());
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
@@ -167,8 +167,28 @@ function ShownPage({
   );
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
+  const freshNote = page.kind === "item" ? sync.freshNoteOf(page.itemId) : undefined;
+  const takesReferences = pageItem !== undefined ? !archived : freshNote !== undefined;
+  const sticks = takesReferences && page.kind === "item";
+  const extras = useMemo(
+    (): readonly LineExtra[] =>
+      sticks
+        ? [{ name: "Stick something", picture: "sticker", act: () => setStickingOn(pageId) }]
+        : [],
+    [sticks, pageId],
+  );
   const onGuides = page.kind === "item";
-  const editing = useTextEditing(pageId, size, state, sync, live, archived, inBoxes, onGuides);
+  const editing = useTextEditing(
+    pageId,
+    size,
+    state,
+    sync,
+    live,
+    archived,
+    inBoxes,
+    extras,
+    onGuides,
+  );
   const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
   const waits = useRef({ editing, at: textWaits?.at });
   waits.current = { editing, at: textWaits?.at };
@@ -256,8 +276,6 @@ function ShownPage({
     const dropped = dropOnDayPage(pageId, size, to.y);
     if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
   };
-  const freshNote = page.kind === "item" ? sync.freshNoteOf(page.itemId) : undefined;
-  const takesReferences = pageItem !== undefined ? !archived : freshNote !== undefined;
   const tickSticker = (sticker: Sticker, done: boolean) => {
     const item = state.items.get(sticker.itemId);
     const onDay = item?.repeat && sticker.occurrence !== "" ? sticker.occurrence : undefined;
@@ -352,13 +370,9 @@ function ShownPage({
                 done={!finishesText}
               />
             ) : compact ? (
-              <PageToolsMenu
-                {...tools}
-                open={toolOpen !== null}
-                onOpen={(open) => setToolOpen(open ? "all" : null)}
-              />
+              <PageToolsMenu {...tools} open={toolsOpen} onOpen={setToolsOpen} />
             ) : (
-              <PageToolPictures {...tools} open={toolOpen} onOpen={setToolOpen} />
+              <PageToolPictures {...tools} />
             )
           }
         />

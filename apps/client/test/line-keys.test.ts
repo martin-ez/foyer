@@ -12,6 +12,8 @@ describe("lineKeyOf", () => {
     expect(lineKeyOf({ key: "ArrowDown", altKey: true })).toBe("moveDown");
     expect(lineKeyOf({ key: "ArrowUp", shiftKey: true })).toBe("pickUp");
     expect(lineKeyOf({ key: "ArrowDown", shiftKey: true })).toBe("pickDown");
+    expect(lineKeyOf({ key: "ArrowUp" })).toBe("up");
+    expect(lineKeyOf({ key: "ArrowDown" })).toBe("down");
     expect(lineKeyOf({ key: "b", metaKey: true })).toBe("bold");
     expect(lineKeyOf({ key: "i", metaKey: true })).toBe("italic");
     expect(lineKeyOf({ key: "d", metaKey: true })).toBe("tick");
@@ -28,7 +30,7 @@ describe("lineKeyOf", () => {
   it("leaves other keys to type or move the caret as usual", () => {
     expect(lineKeyOf({ key: "a" })).toBeNull();
     expect(lineKeyOf({ key: "b" })).toBeNull();
-    expect(lineKeyOf({ key: "ArrowUp" })).toBeNull();
+    expect(lineKeyOf({ key: "ArrowUp", metaKey: true })).toBeNull();
     expect(lineKeyOf({ key: "Backspace", altKey: true })).toBeNull();
     expect(lineKeyOf({ key: "z", metaKey: true, shiftKey: true })).toBeNull();
     expect(lineKeyOf({ key: "Tab", metaKey: true })).toBeNull();

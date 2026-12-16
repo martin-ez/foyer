@@ -1,0 +1,276 @@
+import { type ReactNode, useLayoutEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Sinking } from "../design/buttons";
+import { LiftedMenu, LiftedMenuItem } from "../design/menu";
+import { Motion, MovedView } from "../design/motion-value";
+import type { MovedLook } from "../design/moved-look";
+import { Picture } from "../design/pictures";
+import { text, textState } from "../design/styles";
+import { boxShadow, colours, depth, paces, radii, sizes, spacing, weights } from "../design/tokens";
+import { useKeepFocus } from "./keep-focus";
+import type { LineChoice } from "./line-choices";
+import type { LineMenu, LineTyping } from "./line-typing";
+
+/** Lays its children out in screen points from a point of the lines, whatever the zoom of a page
+ *  they're on, where `scale` screen points are one of the lines' points: at `left` and `top` in the
+ *  lines' points, `under` the point or above it. */
+export function InScreenPoints({
+  left,
+  top,
+  scale,
+  under = true,
+  level,
+  children,
+}: {
+  left: number;
+  top: number;
+  scale: number;
+  under?: boolean;
+  level?: number;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      style={[
+        styles.point,
+        under ? styles.fromTop : styles.fromBottom,
+        { left, top, zIndex: level, transform: [{ scale: 1 / scale }] },
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** The menu of kinds open over the lines, to choose what the line `menu` names becomes, its
+ *  highlighted choice the one Return takes. */
+export function KindsMenu({
+  typing,
+  menu,
+}: {
+  typing: LineTyping;
+  menu: Extract<LineMenu, { kind: "kinds" }>;
+}) {
+  const keep = useKeepFocus();
+  return (
+    <View {...keep}>
+      <LiftedMenu
+        label={menu.from === "strip" ? "Add a line" : "Turn into"}
+        heading={menu.from === "strip" ? undefined : "Turn into"}
+      >
+        {menu.choices.map((choice, index) => (
+          <LiftedMenuItem
+            key={nameOf(choice)}
+            title={nameOf(choice)}
+            mark={"kind" in choice ? { text: choice.kind.mark } : { picture: choice.extra.picture }}
+            hint={"kind" in choice && choice.kind.start !== "" ? choice.kind.start : undefined}
+            highlighted={index === menu.highlight}
+            onPress={() => typing.choose(choice)}
+          />
+        ))}
+      </LiftedMenu>
+    </View>
+  );
+}
+
+/** The menu of a line, opened by its grip: turn it into another kind, open it if it's a task the
+ *  place opens, or delete it with what's under it. */
+export function LineMenuOf({ typing, lineId }: { typing: LineTyping; lineId: string }) {
+  const keep = useKeepFocus();
+  return (
+    <View {...keep}>
+      <LiftedMenu label="This line">
+        <LiftedMenuItem
+          title="Turn into"
+          mark={{ text: "Aa" }}
+          hint="›"
+          onPress={() => typing.openKinds("handle", lineId)}
+        />
+        {typing.opens(lineId) ? (
+          <LiftedMenuItem
+            title="Open"
+            mark={{ text: "›" }}
+            hint="⌘ Return"
+            onPress={() => typing.open(lineId)}
+          />
+        ) : null}
+        <LiftedMenuItem title="Delete" mark={{ text: "⌫" }} onPress={() => typing.remove(lineId)} />
+      </LiftedMenu>
+    </View>
+  );
+}
+
+/** The handle in a line's margin while `shown`: + adds a line below, and the grip opens the line's
+ *  menu. It fades in at Fade and out at Fade out, and takes no touches and is hidden from screen
+ *  readers while it's out of sight. Named for screen readers by the line's `words`. */
+export function LineHandle({
+  shown,
+  words,
+  open,
+  onAdd,
+  onGrip,
+}: {
+  shown: boolean;
+  words: string;
+  open: boolean;
+  onAdd: () => void;
+  onGrip: () => void;
+}) {
+  const [showing] = useState(() => new Motion(shown ? 1 : 0));
+  const keep = useKeepFocus();
+  useLayoutEffect(() => {
+    showing.to(shown ? 1 : 0, shown ? paces.fade : paces.fadeOut);
+  }, [shown, showing]);
+  const named = words.trim() === "" ? "this line" : words;
+  return (
+    <MovedView motion={showing} look={fadingIn} style={[styles.handle, shown ? null : styles.away]}>
+      <View {...keep} aria-hidden={!shown} style={styles.handleRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add a line below ${named}`}
+          onPress={onAdd}
+          style={styles.add}
+        >
+          <Picture picture="add" size={sizes.icon.round} colour={colours.faint} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Move ${named}, or open its menu`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onPress={onGrip}
+          style={styles.grip}
+        >
+          <Picture picture="grip" size={sizes.icon.large} colour={colours.faint} />
+        </Pressable>
+      </View>
+    </MovedView>
+  );
+}
+
+/** The small strip lifted over selected words: turn the line into another kind, bold and italic. */
+export function WordsStrip({
+  typing,
+  styles: takesStyles,
+}: {
+  typing: LineTyping;
+  styles: boolean;
+}) {
+  const keep = useKeepFocus();
+  return (
+    <View {...keep} accessibilityRole="toolbar" aria-label="Selected words" style={styles.words}>
+      <ToolButton label="Turn into" onPress={() => typing.openKinds("words")}>
+        <Text style={text.tag}>Aa ▾</Text>
+      </ToolButton>
+      <ToolButton label="Bold" disabled={!takesStyles} onPress={() => typing.toggleStyle("bold")}>
+        <Text style={[styles.bold, takesStyles ? null : textState.off]}>B</Text>
+      </ToolButton>
+      <ToolButton
+        label="Italic"
+        disabled={!takesStyles}
+        onPress={() => typing.toggleStyle("italic")}
+      >
+        <Text style={[styles.italic, takesStyles ? null : textState.off]}>I</Text>
+      </ToolButton>
+    </View>
+  );
+}
+
+/** A tool on a strip over typing, such as Bold, named by `label` for screen readers: what it shows,
+ *  with no outline, sinking as it's pressed, `wide` on the strip over the keyboard. Faint and off
+ *  while `disabled`. */
+export function ToolButton({
+  label,
+  wide = false,
+  disabled = false,
+  expanded,
+  onPress,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  disabled?: boolean;
+  expanded?: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Sinking
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-disabled={disabled}
+      aria-expanded={expanded}
+      disabled={disabled}
+      onPress={onPress}
+      look={(pressed) => [
+        wide ? styles.stripTool : styles.wordsTool,
+        pressed || expanded ? styles.pressedTool : null,
+      ]}
+    >
+      {children}
+    </Sinking>
+  );
+}
+
+/** The name of a choice in a menu of kinds. */
+export function nameOf(choice: LineChoice): string {
+  return "kind" in choice ? choice.kind.name : choice.extra.name;
+}
+
+const fadingIn: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
+
+const { handle, words, strip } = sizes.typing;
+
+const styles = StyleSheet.create({
+  point: { position: "absolute", width: 0, height: 0 },
+  fromTop: { transformOrigin: "left top" },
+  fromBottom: { transformOrigin: "left bottom" },
+  handle: {
+    position: "absolute",
+    right: handle.gap,
+    top: -handle.height / 2,
+    height: handle.height,
+  },
+  away: { pointerEvents: "none" },
+  handleRow: { flexDirection: "row", alignItems: "center" },
+  add: { width: handle.add, height: handle.height, alignItems: "center", justifyContent: "center" },
+  grip: {
+    width: handle.grip,
+    height: handle.height,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  words: {
+    position: "absolute",
+    left: 0,
+    bottom: spacing.extraSmall,
+    flexDirection: "row",
+    alignItems: "center",
+    height: words.height,
+    paddingHorizontal: spacing.extraSmall,
+    backgroundColor: colours.sticker,
+    borderRadius: radii.menu,
+    boxShadow: boxShadow(depth.lifted),
+  },
+  wordsTool: {
+    minWidth: words.button,
+    height: words.button,
+    paddingHorizontal: spacing.small,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.menu,
+  },
+  stripTool: {
+    flexDirection: "row",
+    gap: spacing.extraSmall,
+    minWidth: strip.button,
+    height: strip.press,
+    paddingHorizontal: spacing.small,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.menu,
+  },
+  pressedTool: { backgroundColor: colours.shade },
+  bold: { ...text.button, fontWeight: weights.bold },
+  italic: { ...text.button, fontStyle: "italic" },
+});

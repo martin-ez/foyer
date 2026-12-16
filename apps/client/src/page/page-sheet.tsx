@@ -449,6 +449,7 @@ export function PageSheet({
             contentInset={aside ? { left: aside } : undefined}
             centerContent
             bouncesZoom
+            keyboardShouldPersistTaps="handled"
             onScroll={followZoom}
             scrollEventThrottle={16}
             showsHorizontalScrollIndicator={false}
@@ -479,7 +480,9 @@ export function PageSheet({
                 </SharpCanvas>
               ))}
               <View style={[sheet, styles.above]}>
-                <PageScale value={scale}>{children}</PageScale>
+                <PageScale value={scale}>
+                  <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{children}</SheetScale>
+                </PageScale>
                 {layers.map(({ level, drawn }) => (
                   <View key={level} style={[sheet, styles.layer, { zIndex: level }]}>
                     <DrawnOnSheet drawn={drawn} sheet={sheet} sharp={sharp} />

@@ -6,8 +6,8 @@ import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
 /** What a picture shows: a plus, crosses, a chevron, back, arrows, dots, a calendar's spans,
- *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, and in the
- *  capture, its send arrow, a calendar, a description's lines, a clock and a repeat's mark. */
+ *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, the capture's
+ *  pictures, and while typing, a line stepped out or in and the grip that holds a line. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -41,7 +41,10 @@ export type PictureName =
   | "details"
   | "chosen"
   | "clock"
-  | "repeat";
+  | "repeat"
+  | "outdent"
+  | "indent"
+  | "grip";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number]; stroke?: number }
@@ -61,6 +64,13 @@ const pageOutline: Mark[] = [
 const sheet: Mark = { box: [5, 3, 14, 18, 0] };
 const marks = { stroke: 2, outline: 1.6, tick: 2.9, arrow: 2.7, ruled: 1.3, fine: 1.1 };
 
+const steppedLines: Mark[] = [
+  { line: [4, 5, 20, 5] },
+  { line: [11, 10, 20, 10] },
+  { line: [11, 14, 20, 14] },
+  { line: [4, 19, 20, 19] },
+];
+
 function arc(x: number, y: number, radius: number, from: number, to: number): Mark[] {
   const steps = Math.max(Math.ceil(Math.abs(to - from) / arcStep), 1);
   const at = (step: number) => {
@@ -75,6 +85,28 @@ function arc(x: number, y: number, radius: number, from: number, to: number): Ma
 }
 
 const arcStep = 20;
+
+function curve(
+  from: readonly [number, number],
+  first: readonly [number, number],
+  second: readonly [number, number],
+  to: readonly [number, number],
+): Mark[] {
+  const at = (step: number) => {
+    const t = step / curveSteps;
+    const along = (index: 0 | 1) =>
+      (1 - t) ** 3 * from[index] +
+      3 * (1 - t) ** 2 * t * first[index] +
+      3 * (1 - t) * t ** 2 * second[index] +
+      t ** 3 * to[index];
+    return [along(0), along(1)] as const;
+  };
+  return Array.from({ length: curveSteps }, (_, step) => ({
+    line: [...at(step), ...at(step + 1)] as const,
+  }));
+}
+
+const curveSteps = 12;
 
 const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; marks: Mark[] }> = {
   cross: {
@@ -216,16 +248,18 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
   },
   evenLine: {
     stroke: marks.stroke,
-    marks: [{ line: [5, 19, 19, 5] }, { dot: [5, 19, 2.2] }, { dot: [19, 5, 2.2] }],
+    marks: curve([4, 16], [8, 8], [14, 16], [20, 8]),
   },
   eraser: {
     stroke: marks.outline,
     marks: [
-      { line: [4, 14, 10, 20] },
-      { line: [10, 20, 20, 10] },
-      { line: [20, 10, 14, 4] },
-      { line: [14, 4, 4, 14] },
-      { line: [7.5, 10.5, 13.5, 16.5] },
+      { line: [8, 20, 20, 20] },
+      { line: [4, 15, 13, 6] },
+      { line: [13, 6, 19, 12] },
+      { line: [19, 12, 12, 19] },
+      { line: [12, 19, 8, 19] },
+      { line: [8, 19, 4, 15] },
+      { line: [9, 10, 15, 16] },
     ],
   },
   note: {
@@ -274,6 +308,25 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       ...arc(12, 12, 7.7, 10, -145),
       { line: [5.3, 21.3, 5.3, 16.6] },
       { line: [5.3, 16.6, 9.9, 16.6] },
+    ],
+  },
+  outdent: {
+    stroke: marks.outline,
+    marks: [...steppedLines, { line: [8, 9.5, 5, 12] }, { line: [5, 12, 8, 14.5] }],
+  },
+  indent: {
+    stroke: marks.outline,
+    marks: [...steppedLines, { line: [4.5, 9.5, 7.5, 12] }, { line: [7.5, 12, 4.5, 14.5] }],
+  },
+  grip: {
+    stroke: marks.outline,
+    marks: [
+      { dot: [9.5, 7, 1.4] },
+      { dot: [14.5, 7, 1.4] },
+      { dot: [9.5, 12, 1.4] },
+      { dot: [14.5, 12, 1.4] },
+      { dot: [9.5, 17, 1.4] },
+      { dot: [14.5, 17, 1.4] },
     ],
   },
   month: {

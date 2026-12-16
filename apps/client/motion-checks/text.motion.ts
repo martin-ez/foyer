@@ -3,6 +3,7 @@ import { openDayInWeek } from "../web-checks/calendar-pages";
 import { fingerOn } from "../web-checks/moving";
 import { choosePageTool } from "../web-checks/pages";
 import { boxOf } from "../web-checks/tasks";
+import { showTouchKeyboard } from "../web-checks/touch-keyboard";
 import {
   inView,
   openHousehold,
@@ -110,5 +111,65 @@ test("turns a line into a heading", async ({ page, measure }) => {
     },
     act: () => tap(page, at),
     arrived: () => expect(heading).toBeVisible(),
+  });
+});
+
+test("lifts the / menu over a new line", async ({ page, measure }) => {
+  await typeOnADay(page, 38, ["Seeds", ""]);
+  const menu = page.getByRole("menu", { name: "Turn into" });
+  await measure("lifts the / menu", {
+    prepare: async () => {
+      if (await menu.isVisible()) await page.keyboard.press("Backspace");
+      await expect(menu).toBeHidden();
+      await untilStill(page);
+    },
+    act: () => page.keyboard.type("/"),
+    arrived: () => expect(menu).toBeVisible(),
+  });
+});
+
+test("lifts a line's menu from its grip", async ({ page, measure }, testInfo) => {
+  test.skip(testInfo.project.name.startsWith("phone"), "A phone's lines show no handle.");
+  await typeOnADay(page, 40, ["Seeds"]);
+  const grip = page.getByRole("button", { name: "Move Seeds, or open its menu" });
+  const menu = page.getByRole("menu", { name: "This line" });
+  let at = { x: 0, y: 0 };
+  await measure("lifts a line's menu from its grip", {
+    prepare: async () => {
+      at = await restingMiddleOf(page, grip);
+      if (await menu.isVisible()) await tap(page, at);
+      await expect(menu).toBeHidden();
+      await untilStill(page);
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(menu).toBeVisible(),
+  });
+});
+
+test("lifts the strip over selected words", async ({ page, measure }) => {
+  await typeOnADay(page, 42, ["Get oat milk"]);
+  const words = page.getByRole("toolbar", { name: "Selected words" });
+  await measure("lifts the strip over selected words", {
+    prepare: async () => {
+      await page.keyboard.press("End");
+      await expect(words).toBeHidden();
+      await untilStill(page);
+    },
+    act: () => page.keyboard.press("Shift+Home"),
+    arrived: () => expect(words).toBeVisible(),
+  });
+});
+
+test("lifts the strip over a touch keyboard as it rises", async ({ page, measure }) => {
+  await typeOnADay(page, 44, ["Pack"]);
+  const strip = page.getByRole("toolbar", { name: "Typing" });
+  await measure("lifts the strip over a touch keyboard", {
+    prepare: async () => {
+      await showTouchKeyboard(page, 0);
+      await expect(strip).toBeHidden();
+      await untilStill(page);
+    },
+    act: () => showTouchKeyboard(page, 300),
+    arrived: () => expect(strip).toBeVisible(),
   });
 });

@@ -207,7 +207,7 @@ test("moves, resizes, splits and joins text", async ({ page }, testInfo) => {
   await expect(textGroupNamed(page, "Groceries")).toBeHidden();
 });
 
-test("styles and nests lines with the bar and the keyboard, and deletes text", async ({
+test("styles selected words with their strip, nests lines with the bar and the keyboard, and deletes text", async ({
   page,
 }, testInfo) => {
   const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 3));
@@ -221,7 +221,8 @@ test("styles and nests lines with the bar and the keyboard, and deletes text", a
   for (let times = 0; times < "plumber".length; times += 1) {
     await page.keyboard.press("Shift+ArrowLeft");
   }
-  await page.getByRole("button", { name: "Bold" }).click();
+  const words = page.getByRole("toolbar", { name: "Selected words" });
+  await words.getByRole("button", { name: "Bold" }).click();
   await expect(page.getByRole("textbox", { name: "Text" })).toHaveValue("Call **plumber**");
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
@@ -232,7 +233,7 @@ test("styles and nests lines with the bar and the keyboard, and deletes text", a
   for (let times = 0; times < "fresh".length; times += 1) {
     await page.keyboard.press("Shift+ArrowLeft");
   }
-  await page.getByRole("button", { name: "Italic" }).click();
+  await words.getByRole("button", { name: "Italic" }).click();
   const bread = page.getByRole("textbox", { name: "Bulleted item" });
   await expect(bread).toHaveValue("Bread *fresh*");
   await page.keyboard.press("End");

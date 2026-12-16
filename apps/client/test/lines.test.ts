@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  addLineBelow,
   backspaceAtStart,
   canStep,
   changesHeld,
+  deleteLine,
+  emptyLine,
   type Line,
   type LineKind,
   type LineRules,
@@ -370,6 +373,66 @@ describe("turnInto", () => {
     const rules = rulesWith({ kinds: ["paragraph"] });
     const typing = typingIn(sketch("A"), "l1", 0);
     expect(turnInto(typing, rules, "task")).toBe(typing);
+  });
+
+  it("turns the line it's given, wherever the caret is", () => {
+    const typed = turnInto(typingIn(sketch("A", "B"), "l1", 0), rulesWith(), "heading1", "l2");
+    expect(drawn(typed.lines)).toEqual(["A", "# B"]);
+  });
+});
+
+describe("addLineBelow", () => {
+  it("adds an empty line right under the line, of the kind Return makes, with the caret in it", () => {
+    const typed = addLineBelow(typingIn(sketch("- A", "  - B", "C"), "l3", 0), rulesWith(), "l1");
+    expect(drawn(typed.lines)).toEqual(["- A", "- ", "  - B", "C"]);
+    expect(typed.caret).toEqual({ lineId: "new1", selection: { start: 0, end: 0 } });
+    expect(typed.picked).toBe(null);
+  });
+
+  it("makes the line after a heading text, and a kind asked for, at the depth it can take", () => {
+    const rules = rulesWith();
+    const heading = addLineBelow(typingIn(sketch("# A"), "l1", 0), rules, "l1");
+    expect(drawn(heading.lines)).toEqual(["# A", ""]);
+    const typing = typingIn(sketch("- A", "  - B"), "l2", 0);
+    expect(drawn(addLineBelow(typing, rules, "l2", "heading2").lines)).toEqual([
+      "- A",
+      "  - B",
+      "## ",
+    ]);
+  });
+
+  it("leaves the lines as they are for a line that isn't there", () => {
+    const typing = typingIn(sketch("A"), "l1", 0);
+    expect(addLineBelow(typing, rulesWith(), "gone")).toBe(typing);
+  });
+});
+
+describe("deleteLine", () => {
+  it("deletes the line with what's under it, the caret at the end of the line above", () => {
+    const typing = typingIn(sketch("Top", "- A", "  - B", "- C"), "l4", 1);
+    const typed = deleteLine(typing, rulesWith(), "l2");
+    expect(drawn(typed.lines)).toEqual(["Top", "- C"]);
+    expect(typed.caret).toEqual({ lineId: "l1", selection: { start: 3, end: 3 } });
+  });
+
+  it("puts the caret at the start of the line below when it deletes the first", () => {
+    const typed = deleteLine(typingIn(sketch("A", "B"), "l1", 1), rulesWith(), "l1");
+    expect(drawn(typed.lines)).toEqual(["B"]);
+    expect(typed.caret).toEqual({ lineId: "l2", selection: { start: 0, end: 0 } });
+  });
+
+  it("leaves one empty line of text when it deletes them all", () => {
+    const typed = deleteLine(typingIn(sketch("# A"), "l1", 1), rulesWith(), "l1");
+    expect(drawn(typed.lines)).toEqual([""]);
+    expect(typed.caret).toEqual({ lineId: "l1", selection: { start: 0, end: 0 } });
+  });
+});
+
+describe("emptyLine", () => {
+  it("empties the line, with the caret at its start, keeping its kind", () => {
+    const typed = emptyLine(typingIn(sketch("A", "- /he"), "l2", 4), "l2");
+    expect(drawn(typed.lines)).toEqual(["A", "- "]);
+    expect(typed.caret).toEqual({ lineId: "l2", selection: { start: 0, end: 0 } });
   });
 });
 
