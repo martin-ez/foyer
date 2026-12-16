@@ -475,14 +475,14 @@ export const lines = {
  *  tall its small letters are, how wide its pen is, and the line it draws under the words. */
 export const handwriting = { letters: 8.5, pen: lines.stroke, underline: lines.hairline } as const;
 
-/** How typed text is laid out on pages, in the page's own points: its colour, and the rows it sits
- *  on, as far apart as a notebook page's guides, with each line's baseline `lift` of its size above
- *  its row's guide. The typed face reaches `ascent` and `descent` of its size from its baseline. A
- *  list's markers take a square, and each level of a list indents another. */
+/** How typed text is laid out on pages, in the page's own points: its colour, the rows it sits on,
+ *  as far apart as a notebook page's guides, and a list's markers and indents, a square each. */
 export const pageText = {
   colour: colours.black,
   row: notebookPrint.guides.apart,
+  /** How far each line's baseline sits above its row's guide, as a share of its size. */
   lift: 0.045,
+  /** How far the typed face reaches above and below its baseline, as shares of its size. */
   face: { ascent: 1.025, descent: 0.275 },
   indentStep: notebookPrint.guides.apart,
   markerWidth: notebookPrint.guides.apart,

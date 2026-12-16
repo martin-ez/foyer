@@ -136,8 +136,6 @@ export function hasEmoji(text: string): boolean {
   return /\p{Extended_Pictographic}/u.test(text);
 }
 
-/** Every line of a kind of block as tall as its rows, whatever its words, emoji included, with
- *  its leading shared above and below, as the editor's line boxes share it. */
 function strutOf(kind: TextBlockKind): SkStrutStyle {
   const { size } = blockLooks[kind];
   return {

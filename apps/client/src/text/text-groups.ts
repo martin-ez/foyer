@@ -80,22 +80,17 @@ export function newGroupSpot(tap: Point, page: PageSize): { at: Point; width: nu
   return { at: { x, y }, width };
 }
 
-/** Where a new text group goes on a page whose text sits on its guides, such as an item's page,
- *  when someone taps it to put it there, and how wide it is: at the left margin, with its top on
- *  the row the tap is in, from the guides' first row to their last, and running to the right
- *  margin. */
-export function newGroupOnGuides(tap: Point, page: PageSize): { at: Point; width: number } {
+function newGroupOnGuides(tap: Point, page: PageSize): { at: Point; width: number } {
   const { top, sides, bottom, apart } = notebookPrint.guides;
-  const rows = Math.max(Math.floor((page.height - bottom - top) / apart + leeway), 1);
-  const row = Math.floor((tap.y - top) / apart + leeway);
+  const rows = Math.max(Math.floor((page.height - bottom - top) / apart + roundingLeeway), 1);
+  const row = Math.floor((tap.y - top) / apart + roundingLeeway);
   const y = top + Math.min(Math.max(row, 0), rows - 1) * apart;
   return { at: { x: sides, y }, width: Math.max(page.width - 2 * sides, 1) };
 }
 
-/** Where new text goes when someone taps a page to put it there: on the page of a box the tap is
- *  within, such as a day's column on its week, at the same spot of that page and fitted within
- *  the box, or else on the page itself, as `newGroupSpot` puts it, or `newGroupOnGuides` when its
- *  text sits `onGuides`. */
+/** Where new text goes when someone taps a page: on the page of a box the tap is within, such as a
+ *  day's column on its week, fitted within the box; else on the page, as `newGroupSpot` puts it,
+ *  or if it sits `onGuides`, from margin to margin with its top on the guides' row tapped. */
 export function newTextSpot(
   pageId: string,
   page: PageSize,
@@ -117,10 +112,9 @@ export function showsWithin(group: TextGroup, part: ShownPart): boolean {
   return group.x < part.width && group.y < part.height;
 }
 
-/** Where a group dragged by some distance goes, in its page's points: kept within what shows of
- *  its page, its left edge never further than leaves its width showing, and its top at least a
- *  line above the bottom. On a page whose text sits `onGuides`, it lands with its top on the
- *  nearest of the page's rows and its left edge on the nearest column. */
+/** Where a group dragged by some distance goes, in page points: within what shows of its page,
+ *  its width showing and its top at least a line above the bottom, and if it sits `onGuides`,
+ *  with its top on the nearest of the page's rows and its left edge on the nearest column. */
 export function groupMovedTo(
   group: TextGroup,
   by: Point,
@@ -144,10 +138,9 @@ export function widestGroup(group: TextGroup, part: ShownPart, onGuides = false)
   return Math.max(group.width, right - group.x);
 }
 
-/** How wide a group is made when someone widens or narrows it to a width: no narrower than
- *  `narrowestGroup`, and no wider than `widestGroup`. On a page whose text sits `onGuides`, its
- *  right edge goes to the nearest column, a whole number of squares from the left margin, or to
- *  the right margin, and never past it. */
+/** How wide a group is made when someone widens or narrows it to a width: from `narrowestGroup`
+ *  to `widestGroup`, and on a page whose text sits `onGuides`, with its right edge on the nearest
+ *  column, a whole number of squares from the left margin, or on the right margin. */
 export function groupWidthWithin(
   group: TextGroup,
   width: number,
@@ -164,20 +157,16 @@ export function groupWidthWithin(
   return edge - group.x;
 }
 
-/** The guide nearest a place, among those `apart` from `first` and from `low` to `high`, or the
- *  place itself, kept within them, if no guide lies between them. */
 function nearestGuide(at: number, first: number, low: number, high: number): number {
   const { apart } = notebookPrint.guides;
   const steps = (value: number) => (value - first) / apart;
-  const lowest = Math.ceil(steps(low) - leeway);
-  const highest = Math.floor(steps(high) + leeway);
+  const lowest = Math.ceil(steps(low) - roundingLeeway);
+  const highest = Math.floor(steps(high) + roundingLeeway);
   if (highest < lowest) return Math.max(low, Math.min(at, high));
   return first + Math.min(Math.max(Math.round(steps(at)), lowest), highest) * apart;
 }
 
-/** How far past a guide a place may lie, in steps, and still count as on it, for the sums of
- *  sizes such as A4's that points can't hold exactly. */
-const leeway = 1e-6;
+const roundingLeeway = 1e-6;
 
 /** The group nearest below another on its page, whose top is lower, which joining appends to it,
  *  or null. */

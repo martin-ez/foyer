@@ -12,7 +12,6 @@ import {
   groupWidthWithin,
   listMarkers,
   narrowestGroup,
-  newGroupOnGuides,
   newGroupSpot,
   newGroupWidth,
   newTextSpot,
@@ -120,31 +119,22 @@ describe("newGroupSpot", () => {
   });
 });
 
-describe("newGroupOnGuides", () => {
-  const writingWidth = a4Portrait.width - 72;
+describe("newTextSpot on a page whose text sits on its guides", () => {
+  const spot = (y: number) => newTextSpot("item:n", a4Portrait, [], { x: 300, y }, true);
 
   it("starts new text at the left margin, on the row tapped, running to the right margin", () => {
-    expect(newGroupOnGuides({ x: 300, y: 120 }, a4Portrait)).toEqual({
+    expect(spot(120)).toEqual({
+      pageId: "item:n",
       at: { x: 36, y: 114 },
-      width: writingWidth,
+      width: a4Portrait.width - 72,
     });
-    expect(newGroupOnGuides({ x: 40, y: 131.9 }, a4Portrait).at.y).toBe(114);
-    expect(newGroupOnGuides({ x: 40, y: 132 }, a4Portrait).at.y).toBe(132);
+    expect(spot(131.9).at.y).toBe(114);
+    expect(spot(132).at.y).toBe(132);
   });
 
   it("keeps new text from the guides' first row to their last", () => {
-    expect(newGroupOnGuides({ x: 40, y: 20 }, a4Portrait).at.y).toBe(96);
-    expect(newGroupOnGuides({ x: 40, y: a4Portrait.height }, a4Portrait).at.y).toBe(780);
-  });
-});
-
-describe("newTextSpot on guides", () => {
-  it("puts text on a page whose text sits on its guides on them", () => {
-    const tap = { x: 300, y: 200 };
-    expect(newTextSpot("item:n", a4Portrait, [], tap, true)).toEqual({
-      pageId: "item:n",
-      ...newGroupOnGuides(tap, a4Portrait),
-    });
+    expect(spot(20).at.y).toBe(96);
+    expect(spot(a4Portrait.height).at.y).toBe(780);
   });
 });
 
