@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { onPhone, openCard, pullPaperOff } from "./moving";
 import { choosePageTool } from "./pages";
 import { saved } from "./sync-status";
-import { boxOf, viewTitle } from "./tasks";
+import { boxOf, lyingStill, viewTitle } from "./tasks";
 
 /** Opens the notebook of the space `space` on its own, unless its view was left on it: on a wide
  *  screen by giving it the whole width, and on a phone by tapping it in the corner, which lays it
@@ -116,11 +116,15 @@ export function papers(page: Page): Locator {
   return page.getByRole("radiogroup", { name: "The page's paper" });
 }
 
-/** Brings the papers out of the corner of the page shown, by moving the pointer onto its paper
- *  button. */
+/** Brings the papers out of the corner of the page shown, by moving the pointer beside its paper
+ *  button, then onto it. */
 export async function bringPapersOut(page: Page) {
+  await lyingStill(paperButton(page));
   const button = await boxOf(paperButton(page));
-  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2, { steps: 4 });
+  const middle = button.y + button.height / 2;
+  await page.mouse.move(button.x - button.width / 2, middle, { steps: 4 });
+  await expect.poll(() => paperButtonShows(page)).toBe(1);
+  await page.mouse.move(button.x + button.width / 2, middle, { steps: 4 });
   await expect(papers(page)).toBeVisible();
 }
 

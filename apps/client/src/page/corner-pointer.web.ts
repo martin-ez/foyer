@@ -34,9 +34,10 @@ export function useCornerPointer(
   const latest = useRef({ views, open, reach, onPointed });
   latest.current = { views, open, reach, onPointed };
   useEffect(() => {
+    followPointer();
     let told = { near: false, over: false };
-    let last: { x: number; y: number } | null = null;
-    let frame: number | null = null;
+    let last = pointer;
+    let frame: number | null = last ? requestAnimationFrame(() => judge()) : null;
     const tell = (near: boolean, over: boolean) => {
       if (near === told.near && over === told.over) return;
       told = { near, over };
@@ -73,6 +74,21 @@ export function useCornerPointer(
       page.removeEventListener("pointerleave", left);
     };
   }, []);
+}
+
+let pointer: { x: number; y: number } | null = null;
+let following = false;
+
+function followPointer() {
+  if (following) return;
+  following = true;
+  const follow = (event: PointerEvent) => {
+    if (event.pointerType !== "touch") pointer = { x: event.clientX, y: event.clientY };
+  };
+  document.addEventListener("pointermove", follow, { passive: true, capture: true });
+  document.documentElement.addEventListener("pointerleave", () => {
+    pointer = null;
+  });
 }
 
 function boxOf(view: RefObject<HostInstance | null>): DOMRect | null {
