@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { bundleBuildTimeout } from "./tasks";
 
 function syncOf(page: Page) {
-  return page.evaluate(() => window.foyerTest?.sync?.() ?? null);
+  return page.evaluate(() => window.foyerTest?.sync?.() ?? null).catch(() => null);
 }
 
 /** Waits until the open tab is up to date with the household, which takes a while on the first
