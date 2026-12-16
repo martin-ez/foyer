@@ -60,6 +60,10 @@ web-export-checks/results/
 motion-checks/export/
 motion-checks/results/
 
+# What the open checks write: the web app they serve, and what each open measured
+open-checks/export/
+open-checks/results/
+
 # A trace that `playwright trace open` extracted, to read from the command line
 .playwright-cli/
 
