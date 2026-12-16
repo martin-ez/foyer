@@ -161,6 +161,9 @@ export const sizes = {
   /** Small things drawn in views: a box to tick or a handle, a swatch, and the round mark on
    *  today's number or the room a sticker keeps for its box. */
   mark: { small: 16, medium: 24, large: 32 },
+  /** A pen's palette at the foot of a page on the web: each ink's swatch, the paper between the
+   *  chosen ink and the ring around it, and the rule between the inks and the tools. */
+  inkPalette: { swatch: 18, ringGap: 2, divider: 22 },
   /** A person, as a mark in their colour with their initial: their marker on a page, pointing or
    *  waiting to, and their chip wherever they're named. Each has its width and its initial's size. */
   person: {

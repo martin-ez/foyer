@@ -12,7 +12,6 @@ import { PictureButton } from "../design/buttons";
 import { MenuItem, MenuPanel, PictureMenu } from "../design/menu";
 import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { InkBar, PencilMenu, pencilWrites } from "../ink/page-pencil";
 import { AddText, offlineText } from "../text/text-bar";
 import type { TextEditing } from "../text/text-editing";
 
@@ -106,40 +105,31 @@ export function usePageTools(): PageTools | null {
 
 const noTools = new PageToolsStore();
 
-/** A menu among a page's tool pictures, or the one all its tools are behind. */
-export type ToolMenu = "pencil" | "all";
-
-/** A page's tools as pictures, in its bar: adding text and on the iPad the Pencil's, where it can
- *  be written on, and sticking something on it, where it takes stickers. The Pencil's tools open
- *  under their picture while `open`, which `onOpen` changes. */
+/** A page's tools as pictures, in its bar: adding text, where it can be written on, and sticking
+ *  something on it, where it takes stickers. A pen's tools show over the page instead, once the
+ *  device has seen one. */
 export function PageToolPictures({
   editing,
   onStick,
-  open,
-  onOpen,
 }: {
   /** Its text's editing, where it can be written on. */
   editing?: TextEditing;
   /** Opens what sticks something on the page, if it takes stickers. */
   onStick?: () => void;
-  open: ToolMenu | null;
-  onOpen: (menu: ToolMenu | null) => void;
 }) {
-  const toggle = (menu: ToolMenu) => () => onOpen(open === menu ? null : menu);
   return (
     <View style={styles.pictures}>
       {editing ? <AddText editing={editing} /> : null}
       {onStick ? (
         <PictureButton label="Stick something here" picture="sticker" onPress={onStick} />
       ) : null}
-      {editing ? <PencilMenu open={open === "pencil"} onToggle={toggle("pencil")} /> : null}
     </View>
   );
 }
 
 /** A page's tools behind one picture, where there's no room for each, as on a phone: a menu of
- *  adding text, sticking something on the page and on the iPad the Pencil's tools, which closes
- *  once one is used. With adding text alone, its own picture. */
+ *  adding text and sticking something on the page, which closes once one is used. With adding
+ *  text alone, its own picture. */
 export function PageToolsMenu({
   editing,
   onStick,
@@ -151,15 +141,12 @@ export function PageToolsMenu({
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
-  const pencil = editing !== undefined && pencilWrites;
-  if (editing && !onStick && !pencil) return <AddText editing={editing} />;
+  if (editing && !onStick) return <AddText editing={editing} />;
   const close = () => onOpen(false);
-  const named = [
-    editing ? "add text" : null,
-    onStick ? "stick something here" : null,
-    pencil ? "the Pencil" : null,
-  ].filter((name) => name !== null);
-  const label = `This page: ${named.slice(0, -1).join(", ")}${named.length > 1 ? " or " : ""}${named.at(-1)}`;
+  const named = [editing ? "add text" : null, onStick ? "stick something here" : null].filter(
+    (name) => name !== null,
+  );
+  const label = `This page: ${named.join(" or ")}`;
   return (
     <PictureMenu label={label} picture="pen" open={open} onToggle={() => onOpen(!open)}>
       <MenuPanel>
@@ -187,12 +174,6 @@ export function PageToolsMenu({
             />
           ) : null}
         </View>
-        {pencil ? (
-          <>
-            <Text style={text.label}>The Pencil</Text>
-            <InkBar onChosen={close} />
-          </>
-        ) : null}
       </MenuPanel>
     </PictureMenu>
   );

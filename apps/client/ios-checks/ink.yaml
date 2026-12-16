@@ -11,15 +11,7 @@ name: Draws on the day page with the mouse, keeps it, and erases it
 - copyTextFrom:
     id: scene
 - evalScript: ${output.before = JSON.parse(maestro.copiedText).strokes.map(s => s.id)}
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: Even line
-- tapOn: "The Pencil: .*"
-- assertVisible:
-    text: Even line
-    selected: true
-- tapOn: Blue ink
-- assertVisible: "The Pencil: Even line, Blue ink"
+- openLink: foyer://dev/pencil?mouse=1&tool=monoline
 - swipe:
     start: 58%, 34%
     end: 88%, 38%
@@ -33,6 +25,7 @@ name: Draws on the day page with the mouse, keeps it, and erases it
     id: scene
 - evalScript: ${output.drawn = JSON.parse(maestro.copiedText).strokes.map(s => s.id).filter(id => !output.before.includes(id))}
 - assertTrue: ${output.drawn.length == 1}
+- assertTrue: ${JSON.parse(maestro.copiedText).strokes.find(s => s.id == output.drawn[0]).brush.tool == "monoline"}
 - takeScreenshot: ink-drawn-ipad
 - runFlow: steps/open-and-sign-in.yaml
 - runFlow:
@@ -43,9 +36,7 @@ name: Draws on the day page with the mouse, keeps it, and erases it
     id: scene
 - assertTrue: ${JSON.parse(maestro.copiedText).strokes.some(s => s.id == output.drawn[0])}
 - takeScreenshot: ink-kept-ipad
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: Eraser
+- openLink: foyer://dev/pencil?mouse=1&tool=eraser
 - swipe:
     start: 73%, 30%
     end: 73%, 42%

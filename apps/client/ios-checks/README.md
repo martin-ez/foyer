@@ -17,7 +17,7 @@ Maestro flows, one `.yaml` file each, run by `pnpm --filter @foyer/client check-
 
 ## The Pencil
 
-The simulator has no Pencil. There, the ink tools have a switch, Draw with the mouse, which lets the mouse and Maestro's swipes draw, while the page doesn't move with them. With it on, the mouse also writes in fields instead of tapping them, and a simulator on iPadOS 27 reads that handwriting as the iPad does (`field-handwriting.yaml`). `stroke-fixtures.yaml` adds recorded strokes, which `web-checks/README.md` describes, to the day page.
+The simulator has no Pencil, so iPadOS's palette of the Pencil's tools shows over every open page there, with a switch beside its tools, Draw with the mouse, which lets the mouse and Maestro's swipes draw, while the page doesn't move with them. Flows turn it on and choose a tool with the `pencil` link below, not the palette. With it on, the mouse also writes in fields instead of tapping them, and a simulator on iPadOS 27 reads that handwriting as the iPad does (`field-handwriting.yaml`). `stroke-fixtures.yaml` adds recorded strokes, which `web-checks/README.md` describes, to the day page.
 
 ## Hooks in development builds
 
@@ -25,6 +25,7 @@ Development builds follow `foyer://dev/` links where the app is, without opening
 
 - `- openLink: foyer://dev/zoom?scale=4&x=300&y=420` zooms the open page so one of its points takes four screen points, with its point (300, 420) in the middle. Add `&animated=1` to animate it as iOS does after a pinch, and `&fingers=1` to zoom it as two fingers do, letting go once it rests, so a page that zooms in steps settles at one, as people leave it (`zoom-steps.yaml`).
 - `- openLink: foyer://dev/add-strokes?fixture=<name>` adds a stroke fixture to the open page.
+- `- openLink: foyer://dev/pencil?mouse=1&tool=eraser` turns Draw with the mouse on, or off with `mouse=0`, and chooses a tool in the Pencil's palette: `pen`, `monoline` for the even line, or `eraser`. Add `&ink=blue` to choose the pen's ink: `black`, `blue` or `red`.
 - `- openLink: foyer://dev/delay-handoff?ms=1500` delays telling the Pencil's view that Skia drew each stroke. Maestro can't start a stroke as soon after the last as quick handwriting does, so a flow that needs one to start before the view lets go of the last uses it and draws strokes longer than that (`quick-strokes.yaml`).
 - `- openLink: foyer://dev/cards` lays every card, and a card in each state, over the open view, to compare with the boards.
 - The element `scene` holds what's on the open page as JSON, read with `copyTextFrom` and then `assertTrue` on `JSON.parse(maestro.copiedText)`. The element `page-rest` holds where the page last came to rest: the part shown in its points (`x`, `y`, `width` and `height`), the `zoom`, and the page's size as `page`.

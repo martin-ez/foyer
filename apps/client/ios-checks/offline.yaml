@@ -57,9 +57,7 @@ onFlowComplete:
     start: 60%, 29%
     end: 60%, 41%
     duration: 1500
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: "The Pencil: .*"
+- openLink: foyer://dev/pencil?mouse=1
 - swipe:
     start: 58%, 45%
     end: 88%, 46%
@@ -131,9 +129,7 @@ onFlowComplete:
 - tapOn: Delete task
 - tapOn: Delete
 - assertNotVisible: Close ${output.task}
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: Eraser
+- openLink: foyer://dev/pencil?mouse=1&tool=eraser
 - swipe:
     start: 75%, 42%
     end: 75%, 49%

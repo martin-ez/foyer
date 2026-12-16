@@ -31,7 +31,6 @@ import {
   HeldTools,
   PageToolPictures,
   PageToolsMenu,
-  type ToolMenu,
   useBarFinishesText,
   useToolsCompact,
   useToolsHeld,
@@ -136,7 +135,7 @@ function ShownPage({
   const compact = useToolsCompact();
   const finishesText = useBarFinishesText();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
-  const [toolOpen, setToolOpen] = useState<ToolMenu | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [taps] = useState(() => new PageTaps());
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
@@ -351,13 +350,9 @@ function ShownPage({
                 done={!finishesText}
               />
             ) : compact ? (
-              <PageToolsMenu
-                {...tools}
-                open={toolOpen !== null}
-                onOpen={(open) => setToolOpen(open ? "all" : null)}
-              />
+              <PageToolsMenu {...tools} open={toolsOpen} onOpen={setToolsOpen} />
             ) : (
-              <PageToolPictures {...tools} open={toolOpen} onOpen={setToolOpen} />
+              <PageToolPictures {...tools} />
             )
           }
         />

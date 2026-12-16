@@ -161,10 +161,14 @@ export function framesSentBy(page: Page): () => DeviceMessage["message"][] {
   return () => sent;
 }
 
-/** How many of the screen's pixels over `over`, such as a page or a sticker, are drawn in the
- *  checks' ink colour, as the browser shows them. */
-export async function inkPixels(page: Page, over: Locator): Promise<number> {
-  const box = await over.boundingBox();
+/** How many of the screen's pixels over `over`, such as a page, a sticker or a box on the screen,
+ *  are drawn in the checks' ink colour, or in `colour`, as the browser shows them. */
+export async function inkPixels(
+  page: Page,
+  over: Locator | { x: number; y: number; width: number; height: number },
+  colour = inkColour,
+): Promise<number> {
+  const box = "boundingBox" in over ? await over.boundingBox() : over;
   if (!box) throw new Error("It isn't shown");
   const png = (await page.screenshot({ clip: box })).toString("base64");
   return page.evaluate(
@@ -185,8 +189,40 @@ export async function inkPixels(page: Page, over: Locator): Promise<number> {
       }
       return count;
     },
-    { image: png, colour: inkColour },
+    { image: png, colour },
   );
+}
+
+/** A pen on `page`, such as a tablet's or a touch screen's, as the browser's own input sends it. */
+export async function penOn(page: Page) {
+  const input = await page.context().newCDPSession(page);
+  const send = (
+    type: "mousePressed" | "mouseMoved" | "mouseReleased",
+    { x, y }: { x: number; y: number },
+    pressed: boolean,
+  ) =>
+    input.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y,
+      pointerType: "pen",
+      button: type === "mouseMoved" ? "none" : "left",
+      buttons: pressed ? 1 : 0,
+      clickCount: type === "mouseMoved" ? 0 : 1,
+      force: pressed ? 0.5 : 0,
+    });
+  return {
+    /** Touches the screen at the first point, moves through the rest and lifts. */
+    async draw(points: readonly { x: number; y: number }[]) {
+      const [first] = points;
+      const last = points.at(-1);
+      if (!first || !last) return;
+      await send("mouseMoved", first, false);
+      await send("mousePressed", first, true);
+      for (const point of points.slice(1)) await send("mouseMoved", point, true);
+      await send("mouseReleased", last, false);
+    },
+  };
 }
 
 /** A line from one point to another, as a pen would draw it, with `count` samples along it. */

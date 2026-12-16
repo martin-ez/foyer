@@ -76,6 +76,28 @@ function arc(x: number, y: number, radius: number, from: number, to: number): Ma
 
 const arcStep = 20;
 
+function curve(
+  from: readonly [number, number],
+  first: readonly [number, number],
+  second: readonly [number, number],
+  to: readonly [number, number],
+): Mark[] {
+  const at = (step: number) => {
+    const t = step / curveSteps;
+    const along = (index: 0 | 1) =>
+      (1 - t) ** 3 * from[index] +
+      3 * (1 - t) ** 2 * t * first[index] +
+      3 * (1 - t) * t ** 2 * second[index] +
+      t ** 3 * to[index];
+    return [along(0), along(1)] as const;
+  };
+  return Array.from({ length: curveSteps }, (_, step) => ({
+    line: [...at(step), ...at(step + 1)] as const,
+  }));
+}
+
+const curveSteps = 12;
+
 const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; marks: Mark[] }> = {
   cross: {
     stroke: marks.stroke,
@@ -216,16 +238,18 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
   },
   evenLine: {
     stroke: marks.stroke,
-    marks: [{ line: [5, 19, 19, 5] }, { dot: [5, 19, 2.2] }, { dot: [19, 5, 2.2] }],
+    marks: curve([4, 16], [8, 8], [14, 16], [20, 8]),
   },
   eraser: {
     stroke: marks.outline,
     marks: [
-      { line: [4, 14, 10, 20] },
-      { line: [10, 20, 20, 10] },
-      { line: [20, 10, 14, 4] },
-      { line: [14, 4, 4, 14] },
-      { line: [7.5, 10.5, 13.5, 16.5] },
+      { line: [8, 20, 20, 20] },
+      { line: [4, 15, 13, 6] },
+      { line: [13, 6, 19, 12] },
+      { line: [19, 12, 12, 19] },
+      { line: [12, 19, 8, 19] },
+      { line: [8, 19, 4, 15] },
+      { line: [9, 10, 15, 16] },
     ],
   },
   note: {

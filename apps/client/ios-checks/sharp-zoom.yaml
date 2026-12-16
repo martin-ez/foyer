@@ -23,9 +23,7 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
       TEXT: ${output.title}
 - pressKey: Enter
 - assertVisible: "Task: ${output.title}.*"
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: Even line
+- openLink: foyer://dev/pencil?mouse=1&tool=monoline
 - swipe:
     start: 56%, 19%
     end: 76%, 23%
@@ -34,9 +32,7 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
     start: 58%, 25%
     end: 74%, 19%
     duration: 800
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: "The Pencil: .*"
+- openLink: foyer://dev/pencil?mouse=0
 - extendedWaitUntil:
     visible:
       id: sync-status
@@ -55,16 +51,12 @@ name: Draws a day page sharp at four times its size once it rests, then cleans i
 - openLink: foyer://dev/zoom?scale=0.1&x=300&y=420&animated=1&fingers=1
 - waitForAnimationToEnd
 - assertVisible: Give the page the whole width
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: Eraser
+- openLink: foyer://dev/pencil?mouse=1&tool=eraser
 - swipe:
     start: 66%, 16%
     end: 66%, 26%
     duration: 800
-- tapOn: "The Pencil: .*"
-- tapOn: Draw with the mouse
-- tapOn: "The Pencil: .*"
+- openLink: foyer://dev/pencil?mouse=0&tool=pen
 - tapOn: "Task: ${output.title}.*"
 - waitForAnimationToEnd
 - tapOn: "${output.title}, .*"
