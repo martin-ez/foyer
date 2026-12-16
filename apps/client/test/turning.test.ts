@@ -2,6 +2,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { calendarPageId, itemPageId } from "@foyer/shared";
 import { type Item, ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
@@ -38,8 +39,15 @@ function household(
   items: Item[],
   stickers: { itemId: string; pageId: string; occurrence?: string }[] = [],
   completions: { itemId: string }[] = [],
+  lines: { parentId: string; markdown: string }[] = [],
 ): Household {
   return {
+    listLines: new Map(
+      lines.map((line, index) => [
+        `l${index}`,
+        create(ListLineSchema, { id: `l${index}`, ...line }),
+      ]),
+    ),
     items: new Map(items.map((item) => [item.id, item])),
     stickers: new Map(
       stickers.map((sticker, index) => [
@@ -109,6 +117,15 @@ describe("changesIntoNote", () => {
     ]);
   });
 
+  it("says its text goes on the note's first page", () => {
+    const seeds = task({ id: "seeds", title: "Seeds" });
+    const lines = [{ parentId: seeds.id, markdown: "# Order" }];
+
+    expect(changesIntoNote(seeds, household([seeds], [], [], lines))).toEqual([
+      "Its text goes on the note's first page.",
+    ]);
+  });
+
   it("says nothing is cleared for a task with no date", () => {
     const capture = task();
 
@@ -117,7 +134,7 @@ describe("changesIntoNote", () => {
 });
 
 describe("changesIntoEvent", () => {
-  it("says it moves to a space with a calendar, with the items under it moving up", () => {
+  it("says it moves to a space with a calendar, with the items under it going with it", () => {
     const party = task({ id: "party", title: "Party" });
     const food = task({
       id: "food",
@@ -132,17 +149,17 @@ describe("changesIntoEvent", () => {
 
     const changes = changesIntoEvent(
       food,
-      { spaceId: personal.id, under: "move-up" },
+      { spaceId: personal.id },
       household([party, food, cake, drinks], stickers),
     );
 
     expect(changes).toEqual([
-      "Events hold no items, so the 2 items under it move up to “Party”.",
       "It moves to Personal.",
       "It comes out of “Party”.",
       "Its time of day gives way to the event's time.",
       "It goes on the calendar, on its first day.",
       "It's added to the Google calendar of Personal.",
+      "The 2 items under it go with it.",
     ]);
   });
 
@@ -151,11 +168,7 @@ describe("changesIntoEvent", () => {
     const ideas = task({ id: "ideas", kind: ItemKind.NOTE, title: "", createdAt: madeAt });
     const cake = task({ id: "cake", title: "Cake", parentId: ideas.id });
 
-    const changes = changesIntoEvent(
-      cake,
-      { spaceId: personal.id, under: "move-up" },
-      household([ideas, cake]),
-    );
+    const changes = changesIntoEvent(cake, { spaceId: personal.id }, household([ideas, cake]));
 
     expect(changes).toContain(`It comes out of “${untitledNoteTitle("2026-12-10")}”.`);
   });
@@ -169,15 +182,15 @@ describe("changesIntoEvent", () => {
 
     const changes = changesIntoEvent(
       bins,
-      { spaceId: personal.id, under: "to-top" },
+      { spaceId: personal.id },
       household([bins, under], stickers),
     );
 
     expect(changes).toEqual([
-      "Events hold no items, so the item under it moves to the top of Personal.",
       "It stops repeating, and becomes one event.",
       "Its stickers on the calendar stay, on the event's first day.",
       "It's added to the Google calendar of Personal.",
+      "The item under it stays.",
     ]);
   });
 });

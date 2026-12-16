@@ -161,20 +161,14 @@ test(
     await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeDisabled();
     await page.getByLabel("First day").fill(tomorrow);
     await page.getByLabel("Last day").fill(tomorrow);
-    await page.getByRole("checkbox", { name: "Move them to the top of Personal" }).click();
-    await expect(whatChanges(page)).toContainText(
-      "the item under it moves to the top of Personal.",
-    );
-    await page.getByRole("checkbox", { name: `Move them up to “${trip}”` }).click();
-    await expect(whatChanges(page)).toContainText(`the item under it moves up to “${trip}”.`);
+    await expect(whatChanges(page)).toContainText("The item under it stays.");
     await page.getByRole("button", { name: "Turn it into an event" }).click();
     await expect(page.getByText(`Under “${trip}”`)).toBeVisible();
     await saved(page);
+    await expect(stickerOf(page, socks)).toBeVisible();
     await closeItem(page, packing);
     await expect(page.getByRole("button", { name: `Event: ${packing}` })).toBeVisible();
-    await expect(stickerOf(page, socks)).toBeVisible();
     await closeItem(page, trip);
-    await expect(taskRow(page, socks)).toBeVisible();
 
     await openSpace(page, "Inbox");
     const party = await addTask(page, `Party ${stamp}`);
@@ -187,16 +181,14 @@ test(
     await expect(page.getByText(/the Inbox has none/)).toBeVisible();
     await page.getByRole("checkbox", { name: "In Personal" }).click();
     await expect(whatChanges(page)).toContainText("It moves to Personal.");
-    await expect(whatChanges(page)).toContainText(
-      "Events hold no items, so the item under it moves to the top of the Inbox.",
-    );
+    await expect(whatChanges(page)).toContainText("The item under it goes with it.");
     await page.getByRole("button", { name: "Turn it into an event" }).scrollIntoViewIfNeeded();
     await saveScreenshot(page, testInfo, "turn-inbox-task-into-event");
     await page.getByRole("button", { name: "Turn it into an event" }).click();
     await expect(page.getByText("In Personal")).toBeVisible();
     await saved(page);
     await closeItem(page, party);
-    await expect(taskRow(page, cake)).toBeVisible();
+    await expect(taskRow(page, cake)).toBeHidden();
     await expect(taskRow(page, party)).toBeHidden();
 
     for (const event of await eventsOnDay(page, 0, [party])) await expect(event).toBeVisible();
@@ -224,7 +216,9 @@ test(
       await expectOnAnotherDevice(event).toBeVisible();
     }
     await openSpace(other, "Inbox");
-    await expectOnAnotherDevice(taskRow(other, cake)).toBeVisible();
+    await expect(taskRow(other, cake)).toBeHidden();
     await expect(taskRow(other, party)).toBeHidden();
+    for (const event of await eventsOnDay(other, 0, [party])) await event.click();
+    await expectOnAnotherDevice(stickerOf(other, cake)).toBeVisible();
   },
 );

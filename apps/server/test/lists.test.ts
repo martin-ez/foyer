@@ -118,6 +118,7 @@ async function newTask(device: Device, spaceId: string, title = "Build the raise
 }
 
 const noSuchLine = "There's no such line.";
+const underNote = "A line can't go under a note, whose writing is on its pages.";
 
 describe("a space's list lines", () => {
   it("adds a line between items, which every member who sees the space receives", async () => {
@@ -238,24 +239,28 @@ describe("a space's list lines", () => {
     ]);
   });
 
-  it("puts a line under an item in its space, never under one in another space", async () => {
+  it("puts a line under a task in its space, never under a note or an item in another space", async () => {
     const device = await connect(alex);
     const spaceId = await newSharedSpace(device);
     const otherSpace = await newSharedSpace(device, "Home");
     const taskId = await newTask(device, spaceId);
     const elsewhere = await newTask(device, otherSpace);
+    const note = itemCreate({ spaceId, kind: ItemKind.NOTE, title: "Bed plans" });
+    await pushed(device, note);
     const under = listLineCreate({ spaceId, parentId: taskId, markdown: "- Sleepers" });
 
     const results = await pushed(
       device,
       under,
       listLineCreate({ spaceId, parentId: elsewhere }),
+      listLineCreate({ spaceId, parentId: idOf(note) }),
       listLineCreate({ spaceId, parentId: newId() }),
     );
 
     expect(results).toEqual([
       { committed: true },
       { refused: "A line goes under an item in its space." },
+      { refused: underNote },
       { refused: "There's no such item to go under." },
     ]);
     const { lines } = await heldBy(device);
@@ -340,15 +345,17 @@ describe("editing, moving and deleting a line", () => {
     expect([moved?.parentId, moved?.position]).toEqual([taskId, "V"]);
   });
 
-  it("refuses moving a line under an item in another space, or to a bad position", async () => {
+  it("refuses moving a line under a note, an item in another space, or to a bad position", async () => {
     const device = await connect(alex);
     const spaceId = await newSharedSpace(device);
     const elsewhere = await newTask(device, await newSharedSpace(device, "Home"));
+    const note = itemCreate({ spaceId, kind: ItemKind.NOTE, title: "Bed plans" });
     const line = listLineCreate({ spaceId });
-    await pushed(device, line);
+    await pushed(device, note, line);
 
     const results = [];
     for (const value of [
+      { lineId: idOf(line), parentId: idOf(note), position: "V" },
       { lineId: idOf(line), parentId: elsewhere, position: "V" },
       { lineId: idOf(line), parentId: "", position: "V0" },
       { lineId: newId(), parentId: "", position: "V" },
@@ -357,6 +364,7 @@ describe("editing, moving and deleting a line", () => {
     }
 
     expect(results).toEqual([
+      { refused: underNote },
       { refused: "A line goes under an item in its space." },
       {
         refused:
@@ -603,7 +611,7 @@ describe("turning a line into a task, and back", () => {
     expect(tasks.every((itemId) => items.has(itemId) && !lines.has(itemId))).toBe(true);
   });
 
-  it("refuses a blank title, Markdown that isn't a line, and a line under an event", async () => {
+  it("turns a line under an event into a task under it, which stays out of Google", async () => {
     const device = await connect(alex, true);
     const spaceId = await newSharedSpace(device);
     await work();
@@ -614,19 +622,33 @@ describe("turning a line into a task, and back", () => {
       startsOn: "2026-12-19",
       endsOn: "2026-12-19",
     });
-    const underEvent = listLineCreate({ spaceId, parentId: idOf(event) });
+    const line = listLineCreate({ spaceId, parentId: idOf(event), markdown: "Bring the trowel" });
+    await pushed(device, event, line);
+    await work();
+
+    const results = await pushed(
+      device,
+      listLineChange({ case: "listLineToTask", value: { lineId: idOf(line), title: "Trowel" } }),
+    );
+    await work();
+
+    expect(results).toEqual([{ committed: true }]);
+    const { items } = await heldBy(device);
+    expect(items.get(idOf(line))).toMatchObject({ kind: ItemKind.TASK, parentId: idOf(event) });
+    const inGoogle = [...fakeGoogle.calendars.keys()].flatMap((id) => fakeGoogle.eventsOf(id));
+    expect(inGoogle.map(({ summary }) => summary)).toEqual(["Plant the beds"]);
+  });
+
+  it("refuses a blank title, Markdown that isn't a line, and a line that isn't there", async () => {
+    const device = await connect(alex);
+    const spaceId = await newSharedSpace(device);
     const line = listLineCreate({ spaceId });
-    expect(await pushed(device, event, underEvent, line)).toEqual([
-      { committed: true },
-      { committed: true },
-      { committed: true },
-    ]);
+    await pushed(device, line);
     const taskId = await newTask(device, spaceId);
 
     const results = [];
     for (const change of [
       listLineChange({ case: "listLineToTask", value: { lineId: idOf(line), title: "   " } }),
-      listLineChange({ case: "listLineToTask", value: { lineId: idOf(underEvent), title: "Dig" } }),
       listLineChange({ case: "taskToListLine", value: { itemId: taskId, markdown: "Dig\nSow" } }),
       listLineChange({ case: "listLineToTask", value: { lineId: newId(), title: "Dig" } }),
     ]) {
@@ -635,7 +657,6 @@ describe("turning a line into a task, and back", () => {
 
     expect(results).toEqual([
       { refused: "A title can't be blank." },
-      { refused: "Only tasks and notes can hold items." },
       { refused: "A line's text can't hold line breaks." },
       { refused: noSuchLine },
     ]);

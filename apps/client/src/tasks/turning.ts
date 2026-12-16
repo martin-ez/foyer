@@ -3,14 +3,13 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { EventTimeDraft } from "../calendar/events";
 import { titleOf } from "../notebook/notes";
-import type { ItemsUnderDeleted, SyncState } from "../sync/household-sync";
+import type { SyncState } from "../sync/household-sync";
 
 /** What turning a task looks at: the household as the device holds it. */
-export type Household = Pick<SyncState, "items" | "stickers" | "completions" | "spaces">;
-
-/** Where the items under a task go when it becomes an event, which holds none: up to its own
- *  parent, or to the top of its space. */
-export type ItemsUnderTurned = Exclude<ItemsUnderDeleted, "delete">;
+export type Household = Pick<
+  SyncState,
+  "items" | "stickers" | "completions" | "spaces" | "listLines"
+>;
 
 /** An event's time filled in from a task: at its time for an hour, or all day on its date, or all
  *  day today when it has none. */
@@ -44,6 +43,8 @@ export function changesIntoNote(task: Item, household: Household): string[] {
     changes.push(`Its ${listed(cleared)} ${are} cleared, since notes have no date.`);
   }
   if (calendarStickersOf(task, household) > 0) changes.push("It comes off the calendar.");
+  const lines = [...household.listLines.values()].some(({ parentId }) => parentId === task.id);
+  if (lines) changes.push("Its text goes on the note's first page.");
   const under = itemsDirectlyUnder(task, household).length;
   if (under > 0) changes.push(`${itemsCount(under, true)} under it stay${under > 1 ? "" : "s"}.`);
   if (ticked(task, household)) changes.push("Its ticks are kept, but not shown.");
@@ -53,23 +54,13 @@ export function changesIntoNote(task: Item, household: Household): string[] {
 /** What turning a task into an event in a space changes, as sentences to show before it's done. */
 export function changesIntoEvent(
   task: Item,
-  into: { spaceId: string; under: ItemsUnderTurned },
+  into: { spaceId: string },
   household: Household,
 ): string[] {
   const { spaces, items } = household;
   const changes: string[] = [];
   const moving = into.spaceId !== task.spaceId;
   const parent = task.parentId ? items.get(task.parentId) : undefined;
-  const under = itemsDirectlyUnder(task, household).length;
-  if (under > 0) {
-    const to =
-      into.under === "move-up" && parent
-        ? `up to “${titleOf(parent)}”`
-        : `to the top of ${nameOf(task.spaceId, spaces)}`;
-    changes.push(
-      `Events hold no items, so ${itemsCount(under, false)} under it move${under > 1 ? "" : "s"} ${to}.`,
-    );
-  }
   if (moving) changes.push(`It moves to ${nameOf(into.spaceId, spaces)}.`);
   if (moving && parent) changes.push(`It comes out of “${titleOf(parent)}”.`);
   if (task.repeat !== "") changes.push("It stops repeating, and becomes one event.");
@@ -80,6 +71,12 @@ export function changesIntoEvent(
       : "It goes on the calendar, on its first day.",
   );
   changes.push(`It's added to the Google calendar of ${nameOf(into.spaceId, spaces)}.`);
+  const under = itemsDirectlyUnder(task, household).length;
+  if (under > 0) {
+    const one = under === 1;
+    const along = moving ? (one ? "goes with it" : "go with it") : one ? "stays" : "stay";
+    changes.push(`${itemsCount(under, true)} under it ${along}.`);
+  }
   if (ticked(task, household)) changes.push("Its ticks are kept, but not shown.");
   return changes;
 }
