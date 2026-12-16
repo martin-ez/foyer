@@ -142,9 +142,6 @@ export function LineEditor({
   );
 }
 
-/** The tools shown about a line: its handle, the menu open from it or under it, and the strip over
- *  its selected words, laid out `scale` times smaller than its points so that they keep their size
- *  on the screen. */
 type LineTools = {
   scale: number;
   handle: boolean;
@@ -152,12 +149,10 @@ type LineTools = {
   words: boolean;
 };
 
-/** Whether `event` comes from a mouse or a trackpad, whose pointer hovers, rather than a finger. */
 function byMouse(event: PointerEvent): boolean {
   return event.nativeEvent.pointerType === "mouse";
 }
 
-/** Whether `menu` was opened from a line's handle, which stays while it's open. */
 function openFromHandle(menu: LineMenu): boolean {
   return menu.kind === "line" || menu.from === "handle";
 }

@@ -10,7 +10,6 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-/** Opens a fresh page in the notebook of a space of the check's own and starts typing on it. */
 async function typeOnFreshPage(page: Page) {
   const space = await openSpaceOfItsOwn(page);
   await openNotebookOf(page, space);
@@ -46,6 +45,8 @@ test("the / menu turns a new line into the kind typed after it, and a page adds 
   await page.keyboard.type("he");
   await expect(kinds.getByRole("menuitem")).toHaveText([/Heading 1/, /Heading 2/, /Heading 3/]);
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(kinds).toBeHidden();
   await expect(line(page, "Heading 2")).toBeFocused();
@@ -66,7 +67,11 @@ test("the / menu turns a new line into the kind typed after it, and a page adds 
   await expect(kinds).toBeHidden();
   await expect(line(page, "Bulleted item").last()).toHaveValue("/");
   await expect(line(page, "Bulleted item").last()).toBeFocused();
+  await page.keyboard.type("h");
+  await expect(kinds).toBeHidden();
+  await expect(line(page, "Bulleted item").last()).toHaveValue("/h");
 
+  await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
   await page.keyboard.type("/stick");
   await kinds.getByRole("menuitem", { name: "Stick something" }).click();
@@ -76,14 +81,24 @@ test("the / menu turns a new line into the kind typed after it, and a page adds 
 test("the margin handle adds a line below, and its grip turns the line into another kind or deletes it", async ({
   page,
 }, testInfo) => {
-  test.skip(onPhone(page), "A phone's lines have no margin to show the handle in.");
   await typeOnFreshPage(page);
   await page.keyboard.type("Bread");
+  const addBelowBread = page.getByRole("button", { name: "Add a line below Bread" });
+  await page.mouse.move(0, 0);
+  if (onPhone(page)) {
+    await expect(line(page, "Text")).toBeFocused();
+    await expect(addBelowBread).toBeHidden();
+    return;
+  }
 
-  await page.getByRole("button", { name: "Add a line below Bread" }).click();
+  await addBelowBread.click();
   await expect(line(page, "Text").last()).toBeFocused();
   await page.keyboard.type("Milk");
   await expect(line(page, "Text")).toHaveCount(2);
+  await page.mouse.move(0, 0);
+  await expect(addBelowBread).toBeHidden();
+  await line(page, "Text").first().hover();
+  await expect(addBelowBread).toBeVisible();
 
   await page.getByRole("button", { name: "Move Milk, or open its menu" }).click();
   const menu = kindsMenu(page, "This line");
@@ -125,12 +140,14 @@ test("the strip over selected words turns their line into another kind and makes
   await expect(words).toBeHidden();
 });
 
-test("the strip over a touch keyboard steps the line's kind, indents it and puts the keyboard away", async ({
+test("the strip over a touch keyboard steps the line's kind, indents and styles it, and puts the keyboard away", async ({
   page,
 }, testInfo) => {
   await typeOnFreshPage(page);
   await page.keyboard.type("Pack");
   const strip = page.getByRole("toolbar", { name: "Typing" });
+  await expect(strip).toBeHidden();
+  await showTouchKeyboard(page, 55);
   await expect(strip).toBeHidden();
 
   await showTouchKeyboard(page, onPhone(page) ? 300 : 360);
@@ -140,7 +157,12 @@ test("the strip over a touch keyboard steps the line's kind, indents it and puts
   await expect(line(page, "Heading 1")).toHaveValue("Pack");
   await expect(line(page, "Heading 1")).toBeFocused();
 
-  await strip.getByRole("button", { name: /^Add a line/ }).click();
+  const add = strip.getByRole("button", { name: /^Add a line/ });
+  await add.click();
+  await expect(kindsMenu(page, "Add a line")).toBeVisible();
+  await add.click();
+  await expect(kindsMenu(page, "Add a line")).toBeHidden();
+  await add.click();
   await kindsMenu(page, "Add a line").getByRole("menuitem", { name: "Bulleted list" }).click();
   await expect(line(page, "Bulleted item")).toBeFocused();
   await page.keyboard.type("Socks");
@@ -149,6 +171,11 @@ test("the strip over a touch keyboard steps the line's kind, indents it and puts
   await strip.getByRole("button", { name: "Indent" }).click();
   await expect(strip.getByRole("button", { name: "Indent" })).toBeDisabled();
   await saveScreenshot(page, testInfo, "typing-keyboard-strip");
+  await strip.getByRole("button", { name: "Outdent" }).click();
+  await expect(strip.getByRole("button", { name: "Indent" })).toBeEnabled();
+  await page.keyboard.press("Shift+Home");
+  await strip.getByRole("button", { name: "Bold" }).click();
+  await expect(line(page, "Bulleted item").last()).toHaveValue("**Wool**");
 
   await strip.getByRole("button", { name: "Done: put the keyboard away" }).click();
   await expect(strip).toBeHidden();

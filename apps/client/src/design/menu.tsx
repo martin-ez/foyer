@@ -150,8 +150,8 @@ export function MenuPanel({ heading, children }: { heading?: string; children: R
 }
 
 /** What lifts out of where it's called while `shown`, such as the / menu: it rises at Touch from
- *  `from` its place and goes at Put away, taking no touches meanwhile, or with Reduce Motion on
- *  only fades. */
+ *  `from` its place and goes at Put away, taking no touches and hidden from screen readers
+ *  meanwhile, or with Reduce Motion on only fades. */
 export function Lifted({
   shown,
   from,
@@ -189,7 +189,7 @@ export function Lifted({
         shown ? null : styles.going,
       ]}
     >
-      {last.current}
+      <View aria-hidden={!shown}>{last.current}</View>
     </MovedView>
   );
 }
