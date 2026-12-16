@@ -47,7 +47,7 @@ export type PictureName =
   | "grip";
 
 type Mark =
-  | { line: readonly [x1: number, y1: number, x2: number, y2: number] }
+  | { line: readonly [x1: number, y1: number, x2: number, y2: number]; stroke?: number }
   | { box: readonly [x: number, y: number, width: number, height: number, corner: number] }
   | { dot: readonly [x: number, y: number, radius: number] }
   | { notch: readonly [x: number, y: number, radius: number, into: "left" | "right"] };
@@ -61,7 +61,8 @@ const pageOutline: Mark[] = [
   { line: [18, 21, 7, 21] },
   { line: [7, 21, 7, 3] },
 ];
-const marks = { stroke: 2, outline: 1.6, tick: 2.9, arrow: 2.7 };
+const sheet: Mark = { box: [5, 3, 14, 18, 0] };
+const marks = { stroke: 2, outline: 1.6, tick: 2.9, arrow: 2.7, ruled: 1.3, fine: 1.1 };
 
 const steppedLines: Mark[] = [
   { line: [4, 5, 20, 5] },
@@ -189,37 +190,28 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
   },
   blank: {
     stroke: marks.outline,
-    marks: [...pageOutline],
+    marks: [sheet],
   },
   dots: {
     stroke: marks.outline,
     marks: [
-      ...pageOutline,
-      { dot: [10, 10, 0.9] },
-      { dot: [15, 10, 0.9] },
-      { dot: [10, 14, 0.9] },
-      { dot: [15, 14, 0.9] },
-      { dot: [10, 18, 0.9] },
-      { dot: [15, 18, 0.9] },
+      sheet,
+      ...[8, 12, 16].flatMap((y) => [8, 12, 16].map((x) => ({ dot: [x, y, 0.9] as const }))),
     ],
   },
   grid: {
     stroke: marks.outline,
     marks: [
-      ...pageOutline,
-      { line: [10.7, 3, 10.7, 21] },
-      { line: [14.3, 3.3, 14.3, 21] },
-      { line: [7, 9, 18, 9] },
-      { line: [7, 15, 18, 15] },
+      sheet,
+      ...[9.5, 14.5].map((y) => ({ line: [5, y, 19, y] as const, stroke: marks.fine })),
+      ...[9.5, 14.5].map((x) => ({ line: [x, 4, x, 20] as const, stroke: marks.fine })),
     ],
   },
   lines: {
     stroke: marks.outline,
     marks: [
-      ...pageOutline,
-      { line: [7, 9, 18, 9] },
-      { line: [7, 13, 18, 13] },
-      { line: [7, 17, 18, 17] },
+      sheet,
+      ...[9, 12.5, 16].map((y) => ({ line: [7, y, 17, y] as const, stroke: marks.ruled })),
     ],
   },
   pen: {
@@ -452,7 +444,8 @@ export function DrawnPicture({
   );
 }
 
-function markStyle(mark: Mark, scale: number, width: number, colour: string) {
+function markStyle(mark: Mark, scale: number, drawnWidth: number, colour: string) {
+  const width = "line" in mark && mark.stroke !== undefined ? mark.stroke * scale : drawnWidth;
   if ("line" in mark) {
     const [x1, y1, x2, y2] = mark.line;
     const length = Math.hypot(x2 - x1, y2 - y1) * scale + width;

@@ -7,20 +7,10 @@ import { type EventTimeDraft, timeFromDraft } from "../calendar/events";
 import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
-import { titleOf } from "../notebook/notes";
-import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { Checkbox } from "./checkbox";
-import { unfold } from "./folds";
-import {
-  changesIntoEvent,
-  changesIntoNote,
-  eventDraftOfTask,
-  type ItemsUnderTurned,
-  itemsDirectlyUnder,
-  whyNotAnEvent,
-} from "./turning";
+import { changesIntoEvent, changesIntoNote, eventDraftOfTask, whyNotAnEvent } from "./turning";
 
 /** Ways to turn a task into a note or an event, each saying what will change before it's done. */
 export function TurnTask({
@@ -90,21 +80,16 @@ function TurnIntoEvent({
 }) {
   const withCalendar = spacesWithCalendar(state.spaces);
   const staysInSpace = withCalendar.some(({ id }) => id === task.spaceId);
-  const { member } = useHousehold();
   const today = useToday();
   const [draft, setDraft] = useState<EventTimeDraft>(() => eventDraftOfTask(task, today));
   const [chosenSpace, setChosenSpace] = useState<string | null>(null);
-  const [under, setUnder] = useState<ItemsUnderTurned>("move-up");
   const chosen = withCalendar.find(({ id }) => id === chosenSpace) ?? withCalendar[0];
   const spaceId = staysInSpace ? task.spaceId : (chosen?.id ?? "");
   const time = timeFromDraft(draft);
-  const parent = task.parentId ? state.items.get(task.parentId) : undefined;
-  const holds = itemsDirectlyUnder(task, state).length > 0;
   const problem = whyNotAnEvent(withCalendar, time);
   const turn = () => {
     if (problem || "problem" in time) return;
-    sync.turnIntoEvent(task.id, { time, spaceId, under: parent ? under : "to-top" });
-    if (parent && holds && under === "move-up") unfold(member.id, parent.id, state.items);
+    sync.turnIntoEvent(task.id, { time, spaceId });
   };
   const spaceName = (id: string) => {
     const space = state.spaces.find((each) => each.id === id);
@@ -135,30 +120,10 @@ function TurnIntoEvent({
           </View>
         </>
       )}
-      {holds && parent ? (
-        <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Items under it">
-          <Checkbox
-            checked={under === "move-up"}
-            label={`Move them up to “${titleOf(parent)}”`}
-            onChange={() => setUnder("move-up")}
-          >
-            <Text style={styles.line}>Move them up to “{titleOf(parent)}”</Text>
-          </Checkbox>
-          <Checkbox
-            checked={under === "to-top"}
-            label={`Move them to the top of ${spaceName(task.spaceId)}`}
-            onChange={() => setUnder("to-top")}
-          >
-            <Text style={styles.line}>Move them to the top of {spaceName(task.spaceId)}</Text>
-          </Checkbox>
-        </View>
-      ) : null}
       {problem ? (
         <Text style={styles.problem}>{problem}</Text>
       ) : (
-        <Changes
-          changes={changesIntoEvent(task, { spaceId, under: parent ? under : "to-top" }, state)}
-        />
+        <Changes changes={changesIntoEvent(task, { spaceId }, state)} />
       )}
       <View style={styles.row}>
         <Button

@@ -56,6 +56,7 @@ export function PageSheet({
   children,
   layers = noLayers,
   around,
+  controls,
 }: {
   size: PageSize;
   /** What's printed on the page, such as a calendar's grid. */
@@ -81,9 +82,24 @@ export function PageSheet({
    *  day and the line of now, laid out in the page's points, sized for the screen by
    *  `useSheetScale`. They take no touches. */
   around?: ReactNode;
+  /** Controls laid over the page, above everything on it, such as its paper button: laid out in
+   *  its points and sized for the screen by `useSheetScale`, as `around` is, and taking the touches
+   *  they ask for before the page does. */
+  controls?: ReactNode;
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const keepHost = useCallback((view: unknown) => setHost(view as HTMLElement | null), []);
+  const [controlsHost, setControlsHost] = useState<HTMLElement | null>(null);
+  const keepControls = useCallback(
+    (view: unknown) => setControlsHost(view as HTMLElement | null),
+    [],
+  );
+  useEffect(() => {
+    if (!controlsHost) return;
+    const keep = (event: PointerEvent) => event.stopPropagation();
+    controlsHost.addEventListener("pointerdown", keep);
+    return () => controlsHost.removeEventListener("pointerdown", keep);
+  }, [controlsHost]);
   const page = useRef(size);
   page.current = size;
   const pull = usePaperPull();
@@ -421,6 +437,11 @@ export function PageSheet({
             <SheetScale value={camera.scale || 1}>
               <SheetRoom value={roomBeside(camera, desk.view)}>{around}</SheetRoom>
             </SheetScale>
+          </View>
+        ) : null}
+        {controls ? (
+          <View ref={keepControls} style={[styles.above, onCamera]}>
+            <SheetScale value={camera.scale || 1}>{controls}</SheetScale>
           </View>
         ) : null}
       </TurningLeaf>

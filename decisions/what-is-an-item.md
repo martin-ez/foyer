@@ -1,5 +1,5 @@
 # What is an item?
-Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590 and #753
+Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753 and #772
 
 **Applies when:** storing, syncing or changing tasks, events or notes, adding a field or a kind of item, or turning an item into another kind.
 
@@ -10,10 +10,10 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590 and #7
   - `kind`: `task`, `event` or `note`.
   - `space_id`.
   - `title`: trimmed, at most 500 Unicode code points, and never blank but on a note, which is untitled when it's empty (below).
-  - `description`: plain text, at most 10,000 Unicode code points. Longer writing belongs in a note. The household refuses a title or description that breaks these rules.
+  - `description`: plain text, at most 10,000 Unicode code points, on events only: it's the field Google Calendar sees, shown as the opening paragraph of the event's document. A task has none: its writing is its document (`can-items-hold-other-items.md`), and capture's details line writes the document's first line. The household refuses a title or description that breaks these rules.
   - `date`: an optional ISO 8601 date (`how-are-dates-and-times-stored.md`). Only the household sets an event's. Notes have none: it is refused on a note in `ItemCreate` and `ItemSetDate`.
   - `created_by`, `created_at`. An event added in Google Calendar has no `created_by`, and Google's time as `created_at`.
-  - `parent_id`: the task or note it is under, or empty (`can-items-hold-other-items.md`).
+  - `parent_id`: the item it is under, of any kind, or empty (`can-items-hold-other-items.md`).
   - `position`: its place in its list, among items and list lines in the same space under the same parent (`how-do-tasks-work.md`, `what-does-a-spaces-list-hold.md`). It uses 0-9, A-Z and a-z, never ends in 0, has at most 1,000 characters, and sorts as text, as a fractional index: `VV` goes between `V` and `W`, so moving an item changes only its own position. Equal positions sort by id. The household puts a new item, or one moved to another space or parent, after every other item and line in its list. It keeps `position_at` and `position_change_id`.
 - **Task fields:**
   - `repeat` and `repeat_from`: the repeat rule and where its next date comes from, empty for a task that does not repeat (`how-do-tasks-work.md`).
@@ -25,7 +25,7 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590 and #7
 - **Conflicts:** each field keeps the time and id of the change that last set it, and the change made last wins field by field (`how-do-devices-stay-in-sync.md`).
 - **Changes,** by any member who sees the item's space:
   - `ItemCreate {item_id, kind, space_id, title, description, date, starts_on, ends_on, starts_at, ends_at}`, in a space the member sees, at the end of its list. Time fields are required for an event and refused for other kinds, and an event's date must be empty. Events need a space with a Google calendar (`calendar_state` not `none`), so never an Inbox.
-  - A note is `ItemCreate {kind: note, space_id, title}`, in the space whose notebook it is made in, the Inbox's included, sent only when something is first put on a fresh page (`what-does-the-notebook-show.md`). Its title may be empty, which makes it untitled, as a fresh page's note is. A note appears on a page only as a sticker on its parent's body page.
+  - A note is `ItemCreate {kind: note, space_id, title}`, in the space whose notebook it is made in, the Inbox's included, sent only when something is first put on a fresh page (`what-does-the-notebook-show.md`). Its title may be empty, which makes it untitled, as a fresh page's note is. A note appears on a page only as a sticker on its parent note's first page; under a task or an event, it shows in their document.
   - `ItemSetTitle {item_id, title}`: an empty title is refused but on a note, which it makes untitled again. `ItemSetDescription {item_id, description}`.
   - `ItemSetDate {item_id, date}`: empty clears it, except on a repeating task. Refused on events.
   - `EventSetTime {item_id, starts_on, ends_on, starts_at, ends_at}`: when an event happens, as one value, and its date with it.
@@ -38,14 +38,16 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590 and #7
   - `ItemSetKind {item_id, kind, starts_on, ends_on, starts_at, ends_at}`: turns a task into a note or an event.
 - **Turning a task into a line of its list,** and a line into a task, is in `what-does-a-spaces-list-hold.md`.
 - **Turning a task into a note or an event,** from its editor, after the app says what will change:
-  - It keeps its id, title, description, body page, children, stickers on other items' pages, and completions, which are hidden and deleted with it. Its stickers take the new kind.
+  - It keeps its id, title, description, children, stickers on other items' pages, and completions, which are hidden and deleted with it. Its stickers take the new kind.
   - Only tasks turn: the household refuses turning any other item. When two devices turn a task offline, the first to arrive wins and the other is refused.
-  - **Into a note:** its date, time and repeat rule are cleared, and time fields are refused. The device takes its calendar stickers off in the same push, after the change, and the household removes any left. Its children stay, and it opens in its notebook.
-  - **Into an event:** the app asks when, starting from the task: at its time for an hour, all day on its date, or all day today if undated. It needs exactly one pair of time fields. Its repeat rule and time are cleared, so a repeating task becomes one event on its next date, and the household sets its date in its calendar's time zone. It is refused in a space with `calendar_state` `none` and on a task with children, so in the same push the device first moves its children up (to its parent or the top of the space, as deleting offers) and the task to a space with a Google calendar, which the app asks for. Its calendar stickers move to the event's days, and the household writes it to Google as a new event.
+  - **Into a note:** its date, time and repeat rule are cleared, and time fields are refused. The device takes its calendar stickers off in the same push, after the change, and the household removes any left. Its children stay, and it opens in its notebook. A note holds no lines, so the household refuses the turn while lines are under the task: in the same push, the device first deletes them, and after the turn writes them as one text group at the top of the note's first page, below what's on it, one block per line, then places a sticker there below that text for each child that has none. The device measures the text, so the stickers never land on it.
+  - **Into an event:** the app asks when, starting from the task: at its time for an hour, all day on its date, or all day today if undated. It needs exactly one pair of time fields. Its repeat rule and time are cleared, so a repeating task becomes one event on its next date, and the household sets its date in its calendar's time zone. It is refused in a space with `calendar_state` `none`, so in the same push the device first moves the task, with everything under it, to a space with a Google calendar, which the app asks for. Its children and lines stay under it, out of Google. Its calendar stickers move to the event's days, and the household writes it to Google as a new event.
 - Devices receive items as `Item {id, kind, space_id, title, description, date, created_by, created_at, repeat, repeat_from, parent_id, starts_on, ends_on, starts_at, ends_at, time, series_id, position}`.
 
+Not built yet: a task without a description, its words moved into its document and capture's details line writing there, and tasks and events without body pages, #773.
+
 **Why:**
-- Turning an item changes only `kind`, so its id, stickers, children and body page stay (#52).
+- Turning an item changes only `kind`, so its id, stickers and children stay (#52).
 - A time for each field lets two people edit different fields offline without undoing each other.
 - Every item has a `date`, so dated notes can come later with no migration.
 - A note is often started body first, with nothing to call it yet. Leaving its title empty names it by its day without asking for a title, follows each device's time zone and language, and brings the day back when its title is cleared.
@@ -53,6 +55,8 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590 and #7
 **Rejected:**
 - A table for each kind: turning an item would copy it under a new id and move its stickers, children and pages.
 - Descriptions without a limit: a very long one fails to save with an unclear reason.
+- A task's description beside its document (#772): the same words would have two places.
+- Moving a task's children up when it becomes an event, as before #772: events hold items.
 - Titling a new note with the day its fresh page was started, as notes were before #590: a stored day can't be told from a title someone wrote, so it can't follow the device's language, or come back when a title is cleared.
 - Naming an untitled note after its first line of typed text, and only a note of ink by its day: the owner chose one name for every untitled note.
 - Asking for a note's title when it's put away: one more step every time.

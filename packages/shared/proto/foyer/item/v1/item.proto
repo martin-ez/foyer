@@ -30,7 +30,7 @@ message Item {
   string repeat = 9;
   // Where a repeating task's next date comes from. Unspecified when it doesn't repeat.
   RepeatFrom repeat_from = 10;
-  // The task or note it's under, which is in the same space, or empty at the top of its space.
+  // The item it's under, which is in the same space, or empty at the top of its space.
   string parent_id = 11;
   // When an event happens: an all-day event has starts_on and ends_on, and one with times has
   // starts_at and ends_at. All four are empty for tasks and notes.
@@ -163,11 +163,11 @@ message ItemMove {
 message ItemSetKind {
   // A task the member sees.
   string item_id = 1;
-  // ITEM_KIND_NOTE or ITEM_KIND_EVENT.
+  // ITEM_KIND_NOTE or ITEM_KIND_EVENT. A note is refused while list lines are under the task.
   ItemKind kind = 2;
   // When an event happens, as in Item, and required for one: either starts_on and ends_on, or
   // starts_at and ends_at. Refused for a note. An event needs a space whose calendar_state isn't
-  // none, and holds no items. The household dates it and writes it to that calendar.
+  // none. The household dates it and writes it to that calendar.
   string starts_on = 3;
   string ends_on = 4;
   google.protobuf.Timestamp starts_at = 5;
@@ -181,12 +181,12 @@ message ItemDelete {
   string item_id = 1;
 }
 
-// Puts an item at the end of what's under a task or note, or at the top of its space. An item
+// Puts an item at the end of what's under another item, or at the top of its space. An item
 // under a parent in another space moves into it, with everything under it. The change made last
 // wins. A device sends it in the same push as the item's sticker moving to the parent's body page.
 message ItemSetParent {
   string item_id = 1;
-  // A task or note the member sees, other than the item or anything under it, or empty for the top
+  // An item the member sees, other than the item or anything under it, or empty for the top
   // of the item's space. Refused in another space when it would move an occurrence of a repeating
   // event there.
   string parent_id = 2;

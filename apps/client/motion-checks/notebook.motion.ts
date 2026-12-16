@@ -1,0 +1,84 @@
+import { expect, type Page } from "@playwright/test";
+import { middleOf } from "../web-checks/moving";
+import {
+  bringPapersOut,
+  leaveCorner,
+  openNotebookOf,
+  paperButton,
+  paperButtonShows,
+  papers,
+  putNotebookBack,
+} from "../web-checks/notes";
+import { openHousehold, restingBoxOf, test, untilStill } from "./motion";
+
+test.beforeEach(async ({ page }) => {
+  await openHousehold(page);
+  await openNotebookOf(page, "House");
+});
+
+test.afterEach(async ({ page }) => {
+  await putNotebookBack(page);
+});
+
+async function cornerAtRest(page: Page) {
+  if ((await papers(page).count()) > 0) await leaveCorner(page);
+  else await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1);
+  await expect.poll(() => paperButtonShows(page), { timeout: 5_000 }).toBe(0);
+  const button = await restingBoxOf(page, paperButton(page));
+  return {
+    near: { x: button.x - button.width / 2, y: button.y + button.height / 2 },
+    button: middleOf(button),
+  };
+}
+
+test("shows a page's paper button as the pointer comes near its corner", async ({
+  page,
+  measure,
+}) => {
+  let near = { x: 0, y: 0 };
+  await measure("shows the paper button near a page's corner", {
+    prepare: async () => {
+      ({ near } = await cornerAtRest(page));
+    },
+    act: () => page.mouse.move(near.x, near.y),
+    arrived: () => expect.poll(() => paperButtonShows(page)).toBe(1),
+  });
+});
+
+test("slides the papers out of a page's corner as the pointer comes onto its button", async ({
+  page,
+  measure,
+}) => {
+  let button = { x: 0, y: 0 };
+  await measure("slides the papers out of a page's corner", {
+    prepare: async () => {
+      const corner = await cornerAtRest(page);
+      button = corner.button;
+      await page.mouse.move(corner.near.x, corner.near.y);
+      await expect.poll(() => paperButtonShows(page)).toBe(1);
+      await untilStill(page);
+    },
+    act: () => page.mouse.move(button.x, button.y),
+    arrived: () => expect(papers(page)).toBeVisible(),
+  });
+});
+
+test("prints a page's guides again as another paper is chosen", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  let name = "";
+  await measure("prints a page's new paper", {
+    prepare: async () => {
+      if ((await papers(page).count()) === 0) await bringPapersOut(page);
+      name = name === "Grid" ? "Lined" : "Grid";
+      at = await restingBoxOf(
+        page,
+        papers(page).getByRole("radio", { name: `${name} paper`, exact: true }),
+      ).then(middleOf);
+    },
+    act: () => page.mouse.click(at.x, at.y),
+    arrived: () =>
+      expect(
+        papers(page).getByRole("radio", { name: `${name} paper`, exact: true, checked: true }),
+      ).toBeVisible(),
+  });
+});

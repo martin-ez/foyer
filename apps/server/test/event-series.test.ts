@@ -3,6 +3,7 @@ import { toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import { dayPageId, newId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import {
@@ -24,6 +25,7 @@ import {
   itemMove,
   itemSetParent,
   itemSetTitle,
+  listLineCreate,
   signIn,
   spaceCreate,
 } from "./sync-device";
@@ -80,15 +82,18 @@ async function inbox(device: Device): Promise<string> {
 async function held(device: Device) {
   const items = new Map<string, Item>();
   const stickers = new Map<string, Sticker>();
+  const lines = new Map<string, ListLine>();
   for (const { row } of await received(device)) {
     if (row.case === "item") items.set(row.value.id, row.value);
+    if (row.case === "listLine") lines.set(row.value.id, row.value);
+    if (row.case === "deleted" && row.value.kind === RowKind.LIST_LINE) lines.delete(row.value.id);
     if (row.case === "sticker") stickers.set(row.value.id, row.value);
     if (row.case === "deleted" && row.value.kind === RowKind.ITEM) items.delete(row.value.id);
     if (row.case === "deleted" && row.value.kind === RowKind.STICKER) {
       stickers.delete(row.value.id);
     }
   }
-  return { items, stickers };
+  return { items, stickers, lines };
 }
 
 async function occurrences(device: Device, title: string): Promise<Item[]> {
@@ -423,6 +428,36 @@ describe("changes made in Google", () => {
     expect(after.map(({ id }) => id)).toEqual(before.slice(0, 5).map(({ id }) => id));
     expect(startOf(after[0])).toBe("2026-11-24T19:30:00.000Z");
     expect(await occurrences(device, "Choir")).toEqual([]);
+  });
+
+  it("to the series' time keep what's under an occurrence, which moves up once it's deleted", async () => {
+    const device = await member(alex);
+    const series = addSeries("Personal", "2026-11-24", {
+      summary: "Choir",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=3"],
+    });
+    await later();
+    const [first] = await occurrences(device, "Choir");
+    const spaceId = first?.spaceId ?? "";
+    const task = itemCreate({ spaceId, title: "Bring the scores" });
+    const line = listLineCreate({ spaceId, parentId: first?.id ?? "", markdown: "Row three" });
+    await device.push(task, itemSetParent(idOf(task), first?.id ?? ""), line);
+
+    fakeGoogle.changeEvent(calendarOf("Personal"), series.id, {
+      start: { dateTime: "2026-11-24T19:30:00Z", timeZone: madrid },
+      end: { dateTime: "2026-11-24T21:00:00Z", timeZone: madrid },
+    });
+    await later();
+    const kept = await held(device);
+    fakeGoogle.removeEvent(calendarOf("Personal"), series.id);
+    await later();
+    const afterDelete = await held(device);
+
+    expect(startOf(kept.items.get(first?.id ?? ""))).toBe("2026-11-24T19:30:00.000Z");
+    expect(kept.items.get(idOf(task))?.parentId).toBe(first?.id);
+    expect(kept.lines.get(idOf(line))?.parentId).toBe(first?.id);
+    expect(afterDelete.items.get(idOf(task))).toMatchObject({ parentId: "", spaceId });
+    expect(afterDelete.lines.has(idOf(line))).toBe(false);
   });
 
   it("keep their occurrences when Google refuses to list the series", async () => {

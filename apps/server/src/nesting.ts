@@ -10,7 +10,7 @@ import { findItem, itemFor, itemsUnder, moveIntoSpace, putAtEnd } from "./items"
 import { nextSeq, type RowKey } from "./rows";
 import { canSee } from "./spaces";
 
-/** Puts an item the member sees at the end of the items under a task or note they see, or of its
+/** Puts an item the member sees at the end of what's under another item they see, or of its
  *  space's list when the parent is empty, unless a later change to its parent won. Under a parent
  *  in another space, it moves there with everything under it, unless a later move won. */
 export function setItemParent(
@@ -28,7 +28,6 @@ export function setItemParent(
     if (!parent || !canSee(sql, memberId, parent.spaceId)) {
       return { refused: "There's no such item to go under." };
     }
-    if (parent.kind === "event") return { refused: "Only tasks and notes can hold items." };
     parentSpace = parent.spaceId;
   }
 

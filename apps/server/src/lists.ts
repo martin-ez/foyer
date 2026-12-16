@@ -12,8 +12,10 @@ import { findItem, idWasUsed, insertItem, itemFor, sees } from "./items";
 import { nextSeq, type RowKey } from "./rows";
 import { canSee } from "./spaces";
 
-/** Adds a line to a space's list, at the top or under an item in the same space, which the member
- *  sees. Adding a line under a deleted item has no effect, as the line would be deleted with it. */
+const lineUnderNote = "A line can't go under a note, whose writing is on its pages.";
+
+/** Adds a line to a space's list, at the top or under a task or an event in the same space, which
+ *  the member sees. Adding a line under a deleted item has no effect, as it would go with it. */
 export function createListLine(
   sql: SqlStorage,
   memberId: string,
@@ -76,7 +78,7 @@ export function editListLine(
   return { seq, changed: [key], unchanged: [] };
 }
 
-/** Moves a line under another item in its space, or to the top, and among the lines and items
+/** Moves a line under a task or an event in its space, or to the top, and among the lines and items
  *  there, unless a later move won. Moving a deleted line, or under a deleted item, does nothing. */
 export function moveListLine(
   sql: SqlStorage,
@@ -120,8 +122,7 @@ export function deleteListLine(sql: SqlStorage, memberId: string, remove: ListLi
 }
 
 /** Turns a line into a task with the same id, space, parent, position and creator, titled
- *  `title`. Only tasks and notes hold items, so a line under an event stays a line. Turning a
- *  deleted line has no effect. */
+ *  `title`. Turning a deleted line has no effect. */
 export function turnListLineIntoTask(
   sql: SqlStorage,
   memberId: string,
@@ -134,9 +135,6 @@ export function turnListLineIntoTask(
   const found = lineFor(sql, memberId, turn.lineId);
   if (!("line" in found)) return found.applied;
   const { line } = found;
-  if (line.parent_id !== null && findItem(sql, line.parent_id)?.kind === "event") {
-    return { refused: "Only tasks and notes can hold items." };
-  }
 
   const seq = nextSeq(sql);
   buryLine(sql, turn.lineId, line.owner_id, seq);
@@ -282,6 +280,7 @@ function parentFor(
   const parent = findItem(sql, parentId);
   if (parent && canSee(sql, memberId, parent.spaceId)) {
     if (parent.spaceId !== spaceId) return { refused: "A line goes under an item in its space." };
+    if (parent.kind === "note") return { refused: lineUnderNote };
     return { parentId };
   }
   const deleted =

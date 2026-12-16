@@ -18,10 +18,11 @@ import { LineEditor, type LineLooks } from "./line-editor";
 import type { TextEditing } from "./text-editing";
 import { groupMovedTo, narrowestGroup, widestGroup } from "./text-groups";
 import type { ShownGroup } from "./text-layout";
+import { WriterMark } from "./writer-mark";
 
 /** The views over a page's text, in its own points, for a `PageSheet` to hold: one over what shows
  *  of each group in its box, which a screen reader reads and which is tapped to edit it or dragged
- *  to move it within the box, and the editor over the group edited. Skia draws the text itself. */
+ *  to move it, the editor over the group edited, and who else writes where. Skia draws the text. */
 export function PageText({
   groups,
   editing,
@@ -55,9 +56,38 @@ export function PageText({
             onDragging={onDragging}
           />
         ))}
+      {groups
+        .filter(({ group }) => group.id !== editing.groupId)
+        .flatMap((laidOut) => heldMarks(laidOut, editing, levelOf(laidOut.group.id)))}
       {edited ? <TextEditor laidOut={edited} editing={editing} level={top} /> : null}
     </>
   );
+}
+
+function heldMarks({ group, blocks, box }: ShownGroup, editing: TextEditing, level: number) {
+  const { writers } = editing;
+  return blocks.flatMap((block) => {
+    const memberId = writers.byLine.get(block.id);
+    const top = group.y + block.top;
+    if (memberId === undefined || top >= box.height) return [];
+    return [
+      <View
+        key={block.id}
+        style={[
+          styles.held,
+          {
+            left: box.x + group.x + block.left,
+            top: box.y + top,
+            width: Math.max(Math.min(block.width, box.width - group.x - block.left), 0),
+            height: Math.min(block.height, box.height - top),
+            zIndex: level,
+          },
+        ]}
+      >
+        <WriterMark memberId={memberId} writers={writers} />
+      </View>,
+    ];
+  });
 }
 
 function TextTarget({
@@ -161,6 +191,7 @@ function TextEditor({
         scale={scale}
         toolScale={toolScale}
         placeholder="Type here"
+        writers={editing.writers}
       />
       <View
         {...resize}
@@ -192,6 +223,7 @@ const pageLooks: LineLooks = {
 
 const styles = StyleSheet.create({
   target: { position: "absolute", pointerEvents: "auto" },
+  held: { position: "absolute", pointerEvents: "none" },
   editor: {
     position: "absolute",
     backgroundColor: colours.page,

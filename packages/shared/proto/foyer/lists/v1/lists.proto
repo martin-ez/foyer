@@ -12,8 +12,8 @@ message ListLine {
   string id = 1;
   // The space it's in, whose members see it.
   string space_id = 2;
-  // The item it's under, in the same space, or empty at the top of its space's list. It moves to
-  // another space with that item, and is deleted with it.
+  // The task or event it's under, in the same space, or empty at the top of its space's list. It
+  // moves to another space with that item, and is deleted with it.
   string parent_id = 3;
   // Where it is among the lines and items under the same parent, which sort together by position,
   // then by id. Made as an item's position is: 0-9, A-Z and a-z, never ending in 0, and compared
@@ -34,7 +34,7 @@ message ListLineCreate {
   string line_id = 1;
   // A space the member sees.
   string space_id = 2;
-  // An item in that space that the member sees, or empty for the top of the list.
+  // A task or event in that space that the member sees, or empty for the top of the list.
   string parent_id = 3;
   // Where it goes among the lines and items under its parent, as ListLine.position describes.
   string position = 4;
@@ -50,13 +50,13 @@ message ListLineEdit {
   string markdown = 2;
 }
 
-// Moves a line within its space's list: under another item, or to the top, and among the lines and
-// items there. Its parent and its position change together, and the move made last wins, by the
-// device's clock. Moving a deleted line has no effect.
+// Moves a line within its space's list: under another task or event, or to the top, and among the
+// lines and items there. Its parent and its position change together, and the move made last wins,
+// by the device's clock. Moving a deleted line has no effect.
 message ListLineMove {
   string line_id = 1;
-  // An item in the line's space that the member sees, or empty for the top of the list. A line
-  // never leaves its space but with the item it's under.
+  // A task or event in the line's space that the member sees, or empty for the top of the list. A
+  // line never leaves its space but with the item it's under.
   string parent_id = 2;
   // Where it goes among the lines and items under that parent, as ListLine.position describes.
   string position = 3;

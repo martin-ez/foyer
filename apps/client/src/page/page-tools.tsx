@@ -15,7 +15,6 @@ import { spacing } from "../design/tokens";
 import { InkBar, PencilMenu, pencilWrites } from "../ink/page-pencil";
 import { AddText, offlineText } from "../text/text-bar";
 import type { TextEditing } from "../text/text-editing";
-import { GuidesMenu, GuidesPicker } from "./guides-picker";
 
 /** What a page puts in the bar above it: its tools, or, while they take the `whole` bar, what
  *  takes its place, such as its text's tools while text is edited. */
@@ -108,22 +107,19 @@ export function usePageTools(): PageTools | null {
 const noTools = new PageToolsStore();
 
 /** A menu among a page's tool pictures, or the one all its tools are behind. */
-export type ToolMenu = "guides" | "pencil" | "all";
+export type ToolMenu = "pencil" | "all";
 
 /** A page's tools as pictures, in its bar: adding text and on the iPad the Pencil's, where it can
- *  be written on, and sticking something on it and its guides, where it takes them. Its guides and
- *  the Pencil open under their pictures, one at a time: the one `open`, which `onOpen` changes. */
+ *  be written on, and sticking something on it, where it takes stickers. The Pencil's tools open
+ *  under their picture while `open`, which `onOpen` changes. */
 export function PageToolPictures({
   editing,
-  guidesOf,
   onStick,
   open,
   onOpen,
 }: {
   /** Its text's editing, where it can be written on. */
   editing?: TextEditing;
-  /** The page whose guides can be chosen, if they can. */
-  guidesOf?: string;
   /** Opens what sticks something on the page, if it takes stickers. */
   onStick?: () => void;
   open: ToolMenu | null;
@@ -136,37 +132,31 @@ export function PageToolPictures({
       {onStick ? (
         <PictureButton label="Stick something here" picture="sticker" onPress={onStick} />
       ) : null}
-      {guidesOf ? (
-        <GuidesMenu pageId={guidesOf} open={open === "guides"} onToggle={toggle("guides")} />
-      ) : null}
       {editing ? <PencilMenu open={open === "pencil"} onToggle={toggle("pencil")} /> : null}
     </View>
   );
 }
 
 /** A page's tools behind one picture, where there's no room for each, as on a phone: a menu of
- *  adding text, sticking something on the page, its guides and on the iPad the Pencil's tools,
- *  which closes once one is used. With adding text alone, its own picture. */
+ *  adding text, sticking something on the page and on the iPad the Pencil's tools, which closes
+ *  once one is used. With adding text alone, its own picture. */
 export function PageToolsMenu({
   editing,
-  guidesOf,
   onStick,
   open,
   onOpen,
 }: {
   editing?: TextEditing;
-  guidesOf?: string;
   onStick?: () => void;
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
   const pencil = editing !== undefined && pencilWrites;
-  if (editing && !onStick && !guidesOf && !pencil) return <AddText editing={editing} />;
+  if (editing && !onStick && !pencil) return <AddText editing={editing} />;
   const close = () => onOpen(false);
   const named = [
     editing ? "add text" : null,
     onStick ? "stick something here" : null,
-    guidesOf ? "guides" : null,
     pencil ? "the Pencil" : null,
   ].filter((name) => name !== null);
   const label = `This page: ${named.slice(0, -1).join(", ")}${named.length > 1 ? " or " : ""}${named.at(-1)}`;
@@ -197,12 +187,6 @@ export function PageToolsMenu({
             />
           ) : null}
         </View>
-        {guidesOf ? (
-          <>
-            <Text style={text.label}>Guides</Text>
-            <GuidesPicker pageId={guidesOf} onChosen={close} />
-          </>
-        ) : null}
         {pencil ? (
           <>
             <Text style={text.label}>The Pencil</Text>

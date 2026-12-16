@@ -7,6 +7,7 @@ import {
   backspaceAtStart,
   type Caret,
   canStep,
+  changesHeld,
   deleteLine,
   emptyLine,
   type Line,
@@ -32,6 +33,8 @@ export type LinePlace = {
   readonly lines: readonly Line[];
   /** Whether the lines can be changed now. */
   readonly editable: boolean;
+  /** The lines someone else is writing in, which nothing here changes meanwhile. */
+  readonly held?: ReadonlySet<string>;
   /** Makes the lines stored these, as one action. */
   write(lines: readonly Line[]): void;
   /** Keeps what's typed in a line, to save once typing pauses. */
@@ -159,7 +162,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
   const serial = useRef(0);
 
   const lines =
-    typed === null
+    typed === null || place.held?.has(typed.lineId)
       ? place.lines
       : place.lines.map((line) =>
           line.id === typed.lineId ? { ...line, text: typed.text } : line,
@@ -190,6 +193,10 @@ export function useLineTyping(place: LinePlace): LineTyping {
       return false;
     }
     if (!place.editable) return true;
+    if (changesHeld(before, next, place.held)) {
+      requestFocus(before.caret);
+      return true;
+    }
     setOpened(null);
     const typingIn = onlyTextOf(before, next);
     undo.keep(before, typed ? typingIn : null, Date.now());
@@ -213,7 +220,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
   const caretLine = () => lines.find(({ id }) => id === caretLineId);
   const undoLast = (before: Typing | null) => {
     const back = before && undo.undo(before, rules.newId);
-    if (!back || !place.editable) return;
+    if (!back || !place.editable || changesHeld(before, back, place.held)) return;
     place.write(back.lines);
     show(back);
   };

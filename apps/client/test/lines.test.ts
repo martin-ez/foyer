@@ -3,6 +3,7 @@ import {
   addLineBelow,
   backspaceAtStart,
   canStep,
+  changesHeld,
   deleteLine,
   emptyLine,
   type Line,
@@ -432,5 +433,47 @@ describe("emptyLine", () => {
     const typed = emptyLine(typingIn(sketch("A", "- /he"), "l2", 4), "l2");
     expect(drawn(typed.lines)).toEqual(["A", "- "]);
     expect(typed.caret).toEqual({ lineId: "l2", selection: { start: 0, end: 0 } });
+  });
+});
+
+describe("changesHeld", () => {
+  const rules = rulesWith();
+  const held = new Set(["l2"]);
+
+  it("finds a change to the text, kind or depth of a line someone else holds", () => {
+    const lines = sketch("Shopping", "- Milk", "Eggs");
+    const joined = backspaceAtStart(typingIn(lines, "l3", 0), rules);
+    const stepped = stepIn(typingIn(lines, "l2", 0), rules, 1);
+    const turned = turnInto(typingIn(lines, "l2", 0), rules, "task");
+
+    for (const next of [joined, stepped, turned]) {
+      expect(changesHeld(typingIn(lines, "l3", 0), next, held)).toBe(true);
+    }
+  });
+
+  it("finds a line someone else holds taken away", () => {
+    const lines = sketch("Shopping", "Milk");
+    const next = typingIn(sketch("Shopping"), "l1", 0);
+
+    expect(changesHeld(typingIn(lines, "l1", 0), next, held)).toBe(true);
+  });
+
+  it("lets the other lines change, and the held line move among them", () => {
+    const lines = sketch("Shopping", "Milk", "Eggs");
+    const typed = typeText(typingIn(lines, "l3", 4), rules, "Eggs and ham");
+    const returned = pressReturn(typingIn(lines, "l1", 8), rules);
+    const moved = moveLines(typingIn(lines, "l3", 0), -1);
+
+    for (const next of [typed, returned, moved]) {
+      expect(changesHeld(typingIn(lines, "l3", 0), next, held)).toBe(false);
+    }
+  });
+
+  it("finds nothing when nobody else holds a line", () => {
+    const lines = sketch("Shopping", "Milk");
+    const next = typingIn(sketch("Shopping"), "l1", 0);
+
+    expect(changesHeld(typingIn(lines, "l1", 0), next, new Set())).toBe(false);
+    expect(changesHeld(typingIn(lines, "l1", 0), next)).toBe(false);
   });
 });

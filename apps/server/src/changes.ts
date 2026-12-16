@@ -46,6 +46,7 @@ import { inJson, nextSeq, type RowKey } from "./rows";
 import { coloursSeenBy, namesSeenBy, spacesSeenBy } from "./spaces";
 import { moveSticker, placeSticker, removeSticker } from "./stickers";
 import {
+  blocksTouchedBy,
   createTextBlock,
   createTextGroup,
   deleteTextBlock,
@@ -60,6 +61,9 @@ import {
  *  with no effect would have changed, which only the device that pushed them receives. */
 export type PushOutcome = { results: ChangeResult[]; changed: RowKey[]; unchanged: RowKey[] };
 
+/** Who is writing in a line of typed text, by its id: a member, or null when nobody is. */
+export type WriterOf = (lineId: string) => string | null;
+
 /** Applies a member's changes in order, each action's all or none, remembering each by its id so
  *  that sending it again has no effect. Queues the events they change for Google, then lays out
  *  again the day pages that hold, or held, stickers of the items and stickers they named. */
@@ -68,11 +72,12 @@ export function applyPush(
   memberId: string,
   push: Push,
   now: number,
+  writerOf: WriterOf = nobodyWriting,
 ): PushOutcome {
   const outcome: PushOutcome = { results: [], changed: [], unchanged: [] };
   const dayPages = dayPagesHolding(storage.sql, ...namedIn(push.changes));
   for (const action of actionsOf(push.changes)) {
-    const outcomes = applyAction(storage, memberId, action, now);
+    const outcomes = applyAction(storage, memberId, action, now, writerOf);
     for (const [index, change] of action.entries()) {
       const applied = outcomes[index] ?? { refused: unexpected };
       outcome.results.push(resultOf(change.changeId, applied));
@@ -97,6 +102,11 @@ export function applyPush(
 }
 
 type Outcome = { seq: number } | { refused: string };
+
+const nobodyWriting: WriterOf = () => null;
+
+/** Why `applyPush` refuses a change to a line `writerOf` says someone else is writing in. */
+export const someoneIsWriting = "Someone else is writing here.";
 
 function applyTogether(
   sql: SqlStorage,
@@ -149,6 +159,7 @@ function applyAction(
   memberId: string,
   changes: Change[],
   now: number,
+  writerOf: WriterOf,
 ): Applied[] {
   const actionId = changes[0]?.actionId ?? "";
   const problem =
@@ -168,7 +179,7 @@ function applyAction(
         if (remembered) return answerAgain(remembered);
         const applied =
           together?.[index] ??
-          (problem ? { refused: problem } : apply(storage.sql, memberId, change, now));
+          (problem ? { refused: problem } : apply(storage.sql, memberId, change, now, writerOf));
         if ("refused" in applied) throw new ActionRefused(applied.refused);
         before.set(change.changeId, applied);
         committed.push([change.changeId, applied]);
@@ -237,11 +248,21 @@ const creatableSpaceKinds: Partial<Record<SpaceKind, "personal" | "shared">> = {
   [SpaceKind.SHARED]: "shared",
 };
 
-function apply(sql: SqlStorage, memberId: string, change: Change, now: number): Applied {
+function apply(
+  sql: SqlStorage,
+  memberId: string,
+  change: Change,
+  now: number,
+  writerOf: WriterOf,
+): Applied {
   if (!isId(change.changeId)) return { refused: "A change's id must be a UUID version 7." };
   const setter = setterOf(change, now);
   if (!setter) return { refused: "A change must say when it was made." };
   if (touchesArchivedSpace(sql, memberId, change.change)) return { refused: spaceIsArchived };
+  const writers = blocksTouchedBy(sql, change.change).map(writerOf);
+  if (writers.some((writer) => writer !== null && writer !== memberId)) {
+    return { refused: someoneIsWriting };
+  }
   const writtenOn = pagesWrittenOn(sql, change.change);
   const applied = applyChange(sql, memberId, setter, change, now);
   if (!("seq" in applied) || applied.changed.length === 0) return applied;

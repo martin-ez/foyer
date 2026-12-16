@@ -4,7 +4,6 @@ import { between, expectAt, type Measure, still, zoomTo } from "./fingers";
 import { openCard } from "./moving";
 import {
   addNotePage,
-  chooseGuides,
   expectOnFreshPage,
   freshPage,
   newNote,
@@ -157,7 +156,7 @@ test("holds a note page's tools in its bar beside the list, on an iPad held upri
   await bringBack.click();
 
   const notebookBar = bar(page, "The notebook");
-  const tools = ["Add text", "Stick something here", "Guides: Blank", "Next page"];
+  const tools = ["Add text", "Stick something here", "Next page"];
   for (const name of tools) {
     await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
   }
@@ -169,17 +168,6 @@ test("holds a note page's tools in its bar beside the list, on an iPad held upri
   await saveScreenshot(page, testInfo, "page-bar-notebook-upright");
   if (held) await page.setViewportSize(held);
 
-  const guides = page.getByRole("radiogroup", { name: "Guides" });
-  const guidesMenu = notebookBar.getByRole("button", { name: "Guides: Blank", exact: true });
-  await guidesMenu.click();
-  await expect(guides).toBeVisible();
-  await guidesMenu.click();
-  await expect(guides).toBeHidden();
-  await chooseGuides(page, "Lined");
-  await expect(guides).toBeHidden();
-  await expect(
-    notebookBar.getByRole("button", { name: "Guides: Lined", exact: true }),
-  ).toBeVisible();
   await notebookBar.getByRole("button", { name: "Add text" }).click();
   await expect(notebookBar.getByText("Tap the page where the text goes.")).toBeVisible();
   await expect(notebookBar.getByRole("button", { name: "Next page" })).toHaveCount(0);
@@ -190,7 +178,6 @@ test("holds a note page's tools in its bar beside the list, on an iPad held upri
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
   await expect(notebookBar).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Guides: Lined", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add text" }).click();
   await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add page", exact: true })).toBeHidden();

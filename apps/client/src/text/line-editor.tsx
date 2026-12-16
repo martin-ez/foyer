@@ -22,6 +22,7 @@ import type { LineMenu, LineTyping } from "./line-typing";
 import { type Line, type LineKind, takesStyles } from "./lines";
 import { listMarkers } from "./text-groups";
 import { useTypingStrip } from "./typing-strip";
+import { noWriters, WriterMark, type Writers } from "./writer-mark";
 
 /** What each kind of line is called, as its field is labelled for screen readers. */
 export const lineKindNames: Record<LineKind, string> = {
@@ -52,8 +53,8 @@ export type LineLooks = {
 type Part = { key: string; fresh: boolean; by: number };
 
 /** The lines a place holds, each typed in its own field in the place's look, with the tools to type
- *  them. `scale` gives how many screen points a line's point is now, such as a zoomed page's,
- *  `toolScale` how many as the lines rest, and `doneBy` the ink of whoever ticked a task. */
+ *  them, but for the lines `writers` gives to others. `scale` gives how many screen points a line's
+ *  point is now, `toolScale` how many as the lines rest, and `doneBy` who ticked a task. */
 export function LineEditor({
   typing,
   looks,
@@ -62,6 +63,7 @@ export function LineEditor({
   toolScale = 1,
   doneBy = notDone,
   placeholder,
+  writers = noWriters,
 }: {
   typing: LineTyping;
   looks: LineLooks;
@@ -70,6 +72,7 @@ export function LineEditor({
   toolScale?: number;
   doneBy?: (lineId: string) => string | null;
   placeholder?: string;
+  writers?: Writers;
 }) {
   const { lines, caretLineId, menu, selecting } = typing;
   const [hovered, setHovered] = useState<string | null>(null);
@@ -110,6 +113,8 @@ export function LineEditor({
           looks={looks}
           typing={typing}
           editable={editable}
+          writer={writers.byLine.get(line.id) ?? null}
+          writers={writers}
           scale={scale}
           done={line.kind === "task" ? doneBy(line.id) : null}
           placeholder={index === 0 && lines.length === 1 ? placeholder : undefined}
@@ -117,12 +122,15 @@ export function LineEditor({
             scale: toolScale,
             handle:
               editable &&
+              !writers.byLine.has(line.id) &&
               !selecting &&
               (menu?.lineId === line.id
                 ? openFromHandle(menu)
                 : line.id === hovered || (line.id === caretLineId && !phone)),
             menu:
-              menu?.lineId === line.id && !(menu.kind === "kinds" && menu.from === "strip")
+              menu?.lineId === line.id &&
+              !writers.byLine.has(line.id) &&
+              !(menu.kind === "kinds" && menu.from === "strip")
                 ? menu
                 : null,
             words: selecting && menu === null && line.id === caretLineId,
@@ -170,7 +178,9 @@ function EditedLine({
   part,
   looks,
   typing,
-  editable,
+  editable: placeEditable,
+  writer,
+  writers,
   scale,
   done,
   placeholder,
@@ -184,6 +194,8 @@ function EditedLine({
   looks: LineLooks;
   typing: LineTyping;
   editable: boolean;
+  writer: string | null;
+  writers: Writers;
   scale: () => number;
   done: string | null;
   placeholder: string | undefined;
@@ -191,6 +203,7 @@ function EditedLine({
   onHover: (over: boolean) => void;
 }) {
   const look = looks.of(line.kind);
+  const editable = placeEditable && writer === null;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [height, setHeight] = useState(0);
   const [moves] = useState(() => ({
@@ -316,6 +329,7 @@ function EditedLine({
           onPointerLeave={(event) => byMouse(event) && onHover(false)}
           style={[styles.line, typing.picked.has(line.id) ? styles.picked : null]}
         >
+          {writer !== null ? <WriterMark memberId={writer} writers={writers} /> : null}
           <InScreenPoints left={line.depth * looks.step} top={lineHeight / 2} scale={tools.scale}>
             <LineHandle
               shown={tools.handle}

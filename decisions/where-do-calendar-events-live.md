@@ -1,10 +1,10 @@
 # Where do calendar events live?
-Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329 and #732
+Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329, #732 and #772
 
 **Applies when:** showing, creating, moving or storing events, reading repeating events, keeping events in step with Google, archiving or restoring a space, asking Google for access, showing a member's other calendars, or handling a member who leaves the household.
 
 **Answer:**
-- **Google Calendar is the source of truth.** Every event in Foyer is a Google Calendar event. An event created in Foyer, or a task turned into one, is created in Google, and every change is written back. An event's body page and stickers live in Foyer.
+- **Google Calendar is the source of truth.** Every event in Foyer is a Google Calendar event. An event created in Foyer, or a task turned into one, is created in Google, and every change is written back. An event's document, the lines and items under it, and its stickers live in Foyer, and nothing under an event is written to Google. An event under another is an event of its own there.
 - **Foyer writes only to the calendars it creates,** one for each space except Inboxes, with Google's `calendar.app.created` permission. It reads a member's other calendars only when they choose to show them, for them alone (below).
   - Each member connects their own Google account, the one they sign in with. Foyer refuses any other account.
   - A personal space's calendar is in its owner's account.
@@ -27,11 +27,12 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329 and #732
   - `google_revocations`, one row per token whose revocation failed: the refresh token, how many tries failed, and when to try next. It's used for nothing but revoking, and copies leave it out (`how-is-the-households-data-backed-up.md`).
 - **Fields:** Foyer keeps an event's title, description and time (`what-is-an-item.md`). It leaves all else in Google, such as location, guests, reminders and colour, and its writes change only the fields it keeps. So a field added later needs no migration: reading Google again fills it in.
   - A title that Google leaves blank is "(No title)".
+  - The description shows as the opening paragraph of the event's document, above its lines and items, and is still the field Google reads and writes.
   - A description is plain text. HTML from Google is read as text: line breaks, paragraphs and list items on lines of their own, each link's address after its text when they differ, other tags dropped, entities decoded. A description without tags stays as it is.
 - **Sync with Google,** done by the household with each holder's access:
   - **Reads:** with Google's sync tokens, when a device connects, every minute while a device is connected, and every 15 minutes otherwise. If Google drops a sync token, the household reads the whole calendar again, and deletes the events that are gone.
-  - **New or deleted in Google:** a new event becomes a Foyer event, with an id the household makes, no `created_by` (shown as added in Google Calendar) and Google's time as `created_at`. A deleted event is deleted in Foyer, with its stickers.
-  - **Moved in Google** between Foyer calendars: the event moves to that calendar's space, as a move in Foyer does, and keeps its id, stickers, body page and children, unless a later move in Foyer wins. Google reports a move as a delete and a create, in either order, so the household asks Google whether an event that left a Foyer calendar is in another before it deletes it.
+  - **New or deleted in Google:** a new event becomes a Foyer event, with an id the household makes, no `created_by` (shown as added in Google Calendar) and Google's time as `created_at`. A deleted event is deleted in Foyer, with its stickers and lines, and its children move up.
+  - **Moved in Google** between Foyer calendars: the event moves to that calendar's space, as a move in Foyer does, and keeps its id, stickers, children and lines, unless a later move in Foyer wins. Google reports a move as a delete and a create, in either order, so the household asks Google whether an event that left a Foyer calendar is in another before it deletes it.
   - **Written to Google:** after each committed change, with all the fields Foyer keeps, retried with a longer wait each time until it works. A description unchanged in Foyer since it was read is left as Google has it, so it keeps its formatting.
   - **Moved in Foyer:** the event moves to the new space's calendar. Within one account, Google's move keeps the Google id. Across accounts, the household creates it in the new calendar and deletes it from the old one, with a new Google id. The Foyer id never changes.
   - **Conflicts:** the change made last wins, field by field (`how-do-devices-stay-in-sync.md`). Google gives one time for a whole event, `updated`, which a change read from Google uses for each field that changed there. Writes name the version they change. If Google's changed since, the household reads it, settles, and writes again.
@@ -43,7 +44,7 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329 and #732
 - **Repeating events stay Google's.** People make them, and change whole series, in Google Calendar. In Foyer, each occurrence is an event of its own, with its own stickers on its own day.
   - **Occurrences:** the household makes an event for each occurrence Google lists for a series, from the start of last month to 18 months ahead (both at midnight UTC), moving the window on one day at a time. Nothing in Foyer works out repeat rules. Each occurrence has its series' `series_id` (`what-is-an-item.md`) and its own row in `google_events`. Past occurrences stay. A series read for the first time starts from the start of last month.
   - **One occurrence changed in Foyer:** a change of title, description or time, or a delete, applies to that occurrence only, written as a change to that instance, as Google Calendar's "This event" does. Moving an occurrence, or an item holding one, to another space is refused: "A repeating event moves with its series, in Google Calendar."
-  - **Changes in Google** to a series or an occurrence (rule, time, title, end, delete, or a move to another Foyer calendar) are read back like any change. Occurrences are added, changed, moved or deleted to match, keeping their ids, stickers and body pages where they still exist. Google gives every occurrence a new id when the series' time changes, so an occurrence Google no longer lists becomes the one it lists for the same series and day. A deleted occurrence's children move up, as for any deleted event.
+  - **Changes in Google** to a series or an occurrence (rule, time, title, end, delete, or a move to another Foyer calendar) are read back like any change. Occurrences are added, changed, moved or deleted to match, keeping their ids, stickers, children and lines where they still exist. Google gives every occurrence a new id when the series' time changes, so an occurrence Google no longer lists becomes the one it lists for the same series and day. A deleted occurrence's children move up and its lines are deleted, as for any deleted event.
   - **Calls:** a series' occurrences are listed again when the series or an occurrence changes in Google, and once a day for the next day, one or two calls each, within the run's budget.
   - A calendar deleted in Google, or taken over from a departed member, loses its series' occurrences: Foyer cannot write series back.
 - **A member's other calendars,** such as work, a team's fixtures or someone else's shifts, subscribed to in Google Calendar or not, are time they plan around, never Foyer's events:
@@ -56,14 +57,17 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329 and #732
   - The household treats them as disconnected: it revokes Foyer's access, forgets their connection and pauses their calendars, which stay in their Google account.
   - It checks members with a connection or a calendar against the allowlist at the start of each run and at each sign-in. A missing, malformed or empty allowlist makes nobody leave, as a departure cannot be undone.
   - Their personal spaces stay paused. If they come back, they connect again, which resumes them.
-  - Their shared spaces are taken over: the household makes a new calendar, "Foyer · <space name>", in the account of the remaining member who connected first, in that member's time zone, and writes the events into it, as for a calendar deleted in Google. Events keep their Foyer ids, stickers, body pages and children, and get new Google ids. An event whose start falls on another day in the new time zone takes that day. Members see the new holder, whom Foyer reminds to share the calendar. The old calendar stays in the departed member's account as a copy.
+  - Their shared spaces are taken over: the household makes a new calendar, "Foyer · <space name>", in the account of the remaining member who connected first, in that member's time zone, and writes the events into it, as for a calendar deleted in Google. Events keep their Foyer ids, stickers, children and lines, and get new Google ids. An event whose start falls on another day in the new time zone takes that day. Members see the new holder, whom Foyer reminds to share the calendar. The old calendar stays in the departed member's account as a copy.
   - If no remaining member has connected, the space waits for the next one, as a space that never had a calendar. An archived shared space is taken over when it is restored.
+
+Not built yet: the description as the document's opening paragraph, and events without body pages, #773.
 
 **Why:**
 - Google Calendar is complete, and people keep using it outside Foyer. Events of Foyer's own, or series edited in Foyer, would slowly build a second one.
 - An event for each occurrence lets everything built for events work for occurrences, and leaves repeat rules to Google.
 - Foyer keeps only the fields it shows. People edit the rest in Google, and their formatting stays there.
 - Plain-text descriptions are the same kind of text everywhere in Foyer.
+- An event's description is what other calendars show, so it stays the field Google sees; what people plan under an event is Foyer's, and keeping it out of Google leaves the event as people made it there.
 - Settling field by field keeps edits made in Foyer and in Google to different fields.
 - Saving a paused space's changes, and remaking a deleted calendar, keeps what people did, without a stopped space.
 - One calendar for each space makes Google's sharing match Foyer's spaces, so a personal event stays private in Google too.
