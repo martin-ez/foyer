@@ -33,7 +33,7 @@ test("without kept files, reloads into the new version when it opens a view whos
 });
 
 test(
-  "without kept files, reloads once for a view's file a deploy is missing, then says so and opens other views",
+  "without kept files, reloads once for a view's file a deploy is missing, then says so, offers Reload and opens other views",
   {
     tag: oneViewport,
   },
@@ -57,12 +57,20 @@ test(
     expect(reloads).toBe(1);
     await saveScreenshot(page, testInfo, "view-file-missing");
 
+    const reloaded = page.waitForEvent("load");
+    await page.getByRole("button", { name: "Reload" }).click();
+    await reloaded;
+    await expect(
+      page.getByText("This view can't open: one of its files is missing."),
+    ).toBeVisible();
+    expect(reloads).toBe(2);
+
     await page.getByRole("button", { name: "All the cards" }).click();
     await cardsCameIn(page);
     await openCardAmongTheCards(page, "Calendar");
     await expect(page.getByRole("button", { name: "Next day" })).toBeVisible();
     await expect(page.getByText("This view can't open: one of its files is missing.")).toBeHidden();
-    expect(reloads).toBe(1);
+    expect(reloads).toBe(2);
   },
 );
 
