@@ -41,9 +41,8 @@ export type LineLooks = {
 type Part = { key: string; fresh: boolean; by: number };
 
 /** The lines a place holds, each typed in its own field in the place's look, which keys, swipes
- *  and taps on a ring change. `scale` gives how many screen points a line's point is, such as a
- *  zoomed page's, and `doneBy` the ink of whoever ticked a task, if anyone did. A line someone
- *  else is writing in, as `writers` says, can't be changed, and shows who it is. */
+ *  and taps on a ring change, but for those `writers` gives to others. `scale` gives how many
+ *  screen points a line's point is, and `doneBy` the ink of whoever ticked a task, if anyone. */
 export function LineEditor({
   typing,
   looks,

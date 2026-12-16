@@ -146,10 +146,9 @@ export class Household extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: device });
   }
 
-  /** Answers a device's pull, applies its pushes, refusing changes to text someone else is writing
-   *  in, and passes what it says on the live lane to the devices on its page. A connection whose
-   *  session has ended is closed instead, and one that sends something other than a sync message is
-   *  closed as broken. */
+  /** Answers a device's pull, applies its pushes, and passes what it says on the live lane to the
+   *  devices on its page. A connection whose session has ended is closed instead, and one that
+   *  sends something other than a sync message is closed as broken. */
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const connection = this.#stillSignedIn(socket);
     if (!connection || typeof message === "string") return;
@@ -206,10 +205,9 @@ export class Household extends DurableObject<Env> {
     this.#live.closed(socket);
   }
 
-  /** Takes devices the household hasn't heard from for a minute off their pages, ends the locks on
-   *  lines nobody is typing in, keeps the spaces' Google calendars and their events in step with
-   *  Google, and copies the household to R2 when a copy is due. Does nothing while a copy is being
-   *  loaded. */
+  /** Takes silent devices off their pages and ends locks nobody types in, keeps the spaces' Google
+   *  calendars and their events in step with Google, and copies the household to R2 when a copy is
+   *  due. Does nothing while a copy is being loaded. */
   override alarm(): Promise<void> {
     return this.#alarm.run(async () => {
       if (this.#restoring()) return;

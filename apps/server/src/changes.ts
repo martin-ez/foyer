@@ -65,9 +65,8 @@ export type PushOutcome = { results: ChangeResult[]; changed: RowKey[]; unchange
 export type WriterOf = (lineId: string) => string | null;
 
 /** Applies a member's changes in order, each action's all or none, remembering each by its id so
- *  that sending it again has no effect. Refuses changes to the text of lines someone else is
- *  writing in, as `writerOf` says. Queues the events they change for Google, then lays out again
- *  the day pages that hold, or held, stickers of the items and stickers they named. */
+ *  that sending it again has no effect. Queues the events they change for Google, then lays out
+ *  again the day pages that hold, or held, stickers of the items and stickers they named. */
 export function applyPush(
   storage: DurableObjectStorage,
   memberId: string,
@@ -106,7 +105,7 @@ type Outcome = { seq: number } | { refused: string };
 
 const nobodyWriting: WriterOf = () => null;
 
-/** Why a change to a line someone else is writing in is refused. */
+/** Why `applyPush` refuses a change to a line `writerOf` says someone else is writing in. */
 export const someoneIsWriting = "Someone else is writing here.";
 
 function applyTogether(

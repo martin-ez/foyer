@@ -22,8 +22,7 @@ import { WriterMark } from "./writer-mark";
 
 /** The views over a page's text, in its own points, for a `PageSheet` to hold: one over what shows
  *  of each group in its box, which a screen reader reads and which is tapped to edit it or dragged
- *  to move it within the box, the editor over the group edited, and the mark of whoever else is
- *  writing in a block. Skia draws the text itself. */
+ *  to move it, the editor over the group edited, and who else writes where. Skia draws the text. */
 export function PageText({
   groups,
   editing,

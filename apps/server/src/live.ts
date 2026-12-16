@@ -33,8 +33,6 @@ export type LiveConnection = {
   writing?: Writing | null;
 };
 
-/** A line of typed text someone is writing in: the page it's on, and when its lock ends unless
- *  the device says so again or saves the line. */
 type Writing = { lineId: string; pageId: string; until: number };
 
 type Attachment = { memberId: string; live?: LiveConnection };
@@ -56,10 +54,9 @@ export function newLiveConnection(now: number): LiveConnection {
   };
 }
 
-/** Keeps track of which page each connected device is on, where it's pointing and which line of
- *  typed text its person is writing in, and tells the devices on a page about each other. Where a
- *  member last pointed outlives the device it came from while another of theirs is on the page.
- *  Only the day's count of positions is stored. */
+/** Keeps track of which page each connected device is on, where it points and which line it
+ *  locks, and tells the devices on a page about each other. A member's last position outlives its
+ *  device while another of theirs is on the page. Only the day's count of positions is stored. */
 export class LiveLane {
   readonly #ctx: DurableObjectState;
   readonly #canSeePage: (memberId: string, pageId: string) => boolean;
@@ -81,10 +78,9 @@ export class LiveLane {
     this.#wake = wake;
   }
 
-  /** Puts a device on a page its member can see, or on no page, and tells the devices on the page
-   *  it left and the page it entered who is there. A device that enters while the day's limit for
-   *  positions is reached is told so, and one that enters where someone is writing, who. Its
-   *  person stops writing in the line they were in. */
+  /** Puts a device on a page its member can see, or on no page, ending its lock, and tells the
+   *  devices on the page it left and the page it entered who is there. One entering while the day's
+   *  limit for positions is reached is told so, and one entering where someone writes, who. */
   enter(socket: WebSocket, pageId: string): void {
     const now = Date.now();
     const device = this.#device(socket);
@@ -122,11 +118,9 @@ export class LiveLane {
     if (stopped !== null) this.#announceLocks(stopped, now);
   }
 
-  /** Lets a device's person write in a line of typed text on its page, or on a day its week shows,
-   *  unless someone else is writing there, and tells the others who see the line. The lock ends
-   *  `lockSilence` after the device last locks or saves the line. A device whose member is already
-   *  writing there on another device takes it over. One whose page doesn't show the line takes
-   *  nothing, and one that asks for a line someone else holds is told who does. */
+  /** Lets a device's person write in a line its page shows until `lockSilence` after it last
+   *  locks or saves it, and tells the others who see it. Another device of the same member takes
+   *  the lock over; anyone else's takes nothing, and is told who holds the line. */
   lock(socket: WebSocket, lineId: string): void {
     const now = Date.now();
     const device = this.#device(socket);
@@ -337,14 +331,12 @@ export class LiveLane {
     }
   }
 
-  /** Stops a device's person writing in their line, and returns its page if its lock still held. */
   #stopWriting(device: Device, now: number): string | null {
     const writing = this.#writingOf(device, now);
     device.live.writing = null;
     return writing?.pageId ?? null;
   }
 
-  /** Tells every device on a page that shows a line of `linePage` who is writing where it shows. */
   #announceLocks(linePage: string, now: number): void {
     const showing = pagesShowing(linePage);
     for (const device of this.#devices()) {
@@ -364,7 +356,6 @@ export class LiveLane {
     });
   }
 
-  /** The lines others are writing in that a device's page shows, by line. */
   #locksShownTo(device: Device, now: number): { lineId: string; memberId: string }[] {
     const pageId = device.live.page?.id;
     if (pageId === undefined) return [];
@@ -380,12 +371,10 @@ export class LiveLane {
       .sort((a, b) => a.lineId.localeCompare(b.lineId));
   }
 
-  /** The devices whose people are writing in a line: one, or none. */
   #holdersOf(lineId: string, now: number): Device[] {
     return this.#devices().filter((device) => this.#writingOf(device, now)?.lineId === lineId);
   }
 
-  /** The line a device's person is writing in, while its lock holds and the device is heard from. */
   #writingOf(device: Device, now: number): Writing | null {
     const writing = device.live.writing;
     if (!writing || writing.until <= now || !device.live.page || this.#silent(device, now)) {
@@ -394,7 +383,6 @@ export class LiveLane {
     return writing;
   }
 
-  /** Asks for the alarm when the first lock that someone else sees ends, unless it's renewed. */
   #scheduleLockCheck(now: number): void {
     const devices = this.#devices();
     const deadlines = devices.flatMap((holder) => {
@@ -496,7 +484,6 @@ export class LiveLane {
   }
 }
 
-/** The pages that show a page's typed text: the page itself and, for a day, its week. */
 function pagesShowing(pageId: string): string[] {
   const date = pageId.startsWith("day:") ? pageId.slice("day:".length) : "";
   return isIsoDate(date) ? [pageId, weekPageId(firstDayOfWeek(date))] : [pageId];

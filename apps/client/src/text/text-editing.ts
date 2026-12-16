@@ -75,11 +75,9 @@ export type TextEditing = {
   finish(): void;
 };
 
-/** Edits the text on a page, unless `readOnly`, such as an archived space's, and that of the pages
- *  in `inBoxes`, where text placed within a box goes and stays. Sends a block's text when typing
- *  pauses or the caret leaves it, and ends editing offline or when the page changes. While the
- *  device is on the page on the live lane, as `live` says, it holds the block the caret is in, so
- *  nobody else can change it, and leaves the blocks others hold as they are. */
+/** Edits the text on a page, unless `readOnly`, and on the pages in `inBoxes`, where text placed
+ *  in a box goes. Sends a block when typing pauses or the caret leaves it, ends offline or on
+ *  another page, and while `live` has the device on the page, keeps others off the caret's line. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,

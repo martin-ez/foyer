@@ -41,7 +41,6 @@ async function connect(email: string): Promise<Connected> {
   return Object.assign(device, { memberId });
 }
 
-/** Connects a device for each email, each on its page, once every device has heard who is there. */
 async function onPages<Pages extends [email: string, pageId: string][]>(
   ...each: Pages
 ): Promise<{ [Each in keyof Pages]: Connected }> {
@@ -56,8 +55,7 @@ async function onPages<Pages extends [email: string, pageId: string][]>(
   return connected as { [Each in keyof Pages]: Connected };
 }
 
-/** Puts a group of text with two blocks on a day's page, and returns their ids. */
-async function textOn(device: Device, pageId: string) {
+async function twoLinesOn(device: Device, pageId: string) {
   const group = textGroupCreate({ pageId });
   const first = textBlockCreate({ groupId: idOf(group), order: "V", markdown: "Shopping" });
   const second = textBlockCreate({ groupId: idOf(group), order: "X", markdown: "Milk" });
@@ -90,7 +88,7 @@ afterEach(async () => {
 describe("who is writing where", () => {
   it("tells the others on the page who is writing in which line, and never the writer", async () => {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
 
     alexs.lock(first);
 
@@ -103,7 +101,7 @@ describe("who is writing where", () => {
 
   it("tells nobody on another page", async () => {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, wednesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
 
     alexs.lock(first);
     await alexs.settle();
@@ -113,7 +111,7 @@ describe("who is writing where", () => {
 
   it("tells the others once the writer leaves the line", async () => {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     alexs.lock(first);
     await sams.next("locks");
 
@@ -124,7 +122,7 @@ describe("who is writing where", () => {
 
   it("moves the writer's lock to the next line they write in", async () => {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first, second } = await textOn(alexs, tuesday);
+    const { first, second } = await twoLinesOn(alexs, tuesday);
     alexs.lock(first);
     await sams.next("locks");
 
@@ -137,7 +135,7 @@ describe("who is writing where", () => {
 
   it("tells a device that enters a page where someone is writing", async () => {
     const [alexs] = await onPages([alex, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     alexs.lock(first);
     await alexs.settle();
     const sams = await connect(sam);
@@ -151,7 +149,7 @@ describe("who is writing where", () => {
 
   it("tells nothing to a device that enters a page where nobody is writing", async () => {
     const [alexs] = await onPages([alex, tuesday]);
-    await textOn(alexs, tuesday);
+    await twoLinesOn(alexs, tuesday);
     const sams = await connect(sam);
 
     sams.enter(tuesday);
@@ -162,7 +160,7 @@ describe("who is writing where", () => {
 
   it("ends the lock once the writer leaves the page, enters another, or their connection closes", async () => {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     const ways: [string, () => void][] = [
       ["leaves", () => alexs.leave()],
       ["enters another", () => alexs.enter(wednesday)],
@@ -184,7 +182,7 @@ describe("who is writing where", () => {
 
   it("keeps who is writing where while the household sleeps", async () => {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     alexs.lock(first);
     await sams.next("locks");
 
@@ -200,7 +198,7 @@ describe("who is writing where", () => {
 describe("a day's lines on its week", () => {
   it("tells those on the day's week who is writing in the day's lines", async () => {
     const [alexs, sams, kims] = await onPages([alex, tuesday], [sam, itsWeek], [kim, nextWeek]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
 
     alexs.lock(first);
 
@@ -214,7 +212,7 @@ describe("a day's lines on its week", () => {
 
   it("lets someone on a week write in a day's line, and tells those on the day", async () => {
     const [alexs, sams] = await onPages([alex, itsWeek], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
 
     alexs.lock(first);
 
@@ -226,7 +224,7 @@ describe("a day's lines on its week", () => {
 
   it("takes no line on a page the device's page doesn't show", async () => {
     const [alexs, sams] = await onPages([alex, nextWeek], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
 
     alexs.lock(first);
     await alexs.settle();
@@ -238,7 +236,7 @@ describe("a day's lines on its week", () => {
 
   it("takes no line for a device on no page", async () => {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     alexs.leave();
 
     alexs.lock(first);
@@ -251,7 +249,7 @@ describe("a day's lines on its week", () => {
 describe("a line someone else is writing in", () => {
   async function samWritingInTheFirstLine() {
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const text = await textOn(alexs, tuesday);
+    const text = await twoLinesOn(alexs, tuesday);
     sams.lock(text.first);
     await alexs.next("locks");
     await sams.next("locks");
@@ -374,7 +372,7 @@ describe("a lock nobody types in", () => {
   it("ends 10 seconds after the writer last said they're writing there, and the others are told", async () => {
     fakeClock();
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     alexs.lock(first);
     await sams.next("locks");
 
@@ -389,7 +387,7 @@ describe("a lock nobody types in", () => {
   it("lasts while the writer says again that they're writing there", async () => {
     fakeClock();
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     alexs.lock(first);
     await sams.next("locks");
 
@@ -408,7 +406,7 @@ describe("a lock nobody types in", () => {
   it("lasts while the writer saves the line", async () => {
     fakeClock();
     const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
-    const { first } = await textOn(alexs, tuesday);
+    const { first } = await twoLinesOn(alexs, tuesday);
     alexs.lock(first);
     await sams.next("locks");
 

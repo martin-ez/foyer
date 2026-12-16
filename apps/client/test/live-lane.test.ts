@@ -414,8 +414,10 @@ describe("the lines others write in", () => {
     lane.enter(today);
 
     locks(today, { lineId: shopping, memberId: sam });
-
     expect(lane.getState().held).toEqual([{ lineId: shopping, memberId: sam }]);
+
+    locks(today);
+    expect(lane.getState().held).toEqual([]);
   });
 
   it("ignores the lines of a page it isn't on", () => {
