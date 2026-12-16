@@ -21,14 +21,28 @@ export const current: Version = { name: "current", folder: path.join(versionsFol
  *  It stands in for the version that a deploy replaces under an open tab. */
 export const earlier: Version = { name: "earlier", folder: path.join(versionsFolder, "earlier") };
 
+/** `current` without the Inbox view's file, standing in for a deploy that lost one of its files:
+ *  the Inbox can't open, even after reloading for its file. */
+export const missingInbox: Version = {
+  name: "missing-inbox",
+  folder: path.join(versionsFolder, "missing-inbox"),
+};
+
 const scriptsFolder = "_expo/static/js/web";
 
 /** Serves `version` from the export checks' backend in place of the version it served before, as
  *  a deploy does: none of the earlier version's files are left, and its index arrives last.
- *  Returns once the backend has restarted and serves every file of the new version. */
+ *  Returns once the backend has restarted, serving every file of the new version and none other. */
 export async function deploy(version: Version) {
+  const scripts = scriptsIn(version.folder);
+  const servedScripts = scriptsIn(servedFolder);
+  const gone = servedScripts.filter((script) => !scripts.includes(script));
   const servedIndex = path.join(servedFolder, "index.html");
-  if (!existsSync(servedIndex) || readFileSync(servedIndex, "utf8") !== indexOf(version)) {
+  const served =
+    existsSync(servedIndex) &&
+    readFileSync(servedIndex, "utf8") === indexOf(version) &&
+    servedScripts.join() === scripts.join();
+  if (!served) {
     for (const file of readdirSync(servedFolder)) {
       rmSync(path.join(servedFolder, file), { recursive: true });
     }
@@ -39,23 +53,27 @@ export async function deploy(version: Version) {
     copyFileSync(path.join(version.folder, "index.html"), servedIndex);
   }
   await expect
-    .poll(() => servesEveryFileOf(version), {
-      message: `the export checks' backend has restarted with every file of the ${version.name} version`,
+    .poll(() => servesOnly(version, gone), {
+      message: `the export checks' backend has restarted with only the files of the ${version.name} version`,
       timeout: 30_000,
     })
     .toBe(true);
 }
 
-async function servesEveryFileOf(version: Version): Promise<boolean> {
+async function servesOnly(version: Version, gone: string[]): Promise<boolean> {
   const answer = (file: string, method = "GET") =>
     fetch(new URL(file, exportChecksBackend), { method }).catch(() => null);
   const index = await answer("/");
   if (!index?.ok || (await index.text()) !== indexOf(version)) return false;
-  const scripts = readdirSync(path.join(version.folder, scriptsFolder));
-  const answers = await Promise.all(
-    scripts.map((script) => answer(`/${scriptsFolder}/${script}`, "HEAD")),
-  );
-  return answers.every((script) => script?.ok);
+  const script = (name: string) => answer(`/${scriptsFolder}/${name}`, "HEAD");
+  const kept = await Promise.all(scriptsIn(version.folder).map(script));
+  const left = await Promise.all(gone.map(script));
+  return kept.every((each) => each?.ok) && left.every((each) => each?.status === 404);
+}
+
+function scriptsIn(folder: string): string[] {
+  const scripts = path.join(folder, scriptsFolder);
+  return existsSync(scripts) ? readdirSync(scripts).sort() : [];
 }
 
 /** The scripts that `version`'s page starts the app with, by their addresses. */
