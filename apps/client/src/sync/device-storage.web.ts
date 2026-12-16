@@ -1,10 +1,11 @@
+import { keptSpacesOf } from "./browser-signed-in";
 import { forgetUnsentChanges, unsentChangesOf } from "./browser-unsent-changes";
 import type { DeviceStorage } from "./device-storage";
 
-/** In the browser, only the member's unsent changes, in IndexedDB: what the household sends is
- *  kept in memory. */
+/** In the browser's IndexedDB, the member's unsent changes and the household's spaces: the rest of
+ *  what the household sends is kept in memory. */
 export function deviceStorageOf(memberId: string): DeviceStorage {
-  return { unsent: unsentChangesOf(memberId) };
+  return { unsent: unsentChangesOf(memberId), keptSpaces: keptSpacesOf(memberId) };
 }
 
 /** Forgets the member's unsent changes, as when they sign out. */

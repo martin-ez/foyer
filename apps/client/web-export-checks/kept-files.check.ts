@@ -1,7 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../web-checks/browser";
 import { captureField, captureGone, closeCapture, openCapture } from "../web-checks/capture";
-import { openCard, upToDateAmongTheCards } from "../web-checks/moving";
+import {
+  allCardsHeading,
+  openCard,
+  openCardAmongTheCards,
+  showAllCards,
+  upToDateAmongTheCards,
+} from "../web-checks/moving";
 import { saveScreenshot } from "../web-checks/screenshot";
 import { signIn } from "../web-checks/sign-in";
 import { captureTask, closeItem, itemLayer, taskRow, viewTitle } from "../web-checks/tasks";
@@ -118,17 +124,53 @@ test("waits to reload into a deploy while changes are unsaved or an item is open
   await expect(taskRow(page, "Post the parcel")).toBeVisible();
 });
 
-test("opens without a connection, from the files it keeps", async ({ page, context }, testInfo) => {
+test("opens signed in without a connection, and adds to the inbox it kept until it's back", async ({
+  page,
+  context,
+}, testInfo) => {
   await deploy(current);
   await signIn(page);
   await expect(viewTitle(page)).toHaveText("Today");
   await takenOver(page);
+  await upToDateAmongTheCards(page);
+
+  await context.setOffline(true);
+  await page.reload();
+
+  await expect(viewTitle(page)).toHaveText("Today");
+  expect(await scriptsInPage(page)).toEqual(scriptsOf(current));
+  await saveScreenshot(page, testInfo, "offline-open");
+  await captureTask(page, "Post the parcel");
+  await captureGone(page);
+  await showAllCards(page);
+  await expect(page.getByText(/^Offline\. /)).toBeVisible();
+  await openCardAmongTheCards(page, "Inbox");
+  await expect(taskRow(page, "Post the parcel")).toBeVisible();
+  await saveScreenshot(page, testInfo, "offline-capture");
+
+  await context.setOffline(false);
+  await upToDateAmongTheCards(page);
+  await page.reload();
+  await expect(taskRow(page, "Post the parcel")).toBeVisible();
+});
+
+test("opens on the backend it couldn't reach without a connection, once the member signed out", {
+  tag: oneViewport,
+}, async ({ page, context }) => {
+  await deploy(current);
+  await signIn(page);
+  await expect(viewTitle(page)).toHaveText("Today");
+  await takenOver(page);
+  await upToDateAmongTheCards(page);
+  await showAllCards(page);
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
 
   await context.setOffline(true);
   await page.reload();
 
   await expect(page.getByText(/^Couldn't reach the backend/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  expect(await scriptsInPage(page)).toEqual(scriptsOf(current));
-  await saveScreenshot(page, testInfo, "offline-open");
+  await expect(allCardsHeading(page)).toHaveCount(0);
 });

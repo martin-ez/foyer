@@ -1,10 +1,14 @@
 import * as SecureStore from "expo-secure-store";
 import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
 import { HouseholdDatabase } from "./household-database";
-import type { HouseholdStore, UnsentChanges } from "./household-sync";
+import type { HouseholdStore, KeptSpaces, UnsentChanges } from "./household-sync";
 
 /** What a device keeps of its member's household between launches. */
-export type DeviceStorage = { unsent?: UnsentChanges; store?: HouseholdStore };
+export type DeviceStorage = {
+  unsent?: UnsentChanges;
+  store?: HouseholdStore;
+  keptSpaces?: KeptSpaces;
+};
 
 const databases = new Map<string, HouseholdDatabase>();
 

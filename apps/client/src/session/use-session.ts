@@ -82,7 +82,11 @@ export function useSession() {
     await check();
   }, [memberId, check]);
 
-  const anotherMember = canReloadApp ? reloadApp : check;
+  const anotherMember = useCallback(async () => {
+    if (!canReloadApp) return check();
+    if ((await readSignedInMember())?.id === memberId) await forgetSignedInMember();
+    reloadApp();
+  }, [memberId, check]);
 
   const forgetOnDevice = async () => {
     await forgetSessionToken();
