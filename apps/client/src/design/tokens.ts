@@ -255,6 +255,10 @@ export const sizes = {
     /** The shade along the back cover where it's bound. */
     coverShade: 14,
   },
+  /** The paper button just inside a page's top outer corner, `corner` in, which a pointer within
+   *  `reach` brings; and the papers sliding out to its left, each `choice` wide, `gap` apart and
+   *  `inset` in from their outline. */
+  paperCorner: { button: 36, corner: 10, reach: 80, choice: 36, gap: 2, inset: 4 },
   /** The thin strip across the top of a page edge to edge, which its bar folds into, and how far
    *  in from the screen's left or right edge a swipe that turns the page starts, where only such a
    *  swipe turns it. */
@@ -345,6 +349,8 @@ export const textLooks = {
   },
   /** The weekdays' letters over the month a day is picked from. */
   pickerWeekday: { family: "printed", weight: "regular", size: 11, colour: "label" },
+  /** The names of the papers under a page's switcher of papers. */
+  paperName: { family: "printed", weight: "regular", size: 11, colour: "label" },
 } as const satisfies Record<string, TextLook>;
 
 /** What calendar pages print, in the page's own points, in a day's head and a month's square, and
@@ -604,6 +610,9 @@ export const paces = {
    *  `titleIn`. */
   titleOut: { duration: 120, curve: "leave" },
   titleIn: { duration: 120, curve: "arrive" },
+  /** A control that shows only while someone is near it going away once they've left, such as a
+   *  page's paper button: slower than it came, so that a pointer passing by doesn't flicker it. */
+  fadeAway: { duration: 200, curve: "leave" },
   /** A move that only travels, with Reduce Motion on: it dissolves where it ends instead. */
   dissolve: { duration: 200, curve: "even" },
   /** A task the capture adds soon after the last, lifting and dropping straight into its place. */
@@ -634,6 +643,10 @@ export const pageZoom = {
   /** How many times its size a spread takes a page to as it opens the paper under the fingers. */
   opened: 2,
 } as const;
+
+/** How long a page's paper button shows on a touch screen, which has no pointer to bring it, in
+ *  milliseconds: when the page opens or turns, and when a finger taps near its corner. */
+export const paperButtonShows = 2000;
 
 /** How long something is held still, in milliseconds, before it lifts into the hand. */
 export const holdToLift = 400;
