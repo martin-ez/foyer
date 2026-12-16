@@ -38,6 +38,17 @@ export type Typing = {
 
 const headings: readonly LineKind[] = ["heading1", "heading2", "heading3"];
 
+/** Whether a change from `before` to `next` changes or takes away any of the `held` lines, which
+ *  someone else is writing in: their text, kind or depth. Moving them among the others doesn't. */
+export function changesHeld(before: Typing, next: Typing, held?: ReadonlySet<string>): boolean {
+  if (!held || held.size === 0) return false;
+  return before.lines.some((was) => {
+    if (!held.has(was.id)) return false;
+    const now = next.lines.find(({ id }) => id === was.id);
+    return !now || now.text !== was.text || now.kind !== was.kind || now.depth !== was.depth;
+  });
+}
+
 /** Whether a line of this kind is a heading, which steps between sizes rather than in and out. */
 export function isHeading(kind: LineKind): boolean {
   return headings.includes(kind);

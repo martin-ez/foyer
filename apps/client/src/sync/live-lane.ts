@@ -1,5 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { liveLimitLiftsAt, pointsPerSecond } from "@foyer/shared";
+import { liveLimitLiftsAt, lockRenewal, pointsPerSecond } from "@foyer/shared";
 import type {
   DeviceMessageSchema,
   HouseholdMessage,
@@ -9,6 +9,9 @@ import type {
  *  top-left corner, or null before they point and while the day's limit is reached. */
 export type OnPage = { memberId: string; position: { x: number; y: number } | null };
 
+/** A line of typed text someone else is writing in, which nobody else can change meanwhile. */
+export type HeldLine = { lineId: string; memberId: string };
+
 /** What the device knows of the live lane. */
 export type LiveState = {
   /** The page the device is on, or null. */
@@ -17,6 +20,8 @@ export type LiveState = {
   here: OnPage[];
   /** Whether the household's limit for positions is reached for the day, until midnight UTC. */
   limited: boolean;
+  /** The lines the page shows that others are writing in, as the household last said. */
+  held: HeldLine[];
 };
 
 /** The shortest time between two positions the device sends. */
@@ -24,9 +29,9 @@ export const pointInterval = 1000 / pointsPerSecond;
 
 type DeviceMessageInit = MessageInitShape<typeof DeviceMessageSchema>["message"];
 
-/** Tells the household which page the device is on, while connected and in the foreground, and
- *  where it points while someone else is there, and keeps what the household says about who else
- *  is there. */
+/** Tells the household which page the device is on, while connected and in the foreground, where
+ *  it points while someone else is there, and which line of typed text its person is writing in,
+ *  and keeps what the household says about who else is there and where they're writing. */
 export class LiveLane {
   readonly #send: (message: DeviceMessageInit) => void;
   readonly #listeners = new Set<() => void>();
@@ -34,6 +39,9 @@ export class LiveLane {
   #active = true;
   #connected = false;
   #here: OnPage[] = [];
+  #held: HeldLine[] = [];
+  #writing: string | null = null;
+  #lockedAt = Number.NEGATIVE_INFINITY;
   #limitLiftsAt = 0;
   #lastPointAt = Number.NEGATIVE_INFINITY;
   #waiting: { x: number; y: number } | null = null;
@@ -56,10 +64,12 @@ export class LiveLane {
     return () => this.#listeners.delete(listener);
   };
 
-  /** Puts the device on a page, leaving the one it was on. */
+  /** Puts the device on a page, leaving the one it was on, and the line its person was writing in
+   *  there. */
   enter(pageId: string): void {
     if (pageId === this.#pageId) return;
     this.#pageId = pageId;
+    this.#writing = null;
     this.#forgetPage();
     if (this.#isOnPage()) this.#send({ case: "enter", value: { pageId } });
     this.#changed();
@@ -70,6 +80,7 @@ export class LiveLane {
     if (pageId !== this.#pageId) return;
     const wasOnPage = this.#isOnPage();
     this.#pageId = null;
+    this.#writing = null;
     this.#forgetPage();
     if (wasOnPage) this.#send({ case: "leave", value: {} });
     this.#changed();
@@ -86,8 +97,32 @@ export class LiveLane {
       this.#send({ case: "leave", value: {} });
     } else if (this.#isOnPage() && this.#pageId !== null) {
       this.#send({ case: "enter", value: { pageId: this.#pageId } });
+      this.#lockAgain();
     }
     this.#changed();
+  }
+
+  /** Says the device's person is writing in a line of typed text on its page, so nobody else can
+   *  change it, leaving the line they were in; or, with null, that they're in none. */
+  write(lineId: string | null): void {
+    if (lineId === this.#writing) return;
+    const was = this.#writing;
+    this.#writing = lineId;
+    if (!this.#isOnPage()) return;
+    if (lineId !== null) this.#lock(lineId);
+    else if (was !== null) this.#send({ case: "unlock", value: { lineId: was } });
+  }
+
+  /** Says the device's person left a line, unless they're already writing in another. */
+  stopWriting(lineId: string): void {
+    if (lineId === this.#writing) this.write(null);
+  }
+
+  /** Hears that the device's person typed in a line, and says again that they're writing there,
+   *  at most every `lockRenewal`, so the line stays theirs while they type. */
+  typed(lineId: string): void {
+    if (lineId !== this.#writing) this.write(lineId);
+    else if (this.#isOnPage() && Date.now() - this.#lockedAt >= lockRenewal) this.#lock(lineId);
   }
 
   /** Says where the device is pointing on its page, in points from its top-left corner, when
@@ -109,12 +144,14 @@ export class LiveLane {
     }, wait);
   }
 
-  /** Enters the device's page again once its connection is open. */
+  /** Enters the device's page again once its connection is open, with the line its person is
+   *  writing in. */
   connected(): void {
     this.#connected = true;
     this.#liftLimitLater();
     if (this.#isOnPage() && this.#pageId !== null) {
       this.#send({ case: "enter", value: { pageId: this.#pageId } });
+      this.#lockAgain();
     }
     this.#changed();
   }
@@ -151,6 +188,10 @@ export class LiveLane {
         this.#here = this.#here.map(({ memberId }) => ({ memberId, position: null }));
         this.#liftLimitLater();
         break;
+      case "locks":
+        if (message.value.pageId !== this.#pageId || !this.#isOnPage()) return true;
+        this.#held = message.value.lines.map(({ lineId, memberId }) => ({ lineId, memberId }));
+        break;
       default:
         return false;
     }
@@ -177,6 +218,15 @@ export class LiveLane {
     }
   }
 
+  #lock(lineId: string): void {
+    this.#lockedAt = Date.now();
+    this.#send({ case: "lock", value: { lineId } });
+  }
+
+  #lockAgain(): void {
+    if (this.#writing !== null) this.#lock(this.#writing);
+  }
+
   #sendPoint(x: number, y: number): void {
     this.#lastPointAt = Date.now();
     this.#send({ case: "point", value: { x, y } });
@@ -184,6 +234,7 @@ export class LiveLane {
 
   #forgetPage(): void {
     this.#here = [];
+    this.#held = [];
     this.#waiting = null;
     clearTimeout(this.#pointTimer);
     this.#pointTimer = undefined;
@@ -195,6 +246,11 @@ export class LiveLane {
   }
 
   #currentState(): LiveState {
-    return { pageId: this.#pageId, here: this.#here, limited: this.#isLimited() };
+    return {
+      pageId: this.#pageId,
+      here: this.#here,
+      limited: this.#isLimited(),
+      held: this.#held,
+    };
   }
 }

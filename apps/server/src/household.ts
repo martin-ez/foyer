@@ -38,6 +38,7 @@ import { canSeePage } from "./pages";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
 import { hashSecret, newSecret } from "./secrets";
 import { canSee, createFirstSpaces } from "./spaces";
+import { pageOfBlock } from "./text";
 
 /** What every member sees of a member. */
 export type Member = { id: string; name: string };
@@ -103,6 +104,7 @@ export class Household extends DurableObject<Env> {
     this.#live = new LiveLane(
       ctx,
       (memberId, pageId) => canSeePage(ctx.storage.sql, memberId, pageId),
+      (lineId) => pageOfBlock(ctx.storage.sql, lineId),
       wake,
     );
     this.#calendars = new Calendars(
@@ -184,6 +186,12 @@ export class Household extends DurableObject<Env> {
       case "point":
         this.#live.point(socket, received.message.value.x, received.message.value.y);
         return;
+      case "lock":
+        this.#live.lock(socket, received.message.value.lineId);
+        return;
+      case "unlock":
+        this.#live.unlock(socket, received.message.value.lineId);
+        return;
     }
   }
 
@@ -197,13 +205,14 @@ export class Household extends DurableObject<Env> {
     this.#live.closed(socket);
   }
 
-  /** Takes devices the household hasn't heard from for a minute off their pages, keeps the spaces'
-   *  Google calendars and their events in step with Google, and copies the household to R2 when a
-   *  copy is due. Does nothing while a copy is being loaded. */
+  /** Takes silent devices off their pages and ends locks nobody types in, keeps the spaces' Google
+   *  calendars and their events in step with Google, and copies the household to R2 when a copy is
+   *  due. Does nothing while a copy is being loaded. */
   override alarm(): Promise<void> {
     return this.#alarm.run(async () => {
       if (this.#restoring()) return;
       this.#live.checkForSilence();
+      this.#live.checkLocks();
       await this.#calendars.work();
       await this.#backups.work();
     });
@@ -213,7 +222,15 @@ export class Household extends DurableObject<Env> {
     const { sql } = this.ctx.storage;
     const now = Date.now();
     sql.exec("DELETE FROM changes WHERE received_at <= ?", now - sessionLifetime);
-    const { results, changed, unchanged } = applyPush(this.ctx.storage, memberId, push, now);
+    const { results, changed, unchanged } = applyPush(this.ctx.storage, memberId, push, now, (id) =>
+      this.#live.writerOf(id),
+    );
+    const saved = push.changes.flatMap(({ change }, index) =>
+      change.case === "textBlockEdit" && results[index]?.result.case === "seq"
+        ? [change.value.blockId]
+        : [],
+    );
+    if (saved.length > 0) this.#live.saved(sender, saved);
     this.#sendUpdates(readRows(sql, changed));
     if (changed.length > 0) this.#live.checkSight();
     if (changed.some(({ kind }) => kind === "space" || kind === "item")) this.#calendars.soon();

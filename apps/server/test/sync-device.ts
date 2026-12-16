@@ -206,6 +206,16 @@ export class Device {
     this.send({ case: "point", value: { x, y } });
   }
 
+  /** Says the device's person is writing in a line of typed text. */
+  lock(lineId: string): void {
+    this.send({ case: "lock", value: { lineId } });
+  }
+
+  /** Says the device's person left the line they were writing in. */
+  unlock(lineId: string): void {
+    this.send({ case: "unlock", value: { lineId } });
+  }
+
   /** Sends "ping" and waits for "pong", which the runtime answers without waiting for the
    *  household. */
   async ping(): Promise<void> {

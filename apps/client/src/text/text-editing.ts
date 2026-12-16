@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { boxesShownOn, type PageInBox } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
+import type { LiveState } from "../sync/live-lane";
 import { BlockDrafts } from "./block-drafts";
 import { lineOf, markdownOf, pageLineRules } from "./line-blocks";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
@@ -29,15 +30,19 @@ import {
   type ShownPart,
   showsWithin,
 } from "./text-groups";
+import type { Writers } from "./writer-mark";
 
 /** New text waiting where the caret is, before anything is typed: its group and first block, as
  *  they'll be made once something is, and the `box` its page shows in, as a shown group's. */
 export type WaitingText = { group: TextGroup; block: TextBlock; box: Box };
 
 /** Typed text on a page as someone edits it, and what they can do to it. Text can be changed only
- *  while the device is up to date with the household, and never on a read-only page. */
+ *  while the device is up to date with the household, and never on a read-only page, nor a line
+ *  someone else is writing in. */
 export type TextEditing = {
   editable: boolean;
+  /** Who else is writing in which of the page's lines. */
+  writers: Writers;
   /** Whether the next tap on the page puts new text there. */
   placing: boolean;
   /** The group being edited, or null: the waiting text's while it waits. */
@@ -70,18 +75,28 @@ export type TextEditing = {
   finish(): void;
 };
 
-/** Edits the text on a page, unless `readOnly`, such as an archived space's, and that of the pages
- *  in `inBoxes`, where text placed within a box goes and stays. Sends a block's text when typing
- *  pauses or the caret leaves it, and ends editing offline or when the page changes. */
+/** Edits the text on a page, unless `readOnly`, and on the pages in `inBoxes`, where text placed
+ *  in a box goes. Sends a block when typing pauses or the caret leaves it, ends offline or on
+ *  another page, and while `live` has the device on the page, keeps others off the caret's line. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,
   state: SyncState,
   sync: HouseholdSync,
+  live: LiveState,
   readOnly = false,
   inBoxes: readonly PageInBox[] = noBoxes,
 ): TextEditing {
   const editable = !readOnly && state.status === "up-to-date";
+  const onPage = live.pageId === pageId;
+  const heldLines = onPage ? live.held : noneHeld;
+  const writers = useMemo<Writers>(
+    () => ({
+      byLine: new Map(heldLines.map(({ lineId, memberId }) => [lineId, memberId])),
+      members: state.members,
+    }),
+    [heldLines, state.members],
+  );
   const [placing, setPlacing] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<WaitingText | null>(null);
@@ -93,6 +108,7 @@ export function useTextEditing(
       }),
     [sync],
   );
+  const held = useMemo(() => new Set(writers.byLine.keys()), [writers]);
 
   const blocks = useMemo(
     () => (groupId === null ? [] : blocksIn(groupId, state.textBlocks)),
@@ -109,16 +125,16 @@ export function useTextEditing(
     setWaiting(null);
     return true;
   };
-  const latest = useRef({ groupId, stop: () => {} });
+  const latest = useRef({ groupId, held, stop: () => {} });
   const finish = useCallback(() => {
     drafts.flush();
     const now = sync.getState();
     const editing = latest.current.groupId;
     if (editing) {
-      const empty = blocksIn(editing, now.textBlocks).every(
-        ({ markdown }) => readBlockMarkdown(markdown).runs.length === 0,
-      );
-      if (now.textGroups.has(editing) && empty) sync.deleteTextGroup(editing);
+      const blocks = blocksIn(editing, now.textBlocks);
+      const empty = blocks.every(({ markdown }) => readBlockMarkdown(markdown).runs.length === 0);
+      const othersIn = blocks.some(({ id }) => latest.current.held.has(id));
+      if (now.textGroups.has(editing) && empty && !othersIn) sync.deleteTextGroup(editing);
     }
     latest.current.stop();
     setGroupId(null);
@@ -130,6 +146,7 @@ export function useTextEditing(
     rules: pageLineRules,
     lines,
     editable,
+    held,
     write: (written) => {
       drafts.dropAll();
       if (makeWaiting(written)) return;
@@ -141,13 +158,28 @@ export function useTextEditing(
         return;
       }
       drafts.type(line.id, markdownOf(line));
+      if (onPage) sync.live.typed(line.id);
     },
     leave: (lineId) => drafts.leave(lineId),
     finish,
   };
   const typing = useLineTyping(place);
-  latest.current = { groupId, stop: typing.stop };
+  latest.current = { groupId, held, stop: typing.stop };
   const caretLineId = typing.caretLineId;
+
+  const writingIn =
+    editable &&
+    onPage &&
+    caretLineId !== null &&
+    state.textBlocks.has(caretLineId) &&
+    !held.has(caretLineId)
+      ? caretLineId
+      : null;
+  useEffect(() => {
+    if (writingIn === null) return;
+    sync.live.write(writingIn);
+    return () => queueMicrotask(() => sync.live.stopWriting(writingIn));
+  }, [sync, writingIn]);
 
   const groupGone =
     groupId !== null && !state.textGroups.has(groupId) && waiting?.group.id !== groupId;
@@ -185,6 +217,7 @@ export function useTextEditing(
 
   return {
     editable,
+    writers,
     placing,
     groupId,
     waiting,
@@ -276,3 +309,4 @@ export function useTextEditing(
 }
 
 const noBoxes: readonly PageInBox[] = [];
+const noneHeld: LiveState["held"] = [];
