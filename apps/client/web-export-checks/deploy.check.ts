@@ -5,7 +5,9 @@ import { signIn } from "../web-checks/sign-in";
 import { viewTitle } from "../web-checks/tasks";
 import { current, deploy, earlier } from "./versions";
 
-test("reloads into the new version when it opens a view whose file a deploy replaced", async ({
+test.use({ serviceWorkers: "block" });
+
+test("without kept files, reloads into the new version when it opens a view whose file a deploy replaced", async ({
   page,
 }, testInfo) => {
   await deploy(earlier);

@@ -58,6 +58,13 @@ async function servesEveryFileOf(version: Version): Promise<boolean> {
   return answers.every((script) => script?.ok);
 }
 
+/** The scripts that `version`'s page starts the app with, by their addresses. */
+export function scriptsOf(version: Version): string[] {
+  return [...indexOf(version).matchAll(/<script src="([^"]+)"/g)].flatMap(([, script]) =>
+    script ? [script] : [],
+  );
+}
+
 function indexOf(version: Version): string {
   return readFileSync(path.join(version.folder, "index.html"), "utf8");
 }

@@ -1,3 +1,4 @@
+import { whenStill } from "../design/stillness";
 import type { FailedFileCheck } from "./app-files";
 
 const reloadedForKey = "reloaded-for-file";
@@ -39,6 +40,23 @@ export const canReloadApp = true;
 /** Reloads the app at once, without waiting for unsaved changes. */
 export function reloadApp(): void {
   window.location.reload();
+}
+
+/** Keeps the app's files on the device, with the service worker that deploys export as `sw.js`,
+ *  once the page is still. The next open then comes from them, without waiting on the network.
+ *  Looks for a new deploy now and each time the app comes back into sight, so that the next open
+ *  has it. Development builds keep nothing. */
+export function keepAppFiles(): void {
+  if (__DEV__ || !("serviceWorker" in navigator)) return;
+  whenStill(async () => {
+    const registration = await navigator.serviceWorker.register("/sw.js").catch(() => null);
+    if (!registration) return;
+    const lookForDeploy = () => registration.update().catch(() => {});
+    lookForDeploy();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") lookForDeploy();
+    });
+  });
 }
 
 function reloadedFor(): string | null {

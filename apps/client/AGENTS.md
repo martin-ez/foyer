@@ -47,6 +47,7 @@ Run `pnpm check` before declaring any task done.
 - `src/session/`, `src/people/`, `src/usage/` and `src/backend/`: signing in, members, Usage and the backend's status.
 - `modules/foyer-ink/`: the iPad's native module for the Pencil and sharp zoom.
 - `test/`: unit tests and golden images. `web-checks/`, `web-export-checks/` and `ios-checks/`: checks of the whole app.
+- `service-worker.js`: the web app's service worker, which `scripts/write-service-worker.mjs` writes into each export with the list of its files.
 
 A file with a `.web.ts` or `.web.tsx` sibling runs only on the iPad, so the web checks never run it: `check-ios-bundle` checks that it builds, and `check-ios-simulator` that it works.
 
@@ -107,6 +108,11 @@ Paper moves in and out of sight all the time in Foyer, and a phone shows every s
 - **Stacking:** stickers, ink and text stack in the order they were placed (`decisions/what-is-a-page.md`), through `stackOnPage` (`src/page/stacking.ts`), never by an order of a view's own.
 - **Skia's canvas draws a frame later than React,** so let go of a replaced picture a moment after. On the web, ink is drawn from pictures of each layer (`src/page/ink-snapshots.tsx`), and a new element draws them again, so make one only when what the layer draws changes.
 - **The Apple Pencil** writes through a native view from `modules/foyer-ink`, inside the zoomed sheet. PencilKit adds a stroke to its drawing a frame after the pen lifts, and replacing its drawing in between loses the stroke, so the view lets go of drawn strokes only while none is on its way in (`modules/foyer-ink/ios/PencilView.swift`). The web app draws ink but can't write it.
+
+## The web app's files
+
+- **The web app opens from the files its service worker keeps,** those of the last deploy it saw, and a new deploy reaches it at the next open. So the app must work against a backend a deploy ahead of it, as the iPad's must.
+- **Every file the web app loads comes from its export,** in `public/` or imported, never from another site: the service worker keeps only the export's files, so anything else fails offline.
 
 ## Skia on the web
 
