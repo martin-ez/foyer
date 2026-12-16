@@ -269,6 +269,9 @@ export const sizes = {
    *  swipe turns it. */
   strip: 28,
   edgeSwipe: 24,
+  /** The small map of a page in its strip, once the page is larger than the screen: how tall it
+   *  is, as wide as the page's shape makes it, and its mark of what shows at least `mark` across. */
+  pageMap: { height: 20, mark: 3 },
   /** What a view prints around a calendar page: the hours beside a day, in a column `width` wide,
    *  `gap` before the page, when they're at least `apart` on the screen; the weekdays over a month,
    *  `above` it and `inset` into each day; and the dot that starts the line of now. */
@@ -647,7 +650,18 @@ export const pageZoom = {
   gathered: 0.5,
   /** How many times its size a spread takes a page to as it opens the paper under the fingers. */
   opened: 2,
+  /** How near edge to edge a page let go of closer than it must come to rest, as a share of its
+   *  width edge to edge, to settle there rather than stay. */
+  settlesWithin: 0.1,
+  /** Writing at the screen's edge: once the Pencil lifts within `near` of the screen's width or
+   *  height of its edge, a page zoomed in glides `room` of it the other way. */
+  edgeWriting: { near: 0.1, room: 1 / 3 },
 } as const;
+
+/** How paper let go of while it moves glides to a stop: its speed falls to `slowsTo` of itself
+ *  each millisecond, as a scroll view slows on iOS, until it's slower than `stopsBelow` points a
+ *  millisecond. */
+export const glide = { slowsTo: 0.998, stopsBelow: 0.02 } as const;
 
 /** How long a page's paper button shows on a touch screen, which has no pointer to bring it, in
  *  milliseconds: when the page opens or turns, and when a finger taps near its corner. */

@@ -14,6 +14,7 @@ import {
   depth,
   type Felt,
   feltOn,
+  glide as gliding,
   layoutFor,
   letGoSpring,
   liftedHold,
@@ -69,6 +70,30 @@ export function letGo(
     restSpeedThreshold: restBelowPointsASecond / points,
     useNativeDriver,
   });
+}
+
+/** Glides paper let go of at `velocity`, in points a millisecond, to a stop, slowing as a scroll
+ *  view does on iOS: `moveBy` moves it on by each frame's points, and says whether it could, so it
+ *  stops dead where it can't. Gives a function that stops it, or null when it was too slow to go. */
+export function glide(
+  velocity: { x: number; y: number },
+  moveBy: (by: { x: number; y: number }) => boolean,
+): (() => void) | null {
+  if (Math.hypot(velocity.x, velocity.y) < gliding.stopsBelow) return null;
+  const along = new Animated.ValueXY({ x: 0, y: 0 });
+  let last = { x: 0, y: 0 };
+  const animation = Animated.decay(along, {
+    velocity,
+    deceleration: gliding.slowsTo,
+    useNativeDriver: false,
+  });
+  along.addListener((now) => {
+    const by = { x: now.x - last.x, y: now.y - last.y };
+    last = now;
+    if (!moveBy(by)) animation.stop();
+  });
+  animation.start(() => along.removeAllListeners());
+  return () => animation.stop();
 }
 
 let reduced = false;

@@ -7,6 +7,7 @@ import {
   restAfterZoom,
   spreadOf,
   stepBackFrom,
+  stepOnFrom,
   stepSlop,
   widthAt,
 } from "../src/page/zoom-steps";
@@ -68,6 +69,26 @@ describe("where a page comes to rest once the fingers let go", () => {
     expect(restAfterZoom(wide, "fitted", 2000)).toEqual({ step: "edge", width: 2000 });
   });
 
+  it("goes on to the next step when flicked, however little it spread", () => {
+    const flick = letGoPoints.pull.flick;
+
+    expect(restAfterZoom(wide, "fitted", 420, flick)).toEqual({ step: "across", width: null });
+    expect(restAfterZoom(wide, "across", 890, -flick)).toEqual({ step: "fitted", width: null });
+    expect(restAfterZoom(wide, "fitted", 420, flick / 2)).toEqual({ step: "fitted", width: null });
+  });
+
+  it("settles edge to edge when let go within a tenth of it, closer than it", () => {
+    const near = 1100 * (1 + pageZoom.settlesWithin);
+
+    expect(restAfterZoom(wide, "edge", near - 1)).toEqual({ step: "edge", width: null });
+    expect(restAfterZoom(wide, "edge", near + 1)).toEqual({ step: "edge", width: near + 1 });
+  });
+
+  it("goes by where its speed brings it to rest, closer than edge to edge", () => {
+    expect(restAfterZoom(wide, "edge", 1150, 1)).toEqual({ step: "edge", width: 1150 });
+    expect(restAfterZoom(wide, "edge", 1500, -5)).toEqual({ step: "edge", width: null });
+  });
+
   it("counts a page within the slop of edge to edge as edge to edge", () => {
     expect(restAfterZoom(wide, "edge", 1100 + stepSlop)).toEqual({ step: "edge", width: null });
   });
@@ -82,6 +103,20 @@ describe("where a page comes to rest once the fingers let go", () => {
     expect(restAfterZoom(phone, "fitted", point + 1)).toEqual({ step: "edge", width: null });
     expect(restAfterZoom(phone, "fitted", point - 1)).toEqual({ step: "fitted", width: null });
     expect(restAfterZoom(phone, "edge", 390 - goesOn * 40 - 1).step).toBe("fitted");
+  });
+});
+
+describe("where a page goes a step closer", () => {
+  it("goes to the next wider step", () => {
+    expect(stepOnFrom(wide, 400)).toBe("across");
+    expect(stepOnFrom(wide, 600)).toBe("across");
+    expect(stepOnFrom(wide, 900)).toBe("edge");
+    expect(stepOnFrom(phone, 350)).toBe("edge");
+  });
+
+  it("stays edge to edge from there or closer", () => {
+    expect(stepOnFrom(wide, 1100)).toBe("edge");
+    expect(stepOnFrom(wide, 2000)).toBe("edge");
   });
 });
 

@@ -3,11 +3,14 @@ import { type ReactNode, useMemo, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { clipped } from "../design/styles";
 import { CaptureAside } from "../shell/capture-place";
+import { useCovered, useInFront } from "../shell/in-front";
 import { useSpreadOverPapers } from "../shell/papers-over-list";
 import { PageStrip } from "./page-bar";
 import { type FittedPage, PageFitContext, type PageFitting, type PageSpreading } from "./page-fit";
+import { PageMap, PageMapContext } from "./page-map";
 import { deskMargin, type Fit, openingScale, type Size } from "./sheet-camera";
 import { WritingContext } from "./writing";
+import { useZoomKeys } from "./zoom-keys";
 import { useZoomSteps } from "./zoom-motion";
 import { type StepWidths, spreadOf, stepSlop, widthAt, type ZoomedPaper } from "./zoom-steps";
 
@@ -80,6 +83,10 @@ export function PageUnderTitle({
     [fittedWidth, edgeWidth],
   );
   const zoom = useZoomSteps(kind, steps);
+  const [map] = useState(() => new PageMap());
+  const inFront = useInFront();
+  const layersInFront = useCovered();
+  useZoomKeys(zoom, steps !== null && inFront && !layersInFront);
   const width = zoom.width ?? fittedWidth ?? 0;
   const out = steps ? spreadOf(steps, width).toEdge : 0;
   const spreads = out > 0 && view !== null && pages !== null;
@@ -112,6 +119,7 @@ export function PageUnderTitle({
         ? {
             smallest: steps.fitted,
             largest,
+            edge: widthAt(steps, "edge"),
             left,
             width,
             byLayout,
@@ -153,7 +161,9 @@ export function PageUnderTitle({
                 : [styles.fill, size ? { marginLeft: inset.left, marginRight: inset.right } : null]
             }
           >
-            <PageFitContext value={fitting}>{children}</PageFitContext>
+            <PageFitContext value={fitting}>
+              <PageMapContext value={map}>{children}</PageMapContext>
+            </PageFitContext>
           </View>
           {beside ? (
             <View style={[styles.beside, { width: besideWidth }]}>{beside(fitted)}</View>
@@ -169,6 +179,8 @@ export function PageUnderTitle({
             shown={out}
             writing={zoom.writing}
             onBack={zoom.stepBack}
+            map={map}
+            onEdge={() => zoom.moveTo("edge")}
           />
         ) : (
           corner

@@ -10,11 +10,13 @@ export type FittedPage = { width: number; left: number; top: number; deskHeight:
  *  who is told what the fingers do to it. */
 export type PageSpreading = SpreadWidths & {
   width: number;
+  /** How wide the page is edge to edge, past which it's zoomed in. */
+  edge: number;
   byLayout: boolean;
-  /** Told how wide the fingers make the page. */
-  onWidth: (width: number) => void;
-  /** Told the fingers have let go of the page, for it to settle at a step. */
-  onLetGo: () => void;
+  /** Told how wide the fingers make the page at `time`, in milliseconds on their touches' clock. */
+  onWidth: (width: number, time: number) => void;
+  /** Told the fingers let go of the page at `time`, for it to settle at a step. */
+  onLetGo: (time: number) => void;
   /** Told a touch caught the page, which stops it where it is while it settles. */
   onCatch: () => void;
   /** Told a finger tapped the page twice, which takes it edge to edge and back. */

@@ -11,6 +11,7 @@ import {
 import { clipped, useLayout } from "../design/styles";
 import { CaptureAside } from "../shell/capture-place";
 import { useCardHome } from "../shell/card-home";
+import { useCovered, useInFront } from "../shell/in-front";
 import { usePaperTravel } from "../shell/place-swipe";
 import { useSheetsOverList } from "../shell/sheets";
 import {
@@ -33,9 +34,11 @@ import {
   TurningEdge,
 } from "./page-bar";
 import { type FittedPage, PageFitContext, type PageFitting, type PageSpreading } from "./page-fit";
+import { PageMap, PageMapContext } from "./page-map";
 import { PageToolsHolder } from "./page-tools";
 import { deskMargin, type Size } from "./sheet-camera";
 import { WritingContext } from "./writing";
+import { useZoomKeys } from "./zoom-keys";
 import { useZoomSteps } from "./zoom-motion";
 import { type StepWidths, spreadOf, stepSlop, widthAt } from "./zoom-steps";
 
@@ -110,6 +113,10 @@ export function PageBesideList({
     [fittedWidth, acrossWidth, edgeWidth],
   );
   const zoom = useZoomSteps(kind, steps);
+  const [map] = useState(() => new PageMap());
+  const inFront = useInFront();
+  const layersInFront = useCovered();
+  useZoomKeys(zoom, steps !== null && inFront && !layersInFront);
   const width = zoom.width ?? fittedWidth ?? 0;
   const { toAcross, toEdge } = steps ? spreadOf(steps, width) : { toAcross: 0, toEdge: 0 };
   const lies = !layout.wide || !beside ? "stacked" : toAcross > 0 && page ? "spread" : "beside";
@@ -134,6 +141,7 @@ export function PageBesideList({
         ? {
             smallest: steps.fitted,
             largest,
+            edge: widthAt(steps, "edge"),
             left,
             width,
             byLayout,
@@ -231,7 +239,9 @@ export function PageBesideList({
                     : [styles.fill, lies === "beside" ? { maxHeight: desk } : null]
                 }
               >
-                <PageFitContext value={fitting}>{children}</PageFitContext>
+                <PageFitContext value={fitting}>
+                  <PageMapContext value={map}>{children}</PageMapContext>
+                </PageFitContext>
               </View>
               {lies === "spread" && toEdge < 1 ? (
                 <View
@@ -263,6 +273,8 @@ export function PageBesideList({
                 shown={toEdge}
                 writing={zoom.writing}
                 onBack={zoom.stepBack}
+                map={map}
+                onEdge={() => zoom.moveTo("edge")}
               />
             ) : null}
           </View>

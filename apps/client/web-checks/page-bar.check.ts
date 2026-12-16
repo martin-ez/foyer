@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { layPaper, paperPile } from "./calendar-pages";
-import { between, expectAt, type Measure, still, zoomTo } from "./fingers";
+import { between, expectAt, type Measure, moveFingersApart, still, zoomTo } from "./fingers";
+import { penOn } from "./ink";
 import { openCard } from "./moving";
 import {
   addNotePage,
@@ -259,6 +260,153 @@ test("zooms a day's page in steps with two fingers: across the width once past i
   expectAt(await still(zoom), beside);
 });
 
+test("settles a day's page on the step a flick of two fingers carries it towards, and on edge to edge when let go a little past it", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone's day page is checked on its own.");
+  await openApp(page);
+  await openCard(page, "Calendar");
+  const sheet = page.getByLabel(await describeDayInBrowser(page, 0));
+  const dayBar = bar(page, "The day's page");
+  const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
+  const stripBack = page.getByRole("button", { name: "Lay the day's page back across the width" });
+  const stripToEdge = page.getByRole("button", { name: "Lay the day's page back edge to edge" });
+  const zoom = hourApart(page);
+  await expect(dayBar).toBeVisible();
+  const beside = await still(zoom);
+  await dayBar.getByRole("button", { name: "Give the page the whole width" }).click();
+  await expect(bringBack).toBeVisible();
+  const across = await still(zoom);
+  await bringBack.click();
+  await expect(dayBar).toBeVisible();
+  expectAt(await still(zoom), beside);
+
+  await moveFingersApart(page, sheet, 60, 60 * (between(beside, across, 0.2) / beside), {
+    flick: true,
+  });
+  await expect(bringBack).toBeVisible();
+  expectAt(await still(zoom), across);
+
+  await sheet.dblclick();
+  await expect(stripBack).toBeVisible();
+  const edge = await still(zoom);
+  await zoomTo(page, sheet, zoom, edge * 1.05);
+  await expect(stripBack).toBeVisible();
+  await expect(stripToEdge).toHaveCount(0);
+  expectAt(await still(zoom), edge);
+});
+
+test("zooms a day's page with a computer's keys and ⌘ with scroll, moves it by scrolling, by a drag with space held and by its map in the strip, and lays it back from the map", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone has no keys or pointer.");
+  await openApp(page);
+  await openCard(page, "Calendar");
+  const sheet = page.getByLabel(await describeDayInBrowser(page, 0));
+  const dayBar = bar(page, "The day's page");
+  const bringBack = page.getByRole("button", { name: "Bring the list back beside the day's page" });
+  const stripBack = page.getByRole("button", { name: "Lay the day's page back across the width" });
+  const stripToEdge = page.getByRole("button", { name: "Lay the day's page back edge to edge" });
+  const map = page.getByRole("button", { name: "Where you are on the page" });
+  const zoom = hourApart(page);
+  const hourDown = async () => (await tenAm(page)).y;
+  await expect(dayBar).toBeVisible();
+  const beside = await still(zoom);
+  const middle = await boxOf(sheet);
+  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2);
+
+  await page.keyboard.press("Meta+Equal");
+  await expect(bringBack).toBeVisible();
+  const across = await still(zoom);
+  expect(across).toBeGreaterThan(beside);
+  await page.keyboard.press("Meta+Equal");
+  await expect(stripBack).toBeVisible();
+  const edge = await still(zoom);
+  expect(edge).toBeGreaterThan(across);
+  await page.keyboard.press("Meta+Minus");
+  await expect(stripBack).toHaveCount(0);
+  expectAt(await still(zoom), across);
+  await page.keyboard.press("Meta+Digit0");
+  await expect(dayBar).toBeVisible();
+  expectAt(await still(zoom), beside);
+
+  await page.keyboard.press("Meta+Equal");
+  await page.keyboard.press("Meta+Equal");
+  await expect(stripBack).toBeVisible();
+  expectAt(await still(zoom), edge);
+  const screen = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.mouse.move(screen.width / 2, screen.height / 2);
+  await page.keyboard.down("Meta");
+  for (let turn = 0; turn < 5; turn++) await page.mouse.wheel(0, -60);
+  await page.keyboard.up("Meta");
+  await expect(stripToEdge).toBeVisible();
+  const closer = await still(zoom);
+  expect(closer).toBeGreaterThan(edge * 1.1);
+  await expect(map).toBeVisible();
+  await saveScreenshot(page, testInfo, "page-zoom-day-map");
+
+  const scrolled = await still(hourDown);
+  await page.mouse.wheel(0, 200);
+  expect(await still(hourDown)).toBeLessThan(scrolled - 100);
+
+  const held = await still(hourDown);
+  await page.keyboard.down("Space");
+  await page.mouse.down();
+  await page.mouse.move(screen.width / 2, screen.height / 2 + 150, { steps: 10 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.keyboard.up("Space");
+  expect(await still(hourDown)).toBeGreaterThan(held + 100);
+  expectAt(await still(zoom), closer);
+
+  const onMap = await boxOf(map);
+  const mapped = await still(hourDown);
+  await page.mouse.move(onMap.x + onMap.width / 2, onMap.y + onMap.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(onMap.x + onMap.width / 2, onMap.y + onMap.height, { steps: 5 });
+  await page.mouse.up();
+  expect(await still(hourDown)).toBeLessThan(mapped - 100);
+  expectAt(await still(zoom), closer);
+
+  await map.click();
+  await expect(stripToEdge).toHaveCount(0);
+  await expect(stripBack).toBeVisible();
+  expectAt(await still(zoom), edge);
+});
+
+test("makes room once the pen lifts near the edge of a day's page zoomed in, moving it a third of the screen", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "A phone shows ink but doesn't write it.");
+  await openApp(page);
+  await openCard(page, "Calendar");
+  const sheet = page.getByLabel(await describeDayInBrowser(page, 0));
+  const stripToEdge = page.getByRole("button", { name: "Lay the day's page back edge to edge" });
+  const zoom = hourApart(page);
+  await expect(bar(page, "The day's page")).toBeVisible();
+  const beside = await still(zoom);
+  await sheet.dblclick();
+  await expect(
+    page.getByRole("button", { name: "Lay the day's page back across the width" }),
+  ).toBeVisible();
+  const edge = await still(zoom);
+  expect(edge).toBeGreaterThan(beside);
+  await zoomTo(page, sheet, zoom, edge * 2);
+  await expect(stripToEdge).toBeVisible();
+  const screen = page.viewportSize() ?? { width: 0, height: 0 };
+  const hourAcross = async () => (await tenAm(page)).x;
+  const pen = await penOn(page);
+
+  const middle = await still(hourAcross);
+  await pen.draw(stroke(screen, 0.4, 0.6));
+  await page.waitForTimeout(500);
+  expect(await still(hourAcross)).toBeCloseTo(middle, 0);
+
+  await pen.draw(stroke(screen, 0.75, 0.95));
+  expect(await still(hourAcross)).toBeLessThan(middle - screen.width / 4);
+  expectAt(await still(zoom), edge * 2);
+});
+
 test("takes a space's notebook edge to edge with a double tap and back to where it lay, and opens it next time as it was left", async ({
   page,
 }, testInfo) => {
@@ -386,6 +534,17 @@ test("spreads a space's notebook on a phone over its title to the screen's edges
   await expect(stripBack).toHaveCount(0);
   expectAt(await still(zoom), fitted);
 });
+
+function tenAm(page: Page) {
+  return boxOf(page.getByText(/^10\sAM$/));
+}
+
+function stroke(screen: { width: number; height: number }, from: number, to: number) {
+  return Array.from({ length: 20 }, (_, step) => ({
+    x: screen.width * (from + ((to - from) * step) / 19),
+    y: screen.height * 0.6,
+  }));
+}
 
 function hourApart(page: Page): Measure {
   const hour = (label: string) => boxOf(page.getByText(new RegExp(`^${label}\\sAM$`)));
