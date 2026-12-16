@@ -141,6 +141,7 @@ test("writes with a pen from its first touch, in the ink chosen at the page's fo
   await lyingStill(sheet);
   const palette = page.getByRole("toolbar", { name: "Ink" });
   await expect(palette).toBeHidden();
+  await saveScreenshot(page, testInfo, "page-before-a-pen");
   const [black, blue, red] = inkColours;
   const pen = await penOn(page);
 
@@ -198,6 +199,7 @@ test("leaves a pen on a phone's page to move it, with no tools for ink", async (
   await pen.draw(await down(page, sheet, 0.5));
   expect((await sceneOn(page))?.strokes).toEqual([]);
   await expect(page.getByRole("toolbar", { name: "Ink" })).toBeHidden();
+  await saveScreenshot(page, testInfo, "pen-on-a-phone");
 });
 
 function sceneOn(page: Page) {
