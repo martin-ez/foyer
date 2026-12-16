@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkFailedFile, fileThatFailedToLoad, reloadForFile } from "../src/shell/app-files.web";
+import { stillAfterMilliseconds } from "../src/design/stillness";
+import {
+  checkFailedFile,
+  fileThatFailedToLoad,
+  keepAppFiles,
+  reloadForFile,
+} from "../src/shell/app-files.web";
 
 const tasksFile = "https://foyer.example/_expo/static/js/web/tasks-8e5d33f4.js";
 const notebookFile = "https://foyer.example/_expo/static/js/web/notebook-51f74605.js";
@@ -111,5 +117,87 @@ describe("reloadForFile", () => {
 
     expect(reloadForFile(tasksFile)).toBe(false);
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("keepAppFiles", () => {
+  let register: ReturnType<typeof vi.fn>;
+  let update: ReturnType<typeof vi.fn>;
+  let page: { visibilityState: string; addEventListener: (type: string, then: () => void) => void };
+  let visibilityChanges: (() => void)[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("__DEV__", false);
+    update = vi.fn(async () => undefined);
+    register = vi.fn(async () => ({ update }));
+    vi.stubGlobal("navigator", { serviceWorker: { register } });
+    visibilityChanges = [];
+    page = {
+      visibilityState: "visible",
+      addEventListener: (type, then) => {
+        if (type === "visibilitychange") visibilityChanges.push(then);
+      },
+    };
+    vi.stubGlobal("document", page);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function seen(visibility: "visible" | "hidden") {
+    page.visibilityState = visibility;
+    for (const changed of visibilityChanges) changed();
+  }
+
+  it("keeps the app's files with the service worker deploys export, once the page is still", async () => {
+    keepAppFiles();
+    expect(register).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(stillAfterMilliseconds);
+
+    expect(register).toHaveBeenCalledExactlyOnceWith("/sw.js");
+  });
+
+  it("looks for a new deploy as it opens, and each time the app comes back into sight", async () => {
+    keepAppFiles();
+    await vi.advanceTimersByTimeAsync(stillAfterMilliseconds);
+    expect(update).toHaveBeenCalledOnce();
+
+    seen("hidden");
+    expect(update).toHaveBeenCalledOnce();
+    seen("visible");
+
+    expect(update).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps nothing in development builds", async () => {
+    vi.stubGlobal("__DEV__", true);
+
+    keepAppFiles();
+    await vi.advanceTimersByTimeAsync(stillAfterMilliseconds);
+
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("doesn't look for deploys when the browser won't keep the files", async () => {
+    register.mockRejectedValue(new DOMException("Refused", "SecurityError"));
+
+    keepAppFiles();
+    await vi.advanceTimersByTimeAsync(stillAfterMilliseconds);
+    seen("visible");
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("carries on when looking for a deploy fails, as offline", async () => {
+    update.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    keepAppFiles();
+    await vi.advanceTimersByTimeAsync(stillAfterMilliseconds);
+    seen("visible");
+
+    expect(update).toHaveBeenCalledTimes(2);
   });
 });

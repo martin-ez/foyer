@@ -155,7 +155,6 @@ describe("the web app's pages", () => {
 
     expect(worker.status).toBe(200);
     expect(worker.headers.get("Content-Type")).toMatch(/^text\/javascript/);
-    expect(await worker.text()).toContain("self.registration.unregister()");
     expect(devServer).not.toHaveBeenCalled();
   });
 

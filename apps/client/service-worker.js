@@ -46,7 +46,9 @@ async function keepFiles() {
   const earlier = (await caches.keys()).filter(
     (name) => name.startsWith(keptPrefix) && name !== kept,
   );
-  await Promise.all(files.map((file) => keepFile(cache, earlier, file)));
+  const each = await Promise.allSettled(files.map((file) => keepFile(cache, earlier, file)));
+  const failed = each.find(({ status }) => status === "rejected");
+  if (failed) throw failed.reason;
 }
 
 async function keepFile(cache, earlier, { url, revision }) {

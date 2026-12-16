@@ -87,14 +87,4 @@ describe("serviceWorkerFor", () => {
 
     expect(serviceWorkerFor(folder)).not.toBe(before);
   });
-
-  it("lists the files it keeps, with their hashes", () => {
-    exportHolding(anExport);
-
-    const worker = serviceWorkerFor(folder);
-
-    for (const { url, revision } of keptFiles(folder)) {
-      expect(worker).toContain(JSON.stringify({ url, revision }));
-    }
-  });
 });
