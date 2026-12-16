@@ -7,8 +7,8 @@
     "deploy": "pnpm --filter @foyer/shared generate && pnpm --filter @foyer/client export-web && wrangler deploy",
     "preview": "pnpm --filter @foyer/shared generate && pnpm --filter @foyer/client export-web && { WRANGLER_SEND_METRICS=false wrangler preview delete --name preview --skip-confirmation || true; } && WRANGLER_SEND_METRICS=false wrangler preview --name preview",
     "restore": "node scripts/restore.mjs",
-    "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit",
+    "types": "WRANGLER_SEND_METRICS=false wrangler types --strict-vars=false",
+    "typecheck": "WRANGLER_SEND_METRICS=false wrangler types --strict-vars=false --check && tsc --noEmit",
     "test": "pnpm --filter @foyer/shared generate && vitest run"
   },
   "dependencies": {
