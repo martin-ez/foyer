@@ -119,6 +119,25 @@ describe("newGroupSpot", () => {
   });
 });
 
+describe("newTextSpot on a page whose text sits on its guides", () => {
+  const spot = (y: number) => newTextSpot("item:n", a4Portrait, [], { x: 300, y }, true);
+
+  it("starts new text at the left margin, on the row tapped, running to the right margin", () => {
+    expect(spot(120)).toEqual({
+      pageId: "item:n",
+      at: { x: 36, y: 114 },
+      width: a4Portrait.width - 72,
+    });
+    expect(spot(131.9).at.y).toBe(114);
+    expect(spot(132).at.y).toBe(132);
+  });
+
+  it("keeps new text from the guides' first row to their last", () => {
+    expect(spot(20).at.y).toBe(96);
+    expect(spot(a4Portrait.height).at.y).toBe(780);
+  });
+});
+
 describe("newTextSpot", () => {
   const days = weekDayColumns("2026-11-16");
   const thursday = days[3]?.box ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -184,6 +203,19 @@ describe("groupMovedTo", () => {
     const wide = group("g", { x: 20, width: 300 });
     expect(groupMovedTo(wide, { x: 40, y: 0 }, column).x).toBe(0);
   });
+
+  it("lands a group on a page's guides with its top on a row and its side on a column", () => {
+    const note = group("g", { pageId: "item:n", x: 36, y: 96, width: 216 });
+    expect(groupMovedTo(note, { x: 25, y: 44 }, a4Portrait, true)).toEqual({ x: 54, y: 132 });
+    expect(groupMovedTo(note, { x: -8, y: -8 }, a4Portrait, true)).toEqual({ x: 36, y: 96 });
+    expect(groupMovedTo(note, { x: 0, y: -10 }, a4Portrait, true)).toEqual({ x: 36, y: 78 });
+  });
+
+  it("keeps a group on a page's guides within the page, on the rows and columns that fit", () => {
+    const full = group("g", { pageId: "item:n", x: 36, y: 96, width: a4Portrait.width - 72 });
+    expect(groupMovedTo(full, { x: 200, y: 2000 }, a4Portrait, true)).toEqual({ x: 72, y: 816 });
+    expect(groupMovedTo(full, { x: -200, y: -200 }, a4Portrait, true)).toEqual({ x: 0, y: 6 });
+  });
 });
 
 describe("widestGroup", () => {
@@ -195,6 +227,11 @@ describe("widestGroup", () => {
 
   it("keeps a group that already runs past it as wide as it is", () => {
     expect(widestGroup(group("g", { x: 40, width: 300 }), column)).toBe(300);
+  });
+
+  it("reaches the right margin of a page whose text sits on its guides", () => {
+    const note = group("g", { pageId: "item:n", x: 54, width: 216 });
+    expect(widestGroup(note, a4Portrait, true)).toBeCloseTo(a4Portrait.width - 36 - 54, 6);
   });
 });
 
@@ -215,6 +252,34 @@ describe("groupWidthWithin", () => {
 
   it("never makes a group narrower than the narrowest", () => {
     expect(groupWidthWithin(group("g"), 10, column)).toBe(narrowestGroup);
+  });
+
+  describe("on a page whose text sits on its guides", () => {
+    const margin = a4Portrait.width - 36;
+    const full = group("g", { pageId: "item:n", x: 36, width: margin - 36 });
+
+    it("narrows a group by whole squares, to the column nearest where it's dragged", () => {
+      expect(groupWidthWithin(full, full.width - 10, a4Portrait, true)).toBe(522);
+      expect(groupWidthWithin(full, full.width - 15, a4Portrait, true)).toBe(504);
+      expect(groupWidthWithin(full, 220, a4Portrait, true)).toBe(216);
+      expect(groupWidthWithin(full, 226, a4Portrait, true)).toBe(234);
+    });
+
+    it("widens a group back to the right margin, and never past it", () => {
+      const narrow = group("g", { pageId: "item:n", x: 36, width: 216 });
+      expect(groupWidthWithin(narrow, 523, a4Portrait, true)).toBeCloseTo(margin - 36, 6);
+      expect(groupWidthWithin(narrow, 900, a4Portrait, true)).toBeCloseTo(margin - 36, 6);
+      expect(groupWidthWithin(narrow, 521, a4Portrait, true)).toBe(522);
+    });
+
+    it("brings a group that runs past the margin back within it", () => {
+      const past = group("g", { pageId: "item:n", x: 100, width: 480 });
+      expect(groupWidthWithin(past, 470, a4Portrait, true)).toBeCloseTo(margin - 100, 6);
+    });
+
+    it("keeps a group at least as wide as the narrowest, on a column", () => {
+      expect(groupWidthWithin(full, 10, a4Portrait, true)).toBe(54);
+    });
   });
 });
 

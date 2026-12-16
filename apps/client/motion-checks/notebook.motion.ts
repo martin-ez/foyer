@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { middleOf } from "../web-checks/moving";
 import {
   bringPapersOut,
+  expectOnFreshPage,
+  freshPage,
   leaveCorner,
   openNotebookOf,
   paperButton,
@@ -9,6 +11,7 @@ import {
   papers,
   putNotebookBack,
 } from "../web-checks/notes";
+import { choosePageTool } from "../web-checks/pages";
 import { openHousehold, restingBoxOf, test, untilStill } from "./motion";
 
 test.beforeEach(async ({ page }) => {
@@ -80,5 +83,43 @@ test("prints a page's guides again as another paper is chosen", async ({ page, m
       expect(
         papers(page).getByRole("radio", { name: `${name} paper`, exact: true, checked: true }),
       ).toBeVisible(),
+  });
+});
+
+test("narrows a note's text a square at a time as its edge is dragged", async ({
+  page,
+  measure,
+}) => {
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  await choosePageTool(page, "Add text");
+  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+  const paper = await restingBoxOf(page, freshPage(page));
+  await page.mouse.click(paper.x + paper.width / 2, paper.y + paper.height * 0.3);
+  await page.keyboard.type("Bring seeds in labelled envelopes; there will be tables, and tea.");
+  const handle = page.getByLabel("Width of the text");
+  let from = { x: 0, y: 0 };
+  await measure("narrows text a square at a time", {
+    prepare: async () => {
+      const narrowed = middleOf(await restingBoxOf(page, handle));
+      await page.mouse.move(narrowed.x, narrowed.y);
+      await page.mouse.down();
+      await page.mouse.move(paper.x + paper.width, narrowed.y, { steps: 4 });
+      await page.mouse.up();
+      from = middleOf(await restingBoxOf(page, handle));
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+    },
+    act: async () => {
+      for (let step = 1; step <= 12; step++) {
+        await page.waitForTimeout(16);
+        await page.mouse.move(from.x - (step * paper.width) / 36, from.y);
+      }
+      await page.mouse.up();
+    },
+    arrived: () =>
+      expect
+        .poll(async () => middleOf(await restingBoxOf(page, handle)).x)
+        .toBeLessThan(from.x - 1),
   });
 });

@@ -35,9 +35,16 @@ export const lineKindNames: Record<LineKind, string> = {
   numbered: "Numbered item",
 };
 
-/** How a kind of line is set: its type size, line height and weight, in points, and the space
- *  above it after another line. */
-export type LineLook = { size: number; lineHeight: number; bold: boolean; above: number };
+/** How a kind of line is set: its type size, line height and weight, in points, the space above
+ *  it after another line, and how far its words sit below where its line box sets them, such as to
+ *  put their baseline on a page's guide. */
+export type LineLook = {
+  size: number;
+  lineHeight: number;
+  bold: boolean;
+  above: number;
+  drop: number;
+};
 
 /** How a place sets its lines: each kind's look, the ink and family of their words, how far a step
  *  in goes, how wide the column before a list item's words is, and a task's ring. */
@@ -360,7 +367,7 @@ function EditedLine({
             <MovedView
               motion={moves.gone}
               look={showing}
-              style={[styles.gone, { left: gone.left }]}
+              style={[styles.gone, { left: gone.left, top: look.drop }]}
             >
               <Text style={[styles.marker, words, { width: looks.marker }]}>{gone.marker}</Text>
             </MovedView>
@@ -368,7 +375,7 @@ function EditedLine({
           <MovedView
             motion={moves.along}
             look={along}
-            style={[styles.row, { paddingLeft: line.depth * looks.step }]}
+            style={[styles.row, { paddingLeft: line.depth * looks.step, top: look.drop }]}
           >
             {marked ? (
               <MovedView motion={moves.marking} look={showing} style={{ width: looks.marker }}>

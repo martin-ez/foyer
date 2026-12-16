@@ -2,6 +2,7 @@ import { plainTextOf, readBlockMarkdown } from "@foyer/shared";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { blockLooks, pageText } from "../design/tokens";
 import { listMarkers } from "./text-groups";
+import { lineHeightOf } from "./text-rows";
 
 /** How tall a group's text is on its page, in points, with its blocks in their order. */
 export type TextHeight = (group: TextGroup, blocks: readonly TextBlock[]) => number;
@@ -14,13 +15,12 @@ export const estimateTextHeight: TextHeight = (group, blocks) => {
   let bottom = 0;
   contents.forEach((content, index) => {
     const look = blockLooks[content.kind];
-    const top = index === 0 ? 0 : bottom + pageText.blockGap + look.above;
     const left =
       markers[index] === null ? 0 : content.indent * pageText.indentStep + pageText.markerWidth;
     const width = Math.max(group.width - left, 1);
     const characters = Math.max(plainTextOf(content.runs).length, 1);
     const lines = Math.ceil((characters * look.size * characterWidthInEms) / width);
-    bottom = top + lines * look.size * pageText.lineHeight;
+    bottom += lines * lineHeightOf(content.kind);
   });
   return bottom;
 };

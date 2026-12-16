@@ -1,14 +1,15 @@
-import { a4Portrait } from "@foyer/shared";
+import { a4Portrait, readBlockMarkdown } from "@foyer/shared";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { describe, expect, it } from "vitest";
-import { pageText } from "../src/design/tokens";
+import { blockLooks, pageText } from "../src/design/tokens";
+import { notebookRuling } from "../src/page/notebook-ruling";
 import { PageDrawing } from "../src/page/page-drawing";
 import { StackedDrawing } from "../src/page/stacked-drawing";
 import { hasEmoji, layOutGroup } from "../src/text/text-layout";
 import { expectToMatchGoldenImage } from "./golden-image";
 import { textFonts } from "./text-fonts";
 
-const { indentStep, markerWidth } = pageText;
+const { indentStep, markerWidth, row, lift } = pageText;
 
 const { Skia, fonts } = textFonts();
 
@@ -31,17 +32,43 @@ const shopping = blocks(
 );
 
 describe("layOutGroup", () => {
-  it("stacks blocks from the group's top, each below the last", () => {
+  it("stacks blocks from the group's top, each right below the last, in whole rows", () => {
     const laidOut = layOutGroup(Skia, fonts, group("g"), shopping);
-    const tops = laidOut.blocks.map(({ top }) => top);
-    expect(tops[0]).toBe(0);
-    for (let index = 1; index < tops.length; index += 1) {
-      const above = laidOut.blocks[index - 1];
-      expect(tops[index]).toBeGreaterThan((above?.top ?? 0) + (above?.height ?? 0));
+    let bottom = 0;
+    for (const block of laidOut.blocks) {
+      expect(block.top).toBe(bottom);
+      expect(block.height % row).toBe(0);
+      bottom = block.top + block.height;
     }
-    const last = laidOut.blocks.at(-1);
-    expect(laidOut.height).toBe((last?.top ?? 0) + (last?.height ?? 0));
+    expect(laidOut.height).toBe(bottom);
     expect(laidOut.text).toContain("• Sourdough");
+  });
+
+  it("gives a line of text a row, and a line of a first or second heading two", () => {
+    const laidOut = layOutGroup(
+      Skia,
+      fonts,
+      group("g"),
+      blocks("# One", "## Two", "### Three", "Text", "- Item", "1. First"),
+    );
+    expect(laidOut.blocks.map(({ height }) => height / row)).toEqual([2, 2, 1, 1, 1, 1]);
+  });
+
+  it("sets every line's baseline just above the guide at the foot of its rows, wrapped or not", () => {
+    const text = [...shopping, ...blocks("## Notes on the weekend's plans, which run long")];
+    const laidOut = layOutGroup(Skia, fonts, group("g", { width: 160 }), text);
+    laidOut.blocks.forEach((block, index) => {
+      const { kind } = readBlockMarkdown(text[index]?.markdown ?? "");
+      const { size, rows } = blockLooks[kind];
+      const lines = block.paragraph.getLineMetrics();
+      expect(lines.length).toBe(block.height / (rows * row));
+      lines.forEach((line, number) => {
+        const guide = block.top + (number + 1) * rows * row;
+        expect(block.top + block.drop + line.baseline).toBeCloseTo(guide - lift * size, 3);
+      });
+      const marker = block.marker?.getLineMetrics()[0];
+      if (marker) expect(marker.baseline).toBeCloseTo(lines[0]?.baseline ?? 0, 3);
+    });
   });
 
   it("indents list items by their level, with room for their marker", () => {
@@ -64,9 +91,14 @@ describe("layOutGroup", () => {
     expect(narrow.height).toBeGreaterThan(wide.height);
   });
 
-  it("gives an empty block a line's height", () => {
+  it("gives an empty block a row", () => {
     const laidOut = layOutGroup(Skia, fonts, group("g"), blocks(""));
-    expect(laidOut.height).toBeGreaterThan(10);
+    expect(laidOut.height).toBe(row);
+  });
+
+  it("keeps a line with an emoji a row tall", () => {
+    const laidOut = layOutGroup(Skia, fonts, group("g"), blocks("Basket 🧺"));
+    expect(laidOut.height).toBe(row);
   });
 });
 
@@ -104,6 +136,31 @@ describe("StackedDrawing of text", () => {
       </PageDrawing>
     );
     await expectToMatchGoldenImage("day-page-text", drawing, size);
+  });
+
+  it("sets a note's text on its lined guides, from margin to margin", async () => {
+    const size = { width: Math.ceil(a4Portrait.width), height: 260 };
+    const note = layOutGroup(
+      Skia,
+      fonts,
+      group("note", { pageId: "item:n", x: 36, y: 96, width: a4Portrait.width - 72 }),
+      blocks(
+        "# Seed swap",
+        "Saturday 12 December, at the church hall, from 10 till 12. Bring seeds in labelled envelopes; there are tables, and tea.",
+        "",
+        "## To bring",
+        "- tomato seeds, the cherry ones",
+        "  - basil and chives",
+        "1. envelopes and a pen 🧺",
+        "### Later",
+      ),
+    );
+    const drawing = (
+      <PageDrawing size={a4Portrait} ruling={notebookRuling("lines", a4Portrait)}>
+        <StackedDrawing skia={Skia} drawn={[{ text: note }]} page={a4Portrait} />
+      </PageDrawing>
+    );
+    await expectToMatchGoldenImage("note-text-on-guides", drawing, size);
   });
 
   it("draws the groups of pages shown in boxes within them, cut off at the boxes' edges", async () => {

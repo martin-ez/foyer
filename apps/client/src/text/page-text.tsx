@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { feel } from "../design/motion";
 import {
   blockLooks,
   colours,
@@ -16,8 +17,9 @@ import { useStickerDrag } from "../page/sticker-drag";
 import { useKeepPointer } from "./keep-pointer";
 import { LineEditor, type LineLooks } from "./line-editor";
 import type { TextEditing } from "./text-editing";
-import { groupMovedTo, narrowestGroup, widestGroup } from "./text-groups";
+import { groupMovedTo, groupWidthWithin } from "./text-groups";
 import type { ShownGroup } from "./text-layout";
+import { lineHeightOf, wordsDropOf } from "./text-rows";
 import { WriterMark } from "./writer-mark";
 
 /** The views over a page's text, in its own points, for a `PageSheet` to hold: one over what shows
@@ -102,16 +104,17 @@ function TextTarget({
   onDragging: (moving: { groupId: string; by: Point } | null) => void;
 }) {
   const { group, height, text, box } = laidOut;
-  const to = (by: Point): Point => groupMovedTo(group, by, box);
+  const to = (by: Point, landed: boolean): Point =>
+    groupMovedTo(group, by, box, landed && editing.onGuides);
   const drag = useStickerDrag(
     {
       dragged: (by) => {
-        const at = to(by);
+        const at = to(by, false);
         onDragging({ groupId: group.id, by: { x: at.x - group.x, y: at.y - group.y } });
       },
       dropped: (by) => {
         onDragging(null);
-        editing.move(group.id, to(by));
+        editing.move(group.id, to(by, true));
       },
       tapped: () => {
         onDragging(null);
@@ -156,10 +159,14 @@ function TextEditor({
   const { group, box } = laidOut;
   const [widening, setWidening] = useState<number | null>(null);
   const keep = useKeepPointer();
-  const width = Math.max(group.width + (widening ?? 0), narrowestGroup);
+  const widthBy = (by: number) => groupWidthWithin(group, group.width + by, box, editing.onGuides);
+  const width = widening === null ? group.width : widthBy(widening);
   const resize = useStickerDrag(
     {
-      dragged: ({ x }) => setWidening(x),
+      dragged: ({ x }) => {
+        if (editing.onGuides && widthBy(x) !== width) feel("step");
+        setWidening(x);
+      },
       dropped: ({ x }) => {
         setWidening(null);
         editing.resize(group.width + x);
@@ -179,7 +186,7 @@ function TextEditor({
         {
           left: box.x + group.x,
           top: box.y + group.y,
-          width: Math.min(width, widestGroup(group, box)),
+          width,
           zIndex: level,
         },
       ]}
@@ -206,13 +213,9 @@ function TextEditor({
 
 const pageLooks: LineLooks = {
   of: (kind) => {
-    const look = blockLooks[kind === "task" ? "paragraph" : kind];
-    return {
-      size: look.size,
-      lineHeight: Math.round(look.size * pageText.lineHeight),
-      bold: look.bold,
-      above: pageText.blockGap + look.above,
-    };
+    const block = kind === "task" ? "paragraph" : kind;
+    const { size, bold } = blockLooks[block];
+    return { size, lineHeight: lineHeightOf(block), bold, above: 0, drop: wordsDropOf(block) };
   },
   colour: pageText.colour,
   family: families.typed,
@@ -226,7 +229,6 @@ const styles = StyleSheet.create({
   held: { position: "absolute", pointerEvents: "none" },
   editor: {
     position: "absolute",
-    backgroundColor: colours.page,
     outlineColor: colours.faint,
     outlineStyle: "dashed",
     outlineWidth: lines.hairline,

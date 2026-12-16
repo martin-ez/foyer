@@ -42,6 +42,9 @@ export type WaitingText = { group: TextGroup; block: TextBlock; box: Box };
  *  someone else is writing in. */
 export type TextEditing = {
   editable: boolean;
+  /** Whether the page's text sits on its guides, whose rows and columns placing, moving and
+   *  narrowing it keep to. */
+  onGuides: boolean;
   /** Who else is writing in which of the page's lines. */
   writers: Writers;
   /** Whether the next tap on the page puts new text there. */
@@ -76,9 +79,9 @@ export type TextEditing = {
   finish(): void;
 };
 
-/** Edits the text on a page, unless `readOnly`, and on the pages in `inBoxes`, offering `extras`
- *  in its menu of kinds. Sends a block when typing pauses or the caret leaves it, ends offline or on
- *  another page, and while `live` has the device on the page, keeps others off the caret's line. */
+/** Edits a page's text, unless `readOnly`, on its guides if `onGuides`, and in `inBoxes`' boxes,
+ *  with `extras` in its menu of kinds. Sends a block when typing pauses or the caret leaves it,
+ *  ends offline or on another page, and while `live` has it there, keeps others off its line. */
 export function useTextEditing(
   pageId: string,
   page: PageSize,
@@ -88,6 +91,7 @@ export function useTextEditing(
   readOnly = false,
   inBoxes: readonly PageInBox[] = noBoxes,
   extras: readonly LineExtra[] = noExtras,
+  onGuides = false,
 ): TextEditing {
   const editable = !readOnly && state.status === "up-to-date";
   const onPage = live.pageId === pageId;
@@ -220,6 +224,7 @@ export function useTextEditing(
 
   return {
     editable,
+    onGuides,
     writers,
     placing,
     groupId,
@@ -235,7 +240,7 @@ export function useTextEditing(
     cancelPlacing: () => setPlacing(false),
     place: (tap) => {
       if (!editable) return;
-      const spot = newTextSpot(pageId, page, inBoxes, tap);
+      const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
       const made = sync.addText(spot.pageId, spot.at, spot.width, "");
       startEditing(made.groupId);
       typing.caretAt(made.blockId, { start: 0, end: 0 });
@@ -247,7 +252,7 @@ export function useTextEditing(
         return;
       }
       finish();
-      const spot = newTextSpot(pageId, page, inBoxes, tap);
+      const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
       const box = boxesShownOn(pageId, page, inBoxes).get(spot.pageId) ?? { x: 0, y: 0, ...page };
       const made = create(TextGroupSchema, {
         id: newId(),
@@ -293,7 +298,7 @@ export function useTextEditing(
     },
     resize: (width) => {
       if (!group || !editable) return;
-      const fits = groupWidthWithin(group, width, shown);
+      const fits = groupWidthWithin(group, width, shown, onGuides);
       if (fits !== group.width) sync.resizeTextGroup(group.id, fits);
     },
     move: (moved, to) => {

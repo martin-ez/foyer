@@ -487,29 +487,32 @@ export const lines = {
  *  tall its small letters are, how wide its pen is, and the line it draws under the words. */
 export const handwriting = { letters: 8.5, pen: lines.stroke, underline: lines.hairline } as const;
 
-/** How typed text is laid out on pages, in the page's own points: its colour, how far apart its
- *  blocks are, how far each level of a list is indented, and the column a list's markers take. */
+/** How typed text is laid out on pages, in the page's own points: its colour, the rows it sits on,
+ *  as far apart as a notebook page's guides, and a list's markers and indents, a square each. */
 export const pageText = {
   colour: colours.black,
-  lineHeight: 1.35,
-  blockGap: 4,
-  indentStep: 18,
-  markerWidth: 16,
+  row: notebookPrint.guides.apart,
+  /** How far each line's baseline sits above its row's guide, as a share of its size. */
+  lift: 0.045,
+  /** How far the typed face reaches above and below its baseline, as shares of its size. */
+  face: { ascent: 1.025, descent: 0.275 },
+  indentStep: notebookPrint.guides.apart,
+  markerWidth: notebookPrint.guides.apart,
   /** The family emoji are drawn in on pages. */
   emojiFamily: "Noto Color Emoji",
   /** The dashed line under text the page cuts off: its width, and its dashes and gaps. */
   cut: { width: 3, dashes: [6, 4] },
 } as const;
 
-/** How each kind of block on a page looks: its size in points, whether it's bold, and the space
- *  above it when another block comes before it. */
-export const blockLooks: Record<TextBlockKind, { size: number; bold: boolean; above: number }> = {
-  paragraph: { size: 12, bold: false, above: 0 },
-  heading1: { size: 22, bold: true, above: 10 },
-  heading2: { size: 17, bold: true, above: 8 },
-  heading3: { size: 14, bold: true, above: 6 },
-  bulleted: { size: 12, bold: false, above: 0 },
-  numbered: { size: 12, bold: false, above: 0 },
+/** How each kind of block on a page looks: its size in points, whether it's bold, and how many of
+ *  the page's rows each of its lines takes. Blocks have no space between them of their own. */
+export const blockLooks: Record<TextBlockKind, { size: number; bold: boolean; rows: number }> = {
+  paragraph: { size: 12, bold: false, rows: 1 },
+  heading1: { size: 22, bold: true, rows: 2 },
+  heading2: { size: 17, bold: true, rows: 2 },
+  heading3: { size: 14, bold: true, rows: 1 },
+  bulleted: { size: 12, bold: false, rows: 1 },
+  numbered: { size: 12, bold: false, rows: 1 },
 };
 
 /** One shadow, in points, with its blur as CSS measures it: dropped behind, or inset within, and
