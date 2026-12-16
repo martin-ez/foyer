@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334 and #523
+Decided in #10, #30, #51, #334, #523 and #764
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page, or deciding what happens when two people edit the same text.
 
@@ -30,6 +30,7 @@ Decided in #10, #30, #51, #334 and #523
 - **Drawing:**
   - Text keeps its size on the page, like paper, and people zoom to read it. It ignores the system's text size, which would break identical layout. A screen reader reads each group through an accessibility element over it.
   - Skia lays text out once, in page points, and only scales the drawing to zoom (#3).
+  - Text sits on rows as far apart as a notebook page's guides, 18 points, on every page and on blank paper too. Each line takes whole rows, two for a first or second heading and one for anything else, with its baseline on the guide at their foot, and blocks have no space of their own between them. On a page printed with a notebook's guides, new text starts at the left margin and runs to the right one, and a group moved or narrowed lands on the guides' rows and columns, never past the margin. The rows decide layout only: nothing stored changed when they came in, so text already typed moved onto them and ink beside it stayed where it was.
   - Text is drawn in IBM Plex Sans and emoji in Noto Color Emoji, both bundled with the apps (emoji loaded only when a page has some) and under the SIL Open Font License, so emoji lay out the same everywhere. Which fonts is a design choice.
 
 Not built yet: locks, #51. Until then, the edit made last wins on a whole block.
@@ -38,6 +39,7 @@ Not built yet: locks, #51. Until then, the edit made last wins on a whole block.
 - Markdown keeps text simple and portable, and blocks make switching a line's type easy.
 - Groups placed on the page keep text as tangible as everything else, and let ink over a block stay with it.
 - Text must lay out identically everywhere, so ink stays aligned with it.
+- Text on the paper's own rows lines up with the guides and with ink written beside it, as on paper. Households held little typed text when the rows came in, so moving it once cost less than storing each block's spacing.
 - Orders that fit between each other let two offline devices add blocks without renumbering.
 - Escaping keeps text as typed, and one way of writing each block lets the household check it.
 - Text is small, so holding all of it lets notes and search work without opening each page.
@@ -50,6 +52,7 @@ Not built yet: locks, #51. Until then, the edit made last wins on a whole block.
 - Integer block numbers: inserting renumbers the rest, and offline inserts clash.
 - Sending text on every key.
 - Following the system's text size.
+- Keeping the spacing text was typed with, block by block, when the rows came in: it would have to be stored for every block.
 - The system's emoji fonts, which differ between the iPad and the web and change line breaks (#3).
 - Merging concurrent edits (operational transformation or a text CRDT): complex.
 - The edit made last wins on a whole block, for good: it silently loses someone's text.

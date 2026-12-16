@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
-import { spacing } from "../design/tokens";
+import { pageText, spacing } from "../design/tokens";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
@@ -167,7 +167,8 @@ function ShownPage({
   );
   const pageItem = page.kind === "item" ? state.items.get(page.itemId) : undefined;
   const archived = pageItem !== undefined && archivedSpaceOf(state, pageItem) !== undefined;
-  const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes);
+  const onGuides = page.kind === "item";
+  const editing = useTextEditing(pageId, size, state, sync, archived, inBoxes, onGuides);
   const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
   const waits = useRef({ editing, at: textWaits?.at });
   waits.current = { editing, at: textWaits?.at };
@@ -184,7 +185,7 @@ function ShownPage({
     const edited = text.find(({ group }) => group.id === editing.groupId);
     const top = edited?.blocks.find(({ id }) => id === editing.focusedBlockId)?.top ?? 0;
     if (!edited) return;
-    const y = Math.min(edited.group.y + top + 24, edited.box.height - 12);
+    const y = Math.min(edited.group.y + top + pageText.row, edited.box.height - 12);
     editing.split({ x: edited.group.x, y });
   };
   const tapPage = (at: Point) => {

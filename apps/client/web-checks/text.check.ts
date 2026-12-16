@@ -7,12 +7,13 @@ import {
   test,
   type WebSocketRoute,
 } from "@playwright/test";
-import { sizes } from "../src/design/tokens";
+import { notebookPrint, sizes } from "../src/design/tokens";
 import { fittedCamera, openingCamera } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openDayInWeek } from "./calendar-pages";
 import { fingerOn, onPhone, openCard } from "./moving";
+import { chooseGuides, expectOnFreshPage, freshPage, openNotebookOf } from "./notes";
 import { choosePageTool, pageToolsMenu } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
@@ -354,4 +355,66 @@ test("says in a phone's page tools menu that text can't be added while offline",
   await expect(page.getByText("Text can't be changed while offline.")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Add text" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Stick something here" })).toBeVisible();
+});
+
+test("sets text typed on a note's page on its guides: across the page, narrowed by squares and moved onto rows", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwn(page);
+  await openNotebookOf(page, space);
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  const sheet = freshPage(page);
+  const square = notebookPrint.guides.apart;
+  const onGuide = (value: number) => Math.abs(value - Math.round(value));
+
+  await choosePageTool(page, "Add text");
+  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+  const paper = await boxOf(sheet);
+  await page.mouse.click(paper.x + paper.width * 0.6, paper.y + paper.height * 0.3);
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await page.keyboard.type("# Seed swap");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("At the church hall, from 10 till 12");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- tomato seeds, the cherry ones");
+  await done(page);
+  const swap = textGroupNamed(page, /^Seed swap/);
+  const typed = await boxOf(swap);
+  const scale = typed.height / (4 * square);
+  expect(typed.width / scale).toBeCloseTo(a4Portrait.width - 2 * notebookPrint.guides.sides, 0);
+
+  await chooseGuides(page, "Lined");
+
+  await choosePageTool(page, "Add text");
+  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+  const above = await boxOf(swap);
+  await page.mouse.click(
+    above.x + above.width * 0.2,
+    above.y + above.height + 3.5 * square * scale,
+  );
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await page.keyboard.type("Bring envelopes");
+  await saveScreenshot(page, testInfo, "text-on-guides-typing");
+  await done(page);
+  const below = await boxOf(textGroupNamed(page, "Bring envelopes"));
+  const first = await boxOf(swap);
+  expect(below.x).toBeCloseTo(first.x, 0);
+  expect((below.y - first.y) / (square * scale)).toBeCloseTo(7, 1);
+  await saveScreenshot(page, testInfo, "text-on-guides");
+
+  await chooseGuides(page, "Grid");
+  await swap.click();
+  await drag(page, page.getByLabel("Width of the text"), { x: -typed.width / 2, y: 0 });
+  await saveScreenshot(page, testInfo, "text-on-guides-narrowed");
+  await done(page);
+  await expect.poll(async () => (await boxOf(swap)).width).toBeLessThan(typed.width * 0.6);
+  const narrowed = await boxOf(swap);
+  expect(onGuide(narrowed.width / (square * scale))).toBeLessThan(0.05);
+
+  await drag(page, swap, { x: 1.3 * square * scale, y: 2.4 * square * scale });
+  await expect.poll(async () => (await boxOf(swap)).y).toBeGreaterThan(narrowed.y + square * scale);
+  const moved = await boxOf(swap);
+  expect((moved.x - narrowed.x) / (square * scale)).toBeCloseTo(1, 1);
+  expect((moved.y - narrowed.y) / (square * scale)).toBeCloseTo(2, 1);
 });

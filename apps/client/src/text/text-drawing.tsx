@@ -48,14 +48,14 @@ function GroupDrawing({
             <Paragraph
               paragraph={block.marker}
               x={x + block.markerLeft}
-              y={y + block.top}
+              y={y + block.top + block.drop}
               width={pageText.markerWidth}
             />
           ) : null}
           <Paragraph
             paragraph={block.paragraph}
             x={x + block.left}
-            y={y + block.top}
+            y={y + block.top + block.drop}
             width={block.width}
           />
         </Group>

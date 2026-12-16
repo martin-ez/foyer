@@ -7,6 +7,7 @@ import {
   type TextBlockContent,
 } from "@foyer/shared";
 import type { TextBlock, TextGroup } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { notebookPrint } from "../design/tokens";
 import { type PageInBox, pageAt } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
 
@@ -79,17 +80,31 @@ export function newGroupSpot(tap: Point, page: PageSize): { at: Point; width: nu
   return { at: { x, y }, width };
 }
 
+/** Where a new text group goes on a page whose text sits on its guides, such as an item's page,
+ *  when someone taps it to put it there, and how wide it is: at the left margin, with its top on
+ *  the row the tap is in, from the guides' first row to their last, and running to the right
+ *  margin. */
+export function newGroupOnGuides(tap: Point, page: PageSize): { at: Point; width: number } {
+  const { top, sides, bottom, apart } = notebookPrint.guides;
+  const rows = Math.max(Math.floor((page.height - bottom - top) / apart + leeway), 1);
+  const row = Math.floor((tap.y - top) / apart + leeway);
+  const y = top + Math.min(Math.max(row, 0), rows - 1) * apart;
+  return { at: { x: sides, y }, width: Math.max(page.width - 2 * sides, 1) };
+}
+
 /** Where new text goes when someone taps a page to put it there: on the page of a box the tap is
  *  within, such as a day's column on its week, at the same spot of that page and fitted within
- *  the box, or else on the page itself, as `newGroupSpot` puts it. */
+ *  the box, or else on the page itself, as `newGroupSpot` puts it, or `newGroupOnGuides` when its
+ *  text sits `onGuides`. */
 export function newTextSpot(
   pageId: string,
   page: PageSize,
   inBoxes: readonly PageInBox[],
   tap: Point,
+  onGuides = false,
 ): { pageId: string; at: Point; width: number } {
   const inBox = pageAt(inBoxes, tap);
-  if (!inBox) return { pageId, ...newGroupSpot(tap, page) };
+  if (!inBox) return { pageId, ...(onGuides ? newGroupOnGuides : newGroupSpot)(tap, page) };
   return { pageId: inBox.page.pageId, ...newGroupSpot(inBox.at, inBox.page.box) };
 }
 
@@ -104,25 +119,65 @@ export function showsWithin(group: TextGroup, part: ShownPart): boolean {
 
 /** Where a group dragged by some distance goes, in its page's points: kept within what shows of
  *  its page, its left edge never further than leaves its width showing, and its top at least a
- *  line above the bottom. */
-export function groupMovedTo(group: TextGroup, by: Point, part: ShownPart): Point {
-  return {
-    x: Math.max(0, Math.min(group.x + by.x, part.width - Math.min(group.width, part.width))),
-    y: Math.max(0, Math.min(group.y + by.y, part.height - 12)),
-  };
+ *  line above the bottom. On a page whose text sits `onGuides`, it lands with its top on the
+ *  nearest of the page's rows and its left edge on the nearest column. */
+export function groupMovedTo(
+  group: TextGroup,
+  by: Point,
+  part: ShownPart,
+  onGuides = false,
+): Point {
+  const right = part.width - Math.min(group.width, part.width);
+  const bottom = part.height - 12;
+  const x = Math.max(0, Math.min(group.x + by.x, right));
+  const y = Math.max(0, Math.min(group.y + by.y, bottom));
+  if (!onGuides) return { x, y };
+  const { top, sides } = notebookPrint.guides;
+  return { x: nearestGuide(x, sides, 0, right), y: nearestGuide(y, top, 0, bottom) };
 }
 
 /** The widest a group can be made where it's shown: to the right edge of what shows of its page,
- *  or as wide as it already is, if it runs past it. */
-export function widestGroup(group: TextGroup, part: ShownPart): number {
-  return Math.max(group.width, part.width - group.x);
+ *  or to its right margin on a page whose text sits `onGuides`, or as wide as it already is, if it
+ *  runs past it. */
+export function widestGroup(group: TextGroup, part: ShownPart, onGuides = false): number {
+  const right = onGuides ? part.width - notebookPrint.guides.sides : part.width;
+  return Math.max(group.width, right - group.x);
 }
 
 /** How wide a group is made when someone widens or narrows it to a width: no narrower than
- *  `narrowestGroup`, and no wider than `widestGroup`. */
-export function groupWidthWithin(group: TextGroup, width: number, part: ShownPart): number {
-  return Math.max(narrowestGroup, Math.min(width, widestGroup(group, part)));
+ *  `narrowestGroup`, and no wider than `widestGroup`. On a page whose text sits `onGuides`, its
+ *  right edge goes to the nearest column, a whole number of squares from the left margin, or to
+ *  the right margin, and never past it. */
+export function groupWidthWithin(
+  group: TextGroup,
+  width: number,
+  part: ShownPart,
+  onGuides = false,
+): number {
+  const fitted = Math.max(narrowestGroup, Math.min(width, widestGroup(group, part, onGuides)));
+  const margin = part.width - notebookPrint.guides.sides;
+  const least = group.x + narrowestGroup;
+  if (!onGuides || least > margin) return fitted;
+  const right = group.x + fitted;
+  const column = nearestGuide(right, notebookPrint.guides.sides, least, margin);
+  const edge = Math.abs(margin - right) < Math.abs(column - right) ? margin : column;
+  return edge - group.x;
 }
+
+/** The guide nearest a place, among those `apart` from `first` and from `low` to `high`, or the
+ *  place itself, kept within them, if no guide lies between them. */
+function nearestGuide(at: number, first: number, low: number, high: number): number {
+  const { apart } = notebookPrint.guides;
+  const steps = (value: number) => (value - first) / apart;
+  const lowest = Math.ceil(steps(low) - leeway);
+  const highest = Math.floor(steps(high) + leeway);
+  if (highest < lowest) return Math.max(low, Math.min(at, high));
+  return first + Math.min(Math.max(Math.round(steps(at)), lowest), highest) * apart;
+}
+
+/** How far past a guide a place may lie, in steps, and still count as on it, for the sums of
+ *  sizes such as A4's that points can't hold exactly. */
+const leeway = 1e-6;
 
 /** The group nearest below another on its page, whose top is lower, which joining appends to it,
  *  or null. */
