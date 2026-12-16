@@ -5421,8 +5421,14 @@ describe("turning tasks", () => {
       const ideas = "019a8f4e-5c00-7000-8000-0000000000e4";
       startUpToDate(
         [
-          ...seedRows().filter(({ row }) => row.case !== "listLine"),
-          itemRow(8, { id: ideas, kind: ItemKind.NOTE, spaceId: personal.id, title: "Ideas" }),
+          ...seedRows().filter(({ row }) => row?.case !== "listLine"),
+          {
+            seq: 8n,
+            row: {
+              case: "item",
+              value: { id: ideas, kind: ItemKind.NOTE, spaceId: personal.id, title: "Ideas" },
+            },
+          },
           pageRow(9, { id: itemPageId(ideas), kind: PageKind.ITEM, itemId: ideas, guides: "dots" }),
         ],
         9,
