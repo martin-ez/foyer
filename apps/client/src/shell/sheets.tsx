@@ -32,6 +32,7 @@ import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
 import { useCovered, useInFront } from "./in-front";
 import { useKeyboardHeight } from "./keyboard-height";
+import { useHoldsReload } from "./reload-holds";
 import { pulledAway, type SheetPlace, type SheetWidth, sheetPlace } from "./sheet-place";
 
 const useNativeDriver = Platform.OS !== "web";
@@ -165,6 +166,7 @@ export function Sheet({
   const away = use(AwayContext);
   const latestClose = useRef(onClose);
   latestClose.current = onClose;
+  useHoldsReload(true);
   useLayoutEffect(() => {
     if (inFront)
       store.show({

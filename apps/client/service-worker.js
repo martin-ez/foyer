@@ -1,6 +1,6 @@
 // The web app's service worker, written into each export as `sw.js` with its version's files. The
 // app opens from the files it keeps, while a newer version keeps its own in the background and
-// takes over for the next open, keeping the version before for pages still open on it.
+// takes over, keeping the version before for pages still open on it until they reload.
 
 const files = /* files */ [];
 const version = /* version */ "";
@@ -10,6 +10,7 @@ const kept = `${keptPrefix}${version}`;
 const notes = "foyer-notes";
 const inUseNote = "/in-use";
 const revisionHeader = "X-Foyer-Revision";
+const downloadsAtOnce = 4;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(keepFiles().then(() => self.skipWaiting()));
@@ -35,9 +36,15 @@ async function keepFiles() {
   const earlier = (await caches.keys()).filter(
     (name) => name.startsWith(keptPrefix) && name !== kept,
   );
-  const each = await Promise.allSettled(files.map((file) => keepFile(cache, earlier, file)));
-  const failed = each.find(({ status }) => status === "rejected");
-  if (failed) throw failed.reason;
+  const waiting = [...files];
+  const failures = [];
+  const keepWaiting = async () => {
+    for (let file = waiting.shift(); file; file = waiting.shift()) {
+      await keepFile(cache, earlier, file).catch((failure) => failures.push(failure));
+    }
+  };
+  await Promise.all(Array.from({ length: downloadsAtOnce }, keepWaiting));
+  if (failures.length > 0) throw failures[0];
 }
 
 async function keepFile(cache, earlier, { url, revision }) {

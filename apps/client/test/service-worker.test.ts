@@ -61,11 +61,17 @@ class Network {
   files: Record<string, string> = {};
   online = true;
   readonly asked: string[] = [];
+  mostAtOnce = 0;
+  private answering = 0;
 
   readonly fetch = async (input: string | Request) => {
     const address = new URL(typeof input === "string" ? input : input.url, origin);
     this.asked.push(address.pathname);
     if (!this.online) throw new TypeError("Failed to fetch");
+    this.answering += 1;
+    this.mostAtOnce = Math.max(this.mostAtOnce, this.answering);
+    await new Promise((answered) => setTimeout(answered, 1));
+    this.answering -= 1;
     const file = address.pathname === "/" ? "index.html" : address.pathname.slice(1);
     const content = this.files[file];
     if (content === undefined) return new Response("not found", { status: 404 });
@@ -183,6 +189,18 @@ describe("the web app's service worker", () => {
       "/_expo/static/js/web/inbox-aaaa.js",
       "/canvaskit.wasm",
     ]);
+  });
+
+  it("downloads four files at a time, leaving room for the app's own requests", async () => {
+    const views = Array.from({ length: 10 }, (_, n) => [
+      `_expo/static/js/web/view-${n}.js`,
+      `${n}`,
+    ]);
+
+    await deploy({ ...first, ...Object.fromEntries(views) }).install();
+
+    expect(network.asked).toHaveLength(14);
+    expect(network.mostAtOnce).toBe(4);
   });
 
   it.each(["/", "/calendar", "/spaces/1?open=true", "/calendar/2026-12-16/"])(

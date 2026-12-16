@@ -46,6 +46,7 @@ import {
   reopened,
   sameOpen,
 } from "./layers-address";
+import { useHoldsReload } from "./reload-holds";
 import { useSheetsOverList } from "./sheets";
 
 const pullAfterPoints = 8;
@@ -215,6 +216,7 @@ function useLayersInAddress(store: LayersStore, inFront: string) {
     return ids.length > 0 ? { place: inFront, ids } : null;
   });
   const caughtUp = state.status === "up-to-date";
+  useHoldsReload(waiting !== null || [...all.values()].some((layers) => layers.length > 0));
   useEffect(() => {
     if (!waiting || !caughtUp) return;
     store.reopen(waiting.place, reopened(waiting.ids, state.items));

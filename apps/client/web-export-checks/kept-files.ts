@@ -34,5 +34,19 @@ export function scriptsInPage(page: Page): Promise<string[]> {
 
 /** Tells the open app it has come back into sight, as when someone switches back to it. */
 export async function backIntoSight(page: Page) {
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "visibilityState");
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+/** Tells the open app it has gone out of sight, as when someone switches to another app, until
+ *  `backIntoSight`. */
+export async function outOfSight(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    setTimeout(() => document.dispatchEvent(new Event("visibilitychange")));
+  });
 }

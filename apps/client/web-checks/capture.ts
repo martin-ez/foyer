@@ -37,6 +37,11 @@ export async function closeCapture(page: Page) {
   await expect(captureSheet(page)).toBeHidden();
 }
 
+/** Waits until the closed capture's sheet has left the page, and its line with it. */
+export async function captureGone(page: Page) {
+  await expect(page.getByRole("dialog", { name: "Capture", includeHidden: true })).toHaveCount(0);
+}
+
 /** The kind at the start of the capture's line, which says what it makes and lifts the kinds out
  *  of it. */
 export function kindButton(page: Page, kind?: Kind): Locator {

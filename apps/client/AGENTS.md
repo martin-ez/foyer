@@ -111,7 +111,8 @@ Paper moves in and out of sight all the time in Foyer, and a phone shows every s
 
 ## The web app's files
 
-- **The web app opens from the files its service worker keeps,** those of the last deploy it saw, and a new deploy reaches it at the next open. So the app must work against a backend a deploy ahead of it, as the iPad's must.
+- **The web app opens from the files its service worker keeps,** those of the last deploy it saw, and a new deploy reaches it later. So the app must work against a backend a deploy ahead of it, as the iPad's must.
+- **Hold the reload while it would lose something.** The web app reloads into a new deploy while it's out of sight. Open sheets and layers, unsaved changes and a focused field already hold it: anything else that keeps what someone did only in memory holds it too, with `useHoldsReload` in `src/shell/reload-holds.ts`.
 - **Every file the web app loads comes from its export,** in `public/` or imported, never from another site: the service worker keeps only the export's files, so anything else fails offline.
 
 ## Skia on the web
