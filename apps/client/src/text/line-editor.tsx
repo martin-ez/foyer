@@ -83,9 +83,8 @@ export type LineLook = {
 };
 
 /** How a place sets its lines: each kind's look, the ink and family of their words, how far a step
- *  in goes, how wide the column before a list item's words is, a task's ring, and the thread a
- *  line stepped in hangs from, run down from the ring of each line it's under, for the kinds that
- *  `threaded` says, if any. */
+ *  in goes, how wide the column before a list item's words is, a task's ring, and the thread down
+ *  from each ring a line stepped in is under, for the kinds `threaded` says. */
 export type LineLooks = {
   of(kind: LineKind): LineLook;
   colour: string;
@@ -989,9 +988,6 @@ function EditedLine({
   );
 }
 
-/** The threads a line `count` steps in hangs from, one under the ring of each line it's under,
- *  running from the gap above it to the gap below, so that they join the threads of the lines
- *  around it. The one under the line it's right under draws down as `drawing` goes to 1. */
 function Threads({
   count,
   looks,

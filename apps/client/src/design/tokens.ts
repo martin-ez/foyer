@@ -571,9 +571,8 @@ export const listLooks: Record<
 };
 
 /** A space's list: how far a line steps in, which is as wide as the column before a title, a
- *  task's ring, the thread run down from a parent's ring to what's under it, the ring on its second
- *  line that shows how many of its subtasks are done, and the line that offers a new task with the
- *  room its + takes. */
+ *  task's ring, the thread down from a parent's ring, the ring counting its subtasks done, and the
+ *  line that offers a new task with the room its + takes. */
 export const listText = {
   step: sizes.row.tick + spacing.medium,
   ring: sizes.row.tick,

@@ -69,10 +69,9 @@ const marks = {
   arrow: 2.7,
   ruled: 1.3,
   fine: 1.1,
-  /** A share ring's stroke, and how far in from the grid's edge its middle runs. */
   share: 3.2,
-  shareInset: 2.8,
 };
+const shareRadius = 9.2;
 
 const steppedLines: Mark[] = [
   { line: [4, 5, 20, 5] },
@@ -410,9 +409,9 @@ export function ShareRing({
   const width = marks.share * scale;
   const done = Math.max(0, Math.min(1, share));
   const centre = grid / 2;
-  const radius = centre - marks.shareInset;
-  const ring: Mark = { box: [centre - radius, centre - radius, radius * 2, radius * 2, radius] };
-  const drawn = done > 0 ? arc(centre, centre, radius, 90, 90 - 360 * done) : [];
+  const corner = centre - shareRadius;
+  const ring: Mark = { box: [corner, corner, shareRadius * 2, shareRadius * 2, shareRadius] };
+  const drawn = done > 0 ? arc(centre, centre, shareRadius, 90, 90 - 360 * done) : [];
   return (
     <View aria-hidden style={{ width: size, height: size }}>
       <View style={markStyle(ring, scale, width, track)} />

@@ -198,7 +198,7 @@ export function SpaceList({
     const details = item ? rowDetails(item, { today }) : [];
     const count = item?.kind === ItemKind.TASK ? counts.get(item.id) : undefined;
     if (!item || (details.length === 0 && !count)) return null;
-    const shown = count ? <Subtasks count={count} details={details} /> : null;
+    const shown = count ? <SubtasksThenDetails count={count} details={details} /> : null;
     if (details.length === 0) return shown;
     const said = details.map(({ text }) => text);
     return (
@@ -279,9 +279,7 @@ export function SpaceList({
   );
 }
 
-/** A task's second line once it has subtasks: how many are done, as a ring and in words, before
- *  its other `details`, such as its date. */
-function Subtasks({
+function SubtasksThenDetails({
   count,
   details,
 }: {
