@@ -8,6 +8,7 @@ import {
 } from "../web-checks/capture";
 import {
   addUnderOpenTask,
+  boxOf,
   closeItem,
   documentLine,
   itemGone,
@@ -15,7 +16,7 @@ import {
   openFromList,
   taskLine,
 } from "../web-checks/tasks";
-import { inView, openHousehold, restingMiddleOf, spaces, tap, test } from "./motion";
+import { inView, openHousehold, restingMiddleOf, spaces, tap, test, untilStill } from "./motion";
 
 const task = spaces.House[0];
 const parent = spaces.House[7];
@@ -152,4 +153,30 @@ test("goes back from a task to the one it's under", async ({ page, measure }) =>
     arrived: () => itemGone(page, under),
   });
   await closeItem(page, parent);
+});
+
+test("indents a task under the one above, its thread drawing down to it", async ({
+  page,
+  measure,
+}) => {
+  const line = taskLine(page, spaces.House[1]);
+  const leftOf = async () => (await boxOf(line)).x;
+  const outdented = async () => {
+    await line.click();
+    const outer = await leftOf();
+    const above = (await boxOf(taskLine(page, spaces.House[0]))).x;
+    if (outer > above + 1) await page.keyboard.press("Shift+Tab");
+    await untilStill(page);
+    return Math.min(outer, above);
+  };
+  let outer = 0;
+  await measure("indents a task under the one above", {
+    prepare: async () => {
+      outer = await outdented();
+    },
+    act: () => page.keyboard.press("Tab"),
+    arrived: () => expect.poll(leftOf).toBeGreaterThan(outer + 1),
+  });
+  await outdented();
+  await page.keyboard.press("Escape");
 });

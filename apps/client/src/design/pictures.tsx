@@ -62,7 +62,16 @@ const pageOutline: Mark[] = [
   { line: [7, 21, 7, 3] },
 ];
 const sheet: Mark = { box: [5, 3, 14, 18, 0] };
-const marks = { stroke: 2, outline: 1.6, tick: 2.9, arrow: 2.7, ruled: 1.3, fine: 1.1 };
+const marks = {
+  stroke: 2,
+  outline: 1.6,
+  tick: 2.9,
+  arrow: 2.7,
+  ruled: 1.3,
+  fine: 1.1,
+  share: 3.2,
+};
+const shareRadius = 9.2;
 
 const steppedLines: Mark[] = [
   { line: [4, 5, 20, 5] },
@@ -376,6 +385,38 @@ export function Picture({
     <View aria-hidden style={{ width: size, height: size }}>
       {drawing.marks.map((mark, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a drawing's marks never change order.
+        <View key={index} style={markStyle(mark, scale, width, colour)} />
+      ))}
+    </View>
+  );
+}
+
+/** How much of something is done, as a ring `size` points across: its `track` all the way round,
+ *  and the share done, from 0 to 1, drawn over it in `colour`, clockwise from the top. Screen
+ *  readers skip it, so what it counts must be said beside it. */
+export function ShareRing({
+  share,
+  size,
+  colour,
+  track,
+}: {
+  share: number;
+  size: number;
+  colour: string;
+  track: string;
+}) {
+  const scale = size / grid;
+  const width = marks.share * scale;
+  const done = Math.max(0, Math.min(1, share));
+  const centre = grid / 2;
+  const corner = centre - shareRadius;
+  const ring: Mark = { box: [corner, corner, shareRadius * 2, shareRadius * 2, shareRadius] };
+  const drawn = done > 0 ? arc(centre, centre, shareRadius, 90, 90 - 360 * done) : [];
+  return (
+    <View aria-hidden style={{ width: size, height: size }}>
+      <View style={markStyle(ring, scale, width, track)} />
+      {drawn.map((mark, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: an arc's marks never change order.
         <View key={index} style={markStyle(mark, scale, width, colour)} />
       ))}
     </View>

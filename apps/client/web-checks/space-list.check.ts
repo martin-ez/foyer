@@ -69,7 +69,7 @@ test("opens a new space with the caret in its first line, its hint gone at the f
   expect(await listLines(page, space)).toEqual(["Seeds to buy"]);
 });
 
-test("writes a list as one document, its headings, text and tasks typed in place, kept after a reload and on another device", async ({
+test("writes a list as one document, its headings, text and tasks typed in place, kept after a reload and on another device, a task counting the subtasks done", async ({
   page,
 }, testInfo) => {
   await page.keyboard.type("Everything for the garden this year.");
@@ -118,6 +118,10 @@ test("writes a list as one document, its headings, text and tasks typed in place
   await upToDate(page);
   await openSpace(page, space);
   await expect.poll(() => listLines(page, space)).toEqual(written);
+
+  await expect(page.getByLabel("0 of 1 subtasks done", { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Done: Measure the east bed" }).click();
+  await expect(page.getByLabel("1 of 1 subtasks done", { exact: true })).toBeVisible();
 });
 
 test("ticks a task in its place, and opens it from its line", async ({ page }, testInfo) => {

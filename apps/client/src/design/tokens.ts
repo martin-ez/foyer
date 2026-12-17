@@ -571,10 +571,13 @@ export const listLooks: Record<
 };
 
 /** A space's list: how far a line steps in, which is as wide as the column before a title, a
- *  task's ring, and the line that offers a new task with the room its + takes. */
+ *  task's ring, the thread down from a parent's ring, the ring counting its subtasks done, and the
+ *  line that offers a new task with the room its + takes. */
 export const listText = {
   step: sizes.row.tick + spacing.medium,
   ring: sizes.row.tick,
+  thread: { width: lines.hairline, colour: colours.rule },
+  subtasks: { ring: 11, gap: spacing.extraSmall, done: colours.faint, track: colours.rule },
   newTask: {
     look: { family: "typed", weight: "regular", size: 14.5, colour: "outline" } as TextLook,
     above: 6,
