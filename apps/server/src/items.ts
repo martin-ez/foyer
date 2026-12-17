@@ -776,9 +776,9 @@ export function moveIntoSpace(
 
 const theirPages = `(SELECT id FROM pages WHERE item_id IN ${inJson})`;
 
-/** Deletes an item, its stickers, completions, lines and pages with what's on them, leaving
- *  tombstones for the members who saw them. Items still under it move up, with stickers placed on
- *  their new page at the household's time `now`. Deleting it again has no effect. */
+/** Deletes an item, its stickers, completions, statements, lines and pages with what's on them,
+ *  leaving tombstones for the members who saw them. Items still under it move up, with stickers
+ *  placed on their new page at the household's time `now`. Deleting it again has no effect. */
 export function deleteItem(
   sql: SqlStorage,
   memberId: string,
@@ -944,6 +944,12 @@ function deleteLeaves(
       ids,
     )
     .toArray();
+  const statements = sql
+    .exec<{ id: string; item_id: string }>(
+      `DELETE FROM debt_statements WHERE item_id IN ${inJson} RETURNING id, item_id`,
+      ids,
+    )
+    .toArray();
   const lines = sql
     .exec<{ id: string; parent_id: string }>(
       `DELETE FROM list_lines WHERE parent_id IN ${inJson} RETURNING id, parent_id`,
@@ -961,6 +967,9 @@ function deleteLeaves(
   }));
   for (const { id, item_id } of completions) {
     of[turnOf.get(item_id) ?? 0]?.carried.push({ kind: "completion", id });
+  }
+  for (const { id, item_id } of statements) {
+    of[turnOf.get(item_id) ?? 0]?.carried.push({ kind: "debt_statement", id });
   }
   for (const { id, parent_id } of lines) {
     of[turnOf.get(parent_id) ?? 0]?.carried.push({ kind: "list_line", id });
@@ -1032,6 +1041,7 @@ function carriedBy(sql: SqlStorage, itemIds: readonly string[]): RowKey[] {
       .map(({ id }): RowKey => ({ kind, id }));
   return [
     ...keys("completion", `SELECT id FROM completions WHERE item_id IN ${inJson}`),
+    ...keys("debt_statement", `SELECT id FROM debt_statements WHERE item_id IN ${inJson}`),
     ...keys("list_line", `SELECT id FROM list_lines WHERE parent_id IN ${inJson}`),
     ...keys("page", `SELECT id FROM pages WHERE item_id IN ${inJson}`),
     ...keys("sticker", `SELECT id FROM stickers WHERE page_id IN ${theirPages}`),
