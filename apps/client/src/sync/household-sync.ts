@@ -1068,25 +1068,14 @@ export class HouseholdSync {
     this.#make("changing a line", { case: "listLineEdit", value: { lineId, markdown } });
   }
 
-  /** Deletes a task or a note, its stickers on every page, and its pages. The items under it are
-   *  deleted with it, all or none, or moved up to its own parent or to the top of its space, each
-   *  with its sticker on its new page. */
+  /** Deletes a task or a note, its stickers on every page, and its pages, in one action with what
+   *  happens to the items under it: deleted with it, or moved up to its own parent or to the top of
+   *  its space, in their order, each with its sticker in a spot of its own on its new page. */
   deleteTask(itemId: string, under: ItemsUnderDeleted = "delete"): void {
     const item = this.#state.items.get(itemId);
     const title = item ? titleOf(item) : "a task";
-    const deletions =
-      item && under === "delete"
-        ? itemsUnder(itemId, this.#state.items.values())
-            .reverse()
-            .map((id): ChangeInit => ({ case: "itemDelete", value: { itemId: id } }))
-        : [];
-    if (item && under !== "delete") {
-      const target = under === "move-up" && item.parentId ? item.parentId : null;
-      for (const child of [...this.#state.items.values()].filter((i) => i.parentId === itemId)) {
-        this.putUnder(child.id, target);
-      }
-    }
-    this.#make(`deleting “${title}”`, ...deletions, { case: "itemDelete", value: { itemId } });
+    const clearing = item ? this.#clearingUnder(item, under) : [];
+    this.#make(`deleting “${title}”`, ...clearing, { case: "itemDelete", value: { itemId } });
   }
 
   /** Deletes tasks in one action, each with everything under it, as `deleteTask` deletes one. */
@@ -1861,6 +1850,18 @@ export class HouseholdSync {
         ? []
         : this.#stickOnBody(parent.id, itemId, stickerKindOf(item), layout);
     return [set, ...removals, ...placing];
+  }
+
+  #clearingUnder(item: Item, under: ItemsUnderDeleted): ChangeInit[] {
+    if (under === "delete") {
+      return itemsUnder(item.id, this.#state.items.values())
+        .reverse()
+        .map((id): ChangeInit => ({ case: "itemDelete", value: { itemId: id } }));
+    }
+    const target = under === "move-up" && item.parentId ? item.parentId : null;
+    if (target !== null && !this.#state.items.has(target)) return [];
+    const layout = this.#layout();
+    return this.#childrenOf(item).flatMap((child) => this.#puttingUnder(child, target, layout));
   }
 
   #hasAnythingToLose(itemId: string): boolean {
