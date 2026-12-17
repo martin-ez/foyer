@@ -267,7 +267,7 @@ test("a line's grip, or a finger held on it, lifts it with the lines under it, a
 
 test("a line let go away from its text lands on the page's guides as text of its own", async ({
   page,
-}) => {
+}, testInfo) => {
   await typeShopping(page);
   const pageBox = await boxOf(freshPage(page));
 
@@ -275,4 +275,5 @@ test("a line let go away from its text lands on the page's guides as text of its
 
   await expectLines(page, ["Shopping", "Eggs"]);
   await expect(page.getByRole("button", { name: /Milk/ })).toBeVisible();
+  await saveScreenshot(page, testInfo, "typing-line-away");
 });
