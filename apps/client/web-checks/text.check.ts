@@ -400,9 +400,8 @@ test("says in a phone's page tools menu that text can't be added while offline",
     socket.connectToServer();
     connection = socket;
   });
-  await openSpaceOfItsOwn(page);
-  const task = await addTask(page, `Offline ${Date.now()}`);
-  await taskRow(page, task).click();
+  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 7));
+  await expect(openPage(page, day)).toBeVisible();
   const menu = pageToolsMenu(page);
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "Add text" })).toBeVisible();

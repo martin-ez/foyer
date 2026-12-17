@@ -174,8 +174,8 @@ export async function typeOn(page: Page, sheet: Locator, text: string) {
 
 /** Opens Stick on this page for the open notebook page, `sheet`, which has no tools around it: with
  *  / on its paper, near its foot, then Stick something. */
-export async function stickOnNotebookPage(page: Page, sheet: Locator) {
-  await tapThePaper(page, sheet, { x: 0.5, y: 0.75 });
+export async function stickOnNotebookPage(page: Page, sheet: Locator, at = { x: 0.5, y: 0.75 }) {
+  await tapThePaper(page, sheet, at);
   await page.keyboard.type("/stick");
   await page
     .getByRole("menu", { name: "Turn into", exact: true })
@@ -210,16 +210,20 @@ export function stuckHere(page: Page): Locator {
   return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
 }
 
-/** Sticks the `kind` titled `title` on the open notebook page `sheet` from its sticking sheet, where
- *  it's offered as `Stick <kind> “<title>”` and then `elsewhere`, such as where it lives. */
+/** Sticks the `kind` titled `title` on the open notebook page `sheet`, tapped `at` (high on its
+ *  right unless given), from its sticking sheet, which offers it as `Stick <kind> “<title>”`
+ *  followed by `elsewhere`. */
 export async function stickHere(
   page: Page,
   sheet: Locator,
   kind: "task" | "note" | "event",
   title: string,
-  elsewhere = "",
+  {
+    elsewhere = "",
+    at = { x: 0.75, y: 0.2 },
+  }: { elsewhere?: string; at?: { x: number; y: number } } = {},
 ) {
-  await stickOnNotebookPage(page, sheet);
+  await stickOnNotebookPage(page, sheet, at);
   const sticking = stickingSheet(page);
   await sticking.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
   await sticking.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();

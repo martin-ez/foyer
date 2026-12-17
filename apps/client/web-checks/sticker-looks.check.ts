@@ -67,7 +67,8 @@ test("draws a task's sticker with its tick, its title and its date under it, tic
   );
   const jobs = `House jobs ${Date.now()}`;
   await noteWithTask(page, space, jobs, plumber);
-  for (const title of [bins, boiler]) await stickHere(page, notePage(page, jobs, 1), "task", title);
+  await stickHere(page, notePage(page, jobs, 1), "task", bins);
+  await stickHere(page, notePage(page, jobs, 1), "task", boiler);
   await stickerOf(page, plumber).click();
   await openDetails(page, plumber);
   await page.getByLabel("Date", { exact: true }).fill(later.date);

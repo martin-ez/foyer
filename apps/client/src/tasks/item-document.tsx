@@ -14,7 +14,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PictureButton } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text, useLayout } from "../design/styles";
-import { colours, documents, sizes, spacing, textStyle } from "../design/tokens";
+import {
+  colours,
+  documents,
+  holdToLift,
+  sizes,
+  spacing,
+  lines as strokes,
+  textStyle,
+} from "../design/tokens";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { pagesOfNote, spokenNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
@@ -31,6 +39,7 @@ import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
 import { LineEditor, type LineLook, type LineLooks, type LineRow } from "../text/line-editor";
+import { liftSlop } from "../text/line-lifting";
 import type { Line, LineKind } from "../text/lines";
 import { useDocumentEditing } from "./document-editing";
 import { headLine } from "./item-head";
@@ -71,6 +80,7 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
   const insets = useSafeAreaInsets();
   const [changing, setChanging] = useState<{ itemId: string; changing: Changing } | null>(null);
   const atTop = useRef(true);
+  const pull = usePullAtTop(handle, atTop);
   const archived = archivedSpaceOf(state, item) !== undefined;
   const ticked = useMemo(
     () => whoTicked(state.items, state.completions.values()),
@@ -101,7 +111,9 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
 
   const rowOf = (line: Line): LineRow | null => {
     const child = state.items.get(line.id);
-    if (!child || child.parentId !== item.id) return null;
+    if (!child || child.parentId !== item.id) {
+      return line.kind === "task" ? { mark: <WaitingRing /> } : null;
+    }
     if (child.kind === ItemKind.TASK) {
       const ink = inkOf(child.id);
       const details = rowDetails(child, { today });
@@ -150,7 +162,7 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
         onBack={goBack}
         onClose={close}
       />
-      <View style={styles.fill} {...(phone ? pullAtTop(handle, atTop) : null)}>
+      <View style={styles.fill} {...(phone ? pull : null)}>
         <ScrollView
           style={styles.fill}
           contentContainerStyle={[styles.lines, { paddingBottom: insets.bottom + spacing.large }]}
@@ -335,6 +347,11 @@ function HeadTick({
   );
 }
 
+function WaitingRing() {
+  const ink = useTickInk(null);
+  return <RingTick size={lines.ring} line={strokes.stroke} ink={ink} pressed={false} />;
+}
+
 function DoneTitle({ title, ink, onOpen }: { title: string; ink: string; onOpen: () => void }) {
   const ticking = useTickInk(ink);
   return (
@@ -398,12 +415,27 @@ function opens(layer: Opened | null, item: Item): boolean {
   return layer?.kind === "notebook" && layer.noteId === item.id;
 }
 
-function pullAtTop(handle: LayerHandle, atTop: { current: boolean }): ViewProps {
+type Touch = { x: number; y: number; at: number; moved: boolean };
+
+function usePullAtTop(handle: LayerHandle, atTop: { current: boolean }): ViewProps {
+  const touch = useRef<Touch | null>(null);
   const takes = handle.props.onMoveShouldSetResponderCapture;
+  const heldStill = () => {
+    const now = touch.current;
+    return now !== null && !now.moved && Date.now() - now.at >= holdToLift;
+  };
   return {
     ...handle.props,
+    onTouchStart: ({ nativeEvent }: GestureResponderEvent) => {
+      touch.current = { x: nativeEvent.pageX, y: nativeEvent.pageY, at: Date.now(), moved: false };
+    },
+    onTouchMove: ({ nativeEvent }: GestureResponderEvent) => {
+      const now = touch.current;
+      if (!now || now.moved || heldStill()) return;
+      now.moved = Math.hypot(nativeEvent.pageX - now.x, nativeEvent.pageY - now.y) > liftSlop;
+    },
     onMoveShouldSetResponderCapture: (event: GestureResponderEvent) =>
-      atTop.current && (takes?.(event) ?? false),
+      atTop.current && !heldStill() && (takes?.(event) ?? false),
   };
 }
 

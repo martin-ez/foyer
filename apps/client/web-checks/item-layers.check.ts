@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import { holdToLift } from "../src/design/tokens";
 import { oneViewport } from "./browser";
+import { fingerOn, middleOf, onPhone } from "./moving";
 import { freshPage, notePage, stickOnNotebookPage, tapThePaper } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { offline, saved, upToDate } from "./sync-status";
@@ -312,6 +314,48 @@ test("closes a task's document pulled down far enough, and springs back when let
 
   await expect(layer).toBeHidden();
   await expect(viewTitle(page)).toHaveText(space);
+});
+
+test("moves a line held in a phone's document down without pulling the document, which a quick pull from its lines closes", async ({
+  page,
+}) => {
+  test.skip(!onPhone(page), "Only a phone's document is pulled down from its lines.");
+  const title = await addTask(page, `Shop ${Date.now()}`);
+  await taskRow(page, title).click();
+  const layer = itemLayer(page, title);
+  await lyingStill(layer);
+  await layer.getByRole("textbox", { name: "Task" }).click();
+  for (const words of ["- Milk", "Eggs", "Oats"]) {
+    await page.keyboard.type(words);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Escape");
+  const bullets = layer.getByRole("textbox", { name: "Bulleted item" });
+  const words = () =>
+    bullets.evaluateAll((fields) => fields.map((field) => (field as HTMLTextAreaElement).value));
+  await expect.poll(words).toEqual(["Milk", "Eggs", "Oats"]);
+  const resting = await boxOf(layer);
+
+  const milk = await boxOf(bullets.first());
+  const held = middleOf(milk);
+  const finger = await fingerOn(page);
+  await finger.down(held);
+  await page.waitForTimeout(holdToLift + 200);
+  for (let step = 1; step <= 10; step++) {
+    await finger.move({ x: held.x, y: held.y + (milk.height * 2.2 * step) / 10 });
+  }
+  await finger.up();
+
+  await expect.poll(words).toEqual(["Eggs", "Oats", "Milk"]);
+  await expect.poll(async () => (await boxOf(layer)).y).toBeCloseTo(resting.y, 0);
+  const eggs = middleOf(await boxOf(bullets.first()));
+  await finger.down(eggs);
+  for (let step = 1; step <= 12; step++) {
+    await finger.move({ x: eggs.x, y: eggs.y + (resting.height * 0.6 * step) / 12 });
+  }
+  await finger.up();
+  await expect(layer).toBeHidden();
 });
 
 async function pull(page: Page, from: { x: number; y: number; width: number }, by: number) {

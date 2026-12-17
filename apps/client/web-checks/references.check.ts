@@ -108,7 +108,9 @@ test(
     await openNotebookOf(page, shared);
     const hall = `Book the hall ${Date.now()}`;
 
-    await newNote(page, hall, () => stickHere(page, freshPage(page), "note", note, ` in ${own}`));
+    await newNote(page, hall, () =>
+      stickHere(page, freshPage(page), "note", note, { elsewhere: ` in ${own}` }),
+    );
     await expect(noteStickerOf(page, note)).toBeVisible();
     await saved(page);
 
@@ -141,7 +143,7 @@ test("keeps a reference to a task in an archived space on the page, and doesn't 
   await openNotebookOf(page, space);
   const note = `Garden ${Date.now()}`;
   await newNote(page, note);
-  await stickHere(page, notePage(page, note, 1), "task", task, ` in ${elsewhere}`);
+  await stickHere(page, notePage(page, note, 1), "task", task, { elsewhere: ` in ${elsewhere}` });
   await saved(page);
 
   await archiveSpace(page, elsewhere);
