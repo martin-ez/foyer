@@ -79,10 +79,12 @@ function source({
   items = [],
   completions = [],
   spaces = [inbox, garden, home],
+  budget = null,
 }: {
   items?: Item[];
   completions?: Completion[];
   spaces?: Space[];
+  budget?: Space | null;
 }): CardSource {
   return {
     memberId: alex.id,
@@ -90,6 +92,7 @@ function source({
     spaces,
     items: new Map(items.map((item) => [item.id, item])),
     completions: new Map(completions.map((completion) => [completion.id, completion])),
+    budget,
   };
 }
 
@@ -260,6 +263,26 @@ describe("a space's card", () => {
     expect(
       cardContents({ kind: "space", spaceId: home.id }, source({ spaces: [inbox] }), today),
     ).toBeNull();
+  });
+});
+
+describe("the Budget's card", () => {
+  const budget = create(SpaceSchema, { id: "budget", kind: SpaceKind.BUDGET, name: "Budget" });
+
+  it("shows the household's budget with everyone's chips", () => {
+    const card = contentsOf("budget", cardContents({ kind: "budget" }, source({ budget }), today));
+
+    expect(card.space).toBe(budget);
+    expect(card.seenBy.map(({ name }) => name)).toEqual(["Alex", "Sam"]);
+  });
+
+  it("has no card until the household has said which space is its budget", () => {
+    expect(cardContents({ kind: "budget" }, source({}), today)).toBeNull();
+  });
+
+  it("is named Budget", () => {
+    const card = cardContents({ kind: "budget" }, source({ budget }), today);
+    expect(card && cardLabel(card, "en-GB")).toBe("Budget");
   });
 });
 

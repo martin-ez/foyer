@@ -63,6 +63,7 @@ import {
   type Tool,
 } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import {
+  type BudgetKind,
   type Item,
   ItemKind,
   ItemSchema,
@@ -140,7 +141,15 @@ export type MadeOnPage =
  *  titles or places. A place is a parent, empty for the top of the list, and a position among the
  *  lines and items under it. */
 export type ListEdit =
-  | { kind: "addLine"; lineId: string; parentId: string; position: string; markdown: string }
+  | {
+      kind: "addLine";
+      lineId: string;
+      parentId: string;
+      position: string;
+      markdown: string;
+      /** The section of the Budget space's list a line at its top goes in. */
+      budgetKind?: BudgetKind;
+    }
   | { kind: "editLine"; lineId: string; markdown: string }
   | { kind: "moveLine"; lineId: string; parentId: string; position: string }
   | { kind: "deleteLine"; lineId: string }
@@ -152,6 +161,13 @@ export type ListEdit =
   | { kind: "deleteItem"; itemId: string };
 
 import { LiveLane } from "./live-lane";
+
+/** The household's Budget space, its budget items and the lines of its list, each by id. */
+export type BudgetState = {
+  space: Space;
+  items: ReadonlyMap<string, Item>;
+  listLines: ReadonlyMap<string, ListLine>;
+};
 
 /** Where the device stands with the household. It stops connecting once `signed-out`, when the
  *  session has ended, and once `another-member`, when its connection carries another member's
@@ -173,9 +189,10 @@ export type SyncState = {
   /** The spaces the member sees that aren't archived, which every list and picker shows: their
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
-  /** The household's Budget space, or null until it arrives. Lists and pickers don't show it, and
-   *  its items, lines, ticks and statements are left out of the state. */
-  budget: Space | null;
+  /** The household's Budget space with its items and the lines of its list, or null until it
+   *  arrives. Lists, pickers, Today and the calendar don't show them, so `spaces`, `items` and
+   *  `listLines` leave them out, and its bills' ticks and Debts' statements are left out. */
+  budget: BudgetState | null;
   /** The archived spaces the member sees, in the same order. Their items, pages and stickers are
    *  kept, read-only, until they're restored. */
   archivedSpaces: Space[];
@@ -511,7 +528,7 @@ export class HouseholdSync {
     const trimmed = name.trim();
     const { spaces, budget } = this.#state;
     const colour = defaultSpaceColour(
-      [...spaces, ...(budget ? [budget] : [])].map((s) => s.colour),
+      [...spaces, ...(budget ? [budget.space] : [])].map((s) => s.colour),
     );
     this.#make(`creating “${trimmed}”`, {
       case: "spaceCreate",
@@ -1233,14 +1250,15 @@ export class HouseholdSync {
   editList(spaceId: string, edits: readonly ListEdit[]): void {
     if (edits.length === 0) return;
     const layout = this.#layout();
-    const { items, listLines } = this.#state;
+    const { budget } = this.#state;
+    const { items, listLines } = budget?.space.id === spaceId ? budget : this.#state;
     const placed = new Map<string, string>();
     const parentOf = (itemId: string) => placed.get(itemId) ?? items.get(itemId)?.parentId ?? "";
     const changes = edits.flatMap((edit): ChangeInit[] => {
       switch (edit.kind) {
         case "addLine": {
-          const { lineId, parentId, position, markdown } = edit;
-          const value = { lineId, spaceId, parentId, position, markdown };
+          const { lineId, parentId, position, markdown, budgetKind } = edit;
+          const value = { lineId, spaceId, parentId, position, markdown, budgetKind };
           return [{ case: "listLineCreate", value }];
         }
         case "editLine":
@@ -2687,12 +2705,13 @@ export class HouseholdSync {
           break;
         }
         case "listLineCreate": {
-          const { lineId, spaceId, parentId, position, markdown } = change.change.value;
+          const { lineId, spaceId, parentId, position, markdown, budgetKind } = change.change.value;
           const fresh = !listLines.has(lineId) && !items.has(lineId);
           const under = parentId === "" || items.has(parentId);
           if (fresh && under && !this.#deleted.has(`listLine ${lineId}`)) {
             const created = { createdBy: this.#memberId, createdAt: at };
-            const line = { id: lineId, spaceId, parentId, position, markdown, ...created };
+            const placed = { id: lineId, spaceId, parentId, position, budgetKind };
+            const line = { ...placed, markdown, ...created };
             listLines.set(lineId, create(ListLineSchema, line));
           }
           break;
@@ -2800,7 +2819,7 @@ export class HouseholdSync {
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
-    const budget = leaveOutBudget(spaces, items, listLines, completions, debtStatements);
+    const budget = takeOutBudget(spaces, items, listLines, completions, debtStatements);
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -3018,36 +3037,40 @@ const kindOrder: Record<SpaceKind, number> = {
   [SpaceKind.UNSPECIFIED]: 4,
 };
 
-function leaveOutBudget(
+function takeOutBudget(
   spaces: Map<string, Space>,
   items: Map<string, Item>,
   listLines: Map<string, ListLine>,
   completions: Map<string, Completion>,
   debtStatements: Map<string, DebtStatement>,
-): Space | null {
-  let budget: Space | null = null;
+): BudgetState | null {
+  let space: Space | null = null;
   const budgets = new Set<string>();
-  for (const [id, space] of spaces) {
-    if (space.kind !== SpaceKind.BUDGET) continue;
-    budget = space;
+  for (const [id, each] of spaces) {
+    if (each.kind !== SpaceKind.BUDGET) continue;
+    space = each;
     budgets.add(id);
     spaces.delete(id);
   }
-  if (budgets.size === 0) return null;
-  const budgetItems = new Set<string>();
+  const budgetItems = new Map<string, Item>();
   for (const [id, item] of items) {
     if (!budgets.has(item.spaceId)) continue;
-    budgetItems.add(id);
+    budgetItems.set(id, item);
     items.delete(id);
   }
-  for (const [id, line] of listLines) if (budgets.has(line.spaceId)) listLines.delete(id);
+  const budgetLines = new Map<string, ListLine>();
+  for (const [id, line] of listLines) {
+    if (!budgets.has(line.spaceId)) continue;
+    budgetLines.set(id, line);
+    listLines.delete(id);
+  }
   for (const [id, completion] of completions) {
     if (budgetItems.has(completion.itemId)) completions.delete(id);
   }
   for (const [id, statement] of debtStatements) {
     if (budgetItems.has(statement.itemId)) debtStatements.delete(id);
   }
-  return budget;
+  return space ? { space, items: budgetItems, listLines: budgetLines } : null;
 }
 
 function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {

@@ -43,14 +43,14 @@ export function describeConnection(connection: GoogleConnection | null): string 
     : "Connected";
 }
 
-/** Where a space's Google calendar stands, for the member `memberId`, or null for the Inbox, which
- *  never has one. */
+/** Where a space's Google calendar stands, for the member `memberId`, or null for the Inbox and
+ *  the Budget space, which never have one. */
 export function describeSpaceCalendar(
   space: Space,
   memberId: string,
   members: readonly Member[],
 ): string | null {
-  if (space.kind === SpaceKind.INBOX) return null;
+  if (space.kind === SpaceKind.INBOX || space.kind === SpaceKind.BUDGET) return null;
   const mine = space.calendarMemberId === memberId;
   const holder = members.find(({ id }) => id === space.calendarMemberId)?.name ?? "Someone";
   switch (space.calendarState) {

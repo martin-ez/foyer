@@ -72,6 +72,7 @@ function drawn(lines: readonly Line[]): string[] {
     heading2: "## ",
     heading3: "### ",
     task: "[ ] ",
+    budget: "[budget] ",
     bulleted: "- ",
     numbered: "1. ",
     note: "[note] ",

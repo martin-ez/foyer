@@ -11,8 +11,8 @@ import type { CardContents, CardItem } from "./card-contents";
 type Members = readonly { id: string; name: string }[];
 
 /** What a card shows, drawn on its paper `scale` times as wide as `cards.width`: a wall calendar
- *  for the Calendar, a pad for the Inbox, and a notebook in its colour for a space. Screen readers
- *  skip it, so the card must be named on what holds it. */
+ *  for the Calendar, a pad for the Inbox, and a notebook in its colour for a space, the Budget's
+ *  included. Screen readers skip it, so the card must be named on what holds it. */
 export function CardFace({
   contents,
   members,
@@ -28,6 +28,7 @@ export function CardFace({
       return <CalendarFace contents={contents} at={at} scale={scale} />;
     case "inbox":
       return <InboxFace contents={contents} members={members} at={at} scale={scale} />;
+    case "budget":
     case "space":
       return <SpaceFace contents={contents} members={members} at={at} scale={scale} />;
   }
@@ -38,6 +39,7 @@ export function paperOf(contents: CardContents): string {
   switch (contents.kind) {
     case "inbox":
       return colours.sticker;
+    case "budget":
     case "space":
       return spaceCoverColour(contents.space.colour);
     default:
@@ -210,7 +212,7 @@ function SpaceFace({
   at,
   scale,
 }: {
-  contents: Extract<CardContents, { kind: "space" }>;
+  contents: Extract<CardContents, { kind: "space" | "budget" }>;
   members: Members;
   at: Measure;
   scale: number;
@@ -240,7 +242,7 @@ function SpaceFace({
           {contents.space.name}
         </Text>
         <Text style={cardTextStyle(cards.text.kind, scale)}>
-          {contents.space.kind === SpaceKind.SHARED ? "Shared" : "Personal"}
+          {contents.space.kind === SpaceKind.PERSONAL ? "Personal" : "Shared"}
         </Text>
       </View>
       <View style={[styles.chips, { left: at(foot.left), bottom: at(foot.bottom) }]}>
@@ -250,16 +252,18 @@ function SpaceFace({
           </View>
         ))}
       </View>
-      <Text
-        style={[
-          cardTextStyle(cards.text.counts, scale),
-          styles.counts,
-          { right: at(foot.right), bottom: at(foot.bottom), opacity: countsOpacity },
-        ]}
-      >
-        {contents.open} open{"\n"}
-        {contents.notes} {contents.notes === 1 ? "note" : "notes"}
-      </Text>
+      {contents.kind === "space" ? (
+        <Text
+          style={[
+            cardTextStyle(cards.text.counts, scale),
+            styles.counts,
+            { right: at(foot.right), bottom: at(foot.bottom), opacity: countsOpacity },
+          ]}
+        >
+          {contents.open} open{"\n"}
+          {contents.notes} {contents.notes === 1 ? "note" : "notes"}
+        </Text>
+      ) : null}
     </View>
   );
 }

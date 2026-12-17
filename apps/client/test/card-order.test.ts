@@ -34,6 +34,17 @@ describe("cardPlaces", () => {
     ]);
   });
 
+  it("lays the Budget after the Inbox, once the household has one", () => {
+    const places = cardPlaces(alex, [inbox, work, home], true);
+
+    expect(places.slice(0, 4)).toEqual([
+      { kind: "calendar" },
+      { kind: "inbox" },
+      { kind: "budget" },
+      { kind: "space", spaceId: home.id },
+    ]);
+  });
+
   it("puts a space made last at the end of its kind", () => {
     const later = space("019a8f4e-5c00-7000-8000-0000000000b0", SpaceKind.SHARED, "Holidays");
 
@@ -80,9 +91,10 @@ describe("placeName", () => {
       [
         { kind: "calendar" } as const,
         { kind: "inbox" } as const,
+        { kind: "budget" } as const,
         { kind: "space", spaceId: home.id } as const,
       ].map((place) => placeName(place, spaces)),
-    ).toEqual(["Calendar", "Inbox", "Home"]);
+    ).toEqual(["Calendar", "Inbox", "Budget", "Home"]);
   });
 });
 

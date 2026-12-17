@@ -70,6 +70,7 @@ export const lineKindNames: Record<LineKind, string> = {
   heading2: "Heading 2",
   heading3: "Heading 3",
   task: "Task",
+  budget: "Budget item",
   bulleted: "Bulleted item",
   numbered: "Numbered item",
   note: "Note",

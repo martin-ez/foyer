@@ -9,8 +9,13 @@ import { addDays, daysIn, describeMonth, localToday, monthOf } from "../page/cal
 import { whoSees } from "../spaces/who-sees";
 import { doneTasks, spaceTree } from "../tasks/task-lists";
 
-/** A place in Foyer that has a card: the Calendar, the member's Inbox, or a space. */
-export type Place = { kind: "calendar" } | { kind: "inbox" } | { kind: "space"; spaceId: string };
+/** A place in Foyer that has a card: the Calendar, the member's Inbox, the household's Budget
+ *  space, or another space. */
+export type Place =
+  | { kind: "calendar" }
+  | { kind: "inbox" }
+  | { kind: "budget" }
+  | { kind: "space"; spaceId: string };
 
 /** An item a card lists: a task, beside its box, or a note. */
 export type CardItem = { id: string; title: string; kind: "task" | "note" };
@@ -40,6 +45,7 @@ export type CardContents =
        *  order they were made. */
       items: CardItem[];
     }
+  | { kind: "budget"; space: Space; seenBy: Member[] }
   | { kind: "space"; space: Space; seenBy: Member[]; open: number; notes: number };
 
 /** What the cards are worked out from: the signed-in member and what the device knows of their
@@ -48,12 +54,14 @@ export type CardSource = {
   memberId: string;
   members: readonly Member[];
   spaces: readonly Space[];
+  /** The household's Budget space, once it has arrived. */
+  budget?: Space | null;
   items: ReadonlyMap<string, Item>;
   completions: ReadonlyMap<string, Completion>;
 };
 
 /** What the card of `place` shows on `today`, from the spaces that aren't archived, or null for a
- *  space the member doesn't see or that's archived. */
+ *  space the member doesn't see or that's archived, and for the Budget space until it arrives. */
 export function cardContents(
   place: Place,
   source: CardSource,
@@ -76,6 +84,10 @@ export function cardContents(
         waiting: waiting.length,
         items: waiting,
       };
+    }
+    case "budget": {
+      const space = source.budget;
+      return space ? { kind: "budget", space, seenBy: whoSees(space, source.members) } : null;
     }
     case "space": {
       const space = source.spaces.find(({ id }) => id === place.spaceId);
@@ -100,6 +112,8 @@ export function cardLabel(contents: CardContents, locale?: string): string {
       return `Calendar, ${describeMonth(contents.month, locale)}`;
     case "inbox":
       return `Inbox, ${contents.waiting} to sort`;
+    case "budget":
+      return "Budget";
     case "space":
       return `${contents.space.name}, ${contents.open} open, ${count(contents.notes, "note", "notes")}`;
   }

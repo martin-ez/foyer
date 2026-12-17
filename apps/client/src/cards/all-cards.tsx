@@ -68,7 +68,11 @@ export function AllCards({
   const { member, state, sync } = useHousehold();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
-  const places = useMemo(() => cardPlaces(member.id, state.spaces), [member.id, state.spaces]);
+  const hasBudget = state.budget !== null;
+  const places = useMemo(
+    () => cardPlaces(member.id, state.spaces, hasBudget),
+    [member.id, state.spaces, hasBudget],
+  );
   const names = places.map((place) => placeName(place, state.spaces));
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [toFront, setToFront] = useState<Place | null>(null);

@@ -32,16 +32,17 @@ export function Card({
   const { member, state: household } = useHousehold();
   const { device } = useLayout();
   const { members, spaces, items, completions } = household;
+  const budget = household.budget?.space ?? null;
   const today = useToday();
   const spaceId = place.kind === "space" ? place.spaceId : "";
   const contents = useMemo(
     () =>
       cardContents(
         place.kind === "space" ? { kind: "space", spaceId } : { kind: place.kind },
-        { memberId: member.id, members, spaces, items, completions },
+        { memberId: member.id, members, spaces, budget, items, completions },
         today,
       ),
-    [place.kind, spaceId, member.id, members, spaces, items, completions, today],
+    [place.kind, spaceId, member.id, members, spaces, budget, items, completions, today],
   );
   if (!contents) return null;
   const inTray = state === "tray" || state === "risen";
@@ -179,6 +180,7 @@ function sheetsOf(contents: CardContents): number {
 function cornersOf(contents: CardContents) {
   const { paper, foot, edge } = cards.corners;
   switch (contents.kind) {
+    case "budget":
     case "space":
       return {
         borderTopLeftRadius: paper,
@@ -204,6 +206,7 @@ function nameOf(contents: CardContents): string {
       return "Calendar";
     case "inbox":
       return "Inbox";
+    case "budget":
     case "space":
       return contents.space.name;
   }

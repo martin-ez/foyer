@@ -1,10 +1,10 @@
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Place } from "./card-contents";
 
-/** Every card, in the row's order: the Calendar, the Inbox, then the shared spaces, then
- *  the member `memberId`'s own personal spaces, each in the order they were made, so a new space
- *  goes at the end. Archived spaces have no card. */
-export function cardPlaces(memberId: string, spaces: readonly Space[]): Place[] {
+/** Every card, in the row's order: the Calendar, the Inbox, the Budget space once the household
+ *  `hasBudget`, then the shared spaces, then the member `memberId`'s own personal spaces, each in
+ *  the order they were made, so a new space goes at the end. Archived spaces have no card. */
+export function cardPlaces(memberId: string, spaces: readonly Space[], hasBudget = false): Place[] {
   const ofTheirOwn = spaces
     .filter(({ archived, kind }) => !archived && kind !== SpaceKind.INBOX)
     .filter(({ kind, ownerId }) => kind === SpaceKind.SHARED || ownerId === memberId)
@@ -12,6 +12,7 @@ export function cardPlaces(memberId: string, spaces: readonly Space[]): Place[] 
   return [
     { kind: "calendar" },
     { kind: "inbox" },
+    ...(hasBudget ? [{ kind: "budget" } as const] : []),
     ...ofTheirOwn.map(({ id }): Place => ({ kind: "space", spaceId: id })),
   ];
 }
@@ -26,17 +27,22 @@ function kindOrder(kind: SpaceKind): number {
   return kind === SpaceKind.INBOX ? 0 : kind === SpaceKind.SHARED ? 1 : 2;
 }
 
-/** A card's name, as the names under the row show it: Calendar, Inbox, or the space's. */
+/** A card's name, as the names under the row show it: Calendar, Inbox, Budget, or the space's. */
 export function placeName(place: Place, spaces: readonly Space[]): string {
   switch (place.kind) {
     case "calendar":
       return "Calendar";
     case "inbox":
       return "Inbox";
+    case "budget":
+      return budgetName;
     case "space":
       return spaces.find(({ id }) => id === place.spaceId)?.name ?? "";
   }
 }
+
+/** The Budget space's name, which never changes. */
+export const budgetName = "Budget";
 
 /** Whether `a` and `b` are the same place. */
 export function samePlace(a: Place, b: Place): boolean {

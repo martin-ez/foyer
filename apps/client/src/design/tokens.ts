@@ -1,4 +1,9 @@
-import { noteHeadRoom, type SpaceColour, type TextBlockKind } from "@foyer/shared";
+import {
+  type BudgetKindName,
+  noteHeadRoom,
+  type SpaceColour,
+  type TextBlockKind,
+} from "@foyer/shared";
 import type { TextStyle } from "react-native";
 
 /** The colours Foyer is drawn in: its paper, what it prints, and what people write. */
@@ -98,6 +103,23 @@ export function shaded(colour: string, share: number): string {
       .padStart(2, "0");
   return `#${channel(1)}${channel(3)}${channel(5)}`.toUpperCase();
 }
+
+/** A colour written `#RRGGBB`, seen through: `share` of it laid over what's under it. */
+export function seeThrough(colour: string, share: number): string {
+  const channel = (at: number) => Number.parseInt(colour.slice(at, at + 2), 16);
+  return `rgba(${channel(1)}, ${channel(3)}, ${channel(5)}, ${share})`;
+}
+
+/** The colour of each kind of budget item, shading it in pencil wherever it's drawn: Income in
+ *  sage, Expenses in terracotta, Debt in berry, Subscriptions in teal and Budgets in slate, as the
+ *  spaces' colours are. */
+export const budgetKindColours: Readonly<Record<BudgetKindName, string>> = {
+  income: spaceColours.sage,
+  expense: spaceColours.terracotta,
+  debt: spaceColours.berry,
+  subscription: spaceColours.teal,
+  budget: spaceColours.slate,
+};
 
 /** The families Foyer's text is set in: IBM Plex Sans Condensed for what Foyer prints, such as
  *  dates, labels and headings, and IBM Plex Sans for what people type and the words on buttons. */
@@ -261,6 +283,13 @@ export const sizes = {
   /** A page beside a list on a wide screen: the list's widest on the iPad and on a desktop, and
    *  the space between the list and the page. */
   besideList: { list: { iPad: 500, desktop: 580 }, gap: { iPad: 40, desktop: 56 } },
+  /** The Budget's view on a wide screen: its list's widest, the room kept beside it for the
+   *  breakdown, and the space between them, on the iPad and on a desktop. */
+  budget: {
+    list: { iPad: 500, desktop: 560 },
+    breakdown: { iPad: 500, desktop: 620 },
+    gap: { iPad: 48, desktop: 72 },
+  },
   /** The edge of the next page that peeks in at the right of a page with the whole width, on the
    *  iPad and on a desktop, or of a notebook's page on a phone, the shade along it, and the round
    *  button in it that turns to it on a wide screen. */
@@ -603,6 +632,40 @@ export const listText = {
     below: 4,
   },
 } as const;
+
+/** The Budget space's list: each kind's heading, a square of its pencil shading before its name and
+ *  its sum after it, over a rule; and each item's row, its monthly amount `amountGap` after its
+ *  name, over a fainter rule, as the household's own headings are. */
+export const budgetText = {
+  kind: {
+    name: { family: "printed", weight: "medium", size: 20, colour: "strong", lineHeight: 1.2 },
+    sum: { family: "printed", weight: "regular", size: 14, colour: "label", lineHeight: 1.2 },
+    swatch: 16,
+    corner: 3,
+    apart: 4,
+    shading: 0.55,
+    outline: 0.75,
+    gap: 10,
+    above: 26,
+    first: 8,
+    below: 6,
+    rule: colours.outline,
+  },
+  item: { above: 10, below: 10 },
+  heading: { above: 14, below: 4 },
+  rule: colours.rule,
+  amountGap: 12,
+  /** A kind with nothing in it. */
+  nothing: {
+    look: { family: "typed", weight: "regular", size: 15.5, colour: "faint", lineHeight: 1.3 },
+    above: 10,
+    below: 10,
+  },
+} as const satisfies {
+  kind: { name: TextLook; sum: TextLook; [key: string]: unknown };
+  nothing: { look: TextLook; above: number; below: number };
+  [key: string]: unknown;
+};
 
 /** One shadow, in points, with its blur as CSS measures it: dropped behind, or inset within, and
  *  grown or shrunk by its spread. */
@@ -979,7 +1042,7 @@ export const cards = {
   nameGap: 8,
   /** How many sheets lie under each kind of card, their edges showing one point apart: a wall
    *  calendar's, a pad's and a notebook's. */
-  sheets: { calendar: 2, inbox: 4, space: 6 },
+  sheets: { calendar: 2, inbox: 4, budget: 6, space: 6 },
   /** A card's shadow on the surface. */
   shadow: [{ x: 0, y: 14, blur: 30, colour: "rgba(60, 48, 30, 0.25)" }] as readonly Shadow[],
   /** Corners: of paper, of a pad's foot, and of a notebook's outer edge. */

@@ -434,6 +434,7 @@ const kindLooks: Record<LineKind, LineLook> = {
   heading2: lookOf(lines.heading2),
   heading3: lookOf(lines.heading3),
   task: lookOf(lines.task),
+  budget: lookOf(lines.task),
   bulleted: lookOf(lines.listed),
   numbered: lookOf(lines.listed),
   note: lookOf(lines.task),
