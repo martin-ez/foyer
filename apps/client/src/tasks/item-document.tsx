@@ -156,6 +156,7 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
         >
           <LineEditor
             typing={editing.typing}
+            handwriting
             looks={documentLooks}
             editable={editing.editable}
             doneBy={inkOf}

@@ -173,6 +173,7 @@ function spaceRow(
     calendarState?: CalendarState;
     archived?: boolean;
     colour?: string;
+    showDone?: boolean;
   },
 ): RowInit {
   const value = { id: newId(), kind: SpaceKind.SHARED, ...space };
@@ -1010,6 +1011,49 @@ describe("space colours", () => {
     expect(colourOf(home.id)).toBe("terracotta");
     expect(sync.getState().problems).toEqual([
       "Couldn't save changing a space's colour to teal: This space is archived. Restore it to change it.",
+    ]);
+  });
+});
+
+describe("showing a space's done tasks", () => {
+  const showsDone = (spaceId: string) =>
+    sync.getState().spaces.find(({ id }) => id === spaceId)?.showDone;
+
+  it("shows a new space's done tasks before the household answers", () => {
+    startUpToDate([spaceRow(1, inbox)]);
+
+    const garden = sync.createSpace(SpaceKind.SHARED, "Garden");
+
+    expect(showsDone(garden)).toBe(true);
+  });
+
+  it("hides a space's done tasks at once, and keeps them hidden once the household commits it", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, { ...home, showDone: true })]);
+
+    sync.setSpaceShowDone(home.id, false);
+
+    expect(showsDone(home.id)).toBe(false);
+    const push = household().lastPush();
+    expect(
+      push.changes.map(({ change }) => change.case === "spaceSetShowDone" && change.value),
+    ).toEqual([expect.objectContaining({ spaceId: home.id, showDone: false })]);
+    household().update(spaceRow(3, { ...home, showDone: false }));
+    household().commit(push);
+    expect(showsDone(home.id)).toBe(false);
+  });
+
+  it("shows a space's done tasks again when the household refuses hiding them", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, { ...home, showDone: true })]);
+    sync.setSpaceShowDone(home.id, false);
+    const push = household().lastPush();
+
+    household().commit(push, {
+      [push.changes[0]?.changeId ?? ""]: "This space is archived. Restore it to change it.",
+    });
+
+    expect(showsDone(home.id)).toBe(true);
+    expect(sync.getState().problems).toEqual([
+      "Couldn't save hiding a space's done tasks: This space is archived. Restore it to change it.",
     ]);
   });
 });

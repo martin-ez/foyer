@@ -158,6 +158,9 @@ export const sizes = {
   /** The Calendar's switch on a wide screen: each choice's width, its height, and the space
    *  between the choices and the switch's outline. */
   switch: { choice: 36, height: 30, inset: 3 },
+  /** A switch that turns a setting on or off, such as a space's Show done tasks in its menu: its
+   *  width and height, and the round knob that slides along it. */
+  toggle: { width: 40, height: 24, knob: 18 },
   /** Small things drawn in views: a box to tick or a handle, a swatch, and the round mark on
    *  today's number or the room a sticker keeps for its box. */
   mark: { small: 16, medium: 24, large: 32 },
@@ -592,6 +595,12 @@ export const listText = {
     look: { family: "typed", weight: "regular", size: 14.5, colour: "outline" } as TextLook,
     above: 6,
     below: 6,
+  },
+  /** The foot of a list hiding its done tasks, saying how many it hides, with Show underlined. */
+  hidden: {
+    look: { family: "printed", weight: "regular", size: 13, colour: "label" } as TextLook,
+    above: 10,
+    below: 4,
   },
 } as const;
 

@@ -62,7 +62,9 @@ export async function openSpaceOfItsOwn(page: Page): Promise<string> {
 /** The open space's menu, at the end of its title row, to rename it, change its colour or archive
  *  it. */
 export function spaceMenu(page: Page): Locator {
-  return page.getByRole("button", { name: "This space: rename, change its colour or archive" });
+  return page.getByRole("button", {
+    name: "This space: rename, change its colour, show its done tasks or archive",
+  });
 }
 
 /** Opens the space `name`'s view and its menu, which also says where its Google calendar stands. */

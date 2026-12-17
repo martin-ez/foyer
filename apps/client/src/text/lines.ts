@@ -408,6 +408,18 @@ export function toggleStyle(typing: Typing, rules: LineRules, style: "bold" | "i
   return rules.fits(changed) ? withLine(typing, changed, selection) : typing;
 }
 
+/** Makes the text of the typed line `lineId` `text`, as the Pencil's handwriting leaves it, wherever
+ *  the caret is, and puts the caret at its end when it's in that line. Changes nothing when the line
+ *  isn't typed or the text doesn't fit. */
+export function writeText(typing: Typing, rules: LineRules, lineId: string, text: string): Typing {
+  const line = typing.lines.find(({ id }) => id === lineId);
+  if (!line || !isTyped(line.kind) || line.text === text) return typing;
+  const written = { ...line, text };
+  if (!rules.fits(written)) return typing;
+  if (typing.caret.lineId === lineId) return withLine(typing, written, collapsed(text.length));
+  return { ...typing, lines: typing.lines.map((each) => (each.id === lineId ? written : each)) };
+}
+
 /** Turns the caret's line, or the lines picked, or the line `lineId` when it's given, into another
  *  kind, stepping them out as far as the kind must. */
 export function turnInto(

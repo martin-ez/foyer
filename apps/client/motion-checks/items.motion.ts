@@ -15,6 +15,7 @@ import {
   itemGone,
   itemLayer,
   openFromList,
+  spaceMenu,
   taskLine,
 } from "../web-checks/tasks";
 import { inView, openHousehold, restingMiddleOf, spaces, tap, test, untilStill } from "./motion";
@@ -118,6 +119,49 @@ test("ticks a task in its list", async ({ page, measure }) => {
     arrived: () =>
       expect(page.getByRole("checkbox", { name: `Done: ${title}`, checked: false })).toHaveCount(0),
   });
+});
+
+test("folds a list's done tasks away as it hides them, and lays them back with Show", async ({
+  page,
+  measure,
+}) => {
+  const done = spaces.Groceries.slice(-2);
+  const first = done[0] ?? "";
+  const shown = page.getByRole("switch", { name: "Show done tasks" });
+  const show = page.getByRole("button", { name: /^Show the (\d+ )?done tasks?$/ });
+  await inView(page, "Groceries");
+  for (const title of done) {
+    const tick = page.getByRole("checkbox", { name: `Done: ${title}`, exact: true });
+    if (!(await tick.isChecked())) await tick.click();
+  }
+  let at = { x: 0, y: 0 };
+  await measure("folds a list's done tasks away", {
+    prepare: async () => {
+      if (!(await shown.isVisible())) await spaceMenu(page).click();
+      if (!(await shown.isChecked())) await shown.click();
+      await expect(taskLine(page, first)).toBeVisible();
+      at = await restingMiddleOf(page, shown);
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(taskLine(page, first)).toBeHidden(),
+  });
+  await spaceMenu(page).click();
+  await measure("lays a list's done tasks back with Show", {
+    prepare: async () => {
+      if (!(await show.isVisible())) {
+        await inView(page, "House");
+        await inView(page, "Groceries");
+      }
+      await show.scrollIntoViewIfNeeded();
+      at = await restingMiddleOf(page, show);
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(taskLine(page, first)).toBeVisible(),
+  });
+  await spaceMenu(page).click();
+  await shown.click();
+  await expect(shown).toBeChecked();
+  await spaceMenu(page).click();
 });
 
 const pantry = { heading: "Pantry", tasks: ["Flour", "Lentils", "Olive oil", "Tinned tomatoes"] };

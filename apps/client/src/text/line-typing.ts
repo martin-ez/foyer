@@ -27,6 +27,7 @@ import {
   toggleStyle,
   turnInto,
   typeText,
+  writeText,
 } from "./lines";
 import type { Selection } from "./typed-text";
 
@@ -142,6 +143,9 @@ export type LineTyping = {
   leave(lineId: string): void;
   /** Takes the text the keyboard left in a line. */
   change(lineId: string, text: string): void;
+  /** Takes the text the Pencil's handwriting left in the line `lineId`, without moving the caret or
+   *  the keyboard's focus there. */
+  writeIn(lineId: string, text: string): void;
   /** Acts on a key pressed in a line, and says whether it did, so the field doesn't too. */
   press(key: LineKey): boolean;
   /** Steps a line in or out, as a swipe along it does, and says whether it stepped. */
@@ -430,6 +434,18 @@ export function useLineTyping(place: LinePlace): LineTyping {
       if (was === "" && text === "/") setSlash({ lineId, dismissed: false });
       setHighlight(0);
       acting((typing) => typeText(typing, rules, text));
+    },
+    writeIn: (lineId, text) => {
+      if (lineId === caretLineId) {
+        acting((typing) => writeText(typing, rules, lineId, text), lineId, !focused);
+        return;
+      }
+      const before = typingNow(caretLineId ?? lineId);
+      if (!before || !place.editable) return;
+      const next = writeText(before, rules, lineId, text);
+      if (next === before || changesHeld(before, next, place.held)) return;
+      if (caretLineId !== null) undo.keep(before, null, Date.now());
+      place.write(next.lines);
     },
     press: (key) => {
       if (inMenu(key)) return true;
