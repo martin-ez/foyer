@@ -146,12 +146,18 @@ export function taskLine(page: Page, title: string): Locator {
 export async function openFromList(page: Page, title: string) {
   const line = taskLine(page, title);
   if (await line.isVisible()) {
-    const height = (await line.boundingBox())?.height ?? 0;
-    await line.click({ position: { x: 1, y: height / 2 } });
+    await clickWords(line);
     await page.getByRole("button", { name: `Open ${title}`, exact: true }).click();
     return;
   }
   await taskRow(page, title).click();
+}
+
+/** Puts the caret at the start of the words of the line `line`, clear of the round button beside a
+ *  task's title, which opens the task. */
+export async function clickWords(line: Locator) {
+  const height = (await line.boundingBox())?.height ?? 0;
+  await line.click({ position: { x: 1, y: height / 2 } });
 }
 
 /** The lines of the space `space`'s list, in order: a task's title after "[ ] ", or "[x] " once
@@ -267,7 +273,7 @@ export async function addUnderOpenTask(page: Page, parent: string, title: string
 /** Opens the task `title` from its line in the document of `parent`, open in front of the view, as
  *  ⌘Return does there. */
 export async function openFromDocument(page: Page, parent: string, title: string) {
-  await (await documentLine(page, parent, title)).click();
+  await clickWords(await documentLine(page, parent, title));
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(itemLayer(page, title)).toBeVisible();
 }
