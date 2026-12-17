@@ -17,10 +17,9 @@ import { useToday } from "../shell/today";
 import { useKeepPointer } from "../text/keep-pointer";
 import { untitledNoteTitle, whereNoteLives } from "./notes";
 
-/** A note just captured, alone on its first page as a layer: a bar saying where it lives, with
- *  Done, over the page, whose title is a field, and which is written on as a notebook's page is.
- *  Done, or pulling it down, puts it into its notebook, or back into the capture button while
- *  nothing has made it, so nothing is kept. */
+/** A note just captured, alone on its first page as a layer, its title a field, written on as a
+ *  notebook's page is, under a bar saying where it lives with Done, which, as pulling it down,
+ *  puts it into its notebook, or back into the capture button while nothing has made it. */
 export function CapturedNote({ spaceId, noteId }: { spaceId: string; noteId: string }) {
   return (
     <PageToolsHolder>

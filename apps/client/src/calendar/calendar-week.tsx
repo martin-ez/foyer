@@ -21,8 +21,7 @@ import { PinchesBetweenPapers } from "./paper-pinch";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day,
  *  zooming in steps. Tapping a day's number or spreading on it opens the day, pinching gathers the
- *  week into its month, a tap in a day's column offers what to add at that time, and ink there
- *  goes on that day. */
+ *  week into its month, and a tap or ink in a day's column goes on that day. */
 export function CalendarWeek({
   view,
   today,

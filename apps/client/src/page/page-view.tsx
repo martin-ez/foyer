@@ -85,9 +85,8 @@ type PageViewProps = {
    *  pointed at, to move onto it. */
   on?: boolean;
   onPointed?: () => void;
-  /** Whether the page is written on with what touches it, as a notebook's page is, rather than
-   *  with tools: a tap or click on the paper puts the caret at the margin of the row there, a
-   *  double tap sticks something, and the page puts nothing in what holds its tools. */
+  /** Whether the page is written on with what touches it, as a notebook's page is: a tap on its
+   *  paper puts the caret at the margin of the row there, and a double tap sticks something. */
   typedByTap?: boolean;
   /** What a double tap on the paper sticks on a page that isn't a note's, such as a day's. */
   sticks?: StickingRules;

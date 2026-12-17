@@ -33,9 +33,7 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-/** Opens the notebook of a new space on its fresh page, a shared space when `shared`, which the
- *  whole household sees, and returns the space and the page. */
-async function freshNotePage(page: Page, shared = false) {
+async function openFreshNotePage(page: Page, shared = false) {
   await openApp(page);
   const space = `${shared ? "Shared" : "Space"} ${randomUUID().slice(0, 8)}`;
   await createSpace(page, space, shared ? "shared" : "personal");
@@ -44,8 +42,7 @@ async function freshNotePage(page: Page, shared = false) {
   return { space, sheet: freshPage(page) };
 }
 
-/** Opens the notebook of the shared space `space` as the housemate, on a device of their own. */
-async function housemateOn(page: Page, testInfo: TestInfo, space: string) {
+async function openNotebookAsHousemate(page: Page, testInfo: TestInfo, space: string) {
   const other = await page.context().browser()?.newContext(testInfo.project.use);
   if (!other) throw new Error("No other context");
   const theirs = await other.newPage();
@@ -68,7 +65,7 @@ async function finishWithEscape(page: Page) {
 test("types headings, lists, bold and italic on a note's page, and the household sees it", async ({
   page,
 }, testInfo) => {
-  const { space, sheet } = await freshNotePage(page, true);
+  const { space, sheet } = await openFreshNotePage(page, true);
   await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
 
   await page.keyboard.type("# Saturday");
@@ -95,7 +92,7 @@ test("types headings, lists, bold and italic on a note's page, and the household
   const written = "Saturday\nGet oat milk, not dairy 🧺\n• Bread\n• Sourdough\n1. Call the plumber";
   await expect(textGroupNamed(page, written)).toBeVisible();
   await saveScreenshot(page, testInfo, "text-on-note-page");
-  const { other, theirs } = await housemateOn(page, testInfo, space);
+  const { other, theirs } = await openNotebookAsHousemate(page, testInfo, space);
   await expectOnAnotherDevice(textGroupNamed(theirs, written)).toBeVisible();
   await saveScreenshot(theirs, testInfo, "text-on-another-device");
   await other.close();
@@ -104,7 +101,7 @@ test("types headings, lists, bold and italic on a note's page, and the household
 test("keeps the line someone else is writing in as theirs, and shows who it is", async ({
   page,
 }, testInfo) => {
-  const { space, sheet } = await freshNotePage(page, true);
+  const { space, sheet } = await openFreshNotePage(page, true);
   await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
   await page.keyboard.type("Shopping");
   await page.keyboard.press("Enter");
@@ -113,7 +110,7 @@ test("keeps the line someone else is writing in as theirs, and shows who it is",
   await page.reload();
   await upToDate(page);
   await openNotebookOf(page, space);
-  const { other, theirs } = await housemateOn(page, testInfo, space);
+  const { other, theirs } = await openNotebookAsHousemate(page, testInfo, space);
   await expectOnAnotherDevice(textGroupNamed(theirs, "Shopping\nBread")).toBeVisible();
 
   await textGroupNamed(page, "Shopping\nBread").click();
@@ -149,7 +146,7 @@ test("keeps the line someone else is writing in as theirs, and shows who it is",
 test("nests, moves, picks and undoes lines with the keys, and stops at Escape", async ({
   page,
 }, testInfo) => {
-  const { sheet } = await freshNotePage(page);
+  const { sheet } = await openFreshNotePage(page);
   await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
   await page.keyboard.type("- Bread");
   await page.keyboard.press("Enter");
@@ -190,7 +187,7 @@ test("nests, moves, picks and undoes lines with the keys, and stops at Escape", 
 });
 
 test("steps a list item in and out with a finger swiped along it", async ({ page }, testInfo) => {
-  const { sheet } = await freshNotePage(page);
+  const { sheet } = await openFreshNotePage(page);
   await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
   await page.keyboard.type("- Bread");
   await page.keyboard.press("Enter");
@@ -257,7 +254,7 @@ test(
       socket.connectToServer();
       connection = socket;
     });
-    const { sheet } = await freshNotePage(page);
+    const { sheet } = await openFreshNotePage(page);
     await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
     await page.keyboard.type("Written while connected");
 

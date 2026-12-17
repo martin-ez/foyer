@@ -9,10 +9,9 @@ import { doneTasks } from "../tasks/task-lists";
 import { timeFromDraft } from "./events";
 import { keepLastSpace, readLastSpace } from "./last-space";
 
-/** What a blank sticker on the day's page `pageId` offers, as tapping an empty spot of a day does:
- *  one of the member's open tasks without a date, or a new task or event, each on the day, at the
- *  time where the page was double tapped, or none in its head, where an event is all day. A new
- *  one goes in the space last picked from the Calendar, an event in one with a Google calendar. */
+/** What a blank sticker on the day's page `pageId` offers: the member's open tasks without a date,
+ *  or a new task or event, on the day at the time double tapped, or none in its head. A new one
+ *  goes in the space last picked from the Calendar, an event in one with a Google calendar. */
 export function useDayStickingRules(
   pageId: string,
   page: PageSize,

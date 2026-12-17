@@ -168,8 +168,6 @@ export function DayBesideMonth(page: DayPageProps & WithMonth) {
   );
 }
 
-/** A day's page, where a double tap sticks something on the day, unless a tap opens it, as
- *  under a phone's month, with `onTap`. */
 function DayPage({
   day,
   today,
