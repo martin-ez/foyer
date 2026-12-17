@@ -389,7 +389,7 @@ describe("catching up", () => {
     expect(names()).toEqual(["Inbox", "Personal", "Shared", "Later shared"]);
   });
 
-  it("leaves out the Budget space, its items and lines, and its bills' ticks, which no view shows", () => {
+  it("keeps the Budget space and its items apart, and leaves out its lines and its bills' ticks", () => {
     const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
     const rent = "019a8f4e-5c00-7000-8000-0000000000d1";
     const value = { id: rent, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Rent" };
@@ -404,9 +404,11 @@ describe("catching up", () => {
       5,
     );
 
-    const { spaces, archivedSpaces, budget: kept, items, listLines, completions } = sync.getState();
+    const { spaces, archivedSpaces, budget: kept, budgetItems } = sync.getState();
+    const { items, listLines, completions } = sync.getState();
     expect([...spaces, ...archivedSpaces].map(({ name }) => name)).toEqual([""]);
     expect(kept).toMatchObject({ id: budget.id, name: "Budget" });
+    expect([...budgetItems.values()].map(({ title }) => title)).toEqual(["Rent"]);
     expect([items.size, listLines.size, completions.size]).toEqual([0, 0, 0]);
   });
 

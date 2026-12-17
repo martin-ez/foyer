@@ -189,7 +189,7 @@ test("opens another place in one motion: its title pulled down, slid to a card a
   const held = await pullTitlePastLettingGo(page, finger);
   const to = onPhone(page)
     ? { x: held.x + 280, y: held.y }
-    : { x: (await restingBoxOf(page, card(page, "Inbox"))).x + 40, y: held.y };
+    : { x: (await restingBoxOf(page, card(page, first))).x + 40, y: held.y };
   await slideFinger(finger, held, to);
   if (onPhone(page)) {
     await expect(cardNames(page).getByRole("tab", { name: first, selected: true })).toBeVisible();
@@ -198,7 +198,7 @@ test("opens another place in one motion: its title pulled down, slid to a card a
   await finger.up();
 
   await expect(allCardsHeading(page)).toBeHidden();
-  await expect(viewTitle(page)).toHaveText(onPhone(page) ? first : "Inbox");
+  await expect(viewTitle(page)).toHaveText(first);
 });
 
 test("leaves the cards laid out when a title pulled out to them is let go without sliding", async ({

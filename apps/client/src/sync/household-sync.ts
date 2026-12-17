@@ -173,8 +173,10 @@ export type SyncState = {
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
   /** The household's Budget space, or null until it arrives. Lists and pickers don't show it, and
-   *  its items, lines and ticks are left out of the state. */
+   *  its items, lines and ticks are left out of the rest of the state. */
   budget: Space | null;
+  /** The Budget space's items, by id, which only the Budget's own views and card show. */
+  budgetItems: ReadonlyMap<string, Item>;
   /** The archived spaces the member sees, in the same order. Their items, pages and stickers are
    *  kept, read-only, until they're restored. */
   archivedSpaces: Space[];
@@ -2785,7 +2787,7 @@ export class HouseholdSync {
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
-    const budget = leaveOutBudget(spaces, items, listLines, completions);
+    const { budget, budgetItems } = leaveOutBudget(spaces, items, listLines, completions);
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -2797,6 +2799,7 @@ export class HouseholdSync {
         .sort((a, b) => a.id.localeCompare(b.id)),
       spaces: inOrder.filter(({ archived }) => !archived),
       budget,
+      budgetItems,
       archivedSpaces: inOrder.filter(({ archived }) => archived),
       pages,
       items,
@@ -3005,27 +3008,27 @@ function leaveOutBudget(
   items: Map<string, Item>,
   listLines: Map<string, ListLine>,
   completions: Map<string, Completion>,
-): Space | null {
+): { budget: Space | null; budgetItems: Map<string, Item> } {
   let budget: Space | null = null;
   const budgets = new Set<string>();
+  const budgetItems = new Map<string, Item>();
   for (const [id, space] of spaces) {
     if (space.kind !== SpaceKind.BUDGET) continue;
     budget = space;
     budgets.add(id);
     spaces.delete(id);
   }
-  if (budgets.size === 0) return null;
-  const budgetItems = new Set<string>();
+  if (budgets.size === 0) return { budget, budgetItems };
   for (const [id, item] of items) {
     if (!budgets.has(item.spaceId)) continue;
-    budgetItems.add(id);
+    budgetItems.set(id, item);
     items.delete(id);
   }
   for (const [id, line] of listLines) if (budgets.has(line.spaceId)) listLines.delete(id);
   for (const [id, completion] of completions) {
     if (budgetItems.has(completion.itemId)) completions.delete(id);
   }
-  return budget;
+  return { budget, budgetItems };
 }
 
 function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {

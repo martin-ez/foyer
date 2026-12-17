@@ -1,15 +1,18 @@
-import { firstDayOfWeek } from "@foyer/shared";
+import { budgetKindName, budgetSums, firstDayOfWeek } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Completion } from "@foyer/shared/gen/foyer/task/v1/task_pb";
+import { describeMoney } from "../budget/money";
 import { timeOf } from "../calendar/events";
+import { chipDay } from "../capture/capture-start";
 import { notesInOrder, titleOf } from "../notebook/notes";
 import { addDays, daysIn, describeMonth, localToday, monthOf } from "../page/calendar-date";
 import { whoSees } from "../spaces/who-sees";
 import { doneTasks, spaceTree } from "../tasks/task-lists";
 
-/** A place in Foyer that has a card: the Calendar, the member's Inbox, or a space. */
+/** A place in Foyer that has a card: the Calendar, the member's Inbox, or a space, the Budget
+ *  space included. */
 export type Place = { kind: "calendar" } | { kind: "inbox" } | { kind: "space"; spaceId: string };
 
 /** An item a card lists: a task, beside its box, or a note. */
@@ -40,7 +43,18 @@ export type CardContents =
        *  order they were made. */
       items: CardItem[];
     }
-  | { kind: "space"; space: Space; seenBy: Member[]; open: number; notes: number };
+  | { kind: "space"; space: Space; seenBy: Member[]; open: number; notes: number }
+  | {
+      kind: "budget";
+      space: Space;
+      seenBy: Member[];
+      /** What goes out each month, in the currency's minor units. */
+      out: number;
+      /** The bill paid by hand that's due first, or null without one. */
+      nextBill: { title: string; date: string } | null;
+      /** The day the card shows, which says whether the bill's day needs its month. */
+      today: string;
+    };
 
 /** What the cards are worked out from: the signed-in member and what the device knows of their
  *  household. */
@@ -50,6 +64,8 @@ export type CardSource = {
   spaces: readonly Space[];
   items: ReadonlyMap<string, Item>;
   completions: ReadonlyMap<string, Completion>;
+  budget: Space | null;
+  budgetItems: ReadonlyMap<string, Item>;
 };
 
 /** What the card of `place` shows on `today`, from the spaces that aren't archived, or null for a
@@ -78,6 +94,9 @@ export function cardContents(
       };
     }
     case "space": {
+      if (source.budget && place.spaceId === source.budget.id) {
+        return budgetCard(source.budget, source, today);
+      }
       const space = source.spaces.find(({ id }) => id === place.spaceId);
       if (!space || space.kind === SpaceKind.INBOX) return null;
       const inSpace = items.filter(({ spaceId }) => spaceId === space.id);
@@ -92,8 +111,8 @@ export function cardContents(
   }
 }
 
-/** What screen readers say for a card, such as "Calendar, December 2026" or "Home, 7 open, 9
- *  notes". */
+/** What screen readers say for a card, such as "Calendar, December 2026", "Home, 7 open, 9 notes"
+ *  or "Budget, $5,760 out a month, next bill Electricity on Sun 20". */
 export function cardLabel(contents: CardContents, locale?: string): string {
   switch (contents.kind) {
     case "calendar":
@@ -102,7 +121,53 @@ export function cardLabel(contents: CardContents, locale?: string): string {
       return `Inbox, ${contents.waiting} to sort`;
     case "space":
       return `${contents.space.name}, ${contents.open} open, ${count(contents.notes, "note", "notes")}`;
+    case "budget": {
+      const { out, bill } = budgetFoot(contents, locale);
+      return [
+        contents.space.name,
+        out,
+        ...(bill ? [`next bill ${bill.title} on ${bill.day}`] : []),
+      ].join(", ");
+    }
   }
+}
+
+/** What the foot of the Budget's card says: what goes out each month, in whole units, such as
+ *  "$5,760 out a month", and the next bill to pay by hand, with its day, such as "Sun 20", and its
+ *  month too outside this month. */
+export function budgetFoot(
+  contents: Extract<CardContents, { kind: "budget" }>,
+  locale?: string,
+): { out: string; bill: { title: string; day: string } | null } {
+  const { space, out, nextBill, today } = contents;
+  return {
+    out: `${describeMoney(out, space.currency, { whole: true, locale })} out a month`,
+    bill: nextBill && { title: nextBill.title, day: chipDay(nextBill.date, today, locale) },
+  };
+}
+
+function budgetCard(
+  space: Space,
+  source: Pick<CardSource, "members" | "budgetItems">,
+  today: string,
+): CardContents {
+  const items = [...source.budgetItems.values()].filter(({ spaceId }) => spaceId === space.id);
+  const counted = items.flatMap(({ budgetKind, amount, repeat }) => {
+    const kind = budgetKindName(budgetKind);
+    return kind ? [{ budgetKind: kind, amount, repeat }] : [];
+  });
+  const bills = items
+    .filter(({ paidByHand, date }) => paidByHand && date !== "")
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const next = bills[0];
+  return {
+    kind: "budget",
+    space,
+    seenBy: whoSees(space, source.members),
+    out: budgetSums(counted).out,
+    nextBill: next ? { title: next.title, date: next.date } : null,
+    today,
+  };
 }
 
 function calendarMonth(items: readonly Item[], today: string): CardContents {

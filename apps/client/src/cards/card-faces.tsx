@@ -1,18 +1,18 @@
-import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StyleSheet, Text, View } from "react-native";
 import { FadingRing, TodayRing, useFirstLook } from "../calendar/today-ring";
 import { cardInitialStyle, textState } from "../design/styles";
 import { boxShadow, cards, cardTextStyle, colours, lines, radii } from "../design/tokens";
 import { describeMonth } from "../page/calendar-date";
 import { initialOf, memberColour } from "../people/members";
-import { spaceCoverColour } from "../spaces/space-colours";
-import type { CardContents, CardItem } from "./card-contents";
+import { boundCornerColour, spaceCoverColour } from "../spaces/space-colours";
+import { budgetFoot, type CardContents, type CardItem } from "./card-contents";
 
 type Members = readonly { id: string; name: string }[];
 
 /** What a card shows, drawn on its paper `scale` times as wide as `cards.width`: a wall calendar
- *  for the Calendar, a pad for the Inbox, and a notebook in its colour for a space. Screen readers
- *  skip it, so the card must be named on what holds it. */
+ *  for the Calendar, a pad for the Inbox, a notebook in its colour for a space, and a ledger in its
+ *  colour for the Budget. Screen readers skip it, so the card must be named on what holds it. */
 export function CardFace({
   contents,
   members,
@@ -30,6 +30,8 @@ export function CardFace({
       return <InboxFace contents={contents} members={members} at={at} scale={scale} />;
     case "space":
       return <SpaceFace contents={contents} members={members} at={at} scale={scale} />;
+    case "budget":
+      return <BudgetFace contents={contents} members={members} at={at} scale={scale} />;
   }
 }
 
@@ -39,6 +41,7 @@ export function paperOf(contents: CardContents): string {
     case "inbox":
       return colours.sticker;
     case "space":
+    case "budget":
       return spaceCoverColour(contents.space.colour);
     default:
       return colours.page;
@@ -215,17 +218,81 @@ function SpaceFace({
   at: Measure;
   scale: number;
 }) {
+  const { open, notes } = contents;
+  return (
+    <Cover
+      space={contents.space}
+      seenBy={contents.seenBy}
+      members={members}
+      at={at}
+      scale={scale}
+      foot={[`${open} open`, `${notes} ${notes === 1 ? "note" : "notes"}`]}
+    />
+  );
+}
+
+function BudgetFace({
+  contents,
+  members,
+  at,
+  scale,
+}: {
+  contents: Extract<CardContents, { kind: "budget" }>;
+  members: Members;
+  at: Measure;
+  scale: number;
+}) {
+  const { out, bill } = budgetFoot(contents);
+  return (
+    <Cover
+      space={contents.space}
+      seenBy={contents.seenBy}
+      members={members}
+      at={at}
+      scale={scale}
+      bound
+      foot={[out, ...(bill ? [`${bill.title} · ${bill.day}`] : [])]}
+    />
+  );
+}
+
+function Cover({
+  space,
+  seenBy,
+  members,
+  at,
+  scale,
+  bound = false,
+  foot: lines,
+}: {
+  space: Space;
+  seenBy: Members;
+  members: Members;
+  at: Measure;
+  scale: number;
+  bound?: boolean;
+  foot: readonly string[];
+}) {
   const { spine, spineShadow, label, foot, chip, overlap, chips, countsOpacity } = cards.space;
-  const cover = spaceCoverColour(contents.space.colour);
+  const cover = spaceCoverColour(space.colour);
+  const chipped = seenBy.slice(0, chips);
+  const chipsEnd =
+    foot.left + (chipped.length > 0 ? chip + (chipped.length - 1) * (chip - overlap) : 0);
   return (
     <View aria-hidden style={[styles.fill, { backgroundColor: cover }]}>
       <View style={[styles.spine, { width: at(spine), backgroundColor: spineShadow }]} />
+      {bound ? (
+        <>
+          <BoundCorner colour={boundCornerColour(space.colour)} edge="top" at={at} />
+          <BoundCorner colour={boundCornerColour(space.colour)} edge="bottom" at={at} />
+        </>
+      ) : null}
       <View
         style={[
           styles.label,
           {
             left: at(label.left),
-            top: at(label.top),
+            top: at(bound ? cards.budget.labelTop : label.top),
             maxWidth: at(label.width),
             paddingVertical: at(label.down),
             paddingHorizontal: at(label.across),
@@ -237,30 +304,62 @@ function SpaceFace({
         ]}
       >
         <Text style={cardTextStyle(cards.text.title, scale)} numberOfLines={2}>
-          {contents.space.name}
+          {space.name}
         </Text>
         <Text style={cardTextStyle(cards.text.kind, scale)}>
-          {contents.space.kind === SpaceKind.SHARED ? "Shared" : "Personal"}
+          {space.kind === SpaceKind.PERSONAL ? "Personal" : "Shared"}
         </Text>
       </View>
       <View style={[styles.chips, { left: at(foot.left), bottom: at(foot.bottom) }]}>
-        {contents.seenBy.slice(0, chips).map((seer, index) => (
+        {chipped.map((seer, index) => (
           <View key={seer.id} style={index > 0 ? { marginLeft: -at(overlap) } : null}>
             <CardChip memberId={seer.id} members={members} width={at(chip)} ring={cover} />
           </View>
         ))}
       </View>
-      <Text
+      <View
         style={[
-          cardTextStyle(cards.text.counts, scale),
-          styles.counts,
-          { right: at(foot.right), bottom: at(foot.bottom), opacity: countsOpacity },
+          styles.foot,
+          {
+            left: at(chipsEnd + foot.right),
+            right: at(foot.right),
+            bottom: at(foot.bottom),
+            opacity: countsOpacity,
+          },
         ]}
       >
-        {contents.open} open{"\n"}
-        {contents.notes} {contents.notes === 1 ? "note" : "notes"}
-      </Text>
+        {lines.map((line) => (
+          <Text
+            key={line}
+            numberOfLines={1}
+            style={[cardTextStyle(cards.text.counts, scale), styles.right]}
+          >
+            {line}
+          </Text>
+        ))}
+      </View>
     </View>
+  );
+}
+
+function BoundCorner({
+  colour,
+  edge,
+  at,
+}: {
+  colour: string;
+  edge: "top" | "bottom";
+  at: Measure;
+}) {
+  const across = at(cards.budget.corners.size) * Math.SQRT2;
+  return (
+    <View
+      style={[
+        styles.corner,
+        { width: across, height: across, left: -across / 2, [edge]: -across / 2 },
+        { backgroundColor: colour },
+      ]}
+    />
   );
 }
 
@@ -349,5 +448,7 @@ const styles = StyleSheet.create({
   spine: { position: "absolute", left: 0, top: 0, bottom: 0 },
   label: { position: "absolute" },
   chips: { position: "absolute", flexDirection: "row" },
-  counts: { position: "absolute", textAlign: "right" },
+  foot: { position: "absolute" },
+  right: { textAlign: "right" },
+  corner: { position: "absolute", transform: [{ rotate: "45deg" }] },
 });

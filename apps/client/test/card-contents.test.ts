@@ -1,12 +1,18 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import { type Item, ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import {
+  BudgetKind,
+  type Item,
+  ItemKind,
+  ItemSchema,
+} from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { MemberSchema } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Space, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type Completion, CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  budgetFoot,
   type CardContents,
   type CardSource,
   cardContents,
@@ -40,6 +46,14 @@ const garden = create(SpaceSchema, {
   name: "Garden plans",
 });
 
+const budget = create(SpaceSchema, {
+  id: "budget",
+  kind: SpaceKind.BUDGET,
+  name: "Budget",
+  colour: "ochre",
+  currency: "USD",
+});
+
 type ItemFields = MessageInitShape<typeof ItemSchema>;
 
 function task(id: string, spaceId: string, extra: ItemFields = {}) {
@@ -71,6 +85,25 @@ function event(
   });
 }
 
+function budgetItem(
+  title: string,
+  budgetKind: BudgetKind,
+  dollars: number,
+  repeat: string,
+  extra: ItemFields = {},
+) {
+  return create(ItemSchema, {
+    id: title,
+    kind: ItemKind.BUDGET,
+    spaceId: budget.id,
+    title,
+    budgetKind,
+    amount: BigInt(dollars * 100),
+    repeat,
+    ...extra,
+  });
+}
+
 function ticked(itemId: string) {
   return create(CompletionSchema, { id: `c${itemId}`, itemId });
 }
@@ -79,10 +112,12 @@ function source({
   items = [],
   completions = [],
   spaces = [inbox, garden, home],
+  budgetItems = [],
 }: {
   items?: Item[];
   completions?: Completion[];
   spaces?: Space[];
+  budgetItems?: Item[];
 }): CardSource {
   return {
     memberId: alex.id,
@@ -90,6 +125,8 @@ function source({
     spaces,
     items: new Map(items.map((item) => [item.id, item])),
     completions: new Map(completions.map((completion) => [completion.id, completion])),
+    budget,
+    budgetItems: new Map(budgetItems.map((item) => [item.id, item])),
   };
 }
 
@@ -263,6 +300,66 @@ describe("a space's card", () => {
   });
 });
 
+describe("the Budget's card", () => {
+  const monthly = "FREQ=MONTHLY";
+  const plan = [
+    budgetItem("Salary", BudgetKind.INCOME, 6_000, monthly, { date: "2026-12-01" }),
+    budgetItem("Rent", BudgetKind.EXPENSE, 2_100, monthly, {
+      date: "2026-12-28",
+      paidByHand: true,
+    }),
+    budgetItem("Electricity", BudgetKind.EXPENSE, 120, monthly, {
+      date: "2026-12-20",
+      paidByHand: true,
+    }),
+    budgetItem("Car loan", BudgetKind.DEBT, 300, monthly, { date: "2026-12-05" }),
+    budgetItem("Music", BudgetKind.SUBSCRIPTION, 120, "FREQ=YEARLY", { date: "2026-12-03" }),
+    budgetItem("Groceries", BudgetKind.BUDGET, 600, monthly),
+  ];
+
+  it("shows everyone's chips, what goes out each month, and the bill paid by hand due first", () => {
+    const card = contentsOf(
+      "budget",
+      cardContents({ kind: "space", spaceId: budget.id }, source({ budgetItems: plan }), today),
+    );
+
+    expect(card.space).toBe(budget);
+    expect(card.seenBy.map(({ name }) => name)).toEqual(["Alex", "Sam"]);
+    expect(card.out).toBe(313_000);
+    expect(card.nextBill).toEqual({ title: "Electricity", date: "2026-12-20" });
+  });
+
+  it("has no next bill when every bill is paid automatically", () => {
+    const automatic = plan.map((item) => create(ItemSchema, { ...item, paidByHand: false }));
+
+    const card = contentsOf(
+      "budget",
+      cardContents(
+        { kind: "space", spaceId: budget.id },
+        source({ budgetItems: automatic }),
+        today,
+      ),
+    );
+
+    expect(card.nextBill).toBeNull();
+  });
+
+  it("says what goes out in whole units, and the next bill's day, with its month outside this one", () => {
+    const card = contentsOf(
+      "budget",
+      cardContents({ kind: "space", spaceId: budget.id }, source({ budgetItems: plan }), today),
+    );
+    const nextMonth = { ...card, nextBill: { title: "Rent", date: "2027-01-04" } };
+
+    expect(budgetFoot({ ...card, out: 576_049 }, "en-US")).toEqual({
+      out: "$5,760 out a month",
+      bill: { title: "Electricity", day: "Sun 20" },
+    });
+    expect(budgetFoot(nextMonth, "en-GB").bill).toEqual({ title: "Rent", day: "Mon 4 Jan" });
+    expect(budgetFoot({ ...card, nextBill: null }, "en-US").bill).toBeNull();
+  });
+});
+
 describe("cardLabel", () => {
   it("names the Calendar's card by its month, the Inbox's by what waits, and a space's by its counts", () => {
     const items = [task("a", inbox.id), note("n", home.id), task("b", home.id)];
@@ -275,5 +372,23 @@ describe("cardLabel", () => {
     expect(shown({ kind: "inbox" })).toBe("Inbox, 1 to sort");
     expect(shown({ kind: "space", spaceId: home.id })).toBe("Home, 1 open, 1 note");
     expect(shown({ kind: "space", spaceId: garden.id })).toBe("Garden plans, 0 open, 0 notes");
+  });
+
+  it("names the Budget's card by what goes out each month and its next bill", () => {
+    const electricity = budgetItem("Electricity", BudgetKind.EXPENSE, 120, "FREQ=MONTHLY", {
+      date: "2026-12-20",
+      paidByHand: true,
+    });
+    const shown = (budgetItems: Item[]) => {
+      const contents = cardContents(
+        { kind: "space", spaceId: budget.id },
+        source({ budgetItems }),
+        today,
+      );
+      return contents && cardLabel(contents, "en-US");
+    };
+
+    expect(shown([electricity])).toBe("Budget, $120 out a month, next bill Electricity on Sun 20");
+    expect(shown([])).toBe("Budget, $0 out a month");
   });
 });

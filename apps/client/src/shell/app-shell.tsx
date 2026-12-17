@@ -18,7 +18,7 @@ import { SyncForChecks } from "../cards/account";
 import { AllCards } from "../cards/all-cards";
 import { Card } from "../cards/card";
 import type { Place } from "../cards/card-contents";
-import { cardPlaces } from "../cards/card-order";
+import { cardPlaces, spacesWithCards } from "../cards/card-order";
 import { CardsGallery } from "../cards/cards-gallery";
 import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
@@ -67,12 +67,14 @@ export function AppShell() {
   const { member, state } = useHousehold();
   const cards = useCardsMove(inFront);
   const { stage, looks } = cards;
-  const places = useMemo(() => cardPlaces(member.id, state.spaces), [member.id, state.spaces]);
+  const { spaces, budget } = state;
+  const withCards = useMemo(() => spacesWithCards({ spaces, budget }), [spaces, budget]);
+  const places = useMemo(() => cardPlaces(member.id, withCards), [member.id, withCards]);
   usePlaceKeys(places, cards.handle.jumpTo);
   const swipe = usePlaceSwipe({
     inFront,
     places,
-    spaces: state.spaces,
+    spaces: withCards,
     idle: stage.at === "view",
     size: cards.size,
     wide,
