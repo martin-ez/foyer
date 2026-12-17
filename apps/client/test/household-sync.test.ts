@@ -4230,6 +4230,61 @@ describe("text on pages", () => {
     ]);
   });
 
+  it("takes lines out of a group to a group of their own, as they're lifted, in one push", () => {
+    startWithText();
+
+    const into = sync.liftOutLines(
+      group.id,
+      [{ id: second.id, kind: "paragraph", depth: 0, text: "Oat milk" }],
+      { x: 84, y: 420 },
+    );
+
+    if (!into) throw new Error("Nothing was taken out");
+    expect(into).not.toBe(group.id);
+    expect(sync.getState().textGroups.get(into)).toMatchObject({
+      pageId: day,
+      x: 84,
+      y: 420,
+      width: 300,
+    });
+    expect(textOf(group.id)).toEqual(["# Shopping"]);
+    expect(textOf(into)).toEqual(["Oat milk"]);
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "textGroupCreate",
+      "textBlockMove",
+      "textBlockEdit",
+    ]);
+    expect(household().pushes()).toHaveLength(1);
+  });
+
+  it("moves the group itself when the lines taken out are all of it", () => {
+    startWithText();
+
+    const into = sync.liftOutLines(
+      group.id,
+      [
+        { id: first.id, kind: "heading1", depth: 0, text: "Shopping" },
+        { id: second.id, kind: "bulleted", depth: 0, text: "Oat milk" },
+      ],
+      { x: 84, y: 420 },
+    );
+
+    expect(into).toBe(group.id);
+    expect(sync.getState().textGroups.get(group.id)).toMatchObject({ x: 84, y: 420 });
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "textGroupMove",
+    ]);
+  });
+
+  it("takes out nothing that isn't the group's", () => {
+    startWithText();
+
+    const elsewhere = { id: newId(), kind: "paragraph" as const, depth: 0, text: "Eggs" };
+    expect(sync.liftOutLines(group.id, [elsewhere], { x: 0, y: 0 })).toBe(null);
+    expect(sync.liftOutLines(group.id, [], { x: 0, y: 0 })).toBe(null);
+    expect(household().pushes()).toEqual([]);
+  });
+
   it("splits nothing before a group's first block", () => {
     startWithText();
 

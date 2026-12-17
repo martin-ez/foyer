@@ -9,6 +9,10 @@ import {
   type Line,
   type LineKind,
   type LineRules,
+  landingDepths,
+  landLines,
+  liftedWith,
+  liftOut,
   lineStart,
   moveLines,
   pickedLines,
@@ -326,6 +330,86 @@ describe("moveLines", () => {
     const lines = sketch("A", "B", "C", "D");
     const typing: Typing = { ...typingIn(lines, "l2", 0), picked: { from: "l2", to: "l3" } };
     expect(drawn(moveLines(typing, 1).lines)).toEqual(["A", "D", "B", "C"]);
+  });
+});
+
+describe("liftedWith", () => {
+  it("lifts a line with the lines under it", () => {
+    const lines = sketch("- A", "  - a", "    - i", "- B");
+    expect(liftedWith(lines, "l1")).toEqual({ first: 0, end: 3 });
+    expect(liftedWith(lines, "l2")).toEqual({ first: 1, end: 3 });
+    expect(liftedWith(lines, "l4")).toEqual({ first: 3, end: 4 });
+  });
+
+  it("lifts nothing for a line that isn't there", () => {
+    expect(liftedWith(sketch("A"), "l9")).toBeNull();
+  });
+});
+
+describe("landingDepths", () => {
+  const rules = rulesWith();
+
+  it("goes from the depth of the line below to one step in under the line above", () => {
+    const lines = sketch("- A", "  - a", "- B", "- C");
+    expect(landingDepths(lines, rules, "l4", 2)).toEqual({ least: 0, most: 2 });
+    expect(landingDepths(lines, rules, "l4", 0)).toEqual({ least: 0, most: 0 });
+  });
+
+  it("lands only under a line that the line below is already under", () => {
+    const lines = sketch("- A", "  - a", "- B");
+    expect(landingDepths(lines, rules, "l3", 1)).toEqual({ least: 1, most: 1 });
+  });
+
+  it("keeps every line it lifts within the steps the place allows its kind", () => {
+    const lines = sketch("- A", "  - a", "- B", "  - b");
+    const twoDeep = rulesWith({ deepest: (kind) => (kind === "bulleted" ? 2 : 0) });
+    expect(landingDepths(lines, twoDeep, "l3", 2)).toEqual({ least: 0, most: 1 });
+  });
+
+  it("can't land a heading between a line and the line under it", () => {
+    const lines = sketch("- A", "  - a", "# Plans");
+    expect(landingDepths(lines, rules, "l3", 1)).toBeNull();
+    expect(landingDepths(lines, rules, "l3", 0)).toEqual({ least: 0, most: 0 });
+  });
+
+  it("gives nothing past the ends of the other lines", () => {
+    const lines = sketch("A", "B");
+    expect(landingDepths(lines, rules, "l1", 2)).toBeNull();
+    expect(landingDepths(lines, rules, "l1", -1)).toBeNull();
+  });
+});
+
+describe("landLines", () => {
+  const rules = rulesWith();
+
+  it("moves a line with what's under it into the gap, its lines keeping their steps", () => {
+    const lines = sketch("- A", "- B", "  - b", "- C");
+    const landed = landLines(lines, rules, "l2", 2, 1);
+    expect(landed && drawn(landed)).toEqual(["- A", "- C", "  - B", "    - b"]);
+  });
+
+  it("puts a line back where it was", () => {
+    const lines = sketch("- A", "- B", "- C");
+    const landed = landLines(lines, rules, "l2", 1, 0);
+    expect(landed && drawn(landed)).toEqual(drawn(lines));
+  });
+
+  it("lands nowhere it can't", () => {
+    const lines = sketch("- A", "  - a", "- B");
+    expect(landLines(lines, rules, "l3", 1, 0)).toBeNull();
+    expect(landLines(sketch("A", "B"), rulesWith({ fits: () => false }), "l1", 1, 0)).toBeNull();
+  });
+});
+
+describe("liftOut", () => {
+  it("takes a line out with what's under it, stepped out to the left edge", () => {
+    const lifted = liftOut(sketch("- A", "  - a", "    - i", "- B"), "l2");
+    expect(lifted && drawn(lifted.lifted)).toEqual(["- a", "  - i"]);
+    expect(lifted && drawn(lifted.left)).toEqual(["- A", "- B"]);
+  });
+
+  it("takes nothing out for a line that isn't there", () => {
+    expect(liftOut(sketch("A"), "l9")).toBeNull();
   });
 });
 

@@ -21,10 +21,11 @@ import { BlockDrafts } from "./block-drafts";
 import { lineOf, markdownOf, pageLineRules } from "./line-blocks";
 import type { LineExtra } from "./line-choices";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
-import type { Line } from "./lines";
+import { type Line, liftOut } from "./lines";
 import {
   blocksIn,
   groupBelow,
+  groupMovedTo,
   groupsOn,
   groupWidthWithin,
   newTextSpot,
@@ -148,6 +149,17 @@ export function useTextEditing(
     setWaiting(null);
   }, [drafts, sync]);
 
+  const group = groupId === null ? undefined : state.textGroups.get(groupId);
+  const shown: ShownPart = (group && boxesShownOn(pageId, page, inBoxes).get(group.pageId)) ?? page;
+  const landsAway = (lineId: string, corner: Point): Point | null => {
+    const out = liftOut(lines, lineId);
+    const made = !waiting || waiting.group.id !== groupId;
+    if (!group || !out || !editable || !made || out.lifted.some(({ id }) => held.has(id))) {
+      return null;
+    }
+    return groupMovedTo(group, corner, shown, onGuides);
+  };
+
   const place: LinePlace = {
     rules: pageLineRules,
     lines,
@@ -168,6 +180,26 @@ export function useTextEditing(
     },
     leave: (lineId) => drafts.leave(lineId),
     extras,
+    away: {
+      at: (lineId, corner) => {
+        const at = landsAway(lineId, corner);
+        return at && group ? { x: at.x - group.x, y: at.y - group.y } : null;
+      },
+      land: (lineId, corner) => {
+        const at = landsAway(lineId, corner);
+        const out = liftOut(typing.lines, lineId);
+        if (!at || !out || groupId === null) return;
+        drafts.flush();
+        const caret = typing.caret();
+        const into = sync.liftOutLines(groupId, out.lifted, at);
+        if (into === null) return;
+        typing.forget();
+        if (caret && into !== groupId && out.lifted.some(({ id }) => id === caret.lineId)) {
+          setGroupId(into);
+          typing.caretAt(caret.lineId, caret.selection);
+        }
+      },
+    },
     finish,
   };
   const typing = useLineTyping(place);
@@ -211,9 +243,7 @@ export function useTextEditing(
     setGroupId(next);
   };
 
-  const group = groupId === null ? undefined : state.textGroups.get(groupId);
   const caretIndex = blocks.findIndex(({ id }) => id === caretLineId);
-  const shown: ShownPart = (group && boxesShownOn(pageId, page, inBoxes).get(group.pageId)) ?? page;
   const below = group
     ? groupBelow(
         group,

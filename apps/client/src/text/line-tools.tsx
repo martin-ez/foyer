@@ -1,5 +1,5 @@
 import { type ReactNode, useLayoutEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type ViewProps } from "react-native";
 import { Sinking } from "../design/buttons";
 import { LiftedMenu, LiftedMenuItem } from "../design/menu";
 import { Motion, MovedView } from "../design/motion-value";
@@ -101,20 +101,24 @@ export function LineMenuOf({ typing, lineId }: { typing: LineTyping; lineId: str
 }
 
 /** The handle in a line's margin while `shown`: + adds a line below, and the grip opens the line's
- *  menu. It fades in at Fade and out at Fade out, and takes no touches and is hidden from screen
- *  readers while it's out of sight. Named for screen readers by the line's `words`. */
+ *  menu, lifts it as `grip` lets it, or moves it for a screen reader. It fades in at Fade and out
+ *  at Fade out, and out of sight takes no touches and is hidden. Named by the line's `words`. */
 export function LineHandle({
   shown,
   words,
   open,
+  grip,
   onAdd,
   onGrip,
+  onMove,
 }: {
   shown: boolean;
   words: string;
   open: boolean;
+  grip: ViewProps;
   onAdd: () => void;
   onGrip: () => void;
+  onMove: (by: 1 | -1) => void;
 }) {
   const [showing] = useState(() => new Motion(shown ? 1 : 0));
   const keep = useKeepFocus();
@@ -133,16 +137,23 @@ export function LineHandle({
         >
           <Picture picture="add" size={sizes.icon.round} colour={colours.faint} />
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Move ${named}, or open its menu`}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onPress={onGrip}
-          style={styles.grip}
-        >
-          <Picture picture="grip" size={sizes.icon.large} colour={colours.faint} />
-        </Pressable>
+        <View {...grip}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Move ${named}, or open its menu`}
+            accessibilityActions={moves}
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (nativeEvent.actionName === "moveUp") onMove(-1);
+              if (nativeEvent.actionName === "moveDown") onMove(1);
+            }}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onPress={onGrip}
+            style={styles.grip}
+          >
+            <Picture picture="grip" size={sizes.icon.large} colour={colours.faint} />
+          </Pressable>
+        </View>
       </View>
     </MovedView>
   );
@@ -218,6 +229,11 @@ export function nameOf(choice: LineChoice): string {
 }
 
 const fadingIn: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
+
+const moves = [
+  { name: "moveUp", label: "Move up" },
+  { name: "moveDown", label: "Move down" },
+];
 
 const { handle, words, strip } = sizes.typing;
 
