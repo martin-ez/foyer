@@ -272,7 +272,6 @@ export function SpaceList({
   );
 }
 
-/** The quiet line at the foot of a heading's section that starts a new task there. */
 function NewTask({ onPress }: { onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.newTask}>

@@ -1179,7 +1179,7 @@ export class HouseholdSync {
 
   /** Makes these changes to a space's list as one action, in their order. A task added or put
    *  under a task or a note gets its sticker on that item's first page, as `addTaskUnder` places
-   *  one, until a task's document replaces its page. */
+   *  one. */
   editList(spaceId: string, edits: readonly ListEdit[]): void {
     if (edits.length === 0) return;
     const layout = this.#layout();
@@ -1263,7 +1263,6 @@ export class HouseholdSync {
     this.#make(describe, ...changes);
   }
 
-  /** A list's line as the task it's turned into in the same action, to put it under an item. */
   #turnedTask(lineId: string, spaceId: string): Item | undefined {
     const line = this.#state.listLines.get(lineId);
     if (!line) return undefined;

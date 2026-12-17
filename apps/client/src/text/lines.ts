@@ -15,16 +15,16 @@ export type Line = {
 };
 
 /** What a place allows its lines: the kinds they take, how many steps in each kind goes at most,
- *  the kind of a line Return makes after one, whether a line fits, and new lines' ids. Where the
- *  place says, a line `keeps` its kind, for the reason given, and steps in under the line above
- *  only when `nests` lets it. */
+ *  the kind of a line Return makes after one, whether a line fits, and new lines' ids. */
 export type LineRules = {
   readonly kinds: readonly LineKind[];
   deepest(kind: LineKind): number;
   after(kind: LineKind): LineKind;
   fits(line: Line): boolean;
   newId(): string;
+  /** Why the place keeps `line` the kind it is, or null where it may turn into another. */
   keeps?(line: Line): string | null;
+  /** Whether `line` may step in under `above`, where the place says. */
   nests?(line: Line, above: Line): boolean;
 };
 

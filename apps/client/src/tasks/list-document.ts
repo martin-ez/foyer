@@ -109,10 +109,9 @@ export function whatItemsHold(
   return holding;
 }
 
-/** How a space's list takes typed lines: text, headings, tasks and list items. Tasks, notes and
- *  events step in under each other up to `listDepth` steps, list items under list items, and the
- *  rest never. Return after a heading or an item makes a task. A stored task keeps its kind while
- *  it holds more than its title, saying what as `holding` does, and a note or an event always. */
+/** How a space's list takes typed lines: items step in under items up to `listDepth` steps, list
+ *  items under list items, the rest never, and Return after a heading or an item makes a task. A
+ *  stored task keeps its kind while `holding` says what it holds; a note or an event always does. */
 export function listRules(document: ListDocument, holding: ReadonlyMap<string, string>): LineRules {
   return {
     kinds: listKinds,
@@ -145,10 +144,9 @@ export function withWaiting(lines: readonly Line[], waiting: readonly WaitingLin
   return shown;
 }
 
-/** The edits that make a space's list, stored as `document`, into `lines` as typed: lines of text
- *  stay at the top of the list, each item goes under the item line above it one step out, and
- *  lines and items keep their positions where their order allows. A task with nothing typed waits;
- *  a note or an event that isn't stored, as one brought back by Undo, is left out. */
+/** The edits that make a space's list, stored as `document`, into `lines` as typed: text stays at
+ *  the top, each item goes under the item a step out above it, and positions stay where order
+ *  allows. A blank new task waits, and a note or an event that isn't stored is left out. */
 export function writeList(
   document: ListDocument,
   lines: readonly Line[],

@@ -9,6 +9,7 @@ import { saved, upToDate } from "./sync-status";
 import {
   addDatedTask,
   addTask,
+  boxOf,
   bundleBuildTimeout,
   closeItem,
   dayInBrowser,
@@ -34,7 +35,6 @@ function namesIn(page: Page, list: string) {
   return page.getByRole("list", { name: list }).getByRole("listitem").allTextContents();
 }
 
-/** The field of the line the caret is in. */
 function caretField(page: Page) {
   return page.getByRole("textbox").and(page.locator(":focus"));
 }
@@ -212,6 +212,45 @@ test("moves a task up its list with ⌥↑, where it stays after a reload and on
   await openSpace(page, space);
   await expect.poll(() => listLines(page, space)).toEqual(moved);
 });
+
+test(
+  "lifts a task by its grip with the task under it, and it lands where the lines part, kept after a reload",
+  {
+    tag: oneViewport,
+  },
+  async ({ page }, testInfo) => {
+    await page.keyboard.type("[ ] Party");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("Cake");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.type("Bins out");
+    const typed = ["[ ] Party", "[ ] Cake", "[ ] Bins out"];
+    await expect.poll(() => listLines(page, space)).toEqual(typed);
+    await saved(page);
+    const row = (await boxOf(taskLine(page, "Bins out"))).height;
+
+    await taskLine(page, "Party").hover();
+    const grip = await boxOf(page.getByRole("button", { name: "Move Party, or open its menu" }));
+    const at = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y + row * 2.2, { steps: 10 });
+    await saveScreenshot(page, testInfo, "space-list-task-lifted");
+    await page.mouse.up();
+
+    const landed = ["[ ] Bins out", "[ ] Party", "[ ] Cake"];
+    await expect.poll(() => listLines(page, space)).toEqual(landed);
+    await saved(page);
+    await page.reload();
+    await upToDate(page);
+    await openSpace(page, space);
+    await expect.poll(() => listLines(page, space)).toEqual(landed);
+    const leftOf = async (title: string) => (await boxOf(taskLine(page, title))).x;
+    expect(await leftOf("Cake")).toBeGreaterThan(await leftOf("Party"));
+  },
+);
 
 test("lists a note holding tasks at its place, which opens it", async ({ page }, testInfo) => {
   const first = await addTask(page, `Water the plants ${Date.now()}`);

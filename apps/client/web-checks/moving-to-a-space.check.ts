@@ -20,6 +20,7 @@ import {
   openDetails,
   openSpace,
   sameMemberOnAnotherDevice,
+  taskLine,
   taskRow,
   todayInBrowser,
   viewTitle,
@@ -29,7 +30,6 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
 });
 
-/** The tasks among `titles` in the Inbox, in its order: it holds other checks' tasks too. */
 async function inInbox(page: Page, titles: string[]) {
   const names = await page
     .getByRole("list", { name: "Inbox" })
@@ -38,7 +38,6 @@ async function inInbox(page: Page, titles: string[]) {
   return names.filter((name) => titles.includes(name));
 }
 
-/** The tasks of a day's list that hold `title`. */
 function inDay(page: Page, title: string): Locator {
   return page
     .getByRole("list", { name: "Tasks for today" })
@@ -70,8 +69,19 @@ async function liftRow(page: Page, title: string) {
   await expect(tray(page)).toBeVisible();
 }
 
+async function liftLine(page: Page, title: string) {
+  await taskLine(page, title).hover();
+  const grip = await boxOf(page.getByRole("button", { name: `Move ${title}, or open its menu` }));
+  const start = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + 12, { steps: 3 });
+  await expect(tray(page)).toBeVisible();
+}
+
 async function carryOnto(page: Page, title: string, onto: string, screenshotOver?: string) {
-  await liftRow(page, title);
+  if (await taskLine(page, title).isVisible()) await liftLine(page, title);
+  else await liftRow(page, title);
   const card = tray(page).getByRole("img", { name: new RegExp(`^${onto}, `) });
   let shelf = await boxOf(tray(page));
   await page.mouse.move(shelf.x + shelf.width / 2, shelf.y + shelf.height / 2, { steps: 10 });
@@ -123,6 +133,26 @@ test("moves a task from the Inbox to a space by dropping it on that space's card
   await saved(page);
   const other = await sameMemberOnAnotherDevice(page, to);
   await expectOnAnotherDevice.poll(() => listLines(other, to)).toEqual([`[ ] ${bulbs}`]);
+  await openSpace(page, to);
+  await expect.poll(() => listLines(page, to)).toEqual([`[ ] ${bulbs}`]);
+});
+
+test("moves a task from a space's list to another space by dropping its line on that space's card", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openApp(page);
+  const to = await createSpaceOfItsOwn(page);
+  const from = await createSpaceOfItsOwn(page);
+  await openSpace(page, from);
+  const first = await addTask(page, `Renew the car tax ${Date.now()}`);
+  const bulbs = await addTask(page, `Light bulbs ${Date.now()}`);
+  await saved(page);
+
+  await carryOnto(page, bulbs, to);
+
+  await expect(message(page, `${bulbs} is in ${to}`)).toBeVisible();
+  await expect.poll(() => listLines(page, from)).toEqual([`[ ] ${first}`]);
+  await saved(page);
   await openSpace(page, to);
   await expect.poll(() => listLines(page, to)).toEqual([`[ ] ${bulbs}`]);
 });

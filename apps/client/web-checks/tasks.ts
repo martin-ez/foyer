@@ -160,7 +160,9 @@ export async function listLines(page: Page, space: string): Promise<string[]> {
   for (const item of await page.getByRole("list", { name: space }).getByRole("listitem").all()) {
     const field = item.getByRole("textbox");
     const words =
-      (await field.count()) > 0 ? await field.first().inputValue() : await item.innerText();
+      (await field.count()) > 0
+        ? await field.first().inputValue()
+        : ((await item.textContent()) ?? "");
     const tick = item.getByRole("checkbox");
     if ((await tick.count()) === 0) lines.push(words);
     else lines.push(`${(await tick.first().isChecked()) ? "[x]" : "[ ]"} ${words}`);

@@ -34,7 +34,6 @@ async function addTaskUnder(page: Page, parent: string, title: string) {
   await closeItem(page, parent);
 }
 
-/** Opens the Inbox, whose rows fold the items under a task away, and gives its list. */
 async function openInbox(page: Page) {
   await openSpace(page, "Inbox");
   return page.getByRole("list", { name: "Inbox" });
