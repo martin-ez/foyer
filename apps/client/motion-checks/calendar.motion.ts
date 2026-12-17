@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { backToToday, paperPile, show } from "../web-checks/calendar-pages";
+import { penOn } from "../web-checks/ink";
 import { fingerOn, onPhone } from "../web-checks/moving";
-import { viewTitle } from "../web-checks/tasks";
+import { describeDayInBrowser } from "../web-checks/pages";
+import { boxOf, viewTitle } from "../web-checks/tasks";
 import {
   inView,
   openHousehold,
@@ -116,3 +118,128 @@ test("pulls the Calendar's week off its day on a phone", async ({ page, measure 
       expect(paperPile(page)).toHaveAttribute("aria-label", "Day page, week and month"),
   });
 });
+
+test("settles the day's page on its next step once two fingers let go past its let-go point", async ({
+  page,
+  measure,
+}) => {
+  let middle = { x: 0, y: 0 };
+  await showOnly(page, "Day");
+  await measure("settles the day's page on its next step", {
+    prepare: async () => {
+      await laidAt(page, "fitted");
+      middle = await restingMiddleOf(
+        page,
+        page.getByLabel(await describeDayInBrowser(page, 0), { exact: true }),
+      );
+    },
+    act: () => pinch(page, middle, 60, onPhone(page) ? 66 : 90),
+    arrived: () => expect(stepBack(page, onPhone(page) ? "edge" : "across")).toBeVisible(),
+  });
+});
+
+test("glides the day's page on once a finger flicks it, zoomed in", async ({ page, measure }) => {
+  let from = { x: 0, y: 0 };
+  let to = { x: 0, y: 0 };
+  let before = 0;
+  await showOnly(page, "Day");
+  await measure("glides the day's page on after a flick", {
+    prepare: async () => {
+      await zoomedIn(page);
+      const { width, height } = await sizeOf(page);
+      from = { x: width / 2, y: height * 0.7 };
+      to = { x: width / 2, y: height * 0.4 };
+      before = (await tenAm(page)).y;
+    },
+    act: async () => slide(page, await fingerOn(page), from, to),
+    arrived: () =>
+      expect.poll(async () => (await tenAm(page)).y).toBeLessThan(before - (from.y - to.y) - 20),
+  });
+});
+
+test("makes room for the pen as it lifts near the edge of the day's page, zoomed in", async ({
+  page,
+  measure,
+}) => {
+  test.skip(onPhone(page), "A phone doesn't write.");
+  let stroke: { x: number; y: number }[] = [];
+  let before = 0;
+  let width = 0;
+  await showOnly(page, "Day");
+  const pen = await penOn(page);
+  await measure("makes room for the pen", {
+    prepare: async () => {
+      await zoomedIn(page);
+      const size = await sizeOf(page);
+      width = size.width;
+      stroke = Array.from({ length: 12 }, (_, step) => ({
+        x: size.width * (0.75 + (0.2 * step) / 11),
+        y: size.height * 0.6,
+      }));
+      before = (await tenAm(page)).x;
+    },
+    act: () => pen.draw(stroke),
+    arrived: () => expect.poll(async () => (await tenAm(page)).x).toBeLessThan(before - width / 4),
+  });
+});
+
+function tenAm(page: Page) {
+  return boxOf(page.getByText(/^10\sAM$/));
+}
+
+function stepBack(page: Page, from: "across" | "edge") {
+  const name =
+    from === "across"
+      ? "Bring the list back beside the day's page"
+      : onPhone(page)
+        ? "Lay the day's page back over the list"
+        : "Lay the day's page back across the width";
+  return page.getByRole("button", { name, exact: true });
+}
+
+async function laidAt(page: Page, step: "fitted" | "edge") {
+  await page.keyboard.press("Meta+Digit0");
+  await untilStill(page);
+  if (step === "fitted") return;
+  for (let press = 0; press < 3 && !(await stepBack(page, "edge").isVisible()); press++) {
+    await page.keyboard.press("Meta+Equal");
+    await untilStill(page);
+  }
+  await expect(stepBack(page, "edge")).toBeVisible();
+}
+
+async function zoomedIn(page: Page) {
+  await laidAt(page, "edge");
+  const { width, height } = await sizeOf(page);
+  await page.mouse.move(width / 2, height / 2);
+  await page.keyboard.down("Meta");
+  for (let turn = 0; turn < 3; turn++) await page.mouse.wheel(0, -60);
+  await page.keyboard.up("Meta");
+  await untilStill(page);
+}
+
+async function pinch(page: Page, middle: { x: number; y: number }, from: number, to: number) {
+  const touch = await page.context().newCDPSession(page);
+  let time = Date.now();
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", apart: number | null) => {
+    time += 16;
+    return touch.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints:
+        apart === null
+          ? []
+          : [
+              { x: middle.x - apart, y: middle.y, id: 1 },
+              { x: middle.x + apart, y: middle.y, id: 2 },
+            ],
+      timestamp: time / 1000,
+    });
+  };
+  await send("touchStart", from);
+  for (let step = 1; step <= 12; step++) {
+    await page.waitForTimeout(16);
+    await send("touchMove", from + ((to - from) * step) / 12);
+  }
+  await send("touchEnd", null);
+  await touch.detach();
+}
