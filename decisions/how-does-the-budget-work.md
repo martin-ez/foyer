@@ -1,7 +1,7 @@
 # How does the budget work?
-Decided in #876 and #884
+Decided in #876, #877 and #884
 
-**Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, or the household's currency, or working out what a budget item comes to in a month.
+**Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, or the household's currency, or working out what a budget item comes to in a month or what a Debt owes.
 
 **Answer:**
 - **Foyer plans the household's money; it doesn't track spending.** It stores what is expected to come in and go out, never what was actually spent, and no accounts. A bill whose amount changes keeps one estimate.
@@ -31,6 +31,20 @@ Decided in #876 and #884
   - It shows on Today and in the calendar's day lists on its due date, and counts as a task on the week and the month, as a repeating task does, with its amount beside it. There is no second task to keep in step with it. Ticking it changes no amount; it only marks that due date paid.
   - Bills paid automatically, Income and Budgets never show there.
 - **The monthly amount is never stored.** `monthlyAmount` in `@foyer/shared` works it out from the amount and the rule: what it comes to in a year, divided by 12, rounded half up to a whole minor unit. A week is a 52nd of a year, so a weekly amount comes to 52 ÷ 12 of itself. Twice a month comes 24 times a year. `budgetSums` adds each kind's monthly amounts, and what goes out: every kind but Income. A kind's share of what goes out is its sum divided by that.
+- **A Debt's balance and rate come from statements,** rows of `debt_statements`, as a lender's statement gives them:
+  - `id`, made by the device; `item_id`, the Debt; `on`, the day the balance was true, as a plain ISO 8601 date, with that day's payment already taken off; `balance`, what was owed in minor units, from 0 to 10,000,000,000,000; `rate`, the yearly rate from that day on, in hundredths of a percent, from 0 to 100,000, or empty to keep the rate of the statement before; and `set_at` and `set_by`.
+  - Every statement is kept, and none is ever changed: statements are only added and deleted, so none conflicts. Of two on the same day, the one set later counts, then the one with the larger id.
+  - A Debt can have none: its balance is set when it's added, or later from its document. Its last statement can be deleted.
+  - Only a Debt takes a new statement. A Debt that turns into another kind keeps its statements, and has them again if it turns back. They're deleted with their item.
+  - Whoever sees the item sees them: every member.
+  - Setting the balance from capture's Balance chip is built in #881, and from the item's document in #883.
+- **What a Debt owes is worked out, never stored.** `workOutDebt` in `@foyer/shared` works it out for a day, from the latest statement on or before that day:
+  - It steps through the Debt's due dates after the statement's day, on its rule's dates counted from its due date, before it as well as after. Payments count on their due dates whether they're ticked or not, and a new statement corrects any drift.
+  - Each payment adds the interest for the time it covers, at a twelfth of the yearly rate a month: a month's for a monthly payment, a 52nd of a year's for a weekly one. Interest is rounded half up to a minor unit. Then the payment takes off the amount, or on the last payment what's left.
+  - That gives the balance at the end of the day, the month the last payment is due, the interest still to pay after the day, and how much of the payments due that month is interest.
+  - When a payment's interest is at least its amount, the Debt is never paid off. Foyer looks 100 years ahead for the month it's paid off.
+  - Nothing is worked out until a statement is on or before the day and one of them gives a rate. Drafts and earlier plans are worked out as of their day, so statements set for later days don't count.
+  - Showing it in the item's document is built in #883.
 - **The list:**
   - The kinds are sections the list always draws, in their order, and are never stored. A budget item is in its kind's section.
   - The household's own headings are lines at the top of the Budget space's list (`what-does-a-spaces-list-hold.md`). Each says the section it's in with `budget_kind`, which the household requires on a line at the top of the Budget space's list and refuses on every other line. Own headings carry no sum.
@@ -47,7 +61,9 @@ Decided in #876 and #884
   - `ItemSetTitle`, `ItemSetDate`, `ItemSetRepeat`, `ItemSetPosition` and `ItemDelete` work as for other items, within the rules above.
   - Refused: `ItemSetDescription` with words, `ItemSetTime`, `ItemSetParent`, `ItemSetKind` to or from a budget item, and `ItemMove` into or out of the Budget space.
   - `ListLineCreate`'s `budget_kind`, as above.
-- Devices receive budget items as `Item` with `budget_kind`, `amount` and `paid_by_hand`, lines as `ListLine` with `budget_kind`, and the Budget space as `Space` with `currency`.
+  - `DebtSetStatement {statement_id, item_id, on, balance, rate}`, with `rate` left out to keep the one before. A device changing only the rate from a day sends the balance it works out for that day.
+  - `DebtDeleteStatement {statement_id}`, whoever set it.
+- Devices receive budget items as `Item` with `budget_kind`, `amount` and `paid_by_hand`, lines as `ListLine` with `budget_kind`, statements as `DebtStatement`, and the Budget space as `Space` with `currency`.
 
 **Why:**
 - The household wants to see where its money is meant to go each month, not keep accounts; tracking what was spent is a different, heavier job.
@@ -56,6 +72,9 @@ Decided in #876 and #884
 - Reusing the repeat rule, the due date and completions means a bill paid by hand ticks, repeats and shows like any repeating chore, with nothing new to sync.
 - Whole minor units never round wrongly as they add up, and one currency for the household gives everyone the same symbol without asking.
 - Fixed kinds keep every household's plan in the same shape, and headings inside a kind let a household group its own items.
+- A lender's statement is how a household knows what it owes. Working the rest out from the payments the budget already plans keeps the balance current without tracking payments, which Foyer doesn't do, and an automatic payment is never ticked.
+- Keeping every statement lets drafts and earlier plans be worked out as they stood on their day.
+- Interest at a twelfth of the yearly rate a month is simple enough to follow by hand, and the item's document says it's "worked out monthly".
 
 **Rejected:**
 - Tracking spending, accounts or actual amounts: the owner wants a plan, not a ledger.
@@ -65,3 +84,6 @@ Decided in #876 and #884
 - A currency setting: the owner wants the currency kept quietly, with nothing to choose.
 - Kinds stored as lines of the list: they would have to be made, kept in order and protected from deleting.
 - A `description` field: an item's words live in its document, as a task's do since #772.
+- Counting only ticked payments: Foyer plans and doesn't track, and automatic payments are never ticked.
+- Keeping only a Debt's latest statement: drafts and earlier plans need the balance as it stood on their day.
+- Requiring a statement when a Debt is made: the owner wants its balance set now or later, from its document.

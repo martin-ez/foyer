@@ -5,15 +5,14 @@ import { oneViewport } from "./browser";
 import {
   blankSticker,
   doubleTapThePaper,
+  dropOffThePage,
   freshPage,
+  message,
   newNote,
   notePage,
   openNotebookOf,
-  stickingSheet,
   stickList,
   stickOnNotebookPage,
-  stuckHere,
-  takeOffNotebookPage,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
@@ -21,10 +20,12 @@ import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   archiveSpace,
+  boxOf,
   bundleBuildTimeout,
   closeItem,
   createSpace,
   createSpaceOfItsOwn,
+  lyingStill,
   openDetails,
   openSpace,
   openSpaceOfItsOwn,
@@ -82,18 +83,12 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
 
   await expect(notePage(page, ideas, 1)).toBeVisible();
   await expect(stickerOf(page, task)).toBeVisible();
-  await takeOffNotebookPage(page, notePage(page, ideas, 1));
-  await stickingSheet(page)
-    .getByRole("textbox", { name: "Find something to stick here" })
-    .fill("o");
-  await saveScreenshot(page, testInfo, "references-panel");
-  await stuckHere(page)
-    .getByRole("button", { name: `Take off “${recipes}”` })
-    .click();
+  await dropOffThePage(page, notePage(page, ideas, 1), noteStickerOf(page, recipes));
   await expect(noteStickerOf(page, recipes)).toBeHidden();
-  await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeVisible();
-  await stickingSheet(page).getByRole("button", { name: "Close" }).click();
+  await expect(message(page, `${recipes} is off this page`)).toBeVisible();
+  await expect(stickerOf(page, task)).toBeVisible();
   await saved(page);
+  await expectOnAnotherDevice(noteStickerOf(other, recipes)).toBeHidden();
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, recipes, 1)).toBeVisible();
   await expect(stickerOf(page, otherTask)).toBeVisible();
@@ -139,7 +134,7 @@ test(
   },
 );
 
-test("keeps a reference to a task in an archived space on the page, and doesn't take it off", {
+test("keeps a reference to a task in an archived space on the page, dropped off it", {
   tag: oneViewport,
 }, async ({ page }) => {
   const space = await openSpaceOfItsOwn(page);
@@ -157,7 +152,11 @@ test("keeps a reference to a task in an archived space on the page, and doesn't 
   await openNotebookOf(page, space);
 
   await expect(notePage(page, note, 1)).toBeVisible();
-  await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
-  await takeOffNotebookPage(page, notePage(page, note, 1));
-  await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeDisabled();
+  const archived = page.getByRole("button", { name: `Task: ${task}, archived` });
+  await expect(archived).toBeVisible();
+  const before = await boxOf(archived);
+  await dropOffThePage(page, notePage(page, note, 1), archived);
+  await lyingStill(archived);
+  expect(await boxOf(archived)).toEqual(before);
+  await expect(message(page, `${task} is off this page`)).toHaveCount(0);
 });

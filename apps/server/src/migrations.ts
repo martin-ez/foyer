@@ -790,6 +790,18 @@ export const householdMigrations: readonly Migration[] = [
       now,
     );
   },
+  `CREATE TABLE debt_statements (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL REFERENCES items (id),
+    day TEXT NOT NULL,
+    balance INTEGER NOT NULL CHECK (balance >= 0),
+    rate INTEGER CHECK (rate >= 0),
+    set_at INTEGER NOT NULL,
+    set_by TEXT NOT NULL REFERENCES members (id),
+    seq INTEGER NOT NULL
+  );
+  CREATE INDEX debt_statements_by_seq ON debt_statements (seq);
+  CREATE INDEX debt_statements_by_item ON debt_statements (item_id)`,
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

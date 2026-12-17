@@ -344,6 +344,21 @@ export function budgetItemCreate(
   );
 }
 
+/** Sets a Debt's balance on a day, and its yearly rate from then if `rate` is given, with a new
+ *  statement, made by the device now unless `made` says otherwise. */
+export function debtSetStatement(
+  statement: { itemId: string; on: string; balance: bigint; rate?: number; statementId?: string },
+  made: Made = {},
+): ChangeInit {
+  const value = { statementId: newId(), ...statement };
+  return { ...madeNow(made), change: { case: "debtSetStatement", value } };
+}
+
+/** Deletes a Debt's statement, made by the device now unless `made` says otherwise. */
+export function debtDeleteStatement(statementId: string, made: Made = {}): ChangeInit {
+  return { ...madeNow(made), change: { case: "debtDeleteStatement", value: { statementId } } };
+}
+
 /** Changes how much a budget item comes to, made by the device now unless `made` says otherwise. */
 export function itemSetAmount(itemId: string, amount: bigint, made: Made = {}): ChangeInit {
   return { ...madeNow(made), change: { case: "itemSetAmount", value: { itemId, amount } } };
@@ -530,6 +545,9 @@ export function idOf({ change }: ChangeInit): string {
       return change.value.lineId ?? "";
     case "taskTick":
       return change.value.completionId ?? "";
+    case "debtSetStatement":
+    case "debtDeleteStatement":
+      return change.value.statementId ?? "";
     case "stickerPlace":
     case "stickerMove":
     case "stickerRemove":

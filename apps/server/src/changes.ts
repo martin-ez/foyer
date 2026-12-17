@@ -20,6 +20,7 @@ import { spaceIsArchived, touchesArchivedSpace } from "./archived";
 import { setItemAmount, setItemBudgetKind, setItemPaidByHand } from "./budget";
 import { dayPagesHolding, itemsOfRows, settleCalendarStickers } from "./calendar-stickers";
 import { tickTask, tickTasksTogether, untickTask } from "./completions";
+import { deleteDebtStatement, setDebtStatement } from "./debts";
 import { queueEventWrites, wakeWaitingWrites } from "./event-sync";
 import { setEventTime } from "./events";
 import { addStroke, eraseStrokes } from "./ink";
@@ -347,6 +348,10 @@ function applyChange(
       return setItemBudgetKind(sql, memberId, setter, change.change.value);
     case "itemSetPaidByHand":
       return setItemPaidByHand(sql, memberId, setter, change.change.value);
+    case "debtSetStatement":
+      return setDebtStatement(sql, memberId, setter, change.change.value);
+    case "debtDeleteStatement":
+      return deleteDebtStatement(sql, memberId, change.change.value);
     case "eventSetTime":
       return setEventTime(sql, memberId, setter, change.change.value);
     case "itemSetTime": {

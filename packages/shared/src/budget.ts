@@ -111,7 +111,9 @@ export function budgetSums(
   return sums;
 }
 
-function timesAYear(rule: RepeatRule): { times: number; years: number } | null {
+/** How many times a rule comes in how many years, such as 52 in 1 for weekly, or null for a rule a
+ *  budget item can't have. */
+export function timesAYear(rule: RepeatRule): { times: number; years: number } | null {
   switch (rule.frequency) {
     case "daily":
       return null;

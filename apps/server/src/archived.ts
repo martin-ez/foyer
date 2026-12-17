@@ -36,6 +36,10 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
   const space = of("SELECT ?");
   const ofItem = of("SELECT space_id FROM items WHERE id = ?");
   const ofLine = of("SELECT space_id FROM list_lines WHERE id = ?");
+  const ofStatement = of(
+    `SELECT items.space_id FROM debt_statements JOIN items ON items.id = debt_statements.item_id
+     WHERE debt_statements.id = ?`,
+  );
   const ofSticker = of(
     "SELECT items.space_id FROM stickers JOIN items ON items.id = stickers.item_id WHERE stickers.id = ?",
   );
@@ -86,7 +90,10 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case "taskTick":
     case "taskUntick":
     case "eventSetTime":
+    case "debtSetStatement":
       return ofItem(change.value.itemId);
+    case "debtDeleteStatement":
+      return ofStatement(change.value.statementId);
     case "stickerPlace":
       return [...ofItem(change.value.itemId), ...ofPage(change.value.pageId)];
     case "stickerMove":

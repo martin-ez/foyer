@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package foyer.debt.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// A Debt's balance on a day, and its yearly rate from then, as a lender's statement gives them.
+// Every one is kept, and devices work a Debt out from its latest on or before a day. Statements
+// belong to their item's space, so they reach the same members and go with the item.
+message DebtStatement {
+  // A UUID version 7, made by the device that set it.
+  string id = 1;
+  // The Debt it's for: a budget item that was a Debt when the statement was set. It keeps its
+  // statements if it turns into another kind, and has them again if it turns back.
+  string item_id = 2;
+  // The day the balance was true, as a plain ISO 8601 date such as "2026-12-01". Payments due on it
+  // are already taken off the balance.
+  string on = 3;
+  // What was owed at the end of that day, in the currency's minor units, such as cents: at least 0
+  // and at most 10,000,000,000,000.
+  int64 balance = 4;
+  // The yearly rate from that day on, in hundredths of a percent, so 1990 is 19.9%: at least 0 and
+  // at most 100,000. Unset to keep the rate of the statement before, which none has when it's the
+  // first: devices then work nothing out.
+  optional int32 rate = 5;
+  // When it was set, by the clock of the device that set it. Of two statements on the same day,
+  // the one set later counts, then the one with the larger id.
+  google.protobuf.Timestamp set_at = 6;
+  // The member who set it.
+  string set_by = 7;
+}
+
+// Sets a Debt's balance, and if it changed, its yearly rate, from a statement, by adding a
+// statement. A device changing only the rate from a day sends the balance it works out for that
+// day. Anyone who can see the Debt can set one. Setting one on a deleted item has no effect.
+message DebtSetStatement {
+  // A new UUID version 7, made by the device, which no statement has had.
+  string statement_id = 1;
+  // A Debt the member sees. Refused for any other item.
+  string item_id = 2;
+  // As DebtStatement.on describes.
+  string on = 3;
+  // As DebtStatement.balance describes.
+  int64 balance = 4;
+  // As DebtStatement.rate describes: unset to keep the rate before.
+  optional int32 rate = 5;
+}
+
+// Deletes a statement, such as one set by mistake, and with it what devices work out from it,
+// whoever set it. A Debt's last statement can be deleted too. Anyone who can see the Debt can
+// delete one. Deleting a deleted statement has no effect.
+message DebtDeleteStatement {
+  string statement_id = 1;
+}

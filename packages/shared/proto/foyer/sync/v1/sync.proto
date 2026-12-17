@@ -3,6 +3,7 @@ syntax = "proto3";
 package foyer.sync.v1;
 
 import "foyer/calendar/v1/calendar.proto";
+import "foyer/debt/v1/debt.proto";
 import "foyer/event/v1/event.proto";
 import "foyer/ink/v1/ink.proto";
 import "foyer/item/v1/item.proto";
@@ -98,6 +99,8 @@ message Change {
     foyer.item.v1.ItemSetAmount item_set_amount = 45;
     foyer.item.v1.ItemSetBudgetKind item_set_budget_kind = 46;
     foyer.item.v1.ItemSetPaidByHand item_set_paid_by_hand = 47;
+    foyer.debt.v1.DebtSetStatement debt_set_statement = 48;
+    foyer.debt.v1.DebtDeleteStatement debt_delete_statement = 49;
   }
   // A UUID version 7 the device makes, shared by the changes it makes for one action, such as
   // putting a task under another. The household applies an action all or none: if one change is
@@ -208,6 +211,7 @@ message Row {
     foyer.calendar.v1.OtherCalendar other_calendar = 13;
     foyer.calendar.v1.OtherEvent other_event = 14;
     foyer.lists.v1.ListLine list_line = 15;
+    foyer.debt.v1.DebtStatement debt_statement = 16;
   }
 }
 
@@ -233,4 +237,5 @@ enum RowKind {
   ROW_KIND_OTHER_CALENDAR = 11;
   ROW_KIND_OTHER_EVENT = 12;
   ROW_KIND_LIST_LINE = 13;
+  ROW_KIND_DEBT_STATEMENT = 14;
 }
