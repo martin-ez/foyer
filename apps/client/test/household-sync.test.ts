@@ -2770,6 +2770,64 @@ describe("nesting tasks", () => {
     expect(itemsStuckOn(partyBody)).toEqual([]);
   });
 
+  it("deletes a task and moves the items under it in one action, which stands or falls whole", () => {
+    const candles = { id: "019a8f4e-5c00-7000-8000-0000000000c5", spaceId: inbox.id };
+    startUpToDate(
+      [
+        ...nested(),
+        itemRow(13, { ...candles, title: "Candles", parentId: food.id }),
+        stuck(14, candles.id, foodBody),
+      ],
+      14,
+    );
+
+    sync.deleteTask(food.id, "move-up");
+
+    expect(household().pushes()).toHaveLength(1);
+    const push = household().lastPush();
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    expect(changesIn(push).at(-1)).toEqual({
+      case: "itemDelete",
+      value: expect.objectContaining({ itemId: food.id }),
+    });
+    expect(listOf(inbox.id, party.id)).toEqual([cake.id, candles.id]);
+
+    household().commit(
+      push,
+      Object.fromEntries(push.changes.map(({ changeId }) => [changeId, "No."])),
+    );
+
+    expect(shown(food.id)).toEqual({ spaceId: inbox.id, parentId: party.id });
+    expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: food.id });
+    expect(shown(candles.id)).toEqual({ spaceId: inbox.id, parentId: food.id });
+    expect(sync.getState().problems).toEqual(["Couldn't save deleting “Food”: No."]);
+  });
+
+  it("gives each item moved up from a deleted task onto a note a spot of its own on its page", () => {
+    const candles = { id: "019a8f4e-5c00-7000-8000-0000000000c5", spaceId: inbox.id };
+    const list: RowInit = {
+      seq: 4n,
+      row: { case: "item", value: { ...party, kind: ItemKind.NOTE } },
+    };
+    startUpToDate(
+      [
+        ...nested().map((row) => (row.seq === 4n ? list : row)),
+        itemRow(13, { ...candles, title: "Candles", parentId: food.id }),
+        stuck(14, candles.id, foodBody),
+      ],
+      14,
+    );
+
+    sync.deleteTask(food.id, "move-up");
+
+    expect(household().pushes()).toHaveLength(1);
+    expect(itemsStuckOn(partyBody)).toEqual([cake.id, candles.id]);
+    const spots = stickersOn(partyBody, sync.getState().stickers.values()).map(
+      ({ x, y }) => `${x},${y}`,
+    );
+    expect(new Set(spots).size).toBe(2);
+  });
+
   it("keeps the sticker an item moved up from a deleted task already has on its new parent's body page", () => {
     startUpToDate([...nested(), stuck(13, cake.id, partyBody)], 13);
 
@@ -2788,6 +2846,7 @@ describe("nesting tasks", () => {
 
     expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: "" });
     expect(listOf(inbox.id)).toEqual([party.id, cake.id]);
+    expect(household().pushes()).toHaveLength(1);
   });
 
   it("ticks a task and the tasks under it in one push", () => {
