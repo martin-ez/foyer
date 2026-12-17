@@ -64,7 +64,8 @@ export type TextEditing = {
   cancelPlacing(): void;
   place(tap: Point): void;
   /** Puts the caret where new text would go at `tap`, as `place` does, but makes the text only
-   *  once something is typed, so that leaving it makes nothing. */
+   *  once something is typed, so that leaving it makes nothing. Text edited or waiting elsewhere
+   *  is finished first. */
   waitAt(tap: Point): void;
   edit(groupId: string): void;
   setKind(kind: TextBlockKind): void;
@@ -277,12 +278,12 @@ export function useTextEditing(
     },
     waitAt: (tap) => {
       if (!editable) return;
-      if (waiting) {
+      const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
+      if (waiting && waitsAt(waiting, spot)) {
         typing.caretAt(waiting.block.id, { start: 0, end: 0 });
         return;
       }
       finish();
-      const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
       const box = boxesShownOn(pageId, page, inBoxes).get(spot.pageId) ?? { x: 0, y: 0, ...page };
       const made = create(TextGroupSchema, {
         id: newId(),
@@ -344,6 +345,11 @@ export function useTextEditing(
     },
     finish,
   };
+}
+
+function waitsAt(waiting: WaitingText, spot: ReturnType<typeof newTextSpot>): boolean {
+  const { group } = waiting;
+  return group.pageId === spot.pageId && group.x === spot.at.x && group.y === spot.at.y;
 }
 
 const noBoxes: readonly PageInBox[] = [];

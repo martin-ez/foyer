@@ -11,8 +11,7 @@ import {
   papers,
   putNotebookBack,
 } from "../web-checks/notes";
-import { choosePageTool } from "../web-checks/pages";
-import { openHousehold, restingBoxOf, test, untilStill } from "./motion";
+import { openHousehold, restingBoxOf, tap, test, untilStill } from "./motion";
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);
@@ -92,10 +91,9 @@ test("narrows a note's text a square at a time as its edge is dragged", async ({
 }) => {
   await page.getByRole("button", { name: "New note" }).click();
   await expectOnFreshPage(page);
-  await choosePageTool(page, "Add text");
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
   const paper = await restingBoxOf(page, freshPage(page));
   await page.mouse.click(paper.x + paper.width / 2, paper.y + paper.height * 0.3);
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
   await page.keyboard.type("Bring seeds in labelled envelopes; there will be tables, and tea.");
   const handle = page.getByLabel("Width of the text");
   let from = { x: 0, y: 0 };
@@ -121,5 +119,25 @@ test("narrows a note's text a square at a time as its edge is dragged", async ({
       expect
         .poll(async () => middleOf(await restingBoxOf(page, handle)).x)
         .toBeLessThan(from.x - 1),
+  });
+});
+
+test("puts the caret at the margin of a notebook page's row where a finger taps its paper", async ({
+  page,
+  measure,
+}) => {
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  const caret = page.getByRole("textbox", { name: "Text" });
+  let at = { x: 0, y: 0 };
+  await measure("puts the caret where the paper is tapped", {
+    prepare: async () => {
+      if ((await caret.count()) > 0) await page.keyboard.press("Escape");
+      await expect(caret).toHaveCount(0);
+      const paper = await restingBoxOf(page, freshPage(page));
+      at = { x: paper.x + paper.width / 2, y: paper.y + paper.height * 0.4 };
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(caret).toBeFocused(),
   });
 });

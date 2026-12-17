@@ -10,6 +10,7 @@ import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useCovered, useInFront } from "../shell/in-front";
+import { useOfferUndo } from "../shell/undo-message";
 import { archivedSpaceOf } from "../sync/household-sync";
 import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
@@ -17,7 +18,7 @@ import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
 import type { LineExtra } from "../text/line-choices";
 import { PageText } from "../text/page-text";
-import { TextAcross, textTakesBar } from "../text/text-bar";
+import { offlineText, TextAcross, textTakesBar } from "../text/text-bar";
 import { useTextEditing } from "../text/text-editing";
 import { showsWithin } from "../text/text-groups";
 import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
@@ -81,6 +82,10 @@ type PageViewProps = {
   /** Whether the page's tools show, such as Add text, in what holds them around it, such as the
    *  bar of a page beside a list or the view's title row. */
   withTools?: boolean;
+  /** Whether the page is written on with what touches it, as a notebook's page is, rather than
+   *  with tools: a tap or click on the paper puts the caret at the margin of the row there, and the
+   *  page puts nothing in what holds its tools. */
+  typedByTap?: boolean;
   /** Puts the cursor where new text would go at `at`, in the page's points, once the page can be
    *  written on, and again each time `asked` changes, unless other text is being edited: the text
    *  is made only once something is typed. */
@@ -128,6 +133,7 @@ function ShownPage({
   on = true,
   onPointed,
   withTools = true,
+  typedByTap = false,
   textWaits,
 }: PageViewProps) {
   const { state, sync } = useHousehold();
@@ -208,8 +214,14 @@ function ShownPage({
     const y = Math.min(edited.group.y + top + pageText.row, edited.box.height - 12);
     editing.split({ x: edited.group.x, y });
   };
+  const offer = useOfferUndo();
   const tapPage = (at: Point) => {
     taps.tapped(at);
+    if (typedByTap) {
+      if (editing.editable) editing.waitAt(at);
+      else if (!archived) offer({ message: offlineText });
+      return;
+    }
     if (editing.placing) editing.place(at);
     else if (editing.groupId !== null) editing.finish();
     else onTapPage?.(at);
@@ -319,6 +331,7 @@ function ShownPage({
         onDragging={setMoving}
         levelOf={(groupId) => levelOf(`text ${groupId}`)}
         top={stacking.top}
+        bare={typedByTap}
       />
       <PageStickers
         pageId={pageId}
@@ -358,7 +371,7 @@ function ShownPage({
 
   return (
     <View style={styles.fill}>
-      {held && (writable || stickOn) ? (
+      {held && !typedByTap && (writable || stickOn) ? (
         <HeldTools
           whole={textInBar}
           tools={
