@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   captureButton,
   captureField,
@@ -116,6 +116,66 @@ test("ticks a task in its list", async ({ page, measure }) => {
     act: () => tap(page, at),
     arrived: () =>
       expect(page.getByRole("checkbox", { name: `Done: ${title}`, checked: false })).toHaveCount(0),
+  });
+});
+
+const pantry = { heading: "Pantry", tasks: ["Flour", "Lentils", "Olive oil", "Tinned tomatoes"] };
+
+async function pantryUnderAHeading(page: Page) {
+  await inView(page, "Groceries");
+  const heading = page.getByRole("textbox", { name: "Heading 2" });
+  if ((await heading.count()) > 0) return heading;
+  await page
+    .getByRole("list", { name: "Groceries" })
+    .getByRole("button", { name: "New task", exact: true })
+    .click();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(`## ${pantry.heading}`);
+  for (const task of pantry.tasks) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(task);
+  }
+  await page.keyboard.press("Escape");
+  await untilStill(page);
+  return heading;
+}
+
+function foldOf(page: Page, way: "Fold" | "Unfold"): Locator {
+  return page.getByRole("button", { name: `${way} ${pantry.heading}`, exact: true });
+}
+
+async function foldedIs(page: Page, folded: boolean) {
+  const heading = await pantryUnderAHeading(page);
+  if ((await foldOf(page, "Unfold").isVisible()) === folded) return heading;
+  await heading.click();
+  await foldOf(page, folded ? "Fold" : "Unfold").click();
+  await expect(taskLine(page, pantry.tasks[0] ?? "")).toBeVisible({ visible: !folded });
+  await page.keyboard.press("Escape");
+  return heading;
+}
+
+test("folds a heading's section away under it", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  await measure("folds a heading's section", {
+    prepare: async () => {
+      const heading = await foldedIs(page, false);
+      await heading.click();
+      at = await restingMiddleOf(page, foldOf(page, "Fold"));
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(taskLine(page, pantry.tasks[0] ?? "")).toBeHidden(),
+  });
+});
+
+test("unfolds a heading's section from under it", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  await measure("unfolds a heading's section", {
+    prepare: async () => {
+      await foldedIs(page, true);
+      at = await restingMiddleOf(page, foldOf(page, "Unfold"));
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(taskLine(page, pantry.tasks.at(-1) ?? "")).toBeVisible(),
   });
 });
 

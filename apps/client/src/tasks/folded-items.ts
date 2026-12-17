@@ -1,23 +1,26 @@
 import * as SecureStore from "expo-secure-store";
 
-function keyOf(memberId: string): string {
-  return `folded-items-${memberId}`;
+/** What a member folds in lists: the items whose items under them they folded away, or headings. */
+export type FoldedWhat = "items" | "headings";
+
+function keyOf(what: FoldedWhat, memberId: string): string {
+  return `folded-${what}-${memberId}`;
 }
 
-/** The ids of the items whose items under them the member folded away in lists on the iPad, which
- *  keeps them in the Keychain; none when it kept nothing it can read. */
-export function readFoldedItems(memberId: string): string[] {
+/** What the member folded in lists on the iPad, which keeps it in the Keychain, as it was kept;
+ *  undefined when it kept nothing it can read. */
+export function readFolded(what: FoldedWhat, memberId: string): unknown {
   try {
-    const kept: unknown = JSON.parse(SecureStore.getItem(keyOf(memberId)) ?? "[]");
-    return Array.isArray(kept) ? kept.filter((id) => typeof id === "string") : [];
+    const kept = SecureStore.getItem(keyOf(what, memberId));
+    return kept === null ? undefined : JSON.parse(kept);
   } catch {
-    return [];
+    return undefined;
   }
 }
 
-/** Keeps the ids of the items the member has folded on the iPad, in place of those kept before. */
-export async function keepFoldedItems(memberId: string, itemIds: readonly string[]): Promise<void> {
+/** Keeps what the member has folded on the iPad, in place of what was kept before. */
+export async function keepFolded(what: FoldedWhat, memberId: string, kept: unknown): Promise<void> {
   try {
-    await SecureStore.setItemAsync(keyOf(memberId), JSON.stringify(itemIds));
+    await SecureStore.setItemAsync(keyOf(what, memberId), JSON.stringify(kept));
   } catch {}
 }
