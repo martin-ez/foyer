@@ -1,4 +1,4 @@
-import { isIsoDate, isTimeOfDay, limitItemDescription, limitItemTitle } from "@foyer/shared";
+import { isIsoDate, isTimeOfDay, limitItemTitle } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -18,7 +18,7 @@ import { DeleteTask, TaskNesting } from "./task-nesting";
 import { useTick } from "./ticking";
 import { TurnTask } from "./turn-task";
 
-type TaskFieldsAsText = Pick<TaskEdits, "title" | "description" | "date" | "time">;
+type TaskFieldsAsText = Pick<TaskEdits, "title" | "date" | "time">;
 
 /** A task's fields and how it repeats, to edit and save without undoing changes made elsewhere,
  *  with ways to tick it, untick done occurrences, nest, turn it and delete it after asking, then
@@ -43,7 +43,7 @@ export function TaskEditor({
   const today = useToday();
   const archived = archivedSpaceOf(state, task);
   if (archived) return <ArchivedItem item={task} space={archived} done={done} />;
-  const { title, description, date, time } = shownFields(task, edits);
+  const { title, date, time } = shownFields(task, edits);
   const repeat = shownRepeat(task, edits);
   const changes = changedFields(task, edits);
   const datedOrToday = isIsoDate(date) ? date : today;
@@ -66,7 +66,6 @@ export function TaskEditor({
     if (problem) return;
     const { rule, from } = changes.repeat ?? {};
     if (changes.title !== undefined) sync.setTitle(task.id, changes.title);
-    if (changes.description !== undefined) sync.setDescription(task.id, changes.description);
     if (changes.repeat && !rule) sync.setRepeat(task.id, null, "schedule");
     if (changes.date !== undefined) sync.setDate(task.id, changes.date);
     if (changes.time !== undefined) sync.setTime(task.id, changes.time);
@@ -90,12 +89,6 @@ export function TaskEditor({
         value={title}
         onChangeText={(text) => edit("title", limitItemTitle(text))}
         problem={problems.title}
-      />
-      <Field
-        label="Description"
-        value={description}
-        onChangeText={(text) => edit("description", limitItemDescription(text))}
-        multiline
       />
       <Field
         label="Date"

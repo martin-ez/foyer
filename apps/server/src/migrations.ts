@@ -624,6 +624,44 @@ export const householdMigrations: readonly Migration[] = [
   CREATE INDEX list_lines_by_seq ON list_lines (seq);
   CREATE INDEX list_lines_by_space ON list_lines (space_id, parent_id);
   CREATE INDEX list_lines_by_parent ON list_lines (parent_id) WHERE parent_id IS NOT NULL`,
+  (sql) => {
+    sql.exec(
+      "INSERT OR IGNORE INTO household_jobs (name) VALUES ('move task descriptions into documents')",
+    );
+    const pages = `SELECT pages.id, items.space_id FROM pages
+      JOIN items ON items.id = pages.item_id
+      WHERE pages.kind = 'item' AND items.kind IN ('task', 'event')`;
+    const gone = sql.exec<{ gone: number }>(`SELECT EXISTS (${pages}) AS gone`).one().gone;
+    if (!gone) return;
+    const seq = sql
+      .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+      .one().seq;
+    const bury = (kind: string, ids: string) =>
+      sql.exec(
+        `INSERT OR REPLACE INTO tombstones (kind, id, visible_to, seq)
+         SELECT ?, id, (SELECT owner_id FROM spaces WHERE spaces.id = space_id), ?
+         FROM (${ids})`,
+        kind,
+        seq,
+      );
+    const stickers = `SELECT stickers.id, bodies.space_id FROM stickers
+      JOIN (${pages}) AS bodies ON bodies.id = stickers.page_id`;
+    const groups = `SELECT text_groups.id, bodies.space_id FROM text_groups
+      JOIN (${pages}) AS bodies ON bodies.id = text_groups.page_id`;
+    bury("sticker", stickers);
+    sql.exec(`DELETE FROM stickers WHERE id IN (SELECT id FROM (${stickers}))`);
+    bury(
+      "text_block",
+      `SELECT text_blocks.id, groups.space_id FROM text_blocks
+       JOIN (${groups}) AS groups ON groups.id = text_blocks.group_id`,
+    );
+    sql.exec(`DELETE FROM text_blocks WHERE group_id IN (SELECT id FROM (${groups}))`);
+    bury("text_group", groups);
+    sql.exec(`DELETE FROM text_groups WHERE id IN (SELECT id FROM (${groups}))`);
+    sql.exec(`DELETE FROM strokes WHERE page_id IN (SELECT id FROM (${pages}))`);
+    bury("page", pages);
+    sql.exec(`DELETE FROM pages WHERE id IN (SELECT id FROM (${pages}))`);
+  },
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

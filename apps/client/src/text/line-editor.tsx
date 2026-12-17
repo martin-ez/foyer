@@ -83,8 +83,8 @@ export type LineLook = {
 };
 
 /** How a place sets its lines: each kind's look, the ink and family of their words, how far a step
- *  in goes, how wide the column before a list item's words is, a task's ring, and the thread down
- *  from each ring a line stepped in is under, for the kinds `threaded` says. */
+ *  in goes, how wide the column before a list item's words is, a task's ring, a list's markers' ink
+ *  and whether they centre over a ring, and the thread down each ring over a `threaded` kind. */
 export type LineLooks = {
   of(kind: LineKind): LineLook;
   colour: string;
@@ -92,6 +92,8 @@ export type LineLooks = {
   step: number;
   marker: number;
   ring: number;
+  markerColour?: string;
+  centredMarkers?: boolean;
   thread?: { width: number; colour: string; threaded(kind: LineKind): boolean };
 };
 
@@ -791,6 +793,13 @@ function EditedLine({
 
   const lineHeight = look.lineHeight;
   const words = wordsOf(look, looks, done !== null);
+  const markerLook: TextStyle = {
+    ...words,
+    color: looks.markerColour ?? words.color,
+    letterSpacing: undefined,
+    textTransform: undefined,
+    ...(looks.centredMarkers ? { width: looks.ring, textAlign: "center" } : null),
+  };
   const { menu } = tools;
   const kinds = menu?.kind === "kinds" ? menu : null;
   const fromHandle = menu !== null && (menu.kind === "line" || menu.from === "handle");
@@ -878,7 +887,7 @@ function EditedLine({
                       look={showing}
                       style={[styles.gone, { left: gone.left, top: look.drop }]}
                     >
-                      <Text style={[styles.marker, words, { width: looks.marker }]}>
+                      <Text style={[styles.marker, markerLook, { width: looks.marker }]}>
                         {gone.marker}
                       </Text>
                     </MovedView>
@@ -909,7 +918,7 @@ function EditedLine({
                             />
                           </View>
                         ) : (
-                          <Text style={[styles.marker, words]}>{marker}</Text>
+                          <Text style={[styles.marker, markerLook]}>{marker}</Text>
                         )}
                       </MovedView>
                     ) : null}

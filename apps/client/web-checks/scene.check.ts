@@ -6,16 +6,10 @@ import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { line } from "./ink";
+import { noteWithTask, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import {
-  addTask,
-  addUnderOpenTask,
-  bundleBuildTimeout,
-  openFromList,
-  openSpaceOfItsOwn,
-  sameMemberOnAnotherDevice,
-} from "./tasks";
+import { addTask, bundleBuildTimeout, openSpaceOfItsOwn, sameMemberOnAnotherDevice } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -30,10 +24,8 @@ test(
       stroke(line({ x: 300, y: 260 }, { x: 520, y: 340 }, 120), Tool.MONOLINE, 0x2255aa, 2, 1_800),
     ]);
     const space = await openSpaceOfItsOwn(page);
-    const party = await addTask(page, `Party ${Date.now()}`);
-    await openFromList(page, party);
-    const cake = `Cake ${Date.now()}`;
-    await addUnderOpenTask(page, party, cake);
+    const cake = await addTask(page, `Cake ${Date.now()}`);
+    await noteWithTask(page, space, `Party ${Date.now()}`, cake);
 
     const added = await page.evaluate((json) => window.foyerTest?.addStrokes?.(json), fixture);
     const scene = await sceneOn(page);
@@ -58,7 +50,7 @@ test(
     await saveScreenshot(page, testInfo, "stroke-fixture-added");
 
     const other = await sameMemberOnAnotherDevice(page, space);
-    await openFromList(other, party);
+    await openNotebookOf(other, space);
     await expectOnAnotherDevice
       .poll(async () => (await sceneOn(other))?.strokes.map(({ id }) => id))
       .toEqual(added);

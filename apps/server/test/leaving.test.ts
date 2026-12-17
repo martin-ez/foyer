@@ -193,7 +193,7 @@ describe("a member who leaves the allowlist", () => {
     const sams = await connected(sam);
     const robins = await connected(robin);
     const bulbs = await addEvent(alexs.device, garden, "Plant the bulbs");
-    const digging = itemCreate({ spaceId: garden, title: "Dig the beds" });
+    const digging = itemCreate({ spaceId: garden, kind: ItemKind.NOTE, title: "Digging" });
     const sticker = stickerPlace({
       pageId: itemPageId(idOf(digging)),
       itemId: bulbs,

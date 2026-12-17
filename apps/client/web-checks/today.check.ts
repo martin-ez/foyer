@@ -13,7 +13,7 @@ import {
   addTask,
   bundleBuildTimeout,
   closeItem,
-  itemPage,
+  itemLayer,
   openSpaceOfItsOwn,
   openTaskDetails,
   sameMemberOnAnotherDevice,
@@ -89,7 +89,7 @@ test("lists today's tasks, those with a time first, to open", async ({ page }, t
   await saveScreenshot(page, testInfo, "today");
 
   await tasks.getByRole("button", { name: title }).click();
-  await expect(itemPage(page, title)).toBeVisible();
+  await expect(itemLayer(page, title)).toBeVisible();
   await closeItem(page, title);
 });
 
@@ -172,7 +172,7 @@ test("adds a task where the day's page is tapped, opens it from its sticker, and
   await saved(page);
 
   await sticker.click();
-  await expect(itemPage(page, title)).toBeVisible();
+  await expect(itemLayer(page, title)).toBeVisible();
   await closeItem(page, title);
 
   await page.getByRole("button", { name: "Give the page the whole width" }).click();
@@ -309,7 +309,7 @@ test("says when today has nothing to do, and shows today's event, the one on now
   await expect(event).toBeVisible();
   await saveScreenshot(page, testInfo, "today-event");
   await event.click();
-  await expect(itemPage(page, title)).toBeVisible();
+  await expect(itemLayer(page, title)).toBeVisible();
   await closeItem(page, title);
 
   const onNow = `Piano ${Date.now()}`;

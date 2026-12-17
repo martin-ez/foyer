@@ -282,7 +282,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
     } else {
       itemId = sync.addTask(space.id, title, {
         ...datedFor(when),
-        description,
+        words: description,
         repeat: when.repeat,
       });
       send([itemId], [title.trim()], space.id, opens);

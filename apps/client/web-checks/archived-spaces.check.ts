@@ -13,7 +13,6 @@ import {
 import { addCapturedEvent, captureEvent, pickDay, pickSpace } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { card, closeAllCards, openCard, showAllCards, showArchivedSpaces } from "./moving";
-import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -25,6 +24,7 @@ import {
   closeItem,
   createSpace,
   createSpaceOfItsOwn,
+  documentLine,
   drag,
   itemGone,
   itemLayer,
@@ -57,16 +57,12 @@ async function addTaskToDay(page: Page, day: string, space: string): Promise<str
   return title;
 }
 
-async function writeOnTaskPage(page: Page, title: string, words: string) {
-  const layer = itemLayer(page, title);
-  await choosePageTool(layer, "Add text");
-  await expect(layer.getByText("Tap the page where the text goes.")).toBeVisible();
-  const box = await boxOf(layer.getByLabel(title, { exact: true }));
-  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);
-  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+async function writeInDocument(page: Page, title: string, words: string) {
+  await itemLayer(page, title).getByRole("textbox", { name: "Task" }).click();
+  await page.keyboard.press("Enter");
   await page.keyboard.type(words);
-  await layer.getByRole("button", { name: "Done" }).click();
-  await expect(layer.getByRole("button", { name: words, exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(await documentLine(page, title, words)).toBeVisible();
   await saved(page);
 }
 
@@ -84,7 +80,7 @@ test(
     const title = await addTaskToDay(page, wednesday, space);
     const words = `Bring the receipt ${randomUUID().slice(0, 8)}`;
     await stickerOf(page, title).click();
-    await writeOnTaskPage(page, title, words);
+    await writeInDocument(page, title, words);
     await closeItem(page, title);
     const own = await createSpaceOfItsOwn(page);
     await openSpace(page, own);
@@ -119,19 +115,15 @@ test(
     await page.getByRole("button", { name: "Close" }).click();
 
     const sticker = page.getByRole("button", { name: new RegExp(`^Task: ${title}, .*archived$`) });
+    await lyingStill(sticker);
     const before = await boxOf(sticker);
     await drag(page, sticker, { x: before.width * 2, y: before.height * 2 });
     await lyingStill(sticker);
     expect(await boxOf(sticker)).toEqual(before);
     await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toBeDisabled();
     await sticker.click();
-    const addText = itemLayer(page, title).getByRole("button", { name: /add text/i });
     await expect(itemLayer(page, title)).toBeVisible();
-    await expect(addText).toHaveCount(0);
-    const written = itemLayer(page, title).getByRole("button", { name: words, exact: true });
-    await expect(written).toBeDisabled();
-    await written.click({ force: true });
-    await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+    await expect(await documentLine(page, title, words)).not.toBeEditable();
     await openDetails(page, title);
     await expect(page.getByText(`In ${space}, which is archived.`, { exact: false })).toBeVisible();
     await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
@@ -148,7 +140,7 @@ test(
     await closeAllCards(page);
     await openCard(page, "Calendar");
     await stickerOf(page, title).click();
-    await expect(addText).toBeVisible();
+    await expect(await documentLine(page, title, words)).toBeEditable();
     await openDetails(page, title);
     await page.getByRole("button", { name: "Delete task" }).click();
     await page.getByRole("button", { name: "Delete", exact: true }).click();

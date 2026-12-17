@@ -5,16 +5,19 @@ import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  closeDetails,
   closeItem,
+  documentLine,
   itemGone,
   itemLayer,
   listLines,
+  noDocumentLine,
   openDetails,
+  openFromDocument,
   openFromList,
   openSpace,
   openSpaceOfItsOwn,
   openTaskDetails,
-  stickerOf,
   taskLine,
   taskRow,
 } from "./tasks";
@@ -30,7 +33,8 @@ async function addTaskUnder(page: Page, parent: string, title: string) {
   await openTaskDetails(page, parent);
   await page.getByLabel("New task under it").fill(title);
   await page.getByRole("button", { name: "Add under it" }).click();
-  await expect(stickerOf(page, title)).toBeAttached();
+  await closeDetails(page, parent);
+  await expect(await documentLine(page, parent, title)).toBeVisible();
   await closeItem(page, parent);
 }
 
@@ -39,7 +43,7 @@ async function openInbox(page: Page) {
   return page.getByRole("list", { name: "Inbox" });
 }
 
-test("puts a task under another and takes it out again, moving its sticker", async ({
+test("puts a task under another and takes it out again, in and out of its document", async ({
   page,
 }, testInfo) => {
   const party = await addTask(page, `Party ${Date.now()}`);
@@ -52,20 +56,20 @@ test("puts a task under another and takes it out again, moving its sticker", asy
   await expect(page.getByText(`Under “${party}”`)).toBeVisible();
   await page.getByRole("button", { name: `Open “${party}”` }).click();
   await expect(itemLayer(page, party)).toBeVisible();
-  await expect(stickerOf(page, cake)).toBeVisible();
+  await expect(await documentLine(page, party, cake)).toBeVisible();
   await saveScreenshot(page, testInfo, "task-under-another");
   await closeItem(page, party);
   await closeItem(page, cake);
   await expect(taskRow(page, cake)).toBeVisible();
   await openFromList(page, party);
 
-  await stickerOf(page, cake).click();
+  await openFromDocument(page, party, cake);
   await openDetails(page, cake);
   await page.getByRole("button", { name: `Take it out of “${party}”` }).click();
 
   await expect(page.getByText(`Under “${party}”`)).toBeHidden();
   await closeItem(page, cake);
-  await expect(stickerOf(page, cake)).toBeHidden();
+  await noDocumentLine(page, party, cake);
   await closeItem(page, party);
   await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${party}`, `[ ] ${cake}`]);
   await saved(page);
@@ -230,13 +234,13 @@ test("moves the tasks under a deleted task up to its own parent, which unfolds i
   await addTaskUnder(page, food, cake);
   await list.getByRole("button", { name: `Hide the item in ${party}` }).click();
   await openFromList(page, party);
-  await stickerOf(page, food).click();
+  await openFromDocument(page, party, food);
   await openDetails(page, food);
 
   await deleteTaskWithItemsUnder(page, food, `Move them up to “${party}”`);
 
-  await expect(stickerOf(page, cake)).toBeVisible();
-  await expect(stickerOf(page, food)).toBeHidden();
+  await expect(await documentLine(page, party, cake)).toBeVisible();
+  await noDocumentLine(page, party, food);
   await closeItem(page, party);
   await expect(list.getByRole("button", { name: cake })).toBeVisible();
   await saved(page);

@@ -3,18 +3,18 @@ import { timeOf } from "../calendar/events";
 import { describeTime, localToday } from "../page/calendar-date";
 import { describeRepeatBriefly, repeatOf } from "./repeats";
 
-/** What the head of an item's own page says under its title, in the device's language unless
+/** What the head of an item's document says under its title, in the device's language unless
  *  `locale` says otherwise: a task's day and its time, or "any time", and how often it repeats, or
  *  that it has no date; an event's days and times. */
 export function headLine(item: Item, locale?: string): string {
   if (item.kind === ItemKind.EVENT) return eventLine(item, locale);
-  if (item.date === "") return "No date";
+  if (item.date === "") return "No date · add details";
   const time = item.time === "" ? "any time" : clockOf(item.time, locale);
   const repeat = describeRepeatBriefly(repeatOf(item));
   return [longDay(item.date, locale), time, ...(repeat ? [repeat] : [])].join(" · ");
 }
 
-/** A day as the head of an item's page says it, such as "Sat 12 December". */
+/** A day as the head of an item's document says it, such as "Sat 12 December". */
 export function longDay(date: string, locale?: string): string {
   return new Intl.DateTimeFormat(locale, {
     weekday: "short",

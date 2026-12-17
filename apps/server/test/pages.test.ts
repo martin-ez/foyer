@@ -62,6 +62,13 @@ function bodyPage(itemId: string) {
   return { pageId: itemPageId(itemId), kind: PageKind.ITEM, itemId, ...a4Portrait };
 }
 
+async function newNote(device: Device, spaceId: string): Promise<string> {
+  const create = itemCreate({ spaceId, kind: ItemKind.NOTE });
+  await device.push(create);
+  await device.updates();
+  return idOf(create);
+}
+
 async function newTask(device: Device, spaceId: string): Promise<string> {
   const create = itemCreate({ spaceId });
   await device.push(create);
@@ -155,11 +162,11 @@ describe("creating pages", () => {
   });
 });
 
-describe("body pages", () => {
-  it("creates a task's body page, named by its task, for every device that sees the task", async () => {
+describe("a note's first page", () => {
+  it("creates a note's first page, named by its note, for every device that sees the note", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const itemId = await newTask(alexDevice, await newSharedSpace(alexDevice));
+    const itemId = await newNote(alexDevice, await newSharedSpace(alexDevice));
     await samDevice.updates();
 
     const committed = await samDevice.push(pageCreate(bodyPage(itemId)));
@@ -179,10 +186,10 @@ describe("body pages", () => {
     }
   });
 
-  it("sends a personal task's body page only to its owner's devices", async () => {
+  it("sends a personal note's first page only to its owner's devices", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const itemId = await newTask(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL));
+    const itemId = await newNote(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL));
 
     await alexDevice.push(pageCreate(bodyPage(itemId)));
 
@@ -191,10 +198,10 @@ describe("body pages", () => {
     expect(await pagesCaughtUpBy(samDevice)).toEqual([]);
   });
 
-  it("keeps one body page when two devices create it offline", async () => {
+  it("keeps one first page when two devices create it offline", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const itemId = await newTask(alexDevice, await newSharedSpace(alexDevice));
+    const itemId = await newNote(alexDevice, await newSharedSpace(alexDevice));
     await samDevice.updates();
 
     await alexDevice.push(pageCreate(bodyPage(itemId)));
@@ -206,10 +213,10 @@ describe("body pages", () => {
     expect(await pagesCaughtUpBy(samDevice)).toEqual([page]);
   });
 
-  it("refuses a body page of a task the member doesn't see, as if it didn't exist", async () => {
+  it("refuses a first page of a note the member doesn't see, as if it didn't exist", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const itemId = await newTask(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.INBOX));
+    const itemId = await newNote(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.INBOX));
 
     const committed = await samDevice.push(pageCreate(bodyPage(itemId)));
 
@@ -217,9 +224,9 @@ describe("body pages", () => {
     expect(await alexDevice.updates()).toEqual([]);
   });
 
-  it("has no effect for a deleted task", async () => {
+  it("has no effect for a deleted note", async () => {
     const device = await connect(alex);
-    const itemId = await newTask(device, await spaceOwnedBy(device, SpaceKind.INBOX));
+    const itemId = await newNote(device, await spaceOwnedBy(device, SpaceKind.INBOX));
     await device.push(itemDelete(itemId));
     await device.updates();
 
@@ -229,15 +236,27 @@ describe("body pages", () => {
     expect(await device.updates()).toEqual([]);
     expect(await pagesCaughtUpBy(device)).toEqual([]);
   });
+
+  it("refuses a page for a task, which opens as its document", async () => {
+    const device = await connect(alex);
+    const task = await newTask(device, await spaceOwnedBy(device, SpaceKind.INBOX));
+
+    const committed = await device.push(pageCreate(bodyPage(task)));
+
+    expect(resultOf(committed.results[0])).toEqual({
+      refused: "Only a note has pages: a task or an event opens as its document.",
+    });
+    expect(await device.updates()).toEqual([]);
+  });
 });
 
 describe("who receives pages", () => {
   it("sends a shared space's items' pages to every member, and a personal space's to its owner only", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const personal = await newTask(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL));
-    const inbox = await newTask(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.INBOX));
-    const shared = await newTask(alexDevice, await newSharedSpace(alexDevice));
+    const personal = await newNote(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL));
+    const inbox = await newNote(alexDevice, await spaceOwnedBy(alexDevice, SpaceKind.INBOX));
+    const shared = await newNote(alexDevice, await newSharedSpace(alexDevice));
     await samDevice.updates();
 
     await alexDevice.push(
