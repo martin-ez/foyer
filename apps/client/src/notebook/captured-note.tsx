@@ -21,9 +21,8 @@ import { useKeepPointer } from "../text/keep-pointer";
 import { untitledNoteTitle, whereNoteLives } from "./notes";
 
 /** A note just captured, alone on its first page as a layer, its title a field, written on as a
- *  notebook's page is, under a bar saying where it lives, which a tap moves to another space, with
- *  Done, which, as pulling it down, puts it into its notebook, or back into the capture button
- *  while nothing has made it. */
+ *  notebook's page is, under a bar saying where it lives, which a tap moves, with Done, which, as
+ *  pulling it down, puts it into its notebook, or into the capture button while nothing made it. */
 export function CapturedNote({ spaceId, noteId }: { spaceId: string; noteId: string }) {
   return (
     <PageToolsHolder>

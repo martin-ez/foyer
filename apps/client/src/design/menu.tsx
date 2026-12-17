@@ -188,9 +188,9 @@ export function MenuSwitch({
   );
 }
 
-/** What an item of a title menu opened, under its dots in the items' place, or under the start of
- *  what opened it `fromStart`, such as a field to rename what the menu is for, with a `heading`
- *  when it says what it's for. It scrolls when it's taller than a panel is wide. */
+/** What an item of a title menu opened, under its dots, or `fromStart` under the start of what
+ *  opened it, such as a field to rename what the menu is for or what a picture menu holds, with a
+ *  `heading` when it says what it's for. It scrolls when it's taller than a panel is wide. */
 export function MenuPanel({
   heading,
   fromStart = false,
