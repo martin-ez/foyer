@@ -389,10 +389,13 @@ test("can't change text while offline", { tag: oneViewport }, async ({ page }, t
   await expect(written).toBeEnabled();
 });
 
-test("says in a phone's page tools menu that text can't be added while offline", async ({
+test("says on a phone's day page that text can't be added while offline", async ({
   page,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== "phone", "Only a phone keeps a page's tools in a menu.");
+  test.skip(
+    testInfo.project.name !== "phone",
+    "Only a phone keeps a day page's tools in its title.",
+  );
   let online = true;
   let connection: WebSocketRoute | undefined;
   await page.routeWebSocket(/\/sync$/, (socket) => {
@@ -402,18 +405,16 @@ test("says in a phone's page tools menu that text can't be added while offline",
   });
   const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 7));
   await expect(openPage(page, day)).toBeVisible();
-  const menu = pageToolsMenu(page);
-  await menu.click();
-  await expect(page.getByRole("menuitem", { name: "Add text" })).toBeVisible();
-  await menu.click();
+  const addText = page.getByRole("button", { name: "Add text", exact: true });
+  await expect(addText).toBeEnabled();
 
   online = false;
   await connection?.close();
 
-  await menu.click();
-  await expect(page.getByText("Text can't be changed while offline.")).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Add text" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Stick something here" })).toBeVisible();
+  await expect(
+    page.getByText("Text can't be changed while offline.").filter({ visible: true }),
+  ).toHaveCount(1);
+  await expect(addText).toBeDisabled();
 });
 
 test("sets text typed on a note's page on its guides: across the page, narrowed by squares and moved onto rows", async ({
