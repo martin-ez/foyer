@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, View, type ViewStyle } from "react-native";
 import { useReduceMotion } from "../design/motion";
 import { clipped } from "../design/styles";
 import { colours } from "../design/tokens";
@@ -11,6 +11,27 @@ import { useLeavingPrint, usePrintIn } from "./place-swipe";
 export function Printed({ children }: { children: ReactNode }) {
   const leaving = useLeavingPrint();
   const { waiting, printed } = usePrintIn();
+  return (
+    <PrintedAs leaving={leaving} waiting={waiting} printed={printed}>
+      {children}
+    </PrintedAs>
+  );
+}
+
+/** Part of what the desk prints, lying as `leaving` says while a finger swipes it, unprinted while
+ *  `waiting`, and printing top to bottom as `printed` goes from 0 to 1, or dissolving in with
+ *  Reduce Motion on. */
+export function PrintedAs({
+  leaving,
+  waiting,
+  printed,
+  children,
+}: {
+  leaving: Animated.WithAnimatedValue<ViewStyle> | null;
+  waiting: boolean;
+  printed: Animated.Value | null;
+  children: ReactNode;
+}) {
   const reduce = useReduceMotion();
   const printing = waiting || printed !== null;
   const dissolving = reduce && printing ? { opacity: printed ?? 0 } : null;

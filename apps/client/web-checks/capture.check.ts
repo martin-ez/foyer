@@ -30,7 +30,7 @@ import {
   whenChip,
 } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
-import { closeAllCards, onPhone, openCard, showAllCards } from "./moving";
+import { closeAllCards, fingerOn, onPhone, openCard, showAllCards } from "./moving";
 import {
   chooseFromNoteMenu,
   doubleTapThePaper,
@@ -975,6 +975,79 @@ test("closes the capture when it's pulled down, on a phone", async ({ page }, te
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   for (let step = 1; step <= 6; step++) await page.mouse.move(grab.x, grab.y + step * 10);
+  await page.mouse.up();
+
+  await expect(captureSheet(page)).toBeHidden();
+  await expect(captureButton(page, false)).toBeVisible();
+});
+
+test("follows a finger pulling the capture down from where it touched, and brings the capture back when let go before a quarter of its height, on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone's sheets are pulled down.");
+  await open(page);
+
+  await captureButton(page, false).click();
+  await expect(captureField(page)).toBeFocused();
+  const sheet = await restingBoxOf(page, captureSheet(page));
+  const field = await boxOf(captureField(page));
+  const grab = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  for (let step = 1; step <= 4; step++) {
+    await page.mouse.move(grab.x, grab.y + step * 5);
+    await page.waitForTimeout(30);
+  }
+  await expect.poll(async () => (await boxOf(captureField(page))).y).toBeCloseTo(field.y + 20, 0);
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+
+  await expect.poll(async () => (await boxOf(captureField(page))).y).toBeCloseTo(field.y, 0);
+  await expect(captureSheet(page)).toBeVisible();
+});
+
+test("closes the capture when it's flicked down, however short the pull, on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone's sheets are pulled down.");
+  await open(page);
+
+  await captureButton(page, false).click();
+  await expect(captureField(page)).toBeFocused();
+  const sheet = await restingBoxOf(page, captureSheet(page));
+  const grab = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
+  const finger = await fingerOn(page);
+  await finger.down(grab);
+  for (let step = 1; step <= 5; step++) await finger.move({ x: grab.x, y: grab.y + step * 4 }, 4);
+  await finger.up(4);
+
+  await expect(captureSheet(page)).toBeHidden();
+  await expect(captureButton(page, false)).toBeVisible();
+});
+
+test("catches the capture under a finger as it comes back, and closes it when that finger pulls on, on a phone", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone's sheets are pulled down.");
+  await open(page);
+
+  await captureButton(page, false).click();
+  await expect(captureField(page)).toBeFocused();
+  const sheet = await restingBoxOf(page, captureSheet(page));
+  const field = await boxOf(captureField(page));
+  const grab = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  for (let step = 1; step <= 4; step++) {
+    await page.mouse.move(grab.x, grab.y + step * 5);
+    await page.waitForTimeout(30);
+  }
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  expect((await boxOf(captureField(page))).y).toBeGreaterThan(field.y + 8);
+  for (let step = 1; step <= 6; step++) await page.mouse.move(grab.x, grab.y + 20 + step * 10);
   await page.mouse.up();
 
   await expect(captureSheet(page)).toBeHidden();

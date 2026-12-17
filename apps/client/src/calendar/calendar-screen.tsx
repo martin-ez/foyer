@@ -50,9 +50,9 @@ export function CalendarScreen() {
   useLayOnArrival(() => {
     if (!wide && paperOf(view) === null) setPlace(calendarPlaceOf(withPaper(view, "page"), today));
   });
-  const show = (next: CalendarView) => {
+  const show = (next: CalendarView, inPlace = false) => {
     const place = calendarPlaceOf(next, today);
-    go(next, () => setPlace(place));
+    go(next, () => setPlace(place), inPlace ? "inPlace" : "moving");
   };
   useEffect(() => {
     const params = calendarParams(place);
@@ -65,7 +65,7 @@ export function CalendarScreen() {
     const { today, view, place, inFront } = latest.current;
     if (today === newToday) return;
     if (place.date !== null || !inFront) setToday(newToday);
-    else go({ ...view, date: newToday }, () => setToday(newToday), true);
+    else go({ ...view, date: newToday }, () => setToday(newToday), "turningOver");
   }, [newToday, go]);
   return (
     <CalendarMoves moves={moves}>

@@ -6,6 +6,7 @@ import {
   closeCapture,
   openCapture,
 } from "../web-checks/capture";
+import { fingerOn, onPhone } from "../web-checks/moving";
 import {
   addUnderOpenTask,
   boxOf,
@@ -17,7 +18,17 @@ import {
   spaceMenu,
   taskLine,
 } from "../web-checks/tasks";
-import { inView, openHousehold, restingMiddleOf, spaces, tap, test, untilStill } from "./motion";
+import {
+  inView,
+  openHousehold,
+  restingBoxOf,
+  restingMiddleOf,
+  slide,
+  spaces,
+  tap,
+  test,
+  untilStill,
+} from "./motion";
 
 const task = spaces.House[0];
 const parent = spaces.House[7];
@@ -64,6 +75,22 @@ test("opens the capture", async ({ page, measure }) => {
     },
     act: () => tap(page, at),
     arrived: () => expect(captureSheet(page)).toBeVisible(),
+  });
+});
+
+test("closes the capture by pulling it down, on a phone", async ({ page, measure }) => {
+  test.skip(!onPhone(page), "Only a phone's sheets are pulled down.");
+  let from = { x: 0, y: 0 };
+  let to = { x: 0, y: 0 };
+  await measure("pulls the capture down to close it", {
+    prepare: async () => {
+      if (!(await captureSheet(page).isVisible())) await openCapture(page);
+      const sheet = await restingBoxOf(page, captureSheet(page));
+      from = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
+      to = { x: from.x, y: from.y + sheet.height * 0.6 };
+    },
+    act: async () => slide(page, await fingerOn(page), from, to),
+    arrived: () => expect(captureSheet(page)).toBeHidden(),
   });
 });
 

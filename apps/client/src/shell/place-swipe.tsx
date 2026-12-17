@@ -363,31 +363,10 @@ export function usePlaceSwipe({
 
   const width = swipe.at === "still" ? 0 : swipe.width;
   const along = drag.value;
-  const printing = useMemo(() => {
-    if (width <= 0) return null;
-    const third = letGoPoints.along.goesOnAt;
-    const drift = placeSwipe.drift / width;
-    const style: Animated.WithAnimatedValue<ViewStyle> = {
-      opacity: Animated.multiply(
-        along.interpolate({
-          inputRange: [-third, 0, third],
-          outputRange: [placeSwipe.fadesTo, 1, placeSwipe.fadesTo],
-          extrapolate: "clamp",
-        }),
-        gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-      ),
-      transform: [
-        {
-          translateX: along.interpolate({
-            inputRange: [-drift, 0, drift],
-            outputRange: [-placeSwipe.drift, 0, placeSwipe.drift],
-            extrapolate: "clamp",
-          }),
-        },
-      ],
-    };
-    return style;
-  }, [width, along, gone]);
+  const printing = useMemo(
+    () => (width > 0 ? swipedPrinting(along, gone, width) : null),
+    [width, along, gone],
+  );
 
   const say = useCallback((id: number, lies: boolean, at?: number) => {
     if (lies) papers.current.set(id, at ?? null);
@@ -445,6 +424,37 @@ export function usePlaceSwipe({
       paper,
     ],
   );
+}
+
+/** How printing on the desk lies while a finger swipes it `along` a row `width` points wide, as a
+ *  share of its width: drifted with the finger, at most `placeSwipe.drift` points, and faded by the
+ *  let-go point, and gone as `gone` goes from 0 to 1. */
+export function swipedPrinting(
+  along: Animated.Value,
+  gone: Animated.Value,
+  width: number,
+): Animated.WithAnimatedValue<ViewStyle> {
+  const third = letGoPoints.along.goesOnAt;
+  const drift = placeSwipe.drift / width;
+  return {
+    opacity: Animated.multiply(
+      along.interpolate({
+        inputRange: [-third, 0, third],
+        outputRange: [placeSwipe.fadesTo, 1, placeSwipe.fadesTo],
+        extrapolate: "clamp",
+      }),
+      gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+    ),
+    transform: [
+      {
+        translateX: along.interpolate({
+          inputRange: [-drift, 0, drift],
+          outputRange: [-placeSwipe.drift, 0, placeSwipe.drift],
+          extrapolate: "clamp",
+        }),
+      },
+    ],
+  };
 }
 
 function sidesOf(way: Way, wide: boolean): { leaves: Way; comes: Way } {
@@ -629,11 +639,19 @@ export function useArriving(): boolean {
  *  on. Null `printed` once it has printed. */
 export function usePrintIn(): { waiting: boolean; printed: Animated.Value | null } {
   const arriving = useArriving();
+  return { waiting: arriving, printed: usePrintAfter(arriving) };
+}
+
+/** How printing that waits unprinted while `waiting` prints once it no longer does: from 0 to 1 at
+ *  Print, or as a dissolve with Reduce Motion on, then `then`. Null while it doesn't print. */
+export function usePrintAfter(waiting: boolean, then?: () => void): Animated.Value | null {
   const [printed] = useState(() => new Animated.Value(1));
   const [printing, setPrinting] = useState(false);
   const waited = useRef(false);
-  useEffect(() => {
-    if (arriving) {
+  const latestThen = useRef(then);
+  latestThen.current = then;
+  useLayoutEffect(() => {
+    if (waiting) {
       waited.current = true;
       return;
     }
@@ -642,10 +660,13 @@ export function usePrintIn(): { waiting: boolean; printed: Animated.Value | null
     printed.setValue(0);
     setPrinting(true);
     const move = moveAt(printed, 1, reducingMotion() ? paces.dissolve : paces.print, false);
-    move.start(() => setPrinting(false));
-  }, [arriving, printed]);
+    move.start(() => {
+      setPrinting(false);
+      latestThen.current?.();
+    });
+  }, [waiting, printed]);
   useEffect(() => () => printed.stopAnimation(), [printed]);
-  return { waiting: arriving, printed: printing ? printed : null };
+  return printing ? printed : null;
 }
 
 /** Lays the calling view's paper over a phone's list with `lay` before its first paint, when it
