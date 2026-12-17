@@ -123,16 +123,14 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
   };
 
   const phone = !wide;
+  const across = phone ? documents.phone.across : documents.inset.across;
   return (
     <View
       style={[
         styles.fill,
         phone
-          ? {
-              paddingTop: insets.top + documents.phone.top,
-              paddingHorizontal: documents.phone.across,
-            }
-          : { paddingTop: documents.inset.top, paddingHorizontal: documents.inset.across },
+          ? { paddingTop: insets.top + documents.phone.top, paddingHorizontal: across }
+          : { paddingTop: documents.inset.top, paddingHorizontal: across },
       ]}
     >
       <DocumentHead
@@ -150,8 +148,11 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
       />
       <View style={styles.fill} {...(phone ? pull : null)}>
         <ScrollView
-          style={styles.fill}
-          contentContainerStyle={[styles.lines, { paddingBottom: insets.bottom + spacing.large }]}
+          style={[styles.fill, { marginHorizontal: -across }]}
+          contentContainerStyle={[
+            styles.lines,
+            { paddingHorizontal: across, paddingBottom: insets.bottom + spacing.large },
+          ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           bounces={!phone}
