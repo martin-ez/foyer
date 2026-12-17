@@ -1,8 +1,9 @@
 import type { TextBlockKind } from "@foyer/shared";
 import { type Selection, wrapSelection } from "./typed-text";
 
-/** What a typed line is: one of a text block's kinds, or a task. */
-export type LineKind = TextBlockKind | "task";
+/** What a line is: one of a text block's kinds, or a task, typed; or a note or an event, shown
+ *  among the lines by its title but never typed in. */
+export type LineKind = TextBlockKind | "task" | "note" | "event";
 
 /** A typed line: its kind, how many steps it's stepped in, and its text as typed, with stars
  *  around words for bold and italic. */
@@ -14,13 +15,17 @@ export type Line = {
 };
 
 /** What a place allows its lines: the kinds they take, how many steps in each kind goes at most,
- *  the kind of a line Return makes after one, whether a line fits, and new lines' ids. */
+ *  the kind of a line Return makes after one, whether a line fits, and new lines' ids. Where the
+ *  place says, a line `keeps` its kind, for the reason given, and steps in under the line above
+ *  only when `nests` lets it. */
 export type LineRules = {
   readonly kinds: readonly LineKind[];
   deepest(kind: LineKind): number;
   after(kind: LineKind): LineKind;
   fits(line: Line): boolean;
   newId(): string;
+  keeps?(line: Line): string | null;
+  nests?(line: Line, above: Line): boolean;
 };
 
 /** Where the caret is: in a line, with a selection of its text. */
@@ -54,10 +59,23 @@ export function isHeading(kind: LineKind): boolean {
   return headings.includes(kind);
 }
 
-/** Whether bold and italic apply to a line of this kind: anything but a task, whose title stays
- *  plain. */
+/** Whether bold and italic apply to a line of this kind: text, headings and list items, but not a
+ *  task, whose title stays plain, nor a note or an event, which aren't typed. */
 export function takesStyles(kind: LineKind): boolean {
-  return kind !== "task";
+  return kind !== "task" && isTyped(kind);
+}
+
+/** Whether a line of this kind is typed in: anything but a note or an event. */
+export function isTyped(kind: LineKind): boolean {
+  return kind !== "note" && kind !== "event";
+}
+
+/** Whether a line can turn into `kind`, as the place's rules let it: only a typed line, into a
+ *  kind the place takes. A line is always of its own kind. */
+export function canTurn(rules: LineRules, line: Line, kind: LineKind): boolean {
+  if (line.kind === kind) return true;
+  if (!isTyped(line.kind) || !rules.kinds.includes(kind)) return false;
+  return (rules.keeps?.(line) ?? null) === null;
 }
 
 const starts: readonly [string, LineKind][] = [
@@ -144,14 +162,17 @@ export function pressReturn(typing: Typing, rules: LineRules): Typing {
   const { line, index } = at;
   const { start, end } = typing.caret.selection;
   const text = line.text.slice(0, start) + line.text.slice(end);
-  if (text === "" && (line.depth > 0 || line.kind !== "paragraph")) {
+  const ends = line.depth > 0 || line.kind !== "paragraph";
+  if (text === "" && ends && (line.depth > 0 || canTurn(rules, line, "paragraph"))) {
     const emptied = withLine(typing, { ...line, text }, collapsed(0));
     if (line.depth > 0 && !isHeading(line.kind)) {
       const out = stepIn(emptied, rules, -1);
       if (out !== emptied) return out;
     }
-    const turned = { ...line, ...turnedTo(rules, line, "paragraph"), text };
-    return withLine(emptied, turned, collapsed(0));
+    if (canTurn(rules, line, "paragraph")) {
+      const turned = { ...line, ...turnedTo(rules, line, "paragraph"), text };
+      return withLine(emptied, turned, collapsed(0));
+    }
   }
   const kind = rules.after(line.kind);
   const fresh = (text: string): Line => ({
@@ -195,6 +216,7 @@ export function stepIn(typing: Typing, rules: LineRules, by: 1 | -1, lineId?: st
   const head = typing.lines[first];
   const above = typing.lines[first - 1];
   if (!head || (by === 1 && (!above || head.depth > above.depth))) return typing;
+  if (by === 1 && above && rules.nests && !rules.nests(head, above)) return typing;
   const end = underEnd(typing.lines, { first, last });
   for (let index = first; index < end; index += 1) {
     const line = lines[index];
@@ -220,10 +242,11 @@ export function backspaceAtStart(typing: Typing, rules: LineRules): Typing {
   if (!at) return typing;
   const { line, index } = at;
   if (line.kind !== "paragraph") {
+    if (!canTurn(rules, line, "paragraph")) return typing;
     return withLine(typing, { ...line, ...turnedTo(rules, line, "paragraph") }, collapsed(0));
   }
   const above = typing.lines[index - 1];
-  if (!above) return typing;
+  if (!above || !isTyped(above.kind)) return typing;
   const joined = { ...above, text: above.text + line.text };
   if (!rules.fits(joined)) return typing;
   const lines = [...typing.lines];
@@ -274,7 +297,7 @@ export function liftedWith(
 
 /** How far in, from `least` to `most` steps, the line `lineId` lifted with what's under it can land
  *  before the `to`th of the other lines: never taking the line below under it, nor past under the
- *  line above, nor its lines past their kinds' steps. Null where it can't land at all. */
+ *  line above or under one the place won't nest it under, nor its lines past their kinds' steps. */
 export function landingDepths(
   lines: readonly Line[],
   rules: LineRules,
@@ -295,7 +318,18 @@ export function landingDepths(
     least = Math.max(least, -fromHead);
     most = Math.min(most, rules.deepest(line.kind) - fromHead);
   }
-  return least <= most ? { least, most } : null;
+  while (most > least && most > 0 && !nestsAt(rest.slice(0, to), rules, head, most)) most -= 1;
+  return least <= most && (most === 0 || nestsAt(rest.slice(0, to), rules, head, most))
+    ? { least, most }
+    : null;
+}
+
+function nestsAt(lines: readonly Line[], rules: LineRules, head: Line, depth: number): boolean {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = lines[index];
+    if (line && line.depth < depth) return rules.nests?.(head, line) ?? true;
+  }
+  return true;
 }
 
 /** The lines once the line `lineId`, lifted with what's under it, lands in the gap before the
@@ -376,10 +410,14 @@ export function turnInto(
 ): Typing {
   const range = acted(typing, lineId);
   if (!range || !rules.kinds.includes(kind)) return typing;
-  const lines = typing.lines.map((line, index) =>
-    index < range.first || index > range.last ? line : { ...line, ...turnedTo(rules, line, kind) },
-  );
-  return { ...typing, lines };
+  let turned = false;
+  const lines = typing.lines.map((line, index) => {
+    if (index < range.first || index > range.last || line.kind === kind) return line;
+    if (!canTurn(rules, line, kind)) return line;
+    turned = true;
+    return { ...line, ...turnedTo(rules, line, kind) };
+  });
+  return turned ? { ...typing, lines } : typing;
 }
 
 /** A new empty line right under the line `lineId`, at its depth, of `kind`, or of the kind Return
@@ -444,7 +482,9 @@ function deleteRange(
   if (below) return { lines, caret: { lineId: below.id, selection: collapsed(0) }, picked: null };
   const first = typing.lines[range.first];
   if (!first) return typing;
-  const emptied: Line = { ...first, ...turnedTo(rules, first, "paragraph"), text: "" };
+  const emptied: Line = canTurn(rules, first, "paragraph")
+    ? { ...first, ...turnedTo(rules, first, "paragraph"), text: "" }
+    : { id: rules.newId(), kind: "paragraph", depth: 0, text: "" };
   return { lines: [emptied], caret: { lineId: emptied.id, selection: collapsed(0) }, picked: null };
 }
 
@@ -474,6 +514,7 @@ function turnedTo(rules: LineRules, line: Line, kind: LineKind): { kind: LineKin
 function startOf(line: Line, typed: string, rules: LineRules) {
   const started = lineStart(typed, rules.kinds);
   if (!started || line.text.startsWith(started.prefix)) return null;
+  if (!canTurn(rules, line, started.kind)) return null;
   const turned = { ...turnedTo(rules, line, started.kind), text: started.text };
   return { prefix: started.prefix, line: turned };
 }

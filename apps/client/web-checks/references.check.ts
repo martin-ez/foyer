@@ -24,10 +24,10 @@ import {
   createSpaceOfItsOwn,
   itemLayer,
   openDetails,
+  openFromList,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -107,7 +107,7 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await expect(notePage(page, recipes, 1)).toBeVisible();
 
   await openSpace(page, space);
-  await taskRow(page, task).click();
+  await openFromList(page, task);
   await expect(itemLayer(page, task)).toBeVisible();
   await stickHere(page, "note", ideas);
   await stickHere(page, "task", otherTask);
@@ -156,7 +156,7 @@ test(
     await openSpace(page, shared);
     const task = await addTask(page, `Book the hall ${Date.now()}`);
 
-    await taskRow(page, task).click();
+    await openFromList(page, task);
     await stickHere(page, "note", note, { elsewhere: ` in ${own}` });
     await expect(noteStickerOf(page, note)).toBeVisible();
     await saved(page);
@@ -165,7 +165,7 @@ test(
     await signIn(theirs, housemate);
     await upToDate(theirs);
     await openSpace(theirs, shared);
-    await taskRow(theirs, task).click();
+    await openFromList(theirs, task);
     await expect(itemLayer(theirs, task)).toBeVisible();
     await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
     await expect(noteStickerOf(theirs, note)).toBeHidden();

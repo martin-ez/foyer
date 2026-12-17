@@ -16,6 +16,7 @@ import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
 import { useKeepFocus } from "./keep-focus";
 import { useKeepPointer } from "./keep-pointer";
+import { blockKindOf } from "./line-blocks";
 import { LineEditor, type LineLooks } from "./line-editor";
 import type { TextEditing } from "./text-editing";
 import { groupMovedTo, groupWidthWithin } from "./text-groups";
@@ -224,7 +225,7 @@ function TextEditor({
 
 const pageLooks: LineLooks = {
   of: (kind) => {
-    const block = kind === "task" ? "paragraph" : kind;
+    const block = blockKindOf(kind);
     const { size, bold } = blockLooks[block];
     return { size, lineHeight: lineHeightOf(block), bold, above: 0, drop: wordsDropOf(block) };
   },

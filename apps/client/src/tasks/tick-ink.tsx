@@ -164,7 +164,42 @@ export function StruckTitle({
   );
 }
 
+/** The line through a task's title as it's typed in a field over it, `text` set as `look`, drawn
+ *  in the ink `ink` gives: the words shown are the field's, and those set here only find where the
+ *  line goes, unseen. */
+export function StrikeThrough({
+  text,
+  look,
+  ink,
+}: {
+  text: string;
+  look: TextStyle;
+  ink: TickInk;
+}) {
+  const { lines, props } = useTextLines(ink.colour !== null, text);
+  if (ink.colour === null) return null;
+  return (
+    <View aria-hidden style={styles.through}>
+      <Animated.Text {...props} style={[look, styles.unseen]}>
+        {text}
+      </Animated.Text>
+      {lines.length === 0 ? null : (
+        <Animated.View style={[styles.over, { opacity: ink.left }]}>
+          <DrawnLines
+            lines={linesThrough(lines)}
+            width={struckLine.width}
+            colour={ink.colour}
+            drawn={ink.line}
+          />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  through: { position: "absolute", left: 0, top: 0, right: 0, pointerEvents: "none" },
+  unseen: { opacity: 0 },
   ring: { borderRadius: radii.round, borderColor: colours.faint, ...clipped },
   fill: { flex: 1, backgroundColor: pressedRing.fill },
   over: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },

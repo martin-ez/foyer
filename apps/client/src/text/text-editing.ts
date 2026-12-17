@@ -18,7 +18,7 @@ import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import type { LiveState } from "../sync/live-lane";
 import { BlockDrafts } from "./block-drafts";
-import { lineOf, markdownOf, notebookLineRules, pageLineRules } from "./line-blocks";
+import { blockKindOf, lineOf, markdownOf, notebookLineRules, pageLineRules } from "./line-blocks";
 import type { LineExtra } from "./line-choices";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
 import { type Line, liftOut } from "./lines";
@@ -311,7 +311,7 @@ export function useTextEditing(
     waiting,
     typing,
     focusedBlockId: caretLineId,
-    focusedKind: focusedLine && focusedLine.kind !== "task" ? focusedLine.kind : null,
+    focusedKind: focusedLine ? blockKindOf(focusedLine.kind) : null,
     startPlacing: () => {
       if (!editable) return;
       finish();

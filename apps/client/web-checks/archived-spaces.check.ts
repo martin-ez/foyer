@@ -28,6 +28,7 @@ import {
   drag,
   itemGone,
   itemLayer,
+  lyingStill,
   openApp,
   openDetails,
   openSpace,
@@ -120,6 +121,7 @@ test(
     const sticker = page.getByRole("button", { name: new RegExp(`^Task: ${title}, .*archived$`) });
     const before = await boxOf(sticker);
     await drag(page, sticker, { x: before.width * 2, y: before.height * 2 });
+    await lyingStill(sticker);
     expect(await boxOf(sticker)).toEqual(before);
     await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toBeDisabled();
     await sticker.click();

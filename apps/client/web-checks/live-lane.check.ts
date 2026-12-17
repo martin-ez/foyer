@@ -15,7 +15,7 @@ import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { addTask, closeItem, itemLayer, openTaskDetails, taskRow } from "./tasks";
+import { addTask, closeItem, itemLayer, openFromList, openTaskDetails, taskRow } from "./tasks";
 
 const bundleBuildTimeout = 120_000;
 
@@ -151,7 +151,7 @@ test("leaves the view's page while an item is open in front of it, and comes bac
   await openCard(alex.page, "Calendar");
   const { pageId } = await openDayNoOtherCheckOpens(alex, dayOnlyTheLayersCheckDates);
 
-  await taskRow(alex.page, title).click();
+  await openFromList(alex.page, title);
 
   await expect(itemLayer(alex.page, title)).toBeVisible();
   await expect.poll(() => lastPlace(alex)).not.toBe(pageId);

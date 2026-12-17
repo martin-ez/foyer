@@ -1,0 +1,10 @@
+/** How tall a field's words are now, in points, to measure again when its width changes: a
+ *  browser's field says how tall they are only as they change, not as it narrows or widens. */
+export function wordsHeight(field: unknown): number | null {
+  if (!(field instanceof HTMLTextAreaElement)) return null;
+  const was = field.style.height;
+  field.style.height = "0px";
+  const height = field.scrollHeight;
+  field.style.height = was;
+  return height;
+}

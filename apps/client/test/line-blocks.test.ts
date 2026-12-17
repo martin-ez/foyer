@@ -23,8 +23,10 @@ describe("lineOf and markdownOf", () => {
     expect(markdownOf(line("b", "# not a heading"))).toBe("\\# not a heading");
   });
 
-  it("write a task as text, which a page's blocks can't hold", () => {
+  it("write a task, a note or an event as text, which a page's blocks can't hold", () => {
     expect(markdownOf(line("a", "Buy compost", "task", 1))).toBe("Buy compost");
+    expect(markdownOf(line("b", "Garden plans", "note", 1))).toBe("Garden plans");
+    expect(markdownOf(line("c", "Plant sale", "event"))).toBe("Plant sale");
   });
 });
 

@@ -1,0 +1,323 @@
+import { newId } from "@foyer/shared";
+import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { LandsHere } from "../capture/landings";
+import { Picture } from "../design/pictures";
+import { colours, families, listLooks, listText, sizes, textStyle } from "../design/tokens";
+import { pagesOfNote, titleOf } from "../notebook/notes";
+import { memberColour } from "../people/members";
+import { useHousehold } from "../shell/household";
+import { useInFront, useViewSettled } from "../shell/in-front";
+import { useOpenItem } from "../shell/layers";
+import { Question } from "../shell/question";
+import { useToday } from "../shell/today";
+import { useTouchKeyboard } from "../shell/touch-keyboard";
+import { BlockDrafts } from "../text/block-drafts";
+import { blockKindOf, markdownOf } from "../text/line-blocks";
+import { LineEditor, type LineLook, type LineLooks } from "../text/line-editor";
+import { type LinePlace, useLineTyping } from "../text/line-typing";
+import type { Line, LineKind } from "../text/lines";
+import { ChangeSheet } from "./item-sheets";
+import {
+  isItemLine,
+  type ListWrite,
+  listDocument,
+  listRules,
+  newTaskSpots,
+  type WaitingLine,
+  whatItemsHold,
+  withWaiting,
+  writeList,
+} from "./list-document";
+import { SecondLine } from "./list-row";
+import { currentOccurrence } from "./repeats";
+import { rowDetails } from "./row-details";
+import { tickedSinceShown, whoTicked } from "./task-lists";
+import { useTick } from "./ticking";
+
+/** A space's list, named `name`, as one document read and typed in place: text, headings, tasks,
+ *  and notes and events that open when tapped. Typing waits until the device is up to date, and an
+ *  `archived` space never changes. Ticks keep their place, and the capture's tasks land on it. */
+export function SpaceList({
+  spaceId,
+  name,
+  archived,
+}: {
+  spaceId: string;
+  name: string;
+  archived: boolean;
+}) {
+  const { state, sync } = useHousehold();
+  const tick = useTick();
+  const open = useOpenItem();
+  const today = useToday();
+  const inFront = useInFront();
+  const settled = useViewSettled();
+  const keyboard = useTouchKeyboard();
+  const editable = !archived && state.status === "up-to-date";
+
+  const repeatingShown = useRef(new Map<string, Item>());
+  const kept = inFront
+    ? tickedSinceShown(repeatingShown.current, state.items, state.completions.values())
+    : new Map<string, { item: Item; doneBy: string }>();
+  const items = [...state.items.values()].map((item) => kept.get(item.id)?.item ?? item);
+  const ticked = new Map([
+    ...whoTicked(state.items, state.completions.values()),
+    ...[...kept].map(([id, { doneBy }]) => [id, doneBy] as const),
+  ]);
+  const document = listDocument(spaceId, items, state.listLines.values());
+  useEffect(() => {
+    const repeating = [...document.stored.values()].flatMap((at) =>
+      at.kind === "item" && at.item.repeat !== "" ? [at.item] : [],
+    );
+    repeatingShown.current = new Map(inFront ? repeating.map((item) => [item.id, item]) : []);
+  });
+  const { items: allItems, completions, stickers, pages, listLines } = state;
+  const holding = useMemo(
+    () => whatItemsHold({ items: allItems, completions, stickers, pages, listLines }),
+    [allItems, completions, stickers, pages, listLines],
+  );
+  const rules = listRules(document, holding);
+  const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
+  const [firstId] = useState(newId);
+  const shown = withWaiting(document.lines, waiting);
+  const lines: readonly Line[] =
+    shown.length > 0 ? shown : [{ id: firstId, kind: "paragraph", depth: 0, text: "" }];
+  const [asking, setAsking] = useState<ListWrite | null>(null);
+  const [changing, setChanging] = useState<string | null>(null);
+
+  const drafts = useMemo(
+    () =>
+      new BlockDrafts((lineId, typed) => {
+        const now = sync.getState();
+        const line = now.listLines.get(lineId);
+        if (line) {
+          if (line.markdown !== typed) {
+            sync.editList(spaceId, [{ kind: "editLine", lineId, markdown: typed }]);
+          }
+          return;
+        }
+        const item = now.items.get(lineId);
+        const title = typed.trim();
+        if (item && title !== "" && item.title !== title) {
+          sync.editList(spaceId, [{ kind: "retitle", itemId: lineId, title }]);
+        }
+      }),
+    [sync, spaceId],
+  );
+  useEffect(() => () => drafts.flush(), [drafts]);
+
+  const apply = (written: ListWrite) => {
+    drafts.dropAll();
+    sync.editList(spaceId, written.edits);
+    setWaiting(written.waiting);
+  };
+  const write = (next: readonly Line[]) => {
+    const written = writeList(document, next, holding);
+    if (written.losing.length > 0) setAsking(written);
+    else apply(written);
+  };
+  const stored = (lineId: string) => {
+    const at = document.stored.get(lineId);
+    return at?.kind === "item" ? at.item : undefined;
+  };
+
+  const place: LinePlace = {
+    rules,
+    lines,
+    editable,
+    write,
+    type: (line) => {
+      const at = document.stored.get(line.id);
+      const same = at && (at.kind === "item") === isItemLine(line.kind);
+      if (!at || !same) {
+        write(lines.map((each) => (each.id === line.id ? line : each)));
+        return;
+      }
+      drafts.type(line.id, at.kind === "line" ? markdownOf(line) : line.text);
+    },
+    leave: (lineId) => {
+      drafts.leave(lineId);
+      setWaiting((were) => {
+        const still = were.filter(({ line }) => line.id !== lineId);
+        return still.length === were.length ? were : still;
+      });
+    },
+    tick: archived
+      ? undefined
+      : (lineId) => {
+          if (!stored(lineId)) return;
+          const was = kept.get(lineId)?.item;
+          tick(lineId, !ticked.has(lineId), was ? currentOccurrence(was) : undefined);
+        },
+    open: (lineId) => {
+      if (!stored(lineId)) return;
+      drafts.flush();
+      typing.stop();
+      open(lineId);
+    },
+    date: (lineId) => {
+      if (stored(lineId)) setChanging(lineId);
+    },
+    carried: (lineId) => stored(lineId) ?? null,
+    finish: () => {
+      drafts.flush();
+      typing.stop();
+      Keyboard.dismiss();
+    },
+  };
+  const typing = useLineTyping(place);
+
+  const begun = useRef(false);
+  useEffect(() => {
+    if (begun.current || !editable || !settled) return;
+    begun.current = true;
+    if (document.lines.length === 0) typing.caretAt(firstId, { start: 0, end: 0 });
+  });
+
+  const spots = keyboard > 0 || !editable ? [] : newTaskSpots(shown);
+  const addTask = (after: string) => {
+    const line: Line = { id: newId(), kind: "task", depth: 0, text: "" };
+    setWaiting((were) => [...were, { line, after }]);
+    typing.caretAt(line.id, { start: 0, end: 0 });
+  };
+  const below = (line: Line): ReactNode => {
+    const item = stored(line.id);
+    if (item?.kind === ItemKind.NOTE) {
+      const pages = pagesOfNote(item.id, state.pages.values()).length;
+      return (
+        <SecondLine
+          details={[{ text: "Note" }, { text: pages === 1 ? "1 page" : `${pages} pages` }]}
+        />
+      );
+    }
+    const details = item ? rowDetails(item, { today }) : [];
+    if (!item || details.length === 0) return null;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={details.map(({ text }) => text).join(", ")}
+        accessibilityHint="Opens its details, to change them"
+        disabled={archived}
+        onPress={() => setChanging(item.id)}
+      >
+        <SecondLine details={details} />
+      </Pressable>
+    );
+  };
+  const changed = changing === null ? undefined : state.items.get(changing);
+
+  return (
+    <View>
+      <View role="list" aria-label={name}>
+        <LineEditor
+          typing={typing}
+          listed
+          looks={looks}
+          editable={editable}
+          doneBy={(lineId) => {
+            const by = ticked.get(lineId);
+            if (by === undefined) return null;
+            return by === "" ? colours.black : memberColour(by, state.members);
+          }}
+          below={below}
+          after={(line) =>
+            spots.includes(line.id) ? <NewTask onPress={() => addTask(line.id)} /> : null
+          }
+          around={(line, shown, raised) => (
+            <LandsHere
+              itemId={line.id}
+              above={raised}
+              wash={memberColour(state.items.get(line.id)?.createdBy ?? "", state.members)}
+              gap={0}
+            >
+              {shown}
+            </LandsHere>
+          )}
+          placeholder="Write a task, a note to the household, or # for a heading."
+        />
+      </View>
+      {asking ? (
+        <Question
+          question={
+            asking.losing.length === 1
+              ? `Delete “${titleOf(asking.losing[0] as Item)}”?`
+              : `Delete ${asking.losing.length} items?`
+          }
+          detail={
+            asking.losing.length === 1
+              ? "What it holds goes with it: its details, pages and anything under it."
+              : "What they hold goes with them: their details, pages and anything under them."
+          }
+          keep={{ title: "Cancel", onPress: () => setAsking(null) }}
+          go={{
+            title: "Delete",
+            onPress: () => {
+              apply(asking);
+              setAsking(null);
+            },
+          }}
+        />
+      ) : null}
+      {changed ? (
+        <ChangeSheet
+          item={changed}
+          changing="details"
+          onClose={() => setChanging(null)}
+          onDeleted={() => setChanging(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** The quiet line at the foot of a heading's section that starts a new task there. */
+function NewTask({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.newTask}>
+      <View style={styles.plus}>
+        <Picture picture="add" size={sizes.mark.small} colour={colours.outline} />
+      </View>
+      <Text style={styles.newTaskWords}>New task</Text>
+    </Pressable>
+  );
+}
+
+function lookOf(kind: LineKind): LineLook {
+  const { look, above, below } = listLooks[isItemLine(kind) ? "item" : blockKindOf(kind)];
+  const style = textStyle(look);
+  return {
+    size: look.size,
+    lineHeight: Math.round(look.size * (look.lineHeight ?? 1)),
+    bold: false,
+    above,
+    below,
+    drop: 0,
+    family: style.fontFamily,
+    weight: style.fontWeight,
+    colour: typeof style.color === "string" ? style.color : undefined,
+    letterSpacing: style.letterSpacing,
+    capitals: look.capitals,
+  };
+}
+
+const looks: LineLooks = {
+  of: lookOf,
+  colour: colours.black,
+  family: families.typed,
+  step: listText.step,
+  marker: listText.step,
+  ring: listText.ring,
+};
+
+const styles = StyleSheet.create({
+  newTask: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: listText.newTask.above,
+    paddingBottom: listText.newTask.below,
+  },
+  plus: { width: listText.step, paddingLeft: (listText.ring - sizes.mark.small) / 2 },
+  newTaskWords: textStyle(listText.newTask.look),
+});

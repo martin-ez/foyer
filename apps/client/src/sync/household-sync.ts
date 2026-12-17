@@ -66,7 +66,7 @@ import {
   ItemSchema,
   RepeatFrom as RepeatFromKind,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
+import { type ListLine, ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { type Page, PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
@@ -127,6 +127,21 @@ export type ItemPlace = { spaceId: string; parentId: string; position: string };
 export type MadeOnPage =
   | { kind: "task" | "note"; spaceId: string; title: string }
   | { kind: "event"; spaceId: string; title: string; time: EventTime };
+
+/** A change typing makes to a space's list: to one of its lines of text, or to one of its items'
+ *  titles or places. A place is a parent, empty for the top of the list, and a position among the
+ *  lines and items under it. */
+export type ListEdit =
+  | { kind: "addLine"; lineId: string; parentId: string; position: string; markdown: string }
+  | { kind: "editLine"; lineId: string; markdown: string }
+  | { kind: "moveLine"; lineId: string; parentId: string; position: string }
+  | { kind: "deleteLine"; lineId: string }
+  | { kind: "lineToTask"; lineId: string; title: string }
+  | { kind: "taskToLine"; itemId: string; markdown: string }
+  | { kind: "addTask"; itemId: string; parentId: string; position: string; title: string }
+  | { kind: "retitle"; itemId: string; title: string }
+  | { kind: "placeItem"; itemId: string; parentId: string; position: string }
+  | { kind: "deleteItem"; itemId: string };
 
 import { LiveLane } from "./live-lane";
 
@@ -1162,6 +1177,101 @@ export class HouseholdSync {
     this.#make(`deleting “${title}”`, { case: "itemDelete", value: { itemId } });
   }
 
+  /** Makes these changes to a space's list as one action, in their order. A task added or put
+   *  under a task or a note gets its sticker on that item's first page, as `addTaskUnder` places
+   *  one, until a task's document replaces its page. */
+  editList(spaceId: string, edits: readonly ListEdit[]): void {
+    if (edits.length === 0) return;
+    const layout = this.#layout();
+    const { items, listLines } = this.#state;
+    const placed = new Map<string, string>();
+    const parentOf = (itemId: string) => placed.get(itemId) ?? items.get(itemId)?.parentId ?? "";
+    const changes = edits.flatMap((edit): ChangeInit[] => {
+      switch (edit.kind) {
+        case "addLine": {
+          const { lineId, parentId, position, markdown } = edit;
+          const value = { lineId, spaceId, parentId, position, markdown };
+          return [{ case: "listLineCreate", value }];
+        }
+        case "editLine":
+          return [
+            { case: "listLineEdit", value: { lineId: edit.lineId, markdown: edit.markdown } },
+          ];
+        case "moveLine": {
+          const { lineId, parentId, position } = edit;
+          return [{ case: "listLineMove", value: { lineId, parentId, position } }];
+        }
+        case "deleteLine":
+          return [{ case: "listLineDelete", value: { lineId: edit.lineId } }];
+        case "lineToTask":
+          return [{ case: "listLineToTask", value: { lineId: edit.lineId, title: edit.title } }];
+        case "taskToLine": {
+          const { itemId, markdown } = edit;
+          return [{ case: "taskToListLine", value: { itemId, markdown } }];
+        }
+        case "addTask": {
+          const { itemId, parentId, position } = edit;
+          const title = edit.title.trim();
+          placed.set(itemId, parentId);
+          const value = { itemId, kind: ItemKind.TASK, spaceId, title };
+          const under: ChangeInit[] =
+            parentId === ""
+              ? []
+              : [
+                  { case: "itemSetParent", value: { itemId, parentId } },
+                  ...this.#stickOnBody(parentId, itemId, StickerKind.TASK, layout),
+                ];
+          return [
+            { case: "itemCreate", value },
+            ...under,
+            { case: "itemSetPosition", value: { itemId, position } },
+          ];
+        }
+        case "retitle":
+          return [
+            { case: "itemSetTitle", value: { itemId: edit.itemId, title: edit.title.trim() } },
+          ];
+        case "placeItem": {
+          const { itemId, parentId, position } = edit;
+          const item = items.get(itemId) ?? this.#turnedTask(itemId, spaceId);
+          const was = parentOf(itemId);
+          placed.set(itemId, parentId);
+          const set: ChangeInit = { case: "itemSetPosition", value: { itemId, position } };
+          if (!item || was === parentId) return [set];
+          return [...this.#puttingUnder(item, parentId === "" ? null : parentId, layout), set];
+        }
+        case "deleteItem":
+          return [{ case: "itemDelete", value: { itemId: edit.itemId } }];
+      }
+      return [];
+    });
+    const [first] = edits;
+    const named = (id: string) => {
+      const item = items.get(id);
+      return item ? `“${titleOf(item)}”` : listLines.has(id) ? "a line" : "a task";
+    };
+    const describe =
+      edits.length > 1
+        ? "changing a list"
+        : first?.kind === "addTask"
+          ? `adding “${first.title.trim()}”`
+          : first?.kind === "deleteItem"
+            ? `deleting ${named(first.itemId)}`
+            : first?.kind === "deleteLine"
+              ? "deleting a line"
+              : "changing a list";
+    this.#make(describe, ...changes);
+  }
+
+  /** A list's line as the task it's turned into in the same action, to put it under an item. */
+  #turnedTask(lineId: string, spaceId: string): Item | undefined {
+    const line = this.#state.listLines.get(lineId);
+    if (!line) return undefined;
+    const { parentId, position, createdBy, createdAt } = line;
+    const task = { id: lineId, kind: ItemKind.TASK, spaceId, parentId, position };
+    return create(ItemSchema, { ...task, createdBy, createdAt });
+  }
+
   /** Puts a text group on a page, with its corner `at` and its first block, creating the page if
    *  nothing is on it yet. Returns the ids of the group and its block, new ones unless given. */
   addText(
@@ -2170,13 +2280,16 @@ export class HouseholdSync {
     const textGroups = new Map([...this.#textGroups].map(([id, { group }]) => [id, group]));
     const textBlocks = new Map([...this.#textBlocks].map(([id, { block }]) => [id, block]));
     const strokes = new Map([...this.#strokes].map(([id, { stroke }]) => [id, stroke]));
+    const listLines = new Map([...this.#listLines].map(([id, { line }]) => [id, line]));
     const atEnd = (spaceId: string, parentId: string, except: string) =>
       positionAtEnd(
-        [...items.values()]
-          .filter((item) => item.spaceId === spaceId && item.parentId === parentId)
+        [...items.values(), ...listLines.values()]
+          .filter((each) => each.spaceId === spaceId && each.parentId === parentId)
           .filter(({ id }) => id !== except)
           .map(({ position }) => position),
       );
+    const linesUnder = (itemIds: ReadonlySet<string>) =>
+      [...listLines.values()].filter(({ parentId }) => itemIds.has(parentId));
     const deleteGroup = (groupId: string) => {
       textGroups.delete(groupId);
       for (const [id, block] of textBlocks) if (block.groupId === groupId) textBlocks.delete(id);
@@ -2336,9 +2449,13 @@ export class HouseholdSync {
           const { itemId, spaceId } = change.change.value;
           const moved = items.get(itemId);
           if (!moved || moved.spaceId === spaceId) break;
-          for (const id of itemsUnder(itemId, items.values())) {
+          const under = itemsUnder(itemId, items.values());
+          for (const id of under) {
             const item = items.get(id);
             if (item) items.set(id, { ...item, spaceId });
+          }
+          for (const line of linesUnder(new Set([itemId, ...under]))) {
+            listLines.set(line.id, { ...line, spaceId });
           }
           const position = atEnd(spaceId, moved.parentId, itemId);
           items.set(itemId, { ...moved, spaceId, position });
@@ -2357,9 +2474,13 @@ export class HouseholdSync {
           if (!item || (parentId !== "" && !parent) || item.parentId === parentId) break;
           const spaceId = parent?.spaceId ?? item.spaceId;
           if (spaceId !== item.spaceId) {
-            for (const id of itemsUnder(itemId, items.values())) {
+            const under = itemsUnder(itemId, items.values());
+            for (const id of under) {
               const moved = items.get(id);
               if (moved) items.set(id, { ...moved, spaceId });
+            }
+            for (const line of linesUnder(new Set([itemId, ...under]))) {
+              listLines.set(line.id, { ...line, spaceId });
             }
           }
           const position = atEnd(spaceId, parentId, itemId);
@@ -2369,6 +2490,7 @@ export class HouseholdSync {
         case "itemDelete": {
           const { itemId } = change.change.value;
           items.delete(itemId);
+          for (const line of linesUnder(new Set([itemId]))) listLines.delete(line.id);
           const itemPages = new Set(
             [...pages.values()].filter((page) => page.itemId === itemId).map(({ id }) => id),
           );
@@ -2405,6 +2527,55 @@ export class HouseholdSync {
               if (item && occurrence !== "") items.set(itemId, { ...item, date: occurrence });
             }
           }
+          break;
+        }
+        case "listLineCreate": {
+          const { lineId, spaceId, parentId, position, markdown } = change.change.value;
+          const fresh = !listLines.has(lineId) && !items.has(lineId);
+          const under = parentId === "" || items.has(parentId);
+          if (fresh && under && !this.#deleted.has(`listLine ${lineId}`)) {
+            const created = { createdBy: this.#memberId, createdAt: at };
+            const line = { id: lineId, spaceId, parentId, position, markdown, ...created };
+            listLines.set(lineId, create(ListLineSchema, line));
+          }
+          break;
+        }
+        case "listLineEdit": {
+          const { lineId, markdown } = change.change.value;
+          const line = listLines.get(lineId);
+          if (line) listLines.set(lineId, { ...line, markdown });
+          break;
+        }
+        case "listLineMove": {
+          const { lineId, parentId, position } = change.change.value;
+          const line = listLines.get(lineId);
+          const parent = items.get(parentId);
+          if (line && (parentId === "" || parent?.spaceId === line.spaceId)) {
+            listLines.set(lineId, { ...line, parentId, position });
+          }
+          break;
+        }
+        case "listLineDelete":
+          listLines.delete(change.change.value.lineId);
+          break;
+        case "listLineToTask": {
+          const { lineId, title } = change.change.value;
+          const line = listLines.get(lineId);
+          if (!line) break;
+          listLines.delete(lineId);
+          const { spaceId, parentId, position, createdBy, createdAt } = line;
+          const task = { id: lineId, kind: ItemKind.TASK, spaceId, parentId, position, title };
+          items.set(lineId, create(ItemSchema, { ...task, createdBy, createdAt }));
+          break;
+        }
+        case "taskToListLine": {
+          const { itemId, markdown } = change.change.value;
+          const task = items.get(itemId);
+          if (!task || task.kind !== ItemKind.TASK) break;
+          items.delete(itemId);
+          const { spaceId, parentId, position, createdBy, createdAt } = task;
+          const line = { id: itemId, spaceId, parentId, position, markdown, createdBy, createdAt };
+          listLines.set(itemId, create(ListLineSchema, line));
           break;
         }
         case "textGroupCreate": {
@@ -2487,7 +2658,7 @@ export class HouseholdSync {
       items,
       stickers,
       completions,
-      listLines: new Map([...this.#listLines].map(([id, { line }]) => [id, line])),
+      listLines,
       textGroups,
       textBlocks,
       strokes,

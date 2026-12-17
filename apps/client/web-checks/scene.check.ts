@@ -12,9 +12,9 @@ import {
   addTask,
   addUnderOpenTask,
   bundleBuildTimeout,
+  openFromList,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -31,7 +31,7 @@ test(
     ]);
     const space = await openSpaceOfItsOwn(page);
     const party = await addTask(page, `Party ${Date.now()}`);
-    await taskRow(page, party).click();
+    await openFromList(page, party);
     const cake = `Cake ${Date.now()}`;
     await addUnderOpenTask(page, party, cake);
 
@@ -58,7 +58,7 @@ test(
     await saveScreenshot(page, testInfo, "stroke-fixture-added");
 
     const other = await sameMemberOnAnotherDevice(page, space);
-    await taskRow(other, party).click();
+    await openFromList(other, party);
     await expectOnAnotherDevice
       .poll(async () => (await sceneOn(other))?.strokes.map(({ id }) => id))
       .toEqual(added);

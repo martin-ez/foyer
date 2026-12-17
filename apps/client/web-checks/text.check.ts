@@ -24,9 +24,9 @@ import {
   bundleBuildTimeout,
   drag,
   itemPage,
+  openFromList,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -339,7 +339,7 @@ test(
   async ({ page }, testInfo) => {
     const space = await openSpaceOfItsOwn(page);
     const task = await addTask(page, `Trip ${Date.now()}`);
-    await taskRow(page, task).click();
+    await openFromList(page, task);
     await addTextAt(page, itemPage(page, task), 0.1, 0.4);
     await page.keyboard.type("## Pack");
     await page.keyboard.press("Enter");
@@ -349,7 +349,7 @@ test(
     await saveScreenshot(page, testInfo, "text-on-body-page");
 
     const other = await sameMemberOnAnotherDevice(page, space);
-    await taskRow(other, task).click();
+    await openFromList(other, task);
     await expectOnAnotherDevice(textGroupNamed(other, "Pack\n1. Passports")).toBeVisible();
   },
 );
@@ -395,7 +395,7 @@ test("says in a phone's page tools menu that text can't be added while offline",
   });
   await openSpaceOfItsOwn(page);
   const task = await addTask(page, `Offline ${Date.now()}`);
-  await taskRow(page, task).click();
+  await openFromList(page, task);
   const menu = pageToolsMenu(page);
   await menu.click();
   await expect(page.getByRole("menuitem", { name: "Add text" })).toBeVisible();

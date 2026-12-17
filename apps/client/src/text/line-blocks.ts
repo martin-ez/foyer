@@ -46,7 +46,8 @@ export const notebookLineRules: LineRules = {
   after: (kind) => (isHeading(kind) || kind === "task" ? "paragraph" : kind),
 };
 
-/** A typed line as a text block's Markdown. A task, which a page's text can't hold, is text. */
+/** A typed line as a text block's Markdown. A task, a note or an event, which a page's text can't
+ *  hold, is text. */
 export function markdownOf(line: Line): string {
   const kind = blockKindOf(line.kind);
   const indent = kind === "bulleted" || kind === "numbered" ? line.depth : 0;
@@ -68,7 +69,12 @@ export function blockChanges(
   lines: readonly Line[],
 ): BlockChange[] {
   const stored = new Map(blocks.map((block) => [block.id, block]));
-  const staying = new Set(longestRising(lines.flatMap(({ id }) => stored.get(id) ?? [])));
+  const staying = new Set(
+    longestRising(
+      lines.flatMap(({ id }) => stored.get(id) ?? []),
+      ({ order }) => order,
+    ),
+  );
   const changes: BlockChange[] = [];
   const orders = lines.map((line) => {
     const block = stored.get(line.id);
@@ -96,11 +102,15 @@ export function blockChanges(
   return changes;
 }
 
-function blockKindOf(kind: LineKind): TextBlockKind {
-  return kind === "task" ? "paragraph" : kind;
+/** The kind of text block a line of `kind` is written as: its own, or text for a task, a note or an
+ *  event, which a text block can't be. */
+export function blockKindOf(kind: LineKind): TextBlockKind {
+  return kind === "task" || kind === "note" || kind === "event" ? "paragraph" : kind;
 }
 
-function longestRising<T extends { order: string }>(blocks: readonly T[]): T[] {
+/** The most of `blocks` that already stand in a rising order, as `orderOf` gives each, keeping
+ *  their order: those that can stay where they are while the others move between them. */
+export function longestRising<T>(blocks: readonly T[], orderOf: (block: T) => string): T[] {
   const ends: number[] = [];
   const previous: number[] = [];
   blocks.forEach((block, index) => {
@@ -109,7 +119,7 @@ function longestRising<T extends { order: string }>(blocks: readonly T[]): T[] {
     while (low < high) {
       const middle = (low + high) >> 1;
       const end = blocks[ends[middle] ?? 0];
-      if (end && end.order < block.order) low = middle + 1;
+      if (end !== undefined && orderOf(end) < orderOf(block)) low = middle + 1;
       else high = middle;
     }
     previous[index] = low > 0 ? (ends[low - 1] ?? -1) : -1;
@@ -118,7 +128,7 @@ function longestRising<T extends { order: string }>(blocks: readonly T[]): T[] {
   const rising: T[] = [];
   for (let at = ends[ends.length - 1] ?? -1; at >= 0; at = previous[at] ?? -1) {
     const block = blocks[at];
-    if (block) rising.unshift(block);
+    if (block !== undefined) rising.unshift(block);
   }
   return rising;
 }

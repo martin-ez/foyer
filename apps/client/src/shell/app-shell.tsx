@@ -44,6 +44,7 @@ import { CardHomesContext } from "./card-home";
 import { CardsHandleContext } from "./cards-handle";
 import { useCardsMove } from "./cards-move";
 import { useHousehold } from "./household";
+import { ViewSettledContext } from "./in-front";
 import { inertOnWeb } from "./inert";
 import { CoveredByLayers, LayersInFront, LayersProvider, useTouchesHeard } from "./layers";
 import { usePlaceKeys } from "./place-keys";
@@ -132,50 +133,58 @@ export function AppShell() {
                   },
                 ]}
               >
-                <CardsHandleContext value={cards.handle}>
-                  <PlaceSwipeProvider value={swipe}>
-                    <CardHomesContext value={cards.homes}>
-                      <CapturePlaceContext value={capture}>
-                        <SheetsAway away={moving}>
-                          <OffersUndo>
-                            <CarriesToSpaces>
-                              {capture.shown ? (
-                                <StartedCapture starts={starts} onClose={capture.toggle} />
-                              ) : null}
-                              <Problems />
-                              <WhyConnectingFailed />
-                              <CoveredByLayers>
-                                <ViewBoundary>
-                                  <TabSlot style={styles.fill} />
-                                  {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
-                                </ViewBoundary>
-                              </CoveredByLayers>
-                              <CaptureCorner corner={corner} capture={capture} />
-                              <LayersInFront
-                                content={(opened) =>
-                                  opened.kind === "item" ? (
-                                    <ItemPage itemId={opened.itemId} justAdded={opened.justAdded} />
-                                  ) : opened.kind === "note" ? (
-                                    <CapturedNote spaceId={opened.spaceId} noteId={opened.noteId} />
-                                  ) : (
-                                    <NotebookLayer
-                                      spaceId={opened.spaceId}
-                                      noteId={opened.noteId}
-                                    />
-                                  )
-                                }
-                                label={(opened) => layerLabel(opened, state)}
-                              />
-                            </CarriesToSpaces>
-                            {UndoForChecks ? <UndoForChecks /> : null}
-                            {CardsGallery ? <CardsGallery /> : null}
-                            {__DEV__ ? <SyncForChecks /> : null}
-                          </OffersUndo>
-                        </SheetsAway>
-                      </CapturePlaceContext>
-                    </CardHomesContext>
-                  </PlaceSwipeProvider>
-                </CardsHandleContext>
+                <ViewSettledContext value={touchable}>
+                  <CardsHandleContext value={cards.handle}>
+                    <PlaceSwipeProvider value={swipe}>
+                      <CardHomesContext value={cards.homes}>
+                        <CapturePlaceContext value={capture}>
+                          <SheetsAway away={moving}>
+                            <OffersUndo>
+                              <CarriesToSpaces>
+                                {capture.shown ? (
+                                  <StartedCapture starts={starts} onClose={capture.toggle} />
+                                ) : null}
+                                <Problems />
+                                <WhyConnectingFailed />
+                                <CoveredByLayers>
+                                  <ViewBoundary>
+                                    <TabSlot style={styles.fill} />
+                                    {ThrowWhenAsked ? <ThrowWhenAsked /> : null}
+                                  </ViewBoundary>
+                                </CoveredByLayers>
+                                <CaptureCorner corner={corner} capture={capture} />
+                                <LayersInFront
+                                  content={(opened) =>
+                                    opened.kind === "item" ? (
+                                      <ItemPage
+                                        itemId={opened.itemId}
+                                        justAdded={opened.justAdded}
+                                      />
+                                    ) : opened.kind === "note" ? (
+                                      <CapturedNote
+                                        spaceId={opened.spaceId}
+                                        noteId={opened.noteId}
+                                      />
+                                    ) : (
+                                      <NotebookLayer
+                                        spaceId={opened.spaceId}
+                                        noteId={opened.noteId}
+                                      />
+                                    )
+                                  }
+                                  label={(opened) => layerLabel(opened, state)}
+                                />
+                              </CarriesToSpaces>
+                              {UndoForChecks ? <UndoForChecks /> : null}
+                              {CardsGallery ? <CardsGallery /> : null}
+                              {__DEV__ ? <SyncForChecks /> : null}
+                            </OffersUndo>
+                          </SheetsAway>
+                        </CapturePlaceContext>
+                      </CardHomesContext>
+                    </PlaceSwipeProvider>
+                  </CardsHandleContext>
+                </ViewSettledContext>
               </Paper>
             </Animated.View>
           </LayersProvider>

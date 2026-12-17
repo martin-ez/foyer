@@ -9,9 +9,11 @@ import {
   backspaceAtStart,
   type Caret,
   canStep,
+  canTurn,
   changesHeld,
   deleteLine,
   emptyLine,
+  isTyped,
   type Line,
   type LineKind,
   type LineRules,
@@ -46,7 +48,7 @@ export type LinePlace = {
   leave(lineId: string): void;
   /** Ticks or unticks a task. */
   tick?(lineId: string): void;
-  /** Opens a task. */
+  /** Opens a task, a note or an event. */
   open?(lineId: string): void;
   /** Picks a task's date, as the date button over the keyboard does. */
   date?(lineId: string): void;
@@ -132,6 +134,10 @@ export type LineTyping = {
   canStep(lineId: string, by: 1 | -1): boolean;
   /** Ticks or unticks a task by its ring. */
   tick(lineId: string): void;
+  /** Whether the line `lineId` can turn into another kind. */
+  turns(lineId: string): boolean;
+  /** Why the place keeps the line `lineId` the kind it is, or null when it doesn't. */
+  keeps(lineId: string): string | null;
   turnInto(kind: LineKind): void;
   /** Turns the caret's line into the next of text and the headings, as Aa over the keyboard does. */
   nextKind(): void;
@@ -161,9 +167,9 @@ export type LineTyping = {
   /** Where lines lifted off the others land away from them, or null where they land only among
    *  them. */
   readonly away: LinesAway | null;
-  /** Whether the line `lineId` is a task the place opens. */
+  /** Whether the line `lineId` is a task, a note or an event the place opens. */
   opens(lineId: string): boolean;
-  /** Opens the task `lineId`, as its menu does. */
+  /** Opens the task, note or event `lineId`, as its menu does. */
   open(lineId: string): void;
   /** Picks the date of the task `lineId`, or null where the place doesn't. */
   readonly date: ((lineId: string) => void) | null;
@@ -417,7 +423,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
           place.tick(line.id);
           return true;
         case "open":
-          if (line?.kind !== "task" || !place.open) return false;
+          if (!line || !opensKind(line.kind) || !place.open) return false;
           place.open(line.id);
           return true;
         case "undo":
@@ -436,6 +442,17 @@ export function useLineTyping(place: LinePlace): LineTyping {
       return typing !== null && place.editable && canStep(typing, rules, by, lineId);
     },
     tick: (lineId) => place.tick?.(lineId),
+    turns: (lineId) => {
+      const line = lines.find(({ id }) => id === lineId);
+      return (
+        line !== undefined &&
+        rules.kinds.some((kind) => kind !== line.kind && canTurn(rules, line, kind))
+      );
+    },
+    keeps: (lineId) => {
+      const line = lines.find(({ id }) => id === lineId);
+      return line && isTyped(line.kind) ? (rules.keeps?.(line) ?? null) : null;
+    },
     turnInto: (kind) => {
       acting((typing) => turnInto(typing, rules, kind), undefined, false);
     },
@@ -482,11 +499,14 @@ export function useLineTyping(place: LinePlace): LineTyping {
     },
     carried: place.carried ? (lineId) => place.carried?.(lineId) ?? null : null,
     away: place.away ?? null,
-    opens: (lineId) =>
-      place.open !== undefined && lines.find(({ id }) => id === lineId)?.kind === "task",
+    opens: (lineId) => {
+      const line = lines.find(({ id }) => id === lineId);
+      return place.open !== undefined && line !== undefined && opensKind(line.kind);
+    },
     open: (lineId) => {
       setOpened(null);
-      if (lines.find(({ id }) => id === lineId)?.kind === "task") place.open?.(lineId);
+      const line = lines.find(({ id }) => id === lineId);
+      if (line && opensKind(line.kind)) place.open?.(lineId);
     },
     date: place.date ? (lineId) => place.date?.(lineId) : null,
     finish: () => {
@@ -512,6 +532,10 @@ type Opened =
   | { kind: "line"; lineId: string };
 
 const noExtras: readonly LineExtra[] = [];
+
+function opensKind(kind: LineKind): boolean {
+  return kind === "task" || !isTyped(kind);
+}
 
 function within(highlight: number, choices: readonly LineChoice[]): number {
   return Math.max(0, Math.min(highlight, choices.length - 1));
