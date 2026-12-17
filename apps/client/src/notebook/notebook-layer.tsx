@@ -10,7 +10,8 @@ import { useOpenItem } from "../shell/layers";
 import { useNotebook } from "./use-notebook";
 
 /** The notebook of the space `spaceId` as a layer, open at the first page of the note `noteId`,
- *  under its bar: a sideways swipe turns its pages, and what's tapped on them opens on top of it. */
+ *  under its bar, which says where the page is: a sideways swipe or the bar's arrows turn its
+ *  pages, and what's tapped on them opens on top of it. */
 export function NotebookLayer({ spaceId, noteId }: { spaceId: string; noteId: string }) {
   return (
     <PageToolsHolder>
@@ -30,7 +31,7 @@ function NotebookInLayer({ spaceId, noteId }: { spaceId: string; noteId: string 
   return (
     <View style={styles.fill}>
       <View style={[styles.bar, { paddingHorizontal: margin }]}>
-        <PageBar kind="notebook" />
+        <PageBar kind="notebook" where={notebook.where} turning={notebook.turning} />
       </View>
       <View style={styles.desk}>
         <PageFitContext value={fitting}>{notebook.page}</PageFitContext>
