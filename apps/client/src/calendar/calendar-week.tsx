@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { useLayout } from "../design/styles";
 import { sizes } from "../design/tokens";
 import { pageIdOf, sizeOf } from "../page/open-page";
-import { PageToolsHolder } from "../page/page-tools";
 import { PageUnderTitle } from "../page/page-under-title";
 import { PageView } from "../page/page-view";
 import type { Point } from "../page/sheet-camera";
@@ -22,7 +21,8 @@ import { PinchesBetweenPapers } from "./paper-pinch";
 
 /** The Calendar on a week: its page alone under its title, opened on a phone at the view's day,
  *  zooming in steps. Tapping a day's number or spreading on it opens the day, pinching gathers the
- *  week into its month, and a tap, ink or text in a day's column goes on that day. */
+ *  week into its month, a tap in a day's column offers what to add at that time, and ink there
+ *  goes on that day. */
 export function CalendarWeek({
   view,
   today,
@@ -86,8 +86,7 @@ export function CalendarWeek({
   const named = calendarTitle(view, today, wide);
   const { width: hours, gap } = sizes.aroundPage.hours;
   return (
-    <PageToolsHolder inTitle compact={!wide}>
-      <PageUnderTitle
+    <PageUnderTitle
         kind="week"
         name={named.title}
         where={named.subtitle}
@@ -118,7 +117,6 @@ export function CalendarWeek({
             {pageView}
           </MovingPaper>
         </PinchesBetweenPapers>
-      </PageUnderTitle>
-    </PageToolsHolder>
+    </PageUnderTitle>
   );
 }

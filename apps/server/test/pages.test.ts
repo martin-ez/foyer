@@ -381,14 +381,11 @@ describe("when a page last changed", () => {
     await samDevice.updates();
 
     clockAt(start + 4 * minute);
-    const group = textGroupCreate({ pageId });
-    await alexDevice.push(...together([group, textBlockCreate({ groupId: idOf(group) })]));
+    await alexDevice.push(strokeAdd({ pageId }));
     expect(changedAtIn(await samDevice.updates(), pageId)).toBeUndefined();
 
     clockAt(start + 6 * minute);
-    await alexDevice.push(
-      textChange({ case: "textGroupMove", value: { groupId: idOf(group), x: 80, y: 90 } }),
-    );
+    await alexDevice.push(strokeAdd({ pageId }));
     expect(changedAtIn(await samDevice.updates(), pageId)).toBe(start + 6 * minute);
     const [caughtUp] = (await samDevice.catchUp())
       .flatMap(({ rows }) => rows)

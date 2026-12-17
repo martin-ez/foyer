@@ -1,4 +1,4 @@
-import { calendarLayout, dayColumn, tapOnCalendar } from "@foyer/shared";
+import { calendarLayout, dayColumn } from "@foyer/shared";
 import { type ReactNode, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useLayout } from "../design/styles";
@@ -9,15 +9,14 @@ import { PageBesideList, type Spread } from "../page/page-beside-list";
 import { PageFitContext, type PageFitting } from "../page/page-fit";
 import { PageUnderTitle } from "../page/page-under-title";
 import { PageView } from "../page/page-view";
-import type { Point } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
 import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import type { CalendarView } from "./calendar-view";
 import { allDayOn, countOnDay, moreInHead } from "./day-stickers";
+import { useDayStickingRules } from "./day-sticking";
 import { dayBesideMonthWidth } from "./month-layout";
 import { Moving, MovingPaper, useAhead } from "./moving";
-import type { TappedOnDay } from "./opened-on-day";
 import { PaintedEvents } from "./painted-events";
 import { PinchesBetweenPapers } from "./paper-pinch";
 
@@ -25,7 +24,6 @@ type DayPageProps = {
   day: string;
   today: string;
   onOpenItem: (itemId: string) => void;
-  onAddAt: (tapped: TappedOnDay) => void;
   onShow: (date: string) => void;
 };
 
@@ -121,9 +119,9 @@ export function DayOnPhone({
 
 type WithMonth = { on: boolean; onPointed: () => void };
 
-/** The picked day's page under its month on a phone, without its tools: its left column as
- *  wide as the room, with its hours beside it and the rest of it off the right edge. */
-export function DayUnderMonth(page: DayPageProps & WithMonth) {
+/** The picked day's page under its month on a phone, which a tap opens: its left column as wide
+ *  as the room, with its hours beside it and the rest of it off the right edge. */
+export function DayUnderMonth({ onTap, ...page }: DayPageProps & WithMonth & { onTap: () => void }) {
   const { margin } = useLayout();
   const { width, gap } = sizes.aroundPage.hours;
   const fitting = useMemo<PageFitting>(
@@ -134,15 +132,15 @@ export function DayUnderMonth(page: DayPageProps & WithMonth) {
     <View style={[styles.fill, { marginRight: margin }]}>
       <PageFitContext value={fitting}>
         <Moving>
-          <DayPage {...page} withTools={false} />
+          <DayPage {...page} onTap={onTap} />
         </Moving>
       </PageFitContext>
     </View>
   );
 }
 
-/** The picked day's page beside its month on a desktop, without its tools: as tall as the
- *  room, its left column alone, with its hours beside it. */
+/** The picked day's page beside its month on a desktop: as tall as the room, its left column
+ *  alone, with its hours beside it. */
 export function DayBesideMonth(page: DayPageProps & WithMonth) {
   const { state } = useHousehold();
   const { margin } = useLayout();
@@ -159,7 +157,7 @@ export function DayBesideMonth(page: DayPageProps & WithMonth) {
       {height > 0 ? (
         <PageFitContext value={fitting}>
           <Moving>
-            <DayPage {...page} withTools={false} />
+            <DayPage {...page} />
           </Moving>
         </PageFitContext>
       ) : null}
@@ -167,39 +165,34 @@ export function DayBesideMonth(page: DayPageProps & WithMonth) {
   );
 }
 
+/** A day's page, where a double tap sticks something on the day, unless a tap opens it, as
+ *  under a phone's month, with `onTap`. */
 function DayPage({
   day,
   today,
   onOpenItem,
-  onAddAt,
   onShow,
   on,
   onPointed,
-  withTools,
-}: DayPageProps & Partial<WithMonth> & { withTools?: boolean }) {
-  const { state } = useHousehold();
+  onTap,
+}: DayPageProps & Partial<WithMonth> & { onTap?: () => void }) {
+  const { state, sync } = useHousehold();
   const page: OpenPage = { kind: "day", date: day };
   const pageId = pageIdOf(page);
-  const size = sizeOf(page, state.pages);
-  const { width: pageWidth, height: pageHeight } = size;
-  const layout = useMemo(
-    () => calendarLayout(pageId, { width: pageWidth, height: pageHeight }),
-    [pageId, pageWidth, pageHeight],
-  );
-  const tap = (at: Point) => {
-    const tapped = tapOnCalendar(pageId, size, at);
-    if (tapped !== null) onAddAt(tapped);
-  };
+  const { width: pageWidth, height: pageHeight } = sizeOf(page, state.pages);
+  const size = useMemo(() => ({ width: pageWidth, height: pageHeight }), [pageWidth, pageHeight]);
+  const layout = useMemo(() => calendarLayout(pageId, size), [pageId, size]);
+  const sticks = useDayStickingRules(pageId, size, state, sync);
   return (
     <PageView
       page={page}
       ruling={layout?.ruling}
       onOpenItem={onOpenItem}
-      onTapPage={tap}
+      onTapPage={onTap}
+      sticks={onTap ? undefined : sticks}
       around={layout ? <AroundCalendarPage layout={layout} /> : null}
       on={on}
       onPointed={onPointed}
-      withTools={withTools}
     >
       {layout ? <PaintedEvents layout={layout} /> : null}
       {layout ? (

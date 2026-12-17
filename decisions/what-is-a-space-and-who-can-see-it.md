@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328 and #753
+Decided in #10, #13, #30, #72, #98, #328, #753 and #770
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -14,7 +14,7 @@ Decided in #10, #13, #30, #72, #98, #328 and #753
 - **Archiving** replaces deleting: a finished space is archived, and can be restored.
   - An archived space and its items leave every list and space picker for everyone, until restored. Everything is kept, and devices keep receiving it, so restoring is instant.
   - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.": changing its items and its list's lines, creating items in it or moving them in or out, changing its items' stickers on any page, making or writing on its pages and its items' pages, and renaming it or showing or hiding its done tasks. In an archived space a member does not see, a change is refused as for any space they do not see.
-  - Its items' stickers stay on calendar pages, read-only and fixed, so the calendar keeps its history. The household's ink and text there can still change around them.
+  - Its items' stickers stay on calendar pages, read-only and fixed, so the calendar keeps its history. The household's ink there can still change around them.
   - Its Google calendar stays in Google, unread and unwritten until restored (`where-do-calendar-events-live.md`).
   - Its name still counts: creating a space with it adds a number, and renaming to it is refused with "An archived space is called “Home”." Restoring never renames.
 - **Names,** checked by the household on `SpaceCreate` and `SpaceRename`, and by the app before saving:

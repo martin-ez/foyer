@@ -4,10 +4,10 @@ import { PanResponder, StyleSheet, View } from "react-native";
 import { monthDays } from "../cards/card-contents";
 import { useFollowInk } from "../ink/page-ink";
 import { addDays, describeMonth, monthOf } from "../page/calendar-date";
-import { PageToolsHolder } from "../page/page-tools";
 import { pullAfterPoints } from "../page/paper-pull";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { useHousehold } from "../shell/household";
+import { useOpenItem } from "../shell/layers";
 import { type CardWords, PapersOverList } from "../shell/papers-over-list";
 import { Printed } from "../shell/printed";
 import { pulledAway } from "../shell/sheet-place";
@@ -24,7 +24,6 @@ import { CalendarWeek } from "./calendar-week";
 import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
 import { Moving, useAhead, usePinchMoves, useSwipeAlong } from "./moving";
-import { useOpenedOnDay } from "./opened-on-day";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
 import { PileCard, type PileFace, paperNames } from "./pile-card";
 import { useMinute } from "./use-minute";
@@ -92,35 +91,25 @@ function DayPaper({
   today: string;
   onView: (view: CalendarView) => void;
 }) {
-  const opened = useOpenedOnDay();
+  const open = useOpenItem();
   const named = todayTitle(day, today);
-  const show = (next: CalendarView) => {
-    opened.stopAdding();
-    onView(next);
-  };
   return (
-    <PageToolsHolder inTitle compact>
-      <DayOnPhone
-        day={day}
-        today={today}
-        name={named.title}
-        where={named.subtitle}
-        above={
-          <>
-            <CalendarTitleRow
-              view={{ span: "day", date: day, page: true }}
-              today={today}
-              onView={show}
-            />
-            {opened.shown}
-          </>
-        }
-        onOpenItem={opened.open}
-        onAddAt={opened.addAt}
-        onShow={(date) => show({ span: "day", date, page: true })}
-        onView={show}
-      />
-    </PageToolsHolder>
+    <DayOnPhone
+      day={day}
+      today={today}
+      name={named.title}
+      where={named.subtitle}
+      above={
+        <CalendarTitleRow
+          view={{ span: "day", date: day, page: true }}
+          today={today}
+          onView={onView}
+        />
+      }
+      onOpenItem={open}
+      onShow={(date) => onView({ span: "day", date, page: true })}
+      onView={onView}
+    />
   );
 }
 
@@ -133,25 +122,20 @@ function DayList({
   today: string;
   onView: (view: CalendarView) => void;
 }) {
-  const opened = useOpenedOnDay();
+  const open = useOpenItem();
   const ahead = useAhead();
-  const show = (next: CalendarView) => {
-    opened.stopAdding();
-    onView(next);
-  };
   const step = (steps: number) =>
-    show({ span: "day", date: addDays(ahead({ span: "day", date: day }).date, steps) });
+    onView({ span: "day", date: addDays(ahead({ span: "day", date: day }).date, steps) });
   return (
     <View style={styles.fill}>
-      <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={show} />
+      <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={onView} />
       <SwipesDays onStep={step}>
         <Printed>
           <Moving>
-            {opened.shown}
             {day === today ? (
-              <TodayList today={today} onOpenItem={opened.open} />
+              <TodayList today={today} onOpenItem={open} />
             ) : (
-              <DayTasks day={day} today={today} onOpenItem={opened.open} />
+              <DayTasks day={day} today={today} onOpenItem={open} />
             )}
           </Moving>
         </Printed>

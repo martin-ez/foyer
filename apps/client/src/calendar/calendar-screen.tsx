@@ -7,6 +7,7 @@ import { BringListBack } from "../page/page-bar";
 import type { Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useInFront } from "../shell/in-front";
+import { useOpenItem } from "../shell/layers";
 import { useLayOnArrival } from "../shell/place-swipe";
 import { Printed } from "../shell/printed";
 import { useToday } from "../shell/today";
@@ -26,7 +27,6 @@ import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
 import { CalendarMoves, Moving, useCalendarMoves } from "./moving";
-import { useOpenedOnDay } from "./opened-on-day";
 import { narrowedView, paperOf, withPaper } from "./paper-pile";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
@@ -100,34 +100,28 @@ function CalendarDay({
 }) {
   const { margin } = useLayout();
   const [spread, setSpread] = useState<Spread>("beside");
-  const opened = useOpenedOnDay();
+  const open = useOpenItem();
   const named = todayTitle(day, today);
-  const show = (next: CalendarView) => {
-    opened.stopAdding();
-    onView(next);
-  };
   return (
     <DayBesideList
       day={day}
       today={today}
-      onOpenItem={opened.open}
-      onAddAt={opened.addAt}
-      onShow={(date) => show({ span: "day", date })}
-      onView={show}
+      onOpenItem={open}
+      onShow={(date) => onView({ span: "day", date })}
+      onView={onView}
       title={
         <CalendarTitleRow
           view={{ span: "day", date: day }}
           today={today}
           before={spread !== "beside" ? <BringListBack kind="day" /> : undefined}
-          onView={show}
+          onView={onView}
         />
       }
       list={
         <>
           <Printed>
             <Moving>
-              {opened.shown}
-              <DayTasks day={day} today={today} onOpenItem={opened.open} />
+              <DayTasks day={day} today={today} onOpenItem={open} />
             </Moving>
           </Printed>
           {spread !== "beside" ? null : <CaptureAtFoot inset={margin} />}

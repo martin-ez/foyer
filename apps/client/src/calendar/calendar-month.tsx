@@ -5,9 +5,9 @@ import { text, useLayout } from "../design/styles";
 import { monthOf } from "../page/calendar-date";
 import { type OpenPage, pageIdOf, sizeOf } from "../page/open-page";
 import { type FittedPage, PageFitContext, type PageFitting } from "../page/page-fit";
-import { PageToolsHolder } from "../page/page-tools";
 import { PageView } from "../page/page-view";
 import { useHousehold } from "../shell/household";
+import { useOpenItem } from "../shell/layers";
 import { usePaperTravel } from "../shell/place-swipe";
 import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
@@ -17,7 +17,6 @@ import { DayBesideMonth, DayUnderMonth } from "./day-page";
 import { allDayOn, countOnDay, monthStickers, moreInHead } from "./day-stickers";
 import { monthHeightByWidth } from "./month-layout";
 import { MovingPaper } from "./moving";
-import { useOpenedOnDay } from "./opened-on-day";
 import { otherEventsByDay } from "./painted-blocks";
 import { PinchesBetweenPapers } from "./paper-pinch";
 
@@ -43,18 +42,14 @@ export function CalendarMonth({
         zIndex: moving.zIndex,
       }
     : null;
-  const opened = useOpenedOnDay();
+  const openItem = useOpenItem();
   const [onDay, setOnDay] = useState(false);
-  const show = (next: CalendarView) => {
-    opened.stopAdding();
-    onView(next);
-  };
   const picked = view.date;
-  const open = (date: string) => show({ span: "day", date });
+  const open = (date: string) => onView({ span: "day", date });
   const picks = device !== "iPad";
   const tapDay = (date: string) => {
     if (picks && date !== picked && monthOf(date) === monthOf(picked)) {
-      show({ span: "month", date });
+      onView({ span: "month", date });
     } else {
       open(date);
     }
@@ -65,55 +60,46 @@ export function CalendarMonth({
       picked={picked}
       today={today}
       picks={picks}
-      withTools={device !== "phone"}
       on={!onDay}
       onPointed={() => setOnDay(false)}
-      onOpenItem={opened.open}
+      onOpenItem={openItem}
       onTapDay={tapDay}
-      onView={show}
+      onView={onView}
     />
   );
   const day = {
     day: picked,
     today,
-    onOpenItem: opened.open,
+    onOpenItem: openItem,
     on: onDay,
     onPointed: () => setOnDay(true),
     onShow: open,
   };
 
   return (
-    <PageToolsHolder inTitle>
-      <View style={styles.fill}>
-        <CalendarTitleRow view={view} today={today} onView={show} />
-        {device === "phone" ? (
-          <>
-            {opened.shown}
+    <View style={styles.fill}>
+      <CalendarTitleRow view={view} today={today} onView={onView} />
+      {device === "phone" ? (
+        <>
+          <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+          <DayUnderMonth {...day} onTap={() => onView({ span: "day", date: picked, page: true })} />
+        </>
+      ) : device === "iPad" ? (
+        <Animated.View style={[styles.fill, travelling]} onLayout={travel?.onLayout}>
+          <Text style={[text.detail, { paddingHorizontal: margin }]}>
+            Writing here stays on this month.
+          </Text>
+          <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
+        </Animated.View>
+      ) : (
+        <Animated.View style={[styles.beside, travelling]} onLayout={travel?.onLayout}>
+          <View style={styles.fill}>
             <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
-            <DayUnderMonth
-              {...day}
-              onAddAt={() => show({ span: "day", date: picked, page: true })}
-            />
-          </>
-        ) : device === "iPad" ? (
-          <Animated.View style={[styles.fill, travelling]} onLayout={travel?.onLayout}>
-            {opened.shown}
-            <Text style={[text.detail, { paddingHorizontal: margin }]}>
-              Writing here stays on this month.
-            </Text>
-            <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
-          </Animated.View>
-        ) : (
-          <Animated.View style={[styles.beside, travelling]} onLayout={travel?.onLayout}>
-            <View style={styles.fill}>
-              {opened.shown}
-              <MonthByWidth month={monthOf(picked)}>{month}</MonthByWidth>
-            </View>
-            <DayBesideMonth {...day} onAddAt={opened.addAt} />
-          </Animated.View>
-        )}
-      </View>
-    </PageToolsHolder>
+          </View>
+          <DayBesideMonth {...day} />
+        </Animated.View>
+      )}
+    </View>
   );
 }
 
@@ -122,7 +108,6 @@ function MonthPage({
   picked,
   today,
   picks,
-  withTools,
   on,
   onPointed,
   onOpenItem,
@@ -133,7 +118,6 @@ function MonthPage({
   picked: string;
   today: string;
   picks: boolean;
-  withTools: boolean;
   on: boolean;
   onPointed: () => void;
   onOpenItem: (itemId: string) => void;
@@ -185,7 +169,6 @@ function MonthPage({
           around={layout ? <AroundCalendarPage layout={layout} picked={picked} /> : null}
           on={on}
           onPointed={onPointed}
-          withTools={withTools}
         >
           {layout ? (
             <CalendarLabels

@@ -33,13 +33,10 @@ import { useKeepPointer } from "../text/keep-pointer";
 import { type KeyPress, lineKeyOf } from "../text/line-keys";
 import { useSheetScale } from "./page-scale";
 import type { Point } from "./sheet-camera";
-import {
-  type StickChoice,
-  type StickingOn,
-  type StickSection,
-  spaceName,
-  stickChoices,
-} from "./sticking";
+import { type StickChoice, type StickSection, spaceName } from "./sticking";
+
+/** What a blank sticker offers for its words, first what it makes with `makeFirst`. */
+export type Choose = (words: string, makeFirst: boolean) => readonly StickSection[];
 
 type StickingState = { readonly words: string; readonly highlight: number; readonly open: boolean };
 
@@ -49,6 +46,8 @@ type StickingState = { readonly words: string; readonly highlight: number; reado
 export class Sticking {
   /** Its top-left corner on its page, in the page's points. */
   readonly at: Point;
+  /** Where it was asked for, such as where the page was double tapped, in the page's points. */
+  readonly tap: Point;
   /** Whether what it makes comes before the items it could become, as for a line typed as a task. */
   readonly makeFirst: boolean;
   /** Puts back what it was made from, such as a line's words as text, when it's dropped. */
@@ -65,9 +64,14 @@ export class Sticking {
   constructor(
     at: Point,
     words = "",
-    { makeFirst = false, putBack = null }: { makeFirst?: boolean; putBack?: (() => void) | null },
+    {
+      makeFirst = false,
+      putBack = null,
+      tap = at,
+    }: { makeFirst?: boolean; putBack?: (() => void) | null; tap?: Point },
   ) {
     this.at = at;
+    this.tap = tap;
     this.makeFirst = makeFirst;
     this.putBack = putBack;
     this.#state = { words, highlight: 0, open: true };
@@ -129,9 +133,9 @@ export class Sticking {
 }
 
 /** The choices the list under a blank sticker offers now, in sections. */
-export function useStickSections(sticking: Sticking, on: StickingOn): readonly StickSection[] {
+export function useStickSections(sticking: Sticking, choose: Choose): readonly StickSection[] {
   const { words } = useSyncExternalStore(sticking.subscribe, sticking.getState);
-  return useMemo(() => stickChoices(words, on, sticking.makeFirst), [words, on, sticking]);
+  return useMemo(() => choose(words, sticking.makeFirst), [words, choose, sticking]);
 }
 
 /** A blank sticker on a page, `size` big, at its spot in the page's points: a task's label with a
@@ -139,21 +143,21 @@ export function useStickSections(sticking: Sticking, on: StickingOn): readonly S
  *  under it, Return takes the choice there, and Escape, or ⌫ while it's empty, drops it. */
 export function BlankSticker({
   sticking,
-  on,
+  choose,
   size,
   level,
   onPick,
   onDrop,
 }: {
   sticking: Sticking;
-  on: StickingOn;
+  choose: Choose;
   size: PageSize;
   level: number;
   onPick: (choice: StickChoice) => void;
   onDrop: () => void;
 }) {
   const { words, highlight, open } = useSyncExternalStore(sticking.subscribe, sticking.getState);
-  const sections = useStickSections(sticking, on);
+  const sections = useStickSections(sticking, choose);
   const choices = sections.flatMap((section) => section.choices);
   const keep = useKeepPointer();
   const reduce = useReduceMotion();
@@ -220,21 +224,21 @@ export function BlankSticker({
  *  Where a keyboard would cover them, `onSlide` hears how far up the page should slide. */
 export function StickList({
   sticking,
-  on,
+  choose,
   size,
   page,
   onPick,
   onSlide,
 }: {
   sticking: Sticking;
-  on: StickingOn;
+  choose: Choose;
   size: PageSize;
   page: PageSize;
   onPick: (choice: StickChoice) => void;
   onSlide: (by: number) => void;
 }) {
   const { highlight, open } = useSyncExternalStore(sticking.subscribe, sticking.getState);
-  const sections = useStickSections(sticking, on);
+  const sections = useStickSections(sticking, choose);
   const scale = useSheetScale();
   const reduce = useReduceMotion();
   const keyboard = useKeyboardHeight();
@@ -354,7 +358,7 @@ function ChoiceRow({
 
 function makeTitle(choice: Extract<StickChoice, { kind: "make" }>): string {
   const name = { task: "New task", note: "New note", event: "New event" }[choice.makes];
-  return `${name} “${choice.title}”${choice.makes === "event" ? "…" : ""}`;
+  return `${name} “${choice.title}”${choice.asksTime ? "…" : ""}`;
 }
 
 function keyOf(choice: StickChoice): string {

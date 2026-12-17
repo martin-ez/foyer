@@ -49,13 +49,8 @@ export function AddText({ editing }: { editing: TextEditing }) {
 
 /** The text's tools in place of a page's other tools while text is placed or a group is edited: the
  *  block's kind, its nesting, bold, italic, splitting, joining and deleting, on one line that
- *  scrolls sideways, with Done at its end unless the bar has a `done` of its own. */
-export function TextAcross({
-  editing,
-  focusedKind,
-  onSplit,
-  done = true,
-}: TextToolsProps & { done?: boolean }) {
+ *  scrolls sideways, with Done at its end. */
+export function TextAcross({ editing, focusedKind, onSplit }: TextToolsProps) {
   if (editing.placing) {
     return (
       <View style={styles.across}>
@@ -73,7 +68,7 @@ export function TextAcross({
       >
         <EditingTools editing={editing} focusedKind={focusedKind} onSplit={onSplit} />
       </ScrollView>
-      {done ? <Button title="Done" look="ink" onPress={editing.finish} /> : null}
+      <Button title="Done" look="ink" onPress={editing.finish} />
     </View>
   );
 }

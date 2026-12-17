@@ -6,10 +6,16 @@ import { titleOf } from "../notebook/notes";
 import { stickersOn } from "./sticker-layout";
 
 /** What a blank sticker can become: an item the member sees, with its space when it's another
- *  than the page's, or a new task, note or event titled with the sticker's words. */
+ *  than the page's, or a new task, note or event titled with the sticker's words, which asks when
+ *  it happens first if `asksTime`. */
 export type StickChoice =
   | { readonly kind: "item"; readonly item: Item; readonly space?: Space }
-  | { readonly kind: "make"; readonly makes: "task" | "note" | "event"; readonly title: string };
+  | {
+      readonly kind: "make";
+      readonly makes: "task" | "note" | "event";
+      readonly title: string;
+      readonly asksTime: boolean;
+    };
 
 /** Choices under a heading, such as the page's space's name. */
 export type StickSection = { readonly heading: string; readonly choices: readonly StickChoice[] };
@@ -71,7 +77,7 @@ export function stickChoices(
     fits && !makeFirst ? ["task"] : on.events ? ["task", "note", "event"] : ["task", "note"];
   const made = section(
     `Make it in ${here}`,
-    makes.map((each) => ({ kind: "make", makes: each, title: wanted })),
+    makes.map((each) => ({ kind: "make", makes: each, title: wanted, asksTime: each === "event" })),
   );
   const found = [
     ...section(
@@ -80,6 +86,54 @@ export function stickChoices(
     ),
     ...section("Other spaces", elsewhere),
   ];
+  return makeFirst ? [...made, ...found] : [...found, ...made];
+}
+
+/** Where a blank sticker on a day's page lies, and what it can become there. */
+export type StickingOnDay = {
+  /** The open tasks without a date the member sees, which it can give the day. */
+  readonly undated: readonly Item[];
+  /** The spaces the member sees. */
+  readonly spaces: readonly Space[];
+  /** Where a new task goes, and a new event, which only a space with a Google calendar takes:
+   *  none where no space takes events. */
+  readonly taskSpace: Space | undefined;
+  readonly eventSpace: Space | undefined;
+};
+
+/** What a blank sticker on a day's page offers for its `words`: the open tasks without a date whose
+ *  names hold them, newest first, each with its space, then a new task or event, first with
+ *  `makeFirst`, each in its space. A new event takes the time tapped, so it asks nothing more.
+ *  With no words, the newest open tasks without a date. */
+export function dayStickChoices(
+  words: string,
+  on: StickingOnDay,
+  makeFirst = false,
+): readonly StickSection[] {
+  const wanted = words.trim();
+  const seen = new Map(on.spaces.map((each) => [each.id, each]));
+  const undated = on.undated
+    .filter((item) => item.title.toLowerCase().includes(wanted.toLowerCase()))
+    .sort(newestFirst)
+    .slice(0, itemsPerSection)
+    .map((item) => asChoice(item, seen.get(item.spaceId)));
+  const found = section("Without a date", undated);
+  if (wanted === "") return found;
+  const task = on.taskSpace;
+  const event = (undated.length === 0 || makeFirst) && on.eventSpace;
+  const make = (makes: "task" | "event"): StickChoice => ({
+    kind: "make",
+    makes,
+    title: wanted,
+    asksTime: false,
+  });
+  const made =
+    task && event && task.id === event.id
+      ? section(`Make it in ${spaceName(task)}`, [make("task"), make("event")])
+      : [
+          ...(task ? section(`Make it in ${spaceName(task)}`, [make("task")]) : []),
+          ...(event ? section(`Make it in ${spaceName(event)}`, [make("event")]) : []),
+        ];
   return makeFirst ? [...made, ...found] : [...found, ...made];
 }
 

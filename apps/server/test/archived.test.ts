@@ -29,6 +29,7 @@ import {
   stickerMove,
   stickerPlace,
   stickerRemove,
+  strokeAdd,
   taskTick,
   taskUntick,
   textBlockCreate,
@@ -267,7 +268,7 @@ describe("changes inside an archived space", () => {
     const { spaceId } = await spaceWithThingsInIt(device);
     await device.push(spaceSetArchived(spaceId, true));
 
-    const committed = await device.push(textGroupCreate({ pageId: dayPageId(day) }));
+    const committed = await device.push(strokeAdd({ pageId: dayPageId(day) }));
 
     expect(resultOf(committed.results[0])).toEqual({ committed: true });
   });

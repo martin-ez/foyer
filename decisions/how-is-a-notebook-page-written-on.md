@@ -1,9 +1,10 @@
 # How is a notebook page written on?
-Decided in #762 and #763
+Decided in #762, #763 and #770
 
-**Applies when:** changing what a finger, a mouse, a pen or a keyboard does on a notebook page, or putting controls on or around one.
+**Applies when:** changing what a finger, a mouse, a pen or a keyboard does on a notebook page or a Calendar day page, or putting controls on or around one.
 
 **Answer:**
+- **Which pages:** every note's page, in its notebook or just captured (`how-does-capture-work.md`). A Calendar day page is written on the same way, but takes no typed text (`what-is-a-page.md`): a tap on its empty paper does nothing, and a double tap sticks what tapping a day offers (`what-does-a-stickers-position-mean.md`). A week and a month keep a finger's double tap for their zoom steps (`how-do-people-move-around-foyer.md`).
 - **No toolbar:** what touches the page decides what it does. The page's bar holds only where the page is, ‹ ›, Add page and ⋯.
 - **A finger never draws ink.** A tap on the paper puts the caret at the margin of the guide row it falls on, and nothing is made until something is typed. A tap elsewhere finishes what was typed and puts the caret there. A tap on a sticker opens it, a swipe turns the page and a pinch zooms.
 - **A double tap sticks something** on the page: a blank sticker lands where it was tapped, and becomes an item the member sees, or a new task, note or event made with its words. A line typed as a task, or `/` then Stick something, turns into a blank sticker too.
@@ -16,6 +17,7 @@ Decided in #762 and #763
 **Why:**
 - A tap that could mean ink or the caret needs a mode to tell them apart, and a mode needs a toolbar. With a finger that never draws, a tap always means the caret and a double tap a sticker, so a page needs no tools, and a control shows only where someone is working.
 - Typing tools and gestures that are the same on a page and in a list are learned once and built once.
+- Every page that takes ink working the same way is learned once: a captured note is the note it will be in its notebook, and a day is a page of the Calendar's notebook (#770). Spreading on a week or a month opens a day, so their zoom steps need the double tap.
 - A pen already writes on the web with its own palette, so a mouse has no need to draw.
 
 **Rejected:**
