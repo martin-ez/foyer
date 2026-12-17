@@ -341,7 +341,7 @@ test(
       time: "10:00",
     });
     await openCard(alex.page, "Calendar");
-    const { pageId } = await openDayNoOtherCheckOpens(alex, dayOnlyCarryingUses);
+    const { pageId, name: day } = await openDayNoOtherCheckOpens(alex, dayOnlyCarryingUses);
     const sam = await openAs(browser, baseURL, housemate);
     await openDayNoOtherCheckOpens(sam, dayOnlyCarryingUses);
     await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 1 });
@@ -355,7 +355,10 @@ test(
     await sam.page.mouse.move(grab.x, grab.y);
     await sam.page.mouse.down();
     await expect.poll(() => carried(sam)).toBe(true);
-    await sam.page.mouse.move(grab.x + 60, grab.y + 120, { steps: 12 });
+    const carriedTo = { x: grab.x + 60, y: grab.y + 120 };
+    await sam.page.mouse.move(carriedTo.x, carriedTo.y, { steps: 12 });
+    const pointer = await onPage(sam.page, day, carriedTo);
+    await expect.poll(() => distance(lastPoint(sam), pointer)).toBeLessThan(1);
     await expectOnAnotherDevice
       .poll(async () => (await boxOf(alexsSticker)).y - resting.y)
       .toBeGreaterThan(100);

@@ -163,19 +163,19 @@ export async function wheelSideways(page: Page, points: number) {
 /** Where `locator` lies once it has stopped moving, as a page sliding or growing into place comes
  *  to rest. */
 export async function restingBoxOf(page: Page, locator: Locator) {
-  let last = await boxOf(locator);
+  const seen = { last: null as Awaited<ReturnType<typeof boxOf>> | null };
   await expect
     .poll(async () => {
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
       );
       const box = await boxOf(locator);
-      const still = box.x === last.x && box.y === last.y;
-      last = box;
-      return still;
+      const { last } = seen;
+      seen.last = box;
+      return last !== null && box.x === last.x && box.y === last.y;
     })
     .toBe(true);
-  return last;
+  return boxOf(locator);
 }
 
 /** Whether a sticker sits in a day's column on a week page. */

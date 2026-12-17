@@ -8,6 +8,7 @@ const tomorrow = "day:2026-11-18";
 const sam = "019a8f4e-5c00-7000-8000-000000000002";
 const kim = "019a8f4e-5c00-7000-8000-000000000003";
 const sticker = "019a8f4e-5c00-7000-8000-0000000000aa";
+const otherSticker = "019a8f4e-5c00-7000-8000-0000000000ab";
 
 type Sent = { case: string | undefined; value?: unknown };
 
@@ -279,6 +280,18 @@ describe("the sticker the device's person carries", () => {
     ]);
   });
 
+  it("sends nothing on letting go while it carries no sticker", () => {
+    sharingPage();
+    lane.point(1, 1);
+    vi.advanceTimersByTime(pointInterval);
+    sentSince();
+
+    lane.letGo();
+    vi.advanceTimersByTime(pointInterval);
+
+    expect(sentSince()).toEqual([]);
+  });
+
   it("sends nothing while nobody else is on the page", () => {
     lane.connected();
     lane.enter(today);
@@ -335,6 +348,34 @@ describe("the stickers others carry", () => {
 
     vi.advanceTimersByTime(letGoWait);
     expect(lane.getPageState().carried).toEqual(new Map());
+  });
+
+  it("lets go of a sticker where its carrier takes another", () => {
+    sharingPage();
+    pointed(sam, 10, 10, sticker);
+
+    pointed(sam, 30, 50, otherSticker);
+
+    expect(lane.getPageState().carried).toEqual(
+      new Map([
+        [sticker, { memberId: sam, by: { x: 20, y: 40 }, letGo: true }],
+        [otherSticker, { memberId: sam, by: { x: 0, y: 0 }, letGo: false }],
+      ]),
+    );
+  });
+
+  it("follows a sticker taken again while it waits where it was let go", () => {
+    sharingPage();
+    pointed(sam, 10, 10, sticker);
+    pointed(sam, 20, 40);
+
+    pointed(sam, 20, 40, sticker);
+    pointed(sam, 25, 45, sticker);
+    vi.advanceTimersByTime(letGoWait);
+
+    expect(lane.getPageState().carried).toEqual(
+      new Map([[sticker, { memberId: sam, by: { x: 5, y: 5 }, letGo: false }]]),
+    );
   });
 
   it("lets go of a sticker whose carrier leaves, or once the day's limit is reached", () => {
