@@ -484,12 +484,15 @@ test(
     await saved(page);
     const row = (await boxOf(taskLine(page, "Bins out"))).height;
 
-    await taskLine(page, "Party").hover();
+    const words = await boxOf(taskLine(page, "Party"));
+    const from = { x: words.x + 1, y: words.y + words.height / 2 };
+    await page.mouse.move(from.x, from.y);
     const handle = page.getByRole("button", { name: "Move Party, or open its menu" });
     await lyingStill(handle);
     const grip = await boxOf(handle);
     const at = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
-    await page.mouse.move(at.x, at.y);
+    await page.mouse.move(at.x, at.y, { steps: Math.ceil((from.x - at.x) / 2) });
+    await expect(handle).toBeVisible();
     await page.mouse.down();
     await page.mouse.move(at.x, at.y + row * 2.2, { steps: 10 });
     await saveScreenshot(page, testInfo, "space-list-task-lifted");

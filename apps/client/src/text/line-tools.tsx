@@ -115,9 +115,9 @@ export function LineMenuOf({ typing, lineId }: { typing: LineTyping; lineId: str
   );
 }
 
-/** The handle in a line's margin while `shown`: + adds a line below, and the grip opens the line's
- *  menu, lifts it as `grip` lets it, or moves it for a screen reader. It fades in at Fade and out
- *  at Fade out, and out of sight takes no touches and is hidden. Named by the line's `words`. */
+/** The handle in a line's margin while `shown`, reaching the line so a pointer can cross to it: +
+ *  adds a line below, and the grip opens its menu, lifts it as `grip` lets it, or moves it for a
+ *  screen reader. Fades in at Fade, out at Fade out, then takes no touches. Named by `words`. */
 export function LineHandle({
   shown,
   words,
@@ -261,7 +261,8 @@ const styles = StyleSheet.create({
   fromBottom: { transformOrigin: "left bottom" },
   handle: {
     position: "absolute",
-    right: handle.gap,
+    right: 0,
+    paddingRight: handle.gap,
     top: -handle.height / 2,
     height: handle.height,
   },
