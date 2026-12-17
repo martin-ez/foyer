@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #619, #620, #622, #623, #640, #669, #763, #766, #770 and #773
+Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #606, #619, #620, #622, #623, #640, #669, #763, #766, #770 and #773
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
@@ -20,7 +20,7 @@ Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #57
   - **With a keyboard:** ⌘1 to ⌘9 open the places in the row's order, from any view or from the cards, the cards showing for a moment as the place opens. The iPad app doesn't hear them yet (#648).
 - **Layers:** a task's or an event's document, a note's notebook and a sheet open as a layer in front of the view, which stays as it was underneath. Something opened from a layer opens on top of it, a little lower and to the right on a wide screen, so the edges of the layers under it show, and closing it returns to the layer below. On a wide screen the layer is the page itself, as tall as the screen allows; on a phone a notebook or a sheet rises from the bottom at full width. There is no sheet or frame around the page.
   - **A task's or an event's document** opens whole wherever it's opened from, such as its row, its sticker, Today, a link or capture's Open (`can-items-hold-other-items.md`). Its head is a ring for a task, its title and ✕ in one row, then its day and time and its space's tab and name, each tapped to change it. On a phone it takes the whole screen, and ✕, or pulling it down past its top, puts it back. On a wide screen it lies on top of the view; one opened from it starts its head with "Under" and the parent's title, which goes back to the parent.
-  - **From a sticker:** pressing a sticker lifts it under the finger, and a tap grows its item out of it. Closing it, by its ✕, a tap around it on a wide screen, or pulling it down, shrinks it back into its sticker, which lands stuck.
+  - **From a sticker:** a finger that holds a sticker still for 0.4 s lifts it to move it, and a mouse lifts it as it presses. A finger that moves before then moves or turns the page under it, and a tap grows its item out of it. Closing it, by its ✕, a tap around it on a wide screen, or pulling it down, shrinks it back into its sticker, which lands stuck.
 - **Each view keeps its state** while another is in front: the Calendar's day, week or month, a space's list or notebook, an open item.
 - **Today is the Calendar on today,** not a place of its own. Its title says Today, and it shows the overdue tasks and, on a phone, the event on now or starting soon. Another day lists only its own tasks, with a Today button. What Today lists is in `how-do-tasks-work.md`.
 - **The Calendar on a phone:** the day's list is the desk, on every day, and never moves.

@@ -57,6 +57,7 @@ import {
 } from "./sheet-camera";
 import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
+import { tapTaken } from "./taken-taps";
 import { useWriting, type Writing, WritingContext } from "./writing";
 
 /** A page on the desk, drawn by Skia, fitted as its layout asks. Pinching, or ctrl or ⌘ and
@@ -915,6 +916,17 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     return true;
   };
 
+  const leftPage = (event: PointerEvent) => {
+    pointersOnScreen.delete(event.pointerId);
+    if (pointersOnScreen.size === 0) {
+      gestures.hold(false);
+      gestures.letGo(event.timeStamp);
+    }
+    tapFrom = null;
+    endPull(event);
+    if (drag?.pointerId === event.pointerId) stopSwiping(event.timeStamp);
+  };
+
   const listeners: [string, (event: never) => void, AddEventListenerOptions?][] = [
     [
       "pointerdown",
@@ -1035,7 +1047,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
           touch.start();
         }
         tapFrom =
-          first && !caught && event.button === 0
+          first && !caught && event.button === 0 && !tapTaken(event)
             ? { pointerId: event.pointerId, at: at(event) }
             : null;
         if (!first && pull?.pulling) gestures.pull.letGo(event.timeStamp);
@@ -1124,17 +1136,11 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         if (distance(from.at, at(event)) < tapSlop) tapped(at(event), event.timeStamp);
       },
     ],
+    ["pointercancel", leftPage],
     [
-      "pointercancel",
+      "lostpointercapture",
       (event: PointerEvent) => {
-        pointersOnScreen.delete(event.pointerId);
-        if (pointersOnScreen.size === 0) {
-          gestures.hold(false);
-          gestures.letGo(event.timeStamp);
-        }
-        tapFrom = null;
-        endPull(event);
-        if (drag?.pointerId === event.pointerId) stopSwiping(event.timeStamp);
+        if (event.target === element && pointersOnScreen.has(event.pointerId)) leftPage(event);
       },
     ],
     [
