@@ -791,7 +791,7 @@ function EditedLine({
             <View
               style={[{ paddingBottom: look.below ?? 0 }, moving.hidden ? styles.hidden : null]}
             >
-              <View {...hold}>
+              <View {...hold} style={raised ? styles.raised : null}>
                 <View
                   {...swipe}
                   role={listed ? "listitem" : undefined}
