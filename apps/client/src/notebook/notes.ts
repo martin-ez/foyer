@@ -101,8 +101,8 @@ export function spokenNote(note: Pick<Item, "kind" | "title" | "createdAt">, loc
 }
 
 /** What a notebook's page prints at its head, in the device's days and language unless `locale`
- *  says otherwise: a note's first page, its `note`'s name and the day it was made; a `fresh` page,
- *  `today` with its weekday, such as "Wednesday 2 December 2026"; an added page, nothing. */
+ *  says otherwise: a note's first page, its `note`'s name and the day it was made, unless the name
+ *  says it already; a `fresh` page, `today` and its weekday; an added page, nothing. */
 export function headOf(
   page: NotePage,
   note: Item | undefined,
@@ -113,8 +113,10 @@ export function headOf(
   if (page.pageId !== itemPageId(page.noteId)) return null;
   if (fresh) return { day: `${weekdayOf(today, locale)} ${describeDate(today, locale)}` };
   if (!note) return null;
+  const title = titleOf(note, locale);
+  if (note.title === "") return { title };
   const made = note.createdAt && localToday(new Date(timestampMs(note.createdAt)));
-  return { title: titleOf(note, locale), ...(made ? { day: describeDate(made, locale) } : null) };
+  return { title, ...(made ? { day: describeDate(made, locale) } : null) };
 }
 
 /** Where a note just captured lives, as the bar over its page says it, in the device's days and

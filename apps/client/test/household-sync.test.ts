@@ -173,6 +173,7 @@ function spaceRow(
     calendarState?: CalendarState;
     archived?: boolean;
     colour?: string;
+    showDone?: boolean;
   },
 ): RowInit {
   const value = { id: newId(), kind: SpaceKind.SHARED, ...space };
@@ -1010,6 +1011,49 @@ describe("space colours", () => {
     expect(colourOf(home.id)).toBe("terracotta");
     expect(sync.getState().problems).toEqual([
       "Couldn't save changing a space's colour to teal: This space is archived. Restore it to change it.",
+    ]);
+  });
+});
+
+describe("showing a space's done tasks", () => {
+  const showsDone = (spaceId: string) =>
+    sync.getState().spaces.find(({ id }) => id === spaceId)?.showDone;
+
+  it("shows a new space's done tasks before the household answers", () => {
+    startUpToDate([spaceRow(1, inbox)]);
+
+    const garden = sync.createSpace(SpaceKind.SHARED, "Garden");
+
+    expect(showsDone(garden)).toBe(true);
+  });
+
+  it("hides a space's done tasks at once, and keeps them hidden once the household commits it", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, { ...home, showDone: true })]);
+
+    sync.setSpaceShowDone(home.id, false);
+
+    expect(showsDone(home.id)).toBe(false);
+    const push = household().lastPush();
+    expect(
+      push.changes.map(({ change }) => change.case === "spaceSetShowDone" && change.value),
+    ).toEqual([expect.objectContaining({ spaceId: home.id, showDone: false })]);
+    household().update(spaceRow(3, { ...home, showDone: false }));
+    household().commit(push);
+    expect(showsDone(home.id)).toBe(false);
+  });
+
+  it("shows a space's done tasks again when the household refuses hiding them", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, { ...home, showDone: true })]);
+    sync.setSpaceShowDone(home.id, false);
+    const push = household().lastPush();
+
+    household().commit(push, {
+      [push.changes[0]?.changeId ?? ""]: "This space is archived. Restore it to change it.",
+    });
+
+    expect(showsDone(home.id)).toBe(true);
+    expect(sync.getState().problems).toEqual([
+      "Couldn't save hiding a space's done tasks: This space is archived. Restore it to change it.",
     ]);
   });
 });
@@ -2726,6 +2770,68 @@ describe("nesting tasks", () => {
     expect(itemsStuckOn(partyBody)).toEqual([]);
   });
 
+  it("deletes a task and moves the items under it in one action, which stands or falls whole", () => {
+    const candles = { id: "019a8f4e-5c00-7000-8000-0000000000c5", spaceId: inbox.id };
+    startUpToDate(
+      [
+        ...nested(),
+        itemRow(13, { ...candles, title: "Candles", parentId: food.id }),
+        stuck(14, candles.id, foodBody),
+      ],
+      14,
+    );
+
+    sync.deleteTask(food.id, "move-up");
+
+    expect(household().pushes()).toHaveLength(1);
+    const push = household().lastPush();
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    expect(changesIn(push)).toEqual(
+      expect.arrayContaining([
+        { case: "itemDelete", value: expect.objectContaining({ itemId: food.id }) },
+        ...[cake.id, candles.id].map((itemId) => ({
+          case: "itemSetParent",
+          value: expect.objectContaining({ itemId, parentId: party.id }),
+        })),
+      ]),
+    );
+    expect(listOf(inbox.id, party.id)).toEqual([cake.id, candles.id]);
+
+    household().commit(
+      push,
+      Object.fromEntries(push.changes.map(({ changeId }) => [changeId, "No."])),
+    );
+
+    expect(shown(food.id)).toEqual({ spaceId: inbox.id, parentId: party.id });
+    expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: food.id });
+    expect(shown(candles.id)).toEqual({ spaceId: inbox.id, parentId: food.id });
+    expect(sync.getState().problems).toEqual(["Couldn't save deleting “Food”: No."]);
+  });
+
+  it("gives each item moved up from a deleted task onto a note a spot of its own on its page", () => {
+    const candles = { id: "019a8f4e-5c00-7000-8000-0000000000c5", spaceId: inbox.id };
+    const list: RowInit = {
+      seq: 4n,
+      row: { case: "item", value: { ...party, kind: ItemKind.NOTE } },
+    };
+    startUpToDate(
+      [
+        ...nested().map((row) => (row.seq === 4n ? list : row)),
+        itemRow(13, { ...candles, title: "Candles", parentId: food.id }),
+        stuck(14, candles.id, foodBody),
+      ],
+      14,
+    );
+
+    sync.deleteTask(food.id, "move-up");
+
+    expect(itemsStuckOn(partyBody)).toEqual([cake.id, candles.id]);
+    const spots = stickersOn(partyBody, sync.getState().stickers.values()).map(
+      ({ x, y }) => `${x},${y}`,
+    );
+    expect(new Set(spots).size).toBe(2);
+  });
+
   it("keeps the sticker an item moved up from a deleted task already has on its new parent's body page", () => {
     startUpToDate([...nested(), stuck(13, cake.id, partyBody)], 13);
 
@@ -2744,6 +2850,10 @@ describe("nesting tasks", () => {
 
     expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: "" });
     expect(listOf(inbox.id)).toEqual([party.id, cake.id]);
+    const sent = household()
+      .pushes()
+      .flatMap(({ changes }) => changes);
+    expect(new Set(sent.map(({ actionId }) => actionId)).size).toBe(1);
   });
 
   it("ticks a task and the tasks under it in one push", () => {
@@ -3025,6 +3135,44 @@ describe("notes", () => {
       "textGroupCreate",
       "textBlockCreate",
     ]);
+  });
+
+  it("moves a fresh page's note to another space without making it, and makes it there once something is put on it", () => {
+    startUpToDate();
+    const pushed = household().pushes().length;
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: inbox.id });
+    const listener = vi.fn();
+    sync.subscribe(listener);
+
+    sync.moveNote(noteId, home.id);
+
+    expect(household().pushes().length).toBe(pushed);
+    expect(sync.getState().items.has(noteId)).toBe(false);
+    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id });
+    expect(listener).toHaveBeenCalled();
+
+    sync.setTitle(noteId, "Seeds to swap");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({ itemId: noteId, kind: ItemKind.NOTE, spaceId: home.id }),
+      },
+    ]);
+  });
+
+  it("tells subscribers nothing when a fresh page's note is moved to the space it's in", () => {
+    startUpToDate();
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id });
+    const listener = vi.fn();
+    sync.subscribe(listener);
+
+    sync.moveNote(noteId, home.id);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id });
   });
 
   it("makes nothing for a fresh page's note given an empty title", () => {

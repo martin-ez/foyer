@@ -516,6 +516,14 @@ export class HouseholdSync {
     });
   }
 
+  /** Shows or hides a space's done tasks in its list, for everyone who sees it. */
+  setSpaceShowDone(spaceId: string, showDone: boolean): void {
+    this.#make(showDone ? "showing a space's done tasks" : "hiding a space's done tasks", {
+      case: "spaceSetShowDone",
+      value: { spaceId, showDone },
+    });
+  }
+
   /** Renames a personal or shared space. Spaces at the start and end of the name are dropped. */
   renameSpace(spaceId: string, name: string): void {
     const trimmed = name.trim();
@@ -809,9 +817,17 @@ export class HouseholdSync {
   }
 
   /** Moves a note, with everything under it, to the end of another space's list, taking it out of
-   *  its parent first, which takes its sticker off the parent's first page. */
+   *  its parent first, which takes its sticker off the parent's first page. A fresh page's note
+   *  that isn't made yet is made in that space instead, once something is put on it. */
   moveNote(itemId: string, spaceId: string): void {
-    this.#moveToSpace(itemId, spaceId);
+    const fresh = this.#state.items.has(itemId) ? undefined : this.#freshNotes.get(itemId);
+    if (!fresh) {
+      this.#moveToSpace(itemId, spaceId);
+      return;
+    }
+    if (fresh.spaceId === spaceId) return;
+    this.#freshNotes.set(itemId, { spaceId });
+    this.#changed();
   }
 
   /** Changes an event's description, which its Google event holds too. */
@@ -1060,25 +1076,14 @@ export class HouseholdSync {
     this.#make("changing a line", { case: "listLineEdit", value: { lineId, markdown } });
   }
 
-  /** Deletes a task or a note, its stickers on every page, and its pages. The items under it are
-   *  deleted with it, all or none, or moved up to its own parent or to the top of its space, each
-   *  with its sticker on its new page. */
+  /** Deletes a task or a note, its stickers on every page, and its pages, in one action with what
+   *  happens to the items under it: deleted with it, or moved up to its own parent or to the top of
+   *  its space, in their order, each with its sticker in a spot of its own on its new page. */
   deleteTask(itemId: string, under: ItemsUnderDeleted = "delete"): void {
     const item = this.#state.items.get(itemId);
     const title = item ? titleOf(item) : "a task";
-    const deletions =
-      item && under === "delete"
-        ? itemsUnder(itemId, this.#state.items.values())
-            .reverse()
-            .map((id): ChangeInit => ({ case: "itemDelete", value: { itemId: id } }))
-        : [];
-    if (item && under !== "delete") {
-      const target = under === "move-up" && item.parentId ? item.parentId : null;
-      for (const child of [...this.#state.items.values()].filter((i) => i.parentId === itemId)) {
-        this.putUnder(child.id, target);
-      }
-    }
-    this.#make(`deleting “${title}”`, ...deletions, { case: "itemDelete", value: { itemId } });
+    const clearing = item ? this.#clearingUnder(item, under) : [];
+    this.#make(`deleting “${title}”`, ...clearing, { case: "itemDelete", value: { itemId } });
   }
 
   /** Deletes tasks in one action, each with everything under it, as `deleteTask` deletes one. */
@@ -1855,6 +1860,18 @@ export class HouseholdSync {
     return [set, ...removals, ...placing];
   }
 
+  #clearingUnder(item: Item, under: ItemsUnderDeleted): ChangeInit[] {
+    if (under === "delete") {
+      return itemsUnder(item.id, this.#state.items.values())
+        .reverse()
+        .map((id): ChangeInit => ({ case: "itemDelete", value: { itemId: id } }));
+    }
+    const target = under === "move-up" && item.parentId ? item.parentId : null;
+    if (target !== null && !this.#state.items.has(target)) return [];
+    const layout = this.#layout();
+    return this.#childrenOf(item).flatMap((child) => this.#puttingUnder(child, target, layout));
+  }
+
   #hasAnythingToLose(itemId: string): boolean {
     const { items, completions, stickers, listLines } = this.#state;
     const item = items.get(itemId);
@@ -2419,7 +2436,14 @@ export class HouseholdSync {
               : defaultSpaceColour(shown.map((space) => space.colour));
             spaces.set(
               spaceId,
-              create(SpaceSchema, { id: spaceId, kind, ownerId, name: numbered, colour: given }),
+              create(SpaceSchema, {
+                id: spaceId,
+                kind,
+                ownerId,
+                name: numbered,
+                colour: given,
+                showDone: true,
+              }),
             );
           }
           break;
@@ -2428,6 +2452,12 @@ export class HouseholdSync {
           const { spaceId, colour } = change.change.value;
           const space = spaces.get(spaceId);
           if (space) spaces.set(spaceId, { ...space, colour });
+          break;
+        }
+        case "spaceSetShowDone": {
+          const { spaceId, showDone } = change.change.value;
+          const space = spaces.get(spaceId);
+          if (space) spaces.set(spaceId, { ...space, showDone });
           break;
         }
         case "spaceRename": {

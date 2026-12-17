@@ -1,5 +1,5 @@
 # How do tasks work?
-Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610 and #753
+Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610, #753 and #760
 
 **Applies when:** ticking, repeating, listing or ordering tasks, or building Today. Capture is in `how-does-capture-work.md`; turning a task into a note or an event is in `what-is-an-item.md`.
 
@@ -14,7 +14,7 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
   - `TaskTick {completion_id, item_id, occurrence, next_date}` adds a completion, and does nothing if the occurrence has one. `TaskUntick {item_id, occurrence}` removes it, leaving a tombstone. Between a tick and an untick of the same occurrence, the one made last wins.
   - Anyone who sees a task can tick or untick it, whoever ticked it.
   - Devices receive `Completion {id, item_id, occurrence, done_at, done_by}`. Completions belong to their task's space: they reach the same members, move with the task and are deleted with it.
-  - A ticked task stays in its space's list, in its place, crossed out: ticking only adds the tick and the line through its title, and never moves it in the list. In a space that hides its done tasks (`what-is-a-space-and-who-can-see-it.md`), it stays while the person looks, so a slip can be unticked, and folds away once they leave the list.
+  - A ticked task stays in its space's list, in its place, crossed out: ticking only adds the tick and the line through its title, and never moves it in the list. In a space that hides its done tasks (`what-is-a-space-and-who-can-see-it.md`), it stays while the person looks, so a slip can be unticked, and folds away once they leave the list or leave it untouched for a few seconds.
   - A repeating task ticked while its space's list is open, there or on another device, stays crossed out on the day ticked until the person leaves the list, as on Today. Then it shows open on its next date; unticking it in the meantime restores it. Each device works this out alone, with nothing stored or synced.
 - **Repeats:** a repeating task is one task with a rule, as in Todoist. Ticking it completes that occurrence and moves the task to its next date.
   - **The rule** is an iCalendar RRULE, as Google Calendar uses, such as `FREQ=WEEKLY;BYDAY=TU`. Foyer accepts what its picker offers, each every N up to 999: daily; weekly on chosen days; monthly on a day of the month (counted from the end when negative) or on a weekday's place in the month, such as `BYDAY=-1FR`; yearly on a day and month. The household refuses anything else, and stores a rule as `formatRepeat` in `@foyer/shared` writes it. A part the rule leaves out comes from the task's date, and a month or year without the rule's day is skipped, as in iCalendar.
@@ -24,8 +24,6 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
   - `ItemSetRepeat {item_id, repeat, repeat_from}` sets the rule and `repeat_from` together, or stops repeating when empty.
   - On a repeating task, `TaskTick`'s occurrence is the task's date. The household records the completion and sets the date to `next_date` at the tick's time, so it settles with other date changes. `TaskUntick` removes the completion, and puts the date back to the occurrence if the tick moved it and nothing has changed it since.
   - Its stickers are in `what-does-a-stickers-position-mean.md`.
-
-Not built yet: folding away the done tasks of a space that hides them, #760.
 
 **Why:**
 - Finished work staying in its list is satisfying, and visible progress is part of designing Foyer like a game whose goal is an organised household.

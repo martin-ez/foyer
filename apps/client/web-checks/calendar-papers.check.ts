@@ -187,7 +187,7 @@ test("moves the list a day when it's swiped sideways", async ({ page }) => {
   await expect(viewTitle(page)).toHaveText("Today");
 });
 
-test("moves the list with a finger swiping it sideways, and puts it back when let go before it's swiped away", async ({
+test("drifts the list's printing with a finger swiping it sideways, at most 24 points, and brings it back when let go before its let-go point", async ({
   page,
 }) => {
   const list = page.getByRole("list", { name: "Tasks for today" });
@@ -197,14 +197,58 @@ test("moves the list with a finger swiping it sideways, and puts it back when le
   await page.mouse.move(width * 0.6, y);
   await page.mouse.down();
   for (let step = 1; step <= 8; step += 1) {
-    await page.mouse.move(width * (0.6 - step * 0.0125), y);
+    await page.mouse.move(width * (0.6 - step * 0.025), y);
     await page.waitForTimeout(30);
   }
-  await expect.poll(async () => (await boxOf(list)).x).toBeLessThan(rest.x - width * 0.05);
+  await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(rest.x - 24, 0);
   await page.mouse.up();
 
   await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(rest.x, 0);
   await expect(viewTitle(page)).toHaveText("Today");
+});
+
+test("catches the list's printing under a finger as it comes back, and moves the list a day when that finger swipes on", async ({
+  page,
+}) => {
+  const list = page.getByRole("list", { name: "Tasks for today" });
+  const rest = await boxOf(list);
+  const { width = 0 } = page.viewportSize() ?? {};
+  const y = rest.y + rest.height / 2;
+  await page.mouse.move(width * 0.6, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 8; step += 1) {
+    await page.mouse.move(width * (0.6 - step * 0.025), y);
+    await page.waitForTimeout(30);
+  }
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  expect((await boxOf(list)).x).toBeLessThan(rest.x - 12);
+  await page.mouse.move(width * 0.1, y, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  const tomorrow = page.getByRole("list", { name: "Tasks for tomorrow" });
+  await expect(tomorrow).toBeVisible();
+  await expect.poll(async () => (await boxOf(tomorrow)).x).toBeCloseTo(rest.x, 0);
+});
+
+test("moves the list a day when it's flicked sideways, however short the swipe", async ({
+  page,
+}) => {
+  const list = await boxOf(page.getByRole("list", { name: "Tasks for today" }));
+  const { width = 0 } = page.viewportSize() ?? {};
+  const from = { x: width * 0.6, y: list.y + list.height / 2 };
+  const finger = await fingerOn(page);
+  await finger.down(from);
+  for (let step = 1; step <= 4; step += 1) {
+    await finger.move({ x: from.x - step * width * 0.04, y: from.y }, 12);
+  }
+  await finger.up(12);
+
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  await expect(page.getByRole("list", { name: "Tasks for tomorrow" })).toBeVisible();
 });
 
 test("moves the list a day when it's swiped sideways from a task, without lifting or opening the task", async ({

@@ -330,6 +330,16 @@ test("prints a note's head on its first page and a fresh page's, and beside the 
   await expect(headOn(freshPage(page))).toBeVisible();
   await saveScreenshot(page, testInfo, "notebook-head-fresh-page");
 
+  await typeOn(page, freshPage(page), "Seed swap on Saturday");
+  await chooseFromNoteMenu(page, "Rename");
+  const untitled =
+    (await page.getByRole("textbox", { name: "Note title" }).getAttribute("placeholder")) ?? "";
+  await page.getByRole("button", { name: "Cancel" }).click();
+  const untitledPage = notePage(page, untitled, 1);
+  await expect(untitledPage.getByText(untitled, { exact: true })).toBeVisible();
+  await expect(untitledPage.getByText(space, { exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "notebook-head-untitled-note");
+
   const first = `Garden plans ${Date.now()}`;
   await newNote(page, first, "East bed");
   await expect(page.getByText(first, { exact: true })).toBeVisible();

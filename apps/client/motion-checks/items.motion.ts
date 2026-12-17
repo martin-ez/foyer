@@ -6,6 +6,7 @@ import {
   closeCapture,
   openCapture,
 } from "../web-checks/capture";
+import { fingerOn, onPhone } from "../web-checks/moving";
 import {
   addUnderOpenTask,
   boxOf,
@@ -14,9 +15,20 @@ import {
   itemGone,
   itemLayer,
   openFromList,
+  spaceMenu,
   taskLine,
 } from "../web-checks/tasks";
-import { inView, openHousehold, restingMiddleOf, spaces, tap, test, untilStill } from "./motion";
+import {
+  inView,
+  openHousehold,
+  restingBoxOf,
+  restingMiddleOf,
+  slide,
+  spaces,
+  tap,
+  test,
+  untilStill,
+} from "./motion";
 
 const task = spaces.House[0];
 const parent = spaces.House[7];
@@ -63,6 +75,22 @@ test("opens the capture", async ({ page, measure }) => {
     },
     act: () => tap(page, at),
     arrived: () => expect(captureSheet(page)).toBeVisible(),
+  });
+});
+
+test("closes the capture by pulling it down, on a phone", async ({ page, measure }) => {
+  test.skip(!onPhone(page), "Only a phone's sheets are pulled down.");
+  let from = { x: 0, y: 0 };
+  let to = { x: 0, y: 0 };
+  await measure("pulls the capture down to close it", {
+    prepare: async () => {
+      if (!(await captureSheet(page).isVisible())) await openCapture(page);
+      const sheet = await restingBoxOf(page, captureSheet(page));
+      from = { x: sheet.x + sheet.width / 2, y: sheet.y + 4 };
+      to = { x: from.x, y: from.y + sheet.height * 0.6 };
+    },
+    act: async () => slide(page, await fingerOn(page), from, to),
+    arrived: () => expect(captureSheet(page)).toBeHidden(),
   });
 });
 
@@ -117,6 +145,49 @@ test("ticks a task in its list", async ({ page, measure }) => {
     arrived: () =>
       expect(page.getByRole("checkbox", { name: `Done: ${title}`, checked: false })).toHaveCount(0),
   });
+});
+
+test("folds a list's done tasks away as it hides them, and lays them back with Show", async ({
+  page,
+  measure,
+}) => {
+  const done = spaces.Groceries.slice(-2);
+  const first = done[0] ?? "";
+  const shown = page.getByRole("switch", { name: "Show done tasks" });
+  const show = page.getByRole("button", { name: /^Show the (\d+ )?done tasks?$/ });
+  await inView(page, "Groceries");
+  for (const title of done) {
+    const tick = page.getByRole("checkbox", { name: `Done: ${title}`, exact: true });
+    if (!(await tick.isChecked())) await tick.click();
+  }
+  let at = { x: 0, y: 0 };
+  await measure("folds a list's done tasks away", {
+    prepare: async () => {
+      if (!(await shown.isVisible())) await spaceMenu(page).click();
+      if (!(await shown.isChecked())) await shown.click();
+      await expect(taskLine(page, first)).toBeVisible();
+      at = await restingMiddleOf(page, shown);
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(taskLine(page, first)).toBeHidden(),
+  });
+  await spaceMenu(page).click();
+  await measure("lays a list's done tasks back with Show", {
+    prepare: async () => {
+      if (!(await show.isVisible())) {
+        await inView(page, "House");
+        await inView(page, "Groceries");
+      }
+      await show.scrollIntoViewIfNeeded();
+      at = await restingMiddleOf(page, show);
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(taskLine(page, first)).toBeVisible(),
+  });
+  await spaceMenu(page).click();
+  await shown.click();
+  await expect(shown).toBeChecked();
+  await spaceMenu(page).click();
 });
 
 const pantry = { heading: "Pantry", tasks: ["Flour", "Lentils", "Olive oil", "Tinned tomatoes"] };

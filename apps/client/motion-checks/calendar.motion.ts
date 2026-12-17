@@ -42,6 +42,25 @@ test("turns the Calendar's day to the next", async ({ page, measure }) => {
   });
 });
 
+test("swipes the Calendar's list to the next day on a phone", async ({ page, measure }) => {
+  test.skip(!onPhone(page), "Only a phone's list moves a day with a swipe.");
+  let from = { x: 0, y: 0 };
+  let to = { x: 0, y: 0 };
+  let before = "";
+  await measure("swipes the list to the next day", {
+    prepare: async () => {
+      await showOnly(page, "Day");
+      await untilStill(page);
+      before = (await viewTitle(page).textContent()) ?? "";
+      const { width, height } = await sizeOf(page);
+      from = { x: width * 0.85, y: height * 0.4 };
+      to = { x: width * 0.15, y: from.y };
+    },
+    act: async () => slide(page, await fingerOn(page), from, to),
+    arrived: () => expect(viewTitle(page)).not.toHaveText(before),
+  });
+});
+
 test("switches the Calendar from its day to its week, on a wide screen", async ({
   page,
   measure,

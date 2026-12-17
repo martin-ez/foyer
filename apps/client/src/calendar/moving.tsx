@@ -28,7 +28,6 @@ import {
   carried,
   type Moved,
   onScreen,
-  outMilliseconds,
   type Rect,
   unmoved,
 } from "./calendar-moves";
@@ -65,8 +64,7 @@ export type Moves = {
   turning: PageTurn | null;
   /** How much the next page's rules show where the shown page lay, once it has turned over. */
   ruled: Animated.Value;
-  /** Whether the papers dissolve in place rather than move, as with Reduce Motion on, unless a
-   *  finger moves them. */
+  /** Whether the papers dissolve in place rather than move, as with Reduce Motion on. */
   dissolves: boolean;
   ahead: (view: CalendarView) => CalendarView;
   /** Starts `zoom` from where the new view's paper says it starts, unless it has started without
@@ -77,15 +75,15 @@ export type Moves = {
   /** Hears that a paper has been laid out on the screen, so that one moving along slides in only
    *  once it's drawn. */
   laid: (paper: PaperOnScreen) => void;
-  /** Holds the papers a finger has moved `share` of their widths sideways, to the right when it's
-   *  more than 0. Showing another view lets them go on from there. */
-  follow: (share: number) => void;
-  /** Lets go of the papers a finger held, back into place. */
-  release: () => void;
   /** Starts the next move to another span from `rect`, where two fingers let go of the paper: the
    *  page they gathered, or the day they opened. */
   from: (rect: Rect) => void;
 };
+
+/** How the Calendar goes to the next view: `moving` there as the move between them shows,
+ *  `turningOver` the shown page to the next view's when it's along from it, or `inPlace`, showing it
+ *  at once where the desk prints it again. */
+export type GoesHow = "moving" | "turningOver" | "inPlace";
 
 /** A page turning over to `view`'s: turning, then `turned` while that view's page is drawn under its
  *  rules, then `lying` open as the rules fade from over it. */
@@ -95,21 +93,20 @@ const MovesContext = createContext<Moves | null>(null);
 
 /** Moves the Calendar from the view `shown` to the next one as `go` is told, in every view that
  *  lays its papers in `Moving` and `MovingPaper` under `moves`, then calls `show` where the move
- *  says. Told to turn over, as Foyer opens on a new day, the shown page turns over instead. */
+ *  says, or as `go`'s `how` says otherwise. */
 export function useCalendarMoves(
   shown: CalendarView,
   wide: boolean,
 ): {
-  go: (next: CalendarView, show: () => void, turnOver?: boolean) => void;
+  go: (next: CalendarView, show: () => void, how?: GoesHow) => void;
   moves: Moves;
 } {
   const [zooming, setZooming] = useState<Zoom | null>(null);
   const [turning, setTurning] = useState<PageTurn | null>(null);
-  const [fingered, setFingered] = useState(false);
-  const dissolves = useReduceMotion() && !fingered;
+  const dissolves = useReduceMotion();
   const latest = useRef({ shown, wide });
   latest.current = { shown, wide };
-  const [mover] = useState(() => new Mover(latest, setZooming, setTurning, setFingered));
+  const [mover] = useState(() => new Mover(latest, setZooming, setTurning));
   const drawn = drawnKey(shown);
   useEffect(() => mover.drawn(drawn), [mover, drawn]);
   const moves = useMemo<Moves>(
@@ -125,8 +122,6 @@ export function useCalendarMoves(
       start: mover.start,
       paper: mover.paper,
       laid: mover.laid,
-      follow: mover.follow,
-      release: mover.release,
       from: mover.from,
     }),
     [mover, zooming, turning, dissolves],
@@ -138,7 +133,7 @@ type Latest = { shown: CalendarView; wide: boolean };
 
 type Going = { view: CalendarView; show: () => void };
 
-type Phase = "rest" | "held" | "out" | "landing" | "in" | "turned";
+type Phase = "rest" | "out" | "landing" | "in" | "turned";
 
 class Mover {
   readonly along = new Motion(0);
@@ -149,7 +144,6 @@ class Mover {
   #turnedTo: CalendarView | null = null;
   #phase: Phase = "rest";
   #moving: (() => void) | null = null;
-  #heldAt = 0;
   #target: Going | null = null;
   #heading: CalendarView | null = null;
   #papers = new Set<PaperOnScreen>();
@@ -161,23 +155,19 @@ class Mover {
   #landing: ReturnType<typeof setTimeout> | null = null;
   #arrived = "";
   #goes = 0;
-  #fingered = false;
   #from: Rect | null = null;
   readonly latest: { current: Latest };
   readonly setZooming: (zoom: Zoom | null) => void;
   readonly setTurning: (turning: PageTurn | null) => void;
-  readonly setFingered: (fingered: boolean) => void;
 
   constructor(
     latest: { current: Latest },
     setZooming: (zoom: Zoom | null) => void,
     setTurning: (turning: PageTurn | null) => void,
-    setFingered: (fingered: boolean) => void,
   ) {
     this.latest = latest;
     this.setZooming = setZooming;
     this.setTurning = setTurning;
-    this.setFingered = setFingered;
   }
 
   #movedTo(phase: Phase) {
@@ -189,18 +179,18 @@ class Mover {
     }
   }
 
-  #byFinger(fingered: boolean) {
-    if (this.#fingered === fingered) return;
-    this.#fingered = fingered;
-    this.setFingered(fingered);
-  }
-
-  go = (next: CalendarView, show: () => void, turnOver = false) => {
+  go = (next: CalendarView, show: () => void, how: GoesHow = "moving") => {
     this.#endTurn();
     const { shown, wide } = this.latest.current;
     const from = this.#from;
     this.#from = null;
     this.#goes += 1;
+    if (how === "inPlace") {
+      this.#endAlong();
+      this.#endZoom();
+      show();
+      return;
+    }
     const move = calendarMove(this.#heading ?? shown, next, wide || from !== null);
     if (from && move && move.kind !== "along") {
       this.#endAlong();
@@ -216,7 +206,7 @@ class Mover {
     }
     if (move?.kind === "along") {
       this.#endZoom();
-      if (turnOver && this.#papers.size > 0) {
+      if (how === "turningOver" && this.#papers.size > 0) {
         this.#endAlong();
         this.#goTurn({ view: next, show });
       } else this.#goAlong({ view: next, show }, move.way);
@@ -275,19 +265,6 @@ class Mover {
     this.#from = rect;
   };
 
-  follow = (share: number) => {
-    if (this.#phase === "out" || this.#arriving()) return;
-    this.#byFinger(true);
-    this.#movedTo("held");
-    this.#heldAt = share;
-    this.along.set(share);
-  };
-
-  release = () => {
-    if (this.#phase !== "held") return;
-    this.#settle();
-  };
-
   #goAlong(next: Going, way: 1 | -1) {
     this.#heading = next.view;
     if (this.#phase === "landing") {
@@ -296,12 +273,8 @@ class Mover {
     }
     this.#target = next;
     if (this.#phase === "out") return;
-    const held = this.#phase === "held";
-    const from = held ? this.#heldAt : 0;
-    if (!held) this.#byFinger(false);
     this.#movedTo("out");
-    const pace = { ...paces.alongOut, duration: outMilliseconds(-way * from) };
-    this.along.to(-way, pace, ({ finished }) => {
+    this.along.to(-way, paces.alongOut, ({ finished }) => {
       const target = this.#target;
       if (!finished || this.#phase !== "out" || !target) return;
       this.#target = null;
@@ -355,7 +328,6 @@ class Mover {
       if (!finished || this.#phase !== "in") return;
       this.#movedTo("rest");
       this.#heading = null;
-      this.#byFinger(false);
     });
   }
 
@@ -475,7 +447,6 @@ class Mover {
     this.#movedTo("rest");
     this.#target = null;
     this.#heading = null;
-    this.#byFinger(false);
   }
 }
 
@@ -505,14 +476,6 @@ export function usePinchMoves(): { from: (rect: Rect) => void; zooming: boolean 
 }
 
 const noFrom = () => {};
-
-/** What lets a finger move the papers of the view along, as a phone's list of a day is swiped. */
-export function useSwipeAlong(): Pick<Moves, "follow" | "release"> {
-  const moves = use(MovesContext);
-  return moves ?? noSwipes;
-}
-
-const noSwipes = { follow: () => {}, release: () => {} };
 
 /** A part of the Calendar's view that shows its day, week or month, such as a day's list or the
  *  day's page beside a month: it slides off and on as the view moves along, within its own box,
