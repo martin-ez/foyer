@@ -20,7 +20,6 @@ import { clipped, titleStyle, useLayout } from "../design/styles";
 import { colours, letGoPoints, sizes, spacing, titleTurn } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { usePencilTouch } from "../ink/pencil-touch";
-import { usePageTools, useToolsCompact, useToolsInTitle } from "../page/page-tools";
 import { type CardsHandle, useCardsHandle } from "./cards-handle";
 import type { Way } from "./next-place";
 import {
@@ -42,8 +41,8 @@ const pullAfterPoints = 8;
 
 type Point = { x: number; y: number };
 
-/** A view's title row: a control before the title, if any, the title, what lies `beside` it, its
- *  page's tools and the view's controls. Inside the frame, its back button or a pull down on the
+/** A view's title row: a control before the title, if any, the title, what lies `beside` it and
+ *  the view's controls. Inside the frame, its back button or a pull down on the
  *  title takes the view out to all the cards, and a swipe along the row moves to the place beside. */
 export function TitleRow({
   title,
@@ -60,11 +59,6 @@ export function TitleRow({
   const cards = useCardsHandle();
   const swipe = usePlaceSwipeHandle();
   const placesBeside = usePlacesBeside();
-  const tools = usePageTools();
-  const compact = useToolsCompact();
-  const held = useToolsInTitle() ? tools : null;
-  const across = held?.whole === true && compact;
-  const shown = across ? null : held;
   const leaving = useLeavingPrint();
   const arrival = useArrival();
   const { waiting, printed } = usePrintIn();
@@ -82,7 +76,7 @@ export function TitleRow({
       ? { opacity: printed }
       : null;
   const words = arrival?.name === title ? null : rest;
-  const swipes = cards !== null && swipe !== null && !across && !shown?.whole;
+  const swipes = cards !== null && swipe !== null;
   const look = [titleStyle(layout), styles.words, words as Animated.WithAnimatedValue<TextStyle>];
   const leading = cards ? (
     <>
@@ -102,8 +96,7 @@ export function TitleRow({
       }}
     >
       <Animated.View
-        style={[styles.contents, across ? styles.under : null, leaving]}
-        aria-hidden={across}
+        style={[styles.contents, leaving]}
         onLayout={({ nativeEvent }) => {
           if (laidOut(nativeEvent.layout)) setContentsAt(nativeEvent.layout);
         }}
@@ -129,25 +122,9 @@ export function TitleRow({
             </Animated.Text>
           )}
         </View>
-        {shown?.whole ? (
-          <Animated.View style={[styles.whole, rest]}>{shown.tools}</Animated.View>
-        ) : (
-          <>
-            {beside ? <Animated.View style={[styles.beside, rest]}>{beside}</Animated.View> : null}
-            {shown || children ? (
-              <Animated.View style={[styles.end, rest]}>
-                {shown?.tools}
-                {children}
-              </Animated.View>
-            ) : null}
-          </>
-        )}
+        {beside ? <Animated.View style={[styles.beside, rest]}>{beside}</Animated.View> : null}
+        {children ? <Animated.View style={[styles.end, rest]}>{children}</Animated.View> : null}
       </Animated.View>
-      {across && held ? (
-        <View style={[styles.across, { left: layout.margin, right: layout.margin }]}>
-          {held.tools}
-        </View>
-      ) : null}
       {cards ? (
         <NextName
           width={width}
@@ -407,7 +384,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     columnGap: spacing.small,
   },
-  under: { opacity: 0, pointerEvents: "none" },
   unprinted: { opacity: 0 },
   overNames: {
     position: "absolute",
@@ -421,13 +397,6 @@ const styles = StyleSheet.create({
   edgeName: { position: "absolute", left: 0, right: 0, color: colours.faint },
   fromLeft: { textAlign: "right" },
   printedName: { position: "absolute" },
-  across: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    flexDirection: "row",
-    alignItems: "center",
-  },
   before: { flexDirection: "row", marginLeft: -(sizes.touchTarget - sizes.icon.large) / 2 },
   title: { flexShrink: 1 },
   beside: { marginLeft: spacing.extraSmall },
@@ -441,7 +410,6 @@ const styles = StyleSheet.create({
     gap: spacing.extraSmall,
     marginLeft: "auto",
   },
-  whole: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
   arrows: { flexDirection: "row" },
   arrow: {
     width: sizes.touchTarget,

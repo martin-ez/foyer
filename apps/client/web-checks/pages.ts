@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /** Leaves Foyer and opens it again, as going to another window and coming back to it does. */
 export async function openFoyerAgain(page: Page) {
@@ -70,24 +70,4 @@ export function dayTitleInBrowser(page: Page, days: number): Promise<string> {
     const part = (type: string) => parts.find((found) => found.type === type)?.value;
     return `${part("weekday")} ${part("day")}`;
   }, days);
-}
-
-/** The menu that holds a page's tools behind one picture within `where`, as on a phone. */
-export function pageToolsMenu(where: Page | Locator): Locator {
-  return where.getByRole("button", { name: /^This page: / });
-}
-
-/** Chooses the page tool `name`, such as "Add text" or "Stick something here", within `where`:
- *  from the menu that holds the page's tools where it has one, as on a phone, and otherwise from
- *  its own button. */
-export async function choosePageTool(where: Page | Locator, name: string) {
-  const menu = pageToolsMenu(where);
-  const tool = where.getByRole("button", { name, exact: true });
-  await expect(menu.or(tool).first()).toBeVisible();
-  if (await menu.isVisible()) {
-    await menu.click();
-    await where.getByRole("menuitem", { name, exact: true }).click();
-  } else {
-    await tool.click();
-  }
 }

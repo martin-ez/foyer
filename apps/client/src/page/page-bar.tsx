@@ -9,15 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  Animated,
-  type LayoutChangeEvent,
-  PanResponder,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { PictureButton, Sinking } from "../design/buttons";
 import { moveAt, reducingMotion } from "../design/motion";
@@ -28,7 +20,6 @@ import { fingerOf } from "../design/touches";
 import { Arrows } from "../shell/title-row";
 import { Printed, type Ruling } from "./page-drawing";
 import { type PageMap, pointOnMap } from "./page-map";
-import { usePageTools } from "./page-tools";
 import type { Size } from "./sheet-camera";
 import { tapSlop } from "./sticker-drag";
 
@@ -62,8 +53,7 @@ const words = {
 const pictureReach = (sizes.touchTarget - sizes.icon.large) / 2;
 
 /** The bar above a page, `width` points wide and `inset` as the page is, or else stretched: what it
- *  is, `where` it is, its tools, `turning`'s arrows and any button for the whole width. The tools
- *  wrap under the rest when they don't fit, and the text's tools take the whole bar. */
+ *  is, `where` it is, `turning`'s arrows and any button for the whole width. */
 export function PageBar({
   kind,
   where,
@@ -79,62 +69,29 @@ export function PageBar({
   inset?: number;
   onWholeWidth?: () => void;
 }) {
-  const tools = usePageTools();
-  const [widths, setWidths] = useState<Widths>({ bar: 0, words: 0, tools: 0, end: 0 });
-  const measure =
-    (part: keyof Widths) =>
-    ({ nativeEvent }: LayoutChangeEvent) => {
-      const measured = nativeEvent.layout.width;
-      setWidths((was) => (was[part] === measured ? was : { ...was, [part]: measured }));
-    };
-  const fits =
-    widths.words + widths.tools + widths.end - pictureReach + spacing.small * 2 <= widths.bar;
   const label = words[kind].label;
   const sized = width === undefined ? styles.stretched : { width, marginLeft: inset };
-  if (tools?.whole) {
-    return (
-      <View accessibilityRole="toolbar" accessibilityLabel={label} style={[styles.bar, sized]}>
-        <View style={styles.line}>{tools.tools}</View>
-      </View>
-    );
-  }
-  const shownTools = tools ? (
-    <View style={fits ? styles.tools : styles.toolsUnder} onLayout={measure("tools")}>
-      {tools.tools}
-    </View>
-  ) : null;
   return (
-    <View
-      accessibilityRole="toolbar"
-      accessibilityLabel={label}
-      style={[styles.bar, sized]}
-      onLayout={measure("bar")}
-    >
+    <View accessibilityRole="toolbar" accessibilityLabel={label} style={[styles.bar, sized]}>
       <View style={styles.line}>
-        <View style={styles.words} onLayout={measure("words")}>
+        <View style={styles.words}>
           <Text style={text.heading}>{words[kind].bar}</Text>
           {where ? <Text style={text.subtitle}>{where}</Text> : null}
         </View>
         <View style={styles.end}>
-          {fits ? shownTools : null}
-          <View style={styles.row} onLayout={measure("end")}>
-            {turning ? <Arrows unit="page" {...turning} /> : null}
-            {onWholeWidth ? (
-              <PictureButton
-                label={`Give ${words[kind].page} the whole width`}
-                picture="outward"
-                onPress={onWholeWidth}
-              />
-            ) : null}
-          </View>
+          {turning ? <Arrows unit="page" {...turning} /> : null}
+          {onWholeWidth ? (
+            <PictureButton
+              label={`Give ${words[kind].page} the whole width`}
+              picture="outward"
+              onPress={onWholeWidth}
+            />
+          ) : null}
         </View>
       </View>
-      {fits ? null : shownTools}
     </View>
   );
 }
-
-type Widths = { bar: number; words: number; tools: number; end: number };
 
 /** Brings the list back beside the page of the view, as far as the page has spread. */
 export const BringListBackContext = createContext<() => void>(() => {});
@@ -404,17 +361,13 @@ const styles = StyleSheet.create({
     gap: spacing.small,
   },
   words: { flexDirection: "row", alignItems: "center", gap: spacing.small, flexShrink: 0 },
-  tools: { flexShrink: 0 },
-  toolsUnder: { alignSelf: "flex-end", marginRight: -pictureReach },
   end: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.small,
     flexShrink: 0,
     marginLeft: "auto",
     marginRight: -pictureReach,
   },
-  row: { flexDirection: "row", alignItems: "center" },
   edge: { flex: 1 },
   nextPage: {
     position: "absolute",

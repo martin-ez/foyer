@@ -4,9 +4,10 @@ import { oneViewport } from "./browser";
 import {
   dayPage,
   describeTimeInBrowser,
+  doubleTapOnTimeline,
   openDayInWeek,
   show,
-  tapOnTimeline,
+  stickWith,
   toHead,
   toHour,
 } from "./calendar-pages";
@@ -16,14 +17,14 @@ import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
+  addTask,
   bundleBuildTimeout,
   closeItem,
-  createSpaceOfItsOwn,
   drag,
   itemGone,
-  openApp,
   openDetails,
   openSpace,
+  openSpaceOfItsOwn,
   openTaskDetails,
   stickerOf,
   taskRow,
@@ -46,26 +47,23 @@ async function openTheDayOnAnotherDevice(page: Page, weeks: number): Promise<Pag
   return other;
 }
 
-test("moves a task along a day page's timeline, changing its time on every device, and the head takes its time and its sticker off", async ({
+test("sticks a task without a date on a day page's timeline where it's double tapped, moves it along, changing its time on every device, and the head takes its time and its sticker off", async ({
   page,
 }, testInfo) => {
   const weeks = weeksAhead(testInfo);
-  await openApp(page);
-  const space = await createSpaceOfItsOwn(page);
+  const space = await openSpaceOfItsOwn(page);
+  const title = await addTask(page, `Water the plants ${Date.now()}`);
   await openCard(page, "Calendar");
   const day = await openDayInWeek(page, weeks, 2);
   const nine = await describeTimeInBrowser(page, 9 * 60);
   const two = await describeTimeInBrowser(page, 14 * 60);
   const four = await describeTimeInBrowser(page, 16 * 60);
-  const title = `Water the plants ${Date.now()}`;
   const timed = (on: Page, time: string) =>
     dayPage(on, day).getByRole("button", { name: `Task: ${title}, at ${time}` });
 
-  await tapOnTimeline(page, day, 9 * 60);
-  await expect(page.getByText(`Add to ${day} at ${nine}`)).toBeVisible();
-  await page.getByLabel("Title").fill(title);
-  await page.getByRole("checkbox", { name: `In ${space}` }).click();
-  await page.getByRole("button", { name: "Add task" }).click();
+  await doubleTapOnTimeline(page, day, 9 * 60);
+  await saveScreenshot(page, testInfo, "day-page-blank-sticker");
+  await stickWith(page, title, title);
   await expect(timed(page, nine)).toHaveText(`${nine} ${title}`);
   await saved(page);
   expect(await toHour(page, day, timed(page, nine), 9 * 60)).toBeCloseTo(0, 0);

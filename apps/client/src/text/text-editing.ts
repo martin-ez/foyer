@@ -1,11 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import {
-  type Box,
-  newId,
-  type PageSize,
-  readBlockMarkdown,
-  type TextBlockKind,
-} from "@foyer/shared";
+import { type Box, newId, type PageSize, readBlockMarkdown } from "@foyer/shared";
 import {
   type TextBlock,
   TextBlockSchema,
@@ -18,19 +12,16 @@ import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import type { LiveState } from "../sync/live-lane";
 import { BlockDrafts } from "./block-drafts";
-import { blockKindOf, lineOf, markdownOf, notebookLineRules, pageLineRules } from "./line-blocks";
+import { lineOf, markdownOf, notebookLineRules, pageLineRules } from "./line-blocks";
 import type { LineExtra } from "./line-choices";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
 import { type Line, liftOut } from "./lines";
 import {
   blocksIn,
-  groupBelow,
   groupMovedTo,
-  groupsOn,
   groupWidthWithin,
   newTextSpot,
   type ShownPart,
-  showsWithin,
 } from "./text-groups";
 import type { Writers } from "./writer-mark";
 
@@ -50,46 +41,31 @@ export type TaskLines = {
   take(taken: TakenLine): void;
 };
 
+/** What a page says when a tap can't put text on it, while the device is offline. */
+export const offlineText = "Text can't be changed while offline.";
+
 /** Typed text on a page as someone edits it, and what they can do to it. Text can be changed only
  *  while the device is up to date with the household, and never on a read-only page, nor a line
  *  someone else is writing in. */
 export type TextEditing = {
   editable: boolean;
-  /** Whether the page's text sits on its guides, whose rows and columns placing, moving and
+  /** Whether the page's text sits on its guides, whose rows and columns new text, moving and
    *  narrowing it keep to. */
   onGuides: boolean;
   /** Who else is writing in which of the page's lines. */
   writers: Writers;
-  /** Whether the next tap on the page puts new text there. */
-  placing: boolean;
   /** The group being edited, or null: the waiting text's while it waits. */
   groupId: string | null;
   /** New text waiting for something to be typed, which makes it, or null. */
   waiting: WaitingText | null;
   /** Typing in the lines of the group edited. */
   typing: LineTyping;
-  /** The block the caret is in, while a group is edited. */
-  focusedBlockId: string | null;
-  /** The kind of the block the caret is in, if any. */
-  focusedKind: TextBlockKind | null;
-  startPlacing(): void;
-  cancelPlacing(): void;
-  place(tap: Point): void;
-  /** Puts the caret where new text would go at `tap`, as `place` does, but makes the text only
-   *  once something is typed, so that leaving it makes nothing. Text edited or waiting elsewhere
-   *  is finished first. */
+  /** Puts the caret where new text would go at `tap`, and makes the text only once something is
+   *  typed, so that leaving it makes nothing. Text edited or waiting elsewhere is finished first. */
   waitAt(tap: Point): void;
   edit(groupId: string): void;
-  setKind(kind: TextBlockKind): void;
-  indent(by: 1 | -1): void;
-  toggleStyle(style: "bold" | "italic"): void;
-  canSplit: boolean;
-  split(at: Point): void;
-  canJoin: boolean;
-  joinBelow(): void;
   resize(width: number): void;
   move(groupId: string, to: Point): void;
-  remove(): void;
   /** Takes the line `lineId` out of the text edited, and stops editing, as the line turns into
    *  something else. Returns null when it isn't there. */
   takeLine(lineId: string): TakenLine | null;
@@ -122,7 +98,6 @@ export function useTextEditing(
     }),
     [heldLines, state.members],
   );
-  const [placing, setPlacing] = useState(false);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<WaitingText | null>(null);
   const drafts = useMemo(
@@ -163,7 +138,6 @@ export function useTextEditing(
     }
     latest.current.stop();
     setGroupId(null);
-    setPlacing(false);
     setWaiting(null);
   }, [drafts, sync]);
 
@@ -289,42 +263,16 @@ export function useTextEditing(
 
   const startEditing = (next: string) => {
     if (groupId !== null && groupId !== next) finish();
-    setPlacing(false);
     setGroupId(next);
   };
-
-  const caretIndex = blocks.findIndex(({ id }) => id === caretLineId);
-  const below = group
-    ? groupBelow(
-        group,
-        groupsOn(group.pageId, state.textGroups).filter((each) => showsWithin(each, shown)),
-      )
-    : null;
-  const focusedLine = typing.lines.find(({ id }) => id === caretLineId);
 
   return {
     editable,
     onGuides,
     writers,
-    placing,
     groupId,
     waiting,
     typing,
-    focusedBlockId: caretLineId,
-    focusedKind: focusedLine ? blockKindOf(focusedLine.kind) : null,
-    startPlacing: () => {
-      if (!editable) return;
-      finish();
-      setPlacing(true);
-    },
-    cancelPlacing: () => setPlacing(false),
-    place: (tap) => {
-      if (!editable) return;
-      const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
-      const made = sync.addText(spot.pageId, spot.at, spot.width, "");
-      startEditing(made.groupId);
-      typing.caretAt(made.blockId, { start: 0, end: 0 });
-    },
     waitAt: (tap) => {
       if (!editable) return;
       const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
@@ -353,29 +301,6 @@ export function useTextEditing(
       const end = lineOf(last).text.length;
       typing.caretAt(last.id, { start: end, end });
     },
-    setKind: (kind) => typing.turnInto(kind),
-    indent: (by) => {
-      if (caretLineId !== null) typing.step(caretLineId, by);
-    },
-    toggleStyle: (style) => typing.toggleStyle(style),
-    canSplit: editable && caretIndex > 0,
-    split: (at) => {
-      const caret = typing.caret();
-      if (!caret || caretIndex <= 0 || !editable) return;
-      drafts.flush();
-      const made = sync.splitTextGroup(caret.lineId, at);
-      if (!made) return;
-      typing.forget();
-      setGroupId(made);
-      typing.caretAt(caret.lineId, caret.selection);
-    },
-    canJoin: editable && below !== null,
-    joinBelow: () => {
-      if (!group || !below || !editable) return;
-      drafts.flush();
-      sync.joinTextGroups(group.id, below.id);
-      typing.forget();
-    },
     resize: (width) => {
       if (!group || !editable) return;
       const fits = groupWidthWithin(group, width, shown, onGuides);
@@ -384,13 +309,6 @@ export function useTextEditing(
     move: (moved, to) => {
       if (!editable) return;
       sync.moveTextGroup(moved, to.x, to.y);
-    },
-    remove: () => {
-      if (!group) return;
-      drafts.dropAll();
-      sync.deleteTextGroup(group.id);
-      typing.stop();
-      setGroupId(null);
     },
     takeLine: (lineId) => take(lineId, typing.lines),
     finish,

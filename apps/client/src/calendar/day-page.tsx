@@ -121,7 +121,10 @@ type WithMonth = { on: boolean; onPointed: () => void };
 
 /** The picked day's page under its month on a phone, which a tap opens: its left column as wide
  *  as the room, with its hours beside it and the rest of it off the right edge. */
-export function DayUnderMonth({ onTap, ...page }: DayPageProps & WithMonth & { onTap: () => void }) {
+export function DayUnderMonth({
+  onTap,
+  ...page
+}: DayPageProps & WithMonth & { onTap: () => void }) {
   const { margin } = useLayout();
   const { width, gap } = sizes.aroundPage.hours;
   const fitting = useMemo<PageFitting>(

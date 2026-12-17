@@ -13,9 +13,8 @@ import { useNotebook } from "./use-notebook";
  *  under a bar holding the page's tools: a sideways swipe turns its pages, and what's tapped on
  *  them opens on top of it. */
 export function NotebookLayer({ spaceId, noteId }: { spaceId: string; noteId: string }) {
-  const { wide } = useLayout();
   return (
-    <PageToolsHolder inTitle={false} compact={!wide}>
+    <PageToolsHolder>
       <NotebookInLayer spaceId={spaceId} noteId={noteId} />
     </PageToolsHolder>
   );

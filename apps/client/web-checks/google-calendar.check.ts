@@ -8,6 +8,7 @@ import {
   describeMonthOfWeekday,
   describeTimeInBrowser,
   describeWeekday,
+  doubleTapOnTimeline,
   hourOnTimeline,
   isInColumn,
   openDayInWeek,
@@ -15,8 +16,8 @@ import {
   openWeekdayPage,
   restingBoxOf,
   show,
+  stickWith,
   tapInDay,
-  tapOnTimeline,
   toHour,
 } from "./calendar-pages";
 import { addCapturedEvent, captureEvent, pickDay, pickSpace, sendButton } from "./capture";
@@ -381,13 +382,8 @@ test("puts an event on a day page's timeline when it starts, as long as it lasts
   const event = (from: string, to: string) =>
     dayPage(page, day).getByRole("button", { name: `Event: ${title}, ${from} to ${to}` });
 
-  await tapOnTimeline(page, day, 10 * 60);
-  await page.getByRole("checkbox", { name: "New event" }).click();
-  await expect(page.getByLabel("Starts at")).toHaveValue("10:00");
-  await expect(page.getByLabel("Ends at")).toHaveValue("11:00");
-  await page.getByLabel("Title").fill(title);
-  await page.getByRole("checkbox", { name: "In Work" }).click();
-  await page.getByRole("button", { name: "Add event" }).click();
+  await doubleTapOnTimeline(page, day, 10 * 60);
+  await stickWith(page, title, `New event “${title}”`);
 
   await expect(event(ten, eleven)).toBeVisible();
   expect(await toHour(page, day, event(ten, eleven), 10 * 60)).toBeCloseTo(0, 0);

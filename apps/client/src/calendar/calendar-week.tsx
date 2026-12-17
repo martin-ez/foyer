@@ -87,36 +87,36 @@ export function CalendarWeek({
   const { width: hours, gap } = sizes.aroundPage.hours;
   return (
     <PageUnderTitle
-        kind="week"
-        name={named.title}
-        where={named.subtitle}
-        place={wide ? "under its title" : undefined}
-        size={size}
-        fit={wide ? "page" : "height"}
-        aside={hours + gap}
-        down={wide ? undefined : column?.height}
-        from={wide ? undefined : (column?.x ?? 0)}
-        above={
-          <>
-            <CalendarTitleRow view={view} today={today} onView={onView} />
-            {adding ? (
-              <AddToDay
-                key={`${adding.date} ${adding.time}`}
-                date={adding.date}
-                time={adding.time}
-                state={state}
-                sync={sync}
-                onClose={() => setAdding(null)}
-              />
-            ) : null}
-          </>
-        }
-      >
-        <PinchesBetweenPapers view={view} size={size} days={layout?.days} onView={onView}>
-          <MovingPaper size={size} dayAt={dayAt}>
-            {pageView}
-          </MovingPaper>
-        </PinchesBetweenPapers>
+      kind="week"
+      name={named.title}
+      where={named.subtitle}
+      place={wide ? "under its title" : undefined}
+      size={size}
+      fit={wide ? "page" : "height"}
+      aside={hours + gap}
+      down={wide ? undefined : column?.height}
+      from={wide ? undefined : (column?.x ?? 0)}
+      above={
+        <>
+          <CalendarTitleRow view={view} today={today} onView={onView} />
+          {adding ? (
+            <AddToDay
+              key={`${adding.date} ${adding.time}`}
+              date={adding.date}
+              time={adding.time}
+              state={state}
+              sync={sync}
+              onClose={() => setAdding(null)}
+            />
+          ) : null}
+        </>
+      }
+    >
+      <PinchesBetweenPapers view={view} size={size} days={layout?.days} onView={onView}>
+        <MovingPaper size={size} dayAt={dayAt}>
+          {pageView}
+        </MovingPaper>
+      </PinchesBetweenPapers>
     </PageUnderTitle>
   );
 }

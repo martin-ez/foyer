@@ -146,7 +146,10 @@ describe("what a blank sticker offers on a day's page", () => {
 
   it("offers the newest open tasks without a date before anything is typed, with their spaces", () => {
     expect(shown(dayStickChoices("", onDay()))).toEqual([
-      ["Without a date", ["Compost bin lid · Home", "Buy compost · Garden", "Build the raised bed · Garden"]],
+      [
+        "Without a date",
+        ["Compost bin lid · Home", "Buy compost · Garden", "Build the raised bed · Garden"],
+      ],
     ]);
   });
 

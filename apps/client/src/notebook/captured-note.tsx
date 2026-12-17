@@ -22,9 +22,8 @@ import { untitledNoteTitle, whereNoteLives } from "./notes";
  *  Done, or pulling it down, puts it into its notebook, or back into the capture button while
  *  nothing has made it, so nothing is kept. */
 export function CapturedNote({ spaceId, noteId }: { spaceId: string; noteId: string }) {
-  const { wide } = useLayout();
   return (
-    <PageToolsHolder inTitle={false} compact={!wide}>
+    <PageToolsHolder>
       <NoteOnItsPage spaceId={spaceId} noteId={noteId} />
     </PageToolsHolder>
   );

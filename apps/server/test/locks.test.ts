@@ -28,7 +28,12 @@ const tuesdayNote = itemCreate({ spaceId: idOf(home), kind: ItemKind.NOTE, title
 const wednesdayNote = itemCreate({ spaceId: idOf(home), kind: ItemKind.NOTE, title: "Wednesday" });
 const notes = [tuesdayNote, wednesdayNote];
 const notePages = notes.map((note) =>
-  pageCreate({ pageId: itemPageId(idOf(note)), kind: PageKind.ITEM, itemId: idOf(note), ...a4Portrait }),
+  pageCreate({
+    pageId: itemPageId(idOf(note)),
+    kind: PageKind.ITEM,
+    itemId: idOf(note),
+    ...a4Portrait,
+  }),
 );
 const [tuesday = "", wednesday = ""] = notePages.map(idOf);
 

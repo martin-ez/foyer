@@ -6,7 +6,7 @@ import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
 import { MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
-import { pageText, spacing } from "../design/tokens";
+import { spacing } from "../design/tokens";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
@@ -20,8 +20,12 @@ import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
 import { type LineExtra, slashQuery } from "../text/line-choices";
 import { PageText } from "../text/page-text";
-import { offlineText, TextAcross, textTakesBar } from "../text/text-bar";
-import { type TaskLines, type TextEditing, useTextEditing } from "../text/text-editing";
+import {
+  offlineText,
+  type TaskLines,
+  type TextEditing,
+  useTextEditing,
+} from "../text/text-editing";
 import { showsWithin } from "../text/text-groups";
 import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
 import { useGuidesReprint } from "./guides-reprint";
@@ -37,13 +41,7 @@ import {
   useNoteStickingRules,
   usePageSticking,
 } from "./page-sticking";
-import {
-  HeldTools,
-  PageToolPictures,
-  PageToolsMenu,
-  useToolsCompact,
-  useToolsHeld,
-} from "./page-tools";
+import { useToolsHeld } from "./page-tools";
 import { PaperCorner } from "./paper-corner";
 import { PageTaps } from "./paper-corner-state";
 import { markersOn } from "./presence";
@@ -146,9 +144,7 @@ function ShownPage({
   const { state, sync } = useHousehold();
   const tick = useTick();
   const held = useToolsHeld();
-  const compact = useToolsCompact();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [taps] = useState(() => new PageTaps());
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
@@ -251,13 +247,6 @@ function ShownPage({
     editing.waitAt(at);
   }, [asked, editable]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
-  const split = () => {
-    const edited = text.find(({ group }) => group.id === editing.groupId);
-    const top = edited?.blocks.find(({ id }) => id === editing.focusedBlockId)?.top ?? 0;
-    if (!edited) return;
-    const y = Math.min(edited.group.y + top + pageText.row, edited.box.height - 12);
-    editing.split({ x: edited.group.x, y });
-  };
   const offer = useOfferUndo();
   const tapPage = (at: Point) => {
     taps.tapped(at);
@@ -270,8 +259,7 @@ function ShownPage({
       else if (!archived) offer({ message: offlineText });
       return;
     }
-    if (editing.placing) editing.place(at);
-    else if (editing.groupId !== null) editing.finish();
+    if (editing.groupId !== null) editing.finish();
     else onTapPage?.(at);
   };
   const completions = [...state.completions.values()];
@@ -443,36 +431,8 @@ function ShownPage({
     </PageSheet>
   );
 
-  const writable = takesText && !archived;
-  const stick = () => setStickingOn(pageId);
-  const focusedKind = editing.focusedKind;
-  const textInBar = writable && textTakesBar(editing);
-
-  const tools = {
-    editing: writable ? editing : undefined,
-    onStick: stickOn ? stick : undefined,
-  };
-
   return (
     <View style={styles.fill}>
-      {held && !typedByTap && (writable || stickOn) ? (
-        <HeldTools
-          whole={textInBar}
-          tools={
-            textInBar ? (
-              <TextAcross
-                editing={editing}
-                focusedKind={focusedKind}
-                onSplit={split}
-              />
-            ) : compact ? (
-              <PageToolsMenu {...tools} open={toolsOpen} onOpen={setToolsOpen} />
-            ) : (
-              <PageToolPictures {...tools} />
-            )
-          }
-        />
-      ) : null}
       <MovedView motion={blank.slide} look={slidUp} style={styles.fill}>
         {sheet}
       </MovedView>

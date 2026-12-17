@@ -180,7 +180,7 @@ export function PageBesideList({
   return (
     <WritingContext value={zoom.pencil}>
       <BringListBackContext value={() => zoom.moveTo("fitted")}>
-        <PageToolsHolder inTitle={lies !== "beside"} compact={!layout.wide}>
+        <PageToolsHolder>
           <View style={styles.fill} onLayout={measure}>
             <View ref={listRef} style={[styles.above, lies === "beside" ? placed(at?.list) : null]}>
               <View

@@ -386,8 +386,7 @@ export class LiveLane {
       if (!writing) return [];
       const seen = devices.some(
         ({ attachment, live }) =>
-          attachment.memberId !== holder.attachment.memberId &&
-          live.page?.id === writing.pageId,
+          attachment.memberId !== holder.attachment.memberId && live.page?.id === writing.pageId,
       );
       return seen ? [writing.until] : [];
     });
