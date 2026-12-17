@@ -1,11 +1,21 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { a4Portrait, dayPageId, itemPageId } from "@foyer/shared";
+import {
+  a4Portrait,
+  dayPageId,
+  itemPageId,
+  monthPageId,
+  monthPageSize,
+  newId,
+  weekPageId,
+  weekPageSize,
+} from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it } from "vitest";
+import { theHousehold } from "../src/household";
 import {
   type ChangeInit,
   Device,
@@ -39,8 +49,18 @@ afterEach(async () => {
   await reset();
 });
 
-const day = dayPageId("2026-11-21");
-const dayPage = pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait });
+const home = spaceCreate({ name: "Home", kind: SpaceKind.SHARED });
+
+function sharedNote(title: string) {
+  const note = itemCreate({ spaceId: idOf(home), kind: ItemKind.NOTE, title });
+  const pageId = itemPageId(idOf(note));
+  const page = pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(note), ...a4Portrait });
+  return { pageId, made: [note, page] };
+}
+
+const shopping = sharedNote("Shopping");
+const note = shopping.pageId;
+const notePage = [home, ...shopping.made];
 
 function groupsIn(rows: Row[]) {
   return rows.flatMap(({ row }) => (row.case === "textGroup" ? [row.value] : []));
@@ -89,24 +109,23 @@ async function newNoteWithFirstPage(device: Device, spaceId: string) {
 }
 
 describe("text groups", () => {
-  it("makes a group with its first block on a calendar page, which every member receives", async () => {
+  it("makes a group with its first block on a shared note's page, which every member receives", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const { memberId } = await signIn(alex);
     const madeOn = Date.UTC(2026, 10, 21, 9, 30);
-    const group = textGroupCreate({ pageId: day, x: 48, y: 60.5, width: 320 });
+    await alexDevice.push(...notePage);
+    await alexDevice.updates();
+    await samDevice.updates();
+    const group = textGroupCreate({ pageId: note, x: 48, y: 60.5, width: 320 });
     const block = textBlockCreate(
       { groupId: idOf(group), order: "V", markdown: "Get **oat** milk" },
       { at: madeAt(madeOn) },
     );
 
-    const committed = await alexDevice.push(dayPage, group, block);
+    const committed = await alexDevice.push(group, block);
 
-    expect(committed.results.map(resultOf)).toEqual([
-      { committed: true },
-      { committed: true },
-      { committed: true },
-    ]);
+    expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
     for (const rows of [
       await alexDevice.updates(),
       await samDevice.updates(),
@@ -115,7 +134,7 @@ describe("text groups", () => {
       expect(groupsIn(rows)).toEqual([
         expect.objectContaining({
           id: idOf(group),
-          pageId: day,
+          pageId: note,
           x: 48,
           y: 60.5,
           width: 320,
@@ -163,15 +182,15 @@ describe("text groups", () => {
 
   it("refuses a group on a page that hasn't been created, off its page, or of a bad width", async () => {
     const device = await connect(alex);
-    await device.push(dayPage);
+    await device.push(...notePage);
 
     const committed = await device.push(
-      textGroupCreate({ pageId: dayPageId("2026-11-22") }),
-      textGroupCreate({ pageId: day, x: -1 }),
-      textGroupCreate({ pageId: day, y: a4Portrait.height + 1 }),
-      textGroupCreate({ pageId: day, width: 0 }),
-      textGroupCreate({ pageId: day, width: a4Portrait.width + 1 }),
-      textGroupCreate({ pageId: day, groupId: "not-an-id" }),
+      textGroupCreate({ pageId: itemPageId(newId()) }),
+      textGroupCreate({ pageId: note, x: -1 }),
+      textGroupCreate({ pageId: note, y: a4Portrait.height + 1 }),
+      textGroupCreate({ pageId: note, width: 0 }),
+      textGroupCreate({ pageId: note, width: a4Portrait.width + 1 }),
+      textGroupCreate({ pageId: note, groupId: "not-an-id" }),
     );
 
     expect(committed.results.map(resultOf)).toEqual([
@@ -192,12 +211,12 @@ describe("text groups", () => {
 
   it("refuses a group or a block with an id that was used before, even once deleted", async () => {
     const device = await connect(alex);
-    const { groupId, blockId } = await newText(device, day, dayPage);
+    const { groupId, blockId } = await newText(device, note, ...notePage);
     await device.push(textChange({ case: "textGroupDelete", value: { groupId } }));
-    const { groupId: other } = await newText(device, day);
+    const { groupId: other } = await newText(device, note);
 
     const committed = await device.push(
-      textGroupCreate({ pageId: day, groupId }),
+      textGroupCreate({ pageId: note, groupId }),
       textBlockCreate({ groupId: other, blockId }),
     );
 
@@ -210,7 +229,7 @@ describe("text groups", () => {
   it("keeps the move and the width made last, each on its own", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const { groupId } = await newText(alexDevice, day, dayPage);
+    const { groupId } = await newText(alexDevice, note, ...notePage);
     await samDevice.updates();
     const now = Date.now();
 
@@ -241,7 +260,7 @@ describe("text groups", () => {
   it("deletes a group with its blocks, which then can't be changed or added to", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const { groupId, blockId } = await newText(alexDevice, day, dayPage);
+    const { groupId, blockId } = await newText(alexDevice, note, ...notePage);
     await samDevice.updates();
 
     await samDevice.push(textChange({ case: "textGroupDelete", value: { groupId } }));
@@ -272,7 +291,7 @@ describe("text blocks", () => {
   it("adds blocks at their order, and keeps the edit made last on a whole block", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const { groupId, blockId } = await newText(alexDevice, day, dayPage);
+    const { groupId, blockId } = await newText(alexDevice, note, ...notePage);
     const now = Date.now();
     const second = textBlockCreate({ groupId, order: "k", markdown: "- Oat milk" });
 
@@ -303,7 +322,7 @@ describe("text blocks", () => {
 
   it("refuses Markdown that's more than a block holds, and orders that aren't orders", async () => {
     const device = await connect(alex);
-    const { groupId, blockId } = await newText(device, day, dayPage);
+    const { groupId, blockId } = await newText(device, note, ...notePage);
 
     const committed = await device.push(
       textBlockCreate({ groupId, markdown: "[a link](https://example.com)" }),
@@ -333,10 +352,10 @@ describe("text blocks", () => {
 
   it("moves blocks to a new group and back, as splitting and joining groups do", async () => {
     const device = await connect(alex);
-    const { groupId, blockId } = await newText(device, day, dayPage);
+    const { groupId, blockId } = await newText(device, note, ...notePage);
     const second = textBlockCreate({ groupId, order: "k", markdown: "Second" });
     await device.push(second);
-    const split = textGroupCreate({ pageId: day, y: 300 });
+    const split = textGroupCreate({ pageId: note, y: 300 });
 
     const committed = await device.push(
       split,
@@ -369,8 +388,8 @@ describe("text blocks", () => {
 
   it("ignores resizing a deleted group and moving a block to one", async () => {
     const device = await connect(alex);
-    const { blockId } = await newText(device, day, dayPage);
-    const { groupId: deleted } = await newText(device, day);
+    const { blockId } = await newText(device, note, ...notePage);
+    const { groupId: deleted } = await newText(device, note);
     await device.push(textChange({ case: "textGroupDelete", value: { groupId: deleted } }));
 
     const committed = await device.push(
@@ -386,13 +405,9 @@ describe("text blocks", () => {
 
   it("refuses moving a block to a group on another page", async () => {
     const device = await connect(alex);
-    const { blockId } = await newText(device, day, dayPage);
-    const other = dayPageId("2026-11-22");
-    const { groupId } = await newText(
-      device,
-      other,
-      pageCreate({ pageId: other, kind: PageKind.DAY, ...a4Portrait }),
-    );
+    const { blockId } = await newText(device, note, ...notePage);
+    const other = sharedNote("Other");
+    const { groupId } = await newText(device, other.pageId, ...other.made);
 
     const committed = await device.push(
       textChange({ case: "textBlockMove", value: { blockId, groupId, order: "k" } }),
@@ -406,7 +421,7 @@ describe("text blocks", () => {
   it("deletes a block, and deleting it again has no effect", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
-    const { blockId } = await newText(alexDevice, day, dayPage);
+    const { blockId } = await newText(alexDevice, note, ...notePage);
     await samDevice.updates();
 
     await alexDevice.push(textChange({ case: "textBlockDelete", value: { blockId } }));
@@ -415,6 +430,61 @@ describe("text blocks", () => {
     const again = await samDevice.push(textChange({ case: "textBlockDelete", value: { blockId } }));
     expect(resultOf(again.results[0])).toEqual({ committed: true });
     expect(blocksIn(await rowsCaughtUpBy(samDevice))).toEqual([]);
+  });
+});
+
+describe("text on calendar pages", () => {
+  it("refuses a group on a day's, a week's or a month's page", async () => {
+    const device = await connect(alex);
+    const day = dayPageId("2026-11-17");
+    const week = weekPageId("2026-11-16");
+    const month = monthPageId("2026-11");
+    await device.push(
+      pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait }),
+      pageCreate({ pageId: week, kind: PageKind.WEEK, ...weekPageSize }),
+      pageCreate({ pageId: month, kind: PageKind.MONTH, ...monthPageSize("2026-11") }),
+    );
+
+    const committed = await device.push(
+      textGroupCreate({ pageId: day }),
+      textGroupCreate({ pageId: week }),
+      textGroupCreate({ pageId: month }),
+    );
+
+    expect(committed.results.map(resultOf)).toEqual([
+      { refused: "Calendar pages take no typed text." },
+      { refused: "Calendar pages take no typed text." },
+      { refused: "Calendar pages take no typed text." },
+    ]);
+  });
+
+  it("refuses a block added to text already on one, and lets that text be deleted", async () => {
+    const device = await connect(alex);
+    const day = dayPageId("2026-11-17");
+    await device.push(pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait }));
+    const { memberId } = await signIn(alex);
+    const groupId = newId();
+    await runInDurableObject(theHousehold(), async (_, { storage }) => {
+      storage.sql.exec(
+        `INSERT INTO text_groups (id, page_id, x, y, width, placed_at, placed_change_id, placed_by,
+           width_at, width_change_id, created_by, created_at, seq)
+         VALUES (?, ?, 36, 36, 300, 0, '', ?, 0, '', ?, 0, 0)`,
+        groupId,
+        day,
+        memberId,
+        memberId,
+      );
+    });
+
+    const committed = await device.push(
+      textBlockCreate({ groupId }),
+      textChange({ case: "textGroupDelete", value: { groupId } }),
+    );
+
+    expect(committed.results.map(resultOf)).toEqual([
+      { refused: "Calendar pages take no typed text." },
+      { committed: true },
+    ]);
   });
 });
 

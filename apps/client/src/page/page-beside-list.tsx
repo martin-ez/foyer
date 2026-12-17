@@ -48,9 +48,9 @@ import { type StepWidths, spreadOf, stepSlop, widthAt } from "./zoom-steps";
  *  at it or closer. */
 export type Spread = "beside" | "spread" | "edge";
 
-/** A view's page, `children`, beside its list on a wide screen, under its bar, which holds the
- *  page's tools, with sheets over the list. It zooms in steps, over the list and then edge to edge.
- *  Otherwise, the title, which then holds the tools, the list and the page stack. */
+/** A view's page, `children`, beside its list on a wide screen, under its bar, with sheets over
+ *  the list. It zooms in steps, over the list and then edge to edge. Otherwise, the title, the list
+ *  and the page stack. */
 export function PageBesideList({
   kind,
   beside = true,
@@ -180,7 +180,7 @@ export function PageBesideList({
   return (
     <WritingContext value={zoom.pencil}>
       <BringListBackContext value={() => zoom.moveTo("fitted")}>
-        <PageToolsHolder inTitle={lies !== "beside"} compact={!layout.wide}>
+        <PageToolsHolder>
           <View style={styles.fill} onLayout={measure}>
             <View ref={listRef} style={[styles.above, lies === "beside" ? placed(at?.list) : null]}>
               <View

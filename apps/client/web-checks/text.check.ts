@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { a4Portrait } from "@foyer/shared";
 import {
   expect,
@@ -7,14 +8,11 @@ import {
   test,
   type WebSocketRoute,
 } from "@playwright/test";
-import { notebookPrint, sizes } from "../src/design/tokens";
-import { fittedCamera, openingCamera } from "../src/page/sheet-camera";
+import { notebookPrint } from "../src/design/tokens";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { openDayInWeek } from "./calendar-pages";
-import { fingerOn, onPhone, openCard } from "./moving";
+import { fingerOn } from "./moving";
 import { chooseGuides, expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
-import { choosePageTool, pageToolsMenu } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -22,8 +20,10 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  createSpace,
   drag,
   itemLayer,
+  openApp,
   openFromList,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
@@ -33,41 +33,23 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
 });
 
-function weeksNoOtherCheckUses(testInfo: TestInfo, which: number): number {
-  return 11 + 2 * which + (testInfo.project.name === "ipad" ? 0 : 1);
+async function openFreshNotePage(page: Page, shared = false) {
+  await openApp(page);
+  const space = `${shared ? "Shared" : "Space"} ${randomUUID().slice(0, 8)}`;
+  await createSpace(page, space, shared ? "shared" : "personal");
+  await openNotebookOf(page, space);
+  await expectOnFreshPage(page);
+  return { space, sheet: freshPage(page) };
 }
 
-async function openDay(page: Page, weeks: number, email?: string) {
-  await signIn(page, email);
-  await upToDate(page);
-  await openCard(page, "Calendar");
-  return openDayInWeek(page, weeks, 3);
-}
-
-function openPage(page: Page, name: string | RegExp): Locator {
-  return page.getByLabel(name, { exact: typeof name === "string" }).last();
-}
-
-async function paperAsItOpens(page: Page, sheet: Locator) {
-  const desk = await boxOf(sheet);
-  const { width: hours, gap } = sizes.aroundPage.hours;
-  const camera = onPhone(page)
-    ? openingCamera({ ...desk, aside: sizes.margin.phone + hours + gap }, a4Portrait, "height")
-    : fittedCamera(desk, a4Portrait);
-  return {
-    x: desk.x + camera.x,
-    y: desk.y + camera.y,
-    width: a4Portrait.width * camera.scale,
-    height: a4Portrait.height * camera.scale,
-  };
-}
-
-async function addTextAt(page: Page, sheet: Locator, across: number, down: number) {
-  await choosePageTool(page, "Add text");
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
-  const paper = await paperAsItOpens(page, sheet);
-  await page.mouse.click(paper.x + paper.width * across, paper.y + paper.height * down);
-  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+async function openNotebookAsHousemate(page: Page, testInfo: TestInfo, space: string) {
+  const other = await page.context().browser()?.newContext(testInfo.project.use);
+  if (!other) throw new Error("No other context");
+  const theirs = await other.newPage();
+  await signIn(theirs, housemate);
+  await upToDate(theirs);
+  await openNotebookOf(theirs, space);
+  return { other, theirs };
 }
 
 function textGroupNamed(page: Page, text: string | RegExp): Locator {
@@ -80,22 +62,11 @@ async function finishWithEscape(page: Page) {
   await saved(page);
 }
 
-async function done(page: Page) {
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(
-    pageToolsMenu(page)
-      .or(page.getByRole("button", { name: "Add text" }))
-      .first(),
-  ).toBeVisible();
-  await saved(page);
-}
-
-test("types headings, lists, bold and italic on a day page, and the household sees it", async ({
+test("types headings, lists, bold and italic on a note's page, and the household sees it", async ({
   page,
 }, testInfo) => {
-  const weeks = weeksNoOtherCheckUses(testInfo, 0);
-  const day = await openDay(page, weeks);
-  await addTextAt(page, openPage(page, day), 0.1, 0.12);
+  const { space, sheet } = await openFreshNotePage(page, true);
+  await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
 
   await page.keyboard.type("# Saturday");
   await expect(page.getByRole("textbox", { name: "Heading 1" })).toHaveValue("Saturday");
@@ -106,23 +77,22 @@ test("types headings, lists, bold and italic on a day page, and the household se
   await expect(page.getByRole("textbox", { name: "Bulleted item" })).toHaveValue("Bread");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Sourdough");
-  await page.getByRole("button", { name: "Indent" }).click();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: "Bulleted item" })).toHaveCount(3);
   await page.keyboard.press("Enter");
-  await page.keyboard.type("Call the plumber");
-  await page.getByRole("radio", { name: "Numbered item" }).click();
+  await page.keyboard.type("1. Call the plumber");
+  await expect(page.getByRole("textbox", { name: "Numbered item" })).toHaveValue(
+    "Call the plumber",
+  );
   await saveScreenshot(page, testInfo, "text-editing");
-  await done(page);
+  await finishWithEscape(page);
 
   const written = "Saturday\nGet oat milk, not dairy 🧺\n• Bread\n• Sourdough\n1. Call the plumber";
   await expect(textGroupNamed(page, written)).toBeVisible();
-  await saveScreenshot(page, testInfo, "text-on-day-page");
-  const other = await page.context().browser()?.newContext(testInfo.project.use);
-  if (!other) throw new Error("No other context");
-  const theirs = await other.newPage();
-  await openDay(theirs, weeks, housemate);
+  await saveScreenshot(page, testInfo, "text-on-note-page");
+  const { other, theirs } = await openNotebookAsHousemate(page, testInfo, space);
   await expectOnAnotherDevice(textGroupNamed(theirs, written)).toBeVisible();
   await saveScreenshot(theirs, testInfo, "text-on-another-device");
   await other.close();
@@ -131,17 +101,16 @@ test("types headings, lists, bold and italic on a day page, and the household se
 test("keeps the line someone else is writing in as theirs, and shows who it is", async ({
   page,
 }, testInfo) => {
-  const weeks = weeksNoOtherCheckUses(testInfo, 6);
-  const day = await openDay(page, weeks);
-  await addTextAt(page, openPage(page, day), 0.1, 0.12);
+  const { space, sheet } = await openFreshNotePage(page, true);
+  await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
   await page.keyboard.type("Shopping");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Bread");
-  await done(page);
-  const other = await page.context().browser()?.newContext(testInfo.project.use);
-  if (!other) throw new Error("No other context");
-  const theirs = await other.newPage();
-  await openDay(theirs, weeks, housemate);
+  await finishWithEscape(page);
+  await page.reload();
+  await upToDate(page);
+  await openNotebookOf(page, space);
+  const { other, theirs } = await openNotebookAsHousemate(page, testInfo, space);
   await expectOnAnotherDevice(textGroupNamed(theirs, "Shopping\nBread")).toBeVisible();
 
   await textGroupNamed(page, "Shopping\nBread").click();
@@ -166,106 +135,19 @@ test("keeps the line someone else is writing in as theirs, and shows who it is",
   await expectOnAnotherDevice(mine.last()).toHaveValue("Bread and milk");
   await saveScreenshot(page, testInfo, "text-writing-beside-someone");
 
-  await done(page);
+  await finishWithEscape(page);
   await expectOnAnotherDevice(writing).toHaveCount(0);
   await expect(lines.first()).toBeEditable();
-  await done(theirs);
+  await finishWithEscape(theirs);
   await expect(textGroupNamed(page, "Shopping\nBread and milk")).toBeVisible();
   await other.close();
-});
-
-test("moves, resizes, splits and joins text", async ({ page }, testInfo) => {
-  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 1));
-  const sheet = openPage(page, day);
-  await addTextAt(page, sheet, 0.1, 0.1);
-  await page.keyboard.type("Groceries");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("Chores, a long line that wraps when the text is made narrow enough");
-  await done(page);
-  const whole = textGroupNamed(page, /^Groceries Chores/);
-
-  const before = await boxOf(whole);
-  const paper = await paperAsItOpens(page, sheet);
-  await drag(page, whole, { x: paper.width * 0.05, y: paper.height * 0.15 });
-  await expect
-    .poll(async () => (await boxOf(whole)).y)
-    .toBeGreaterThan(before.y + paper.height * 0.1);
-
-  await whole.click();
-  const handle = page.getByLabel("Width of the text");
-  await drag(page, handle, { x: -before.width / 2, y: 0 });
-  await done(page);
-  await expect.poll(async () => (await boxOf(whole)).width).toBeLessThan(before.width * 0.75);
-  await expect.poll(async () => (await boxOf(whole)).height).toBeGreaterThan(before.height);
-
-  await whole.click();
-  await page.getByRole("textbox", { name: "Text" }).last().click();
-  await page.getByRole("button", { name: "Split here" }).click();
-  await done(page);
-  await expect(textGroupNamed(page, "Groceries")).toBeVisible();
-  await expect(textGroupNamed(page, /^Chores/)).toBeVisible();
-  await saveScreenshot(page, testInfo, "text-split");
-
-  await textGroupNamed(page, "Groceries").click();
-  await page.getByRole("button", { name: "Join the text below" }).click();
-  await done(page);
-  await expect(whole).toBeVisible();
-  await expect(textGroupNamed(page, "Groceries")).toBeHidden();
-});
-
-test("styles selected words with their strip, nests lines with the bar and the keyboard, and deletes text", async ({
-  page,
-}, testInfo) => {
-  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 3));
-  const sheet = openPage(page, day);
-  await page.getByRole("button", { name: "Add text" }).click();
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
-  await addTextAt(page, sheet, 0.1, 0.1);
-
-  await page.keyboard.type("Call plumber");
-  for (let times = 0; times < "plumber".length; times += 1) {
-    await page.keyboard.press("Shift+ArrowLeft");
-  }
-  const words = page.getByRole("toolbar", { name: "Selected words" });
-  await words.getByRole("button", { name: "Bold" }).click();
-  await expect(page.getByRole("textbox", { name: "Text" })).toHaveValue("Call **plumber**");
-  await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("- Bread");
-  await page.getByRole("button", { name: "Indent" }).click();
-  await page.getByRole("button", { name: "Outdent" }).click();
-  await page.keyboard.type(" fresh");
-  for (let times = 0; times < "fresh".length; times += 1) {
-    await page.keyboard.press("Shift+ArrowLeft");
-  }
-  await words.getByRole("button", { name: "Italic" }).click();
-  const bread = page.getByRole("textbox", { name: "Bulleted item" });
-  await expect(bread).toHaveValue("Bread *fresh*");
-  await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("textbox", { name: "Text" }).last()).toBeFocused();
-  await page.keyboard.press("Backspace");
-  await expect(bread).toBeFocused();
-  await expect(page.getByRole("textbox")).toHaveCount(2);
-  await done(page);
-
-  const written = textGroupNamed(page, "Call plumber\n• Bread fresh");
-  await expect(written).toBeVisible();
-  await saveScreenshot(page, testInfo, "text-styled");
-  await written.click();
-  await page.getByRole("button", { name: "Delete text" }).click();
-  await expect(written).toBeHidden();
-  await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
-  await saved(page);
 });
 
 test("nests, moves, picks and undoes lines with the keys, and stops at Escape", async ({
   page,
 }, testInfo) => {
-  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 4));
-  await addTextAt(page, openPage(page, day), 0.1, 0.1);
+  const { sheet } = await openFreshNotePage(page);
+  await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
   await page.keyboard.type("- Bread");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Milk");
@@ -305,8 +187,8 @@ test("nests, moves, picks and undoes lines with the keys, and stops at Escape", 
 });
 
 test("steps a list item in and out with a finger swiped along it", async ({ page }, testInfo) => {
-  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 5));
-  await addTextAt(page, openPage(page, day), 0.1, 0.1);
+  const { sheet } = await openFreshNotePage(page);
+  await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
   await page.keyboard.type("- Bread");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Sourdough");
@@ -329,7 +211,7 @@ test("steps a list item in and out with a finger swiped along it", async ({ page
   await saveScreenshot(page, testInfo, "text-swiped-in");
   await swipe(-80);
   await expect.poll(() => leftOf(1)).toBeCloseTo(outer, 0);
-  await done(page);
+  await finishWithEscape(page);
   await expect(textGroupNamed(page, "• Bread\n• Sourdough")).toBeVisible();
 });
 
@@ -361,61 +243,35 @@ test(
   },
 );
 
-test("can't change text while offline", { tag: oneViewport }, async ({ page }, testInfo) => {
-  let online = true;
-  let connection: WebSocketRoute | undefined;
-  await page.routeWebSocket(/\/sync$/, (socket) => {
-    if (!online) return socket.close();
-    socket.connectToServer();
-    connection = socket;
-  });
-  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 2));
-  await addTextAt(page, openPage(page, day), 0.1, 0.2);
-  await page.keyboard.type("Written while connected");
+test(
+  "can't change text while offline, and can again once back",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    let online = true;
+    let connection: WebSocketRoute | undefined;
+    await page.routeWebSocket(/\/sync$/, (socket) => {
+      if (!online) return socket.close();
+      socket.connectToServer();
+      connection = socket;
+    });
+    const { sheet } = await openFreshNotePage(page);
+    await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
+    await page.keyboard.type("Written while connected");
 
-  online = false;
-  await connection?.close();
+    online = false;
+    await connection?.close();
 
-  await expect(page.getByText("Text can't be changed while offline.")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Text" })).toBeHidden();
-  const written = textGroupNamed(page, "Written while connected");
-  await expect(written).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Add text" })).toBeDisabled();
-  await saveScreenshot(page, testInfo, "text-offline");
+    await expect(page.getByRole("textbox", { name: "Text" })).toBeHidden();
+    const written = textGroupNamed(page, "Written while connected");
+    await expect(written).toBeDisabled();
+    await saveScreenshot(page, testInfo, "text-offline");
 
-  online = true;
+    online = true;
 
-  await upToDate(page, 40_000);
-  await expect(written).toBeEnabled();
-});
-
-test("says on a phone's day page that text can't be added while offline", async ({
-  page,
-}, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "phone",
-    "Only a phone keeps a day page's tools in its title.",
-  );
-  let online = true;
-  let connection: WebSocketRoute | undefined;
-  await page.routeWebSocket(/\/sync$/, (socket) => {
-    if (!online) return socket.close();
-    socket.connectToServer();
-    connection = socket;
-  });
-  const day = await openDay(page, weeksNoOtherCheckUses(testInfo, 7));
-  await expect(openPage(page, day)).toBeVisible();
-  const addText = page.getByRole("button", { name: "Add text", exact: true });
-  await expect(addText).toBeEnabled();
-
-  online = false;
-  await connection?.close();
-
-  await expect(
-    page.getByText("Text can't be changed while offline.").filter({ visible: true }),
-  ).toHaveCount(1);
-  await expect(addText).toBeDisabled();
-});
+    await upToDate(page, 40_000);
+    await expect(written).toBeEnabled();
+  },
+);
 
 test("sets text typed on a note's page on its guides: across the page, narrowed by squares and moved onto rows", async ({
   page,

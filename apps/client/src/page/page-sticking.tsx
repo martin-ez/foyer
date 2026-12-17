@@ -15,7 +15,7 @@ import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { BlankSticker, Sticking, StickList } from "./blank-sticker";
 import type { Point } from "./sheet-camera";
 import { keepOnPage, stickerSize } from "./sticker-layout";
-import type { StickChoice, StickingOn } from "./sticking";
+import { type StickChoice, type StickingOn, type StickSection, stickChoices } from "./sticking";
 
 /** What a blank sticker starts from other than a double tap, such as a line typed as a task: its
  *  words, whether what it makes comes first, and how to put back what it was made from. */
@@ -45,31 +45,32 @@ export type PageSticking = {
   slide: Motion;
 };
 
-/** A blank sticker someone sticks on the page `pageId`, of the item `pageItemId` in the space
- *  `spaceId`, laid out at `level` among what's on it. It becomes an item they see, stuck where it
- *  lies, or a new one made in the space with its words, and makes nothing when dropped. */
-export function usePageSticking({
+/** What a blank sticker on a page offers, and what picking one does. */
+export type StickingRules = {
+  /** What it offers for its words, first what it makes with `makeFirst`. */
+  choices(words: string, makeFirst: boolean): readonly StickSection[];
+  /** Sticks what's picked: the item, or a new one with the sticker's words, where the sticker lies,
+   *  at `at`, asked for at `tap`, both in the page's points, and a new event at `time` when it was
+   *  asked. Says why it can't be made, or null once it's stuck. */
+  stick(choice: StickChoice, at: Point, tap: Point, time?: EventTime): string | null;
+};
+
+/** A blank sticker on a note's page `pageId`, of the item `pageItemId` in the space `spaceId`: it
+ *  becomes an item the member sees, stuck where it lies, or a new one made in the space with its
+ *  words, an event once it's said when it happens. */
+export function useNoteStickingRules({
   pageId,
   pageItemId,
   spaceId,
-  page,
-  level,
   state,
   sync,
 }: {
   pageId: string;
   pageItemId: string;
   spaceId: string;
-  page: PageSize;
-  level: number;
   state: SyncState;
   sync: HouseholdSync;
-}): PageSticking {
-  const [sticking, setSticking] = useState<Sticking | null>(null);
-  const [askingTime, setAskingTime] = useState<{ sticking: Sticking; title: string } | null>(null);
-  const [slide] = useState(() => new Motion(0));
-  const offer = useOfferUndo();
-  const size = stickerSize(StickerKind.TASK, pageId);
+}): StickingRules {
   const events = spacesWithCalendar(state.spaces).some(({ id }) => id === spaceId);
   const on = useMemo<StickingOn>(
     () => ({
@@ -83,6 +84,54 @@ export function usePageSticking({
     }),
     [pageId, pageItemId, spaceId, state.items, state.stickers, state.spaces, events],
   );
+  return useMemo(
+    () => ({
+      choices: (words, makeFirst) => stickChoices(words, on, makeFirst),
+      stick: (choice, at, _tap, time) => {
+        if (choice.kind === "item") {
+          sync.stickOnPage(pageId, choice.item.id, at);
+          return null;
+        }
+        if (choice.makes === "event") {
+          if (!time) return "Say when it happens first.";
+          sync.stickNew(pageId, at, { kind: "event", spaceId, title: choice.title, time });
+          return null;
+        }
+        const problem = sync.titleProblem(choice.title, kindOf[choice.makes]);
+        if (problem) return problem;
+        sync.stickNew(pageId, at, { kind: choice.makes, spaceId, title: choice.title });
+        return null;
+      },
+    }),
+    [on, pageId, spaceId, sync],
+  );
+}
+
+/** A blank sticker someone sticks on the page `pageId`, laid out at `level` among what's on it,
+ *  which offers and sticks what `rules` say, and makes nothing when dropped. */
+export function usePageSticking({
+  pageId,
+  page,
+  level,
+  rules,
+  sync,
+}: {
+  pageId: string;
+  page: PageSize;
+  level: number;
+  rules: StickingRules | null;
+  sync: HouseholdSync;
+}): PageSticking {
+  const [sticking, setSticking] = useState<Sticking | null>(null);
+  const [askingTime, setAskingTime] = useState<{
+    sticking: Sticking;
+    choice: StickChoice;
+    title: string;
+  } | null>(null);
+  const [slide] = useState(() => new Motion(0));
+  const offer = useOfferUndo();
+  const size = stickerSize(StickerKind.TASK, pageId);
+  const choose = rules?.choices ?? noChoices;
   const slideBy = useCallback((by: number) => slide.to(by, paces.settle), [slide]);
   const letGo = (gone: Sticking) => {
     setSticking((now) => (now === gone ? null : now));
@@ -93,42 +142,36 @@ export function usePageSticking({
     setAskingTime(null);
     sticking.drop(() => letGo(sticking));
   };
-  const start = (corner: Point, from: StickingFrom = {}) => {
+  const start = (corner: Point, from: StickingFrom = {}, tap?: Point) => {
     if (sticking) sticking.drop(() => letGo(sticking));
     setAskingTime(null);
     const at = keepOnPage(corner, size, page);
-    setSticking(new Sticking(at, from.words ?? "", from));
+    setSticking(new Sticking(at, from.words ?? "", { ...from, tap: tap ?? at }));
   };
   const become = (made: Sticking) => made.become(() => letGo(made));
   const pick = (choice: StickChoice) => {
-    if (!sticking) return;
-    if (choice.kind === "item") {
-      sync.stickOnPage(pageId, choice.item.id, sticking.at);
-      become(sticking);
+    if (!sticking || !rules) return;
+    if (choice.kind === "make" && choice.asksTime) {
+      setAskingTime({ sticking, choice, title: choice.title });
       return;
     }
-    if (choice.makes === "event") {
-      setAskingTime({ sticking, title: choice.title });
-      return;
-    }
-    const problem = sync.titleProblem(choice.title, kindOf[choice.makes]);
+    const problem = rules.stick(choice, sticking.at, sticking.tap);
     if (problem) {
       offer({ message: problem });
       return;
     }
-    sync.stickNew(pageId, sticking.at, { kind: choice.makes, spaceId, title: choice.title });
     become(sticking);
   };
   return {
     open: sticking !== null,
-    stickAt: (tap) => start({ x: tap.x - size.width / 2, y: tap.y - size.height / 2 }),
-    stickFrom: start,
+    stickAt: (tap) => start({ x: tap.x - size.width / 2, y: tap.y - size.height / 2 }, {}, tap),
+    stickFrom: (corner, from) => start(corner, from),
     drop,
     blank: sticking ? (
       <BlankSticker
         key={`blank ${pageId}`}
         sticking={sticking}
-        on={on}
+        choose={choose}
         size={size}
         level={level}
         onPick={pick}
@@ -140,7 +183,7 @@ export function usePageSticking({
         <StickList
           key={`list ${pageId}`}
           sticking={sticking}
-          on={on}
+          choose={choose}
           size={size}
           page={page}
           onPick={pick}
@@ -152,8 +195,12 @@ export function usePageSticking({
         title={askingTime.title}
         problemOf={(title) => sync.titleProblem(title, ItemKind.EVENT)}
         onMake={(time) => {
-          const { sticking: made, title } = askingTime;
-          sync.stickNew(pageId, made.at, { kind: "event", spaceId, title, time });
+          const { sticking: made, choice } = askingTime;
+          const problem = rules?.stick(choice, made.at, made.tap, time) ?? null;
+          if (problem) {
+            offer({ message: problem });
+            return;
+          }
           setAskingTime(null);
           become(made);
         }}
@@ -163,6 +210,8 @@ export function usePageSticking({
     slide,
   };
 }
+
+const noChoices = (): readonly StickSection[] => [];
 
 const kindOf = { task: ItemKind.TASK, note: ItemKind.NOTE } as const;
 

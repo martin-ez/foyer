@@ -9,7 +9,12 @@ import {
   StickerSchema,
 } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { describe, expect, it } from "vitest";
-import { type StickingOn, stickChoices } from "../src/page/sticking";
+import {
+  dayStickChoices,
+  type StickingOn,
+  type StickingOnDay,
+  stickChoices,
+} from "../src/page/sticking";
 
 const inbox = create(SpaceSchema, { id: "space-inbox", kind: SpaceKind.INBOX, name: "" });
 const garden = create(SpaceSchema, { id: "space-garden", kind: SpaceKind.SHARED, name: "Garden" });
@@ -61,6 +66,12 @@ function shown(sections: ReturnType<typeof stickChoices>) {
   ]);
 }
 
+function asked(sections: ReturnType<typeof stickChoices>) {
+  return sections.flatMap(({ choices }) =>
+    choices.flatMap((choice) => (choice.kind === "make" ? [choice.asksTime] : [])),
+  );
+}
+
 describe("what a blank sticker offers", () => {
   it("offers the space's newest items before anything is typed, but not the page's own", () => {
     expect(shown(stickChoices("", on()))).toEqual([
@@ -88,6 +99,10 @@ describe("what a blank sticker offers", () => {
     ]);
   });
 
+  it("asks when a new event happens before making it, but not a new task or note", () => {
+    expect(asked(stickChoices("Seed swap", on({ events: true })))).toEqual([false, false, true]);
+  });
+
   it("puts what it makes first for a line typed as a task", () => {
     expect(shown(stickChoices("compost", on(), true))).toEqual([
       ["Make it in Garden", ["New task “compost”", "New note “compost”"]],
@@ -113,5 +128,64 @@ describe("what a blank sticker offers", () => {
     const jot = item("Jot", inbox.id);
     const items = new Map([[jot.id, jot]]);
     expect(shown(stickChoices("", on({ spaceId: inbox.id, items })))).toEqual([["Inbox", ["Jot"]]]);
+  });
+});
+
+describe("what a blank sticker offers on a day's page", () => {
+  const calendar = create(SpaceSchema, {
+    id: "space-family",
+    kind: SpaceKind.SHARED,
+    name: "Family",
+  });
+
+  function onDay(more: Partial<StickingOnDay> = {}): StickingOnDay {
+    return {
+      undated: [bulbs, bed, compost, lid],
+      spaces: [inbox, garden, home, calendar],
+      taskSpace: garden,
+      eventSpace: garden,
+      ...more,
+    };
+  }
+
+  it("offers the newest open tasks without a date before anything is typed, with their spaces", () => {
+    expect(shown(dayStickChoices("", onDay()))).toEqual([
+      [
+        "Without a date",
+        ["Compost bin lid · Home", "Buy compost · Garden", "Build the raised bed · Garden"],
+      ],
+    ]);
+  });
+
+  it("offers the tasks whose names hold the words, then a new task in the space last picked", () => {
+    expect(shown(dayStickChoices(" COMP ", onDay()))).toEqual([
+      ["Without a date", ["Compost bin lid · Home", "Buy compost · Garden"]],
+      ["Make it in Garden", ["New task “COMP”"]],
+    ]);
+  });
+
+  it("offers a new task or event when nothing fits, which take the time tapped", () => {
+    const sections = dayStickChoices("Dentist", onDay());
+    expect(shown(sections)).toEqual([
+      ["Make it in Garden", ["New task “Dentist”", "New event “Dentist”"]],
+    ]);
+    expect(asked(sections)).toEqual([false, false]);
+  });
+
+  it("makes an event in a space with a Google calendar when the one last picked has none", () => {
+    expect(shown(dayStickChoices("Dentist", onDay({ eventSpace: calendar })))).toEqual([
+      ["Make it in Garden", ["New task “Dentist”"]],
+      ["Make it in Family", ["New event “Dentist”"]],
+    ]);
+    expect(shown(dayStickChoices("Dentist", onDay({ eventSpace: undefined })))).toEqual([
+      ["Make it in Garden", ["New task “Dentist”"]],
+    ]);
+  });
+
+  it("puts what it makes first for a line typed as a task", () => {
+    expect(shown(dayStickChoices("compost", onDay(), true))).toEqual([
+      ["Make it in Garden", ["New task “compost”", "New event “compost”"]],
+      ["Without a date", ["Compost bin lid · Home", "Buy compost · Garden"]],
+    ]);
   });
 });

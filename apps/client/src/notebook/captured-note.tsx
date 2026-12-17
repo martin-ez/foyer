@@ -8,7 +8,7 @@ import { colours, notebookPrint, spacing, textStyle } from "../design/tokens";
 import { deskHeightFor } from "../page/beside-list";
 import { type OpenPage, sizeOf } from "../page/open-page";
 import { PageFitContext, type PageFitting } from "../page/page-fit";
-import { PageToolsHolder, usePageTools } from "../page/page-tools";
+import { PageToolsHolder } from "../page/page-tools";
 import { PageView } from "../page/page-view";
 import { deskMargin } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
@@ -17,13 +17,12 @@ import { useToday } from "../shell/today";
 import { useKeepPointer } from "../text/keep-pointer";
 import { untitledNoteTitle, whereNoteLives } from "./notes";
 
-/** A note just captured, alone on its first page as a layer: a bar saying where it lives, with
- *  Done, over the page, whose title is a field. Done, or pulling it down, puts it into its
- *  notebook, or back into the capture button while nothing has made it, so nothing is kept. */
+/** A note just captured, alone on its first page as a layer, its title a field, written on as a
+ *  notebook's page is, under a bar saying where it lives with Done, which, as pulling it down,
+ *  puts it into its notebook, or back into the capture button while nothing has made it. */
 export function CapturedNote({ spaceId, noteId }: { spaceId: string; noteId: string }) {
-  const { wide } = useLayout();
   return (
-    <PageToolsHolder inTitle={false} compact={!wide} finishesText>
+    <PageToolsHolder>
       <NoteOnItsPage spaceId={spaceId} noteId={noteId} />
     </PageToolsHolder>
   );
@@ -96,6 +95,7 @@ function NoteOnItsPage({ spaceId, noteId }: { spaceId: string; noteId: string })
           <PageView
             page={page}
             onOpenItem={openItem}
+            typedByTap
             textWaits={cursorWaitsInTheBody ? { at: bodyStart, asked } : undefined}
           >
             <TitleOnPage
@@ -117,22 +117,13 @@ function NoteOnItsPage({ spaceId, noteId }: { spaceId: string; noteId: string })
 function NoteBar({ where }: { where: string }) {
   const close = useCloseLayer();
   const handle = useLayerHandle();
-  const tools = usePageTools();
   const { margin } = useLayout();
-  const across = tools?.whole === true;
   return (
     <View {...handle.props} style={[styles.bar, { paddingHorizontal: margin }]}>
       <View style={styles.line}>
-        {tools && across ? (
-          <View style={styles.across}>{tools.tools}</View>
-        ) : (
-          <>
-            <Text style={[text.label, styles.where]} numberOfLines={1} selectable={false}>
-              {where}
-            </Text>
-            {tools?.tools}
-          </>
-        )}
+        <Text style={[text.label, styles.where]} numberOfLines={1} selectable={false}>
+          {where}
+        </Text>
         <Button
           title="Done"
           look="link"
@@ -191,7 +182,6 @@ const styles = StyleSheet.create({
   bar: { zIndex: 1, backgroundColor: colours.page, paddingTop: spacing.small },
   line: { flexDirection: "row", alignItems: "center", gap: spacing.small },
   where: { flex: 1, minWidth: 0 },
-  across: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
   desk: { marginHorizontal: -deskMargin, marginTop: -deskMargin },
   title: { position: "absolute", pointerEvents: "auto" },
   titleInput: { flex: 1, padding: 0, margin: 0, borderWidth: 0 },

@@ -1,4 +1,4 @@
-import { isId, textBlockProblem, textOrderProblem } from "@foyer/shared";
+import { calendarPageOf, isId, textBlockProblem, textOrderProblem } from "@foyer/shared";
 import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import type {
   TextBlockCreate,
@@ -14,8 +14,8 @@ import { type Applied, isLater, type Setter } from "./changes";
 import { canSeePage } from "./pages";
 import { inJson, joinPageSpace, nextSeq, type RowKey } from "./rows";
 
-/** Makes a text group on a page the member sees, which has been created, with its corner on the
- *  page and a width no wider than the page. */
+/** Makes a text group on a page the member sees, which has been created and isn't a calendar
+ *  page, with its corner on the page and a width no wider than the page. */
 export function createTextGroup(
   sql: SqlStorage,
   memberId: string,
@@ -31,6 +31,7 @@ export function createTextGroup(
     .toArray();
   if (!page || !canSeePage(sql, memberId, group.pageId))
     return { refused: "There's no such page." };
+  if (calendarPageOf(group.pageId)) return { refused: noTextOnCalendar };
   if (!isOnPage(group, page)) return { refused: offPage };
   if (!fitsOnPage(group.width, page)) return { refused: badWidth };
 
@@ -184,7 +185,8 @@ export function textOnPagesOf(sql: SqlStorage, itemIds: readonly string[]): RowK
   return [...groups, ...blocks];
 }
 
-/** Adds a block to a text group the member sees. Adding to a deleted group has no effect. */
+/** Adds a block to a text group the member sees, unless it's on a calendar page. Adding to a
+ *  deleted group has no effect. */
 export function createTextBlock(
   sql: SqlStorage,
   memberId: string,
@@ -203,6 +205,7 @@ export function createTextBlock(
     const key: RowKey = { kind: "text_block", id: block.blockId };
     return { seq: nextSeq(sql), changed: [], unchanged: [key] };
   }
+  if (calendarPageOf(found.group.page_id)) return { refused: noTextOnCalendar };
 
   const seq = nextSeq(sql);
   sql.exec(
@@ -392,6 +395,8 @@ function existed(sql: SqlStorage, kind: "text_group" | "text_block", id: string)
 }
 
 const offPage = "A text group's top-left corner must be on its page.";
+
+const noTextOnCalendar = "Calendar pages take no typed text.";
 
 const badWidth =
   "A text group's width must be a positive number of points, no wider than its page.";

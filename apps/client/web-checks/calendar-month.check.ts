@@ -10,6 +10,7 @@ import {
   paperPile,
   pickDayInMonth,
   show,
+  stickWith,
 } from "./calendar-pages";
 import { framesSentBy, inkDevice, inkPixels, line } from "./ink";
 import { openCard } from "./moving";
@@ -17,7 +18,7 @@ import { describeMonthInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { upToDate } from "./sync-status";
-import { boxOf, bundleBuildTimeout, createSpaceOfItsOwn, itemGone, openDetails } from "./tasks";
+import { boxOf, bundleBuildTimeout, itemGone, openDetails } from "./tasks";
 
 type Sent = () => DeviceMessage["message"][];
 
@@ -73,22 +74,18 @@ test("lays the day picked over its list on a phone, from its page under the mont
   await expect(dayPage(page, tenth)).toBeVisible();
 });
 
-test("adds to the day beside the month on a desktop where it's tapped, and opens what's on it", async ({
+test("sticks on the day beside the month on a desktop where it's double tapped, and opens what's on it", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "ipad", "Only a desktop shows the day beside the month.");
-  const space = await createSpaceOfItsOwn(page);
   await showMonth(page, 2);
   const tenth = await describeDayOfMonth(page, 2, 10);
   await pickDayInMonth(page, tenth);
   const day = await boxOf(dayPage(page, tenth));
 
-  await page.mouse.click(day.x + day.width / 2, day.y + day.height / 2);
-  await expect(page.getByText(new RegExp(`^Add to ${tenth} at `))).toBeVisible();
+  await page.mouse.dblclick(day.x + day.width / 2, day.y + day.height / 2);
   const title = `Water the plants ${Date.now()}`;
-  await page.getByLabel("Title").fill(title);
-  await page.getByRole("checkbox", { name: `In ${space}` }).click();
-  await page.getByRole("button", { name: "Add task" }).click();
+  await stickWith(page, title, `New task “${title}”`);
   const sticker = dayPage(page, tenth).getByRole("button", { name: `Task: ${title}` });
   await expect(sticker).toBeVisible();
   await expect(dayLabel(page, tenth)).toHaveAccessibleName(/, 1 task$/);

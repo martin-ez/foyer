@@ -1,5 +1,5 @@
 import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { firstDayOfWeek, isIsoDate, lockSilence, pointsPerSecond, weekPageId } from "@foyer/shared";
+import { lockSilence, pointsPerSecond } from "@foyer/shared";
 import { HouseholdMessageSchema } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { utcDay } from "./days";
 
@@ -118,7 +118,7 @@ export class LiveLane {
     if (stopped !== null) this.#announceLocks(stopped, now);
   }
 
-  /** Lets a device's person write in a line its page shows until `lockSilence` after it last
+  /** Lets a device's person write in a line on its page until `lockSilence` after it last
    *  locks or saves it, and tells the others who see it. Another device of the same member takes
    *  the lock over; anyone else's takes nothing, and is told who holds the line. */
   lock(socket: WebSocket, lineId: string): void {
@@ -129,7 +129,7 @@ export class LiveLane {
     this.#keep(device);
     const page = device.live.page;
     const linePage = page ? this.#pageOfLine(lineId) : null;
-    if (!page || linePage === null || !pagesShowing(linePage).includes(page.id)) return;
+    if (!page || linePage === null || linePage !== page.id) return;
     const memberId = device.attachment.memberId;
     const holders = this.#holdersOf(lineId, now);
     if (holders.some((holder) => holder.attachment.memberId !== memberId)) {
@@ -338,10 +338,8 @@ export class LiveLane {
   }
 
   #announceLocks(linePage: string, now: number): void {
-    const showing = pagesShowing(linePage);
     for (const device of this.#devices()) {
-      const pageId = device.live.page?.id;
-      if (pageId !== undefined && showing.includes(pageId) && !this.#silent(device, now)) {
+      if (device.live.page?.id === linePage && !this.#silent(device, now)) {
         this.#tellLocks(device, now);
       }
     }
@@ -364,9 +362,7 @@ export class LiveLane {
         const writing = this.#writingOf(other, now);
         const { memberId } = other.attachment;
         if (!writing || memberId === device.attachment.memberId) return [];
-        return pagesShowing(writing.pageId).includes(pageId)
-          ? [{ lineId: writing.lineId, memberId }]
-          : [];
+        return writing.pageId === pageId ? [{ lineId: writing.lineId, memberId }] : [];
       })
       .sort((a, b) => a.lineId.localeCompare(b.lineId));
   }
@@ -388,12 +384,9 @@ export class LiveLane {
     const deadlines = devices.flatMap((holder) => {
       const writing = this.#writingOf(holder, now);
       if (!writing) return [];
-      const showing = pagesShowing(writing.pageId);
       const seen = devices.some(
         ({ attachment, live }) =>
-          attachment.memberId !== holder.attachment.memberId &&
-          live.page !== null &&
-          showing.includes(live.page.id),
+          attachment.memberId !== holder.attachment.memberId && live.page?.id === writing.pageId,
       );
       return seen ? [writing.until] : [];
     });
@@ -482,11 +475,6 @@ export class LiveLane {
     live.day = today;
     live.unsavedPoints = 0;
   }
-}
-
-function pagesShowing(pageId: string): string[] {
-  const date = pageId.startsWith("day:") ? pageId.slice("day:".length) : "";
-  return isIsoDate(date) ? [pageId, weekPageId(firstDayOfWeek(date))] : [pageId];
 }
 
 function send(socket: WebSocket, message: HouseholdMessageInit): void {

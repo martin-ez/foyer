@@ -1,11 +1,11 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764 and #772
+Decided in #10, #30, #51, #334, #523, #764, #770 and #772
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page, or deciding what happens when two people edit the same text.
 
 **Answer:**
 - **Typed text is Notion-style blocks** (paragraphs, headings, lists) stored as Markdown, inside text groups. Each group has its own place and width on the page, and its blocks flow down from its top. A page can hold several groups, which people move, split and join. Text starts top-left with normal margins, like a document. There are no columns, databases or other complex layouts.
-- **Where text belongs:** to its page, as ink does. Every page can hold it: note pages and calendar pages. Everyone who sees a page sees and can change its text; on calendar pages, the whole household. On a week, text typed in a day's column goes on that day's page (`what-is-a-page.md`). Devices hold all the text they can see, as for items, not page by page as for ink. An item's text is deleted with it, and moves with it to another space.
+- **Where text belongs:** to its page, as ink does. Notes' pages hold it; Calendar pages take none, and the household refuses a group or block made on one (`what-is-a-page.md`). Everyone who sees a page sees and can change its text. Devices hold all the text they can see, as for items, not page by page as for ink. An item's text is deleted with it, and moves with it to another space.
 - **Text groups,** in `text_groups`, sent as `foyer.text.v1.TextGroup`:
   - `id`: a UUID version 7 made by the device.
   - `page_id`: its page, which it never leaves.
@@ -28,7 +28,7 @@ Decided in #10, #30, #51, #334, #523, #764 and #772
   - **Locks:** the line someone is writing in, a block or a space's list line, is theirs until they leave it, and nobody else can change it. Locks are per line, so two people can edit different blocks of one group.
     - They travel on the live lane (`how-do-people-see-who-else-is-on-a-page.md`) and are never stored. A device sends `Lock {line_id}` when the caret comes into a line, again at least every 5 seconds while its person types, and again on entering the page or connecting again; and `Unlock {line_id}` when they leave the line, after sending its text. Neither counts towards the day's limit for positions.
     - A lock ends 10 seconds after the holder's last `Lock` or saved edit of the line, or when they leave the page, lock another line or lose their connection, so a device that goes away can't keep it. Another device of the same member takes it over.
-    - The household sends `Locks {page_id, lines[]}`, each line with its member, to every device on the page, and on the week that shows a day's page, whenever a lock starts or ends there, and to a device that enters where someone is writing. A device never hears of its own member's locks.
+    - The household sends `Locks {page_id, lines[]}`, each line with its member, to every device on the page whenever a lock starts or ends there, and to a device that enters where someone is writing. A device never hears of its own member's locks.
     - The household refuses another member's change to a held line's text, deleting it or its group, or moving it to another group: "Someone else is writing here." Moving it within its group, and moving or widening its group, still work.
     - Others see the line washed in the writer's colour, with their chip at its start, and can't change it.
   - A group that grows past the page's bottom is cut off there and marked; people move, narrow or split it.
@@ -51,7 +51,6 @@ Not built yet: locks on a space's list lines, heard by everyone in the list, #76
 - Every message counts against the free plan's daily requests, so typing is sent on a pause.
 - Merging simultaneous edits to the same text is the hard part of collaborative editing; for a household, locks avoid it at almost no cost.
 - Ten seconds without typing frees a line someone walked away from soon after, and saying so again every 5 seconds keeps it through typing without a pause, which sends no text, for one request at most every 5 seconds.
-- A week shows its days' text, so those on it must hear of locks there, or their edits would be refused without warning.
 
 **Rejected:**
 - A flowing, scrolling document with ink on top: ink drifts from the text it refers to.
@@ -64,4 +63,4 @@ Not built yet: locks on a space's list lines, heard by everyone in the list, #76
 - Merging concurrent edits (operational transformation or a text CRDT): complex.
 - The edit made last wins on a whole block, for good: it silently loses someone's text.
 - A lock lasting 30 seconds without typing, or until its holder leaves the line: a line left with the caret in it stays locked (#51).
-- Locks heard only by devices on the line's own page: on a week, an edit to a day's locked line would be refused in a race (#51).
+- Locks also heard on the week showing a day's page (#51): nobody types on Calendar pages since #770, so no one on a week edits a day's text.

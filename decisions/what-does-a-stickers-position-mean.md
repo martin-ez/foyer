@@ -1,5 +1,5 @@
 # What does a sticker's position mean?
-Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558 and #772
+Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558, #770 and #772
 
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
@@ -22,7 +22,7 @@ Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558 an
   - **A task whose checkbox lies under another sticker opens when its edge is tapped,** on a day's page and a week's, where it can be read and ticked. A task whose checkbox shows ticks from it.
 - **Moving by hand** happens only on a day page, and only up and down. On the timeline, a task takes the time it is dropped at, and an event starts then and keeps its length; an all-day event dropped there lasts an hour, as in Google Calendar. In the head, an event becomes all-day, and a task loses its time and its sticker.
 - **Weeks and months:** a week shows its seven day pages' left columns side by side, stickers where they are. A month's square shows its date and first two all-day events, or on a phone, where they are too small to read, the shape of the first. A month also shows, muted, the neighbouring months' days in its weeks. Stickers there can be tapped and ticked, not moved. Each square counts its day's tasks and events from the items the device sees, so hidden ones are not counted, and nothing is stored.
-- **Adding from a day:** tapping an empty spot of a day on any calendar page offers a new task, a new event, or one of the member's undated open tasks, for that day: at the time tapped on a day's timeline or a week's column, all day otherwise. A new item asks for its space, starting on the last one picked from the calendar, which each device keeps unsynced. Events offer only spaces with a Google calendar.
+- **Adding from a day:** on a day's page, a finger's double tap on the paper sticks a blank sticker there, as on a notebook page (`how-is-a-notebook-page-written-on.md`), and a tap on its empty paper does nothing. On a week, tapping an empty spot of a day's column opens a panel. Either offers a new task, a new event, or one of the member's undated open tasks, for that day: at the time tapped on a day's timeline or a week's column, all day in a day's head. The week's panel asks for a new item's space, starting on the last one picked from the calendar, which each device keeps unsynced; the blank sticker puts it in that space without asking. Events go only in spaces with a Google calendar, the blank sticker's in the first one when the last picked has none.
 - **Who places calendar stickers:** the device that gives an item a date or a time, or changes them, places, moves or removes its stickers, and moves those that step aside, in the same push, so they show at once, offline too. It lays out by its own clock, and moves only stickers of items it sees. After each push, deletion and change from Google, the household lays out again every day page that held or holds a changed item's sticker, in its calendars' time zones, so a change that lost a conflict ends up right.
 
 **Why:**

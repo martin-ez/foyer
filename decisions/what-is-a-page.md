@@ -1,5 +1,5 @@
 # What is a page?
-Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #335, #345, #414, #523 and #772
+Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #335, #345, #414, #523, #770 and #772
 
 **Applies when:** building any view people write on, storing or syncing pages, placing anything on a page, or choosing a page's size or guides.
 
@@ -11,11 +11,10 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #
   - **A month page:** seven squares of 240 × 150 points across, 8 points apart, and a row for each week the month touches (four to six): 1728 points wide, 782 tall for five rows.
   - Each page stores its width and height, set when it is made and never changed.
 - **Positions** are decimal numbers in points (1/72 inch) from the page's top-left corner, with y down. Stored positions keep at least a hundredth of a point.
-- **Week and month pages** hold only their own ink and text, no stickers. Their views draw their days under it, from the day pages (`what-does-a-stickers-position-mean.md`).
+- **Calendar pages take no typed text,** only ink and, on day pages, stickers. The household refuses a text group or block made on a month, week or day page. Text typed on one before #770 stays drawn where it is, and the app shows it read-only.
+- **Week and month pages** hold only their own ink, no stickers. Their views draw their days under it, from the day pages (`what-does-a-stickers-position-mean.md`).
   - A week shows each day page's left column in that day's column: its stickers, its ink and its text, laid out as on the day page and stacked with the week's ink and text by when each was placed. All are cut off at the column's edges.
   - A stroke wholly inside one day's column goes on that day's page, at the same spot of its left column, so it shows wherever the day does. Any other stroke is the week's.
-  - Text typed in a day's column goes on that day's page, at the same spot. The device makes the day's page in the same action if needed. Text typed elsewhere is the week's.
-  - On a week, a day's text can be edited block by block, and its groups moved and widened only within the column. A week's group moved over a column stays the week's.
   - The eraser on a week erases any ink it crosses, the days' or the week's.
 - **Owner:** each page belongs to one thing, which decides who sees it, its ink and its text.
   - **Calendar pages:** every member (`what-is-a-space-and-who-can-see-it.md`). They are never deleted.
@@ -52,6 +51,7 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #
 - Week and month pages take the size of the days they show under their ink, not a paper size.
 - A size stored with each page lets an older app draw a size added after it was built.
 - A week's columns are its days' own left columns, so writing in one belongs to that day. A stroke that leaves the column cannot belong to one day without being cut off.
+- What's planned on a day is its tasks and events, and their words are typed in their documents. Without typing, a tap and a double tap on a Calendar page are free to add and stick, and the Calendar needs no tools of its own (#770).
 - One owner for each page gives one rule for who sees it.
 - A task's or an event's writing is typed in its document, as a space's list is, so only notes need pages (#772).
 - Guides stored with the page look the same for everyone. Taking the previous page's guides keeps a notebook's paper the same without choosing it again.
@@ -75,3 +75,4 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #
 - A note's added pages numbered after the first: two offline devices would write on one page.
 - A stroke on a week going to the day where it starts, even past the column: the rest of it is left loose (#414).
 - Everything on a week staying the week's, with the days' ink and text under it only to look at (#414, #523): a note about a day stays off the day's page.
+- Typed text on Calendar pages, as before #770, with text typed in a week's day column going on that day's page (#523): a tap on a day page could not both put the caret and add or open what's planned there.

@@ -23,7 +23,7 @@ export function NotebookOnPhone({ notebook }: { notebook: Notebook }) {
   const layout = useLayout();
   const size = notebook.size;
   return (
-    <PageToolsHolder inTitle compact>
+    <PageToolsHolder>
       <PageUnderTitle
         kind="notebook"
         name={notebook.name}

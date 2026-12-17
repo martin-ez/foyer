@@ -26,7 +26,7 @@ function bar(page: Page, name: "The day's page" | "The notebook") {
   return page.getByRole("toolbar", { name, exact: true });
 }
 
-test("lays a day's page beside the Calendar's list under its bar, which holds its tools, but not a week's, gives it the whole width, turns to the next day and brings the list back", async ({
+test("lays a day's page beside the Calendar's list under its bar, which holds no tools, but not a week's, gives it the whole width, turns to the next day and brings the list back", async ({
   page,
 }, testInfo) => {
   await openApp(page);
@@ -49,8 +49,8 @@ test("lays a day's page beside the Calendar's list under its bar, which holds it
   const dayBar = bar(page, "The day's page");
   await expect(dayBar).toBeVisible();
   await expect(dayBar.getByText("Page", { exact: true })).toBeVisible();
-  await expect(dayBar.getByRole("button", { name: "Add text" })).toBeVisible();
-  await expect(dayBar.getByRole("button")).toHaveCount(2);
+  await expect(dayBar.getByRole("button")).toHaveCount(1);
+  await expect(dayBar.getByRole("button", { name: "Give the page the whole width" })).toBeVisible();
   await expect(list).toBeVisible();
   await saveScreenshot(page, testInfo, "page-bar-day");
 

@@ -1,11 +1,11 @@
 import { evictDurableObject, reset, runDurableObjectAlarm } from "cloudflare:test";
-import { a4Portrait, dayPageId, itemPageId, lockSilence, weekPageId } from "@foyer/shared";
+import { a4Portrait, itemPageId, lockSilence } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Locks } from "@foyer/shared/gen/foyer/sync/v1/live_pb";
 import type { ChangeResult } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { theHousehold } from "../src/household";
 import {
   Device,
@@ -22,12 +22,20 @@ import {
 
 const alex = "member@example.com";
 const sam = "housemate@example.com";
-const kim = "flatmate@example.com";
 
-const tuesday = dayPageId("2026-11-17");
-const wednesday = dayPageId("2026-11-18");
-const itsWeek = weekPageId("2026-11-16");
-const nextWeek = weekPageId("2026-11-23");
+const home = spaceCreate({ name: "Home", kind: SpaceKind.SHARED });
+const tuesdayNote = itemCreate({ spaceId: idOf(home), kind: ItemKind.NOTE, title: "Tuesday" });
+const wednesdayNote = itemCreate({ spaceId: idOf(home), kind: ItemKind.NOTE, title: "Wednesday" });
+const notes = [tuesdayNote, wednesdayNote];
+const notePages = notes.map((note) =>
+  pageCreate({
+    pageId: itemPageId(idOf(note)),
+    kind: PageKind.ITEM,
+    itemId: idOf(note),
+    ...a4Portrait,
+  }),
+);
+const [tuesday = "", wednesday = ""] = notePages.map(idOf);
 
 const devices: Device[] = [];
 
@@ -59,8 +67,7 @@ async function twoLinesOn(device: Device, pageId: string) {
   const group = textGroupCreate({ pageId });
   const first = textBlockCreate({ groupId: idOf(group), order: "V", markdown: "Shopping" });
   const second = textBlockCreate({ groupId: idOf(group), order: "X", markdown: "Milk" });
-  const page = pageCreate({ pageId, kind: PageKind.DAY, ...a4Portrait });
-  await device.push(page, group, first, second);
+  await device.push(group, first, second);
   await device.updates();
   return { groupId: idOf(group), first: idOf(first), second: idOf(second) };
 }
@@ -78,6 +85,13 @@ function resultsOf(results: ChangeResult[]) {
 function fakeClock(now = Date.now()) {
   vi.useFakeTimers({ toFake: ["Date"], now });
 }
+
+beforeEach(async () => {
+  const device = await Device.connect((await signIn(alex)).token);
+  await device.welcome();
+  await device.push(home, ...notes, ...notePages);
+  device.close();
+});
 
 afterEach(async () => {
   for (const device of devices.splice(0)) device.close();
@@ -193,37 +207,9 @@ describe("who is writing where", () => {
       { refused: "Someone else is writing here." },
     ]);
   });
-});
 
-describe("a day's lines on its week", () => {
-  it("tells those on the day's week who is writing in the day's lines", async () => {
-    const [alexs, sams, kims] = await onPages([alex, tuesday], [sam, itsWeek], [kim, nextWeek]);
-    const { first } = await twoLinesOn(alexs, tuesday);
-
-    alexs.lock(first);
-
-    expect(describeLocks(await sams.next("locks"))).toEqual({
-      pageId: itsWeek,
-      lines: [{ lineId: first, memberId: alexs.memberId }],
-    });
-    await alexs.settle();
-    expect(await kims.all("locks")).toEqual([]);
-  });
-
-  it("lets someone on a week write in a day's line, and tells those on the day", async () => {
-    const [alexs, sams] = await onPages([alex, itsWeek], [sam, tuesday]);
-    const { first } = await twoLinesOn(alexs, tuesday);
-
-    alexs.lock(first);
-
-    expect(describeLocks(await sams.next("locks"))).toEqual({
-      pageId: tuesday,
-      lines: [{ lineId: first, memberId: alexs.memberId }],
-    });
-  });
-
-  it("takes no line on a page the device's page doesn't show", async () => {
-    const [alexs, sams] = await onPages([alex, nextWeek], [sam, tuesday]);
+  it("takes no line on a page the device isn't on", async () => {
+    const [alexs, sams] = await onPages([alex, wednesday], [sam, tuesday]);
     const { first } = await twoLinesOn(alexs, tuesday);
 
     alexs.lock(first);
@@ -427,31 +413,16 @@ describe("a lock nobody types in", () => {
 
 describe("losing sight of a line", () => {
   it("ends the lock of someone taken off a page they can no longer see, and tells the others", async () => {
-    const alexs = await connect(alex);
-    const space = spaceCreate({ name: "Home", kind: SpaceKind.SHARED });
-    const note = itemCreate({ spaceId: idOf(space), kind: ItemKind.NOTE });
-    const page = itemPageId(idOf(note));
-    const first = pageCreate({
-      pageId: page,
-      kind: PageKind.ITEM,
-      itemId: idOf(note),
-      ...a4Portrait,
-    });
-    const group = textGroupCreate({ pageId: page });
-    const block = textBlockCreate({ groupId: idOf(group) });
-    await alexs.push(space, note, first, group, block);
-    alexs.enter(page);
-    await alexs.next("here");
-    const [sams] = await onPages([sam, page]);
-    await alexs.next("here");
-    sams.lock(idOf(block));
+    const [alexs, sams] = await onPages([alex, tuesday], [sam, tuesday]);
+    const { first } = await twoLinesOn(alexs, tuesday);
+    sams.lock(first);
     await alexs.next("locks");
     const own = (await alexs.catchUp())
       .flatMap(({ rows }) => rows)
       .flatMap(({ row }) => (row.case === "space" ? [row.value] : []))
       .find((each) => each.kind === SpaceKind.PERSONAL && each.ownerId === alexs.memberId);
 
-    await alexs.push(itemMove(idOf(note), own?.id ?? ""));
+    await alexs.push(itemMove(idOf(tuesdayNote), own?.id ?? ""));
 
     expect(describeLocks(await alexs.next("locks")).lines).toEqual([]);
   });

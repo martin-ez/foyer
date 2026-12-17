@@ -1,11 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { openDayInWeek } from "../web-checks/calendar-pages";
 import { fingerOn } from "../web-checks/moving";
-import { choosePageTool } from "../web-checks/pages";
+import { expectOnFreshPage, freshPage, openNotebookOf, putNotebookBack } from "../web-checks/notes";
 import { boxOf } from "../web-checks/tasks";
 import { showTouchKeyboard } from "../web-checks/touch-keyboard";
 import {
-  inView,
   openHousehold,
   restingBoxOf,
   restingMiddleOf,
@@ -17,14 +15,17 @@ import {
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);
-  await inView(page, "Calendar");
+  await openNotebookOf(page, "House");
 });
 
-async function typeOnADay(page: Page, weeks: number, lines: readonly string[]) {
-  const day = await openDayInWeek(page, weeks, 2);
-  const sheet = page.getByLabel(day, { exact: true }).last();
-  await choosePageTool(page, "Add text");
-  const box = await restingBoxOf(page, sheet);
+test.afterEach(async ({ page }) => {
+  await putNotebookBack(page);
+});
+
+async function typeOnANote(page: Page, lines: readonly string[]) {
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  const box = await restingBoxOf(page, freshPage(page));
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
   await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
   for (const [index, line] of lines.entries()) {
@@ -51,7 +52,7 @@ async function outdented(page: Page): Promise<number> {
 }
 
 test("parts the lines for a new line", async ({ page, measure }) => {
-  await typeOnADay(page, 30, ["- Bread", "Milk", "Eggs"]);
+  await typeOnANote(page, ["- Bread", "Milk", "Eggs"]);
   let count = 0;
   await measure("parts the lines for a new line", {
     prepare: async () => {
@@ -66,7 +67,7 @@ test("parts the lines for a new line", async ({ page, measure }) => {
 });
 
 test("slides a line in with Tab", async ({ page, measure }) => {
-  await typeOnADay(page, 32, ["- Bread", "Milk"]);
+  await typeOnANote(page, ["- Bread", "Milk"]);
   let outer = 0;
   await measure("slides a line in with Tab", {
     prepare: async () => {
@@ -78,7 +79,7 @@ test("slides a line in with Tab", async ({ page, measure }) => {
 });
 
 test("steps a line in with a finger swiped along it", async ({ page, measure }) => {
-  await typeOnADay(page, 34, ["- Bread", "Milk"]);
+  await typeOnANote(page, ["- Bread", "Milk"]);
   let outer = 0;
   let from = { x: 0, y: 0 };
   let finger: Awaited<ReturnType<typeof fingerOn>> | null = null;
@@ -97,17 +98,30 @@ test("steps a line in with a finger swiped along it", async ({ page, measure }) 
 });
 
 test("turns a line into a heading", async ({ page, measure }) => {
-  await typeOnADay(page, 36, ["Spring planting"]);
+  await typeOnANote(page, ["Spring planting"]);
   const heading = page.getByRole("textbox", { name: "Heading 1" });
+  const kinds = page.getByRole("menu", { name: "Turn into", exact: true });
+  const turnInto = async () => {
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+Home");
+    await page
+      .getByRole("toolbar", { name: "Selected words" })
+      .getByRole("button", {
+        name: "Turn into",
+      })
+      .click();
+    await expect(kinds).toBeVisible();
+  };
   let at = { x: 0, y: 0 };
   await measure("turns a line into a heading", {
     prepare: async () => {
       if (await heading.isVisible()) {
-        await heading.click();
-        await page.getByRole("radio", { name: "Text" }).click();
+        await turnInto();
+        await kinds.getByRole("menuitem", { name: "Text", exact: true }).click();
       }
       await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
-      at = await restingMiddleOf(page, page.getByRole("radio", { name: "Heading 1" }));
+      await turnInto();
+      at = await restingMiddleOf(page, kinds.getByRole("menuitem", { name: "Heading 1" }));
     },
     act: () => tap(page, at),
     arrived: () => expect(heading).toBeVisible(),
@@ -115,7 +129,7 @@ test("turns a line into a heading", async ({ page, measure }) => {
 });
 
 test("lifts the / menu over a new line", async ({ page, measure }) => {
-  await typeOnADay(page, 38, ["Seeds", ""]);
+  await typeOnANote(page, ["Seeds", ""]);
   const menu = page.getByRole("menu", { name: "Turn into" });
   await measure("lifts the / menu", {
     prepare: async () => {
@@ -130,7 +144,7 @@ test("lifts the / menu over a new line", async ({ page, measure }) => {
 
 test("lifts a line's menu from its grip", async ({ page, measure }, testInfo) => {
   test.skip(testInfo.project.name.startsWith("phone"), "A phone's lines show no handle.");
-  await typeOnADay(page, 40, ["Seeds"]);
+  await typeOnANote(page, ["Seeds"]);
   const grip = page.getByRole("button", { name: "Move Seeds, or open its menu" });
   const menu = page.getByRole("menu", { name: "This line" });
   let at = { x: 0, y: 0 };
@@ -147,7 +161,7 @@ test("lifts a line's menu from its grip", async ({ page, measure }, testInfo) =>
 });
 
 test("lifts the strip over selected words", async ({ page, measure }) => {
-  await typeOnADay(page, 42, ["Get oat milk"]);
+  await typeOnANote(page, ["Get oat milk"]);
   const words = page.getByRole("toolbar", { name: "Selected words" });
   await measure("lifts the strip over selected words", {
     prepare: async () => {
@@ -161,7 +175,7 @@ test("lifts the strip over selected words", async ({ page, measure }) => {
 });
 
 test("lifts the strip over a touch keyboard as it rises", async ({ page, measure }) => {
-  await typeOnADay(page, 44, ["Pack"]);
+  await typeOnANote(page, ["Pack"]);
   const strip = page.getByRole("toolbar", { name: "Typing" });
   await measure("lifts the strip over a touch keyboard", {
     prepare: async () => {
@@ -178,7 +192,7 @@ test("lifts a line with a finger held on it and lands it where the lines part", 
   page,
   measure,
 }) => {
-  await typeOnADay(page, 46, ["- Bread", "Milk", "Eggs"]);
+  await typeOnANote(page, ["- Bread", "Milk", "Eggs"]);
   let first = "";
   let from = { x: 0, y: 0 };
   let row = 0;

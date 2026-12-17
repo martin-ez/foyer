@@ -6,7 +6,7 @@ import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
 import { MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
-import { pageText, spacing } from "../design/tokens";
+import { spacing } from "../design/tokens";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { PagePencil } from "../ink/page-pencil";
 import { memberColour } from "../people/members";
@@ -20,8 +20,12 @@ import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
 import { type LineExtra, slashQuery } from "../text/line-choices";
 import { PageText } from "../text/page-text";
-import { offlineText, TextAcross, textTakesBar } from "../text/text-bar";
-import { type TaskLines, type TextEditing, useTextEditing } from "../text/text-editing";
+import {
+  offlineText,
+  type TaskLines,
+  type TextEditing,
+  useTextEditing,
+} from "../text/text-editing";
 import { showsWithin } from "../text/text-groups";
 import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
 import { useGuidesReprint } from "./guides-reprint";
@@ -31,15 +35,13 @@ import type { Bound, Ruling } from "./page-drawing";
 import { boxesShownOn, type PageInBox } from "./page-in-box";
 import { PageSheet } from "./page-sheet";
 import { PageStickers } from "./page-stickers";
-import { type PageSticking, usePageSticking } from "./page-sticking";
 import {
-  HeldTools,
-  PageToolPictures,
-  PageToolsMenu,
-  useBarFinishesText,
-  useToolsCompact,
-  useToolsHeld,
-} from "./page-tools";
+  type PageSticking,
+  type StickingRules,
+  useNoteStickingRules,
+  usePageSticking,
+} from "./page-sticking";
+import { useToolsHeld } from "./page-tools";
 import { PaperCorner } from "./paper-corner";
 import { PageTaps } from "./paper-corner-state";
 import { markersOn } from "./presence";
@@ -83,13 +85,11 @@ type PageViewProps = {
    *  pointed at, to move onto it. */
   on?: boolean;
   onPointed?: () => void;
-  /** Whether the page's tools show, such as Add text, in what holds them around it, such as the
-   *  bar of a page beside a list or the view's title row. */
-  withTools?: boolean;
-  /** Whether the page is written on with what touches it, as a notebook's page is, rather than
-   *  with tools: a tap or click on the paper puts the caret at the margin of the row there, and the
-   *  page puts nothing in what holds its tools. */
+  /** Whether the page is written on with what touches it, as a notebook's page is: a tap on its
+   *  paper puts the caret at the margin of the row there, and a double tap sticks something. */
   typedByTap?: boolean;
+  /** What a double tap on the paper sticks on a page that isn't a note's, such as a day's. */
+  sticks?: StickingRules;
   /** Puts the cursor where new text would go at `at`, in the page's points, once the page can be
    *  written on, and again each time `asked` changes, unless other text is being edited: the text
    *  is made only once something is typed. */
@@ -136,17 +136,14 @@ function ShownPage({
   around,
   on = true,
   onPointed,
-  withTools = true,
   typedByTap = false,
+  sticks: sticksHere,
   textWaits,
 }: PageViewProps) {
   const { state, sync } = useHousehold();
   const tick = useTick();
   const held = useToolsHeld();
-  const compact = useToolsCompact();
-  const finishesText = useBarFinishesText();
   const [stickingOn, setStickingOn] = useState<string | null>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [taps] = useState(() => new PageTaps());
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
@@ -182,6 +179,7 @@ function ShownPage({
   const sticks = takesReferences && page.kind === "item";
   const spaceId = pageItem?.spaceId ?? freshNote?.spaceId;
   const blanks = typedByTap && sticks && spaceId !== undefined;
+  const takesText = page.kind === "item";
   const sticking = useRef<PageSticking | null>(null);
   const latestEditing = useRef<TextEditing | null>(null);
   const takesOff = blanks && referencesOn(pageId, state.stickers.values(), state.items).length > 0;
@@ -229,7 +227,7 @@ function ShownPage({
     state,
     sync,
     live,
-    archived,
+    archived || !takesText,
     inBoxes,
     extras,
     onGuides,
@@ -248,13 +246,6 @@ function ShownPage({
     editing.waitAt(at);
   }, [asked, editable]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
-  const split = () => {
-    const edited = text.find(({ group }) => group.id === editing.groupId);
-    const top = edited?.blocks.find(({ id }) => id === editing.focusedBlockId)?.top ?? 0;
-    if (!edited) return;
-    const y = Math.min(edited.group.y + top + pageText.row, edited.box.height - 12);
-    editing.split({ x: edited.group.x, y });
-  };
   const offer = useOfferUndo();
   const tapPage = (at: Point) => {
     taps.tapped(at);
@@ -267,8 +258,7 @@ function ShownPage({
       else if (!archived) offer({ message: offlineText });
       return;
     }
-    if (editing.placing) editing.place(at);
-    else if (editing.groupId !== null) editing.finish();
+    if (editing.groupId !== null) editing.finish();
     else onTapPage?.(at);
   };
   const completions = [...state.completions.values()];
@@ -306,13 +296,19 @@ function ShownPage({
     [pageId, stickers, drawn, ink.shown, ink.shownFrom, text, editing.groupId, movingId],
   );
   const runs = useKeptLayers(stacking, size);
-  const blank = usePageSticking({
+  const noteRules = useNoteStickingRules({
     pageId,
     pageItemId: page.kind === "item" ? page.itemId : "",
     spaceId: spaceId ?? "",
+    state,
+    sync,
+  });
+  const rules = archived ? null : (sticksHere ?? (blanks ? noteRules : null));
+  const blank = usePageSticking({
+    pageId,
     page: size,
     level: stacking.top + 1,
-    state,
+    rules,
     sync,
   });
   sticking.current = blanks ? blank : null;
@@ -368,7 +364,7 @@ function ShownPage({
       onPoint={({ x, y }) => (on ? sync.live.point(x, y) : onPointed?.())}
       onTap={tapPage}
       onDoubleTap={
-        blanks
+        rules
           ? (at) => {
               editing.finish();
               blank.stickAt(at);
@@ -434,37 +430,8 @@ function ShownPage({
     </PageSheet>
   );
 
-  const writable = withTools && !archived;
-  const stick = () => setStickingOn(pageId);
-  const focusedKind = editing.focusedKind;
-  const textInBar = writable && textTakesBar(editing);
-
-  const tools = {
-    editing: writable ? editing : undefined,
-    onStick: stickOn ? stick : undefined,
-  };
-
   return (
     <View style={styles.fill}>
-      {held && !typedByTap && (writable || stickOn) ? (
-        <HeldTools
-          whole={textInBar}
-          tools={
-            textInBar ? (
-              <TextAcross
-                editing={editing}
-                focusedKind={focusedKind}
-                onSplit={split}
-                done={!finishesText}
-              />
-            ) : compact ? (
-              <PageToolsMenu {...tools} open={toolsOpen} onOpen={setToolsOpen} />
-            ) : (
-              <PageToolPictures {...tools} />
-            )
-          }
-        />
-      ) : null}
       <MovedView motion={blank.slide} look={slidUp} style={styles.fill}>
         {sheet}
       </MovedView>

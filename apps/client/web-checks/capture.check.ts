@@ -10,6 +10,7 @@ import {
   openWeek,
   restingBoxOf,
   show,
+  stickWith,
   tapInDay,
 } from "./calendar-pages";
 import {
@@ -30,7 +31,14 @@ import {
 } from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
 import { closeAllCards, onPhone, openCard, showAllCards } from "./moving";
-import { chooseFromNoteMenu, freshPage, notebookInCorner, notePage, openNotebookOf } from "./notes";
+import {
+  chooseFromNoteMenu,
+  doubleTapThePaper,
+  freshPage,
+  notebookInCorner,
+  notePage,
+  openNotebookOf,
+} from "./notes";
 import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -296,7 +304,7 @@ async function pullNoteDownByItsBar(page: Page, note: Locator) {
   await page.mouse.up();
 }
 
-test("opens a note from the capture as a whole page, titled with what's typed, and lays it into the notebook of where it's captured", async ({
+test("opens a note from the capture as a whole page, titled with what's typed, written on and stuck on as a notebook's page is, and lays it into the notebook of where it's captured", async ({
   page,
 }, testInfo) => {
   await open(page);
@@ -317,9 +325,16 @@ test("opens a note from the capture as a whole page, titled with what's typed, a
   await expect(note.getByRole("textbox", { name: "Text" })).toBeFocused();
   await saveScreenshot(page, testInfo, "capture-note-opened");
   await page.keyboard.type(written);
-  await expect(note.getByText(`${space} · `, { exact: false })).toBeHidden();
+  await expect(note.getByText(`${space} · `, { exact: false })).toBeVisible();
   await expect(note.getByRole("button", { name: "Done", exact: true })).toHaveCount(1);
+  await expect(note.getByRole("button", { name: /^(Add text|Stick something here)$/ })).toHaveCount(
+    0,
+  );
   await saveScreenshot(page, testInfo, "capture-note-written");
+  const task = `Book the river place ${Date.now()}`;
+  await doubleTapThePaper(page, notePage(page, title, 1), { x: 0.5, y: 0.75 });
+  await stickWith(page, task, `New task “${task}”`);
+  await expect(note.getByRole("button", { name: `Task: ${task}` })).toBeVisible();
   const renamed = `Gran's 90th party ${Date.now()}`;
   await note.getByRole("textbox", { name: "Title" }).fill(renamed);
   await note.getByRole("button", { name: "Done", exact: true }).click();
