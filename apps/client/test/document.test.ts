@@ -10,6 +10,7 @@ import {
   documentEntries,
   documentLines,
   documentRules,
+  holdingAnything,
   holdsDocument,
 } from "../src/tasks/document";
 import type { Line } from "../src/text/lines";
@@ -306,5 +307,20 @@ describe("holdsDocument", () => {
     expect(holdsDocument({ kind: "item", itemId: note.id }, state)).toBe(false);
     expect(holdsDocument({ kind: "notebook", spaceId, noteId: note.id }, state)).toBe(false);
     expect(holdsDocument({ kind: "note", spaceId, noteId: note.id }, state)).toBe(false);
+  });
+});
+
+describe("holdingAnything", () => {
+  it("names the items with a line or an item under them, and no other", () => {
+    const empty = item({ id: "019a8f4e-5c00-7000-8000-0000000000a4", title: "Water the plants" });
+    const lines = [line("019a8f4e-5c00-7000-8000-0000000000b1", party.id, "V", "Bring candles")];
+    const items = [
+      party,
+      dinner,
+      empty,
+      under(dinner.id, "019a8f4e-5c00-7000-8000-0000000000a5", "V", "Book"),
+    ];
+    expect(holdingAnything(lines, items)).toEqual(new Set([party.id, dinner.id]));
+    expect(holdingAnything([], [party, empty])).toEqual(new Set());
   });
 });

@@ -26,6 +26,7 @@ import {
   useLayerBelow,
   useLayerHandle,
   useOpenItem,
+  type Waits,
 } from "../shell/layers";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
@@ -33,6 +34,7 @@ import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
 import { LineEditor, type LineLook, type LineLooks } from "../text/line-editor";
 import { liftSlop } from "../text/line-lifting";
 import type { Line, LineKind } from "../text/lines";
+import { holdingAnything } from "./document";
 import { useDocumentEditing } from "./document-editing";
 import { headLine } from "./item-head";
 import { ChangeSheet, type Changing } from "./item-sheets";
@@ -44,24 +46,18 @@ import { RingTick, useTickInk } from "./tick-ink";
 import { useTick } from "./ticking";
 
 /** A task or an event opened as its document, in a layer: its head, each part tapped to change it,
- *  over its lines, typed as a space's list is, waiting for typing if the capture `justAdded` it. A
- *  task turned into a note shows its notebook. */
-export function ItemDocument({
-  itemId,
-  justAdded = false,
-}: {
-  itemId: string;
-  justAdded?: boolean;
-}) {
+ *  over its lines, typed as a space's list is, waiting for typing where it `waits`. A task turned
+ *  into a note shows its notebook. */
+export function ItemDocument({ itemId, waits }: { itemId: string; waits?: Waits }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
   const item = state.items.get(itemId);
   if (!item) return <Gone onClose={close} />;
   if (item.kind === ItemKind.NOTE) return <NotebookLayer spaceId={item.spaceId} noteId={item.id} />;
-  return <Document item={item} justAdded={justAdded} />;
+  return <Document item={item} waits={waits} />;
 }
 
-function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
+function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
   const { state, sync } = useHousehold();
   const open = useOpenItem();
   const close = useCloseLayer();
@@ -79,6 +75,10 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
     () => whoTicked(state.items, state.completions.values()),
     [state.items, state.completions],
   );
+  const holding = useMemo(
+    () => holdingAnything(state.listLines.values(), state.items.values()),
+    [state.listLines, state.items],
+  );
   const inkOf = (itemId: string): string | null => {
     const by = ticked.get(itemId);
     if (by === undefined) return null;
@@ -91,7 +91,7 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
     sync,
     live,
     readOnly: archived,
-    startsTyping: justAdded,
+    waits,
     onOpen: (itemId) => open(itemId),
     onTick: (itemId) => tick(itemId, !ticked.has(itemId)),
     onDate: (itemId) => setChanging({ itemId, changing: "details" }),
@@ -173,6 +173,7 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
             writers={live.writers}
             live={live.live}
             doneBy={inkOf}
+            more={(lineId) => holding.has(lineId)}
             below={underLine}
             placeholder={
               item.kind === ItemKind.TASK ? "A subtask, or a few words on it" : "A few words on it"

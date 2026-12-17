@@ -6,11 +6,20 @@ import {
   expectOnFreshPage,
   freshPage,
   newNote,
+  notebookLayer,
   notePage,
   openNotebookOf,
+  putNotebookBack,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
+import {
+  addTask,
+  boxOf,
+  bundleBuildTimeout,
+  openDetails,
+  openFromList,
+  openSpaceOfItsOwn,
+} from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -81,6 +90,42 @@ test("turns a notebook's pages with its arrows, through each note's pages to a f
   await expect(notePage(page, title, 1)).toBeVisible();
   await expect(saysPage(page, 1, 3)).toBeVisible();
   await expect(arrow(page, "Previous")).toBeDisabled();
+});
+
+test("turns the pages of a notebook opened in front of a view with the arrows in its bar, which says where its page is", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwn(page);
+  await openNotebookOf(page, space);
+  const first = `Garden plans ${Date.now()}`;
+  await newNote(page, first, "East bed");
+  await putNotebookBack(page);
+  const second = await addTask(page, `Seed swap ${Date.now()}`);
+  await openFromList(page, second);
+  await openDetails(page, second);
+  await page.getByRole("button", { name: "Turn into a note" }).click();
+  await page.getByRole("button", { name: "Turn it into a note" }).click();
+
+  const layer = notebookLayer(page, space);
+  const bar = layer.getByRole("toolbar", { name: "The notebook", exact: true });
+  const layerArrow = (way: "Previous" | "Next") =>
+    bar.getByRole("button", { name: `${way} page`, exact: true });
+  const says = (at: number) => bar.getByText(`Page ${at} of 3`, { exact: true });
+  await expect(layer.getByLabel(`${second}, page 1`, { exact: true })).toBeVisible();
+  await expect(says(2)).toBeVisible();
+  await saveScreenshot(page, testInfo, "notebook-layer-arrows");
+
+  await layerArrow("Previous").click();
+  await expect(layer.getByLabel(`${first}, page 1`, { exact: true })).toBeVisible();
+  await expect(says(1)).toBeVisible();
+  await expect(layerArrow("Previous")).toBeDisabled();
+
+  await layerArrow("Next").click();
+  await expect(says(2)).toBeVisible();
+  await layerArrow("Next").click();
+  await expect(layer.getByLabel(/^Note, .+, page 1$/)).toBeVisible();
+  await expect(says(3)).toBeVisible();
+  await expect(layerArrow("Next")).toBeDisabled();
 });
 
 test("on a phone, turns a notebook's page with a swipe that it follows, and lets it fall back when let go early", async ({

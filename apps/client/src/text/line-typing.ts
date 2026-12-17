@@ -60,6 +60,9 @@ export type LinePlace = {
   /** What the place offers in the menu of kinds besides them, such as sticking something on a
    *  page. */
   readonly extras?: readonly LineExtra[];
+  /** What the menus of kinds say and offer on the line `lineId` where it may be only some kinds,
+   *  as the rules' `kindsAt` says, such as a line under a task, or null elsewhere. */
+  under?(lineId: string): LineUnder | null;
   /** The item a line stands for, such as a task in a space's list, which lifting the line carries
    *  to the spaces' cards, or null for a line that stands for none. */
   carried?(lineId: string): Item | null;
@@ -68,6 +71,15 @@ export type LinePlace = {
   readonly away?: LinesAway;
   /** Stops typing, as Escape does. */
   finish(): void;
+};
+
+/** What the menus of kinds say on a line that may be only some kinds where it stands: a heading
+ *  naming where it is, such as under a task, a note saying where the other kinds go, and what else
+ *  they offer there, such as opening the task to write in it. */
+export type LineUnder = {
+  readonly heading: string;
+  readonly note: string;
+  readonly extras: readonly LineExtra[];
 };
 
 /** Where lines lifted off the others land away from them: the line `lineId`, with what's under it,
@@ -83,8 +95,8 @@ export type LinesAway = {
  *  the others turn the line into it. */
 export type KindsFrom = "slash" | "strip" | "handle" | "words";
 
-/** A menu open over the lines: the kinds, the one Return takes highlighted, or a line's own menu,
- *  opened by its grip. */
+/** A menu open over the lines: the kinds, the one Return takes highlighted, under a heading and
+ *  over a note where the line may be only some kinds, or a line's own menu, opened by its grip. */
 export type LineMenu =
   | {
       readonly kind: "kinds";
@@ -92,6 +104,8 @@ export type LineMenu =
       readonly lineId: string;
       readonly choices: readonly LineChoice[];
       readonly highlight: number;
+      readonly heading?: string;
+      readonly note?: string;
     }
   | { readonly kind: "line"; readonly lineId: string };
 
@@ -280,24 +294,42 @@ export function useLineTyping(place: LinePlace): LineTyping {
   };
   const now = typingNow();
   const extras = place.extras ?? noExtras;
+  const underOf = (lineId: string) => place.under?.(lineId) ?? null;
   const menu = menuOf();
   function menuOf(): LineMenu | null {
     if (opened?.kind === "line") return opened;
     if (opened) {
-      const choices = choicesFor(rules.kinds, opened.from === "strip" ? extras : noExtras);
-      return { ...opened, kind: "kinds", choices, highlight: within(highlight, choices) };
+      const line = lines.find(({ id }) => id === opened.lineId);
+      const adding = opened.from === "strip" && line?.text !== "";
+      const offered = kindsFor(adding ? undefined : line, opened.from === "strip" ? extras : []);
+      return {
+        ...opened,
+        kind: "kinds",
+        ...offered,
+        highlight: within(highlight, offered.choices),
+      };
     }
     const line = caretLine();
     const query = line && slash?.lineId === line.id && !slash.dismissed && slashQuery(line.text);
     if (!line || typeof query !== "string") return null;
-    const choices = choicesFor(rules.kinds, extras, query);
-    if (choices.length === 0) return null;
+    const offered = kindsFor(line, extras, query);
+    if (offered.choices.length === 0) return null;
     return {
       kind: "kinds",
       from: "slash",
       lineId: line.id,
-      choices,
-      highlight: within(highlight, choices),
+      ...offered,
+      highlight: within(highlight, offered.choices),
+    };
+  }
+  function kindsFor(line: Line | undefined, extras: readonly LineExtra[], query?: string) {
+    const under = line ? underOf(line.id) : null;
+    const kinds = (line && rules.kindsAt?.(line)) ?? rules.kinds;
+    const offered = under ? [...extras, ...under.extras] : extras;
+    return {
+      choices: choicesFor(kinds, offered, query),
+      heading: under?.heading,
+      note: under?.note,
     };
   }
   const leaveMenus = () => {
@@ -336,6 +368,11 @@ export function useLineTyping(place: LinePlace): LineTyping {
     }
     if (menu.kind !== "kinds") return false;
     const { choices } = menu;
+    const keyed = choices.find((choice) => "extra" in choice && choice.extra.shortcut?.key === key);
+    if (keyed) {
+      choose(keyed);
+      return true;
+    }
     if (key === "up" || key === "down") {
       const by = key === "up" ? -1 : 1;
       setHighlight((menu.highlight + by + choices.length) % choices.length);
@@ -477,12 +514,14 @@ export function useLineTyping(place: LinePlace): LineTyping {
       const line = lines.find(({ id }) => id === lineId);
       return (
         line !== undefined &&
-        rules.kinds.some((kind) => kind !== line.kind && canTurn(rules, line, kind))
+        ((underOf(lineId)?.extras.length ?? 0) > 0 ||
+          rules.kinds.some((kind) => kind !== line.kind && canTurn(rules, line, kind)))
       );
     },
     keeps: (lineId) => {
       const line = lines.find(({ id }) => id === lineId);
-      return line && isTyped(line.kind) ? (rules.keeps?.(line) ?? null) : null;
+      if (!line || !isTyped(line.kind) || (underOf(lineId)?.extras.length ?? 0) > 0) return null;
+      return rules.keeps?.(line) ?? null;
     },
     turnInto: (kind) => {
       acting((typing) => turnInto(typing, rules, kind), undefined, false);

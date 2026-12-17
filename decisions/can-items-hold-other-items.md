@@ -16,8 +16,6 @@ Decided in #29, #60, #80, #332, #334, #419, #753 and #772
 - **Deleting** a parent with items under it asks first: delete them too, move them up to the parent's own parent, or move them to the end of the space's list. The lines of text under it go with it.
 - **Storing:** each item has an optional `parent_id`. `ItemSetParent {item_id, parent_id}` puts an item under a parent, or back at the top of its space when `parent_id` is empty, at the end of the list it joins; the change made last wins. The household refuses putting an item under itself or one of its descendants, a loop two offline devices could otherwise make.
 
-Not built yet: a space's list showing only a task's items under it, #774.
-
 **Why:**
 - Breaking a task into steps, next to a note of ideas about it, is how people plan in Notion and Todoist.
 - Children in their parent's space keep one rule for who sees what, so nobody sees a parent with children they cannot open.

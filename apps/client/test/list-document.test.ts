@@ -10,6 +10,7 @@ import {
   hiddenDone,
   type ListDocument,
   listDocument,
+  listedUnder,
   listRules,
   newTaskSpots,
   subtaskCounts,
@@ -20,12 +21,15 @@ import {
 } from "../src/tasks/list-document";
 import type { Line } from "../src/text/lines";
 import {
+  backspaceAtStart,
   deleteLine,
+  landLines,
   moveLines,
   pressReturn,
   stepIn,
   type Typing,
   turnInto,
+  typeText,
 } from "../src/text/lines";
 
 const space = "space";
@@ -241,9 +245,10 @@ describe("writing a list", () => {
   });
 
   it("moves a line of text that lands under a task out to the top", () => {
-    const rules = listRules(document, nothing);
-    const toText = turnInto(typingIn(document, "brushes"), rules, "paragraph");
-    expect(writeList(document, toText.lines, nothing).edits).toEqual([
+    const toText = document.lines.map((each) =>
+      each.id === "brushes" ? { ...each, kind: "paragraph" as const } : each,
+    );
+    expect(writeList(document, toText, nothing).edits).toEqual([
       { kind: "taskToLine", itemId: "brushes", markdown: "brushes" },
       {
         kind: "moveLine",
@@ -364,6 +369,115 @@ describe("making a sublist", () => {
     );
     const typing = typingIn(deep, "e");
     expect(stepIn(typing, listRules(deep, nothing), 1)).toBe(typing);
+  });
+});
+
+describe("writing under a task", () => {
+  const items = [
+    task("bed", "V"),
+    task("measure", "V", { parentId: "bed" }),
+    task("sleepers", "X", { parentId: "bed" }),
+    task("shed", "W"),
+    task("cages", "X"),
+  ];
+  const lines = [
+    line("fence", "Against the fence", "U", "bed"),
+    line("high", "Two sleepers high", "W", "bed"),
+    line("materials", "### Materials", "Y", "bed"),
+    line("screws", "- Screws", "Z", "bed"),
+    line("roof", "The roof leaks", "V", "shed"),
+  ];
+  const document = listDocument(space, items, lines);
+  const nothing = new Map<string, string>();
+  const rules = listRules(document, nothing);
+  const added = (typed: Typing, title: string) => {
+    const fresh = typed.lines.find(({ id }) => !document.stored.has(id));
+    const named = typed.lines.map((each) => (each === fresh ? { ...each, text: title } : each));
+    return writeList(document, named, nothing).edits;
+  };
+
+  it("shows a task's items under it, never the lines of its document", () => {
+    expect(drawn(document.lines)).toEqual([
+      "[ ] bed",
+      "  [ ] measure",
+      "  [ ] sleepers",
+      "[ ] shed",
+      "[ ] cages",
+    ]);
+    expect(document.inside.get("bed")?.map(({ id }) => id)).toEqual([
+      "fence",
+      "high",
+      "materials",
+      "screws",
+    ]);
+  });
+
+  it("puts a subtask made after another right after it in the document, ahead of the text after it", () => {
+    const [after] = added(pressReturn(typingIn(document, "measure", 7), rules), "Paint");
+    expect(after).toMatchObject({ kind: "addTask", parentId: "bed", title: "Paint" });
+    const position = after?.kind === "addTask" ? after.position : "";
+    expect(position > "V" && position < "W").toBe(true);
+    const [last] = added(pressReturn(typingIn(document, "sleepers", 8), rules), "Varnish");
+    const end = last?.kind === "addTask" ? last.position : "";
+    expect(end > "X" && end < "Y").toBe(true);
+  });
+
+  it("puts the first subtask of a task with only text at the end of its document", () => {
+    const stepped = stepIn(typingIn(document, "cages"), rules, 1);
+    const [edit, ...more] = writeList(document, stepped.lines, nothing).edits;
+    expect(more).toEqual([]);
+    expect(edit).toMatchObject({ kind: "placeItem", itemId: "cages", parentId: "shed" });
+    expect(edit?.kind === "placeItem" && edit.position > "V").toBe(true);
+  });
+
+  it("keeps a line under a task a task, typed as it is", () => {
+    const typing = typingIn(document, "measure");
+    expect(turnInto(typing, rules, "paragraph")).toBe(typing);
+    expect(turnInto(typing, rules, "heading1")).toBe(typing);
+    const made = pressReturn(typingIn(document, "measure", 7), rules);
+    for (const start of ["# ", "- ", "1. "]) {
+      const typed = typeText(made, rules, start);
+      expect(drawn(typed.lines).slice(1, 3)).toEqual(["  [ ] measure", `  [ ] ${start}`]);
+    }
+    const top = typingIn(document, "cages");
+    expect(drawn(typeText(top, rules, "# cages").lines).at(-1)).toBe("cages");
+  });
+
+  it("keeps lines pasted under a task tasks, their Markdown as typed", () => {
+    const made = pressReturn(typingIn(document, "measure", 7), rules);
+    const pasted = typeText(made, rules, "Prime the wood\n# Sand it\n- Paint it");
+    expect(drawn(pasted.lines).slice(1, 5)).toEqual([
+      "  [ ] measure",
+      "  [ ] Prime the wood",
+      "  [ ] # Sand it",
+      "  [ ] - Paint it",
+    ]);
+  });
+
+  it("takes an empty line under a task away with ⌫, the caret at the end of the line above", () => {
+    const made = pressReturn(typingIn(document, "measure", 7), rules);
+    const back = backspaceAtStart(made, rules);
+    expect(drawn(back.lines)).toEqual(drawn(document.lines));
+    expect(back.caret).toEqual({ lineId: "measure", selection: { start: 7, end: 7 } });
+    const named = typingIn(document, "sleepers");
+    expect(backspaceAtStart(named, rules)).toBe(named);
+  });
+
+  it("finds the item a line is listed under, and the item listed above it under the same one", () => {
+    const deeper = listDocument(space, [...items, task("tape", "V", { parentId: "measure" })], []);
+    expect(listedUnder(deeper.lines, "sleepers")).toEqual({ parentId: "bed", after: "measure" });
+    expect(listedUnder(deeper.lines, "measure")).toEqual({ parentId: "bed", after: null });
+    expect(listedUnder(deeper.lines, "tape")).toEqual({ parentId: "measure", after: null });
+    expect(listedUnder(deeper.lines, "bed")).toBeNull();
+  });
+
+  it("moves a subtask dragged first right before the item below it, leaving the text in place", () => {
+    const landed = landLines(document.lines, rules, "sleepers", 1, 1);
+    const edits = landed ? writeList(document, landed, nothing).edits : [];
+    expect(edits).toEqual([expect.objectContaining({ kind: "placeItem", itemId: "sleepers" })]);
+    const [edit] = edits;
+    const position = edit?.kind === "placeItem" ? edit.position : "";
+    expect(position > "U" && position < "V").toBe(true);
   });
 });
 

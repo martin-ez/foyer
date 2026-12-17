@@ -98,6 +98,11 @@ export function TaskList({
   const changed = changing ? state.items.get(changing.itemId) : undefined;
   const stopChanging = () => setChanging(null);
   const rows = shownTree(tasks, folded);
+  const listed = new Set(tasks.map(({ item }) => item.id));
+  const holdingMore = new Set([
+    ...[...state.listLines.values()].map(({ parentId }) => parentId),
+    ...[...state.items.values()].flatMap(({ id, parentId }) => (listed.has(id) ? [] : [parentId])),
+  ]);
   const carriedId = held?.id ?? settling;
   const heldAt = carriedId === null ? -1 : rows.findIndex(({ item }) => item.id === carriedId);
   const heldDepth = rows[heldAt]?.depth ?? 0;
@@ -252,6 +257,7 @@ export function TaskList({
               details={rowDetails(item, { today, day })}
               space={spaceOf(item)}
               ticked={tickedIn(item.id)}
+              more={holdingMore.has(item.id)}
               under={
                 under === 0
                   ? undefined
