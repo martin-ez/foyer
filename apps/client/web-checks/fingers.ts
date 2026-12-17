@@ -38,8 +38,15 @@ export async function zoomTo(page: Page, sheet: Locator, measure: Measure, to: n
 }
 
 /** Moves two fingers on the middle of what shows of `on`, such as a page or a day on it, from
- *  `from` to `to` points either side of it, and lifts them. */
-export async function moveFingersApart(page: Page, on: Locator, from: number, to: number) {
+ *  `from` to `to` points either side of it, and lifts them: once they've held still, so the page
+ *  settles by where they left it, or at once when they `flick`, so it goes on at their speed. */
+export async function moveFingersApart(
+  page: Page,
+  on: Locator,
+  from: number,
+  to: number,
+  { flick = false }: { flick?: boolean } = {},
+) {
   const box = await boxOf(on);
   const screen = page.viewportSize() ?? { width: box.x + box.width, height: box.y + box.height };
   const shown = {
@@ -54,13 +61,26 @@ export async function moveFingersApart(page: Page, on: Locator, from: number, to
     { x: middle.x + apart, y: middle.y, id: 2 },
   ];
   const touch = await page.context().newCDPSession(page);
-  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(from) });
-  const steps = 10;
-  for (let step = 1; step <= steps; step++) {
-    await touch.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: fingers(from + ((to - from) * step) / steps),
+  const start = Date.now();
+  const send = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    apart: number | null,
+    afterMs: number,
+  ) =>
+    touch.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: apart === null ? [] : fingers(apart),
+      timestamp: (start + afterMs) / 1000,
     });
+  const steps = 10;
+  const stepMs = 16;
+  await send("touchStart", from, 0);
+  for (let step = 1; step <= steps; step++) {
+    await send("touchMove", from + ((to - from) * step) / steps, step * stepMs);
   }
-  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  if (!flick) await page.waitForTimeout(heldStillFor);
+  await send("touchEnd", null, steps * stepMs + (flick ? stepMs / 2 : heldStillFor));
+  await touch.detach();
 }
+
+const heldStillFor = 150;

@@ -1,16 +1,36 @@
 import type { PageSize } from "@foyer/shared";
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
-import { Animated, type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  Animated,
+  type LayoutChangeEvent,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { PictureButton, Sinking } from "../design/buttons";
 import { moveAt, reducingMotion } from "../design/motion";
 import { Picture } from "../design/pictures";
 import { clipped, text } from "../design/styles";
 import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "../design/tokens";
+import { fingerOf } from "../design/touches";
 import { Arrows } from "../shell/title-row";
 import { Printed, type Ruling } from "./page-drawing";
+import { type PageMap, pointOnMap } from "./page-map";
 import { usePageTools } from "./page-tools";
 import type { Size } from "./sheet-camera";
+import { tapSlop } from "./sticker-drag";
 
 /** The kind of page that lies beside a list: a notebook's, or a day's. */
 export type PageKind = "notebook" | "day";
@@ -142,6 +162,8 @@ export function PageStrip({
   shown,
   writing,
   onBack,
+  map,
+  onEdge,
 }: {
   name: string;
   where?: string;
@@ -149,6 +171,10 @@ export function PageStrip({
   shown: number;
   writing: boolean;
   onBack: () => void;
+  /** Where the page lies, which the strip maps once it's larger than the screen. */
+  map?: PageMap;
+  /** Lays the page back edge to edge, as tapping its map does. */
+  onEdge?: () => void;
 }) {
   const [faded] = useState(() => new Animated.Value(writing ? 0 : 1));
   useEffect(() => {
@@ -179,12 +205,102 @@ export function PageStrip({
           {name}
         </Text>
       </Pressable>
-      {where ? (
-        <Text style={text.detail} numberOfLines={1}>
-          {where}
-        </Text>
-      ) : null}
+      <View style={styles.stripEnd}>
+        {map && onEdge ? <MapInStrip map={map} onTap={onEdge} /> : null}
+        {where ? (
+          <Text style={text.detail} numberOfLines={1}>
+            {where}
+          </Text>
+        ) : null}
+      </View>
     </Animated.View>
+  );
+}
+
+function MapInStrip({ map, onTap }: { map: PageMap; onTap: () => void }) {
+  const mapped = useSyncExternalStore(map.subscribe, map.mapped, map.mapped);
+  const page = mapped?.page;
+  const height = sizes.pageMap.height;
+  const width = page && page.height > 0 ? (height * page.width) / page.height : 0;
+  const tapped = useRef(onTap);
+  tapped.current = onTap;
+  const size = useRef({ width, height, page });
+  size.current = { width, height, page };
+  const dragging = useMemo(() => {
+    let from: { x: number; y: number } | null = null;
+    let moved = false;
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        const { page } = size.current;
+        const shares = map.shares();
+        moved = false;
+        from = page
+          ? {
+              x: (shares.left + shares.width / 2) * page.width,
+              y: (shares.top + shares.height / 2) * page.height,
+            }
+          : null;
+      },
+      onPanResponderMove: (event) => {
+        const { dx, dy } = fingerOf(event);
+        const { page, width, height } = size.current;
+        if (!from || !page || !(width > 0)) return;
+        if (!moved && Math.hypot(dx, dy) < tapSlop) return;
+        moved = true;
+        const on = pointOnMap(
+          { x: (from.x / page.width) * width + dx, y: (from.y / page.height) * height + dy },
+          { width, height },
+          page,
+        );
+        map.goTo(on);
+      },
+      onPanResponderRelease: () => {
+        if (!moved) tapped.current();
+        from = null;
+      },
+      onPanResponderTerminate: () => {
+        from = null;
+      },
+    });
+  }, [map]);
+  if (!page || !(width > 0)) return null;
+  const least = Math.min(0.99, Math.max(0.01, sizes.pageMap.mark / Math.min(width, height)));
+  const atLeast = (share: Animated.Value) =>
+    share.interpolate({
+      inputRange: [0, least, 1],
+      outputRange: [least, least, 1],
+      extrapolate: "clamp",
+    });
+  const { left, top, width: wide, height: tall } = map.shown;
+  return (
+    <View
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel="Where you are on the page"
+      accessibilityHint="Lays the page back edge to edge"
+      onAccessibilityTap={onTap}
+      hitSlop={(sizes.touchTarget - height) / 2}
+      style={[styles.map, { width, height }]}
+      {...dragging.panHandlers}
+    >
+      <Animated.View
+        style={[
+          styles.mapMark,
+          {
+            width,
+            height,
+            transform: [
+              { translateX: Animated.multiply(left, width) },
+              { translateY: Animated.multiply(top, height) },
+              { scaleX: atLeast(wide) },
+              { scaleY: atLeast(tall) },
+            ],
+          },
+        ]}
+      />
+    </View>
   );
 }
 
@@ -349,6 +465,21 @@ const styles = StyleSheet.create({
     borderBottomColor: colours.rule,
   },
   back: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
+  stripEnd: { flexDirection: "row", alignItems: "center", gap: spacing.medium, flexShrink: 0 },
+  map: {
+    backgroundColor: colours.page,
+    borderWidth: lines.hairline,
+    borderColor: colours.outline,
+    ...clipped,
+  },
+  mapMark: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    transformOrigin: "top left",
+    backgroundColor: colours.shading,
+    pointerEvents: "none",
+  },
   turn: {
     width: sizes.nextPage.button,
     height: sizes.nextPage.button,

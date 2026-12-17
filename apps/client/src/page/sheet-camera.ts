@@ -1,5 +1,5 @@
 import type { PageSize } from "@foyer/shared";
-import { spacing } from "../design/tokens";
+import { pageZoom, spacing } from "../design/tokens";
 
 /** A width and a height, in screen points. */
 export type Size = { width: number; height: number };
@@ -20,6 +20,9 @@ export type Desk = Size & {
   /** The desk's margin around the page, `deskMargin` unless it shrinks as the page goes edge to
    *  edge. */
   margin?: number;
+  /** How far down the desk what lies over its top reaches, such as a strip, below which the top of
+   *  a page larger than the desk stops. */
+  covered?: number;
 };
 
 /** A point on the screen, in screen points from the sheet's top-left corner. */
@@ -31,6 +34,10 @@ export type Camera = { x: number; y: number; scale: number };
 
 /** The space left around a page fitted to the desk, in screen points. */
 export const deskMargin = spacing.extraLarge;
+
+/** The desk that shows beyond a page's edge once it's larger than the screen, where moving it
+ *  stops dead. */
+export const deskAtPageEdge = spacing.extraLarge;
 
 /** The most a page can be zoomed in: one point of the page then takes this many screen points. */
 export const largestScale = 4;
@@ -229,17 +236,76 @@ export function resizeCamera(
   return keepOnDesk({ ...camera, scale }, to, page);
 }
 
+/** Which of the page's sides show, where it can't move any further to show more of them: its left
+ *  and right edges. */
+export function edgesShowing(
+  camera: Camera,
+  view: Desk,
+  page: PageSize,
+): { left: boolean; right: boolean } {
+  const moves = (by: number) =>
+    Math.abs(panCamera(camera, view, page, { x: by, y: 0 }).x - camera.x) > 1e-6;
+  return { left: !moves(1), right: !moves(-1) };
+}
+
+/** Whether the page is larger than the desk it lies on, across or down. */
+export function largerThanDesk(camera: Camera, view: Size, page: PageSize): boolean {
+  return (
+    page.width * camera.scale > view.width + spreadSlop ||
+    page.height * camera.scale > view.height + spreadSlop
+  );
+}
+
+/** The part of the page the desk shows, in the page's points, which can reach past its edges. */
+export function shownPart(camera: Camera, view: Size): PagePart {
+  if (!(camera.scale > 0)) return { x: 0, y: 0, width: 0, height: 0 };
+  return {
+    x: -camera.x / camera.scale,
+    y: -camera.y / camera.scale,
+    width: view.width / camera.scale,
+    height: view.height / camera.scale,
+  };
+}
+
+/** Moves the page so that its point `at` lies in the middle of the desk, as far as it can go. */
+export function centredOn(camera: Camera, view: Desk, page: PageSize, at: Point): Camera {
+  const x = view.width / 2 - at.x * camera.scale;
+  const y = view.height / 2 - at.y * camera.scale;
+  return keepOnDesk({ ...camera, x, y }, view, page);
+}
+
+/** How far a page zoomed in moves to make room once the Pencil lifts at `at` on a desk the size of
+ *  `view`: a share of the desk away from an edge it lifted near, either way, or nowhere. */
+export function roomForPen(view: Size, at: Point): Point {
+  const { near, room } = pageZoom.edgeWriting;
+  const along = (position: number, length: number) => {
+    if (position > length * (1 - near)) return -length * room;
+    if (position < length * near) return length * room;
+    return 0;
+  };
+  return { x: along(at.x, view.width), y: along(at.y, view.height) };
+}
+
 function keepOnDesk(camera: Camera, view: Desk, page: PageSize): Camera {
   const margin = marginOf(view);
-  const along = (position: number, viewLength: number, pageLength: number, before: number) => {
+  const along = (
+    position: number,
+    viewLength: number,
+    pageLength: number,
+    before: number,
+    covered = 0,
+  ) => {
     const length = pageLength * camera.scale;
     const room = viewLength - before - margin;
     if (length <= room) return before + (room - length) / 2;
-    return Math.min(before, Math.max(viewLength - margin - length, position));
+    const larger = length > viewLength + spreadSlop;
+    const start = larger ? Math.max(before, covered + deskAtPageEdge) : before;
+    const end = larger ? Math.max(margin, deskAtPageEdge) : margin;
+    return Math.min(start, Math.max(viewLength - end - length, position));
   };
   return {
     x: along(camera.x, view.width, page.width, leftMargin(view)),
-    y: along(camera.y, view.height, page.height, margin),
+    y: along(camera.y, view.height, page.height, margin, view.covered),
     scale: camera.scale,
   };
 }

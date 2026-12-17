@@ -17,12 +17,14 @@ import {
 } from "react-native";
 import { Canvas, Group } from "react-native-skia";
 import { type PageRest, SharpZoomView } from "../../modules/foyer-ink";
+import { reducingMotion } from "../design/motion";
 import { onSurface, unseen } from "../design/styles";
 import { boxShadow, colours, depth, pageZoom, sizes, turnedPages } from "../design/tokens";
 import { fingerOf } from "../design/touches";
 import { handleDevLink } from "../shell/dev-links";
 import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
+import { usePageMap } from "./page-map";
 import { PageScale, SheetRoom, SheetScale } from "./page-scale";
 import { swipeAfterPoints } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
@@ -43,21 +45,26 @@ import {
   deskMargin,
   type Fit,
   fitsAcross,
+  largerThanDesk,
   openingCamera,
   openingScale,
   type PagePart,
   type Point,
   partShown,
   roomBeside,
+  roomForPen,
   type Size,
+  shownPart,
   spreadSlop,
   zoomLimits,
 } from "./sheet-camera";
 import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
-import { useWriting } from "./writing";
+import { useWriting, type Writing, WritingContext } from "./writing";
 
 const topSlop = 0.5;
+
+const edgeSlop = 1;
 
 const stillAfterLifting = 120;
 
@@ -178,6 +185,67 @@ export function PageSheet({
   const zoomed = useRef<number | null>(null);
   const scale = useCallback(() => zoomed.current ?? fitted.current, []);
   const shownFrom = useRef(0);
+  const shownAcross = useRef(0);
+  const map = usePageMap();
+  const zoomedIn = () => {
+    const spread = spreading.current;
+    const zoom = zoomed.current ?? fitted.current;
+    return spread !== undefined && zoom * sized.current.width >= spread.edge - spreadSlop;
+  };
+  const tellMap = () => {
+    const shown = shownView.current;
+    if (!map || !shown) return;
+    const camera = {
+      x: -shownAcross.current,
+      y: -shownFrom.current,
+      scale: zoomed.current ?? fitted.current,
+    };
+    map.follow(
+      shownPart(camera, shown),
+      sized.current,
+      zoomedIn() && largerThanDesk(camera, shown, sized.current),
+    );
+  };
+  const mapping = useRef(tellMap);
+  mapping.current = tellMap;
+  useEffect(
+    () =>
+      map?.movesWith((at) => {
+        const shown = shownView.current;
+        if (!shown) return;
+        const zoom = zoomed.current ?? fitted.current;
+        const to = offsetWithin(
+          { x: at.x * zoom - shown.width / 2, y: at.y * zoom - shown.height / 2 },
+          shown,
+          sized.current,
+          zoom,
+        );
+        scroll.current?.scrollTo({ ...to, animated: false });
+      }),
+    [map],
+  );
+  const makeRoom = useRef<(lifted: Point) => void>(() => {});
+  makeRoom.current = (lifted) => {
+    const shown = shownView.current;
+    if (!shown || !zoomedIn()) return;
+    const zoom = zoomed.current ?? fitted.current;
+    const from = { x: shownAcross.current, y: shownFrom.current };
+    const by = roomForPen(shown, { x: lifted.x * zoom - from.x, y: lifted.y * zoom - from.y });
+    const to = offsetWithin({ x: from.x - by.x, y: from.y - by.y }, shown, sized.current, zoom);
+    if (Math.hypot(to.x - from.x, to.y - from.y) < spreadSlop) return;
+    scroll.current?.scrollTo({ ...to, animated: !reducingMotion() });
+  };
+  const sheetWriting = useMemo<Writing | null>(
+    () =>
+      writing && {
+        wrote: (lifted) => {
+          writing.wrote(lifted);
+          if (lifted) makeRoom.current(lifted);
+        },
+        writing: writing.writing,
+      },
+    [writing],
+  );
   const fingers = useRef<{ on: boolean; still: ReturnType<typeof setTimeout> | null }>({
     on: false,
     still: null,
@@ -197,7 +265,7 @@ export function PageSheet({
     decides.current = false;
     const way = between.current;
     if (!way) {
-      spreading.current?.onLetGo();
+      spreading.current?.onLetGo(performance.now());
       return;
     }
     const layBack = () => {
@@ -245,6 +313,8 @@ export function PageSheet({
     const { zoomScale, contentOffset } = nativeEvent;
     if (zoomScale !== undefined && zoomScale > 0) zoomed.current = zoomScale;
     shownFrom.current = contentOffset.y;
+    shownAcross.current = contentOffset.x;
+    mapping.current();
     const held = fingers.current;
     if (held.still) {
       clearTimeout(held.still);
@@ -265,7 +335,8 @@ export function PageSheet({
     const width = zoomScale * sized.current.width;
     const spreads =
       width > spread.smallest + spreadSlop || spread.width > spread.smallest + spreadSlop;
-    if (spreads && Math.abs(width - spread.width) > spreadSlop) spread.onWidth(width);
+    if (spreads && Math.abs(width - spread.width) > spreadSlop)
+      spread.onWidth(width, performance.now());
   };
   const followFingers = ({ nativeEvent }: GestureResponderEvent) => {
     const [one, two] = nativeEvent.touches;
@@ -319,7 +390,9 @@ export function PageSheet({
   const swipeOrPull = useMemo(() => {
     let fromTop = false;
     let swiping = false;
-    const width = () => sized.current.width * scale();
+    let edges = { left: false, right: false };
+    const width = () =>
+      Math.min(sized.current.width * scale(), shownView.current?.width ?? Number.POSITIVE_INFINITY);
     const swipes = (dx: number, dy: number, x0: number) => {
       const shown = shownView.current;
       if (
@@ -333,7 +406,9 @@ export function PageSheet({
       const screen = Dimensions.get("window").width;
       const fromEdge = x0 <= sizes.edgeSwipe || x0 >= screen - sizes.edgeSwipe;
       if (latestWriting.current?.writing()) return fromEdge;
-      return fromEdge || fitsAcross(shown, sized.current, scale());
+      return (
+        fromEdge || fitsAcross(shown, sized.current, scale()) || (dx > 0 ? edges.left : edges.right)
+      );
     };
     const pulls = (dx: number, dy: number) =>
       pulling.current !== null && fromTop && dy > pullAfterPoints && dy > Math.abs(dx);
@@ -344,6 +419,13 @@ export function PageSheet({
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: () => {
         fromTop = shownFrom.current <= topSlop;
+        const shown = shownView.current;
+        edges = {
+          left: shownAcross.current <= -(shown?.aside ?? 0) + edgeSlop,
+          right:
+            shown !== null &&
+            shownAcross.current >= sized.current.width * scale() - shown.width - edgeSlop,
+        };
         const turning = latestTurning.current;
         swiping = turning?.swipes === true && turning.catches();
         return swiping;
@@ -437,7 +519,7 @@ export function PageSheet({
             ref={scroll}
             style={turning ? styles.fill : styles.desk}
             directionalLockEnabled={turning?.swipes}
-            bounces={pull === null}
+            bounces={false}
             contentContainerStyle={sheet}
             minimumZoomScale={
               (spread && size.width > 0 ? spread.smallest / size.width : limits.smallest) *
@@ -499,7 +581,11 @@ export function PageSheet({
                 </View>
               ) : null}
               <SharpZoomView style={[sheet, styles.over]} onRest={rested} />
-              {pencil ? <View style={[sheet, styles.over]}>{pencil}</View> : null}
+              {pencil ? (
+                <View style={[sheet, styles.over]}>
+                  <WritingContext value={sheetWriting}>{pencil}</WritingContext>
+                </View>
+              ) : null}
               {controls ? (
                 <View style={[sheet, styles.over]}>
                   <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{controls}</SheetScale>
@@ -546,6 +632,15 @@ function DrawnOnSheet({
       ))}
     </>
   );
+}
+
+function offsetWithin(wanted: Point, view: Desk, page: PageSize, zoom: number): Point {
+  const within = (at: number, least: number, most: number) =>
+    Math.min(Math.max(least, most), Math.max(least, at));
+  return {
+    x: within(wanted.x, -(view.aside ?? 0), page.width * zoom - view.width),
+    y: within(wanted.y, 0, page.height * zoom - view.height),
+  };
 }
 
 function fittedPart(view: Desk, size: PageSize, fit: number, fitBy: Fit): PagePart {
