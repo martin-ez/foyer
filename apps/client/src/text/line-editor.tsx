@@ -38,7 +38,7 @@ import {
 import { FieldHandwriting } from "../ink/field-handwriting";
 import { BesideWords } from "../tasks/beside-words";
 import { KindMark } from "../tasks/list-row";
-import { OpenButton } from "../tasks/open-button";
+import { OpenBeside } from "../tasks/open-button";
 import { RingTick, StrikeThrough, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { fieldWidth, wordsHeight } from "./field-height";
 import {
@@ -242,18 +242,27 @@ export function LineEditor({
   }, [tuck?.serial]);
   const shifts = lifted ? shiftsOf(lifted) : noShifts;
   const hidden = lifted ? lifted.lines.slice(lifted.first, lifted.end).map(({ id }) => id) : [];
-  const besideOf = (line: Line, near: boolean): ReactNode => {
-    const named = line.text.trim() !== "" && slashQuery(line.text) === null;
-    const opens = line.kind === "task" && named && typing.opens(line.id);
-    if (!opens) return beside(line, near);
-    return (
-      <OpenButton
-        title={line.text}
-        shown={near || more(line.id)}
-        onOpen={() => typing.open(line.id)}
-      />
-    );
-  };
+  const besideOf =
+    (line: Line, near: boolean) =>
+    (words: TextStyle): ReactNode => {
+      const named = line.text.trim() !== "" && slashQuery(line.text) === null;
+      if (line.kind === "task" && named && typing.opens(line.id)) {
+        return (
+          <OpenBeside
+            text={line.text}
+            look={words}
+            shown={near || more(line.id)}
+            onOpen={() => typing.open(line.id)}
+          />
+        );
+      }
+      const made = beside(line, near);
+      return made === null || line.text === "" ? null : (
+        <BesideWords text={line.text} look={words}>
+          {made}
+        </BesideWords>
+      );
+    };
   const toolsOf = (line: Line): LineTools => ({
     scale: toolScale,
     handle:
@@ -839,7 +848,8 @@ function EditedLine({
   done: string | null;
   below: ReactNode;
   after: ReactNode;
-  beside: ReactNode;
+  /** What follows the line's words, set as `words`. */
+  beside: (words: TextStyle) => ReactNode;
   tucked: Tucked | null;
   over: boolean;
   fold: Motion;
@@ -1228,11 +1238,7 @@ function EditedLine({
                         {line.kind === "task" ? (
                           <StrikeThrough text={line.text} look={words} ink={ink} />
                         ) : null}
-                        {beside !== null && line.text !== "" ? (
-                          <BesideWords text={line.text} look={words}>
-                            {beside}
-                          </BesideWords>
-                        ) : null}
+                        {beside(words)}
                         {below}
                       </MovedView>
                     </MovedView>

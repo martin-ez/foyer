@@ -19,9 +19,8 @@ import { text, textState } from "../design/styles";
 import { colours, holdToLift, lines, radii, sizes, spacing } from "../design/tokens";
 import { spokenNote, titleOf } from "../notebook/notes";
 import { SpaceName } from "../spaces/space-tab";
-import { BesideWords } from "./beside-words";
 import type { Changing } from "./item-sheets";
-import { OpenButton } from "./open-button";
+import { OpenBeside } from "./open-button";
 import type { RowDetail } from "./row-details";
 import { useRowDrag } from "./row-drag";
 import type { RowGestures } from "./row-gestures";
@@ -139,9 +138,7 @@ export function ListRow({
             {inPlace ? null : <SecondLine space={space} details={details} />}
           </Pressable>
           {opens ? (
-            <BesideWords text={titleOf(item)} look={text.entry}>
-              <OpenButton title={titleOf(item)} shown={near || more} />
-            </BesideWords>
+            <OpenBeside text={titleOf(item)} look={text.entry} shown={near || more} />
           ) : null}
         </View>
         {onChange && inPlace ? (
