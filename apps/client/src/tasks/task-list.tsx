@@ -29,10 +29,9 @@ import { rowDetails } from "./row-details";
 import type { Point } from "./row-gestures";
 import { shownTree } from "./task-lists";
 
-/** A list named by its heading, of tasks and the items under them as rows, or `empty`. Items under
- *  an item fold away, as this device remembers. Given `spaces`, rows name their space, and in a
- *  list of one `day` leave its date out. A row's second line and space change it on a sheet. A bill
- *  paid by hand shows its amount, stays in the Budget space and has nothing to change in place. */
+/** A list named by its heading, of tasks, bills and the items under them as rows, or `empty`. Items
+ *  under an item fold away, as this device remembers. Given `spaces`, rows name their space, and in
+ *  a list of one `day` leave its date out. A task's second line and space change it on a sheet. */
 export function TaskList({
   heading,
   headingShown = true,

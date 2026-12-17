@@ -22,6 +22,7 @@ import {
   spaceList,
   spaceTree,
   stickerTickedBy,
+  tickable,
   tickedSinceShown,
   todayList,
   whoTicked,
@@ -113,6 +114,17 @@ describe("listedItems", () => {
     expect(listedItems({ items, spaces: [inbox], budget: null }).map(({ id }) => id)).toEqual([
       "a",
     ]);
+  });
+});
+
+describe("tickable", () => {
+  it("takes a task and a bill paid by hand, and leaves out other items", () => {
+    const note = create(ItemSchema, { ...task("c", inbox.id), kind: ItemKind.NOTE });
+
+    expect(tickable(task("a", inbox.id))).toBe(true);
+    expect(tickable(bill("b", "2026-11-17"))).toBe(true);
+    expect(tickable(bill("d", "2026-11-17", { paidByHand: false }))).toBe(false);
+    expect(tickable(note)).toBe(false);
   });
 });
 

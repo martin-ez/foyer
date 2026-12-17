@@ -55,4 +55,8 @@ describe("describeAmount", () => {
     expect(describeAmount(12000n, "", "en-US")).toBe("120");
     expect(describeAmount(1250n, "", "en-US")).toBe("12.50");
   });
+
+  it("says a hundredth of the amount with no symbol for a code that isn't a currency's", () => {
+    expect(describeAmount(12000n, "dollars", "en-US")).toBe("120");
+  });
 });

@@ -126,9 +126,8 @@ export function moreInHead(date: string, stickers: Iterable<Sticker>): number {
 }
 
 /** How many tasks and events this device sees on a day, so hidden ones aren't counted: the tasks
- *  dated that day, with a time or not, and those with stickers on its page, such as a repeating
- *  task's on a day it was ticked; and the events with stickers on its page. A bill paid by hand
- *  due that day counts as a task. */
+ *  and bills paid by hand due that day, those with stickers on its page, such as a repeating task's
+ *  on a day it was ticked, and the events with stickers on its page. */
 export function countOnDay(
   date: string,
   items: Iterable<Item>,

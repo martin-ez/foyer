@@ -8,9 +8,8 @@ import { describeRepeatBriefly, repeatOf } from "./repeats";
 export type RowDetail = { text: string; overdue?: boolean };
 
 /** What an item's second line in a list says, part by part: a task's date, or since when it's
- *  overdue, its time and repeat; a bill paid by hand's date, or since when it's overdue, and "by
- *  hand"; an event's days and times. `today` is the device's date. A list of one `day`, such as
- *  Today's, leaves that day's date out, since every item there is on it. */
+ *  overdue, its time and repeat; a bill's date the same way, and "by hand"; an event's days and
+ *  times, all as on the device's `today`. A list of one `day` leaves that day's date out. */
 export function rowDetails(
   item: Item,
   { today, day, locale }: { today: string; day?: string; locale?: string },

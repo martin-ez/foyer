@@ -17,7 +17,7 @@ export function billsInOrder(spaceId: string, items: Iterable<Item>): Item[] {
 
 /** An amount in a currency's minor units, such as cents, as people read it, such as "$120" or
  *  "$12.50": with the currency's symbol, and its fraction only when there is one. Without a
- *  currency, or with one this device doesn't know, a minor unit is a hundredth, with no symbol. */
+ *  currency, or with a code that isn't one, a minor unit is a hundredth, with no symbol. */
 export function describeAmount(amount: bigint | number, currency: string, locale?: string): string {
   const known = currency === "" ? null : currencyFormat(locale, currency);
   const digits = known?.resolvedOptions().maximumFractionDigits ?? 2;
@@ -35,14 +35,21 @@ function currencyFormat(
   options: Intl.NumberFormatOptions = {},
 ): Intl.NumberFormat | null {
   const style = { ...options, style: "currency", currency } as const;
-  for (const currencyDisplay of ["narrowSymbol", "symbol"] as const) {
-    try {
-      return new Intl.NumberFormat(locale, { ...style, currencyDisplay });
-    } catch {
-      // A display this device's Intl doesn't offer, or a currency it doesn't know.
-    }
+  return (
+    numberFormat(locale, { ...style, currencyDisplay: "narrowSymbol" }) ??
+    numberFormat(locale, { ...style, currencyDisplay: "symbol" })
+  );
+}
+
+function numberFormat(
+  locale: string | undefined,
+  options: Intl.NumberFormatOptions,
+): Intl.NumberFormat | null {
+  try {
+    return new Intl.NumberFormat(locale, options);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 function kindPlace(item: Pick<Item, "budgetKind">): number {

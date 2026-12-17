@@ -45,9 +45,8 @@ export type RowMoving = {
 };
 
 /** An item as a row, indented by its depth: its tick, ticket or page, its title, crossed out in
- *  `ticked` once ticked, its second line, after its `space` where spaces meet, and its `amount` on
- *  the right, for a bill. Tapping it opens it, given `onOpen`, but with `onChange` its second line
- *  and space change it in place. `moving` lets it move. */
+ *  `ticked` once ticked, its second line, after its `space`, and a bill's `amount`. Tapping it
+ *  opens it, given `onOpen`, but with `onChange` its second line and space change it in place. */
 export function ListRow({
   item,
   depth,

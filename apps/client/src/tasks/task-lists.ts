@@ -12,10 +12,9 @@ export function tickable(item: Pick<Item, "kind" | "paidByHand">): boolean {
   return item.kind === ItemKind.TASK || isBill(item);
 }
 
-/** The ids of the tasks that are done: those with a completion for their current occurrence,
- *  which is a repeating task's date, and none for a task that doesn't repeat. A task turned into
- *  a note or an event keeps its completions, but isn't done. A bill paid by hand is done as a
- *  repeating task is. */
+/** The ids of the tasks and bills that are done: those with a completion for their current
+ *  occurrence, a repeating task's or a bill's date, and none for a task that doesn't repeat. A task
+ *  turned into a note or an event keeps its completions, but isn't done. */
 export function doneTasks(
   items: ReadonlyMap<string, Item>,
   completions: Iterable<Completion>,
@@ -208,9 +207,8 @@ export function daySpaces<S>(state: { spaces: readonly S[]; budget?: S | null })
 }
 
 /** The open tasks dated `today`, an ISO 8601 date, or earlier: overdue first, then those with a
- *  time, earliest first, then the rest, each by space in card order, then in list order. `done`
- *  holds the ids of the tasks that are done. Events under tasks aren't listed. The Budget space,
- *  among `spaces`, gives its bills paid by hand, as repeating tasks, in its list's order. */
+ *  time, earliest first, then the rest, each by space in card order, then in list order, the Budget
+ *  space giving its bills. `done` holds the ids of those done. Events under tasks aren't listed. */
 export function todayList(
   today: string,
   spaces: readonly Space[],
@@ -241,9 +239,9 @@ export function dayList(
     .sort((a, b) => group(a) - group(b) || (group(a) === 1 ? a.time.localeCompare(b.time) : 0));
 }
 
-/** The tasks a list showed open, in `shown`, that have been ticked since: each still a task, or a
- *  bill paid by hand, in `items`, with a completion for the occurrence it was shown at. Each is given as it is now but on
- *  the date it was shown at, as a repeating task's tick moves it on, with who ticked it. */
+/** The tasks a list showed open, in `shown`, ticked since: each still a task or a bill in `items`,
+ *  with a completion for the occurrence it was shown at. Each is given as it is now but on the date
+ *  it was shown at, as a repeating task's tick moves it on, with who ticked it. */
 export function tickedSinceShown(
   shown: ReadonlyMap<string, Item>,
   items: ReadonlyMap<string, Item>,

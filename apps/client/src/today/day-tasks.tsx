@@ -15,10 +15,9 @@ import { tickedTheLast } from "./all-done";
 import { AllDoneNote, useAllDone } from "./all-done-note";
 import { todayTitle } from "./today-title";
 
-/** The open tasks of `day`, from every space that isn't archived, and the bills paid by hand due
- *  then, as Today lists them, under `before`, clear of the pile of papers at its foot on a phone. A
- *  task ticked while its view is in front stays, crossed out, until another view or day is shown. A
- *  task held can be carried to another space's card. */
+/** The open tasks and bills of `day`, as Today lists them, under `before`, clear of the pile of
+ *  papers at its foot on a phone. One ticked while its view is in front stays, crossed out, until
+ *  another view or day is shown. A task held can be carried to another space's card. */
 export function DayTasks({
   day,
   today,
