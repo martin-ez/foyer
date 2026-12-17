@@ -80,10 +80,6 @@ export type LineLooks = {
 
 type Part = { key: string; fresh: boolean; by: number };
 
-/** Lines lifted off the others: the line held, with the lines it lifts, from `first` to just
- *  before `end`, the lines as they were and were laid out when it lifted, where the finger lifted
- *  it, in the window, where it would land now, and whether the tray of spaces carries it. It's held
- *  in the hand, landing among or away from the others, or settling where the tray took it. */
 type Lifting = {
   serial: number;
   lineId: string;
@@ -101,11 +97,8 @@ type Lifting = {
 type LaidOut = { height: number; width: number };
 
 /** The lines a place holds, each typed in its own field in the place's look, with the tools to type
- *  them, but for the lines `writers` gives to others. A line is lifted, with the lines under it, by
- *  its grip or a finger held on it, and lands where the lines part, or where the place puts lines
- *  let go away from them, or in a space's card the tray of spaces carries it to. `scale` gives how
- *  many screen points a line's point is now, `toolScale` how many as the lines rest, and `doneBy`
- *  who ticked a task. */
+ *  them, but for the lines `writers` gives to others. `scale` gives how many screen points a line's
+ *  point is now, `toolScale` how many as the lines rest, and `doneBy` who ticked a task. */
 export function LineEditor({
   typing,
   looks,
@@ -226,10 +219,7 @@ function shiftsOf(lifted: Lifting): ReadonlyMap<string, number> {
   return new Map(lifted.lines.map(({ id }, index) => [id, shifts[index] ?? 0]));
 }
 
-/** Where `lines` lie, stacked down from the top of their view, each `placed` as high as it was last
- *  laid out under the space above it. A web view tells its size again only as it changes, not as it
- *  moves, so where each lies is worked out rather than kept. */
-function laidOutDown(
+function stackedByHeight(
   lines: readonly Line[],
   placed: readonly LaidOut[],
   looks: LineLooks,
@@ -249,21 +239,14 @@ function homeOf(lifted: Pick<Lifting, "first" | "lines">): { to: number; depth: 
 }
 
 type LineLifting = {
-  /** The lines lifted now, or null. */
   lifted: Lifting | null;
-  /** Where the lifted lines lie, from where they lay, in the lines' points. */
   at: { x: Motion; y: Motion };
-  /** Where each line was last laid out among the others, by its id. */
   laidOut: Map<string, LaidOut>;
-  /** Each line's view, by its id. */
   views: Map<string, HostInstance>;
-  /** What lifts the line `lineId`, and moves it until it lands. */
   liftOf(lineId: string): LineLift;
-  /** Whether a tap on a grip just now only let go of its line, and opens nothing. */
   gripTapped(): boolean;
 };
 
-/** Lifting lines off the others in `typing`'s lines and landing them, as `LineEditor` does. */
 function useLineLifting(
   typing: LineTyping,
   looks: LineLooks,
@@ -384,7 +367,7 @@ function useLineLifting(
       const each = current.lines.map(({ id }) => laidOut.get(id));
       if (each.some((line) => line === undefined)) return;
       const placed = each as LaidOut[];
-      const laid = laidOutDown(current.lines, placed, shown);
+      const laid = stackedByHeight(current.lines, placed, shown);
       const head = placed[range.first];
       const headTop = laid[range.first];
       if (!head || !headTop) return;
@@ -488,19 +471,17 @@ function useLineLifting(
     laidOut,
     views,
     liftOf,
-    gripTapped: () => live.current !== null || Date.now() - endedAt.current < gripAfterLift,
+    gripTapped: () => live.current !== null || Date.now() - endedAt.current < gripTapsLetGoForMs,
   };
 }
 
-/** How long after lines land a tap on a grip still only let go of them, in milliseconds. */
-const gripAfterLift = 300;
+const gripTapsLetGoForMs = 300;
 
 function sameLanding(one: LineLanding, other: LineLanding): boolean {
   if (typeof one === "string" || typeof other === "string") return one === other;
   return one.to === other.to && one.depth === other.depth;
 }
 
-/** The lines lifted, drawn over the others on a slip of paper that follows the finger. */
 function LiftedOver({
   lifted,
   lifting,
@@ -551,9 +532,6 @@ type LineTools = {
   words: boolean;
 };
 
-/** How a line moves while lines are lifted: what lifts it, how far down it's moved as the others
- *  part, at once or at Settle, whether it's hidden as it's lifted, where it's laid out, its view,
- *  and whether a tap on its grip only let go of it. */
 type LineMoving = {
   lift: LineLift;
   shift: number;

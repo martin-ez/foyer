@@ -272,10 +272,9 @@ export function liftedWith(
   return first < 0 ? null : { first, end: underEnd(lines, { first, last: first }) };
 }
 
-/** How far in the line `lineId`, lifted with what's under it, can land in the gap before the
- *  `to`th of the other lines, or after them all: from `least` to `most` steps, so that it never
- *  takes the line below it under it, nor goes further in than under the line above, and every line
- *  it lifts keeps to the steps the place allows its kind. Null where it can't land at all. */
+/** How far in, from `least` to `most` steps, the line `lineId` lifted with what's under it can land
+ *  before the `to`th of the other lines: never taking the line below under it, nor past under the
+ *  line above, nor its lines past their kinds' steps. Null where it can't land at all. */
 export function landingDepths(
   lines: readonly Line[],
   rules: LineRules,

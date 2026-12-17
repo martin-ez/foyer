@@ -217,8 +217,6 @@ async function lineWith(page: Page, words: string): Promise<Locator> {
   throw new Error(`No line says ${words}`);
 }
 
-/** Lifts the line `words`, by its grip with the mouse on an iPad's viewport or by a finger held on
- *  it on a phone's, moves it `by` this far, calling `meanwhile` while it's held, and lets it go. */
 async function liftLine(
   page: Page,
   words: string,
@@ -258,10 +256,13 @@ test("a line's grip, or a finger held on it, lifts it with the lines under it, a
     saveScreenshot(page, testInfo, "typing-line-lifted"),
   );
   await expectLines(page, ["Shopping", "Eggs", "Milk", "Oat"]);
+  await expect(page.getByRole("menu", { name: "This line" })).toBeHidden();
 
   await liftLine(page, "Eggs", { x: 60, y: row * 2.2 });
   await expectLines(page, ["Shopping", "Milk", "Oat", "Eggs"]);
   await expect(page.getByRole("textbox", { name: "Bulleted item" }).last()).toHaveValue("Eggs");
+  const leftOf = async (words: string) => (await boxOf(await lineWith(page, words))).x;
+  expect(await leftOf("Eggs")).toBeGreaterThan(await leftOf("Milk"));
 });
 
 test("a line let go away from its text lands on the page's guides as text of its own", async ({

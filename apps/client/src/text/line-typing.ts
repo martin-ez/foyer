@@ -64,9 +64,8 @@ export type LinePlace = {
 };
 
 /** Where lines lifted off the others land away from them: the line `lineId`, with what's under it,
- *  its top-left corner moved to `corner`, in the lines' points from the top-left corner of the
- *  first, lands at the corner `at` gives, or can't land there when it gives null. `land` puts it
- *  there, out of the lines. */
+ *  its corner moved to `corner` from the first line's, lands at the corner `at` gives, or nowhere
+ *  when it gives null, and `land` puts it there, out of the lines. */
 export type LinesAway = {
   at(lineId: string, corner: LinePoint): LinePoint | null;
   land(lineId: string, corner: LinePoint): void;

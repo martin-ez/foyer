@@ -13,9 +13,9 @@ import { RingTick, useTickInk } from "../tasks/tick-ink";
 import type { LineLooks } from "./line-editor";
 import type { Line } from "./lines";
 
-/** The words of lines lifted off the others, each with its mark, as the place sets them, stepped
- *  in from the first as they lie under it. `markers` gives each line's mark, and `doneBy` who ticked
- *  a task. Drawn with views alone, so it can follow a finger anywhere. */
+/** The words of lines lifted off the others, each with its mark from `markers`, as the place sets
+ *  them, stepped in from the first as they lie under it, with who ticked a task from `doneBy`.
+ *  Drawn with views alone, so it can follow a finger anywhere. */
 export function LiftedWords({
   lines,
   markers,

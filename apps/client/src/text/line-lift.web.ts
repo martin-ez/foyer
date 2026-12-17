@@ -4,9 +4,9 @@ import { holdToLift } from "../design/tokens";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { type LiftedBy, type LineLift, liftSlop } from "./line-lifting";
 
-/** Lets a finger lift a line by holding it still, or a pointer by its grip as soon as it moves, even
- *  off the grip. Until then, a touch scrolls or swipes and the grip is tapped as usual; once a line
- *  is let go, the click that follows does nothing. */
+/** Lets a finger lift a line by holding it still, or a pointer by its grip as soon as it moves,
+ *  even off the grip. Until then, a touch scrolls or swipes and the grip is tapped as usual; once a
+ *  line is let go, the click that follows does nothing. */
 export function useLineLift(
   lift: LineLift,
   enabled: boolean,

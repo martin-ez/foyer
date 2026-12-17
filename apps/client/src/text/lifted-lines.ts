@@ -12,10 +12,9 @@ export type LineLanding = { to: number; depth: number } | "away" | "nowhere";
 /** A point, in the lines' points. */
 export type LinePoint = { x: number; y: number };
 
-/** Where the line `lineId`, lifted with what's under it from where it's laid out and moved `by` this
- *  far since, lands among the other lines: past each line whose middle it has moved past, as the
- *  others close up behind it, at the depth nearest its own moved `step`s along, of those it can
- *  take there. A gap it can't land in at all gives way to the nearest it can. */
+/** Where the line `lineId`, lifted with what's under it and moved `by` this far, lands among the
+ *  others as they close up: past each line whose middle it passed, `step`s in as far as it moved
+ *  along and may there, or else in the nearest gap it can land in. */
 export function landingAmong(
   lines: readonly Line[],
   rules: LineRules,

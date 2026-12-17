@@ -1238,11 +1238,9 @@ export class HouseholdSync {
     return newGroupId;
   }
 
-  /** Takes lines out of a text group to a group of their own on its page, with its corner `at` and
-   *  as wide as theirs, as one action, as when someone lets lines they lifted go away from the
-   *  others: the lines move there in their order, and change to how they're given, such as stepped
-   *  out. When they're all the group's lines, the group moves there itself. Returns the id of the
-   *  group they're in, or null if they aren't all the group's. */
+  /** Takes lines out of a text group, in one action, to a group as wide on its page with its corner
+   *  `at`, or moves the group there when they're all its lines, each changed to how it's given.
+   *  Returns the id of the group they're in, or null if they aren't all the group's. */
   liftOutLines(groupId: string, lines: readonly Line[], at: Point): string | null {
     const group = this.#state.textGroups.get(groupId);
     const blocks = blocksIn(groupId, this.#state.textBlocks);
