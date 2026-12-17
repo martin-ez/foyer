@@ -25,7 +25,7 @@ import { handleDevLink } from "../shell/dev-links";
 import { type Bound, PageDrawing, type Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { usePageMap } from "./page-map";
-import { PageScale, SheetRoom, SheetScale } from "./page-scale";
+import { PageScale, SheetRoom, SheetScale, ShownPart } from "./page-scale";
 import { swipeAfterPoints } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import { changesPaper, type PaperWay, paperWayOf, usePaperChange } from "./paper-change";
@@ -205,14 +205,22 @@ export function PageSheet({
     const zoom = zoomed.current ?? fitted.current;
     return spread !== undefined && zoom * sized.current.width >= spread.edge - spreadSlop;
   };
-  const tellMap = () => {
-    const shown = shownView.current;
-    if (!map || !shown) return;
-    const camera = {
+  const cameraNow = useCallback(
+    () => ({
       x: -shownAcross.current,
       y: -shownFrom.current,
       scale: zoomed.current ?? fitted.current,
-    };
+    }),
+    [],
+  );
+  const shownNow = useCallback(() => {
+    const shown = shownView.current;
+    return shown ? shownPart(cameraNow(), shown) : null;
+  }, [cameraNow]);
+  const tellMap = () => {
+    const shown = shownView.current;
+    if (!map || !shown) return;
+    const camera = cameraNow();
     map.follow(
       shownPart(camera, shown),
       sized.current,
@@ -613,7 +621,9 @@ export function PageSheet({
               ))}
               <View style={[sheet, styles.above]}>
                 <PageScale value={scale}>
-                  <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{children}</SheetScale>
+                  <ShownPart value={shownNow}>
+                    <SheetScale value={sharp.rest?.zoom ?? (fit || 1)}>{children}</SheetScale>
+                  </ShownPart>
                 </PageScale>
                 {layers.map(({ level, drawn }) => (
                   <View key={level} style={[sheet, styles.layer, { zIndex: level }]}>

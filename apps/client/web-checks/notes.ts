@@ -217,16 +217,22 @@ export async function stickOnNotebookPage(
   await expect(blankSticker(page)).toHaveCount(0);
 }
 
-/** Opens Stick on this page for the open notebook page, `sheet`, which has something stuck on it,
- *  to take it off: with / on its paper, above where stickers go, then Take a sticker off. */
-export async function takeOffNotebookPage(page: Page, sheet: Locator) {
-  await tapThePaper(page, sheet, { x: 0.5, y: 0.35 });
-  await page.keyboard.type("/take");
-  await page
-    .getByRole("menu", { name: "Turn into", exact: true })
-    .getByRole("menuitem", { name: "Take a sticker off" })
-    .click();
-  await expect(page.getByRole("dialog", { name: "Stick on this page" })).toBeVisible();
+/** Drags the sticker `sticker` with a mouse off the open notebook page `sheet`, onto its desk at
+ *  its left edge, and lets it go there, which takes it off the page unless it's its item's place. */
+export async function dropOffThePage(page: Page, sheet: Locator, sticker: Locator) {
+  await lyingStill(sheet);
+  const desk = await boxOf(sheet);
+  const box = await boxOf(sticker);
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(desk.x + 4, from.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+/** The message at the foot of the view that says what was just done, such as with Undo. */
+export function message(page: Page, said: string): Locator {
+  return page.getByRole("status").filter({ hasText: said });
 }
 
 /** Makes a note in the open notebook on its fresh page, by typing `first` on it or by doing what
@@ -243,16 +249,6 @@ export async function newNote(
   await renameNote(page, title);
   await expect(notePage(page, title, 1)).toBeVisible();
   await saved(page);
-}
-
-/** The sheet that sticks things on the open page, with what's stuck on it. */
-export function stickingSheet(page: Page): Locator {
-  return page.getByRole("dialog", { name: "Stick on this page" });
-}
-
-/** The list of what's stuck on the open page, on its sticking sheet. */
-export function stuckHere(page: Page): Locator {
-  return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
 }
 
 /** Makes a note named `note` in the notebook of `space`, its view open, with the task `task`'s
