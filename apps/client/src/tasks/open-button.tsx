@@ -31,11 +31,7 @@ export function OpenBeside({
   );
 }
 
-/** The round button beside a task's title, with a few lines in it, that opens the task's document,
- *  named by the task's `title` for screen readers. It fades in, and out once not `shown`, then
- *  `onGone`; out of sight it takes no touches. Without `onOpen` it's only drawn, beside the title
- *  of a row that opens the task wherever it's tapped. */
-export function OpenButton({
+function OpenButton({
   title,
   shown,
   onOpen,

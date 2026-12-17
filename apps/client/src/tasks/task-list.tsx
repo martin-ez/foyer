@@ -30,8 +30,7 @@ import { shownTree } from "./task-lists";
 
 /** A list named by its heading, of tasks and the items under them as rows, or `empty`. Items under
  *  an item fold away, as this device remembers. Given `spaces`, rows name their space, and in a
- *  list of one `day` leave its date out. A row's second line and space change it on a sheet, and a
- *  task's round button opens it, shown while its document holds what the list doesn't. */
+ *  list of one `day` leave its date out. A row's second line and space change it on a sheet. */
 export function TaskList({
   heading,
   headingShown = true,

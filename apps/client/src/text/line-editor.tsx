@@ -146,9 +146,8 @@ type Tucked = {
 };
 
 /** The lines a place holds, each typed in its own field in the place's look, a note's or an event's
- *  title opening it, and a task the place opens with a round button beside its title, with the
- *  tools to type them, but for the lines `writers` gives to others. `scale` gives how many screen
- *  points a line's point is now, `toolScale` how many at rest. */
+ *  title opening it, with the tools to type them, but for the lines `writers` gives to others.
+ *  `scale` gives how many screen points a line's point is now, `toolScale` how many at rest. */
 export function LineEditor({
   typing,
   looks,
@@ -848,7 +847,6 @@ function EditedLine({
   done: string | null;
   below: ReactNode;
   after: ReactNode;
-  /** What follows the line's words, set as `words`. */
   beside: (words: TextStyle) => ReactNode;
   tucked: Tucked | null;
   over: boolean;

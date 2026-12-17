@@ -45,8 +45,7 @@ export type RowMoving = {
 
 /** An item as a row, indented by its depth: its tick, ticket or page, its title, crossed out in
  *  `ticked` once ticked, and its second line, after its `space` where spaces meet. Tapping it opens
- *  it, which a task's round button beside its title says, but with `onChange` its second line and
- *  space change it in place. `moving` lets it move. */
+ *  it, but with `onChange` its second line and space change it in place. `moving` lets it move. */
 export function ListRow({
   item,
   depth,

@@ -125,9 +125,8 @@ export function whatItemsHold(
 }
 
 /** How a space's list takes typed lines: items step in under items up to `listDepth` steps, list
- *  items under list items, the rest never, and Return after a heading or an item makes a task. A
- *  line under an item is only ever a task, as text goes in the item's document. A stored task keeps
- *  its kind while `holding` says what it holds; a note or an event always does. */
+ *  items under list items, the rest never, and Return after a heading or an item makes a task, the
+ *  only kind under an item. A stored item keeps its kind, a task only while `holding` says. */
 export function listRules(document: ListDocument, holding: ReadonlyMap<string, string>): LineRules {
   return {
     kinds: listKinds,
@@ -410,11 +409,6 @@ type Plan = {
   as: "line" | "item" | "skip" | { after: string | null };
 };
 
-/** A position for an item placed among the items under a parent after the one at `before`, or
- *  first when null, and before the one at `next`, or last when null, that keeps it next to them in
- *  the parent's document, whose lines of text, at the positions `inside`, the list doesn't show:
- *  right after the item before it, ahead of any line that follows that item, or right before the
- *  item after it when it's first, or at the document's end when it's alone. */
 function placeAmong(inside: readonly string[], before: string | null, next: string | null): string {
   if (before !== null) {
     const line = inside.find((position) => position > before);

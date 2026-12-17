@@ -195,11 +195,11 @@ export const sizes = {
   /** A row in a list: its round tick's width, and how far each level of items under an item is
    *  indented. */
   row: { tick: 22, indent: 28 },
-  /** The tools for typing lines, in screen points: the lifted menus, `wide` where a choice says its
-   *  keys, the handle in a line's margin `gap` before it, the strip over selected words with square
-   *  buttons, and the strip over a touch keyboard, its buttons at least `button` wide and `press`
-   *  tall. */
+  /** The tools for typing lines, in screen points: the lifted menus, the handle in a line's margin
+   *  `gap` before it, the strip over selected words with square buttons, and the strip over a touch
+   *  keyboard, its buttons at least `button` wide and `press` tall. */
   typing: {
+    /** A lifted menu, `wide` where a choice in it shows its keys, such as ⌘ Return. */
     menu: { width: 220, wide: 300, row: 36, mark: 24 },
     handle: { add: 24, grip: 22, height: 28, gap: 8 },
     words: { height: 40, button: 32 },
@@ -575,15 +575,15 @@ export const listLooks: Record<
 };
 
 /** A space's list: how far a line steps in, which is as wide as the column before a title, a
- *  task's ring, the thread down from a parent's ring, the ring counting its subtasks done, the
- *  round button beside a task's title that opens it, with how far it sits from the title, the
- *  lines in it and their ink, and its rim, and the line that offers a new task with the room its +
- *  takes. */
+ *  task's ring, the thread down from a parent's ring, the ring counting its subtasks done, and the
+ *  line that offers a new task with the room its + takes. */
 export const listText = {
   step: sizes.row.tick + spacing.medium,
   ring: sizes.row.tick,
   thread: { width: lines.hairline, colour: colours.rule },
   subtasks: { ring: 11, gap: spacing.extraSmall, done: colours.faint, track: colours.rule },
+  /** The round button beside a task's title that opens it: how far it sits from the title, the
+   *  lines in it and their ink, and its rim. */
   open: {
     size: sizes.mark.medium,
     gap: 6,

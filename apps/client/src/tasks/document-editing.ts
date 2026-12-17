@@ -27,8 +27,7 @@ export type DocumentEditing = {
 
 /** Types in the document of `item` unless `readOnly`, an empty task's starting with a task line.
  *  `onOpen`, `onTick` and `onDate` open, tick and date the items under it. Where it `waits`, the
- *  caret waits as it opens: at its end, in a new task line after a task's lines, or in a new line
- *  of text. */
+ *  caret waits as it opens: in a new task line after a task's lines, or in a new line of text. */
 export function useDocumentEditing({
   item,
   state,

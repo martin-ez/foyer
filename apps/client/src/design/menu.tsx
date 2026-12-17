@@ -249,8 +249,7 @@ export function Lifted({
 
 /** A small menu lifted out of what opens it, such as the / menu under the caret or a line's own
  *  menu beside its grip, on sticker paper, named by `label` for screen readers, with a `heading`
- *  over its rows when there's one to say what they do, and a `note` under them when there's more
- *  to say. `wide` when its rows say more than their names, such as their keys. */
+ *  over its rows and a `note` under them where there's one, `wide` when its rows say their keys. */
 export function LiftedMenu({
   label,
   heading,
