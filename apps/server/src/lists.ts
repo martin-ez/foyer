@@ -1,4 +1,12 @@
-import { isId, itemTitleProblem, listLinePositionProblem, listLineProblem } from "@foyer/shared";
+import {
+  isId,
+  itemTitleProblem,
+  listLinePositionProblem,
+  listLineProblem,
+  newId,
+  orderBetween,
+  writeBlockMarkdown,
+} from "@foyer/shared";
 import type {
   ListLineCreate,
   ListLineDelete,
@@ -161,8 +169,8 @@ export function turnListLineIntoTask(
 }
 
 const notPlain =
-  "Only a task with nothing to lose can be turned into a line: no ticks, stickers, date, " +
-  "description, page, or anything under it.";
+  "Only a task with nothing to lose can be turned into a line: no ticks, stickers, date, or " +
+  "anything under it.";
 
 /** Turns a task with nothing to lose into a line with the same id, space, parent, position and
  *  creator, holding `markdown`. Refused for any other item, so a tick or a sticker added on another
@@ -181,19 +189,16 @@ export function turnTaskIntoListLine(
   if (item.kind !== "task") return { refused: "Only a task can be turned into a line." };
   const [task] = sql
     .exec<TaskToTurn>(
-      `SELECT items.description, items.position, items.created_by, items.created_at,
+      `SELECT items.position, items.created_by, items.created_at,
          EXISTS (SELECT 1 FROM completions WHERE item_id = items.id)
          OR EXISTS (SELECT 1 FROM stickers WHERE item_id = items.id)
-         OR EXISTS (SELECT 1 FROM pages WHERE item_id = items.id)
          OR EXISTS (SELECT 1 FROM items AS under WHERE under.parent_id = items.id)
          OR EXISTS (SELECT 1 FROM list_lines WHERE parent_id = items.id) AS holds
        FROM items WHERE items.id = ?`,
       turn.itemId,
     )
     .toArray();
-  if (!task || task.holds || item.date !== null || task.description !== "") {
-    return { refused: notPlain };
-  }
+  if (!task || task.holds || item.date !== null) return { refused: notPlain };
 
   const seq = nextSeq(sql);
   sql.exec("DELETE FROM last_ticks WHERE item_id = ?", turn.itemId);
@@ -224,7 +229,6 @@ export function turnTaskIntoListLine(
 }
 
 type TaskToTurn = {
-  description: string;
   position: string;
   created_by: string | null;
   created_at: number;
@@ -332,4 +336,77 @@ function buryLine(sql: SqlStorage, lineId: string, visibleTo: string | null, seq
     visibleTo,
     seq,
   );
+}
+
+/** Moves each task's description into its document, as its first lines of text, one for each line
+ *  of the description that isn't blank, before everything under it, and clears the description:
+ *  tasks keep their words in their document. Does nothing when no task has a description. */
+export function moveDescriptionsIntoDocuments(storage: DurableObjectStorage): void {
+  const { sql } = storage;
+  const tasks = sql
+    .exec<{ id: string; space_id: string; description: string; created_by: string | null }>(
+      `SELECT id, space_id, description, created_by FROM items
+       WHERE kind = 'task' AND description != '' ORDER BY id`,
+    )
+    .toArray();
+  if (tasks.length === 0) return;
+  const seq = nextSeq(sql);
+  const setter: Setter = { at: Date.now(), changeId: newId() };
+  const [anyone] = sql
+    .exec<{ id: string }>("SELECT id FROM members ORDER BY joined_at, id LIMIT 1")
+    .toArray();
+  for (const task of tasks) {
+    const createdBy = task.created_by ?? anyone?.id;
+    const paragraphs = task.description
+      .split(/\r?\n/)
+      .map((text) => text.trim())
+      .filter((text) => text !== "");
+    if (createdBy !== undefined && paragraphs.length > 0) {
+      const [first] = sql
+        .exec<{ position: string }>(
+          `SELECT min(position) AS position FROM (
+             SELECT position FROM items WHERE parent_id = ?
+             UNION ALL SELECT position FROM list_lines WHERE parent_id = ?)`,
+          task.id,
+          task.id,
+        )
+        .toArray();
+      const before = first?.position ?? null;
+      let after: string | null = null;
+      for (const text of paragraphs) {
+        const position = orderBetween(after, before);
+        insertLine(sql, {
+          id: newId(),
+          spaceId: task.space_id,
+          parentId: task.id,
+          position,
+          markdown: textLineOf(text),
+          createdBy,
+          createdAt: setter.at,
+          setter,
+          seq,
+        });
+        after = position;
+      }
+    }
+    sql.exec(
+      `UPDATE items SET description = '', description_at = ?, description_change_id = ?, seq = ?
+       WHERE id = ?`,
+      setter.at,
+      setter.changeId,
+      seq,
+      task.id,
+    );
+  }
+}
+
+function textLineOf(text: string): string {
+  const write = (words: string) =>
+    writeBlockMarkdown({
+      kind: "paragraph",
+      indent: 0,
+      runs: [{ text: words, bold: false, italic: false }],
+    });
+  const whole = write(text);
+  return listLineProblem(whole) === null ? whole : write(Array.from(text).slice(0, 5_000).join(""));
 }

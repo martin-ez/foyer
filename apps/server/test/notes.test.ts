@@ -276,7 +276,7 @@ describe("a note's pages", () => {
     const committed = await device.push(pageCreate(addedPage(task)));
 
     expect(resultOf(committed.results[0])).toEqual({
-      refused: "Only a note has pages added to it.",
+      refused: "Only a note has pages: a task or an event opens as its document.",
     });
     expect(await device.updates()).toEqual([]);
   });
@@ -299,7 +299,7 @@ describe("a note's pages", () => {
     const committed = await device.push(pageCreate(addedPage(idOf(dinner))));
 
     expect(resultOf(committed.results[0])).toEqual({
-      refused: "Only a note has pages added to it.",
+      refused: "Only a note has pages: a task or an event opens as its document.",
     });
   });
 
@@ -421,20 +421,10 @@ describe("deleting a page added to a note", () => {
     });
   });
 
-  it.each([
-    ["a day page", async () => dayPageId("2026-11-30")],
-    [
-      "a task's body page",
-      async (device: Device, inbox: string) =>
-        itemPageId(await newItem(device, inbox, ItemKind.TASK)),
-    ],
-  ])("refuses %s", async (_, pageOf) => {
+  it("refuses a day page", async () => {
     const device = await connect(alex);
-    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const pageId = await pageOf(device, inbox);
-    const [kind = "", id = ""] = pageId.split(":");
-    const page = kind === "day" ? { pageId, kind: PageKind.DAY, ...a4Portrait } : firstPage(id);
-    await device.push(pageCreate(page));
+    const pageId = dayPageId("2026-11-30");
+    await device.push(pageCreate({ pageId, kind: PageKind.DAY, ...a4Portrait }));
     await device.updates();
 
     const committed = await device.push(pageDelete(pageId));

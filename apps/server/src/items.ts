@@ -52,6 +52,8 @@ import { buryGroups, textOnPagesOf } from "./text";
 const badDate = "A task's date must be a day, as in “2026-11-17”.";
 const badTime = "A task's time must be hours and minutes, as in “19:00”.";
 
+const taskHasNoDescription = "A task has no description: its words are lines of its document.";
+
 /** What an item is, as the household stores it. */
 export type ItemKindName = "task" | "event" | "note";
 
@@ -73,6 +75,7 @@ export function createItem(
   const titleProblem = kind === "note" ? noteTitleProblem(title) : itemTitleProblem(title);
   const problem = titleProblem ?? itemDescriptionProblem(item.description);
   if (problem) return { refused: problem };
+  if (kind === "task" && item.description !== "") return { refused: taskHasNoDescription };
   const event = item.kind === ItemKind.EVENT;
   const time = event ? eventTimeIn(item) : null;
   if (time && "problem" in time) return { refused: time.problem };
@@ -369,6 +372,9 @@ export function setItemField(
   const untitled =
     field === "title" && found.item.kind !== "note" && itemTitleProblem(value.trim());
   if (untitled) return { refused: untitled };
+  if (field === "description" && found.item.kind === "task" && value !== "") {
+    return { refused: taskHasNoDescription };
+  }
   if (field === "date" && found.item.kind === "event") return { refused: eventDateIsSet };
   if (field === "date" && found.item.kind === "note") return { refused: noteHasNoDate };
   if (field === "time" && found.item.kind !== "task") {

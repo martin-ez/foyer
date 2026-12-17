@@ -14,7 +14,8 @@ message Item {
   string space_id = 3;
   // Trimmed, never blank, and at most 500 Unicode code points.
   string title = 4;
-  // Plain text of at most 10,000 Unicode code points, or empty.
+  // An event's description, as Google Calendar holds it: plain text of at most 10,000 Unicode code
+  // points, or empty. Always empty for a task, whose words are lines of its document, and a note.
   string description = 5;
   // A day, as a plain ISO 8601 date such as "2026-11-17", with no time or time zone. Empty when it
   // has none. An event's is the day it starts in its Google calendar's time zone, which only the
@@ -65,13 +66,15 @@ enum RepeatFrom {
   REPEAT_FROM_COMPLETION = 2;
 }
 
-// What an item is. Turning an item into another kind, as ItemSetKind turns a task, keeps its id,
-// its stickers and its pages.
+// What an item is. Turning an item into another kind, as ItemSetKind turns a task, keeps its id
+// and its stickers.
 enum ItemKind {
   ITEM_KIND_UNSPECIFIED = 0;
-  // Something to do, which can be ticked.
+  // Something to do, which can be ticked. It opens as its document: the list lines and items
+  // under it.
   ITEM_KIND_TASK = 1;
-  // Something that happens at a time, such as an appointment.
+  // Something that happens at a time, such as an appointment. It opens as its document, as a task
+  // does.
   ITEM_KIND_EVENT = 2;
   // Something written down, on pages of its own.
   ITEM_KIND_NOTE = 3;
@@ -88,7 +91,8 @@ message ItemCreate {
   string space_id = 3;
   // Trimmed, then refused if blank or over 500 Unicode code points.
   string title = 4;
-  // Plain text, refused if over 10,000 Unicode code points, or empty.
+  // An event's description: plain text, refused if over 10,000 Unicode code points. Refused unless
+  // empty on a task, whose words are lines of its document.
   string description = 5;
   // A plain ISO 8601 date such as "2026-11-17", or empty for none. Always empty for an event, whose
   // date the household sets, and for a note, which has no date.
@@ -109,10 +113,11 @@ message ItemSetTitle {
   string title = 2;
 }
 
-// Changes an item's description. The change made last wins, by the device's clock.
+// Changes an event's description. The change made last wins, by the device's clock.
 message ItemSetDescription {
   string item_id = 1;
-  // Plain text, refused if over 10,000 Unicode code points, or empty.
+  // Plain text, refused if over 10,000 Unicode code points, or empty. Refused unless empty on a
+  // task, whose words are lines of its document.
   string description = 2;
 }
 
@@ -183,7 +188,8 @@ message ItemDelete {
 
 // Puts an item at the end of what's under another item, or at the top of its space. An item
 // under a parent in another space moves into it, with everything under it. The change made last
-// wins. A device sends it in the same push as the item's sticker moving to the parent's body page.
+// wins. Under a note, a device sends it in the same push as the item's sticker moving to the note's
+// first page. Under a task or an event, it's an item of its document, with no sticker.
 message ItemSetParent {
   string item_id = 1;
   // An item the member sees, other than the item or anything under it, or empty for the top

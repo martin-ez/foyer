@@ -18,9 +18,9 @@ export type MovedUp = { id: string; kind: StickerKindName; created_by: string | 
  *  member who deleted their parent, or if null, the member the household acts for. */
 export type Placer = { by: string | null; at: number };
 
-/** Places a sticker for each item moved up under another, on its new parent's first page, made if
- *  need be, below its stickers and a note's head but not its writing, unless it has one there.
- *  Items moved to the top of their space get none. Returns the rows changed, in `seq`. */
+/** Places a sticker for each item moved up under a note, on its first page, made if need be, below
+ *  its stickers and head but not its writing, unless it has one there. Items moved under a task or
+ *  an event, or to the top of their space, get none. Returns the rows changed, in `seq`. */
 export function stickMovedUp(
   sql: SqlStorage,
   moved: readonly MovedUp[],
@@ -35,7 +35,7 @@ export function stickMovedUp(
   const [parent] = sql
     .exec<{ kind: string }>("SELECT kind FROM items WHERE id = ?", parentId)
     .toArray();
-  const top = parent?.kind === "note" ? noteHeadRoom : undefined;
+  if (parent?.kind !== "note") return [];
   return moved.flatMap((item): RowKey[] => {
     if (isStuckOn(sql, pageId, item.id)) return [];
     const by = placer.by ?? memberFor(sql, { ...item, space_id: to.spaceId });
@@ -43,7 +43,9 @@ export function stickMovedUp(
       .exec<PageSize>("SELECT width, height FROM pages WHERE id = ?", pageId)
       .toArray();
     const size = made ?? pageSizeFor("item");
-    const at = stickerSpotOnPage(size, stickersOnPage(sql, pageId), item.kind, { top });
+    const at = stickerSpotOnPage(size, stickersOnPage(sql, pageId), item.kind, {
+      top: noteHeadRoom,
+    });
     const changed: RowKey[] = [];
     if (!made) {
       sql.exec(
