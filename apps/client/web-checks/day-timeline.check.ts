@@ -63,7 +63,7 @@ test("sticks a task without a date on a day page's timeline where it's double ta
 
   await doubleTapOnTimeline(page, day, 9 * 60);
   await saveScreenshot(page, testInfo, "day-page-blank-sticker");
-  await stickWith(page, title, title);
+  await stickWith(page, title, `${title}, in ${space}`);
   await expect(timed(page, nine)).toHaveText(`${nine} ${title}`);
   await saved(page);
   expect(await toHour(page, day, timed(page, nine), 9 * 60)).toBeCloseTo(0, 0);

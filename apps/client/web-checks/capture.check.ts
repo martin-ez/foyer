@@ -317,8 +317,11 @@ test("opens a note from the capture as a whole page, titled with what's typed, a
   await expect(note.getByRole("textbox", { name: "Text" })).toBeFocused();
   await saveScreenshot(page, testInfo, "capture-note-opened");
   await page.keyboard.type(written);
-  await expect(note.getByText(`${space} · `, { exact: false })).toBeHidden();
+  await expect(note.getByText(`${space} · `, { exact: false })).toBeVisible();
   await expect(note.getByRole("button", { name: "Done", exact: true })).toHaveCount(1);
+  await expect(note.getByRole("button", { name: /^(Add text|Stick something here)$/ })).toHaveCount(
+    0,
+  );
   await saveScreenshot(page, testInfo, "capture-note-written");
   const renamed = `Gran's 90th party ${Date.now()}`;
   await note.getByRole("textbox", { name: "Title" }).fill(renamed);

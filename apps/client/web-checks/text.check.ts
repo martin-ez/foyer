@@ -110,6 +110,9 @@ test("keeps the line someone else is writing in as theirs, and shows who it is",
   await page.keyboard.press("Enter");
   await page.keyboard.type("Bread");
   await finishWithEscape(page);
+  await page.reload();
+  await upToDate(page);
+  await openNotebookOf(page, space);
   const { other, theirs } = await housemateOn(page, testInfo, space);
   await expectOnAnotherDevice(textGroupNamed(theirs, "Shopping\nBread")).toBeVisible();
 
