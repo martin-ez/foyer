@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { layPaper, paperPile } from "./calendar-pages";
 import { between, expectAt, type Measure, moveFingersApart, still, zoomTo } from "./fingers";
 import { penOn } from "./ink";
-import { openCard } from "./moving";
+import { fingerOn, openCard } from "./moving";
 import {
   addNotePage,
   expectOnFreshPage,
@@ -296,7 +296,7 @@ test("settles a day's page on the step a flick of two fingers carries it towards
   expectAt(await still(zoom), edge);
 });
 
-test("zooms a day's page with a computer's keys and ⌘ with scroll, moves it by scrolling, by a drag with space held and by its map in the strip, and lays it back from the map", async ({
+test("zooms a day's page with a computer's keys and ⌘ with scroll, moves it by scrolling, by a flick that glides on, by a drag with space held and by its map in the strip, and lays it back from the map", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "phone", "A phone has no keys or pointer.");
@@ -326,6 +326,9 @@ test("zooms a day's page with a computer's keys and ⌘ with scroll, moves it by
   await page.keyboard.press("Meta+Minus");
   await expect(stripBack).toHaveCount(0);
   expectAt(await still(zoom), across);
+  await page.keyboard.press("Control+Equal");
+  await expect(stripBack).toBeVisible();
+  expectAt(await still(zoom), edge);
   await page.keyboard.press("Meta+Digit0");
   await expect(dayBar).toBeVisible();
   expectAt(await still(zoom), beside);
@@ -348,6 +351,15 @@ test("zooms a day's page with a computer's keys and ⌘ with scroll, moves it by
   const scrolled = await still(hourDown);
   await page.mouse.wheel(0, 200);
   expect(await still(hourDown)).toBeLessThan(scrolled - 50);
+
+  const flicked = await still(hourDown);
+  const finger = await fingerOn(page);
+  await finger.down({ x: screen.width / 2, y: screen.height * 0.7 });
+  for (let move = 1; move <= 5; move++) {
+    await finger.move({ x: screen.width / 2, y: screen.height * 0.7 - move * 30 });
+  }
+  await finger.up();
+  expect(await still(hourDown)).toBeLessThan(flicked - 150 - 20);
 
   const held = await still(hourDown);
   await page.keyboard.down("Space");

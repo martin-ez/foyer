@@ -89,6 +89,7 @@ export function glide(
   });
   along.addListener((now) => {
     const by = { x: now.x - last.x, y: now.y - last.y };
+    if (by.x === 0 && by.y === 0) return;
     last = now;
     if (!moveBy(by)) animation.stop();
   });
