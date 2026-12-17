@@ -43,6 +43,22 @@ describe("layerPlace on a wide screen", () => {
     expect(second.width / second.height).toBeCloseTo(ratio);
   });
 
+  it("lays a document where a page lies, and one on top of it a step right and down, as wide", () => {
+    const page = layerPlace({ view, wide: true, page: a4Portrait, depth: 0 }).page;
+    const first = layerPlace({ view, wide: true, page: a4Portrait, depth: 0, document: true });
+    const second = layerPlace({ view, wide: true, page: a4Portrait, depth: 1, document: true });
+
+    expect(first.page).toEqual(page);
+    expect(second.page.left).toBeCloseTo(page.left + layers.documentStep.x);
+    expect(second.page.top).toBeCloseTo(page.top + layers.documentStep.y);
+    expect(second.page.width).toBeCloseTo(page.width);
+    expect(second.page.top + second.page.height).toBeCloseTo(page.top + page.height);
+    expect(second.close).toEqual({
+      x: second.page.left + second.page.width + layers.close.beside,
+      y: second.page.top,
+    });
+  });
+
   it("stops stepping three layers up, laying any higher where the third lies", () => {
     const third = layerPlace({ view, wide: true, page: a4Portrait, depth: 3 });
     const higher = layerPlace({ view, wide: true, page: a4Portrait, depth: 7 });
@@ -91,6 +107,14 @@ describe("layerPlace on a phone", () => {
   it("lays a whole page over the whole view, however many layers lie under it", () => {
     for (const depth of [0, 2]) {
       const { page } = layerPlace({ view, wide: false, page: a4Portrait, depth, whole: true });
+
+      expect(page).toEqual({ left: 0, top: 0, width: view.width, height: view.height });
+    }
+  });
+
+  it("lays a document over the whole view, however many layers lie under it", () => {
+    for (const depth of [0, 2]) {
+      const { page } = layerPlace({ view, wide: false, page: a4Portrait, depth, document: true });
 
       expect(page).toEqual({ left: 0, top: 0, width: view.width, height: view.height });
     }

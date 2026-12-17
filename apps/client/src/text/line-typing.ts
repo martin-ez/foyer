@@ -48,8 +48,10 @@ export type LinePlace = {
   leave(lineId: string): void;
   /** Ticks or unticks a task. */
   tick?(lineId: string): void;
-  /** Opens a task, a note or an event. */
+  /** Opens a task, a note or an event, or the lines `opens` says it opens. */
   open?(lineId: string): void;
+  /** Whether a line opens: by default, a task, a note or an event does. */
+  opens?(lineId: string): boolean;
   /** Picks a task's date, as the date button over the keyboard does. */
   date?(lineId: string): void;
   /** What the place offers in the menu of kinds besides them, such as sticking something on a
@@ -167,9 +169,9 @@ export type LineTyping = {
   /** Where lines lifted off the others land away from them, or null where they land only among
    *  them. */
   readonly away: LinesAway | null;
-  /** Whether the line `lineId` is a task, a note or an event the place opens. */
+  /** Whether the place opens the line `lineId`, such as a task, a note or an event. */
   opens(lineId: string): boolean;
-  /** Opens the task, note or event `lineId`, as its menu does. */
+  /** Opens the line `lineId`, as its menu does. */
   open(lineId: string): void;
   /** Picks the date of the task `lineId`, or null where the place doesn't. */
   readonly date: ((lineId: string) => void) | null;
@@ -255,6 +257,14 @@ export function useLineTyping(place: LinePlace): LineTyping {
     return before ? apply(before, act(before), typed) : false;
   };
   const caretLine = () => lines.find(({ id }) => id === caretLineId);
+  const opens = (lineId: string) => {
+    const line = lines.find(({ id }) => id === lineId);
+    return (
+      place.open !== undefined &&
+      line !== undefined &&
+      (place.opens?.(lineId) ?? opensKind(line.kind))
+    );
+  };
   const undoLast = (before: Typing | null) => {
     const back = before && undo.undo(before, rules.newId);
     if (!back || !place.editable || changesHeld(before, back, place.held)) return;
@@ -423,8 +433,8 @@ export function useLineTyping(place: LinePlace): LineTyping {
           place.tick(line.id);
           return true;
         case "open":
-          if (!line || !opensKind(line.kind) || !place.open) return false;
-          place.open(line.id);
+          if (!line || !opens(line.id)) return false;
+          place.open?.(line.id);
           return true;
         case "undo":
           undoLast(before);
@@ -499,14 +509,10 @@ export function useLineTyping(place: LinePlace): LineTyping {
     },
     carried: place.carried ? (lineId) => place.carried?.(lineId) ?? null : null,
     away: place.away ?? null,
-    opens: (lineId) => {
-      const line = lines.find(({ id }) => id === lineId);
-      return place.open !== undefined && line !== undefined && opensKind(line.kind);
-    },
+    opens,
     open: (lineId) => {
       setOpened(null);
-      const line = lines.find(({ id }) => id === lineId);
-      if (line && opensKind(line.kind)) place.open?.(lineId);
+      if (opens(lineId)) place.open?.(lineId);
     },
     date: place.date ? (lineId) => place.date?.(lineId) : null,
     finish: () => {

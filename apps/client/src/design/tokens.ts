@@ -52,7 +52,7 @@ export const colours = {
   dimmed: "rgba(43, 40, 35, 0.3)",
   /** The lighter dimming of a view on a phone while a row is carried over the tray of spaces. */
   underTray: "rgba(60, 48, 30, 0.16)",
-  /** The lighter dimming over an item's page with another opened on top of it. */
+  /** The lighter dimming over an item opened as a layer with another opened on top of it. */
   dimmedUnder: "rgba(31, 29, 26, 0.16)",
   /** The thin strip a page's bar folds into once the page is edge to edge: its paper, letting a
    *  little of the page under it through. */
@@ -571,10 +571,13 @@ export const listLooks: Record<
 };
 
 /** A space's list: how far a line steps in, which is as wide as the column before a title, a
- *  task's ring, and the line that offers a new task with the room its + takes. */
+ *  task's ring, the thread down from a parent's ring, the ring counting its subtasks done, and the
+ *  line that offers a new task with the room its + takes. */
 export const listText = {
   step: sizes.row.tick + spacing.medium,
   ring: sizes.row.tick,
+  thread: { width: lines.hairline, colour: colours.rule },
+  subtasks: { ring: 11, gap: spacing.extraSmall, done: colours.faint, track: colours.rule },
   newTask: {
     look: { family: "typed", weight: "regular", size: 14.5, colour: "outline" } as TextLook,
     above: 6,
@@ -845,43 +848,79 @@ export const pressedRing = { shrink: 0.9, fill: colours.rule } as const;
 export const struckLine = { width: 1.8, beyond: 2, rise: 2 } as const;
 
 /** An item opened as a layer in front of a view: `edge` from the view's top and foot on a wide
- *  screen, Close `close.beside` its top-right corner or `close.above` it on a phone, each layer on
- *  top a `step` further, and its page's head measured on a page `head.width` points wide. */
+ *  screen, Close `close.beside` its top-right corner or `close.above` it on a phone, and each layer
+ *  on top a `step` further, or a `documentStep` over a task's or an event's document. */
 export const layers = {
   edge: 36,
   step: { x: 30, y: 14 },
+  documentStep: { x: 30, y: 26 },
   close: { beside: 14, above: 10 },
   /** A layer's shadow on the view behind it. */
   shadow: [
     { x: 0, y: 2, blur: 4, colour: "rgba(60, 48, 30, 0.18)" },
     { x: 0, y: 18, blur: 44, colour: "rgba(31, 29, 26, 0.34)" },
   ] as readonly Shadow[],
-  /** The head across the top of an item's page: `inset` from its top and sides, a task's round tick
-   *  before its title, the title over its second line `lines` apart, with its space in a pill after
-   *  when it is, `gap` between them; the page's stickers and writing start `below` it. */
+} as const;
+
+/** A task or an event opened as its document: its head and lines `inset` from its top and sides,
+ *  on a phone `phone.top` under the screen's top edge and `phone.across` from its sides, its lines
+ *  `below` its head. */
+export const documents = {
+  inset: { top: 30, across: 34 },
+  phone: { top: 15, across: 22 },
+  below: 18,
+  /** Its head: "Under" its parent `under.below` over the title row, a task's ring before its title
+   *  `gap` apart, its second line `lines` under its title, set smaller on a phone, and ✕ at the
+   *  row's end, `close.over` past its top and `close.beyond` past its side. */
   head: {
-    width: 369,
-    inset: 26,
-    gap: 12,
-    lines: 2,
-    below: 16,
-    tick: { size: 26, top: 2, line: 1.5 },
-    title: { family: "typed", weight: "semiBold", size: 22, colour: "black", lineHeight: 1.3 },
+    under: {
+      look: { family: "printed", weight: "regular", size: 12.5, colour: "label" },
+      chevron: 12,
+      gap: 4,
+      below: 4,
+    },
+    gap: 14,
+    lines: 3,
+    tick: { size: 28, top: 2, line: 1.6 },
+    title: { family: "typed", weight: "semiBold", size: 24, colour: "black", lineHeight: 1.25 },
+    phoneTitle: 22,
     line: { family: "printed", weight: "light", size: 14, colour: "label", lineHeight: 1.3 },
-    space: {
-      across: 9,
-      down: 3,
+    close: { over: 8, beyond: 12 },
+  },
+  /** Its lines, each kind's look and the space `above` it after another line, a list's lines
+   *  `step` further in each step, after their marker's or ring's column, `marker` wide. */
+  lines: {
+    paragraph: { look: typed(15.5, "strong"), lineHeight: 22, above: 14 },
+    task: { look: typed(15.5, "black"), lineHeight: 22, above: 14 },
+    listed: { look: typed(15.5, "strong"), lineHeight: 22, above: 8 },
+    heading1: { look: typed(20, "black", "semiBold"), lineHeight: 26, above: 21 },
+    heading2: { look: typed(17.5, "black", "semiBold"), lineHeight: 23, above: 18 },
+    heading3: {
       look: {
         family: "printed",
         weight: "semiBold",
-        size: 10,
+        size: 11,
         colour: "label",
-        letterSpacing: 0.1,
+        letterSpacing: 0.12,
         capitals: true,
       },
+      lineHeight: 14,
+      above: 21,
     },
+    marker: { colour: "label" },
+    step: 34,
+    column: 34,
+    ring: 22,
   },
 } as const;
+
+function typed(
+  size: number,
+  colour: keyof typeof colours,
+  weight: keyof typeof weights = "regular",
+): TextLook {
+  return { family: "typed", weight, size, colour };
+}
 
 /** How a kind of text on a card looks on a card `cards.width` points wide, and the least size it
  *  shrinks to on a smaller card. */
@@ -1140,12 +1179,6 @@ export function boxShadow(shadows: readonly Shadow[]): string {
         `${inset ? "inset " : ""}${x}px ${y}px ${blur}px ${spread === undefined ? "" : `${spread}px `}${colour}`,
     )
     .join(", ");
-}
-
-/** A kind of text drawn `scale` times its size, as on an item's page, whose head grows and shrinks
- *  with the layer it's opened in. */
-export function scaledTextStyle(look: TextLook, scale: number): TextStyle {
-  return textStyle({ ...look, size: look.size * scale });
 }
 
 /** A kind of text on a card `scale` times as wide as `cards.width`, never smaller than its least

@@ -1,5 +1,5 @@
 # What do devices keep, and what works offline?
-Decided in #20, #89, #147, #268, #291, #317, #747 and #748
+Decided in #20, #89, #147, #268, #291, #317, #747, #748 and #772
 
 **Applies when:** storing anything on a device, opening the app without a connection, deciding what works offline, or deleting what a device keeps when someone signs out or another member signs in.
 
@@ -51,7 +51,7 @@ Decided in #20, #89, #147, #268, #291, #317, #747 and #748
 - The web app keeping everything it receives except ink, like the iPad's copy: views would show at once, but the web would have a second copy of the household to keep in step with the iPad's.
 - Keeping the member and the spaces only in the installed web app: a tab on a computer would still wait for the backend to capture.
 - The iPad's copy as JSON files, written whole.
-- The ink of every page opened in the last 30 days, which grows with use; or of calendar pages only, which leaves notes and body pages needing a connection.
+- The ink of every page opened in the last 30 days, which grows with use; or of calendar pages only, which leaves notes needing a connection.
 - Opening a page the iPad does not keep blank offline, with others' ink appearing later.
 - Waiting for the backend to say who is signed in before showing anything.
 - Deleting an ended session's unsent changes when someone else signs in: offline work on a shared iPad is lost.

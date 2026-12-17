@@ -92,8 +92,8 @@ export type LineLook = {
 };
 
 /** How a place sets its lines: each kind's look, the ink and family of their words, how far a step
- *  in goes, how wide the column before a list item's words is, a task's ring, and the paper under
- *  the lines, which a line lays over the lines tucking under it. */
+ *  in goes, how wide the column before a list item's words is, a task's ring, a list's markers' ink
+ *  and whether they centre over a ring, and the thread down each ring over a `threaded` kind. */
 export type LineLooks = {
   of(kind: LineKind): LineLook;
   colour: string;
@@ -101,6 +101,10 @@ export type LineLooks = {
   step: number;
   marker: number;
   ring: number;
+  markerColour?: string;
+  centredMarkers?: boolean;
+  thread?: { width: number; colour: string; threaded(kind: LineKind): boolean };
+  /** The paper under the lines, which a line lays over the lines tucking under it. */
   paper?: string;
 };
 
@@ -683,6 +687,7 @@ const along: MovedLook = { translateX: { at: [0, 1], is: [0, 1] } };
 const across: MovedLook = { translateY: { at: [0, 1], is: [0, 1] } };
 const showing: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
 const sizing: MovedLook = { scale: { at: [0, 1], is: [0, 1] } };
+const drawingDown: MovedLook = { scaleY: { at: [0, 1], is: [0, 1] } };
 
 type Swiping = { from: number; taken: number; across: number };
 
@@ -759,23 +764,29 @@ function EditedLine({
     sizing: new Motion(1),
     marking: new Motion(1),
     gone: new Motion(0),
+    threading: new Motion(1),
   }));
   const [gone, setGone] = useState<{ marker: string; left: number } | null>(null);
   const ink = useTickInk(done);
   const typed = isTyped(line.kind);
   const marked = line.kind === "task" || !typed || marker !== null;
   const start = line.depth * looks.step + (marked ? looks.marker : 0);
+  const threads = looks.thread?.threaded(line.kind) ? line.depth : 0;
   const swiping = useRef<Swiping | null>(null);
   const depth = useRef(line.depth);
   depth.current = line.depth;
-  const was = useRef({ start, size: look.size, marked, marker });
+  const was = useRef({ start, size: look.size, marked, marker, depth: line.depth });
 
   const followFinger = (now: Swiping) =>
     moves.along.set(now.across / scale() - (depth.current - now.from) * looks.step);
 
   useLayoutEffect(() => {
     const before = was.current;
-    was.current = { start, size: look.size, marked, marker };
+    was.current = { start, size: look.size, marked, marker, depth: line.depth };
+    if (threads > 0 && line.depth > before.depth && !reducingMotion()) {
+      moves.threading.set(0);
+      moves.threading.to(1, paces.touch);
+    }
     const now = swiping.current;
     if (now) {
       followFinger(now);
@@ -900,6 +911,13 @@ function EditedLine({
 
   const lineHeight = look.lineHeight;
   const words = wordsOf(look, looks, done !== null);
+  const markerLook: TextStyle = {
+    ...words,
+    color: looks.markerColour ?? words.color,
+    letterSpacing: undefined,
+    textTransform: undefined,
+    ...(looks.centredMarkers ? { width: looks.ring, textAlign: "center" } : null),
+  };
   const { menu } = tools;
   const kinds = menu?.kind === "kinds" ? menu : null;
   const fromHandle = menu !== null && (menu.kind === "line" || menu.from === "handle");
@@ -923,6 +941,16 @@ function EditedLine({
               ]}
             >
               <View {...hold} style={raised ? styles.raised : null}>
+                {threads > 0 && looks.thread ? (
+                  <Threads
+                    count={threads}
+                    looks={looks}
+                    thread={looks.thread}
+                    drawing={moves.threading}
+                    above={first ? 0 : look.above}
+                    below={after === null ? (look.below ?? 0) : 0}
+                  />
+                ) : null}
                 <View
                   {...swipe}
                   role={listed ? "listitem" : undefined}
@@ -981,7 +1009,7 @@ function EditedLine({
                       look={showing}
                       style={[styles.gone, { left: gone.left, top: look.drop }]}
                     >
-                      <Text style={[styles.marker, words, { width: looks.marker }]}>
+                      <Text style={[styles.marker, markerLook, { width: looks.marker }]}>
                         {gone.marker}
                       </Text>
                     </MovedView>
@@ -1012,7 +1040,7 @@ function EditedLine({
                             />
                           </View>
                         ) : (
-                          <Text style={[styles.marker, words]}>{marker}</Text>
+                          <Text style={[styles.marker, markerLook]}>{marker}</Text>
                         )}
                       </MovedView>
                     ) : null}
@@ -1126,6 +1154,42 @@ function BesideWords({
   );
 }
 
+function Threads({
+  count,
+  looks,
+  thread,
+  drawing,
+  above,
+  below,
+}: {
+  count: number;
+  looks: LineLooks;
+  thread: NonNullable<LineLooks["thread"]>;
+  drawing: Motion;
+  above: number;
+  below: number;
+}) {
+  const style = (level: number) => [
+    styles.thread,
+    {
+      left: level * looks.step + (looks.ring - thread.width) / 2,
+      width: thread.width,
+      backgroundColor: thread.colour,
+    },
+  ];
+  const levels = Array.from({ length: count - 1 }, (_, level) => level);
+  return (
+    <View aria-hidden style={[styles.threads, { top: -above, bottom: -below }]}>
+      {levels.map((level) => (
+        <View key={level} style={style(level)} />
+      ))}
+      <MovedView motion={drawing} look={drawingDown} style={style(count - 1)}>
+        {null}
+      </MovedView>
+    </View>
+  );
+}
+
 function TaskRing({
   title,
   size,
@@ -1180,6 +1244,8 @@ function OpenArrow({
 
 const styles = StyleSheet.create({
   line: { position: "relative" },
+  threads: { position: "absolute", left: 0, right: 0, pointerEvents: "none" },
+  thread: { position: "absolute", top: 0, bottom: 0, transformOrigin: "left top" },
   hidden: { opacity: 0 },
   lifted: { position: "absolute", zIndex: 2, pointerEvents: "none" },
   raised: { zIndex: 1 },

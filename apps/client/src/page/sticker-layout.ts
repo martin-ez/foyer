@@ -100,7 +100,7 @@ function meet(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
-/** Where a new sticker of `kind` goes on a page such as a task's body page: the next free spot
+/** Where a new sticker of `kind` goes on a page such as a note's first page: the next free spot
  *  below the stickers on it and within `limits`, or the lowest spot on it when it's full. Says
  *  whether the page still has to be created. */
 export function spotOnPage(

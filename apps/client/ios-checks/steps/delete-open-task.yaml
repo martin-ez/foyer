@@ -1,4 +1,4 @@
-# Deletes the task titled TITLE, whose page is open, from its details.
+# Deletes the task titled TITLE, whose document is open, from its details.
 appId: io.github.martin-ez.foyer
 ---
 - waitForAnimationToEnd

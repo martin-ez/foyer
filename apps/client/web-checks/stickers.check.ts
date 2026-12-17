@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
+import { notePage, noteWithTask, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -9,14 +10,9 @@ import {
   closeItem,
   drag,
   itemLayer,
-  itemPage,
-  lyingStill,
-  openFromList,
   openSpaceOfItsOwn,
-  openTaskDetails,
   sameMemberOnAnotherDevice,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 let space = "";
@@ -26,25 +22,19 @@ test.beforeEach(async ({ page }) => {
   space = await openSpaceOfItsOwn(page);
 });
 
-async function taskOnABodyPage(page: Page): Promise<{ parent: string; title: string }> {
-  const parent = await addTask(page, `Party ${Date.now()}`);
-  await openTaskDetails(page, parent);
-  const title = `Cake ${Date.now()}`;
-  await page.getByLabel("New task under it").fill(title);
-  await page.getByRole("button", { name: "Add under it" }).click();
+async function taskOnANote(page: Page): Promise<{ note: string; title: string }> {
+  const title = await addTask(page, `Cake ${Date.now()}`);
+  const note = `Party ${Date.now()}`;
+  await noteWithTask(page, space, note, title);
   await saved(page);
-  await closeItem(page, parent);
-  await openFromList(page, parent);
-  await expect(stickerOf(page, title)).toBeVisible();
-  await lyingStill(itemLayer(page, parent));
-  return { parent, title };
+  return { note, title };
 }
 
 test("moves a sticker by dragging it, on this device and another", async ({ page }, testInfo) => {
-  const { parent, title } = await taskOnABodyPage(page);
+  const { note, title } = await taskOnANote(page);
   const other = await sameMemberOnAnotherDevice(page, space);
-  await openFromList(other, parent);
-  await lyingStill(itemLayer(other, parent));
+  await openNotebookOf(other, space);
+  await expect(notePage(other, note, 1)).toBeVisible();
   const before = await boxOf(stickerOf(other, title));
 
   await drag(page, stickerOf(page, title), { x: 60, y: 0 });
@@ -57,7 +47,7 @@ test("moves a sticker by dragging it, on this device and another", async ({ page
 });
 
 test("keeps a dragged sticker under the pointer on a zoomed page", async ({ page }) => {
-  const { title } = await taskOnABodyPage(page);
+  const { title } = await taskOnANote(page);
   const sticker = stickerOf(page, title);
   const box = await boxOf(sticker);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -71,15 +61,14 @@ test("keeps a dragged sticker under the pointer on a zoomed page", async ({ page
   await expect.poll(async () => (await boxOf(sticker)).x - zoomed.x).toBeCloseTo(50, 0);
 });
 
-test("opens a sticker's task by tapping it, on its own page", async ({ page }, testInfo) => {
-  const { parent, title } = await taskOnABodyPage(page);
+test("opens a sticker's task by tapping it, as its document", async ({ page }, testInfo) => {
+  const { title } = await taskOnANote(page);
 
   await stickerOf(page, title).click();
 
   await expect(itemLayer(page, title)).toBeVisible();
-  await expect(itemPage(page, title)).toBeVisible();
+  await expect(itemLayer(page, title).getByRole("textbox", { name: "Task" })).toBeVisible();
   await saveScreenshot(page, testInfo, "open-task");
   await closeItem(page, title);
-  await closeItem(page, parent);
-  await expect(taskRow(page, title)).toBeVisible();
+  await expect(stickerOf(page, title)).toBeVisible();
 });

@@ -132,8 +132,17 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
     speed: { x: new FingerSpeed(), y: new FingerSpeed() },
     landed: null as (() => void) | null,
   });
-  const latest = useRef({ member, state, sync, offer, landings, wide: layout.wide });
-  latest.current = { member, state, sync, offer, landings, wide: layout.wide };
+  const fresh = {
+    member,
+    state,
+    sync,
+    offer,
+    landings,
+    wide: layout.wide,
+    measureList: list.measure,
+  };
+  const latest = useRef(fresh);
+  latest.current = fresh;
   live.current.shown = shown;
   live.current.tray = {
     left: place.left,
@@ -257,7 +266,7 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
           now.origin = { x, y };
           motion.point.setValue(inLayer(now.pointer));
         });
-        list.measure();
+        latest.current.measureList();
         now.overTray = false;
         now.under = null;
         now.scrolled = 0;
@@ -323,7 +332,7 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
         if (shownNow?.phase === "carrying") goTo(shownNow.carried, shownNow.carried.from);
       },
     };
-  }, [motion, list.measure]);
+  }, [motion]);
 
   const carryingNow = shown?.phase === "carrying";
   useEffect(() => {

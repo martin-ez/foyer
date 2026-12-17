@@ -212,18 +212,18 @@ describe("stickers on calendar pages", () => {
   it("refuses a day for a sticker that isn't on a calendar page", async () => {
     const { device } = await connect(alex);
     const inbox = await spaceOf(device, SpaceKind.INBOX);
-    const holder = newTask(inbox);
+    const note = itemCreate({ spaceId: inbox, kind: ItemKind.NOTE });
     const task = newTask(inbox);
-    const pageId = itemPageId(holder.itemId);
-    const onBody = stickerPlace({ pageId, itemId: task.itemId });
+    const pageId = itemPageId(idOf(note));
+    const onNote = stickerPlace({ pageId, itemId: task.itemId });
     await device.push(
-      ...holder.changes,
+      note,
       ...task.changes,
-      pageCreate({ pageId, kind: PageKind.ITEM, itemId: holder.itemId, ...a4Portrait }),
-      onBody,
+      pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(note), ...a4Portrait }),
+      onNote,
     );
 
-    const committed = await device.push(stickerMove(idOf(onBody), 36, 90, {}, date));
+    const committed = await device.push(stickerMove(idOf(onNote), 36, 90, {}, date));
 
     expect(resultOf(committed.results[0])).toEqual({
       refused: "Only a sticker on a calendar page is on a day.",

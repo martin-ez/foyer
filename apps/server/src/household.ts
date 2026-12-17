@@ -23,6 +23,7 @@ import {
 import { applyPush } from "./changes";
 import { theHouseholdName } from "./households";
 import { pullInk, strokesToRecord } from "./ink";
+import { moveDescriptionsIntoDocuments } from "./lists";
 import { type LiveConnection, LiveLane, newLiveConnection } from "./live";
 import {
   finishLoading,
@@ -73,7 +74,10 @@ type HouseholdMessageInit = MessageInitShape<typeof HouseholdMessageSchema>["mes
 /** Where loading a copy into the household has got to, or why it can't. */
 export type LoadingCopy = { problem: string } | { loaded: number; chunks: number; done: boolean };
 
-const householdJobs = { "place calendar stickers": placeAllCalendarStickers };
+const householdJobs = {
+  "place calendar stickers": placeAllCalendarStickers,
+  "move task descriptions into documents": moveDescriptionsIntoDocuments,
+};
 
 type Restoring = { name: string; loading?: Loading };
 
