@@ -128,7 +128,7 @@ export function taskRow(page: Page, title: string): Locator {
   return page.getByRole("listitem").filter({ hasText: title }).getByRole("button").first();
 }
 
-/** A task's sticker on the open page. */
+/** A task's sticker on the open page, a note's or a calendar's. */
 export function stickerOf(page: Page, title: string): Locator {
   return page.getByRole("button", { name: `Task: ${title}` });
 }
@@ -181,19 +181,47 @@ export async function itemGone(page: Page, title: string) {
   await expect(layer).toHaveCount(0);
 }
 
-/** The page of the item `title`, open in front of the view. */
-export function itemPage(page: Page, title: string): Locator {
-  return itemLayer(page, title).getByLabel(title, { exact: true });
+/** The line of the document of the item `title`, open in front of the view, that holds `words`,
+ *  such as a task under it, once it does. */
+export async function documentLine(page: Page, title: string, words: string): Promise<Locator> {
+  const lines = itemLayer(page, title).getByRole("textbox");
+  const at = () =>
+    lines.evaluateAll(
+      (fields, held) => fields.findIndex((field) => (field as HTMLTextAreaElement).value === held),
+      words,
+    );
+  await expect.poll(at).toBeGreaterThan(-1);
+  return lines.nth(await at());
+}
+
+/** Waits until no line of the document of the item `title`, open in front of the view, holds
+ *  `words`. */
+export async function noDocumentLine(page: Page, title: string, words: string) {
+  const lines = itemLayer(page, title).getByRole("textbox");
+  const held = () =>
+    lines.evaluateAll(
+      (fields, sought) => fields.some((field) => (field as HTMLTextAreaElement).value === sought),
+      words,
+    );
+  await expect.poll(held).toBe(false);
 }
 
 /** Adds a task titled `title` under the task `parent`, open in front of the view, from its
- *  details, and leaves its page in front with the new task's sticker on it. */
+ *  details, and leaves its document in front with the new task's line in it. */
 export async function addUnderOpenTask(page: Page, parent: string, title: string) {
   await openDetails(page, parent);
   await page.getByLabel("New task under it").fill(title);
   await page.getByRole("button", { name: "Add under it" }).click();
   await closeDetails(page, parent);
-  await expect(stickerOf(page, title)).toBeVisible();
+  await expect(await documentLine(page, parent, title)).toBeVisible();
+}
+
+/** Opens the task `title` from its line in the document of `parent`, open in front of the view, as
+ *  ⌘Return does there. */
+export async function openFromDocument(page: Page, parent: string, title: string) {
+  await (await documentLine(page, parent, title)).click();
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(itemLayer(page, title)).toBeVisible();
 }
 
 /** Asks which space the item `title`, open in front of the view, can move to, from its head, and

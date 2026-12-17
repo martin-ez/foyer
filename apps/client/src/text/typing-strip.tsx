@@ -66,7 +66,7 @@ export function useTypingStrip(typing: LineTyping, active: boolean): void {
 
 /** The strip over a touch keyboard while lines are typed with one, and none with a hardware
  *  keyboard: +, Aa with the line's kind, outdent, indent, bold, italic, the date in a task where
- *  the place picks one, and Done. Lay it over the whole frame. */
+ *  the place picks one, Open where the line opens, and Done. Lay it over the whole frame. */
 export function TypingStripLayer({ strips }: { strips: TypingStrips }) {
   const typing = useSyncExternalStore(strips.subscribe, strips.now, strips.now);
   const keyboard = useTouchKeyboard();
@@ -160,6 +160,11 @@ function Strip({ typing, lineId }: { typing: LineTyping; lineId: string }) {
               <Picture picture="calendar" size={sizes.icon.large} colour={colours.strong} />
             </ToolButton>
           </>
+        ) : null}
+        {typing.opens(lineId) ? (
+          <ToolButton wide label="Open" onPress={() => typing.open(lineId)}>
+            <Picture picture="next" size={sizes.icon.large} colour={colours.strong} />
+          </ToolButton>
         ) : null}
         <View style={styles.space} />
         <ToolButton

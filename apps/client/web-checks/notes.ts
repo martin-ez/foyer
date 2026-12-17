@@ -181,3 +181,39 @@ export async function newNote(
   await expect(notePage(page, title, 1)).toBeVisible();
   await saved(page);
 }
+
+/** The sheet that sticks things on the open page, with what's stuck on it. */
+export function stickingSheet(page: Page): Locator {
+  return page.getByRole("dialog", { name: "Stick on this page" });
+}
+
+/** The list of what's stuck on the open page, on its sticking sheet. */
+export function stuckHere(page: Page): Locator {
+  return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
+}
+
+/** Sticks the `kind` titled `title` on the open page from its sticking sheet, where it's offered
+ *  as `Stick <kind> “<title>”` and then `elsewhere`, such as where it lives. */
+export async function stickHere(
+  page: Page,
+  kind: "task" | "note" | "event",
+  title: string,
+  elsewhere = "",
+) {
+  await choosePageTool(page, "Stick something here");
+  const sheet = stickingSheet(page);
+  await sheet.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
+  await sheet.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
+  await expect(stuckHere(page).getByRole("button", { name: `Take off “${title}”` })).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** Makes a note named `note` in the notebook of `space`, its view open, with the task `task`'s
+ *  sticker on its first page, and leaves the notebook open on that page. */
+export async function noteWithTask(page: Page, space: string, note: string, task: string) {
+  await openNotebookOf(page, space);
+  await newNote(page, note, () => stickHere(page, "task", task));
+  await expect(page.getByRole("button", { name: `Task: ${task}` })).toBeVisible();
+  await lyingStill(notePage(page, note, 1));
+}

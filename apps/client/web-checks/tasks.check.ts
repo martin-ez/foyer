@@ -37,7 +37,7 @@ test("lists a space's tasks in the order they were added", { tag: oneViewport },
   expect(titles).toEqual([first, second]);
 });
 
-test("edits a task's title, description and date, on this device and another", {
+test("edits a task's title and date, on this device and another", {
   tag: oneViewport,
 }, async ({ page }) => {
   const title = await addTask(page);
@@ -46,7 +46,6 @@ test("edits a task's title, description and date, on this device and another", {
 
   await openTaskDetails(page, title);
   await page.getByLabel("Title").fill(renamed);
-  await page.getByLabel("Description").fill("From the corner shop");
   await page.getByLabel("Date", { exact: true }).fill("2026-11-20");
   await page.getByRole("button", { name: "Save" }).click();
 
@@ -55,7 +54,6 @@ test("edits a task's title, description and date, on this device and another", {
   await expect(taskRow(page, renamed)).toBeVisible();
   await expectOnAnotherDevice(taskRow(other, renamed)).toBeVisible();
   await openTaskDetails(other, renamed);
-  await expectOnAnotherDevice(other.getByLabel("Description")).toHaveValue("From the corner shop");
   await expectOnAnotherDevice(other.getByLabel("Date", { exact: true })).toHaveValue("2026-11-20");
 });
 

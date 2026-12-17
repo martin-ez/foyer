@@ -60,7 +60,6 @@ Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329, #732 and 
   - Their shared spaces are taken over: the household makes a new calendar, "Foyer · <space name>", in the account of the remaining member who connected first, in that member's time zone, and writes the events into it, as for a calendar deleted in Google. Events keep their Foyer ids, stickers, children and lines, and get new Google ids. An event whose start falls on another day in the new time zone takes that day. Members see the new holder, whom Foyer reminds to share the calendar. The old calendar stays in the departed member's account as a copy.
   - If no remaining member has connected, the space waits for the next one, as a space that never had a calendar. An archived shared space is taken over when it is restored.
 
-Not built yet: the description as the document's opening paragraph, and events without body pages, #773.
 
 **Why:**
 - Google Calendar is complete, and people keep using it outside Foyer. Events of Foyer's own, or series edited in Foyer, would slowly build a second one.

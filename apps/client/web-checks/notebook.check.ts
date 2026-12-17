@@ -16,6 +16,7 @@ import {
   openNotebookOf,
   putNotebookBack,
   renameNote,
+  stickHere,
   typeOn,
 } from "./notes";
 import { choosePageTool } from "./pages";
@@ -25,6 +26,7 @@ import {
   addTask,
   bundleBuildTimeout,
   createSpaceOfItsOwn,
+  itemLayer,
   openDetails,
   openSpace,
   openSpaceOfItsOwn,
@@ -87,7 +89,7 @@ test("makes a note in a space's notebook, writes on it, adds and deletes pages, 
 });
 
 test(
-  "puts a note under a task, and opens it from its sticker on the task's page",
+  "puts a note under a task, and opens it from its row in the task's document",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     const space = await openSpaceOfItsOwn(page);
@@ -105,10 +107,10 @@ test(
 
     await openSpace(page, space);
     await taskRow(page, task).click();
-    const onBody = page.getByRole("button", { name: `Note: ${title}` });
-    await expect(onBody).toBeVisible();
-    await saveScreenshot(page, testInfo, "notebook-note-on-task-page");
-    await onBody.click();
+    const row = itemLayer(page, task).getByRole("button", { name: `Note: ${title}` });
+    await expect(row).toBeVisible();
+    await saveScreenshot(page, testInfo, "notebook-note-in-task-document");
+    await row.click();
     await expect(notebookLayer(page, space)).toBeVisible();
     await expect(notePage(page, title, 1)).toBeVisible();
   },
@@ -119,15 +121,13 @@ test("shows on a note's sticker the ink another device wrote on the note's first
 }, testInfo) => {
   const sent = framesSentBy(page);
   const space = await openSpaceOfItsOwn(page);
-  const task = await addTask(page, `Picnic ${Date.now()}`);
   await openNotebookOf(page, space);
   const title = `Basket ${Date.now()}`;
   await newNote(page, title);
   const firstPage = await lastInkPulled(sent);
   expect(firstPage).toMatch(/^item:/);
-  await chooseFromNoteMenu(page, "Put under another item");
-  await page.getByLabel("Put it under a task or note").fill(task);
-  await page.getByRole("button", { name: `Put under “${task}”` }).click();
+  const picnic = `Picnic ${Date.now()}`;
+  await newNote(page, picnic, () => stickHere(page, "note", title));
   await saved(page);
 
   const iPad = await inkDevice(page);
@@ -141,8 +141,11 @@ test("shows on a note's sticker the ink another device wrote on the note's first
   );
   await page.reload();
   await upToDate(page);
-  await openSpace(page, space);
-  await taskRow(page, task).click();
+  await openNotebookOf(page, space);
+  if (await notePage(page, title, 1).isVisible()) {
+    await page.getByRole("button", { name: "Next page", exact: true }).click();
+  }
+  await expect(notePage(page, picnic, 1)).toBeVisible();
   const sticker = page.getByRole("button", { name: `Note: ${title}` });
   await expect(sticker).toBeVisible();
   await expectOnAnotherDevice.poll(() => inkPixels(page, sticker)).toBeGreaterThan(20);

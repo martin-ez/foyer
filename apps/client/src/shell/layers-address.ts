@@ -5,8 +5,8 @@ import type { Opened } from "./layers";
  *  item each one holds, bottom to top, as `?open=<id>&open=<id>`. */
 export type LayersParams = { open?: string | string[] };
 
-/** The layer `item` opens in: a task's or an event's own page, or for a note, its space's notebook
- *  at the note's first page. */
+/** The layer `item` opens in: a task's or an event's document, or for a note, its space's
+ *  notebook at the note's first page. */
 export function openedFor(item: Item): Opened {
   return item.kind === ItemKind.NOTE
     ? { kind: "notebook", spaceId: item.spaceId, noteId: item.id }

@@ -2,7 +2,7 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type RepeatChoice, repeatOf, sameRepeat } from "./repeats";
 
 /** A task's fields that people edit as text. */
-export type TaskFields = Pick<Item, "title" | "description" | "date" | "time">;
+export type TaskFields = Pick<Item, "title" | "date" | "time">;
 
 /** What a member has changed in a task's fields since opening it, and how they chose to repeat
  *  it. A field they haven't touched is missing, so it can follow changes made elsewhere. */
@@ -14,7 +14,6 @@ export function shownFields(task: TaskFields, edits: TaskEdits): TaskFields {
   const date = edits.date ?? task.date;
   return {
     title: edits.title ?? task.title,
-    description: edits.description ?? task.description,
     date,
     time: date === "" ? "" : (edits.time ?? task.time),
   };
@@ -35,9 +34,6 @@ export function changedFields(
   const changed: TaskEdits = {};
   const title = edits.title?.trim();
   if (title !== undefined && title !== task.title) changed.title = title;
-  if (edits.description !== undefined && edits.description !== task.description) {
-    changed.description = edits.description;
-  }
   if (edits.date !== undefined && edits.date !== task.date) changed.date = edits.date;
   const { time } = shownFields(task, edits);
   if (edits.time !== undefined && time !== task.time && changed.date !== "") changed.time = time;

@@ -46,7 +46,7 @@ export function sizeOf(page: OpenPage, made: ReadonlyMap<string, Page>): PageSiz
 }
 
 /** What the page is, as people read it, such as "November 2026", "Tuesday, November 17, 2026", a
- *  task's title for its body page, or "Gift ideas, page 2" for a note's, by the note's name. */
+ *  note's name for its first page, or "Gift ideas, page 2" for another of its pages. */
 export function describePage(
   page: OpenPage,
   known: { items: ReadonlyMap<string, Item> },

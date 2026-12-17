@@ -1,4 +1,11 @@
-import { type ComponentRef, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Platform,
   type PointerEvent,
@@ -6,6 +13,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextStyle,
   View,
 } from "react-native";
 import { Lifted } from "../design/menu";
@@ -36,18 +44,29 @@ export const lineKindNames: Record<LineKind, string> = {
 };
 
 /** How a kind of line is set: its type size, line height and weight, in points, the space above
- *  it after another line, and how far its words sit below where its line box sets them, such as to
- *  put their baseline on a page's guide. */
+ *  it after another line, and how far its words sit below where its line box sets them. Its ink,
+ *  family, letter spacing and capitals are the place's unless it says otherwise. */
 export type LineLook = {
   size: number;
   lineHeight: number;
   bold: boolean;
+  weight?: TextStyle["fontWeight"];
   above: number;
   drop: number;
+  colour?: string;
+  family?: string;
+  letterSpacing?: number;
+  capitals?: boolean;
 };
 
+/** What a place draws of a line besides its field, such as the item it is: a `mark` in place of
+ *  its ring or its list's marker, `words` in place of its field, which then can't be typed in, and
+ *  what lies `under` its words, such as a task's date. */
+export type LineRow = { mark?: ReactNode; words?: ReactNode; under?: ReactNode };
+
 /** How a place sets its lines: each kind's look, the ink and family of their words, how far a step
- *  in goes, how wide the column before a list item's words is, and a task's ring. */
+ *  in goes, how wide the column before a list item's words is, and a task's ring. A list's markers
+ *  are in `markerColour`, or the words' ink, and `centredMarkers` centres them over a ring. */
 export type LineLooks = {
   of(kind: LineKind): LineLook;
   colour: string;
@@ -55,13 +74,15 @@ export type LineLooks = {
   step: number;
   marker: number;
   ring: number;
+  markerColour?: string;
+  centredMarkers?: boolean;
 };
 
 type Part = { key: string; fresh: boolean; by: number };
 
 /** The lines a place holds, each typed in its own field in the place's look, with the tools to type
- *  them, but for the lines `writers` gives to others. `scale` gives how many screen points a line's
- *  point is now, `toolScale` how many as the lines rest, and `doneBy` who ticked a task. */
+ *  them, but for the lines `writers` gives to others. `scale` and `toolScale` give how many screen
+ *  points a line's point is now and as the lines rest, `doneBy` who ticked a task. */
 export function LineEditor({
   typing,
   looks,
@@ -69,6 +90,7 @@ export function LineEditor({
   scale = unscaled,
   toolScale = 1,
   doneBy = notDone,
+  rowOf = noRow,
   placeholder,
   writers = noWriters,
 }: {
@@ -78,6 +100,8 @@ export function LineEditor({
   scale?: () => number;
   toolScale?: number;
   doneBy?: (lineId: string) => string | null;
+  /** What the place draws of a line besides its field. */
+  rowOf?: (line: Line) => LineRow | null;
   placeholder?: string;
   writers?: Writers;
 }) {
@@ -124,6 +148,7 @@ export function LineEditor({
           writers={writers}
           scale={scale}
           done={line.kind === "task" ? doneBy(line.id) : null}
+          row={rowOf(line)}
           placeholder={index === 0 && lines.length === 1 ? placeholder : undefined}
           tools={{
             scale: toolScale,
@@ -166,6 +191,7 @@ function openFromHandle(menu: LineMenu): boolean {
 
 const unscaled = () => 1;
 const notDone = () => null;
+const noRow = () => null;
 const along: MovedLook = { translateX: { at: [0, 1], is: [0, 1] } };
 const across: MovedLook = { translateY: { at: [0, 1], is: [0, 1] } };
 const showing: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
@@ -185,6 +211,7 @@ function EditedLine({
   writers,
   scale,
   done,
+  row,
   placeholder,
   tools,
   onHover,
@@ -200,6 +227,7 @@ function EditedLine({
   writers: Writers;
   scale: () => number;
   done: string | null;
+  row: LineRow | null;
   placeholder: string | undefined;
   tools: LineTools;
   onHover: (over: boolean) => void;
@@ -217,7 +245,7 @@ function EditedLine({
     gone: new Motion(0),
   }));
   const [gone, setGone] = useState<{ marker: string; left: number } | null>(null);
-  const marked = line.kind === "task" || marker !== null;
+  const marked = line.kind === "task" || marker !== null || row?.mark !== undefined;
   const start = line.depth * looks.step + (marked ? looks.marker : 0);
   const swiping = useRef<Swiping | null>(null);
   const depth = useRef(line.depth);
@@ -311,8 +339,17 @@ function EditedLine({
   const words = {
     fontSize: look.size,
     lineHeight,
-    fontFamily: looks.family,
-    color: looks.colour,
+    fontFamily: look.family ?? looks.family,
+    color: look.colour ?? looks.colour,
+    letterSpacing: look.letterSpacing,
+    textTransform: look.capitals ? ("uppercase" as const) : undefined,
+  };
+  const marking = {
+    ...words,
+    color: looks.markerColour ?? looks.colour,
+    letterSpacing: undefined,
+    textTransform: undefined,
+    ...(looks.centredMarkers ? { width: looks.ring, textAlign: "center" as const } : null),
   };
   const { menu } = tools;
   const kinds = menu?.kind === "kinds" ? menu : null;
@@ -369,7 +406,7 @@ function EditedLine({
               look={showing}
               style={[styles.gone, { left: gone.left, top: look.drop }]}
             >
-              <Text style={[styles.marker, words, { width: looks.marker }]}>{gone.marker}</Text>
+              <Text style={[styles.marker, marking, { width: looks.marker }]}>{gone.marker}</Text>
             </MovedView>
           ) : null}
           <MovedView
@@ -379,54 +416,67 @@ function EditedLine({
           >
             {marked ? (
               <MovedView motion={moves.marking} look={showing} style={{ width: looks.marker }}>
-                {line.kind === "task" ? (
+                {row?.mark !== undefined ? (
+                  <View style={[styles.mark, { height: lineHeight }]}>{row.mark}</View>
+                ) : line.kind === "task" ? (
                   <TaskRing
                     size={looks.ring}
                     height={lineHeight}
                     done={done}
+                    title={line.text}
                     onTick={() => typing.tick(line.id)}
                   />
                 ) : (
-                  <Text style={[styles.marker, words]}>{marker}</Text>
+                  <Text style={[styles.marker, marking]}>{marker}</Text>
                 )}
               </MovedView>
             ) : null}
-            <MovedView motion={moves.sizing} look={sizing} style={styles.words}>
-              <TextInput
-                ref={input}
-                multiline
-                rows={1}
-                scrollEnabled={false}
-                editable={editable}
-                value={line.text}
-                placeholder={placeholder && line.text === "" ? placeholder : undefined}
-                accessibilityLabel={lineKindNames[line.kind]}
-                onChangeText={(text) => typing.change(line.id, text)}
-                onFocus={() => typing.focus(line.id)}
-                onBlur={() => typing.leave(line.id)}
-                onSelectionChange={({ nativeEvent }) =>
-                  typing.select(line.id, nativeEvent.selection)
-                }
-                onKeyPress={(event) => {
-                  const press = event.nativeEvent as KeyPress & { isComposing?: boolean };
-                  if (press.isComposing) return;
-                  const key = lineKeyOf(press);
-                  if (key === null) return;
-                  const typesItself = key === "return" || key === "stepIn";
-                  if (Platform.OS !== "web" && typesItself) return;
-                  if (typing.press(key)) event.preventDefault();
-                }}
-                onContentSizeChange={({ nativeEvent }) => setHeight(nativeEvent.contentSize.height)}
-                style={[
-                  styles.input,
-                  words,
-                  {
-                    fontWeight: look.bold ? weights.bold : weights.regular,
-                    height: Math.max(height, lineHeight),
-                  },
-                ]}
-              />
-            </MovedView>
+            <View style={styles.column}>
+              {row?.words !== undefined ? (
+                row.words
+              ) : (
+                <MovedView motion={moves.sizing} look={sizing} style={styles.words}>
+                  <TextInput
+                    ref={input}
+                    multiline
+                    rows={1}
+                    scrollEnabled={false}
+                    editable={editable}
+                    value={line.text}
+                    placeholder={placeholder && line.text === "" ? placeholder : undefined}
+                    placeholderTextColor={colours.faint}
+                    accessibilityLabel={lineKindNames[line.kind]}
+                    onChangeText={(text) => typing.change(line.id, text)}
+                    onFocus={() => typing.focus(line.id)}
+                    onBlur={() => typing.leave(line.id)}
+                    onSelectionChange={({ nativeEvent }) =>
+                      typing.select(line.id, nativeEvent.selection)
+                    }
+                    onKeyPress={(event) => {
+                      const press = event.nativeEvent as KeyPress & { isComposing?: boolean };
+                      if (press.isComposing) return;
+                      const key = lineKeyOf(press);
+                      if (key === null) return;
+                      const typesItself = key === "return" || key === "stepIn";
+                      if (Platform.OS !== "web" && typesItself) return;
+                      if (typing.press(key)) event.preventDefault();
+                    }}
+                    onContentSizeChange={({ nativeEvent }) =>
+                      setHeight(nativeEvent.contentSize.height)
+                    }
+                    style={[
+                      styles.input,
+                      words,
+                      {
+                        fontWeight: look.weight ?? (look.bold ? weights.bold : weights.regular),
+                        height: Math.max(height, lineHeight),
+                      },
+                    ]}
+                  />
+                </MovedView>
+              )}
+              {row?.under}
+            </View>
           </MovedView>
         </View>
       </MovedView>
@@ -438,11 +488,13 @@ function TaskRing({
   size,
   height,
   done,
+  title,
   onTick,
 }: {
   size: number;
   height: number;
   done: string | null;
+  title: string;
   onTick: () => void;
 }) {
   const ink = useTickInk(done);
@@ -450,7 +502,7 @@ function TaskRing({
     <Pressable
       accessibilityRole="checkbox"
       aria-checked={done !== null}
-      accessibilityLabel="Done"
+      accessibilityLabel={title.trim() === "" ? "Done" : `Done: ${title.trim()}`}
       hitSlop={6}
       onPress={onTick}
       style={[styles.ring, { height }]}
@@ -467,7 +519,9 @@ const styles = StyleSheet.create({
   fromGrip: { marginLeft: -(sizes.typing.handle.grip + sizes.typing.handle.gap) },
   picked: { backgroundColor: colours.picked },
   row: { flexDirection: "row" },
-  words: { flex: 1, transformOrigin: "left top" },
+  column: { flex: 1, minWidth: 0 },
+  words: { transformOrigin: "left top" },
+  mark: { justifyContent: "center" },
   marker: { fontFamily: families.typed },
   gone: { position: "absolute", top: 0 },
   ring: { justifyContent: "center" },

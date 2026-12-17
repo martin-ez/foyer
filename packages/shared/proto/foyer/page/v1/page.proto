@@ -48,9 +48,8 @@ enum PageKind {
   PAGE_KIND_WEEK = 2;
   // A day of the household's calendar. Every member sees it, and its ink.
   PAGE_KIND_DAY = 3;
-  // One of a note's pages. Seen by the members who see the note's space, and deleted with the
-  // note. Tasks and events have none: they open as their documents. A note's pages are in order: its first page, then the pages added
-  // to it, by id.
+  // One of a note's pages, in order: its first page, then the pages added to it, by id. Seen by
+  // the members who see the note's space, and deleted with the note. Tasks and events have none.
   PAGE_KIND_ITEM = 5;
 }
 

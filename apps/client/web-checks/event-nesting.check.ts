@@ -27,6 +27,10 @@ function eventSticker(page: Page, title: string) {
   return page.getByRole("button", { name: `Event: ${title}` });
 }
 
+function eventRow(page: Page, parent: string, title: string) {
+  return itemLayer(page, parent).getByRole("button", { name: title, exact: true });
+}
+
 const itsWeeks = 29;
 
 async function addEventOnItsDay(page: Page, title: string, space: string) {
@@ -42,7 +46,7 @@ async function addEventOnItsDay(page: Page, title: string, space: string) {
 }
 
 test(
-  "puts an event under a task, shows it on the task's page and list, offers the task only spaces with a Google calendar, and takes it out",
+  "puts an event under a task, shows it in the task's document and list, offers the task only spaces with a Google calendar, and takes it out",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 120_000);
@@ -103,8 +107,8 @@ test(
     await openSpace(page, "Personal");
     await taskRow(page, party).click();
     await expect(itemLayer(page, party)).toBeVisible();
-    await expect(eventSticker(page, dinner)).toBeVisible();
-    await saveScreenshot(page, testInfo, "event-on-task-page");
+    await expect(eventRow(page, party, dinner)).toBeVisible();
+    await saveScreenshot(page, testInfo, "event-in-task-document");
     await closeItem(page, party);
 
     const list = page.getByRole("list", { name: "Personal" });
@@ -118,7 +122,7 @@ test(
     await closeItem(page, dinner);
 
     await taskRow(page, party).click();
-    await eventSticker(page, dinner).click();
+    await eventRow(page, party, dinner).click();
     await openDetails(page, dinner);
     await expect(titleField(page)).toHaveValue(dinner);
     await page.getByRole("button", { name: `Take it out of “${party}”` }).click();
@@ -126,7 +130,7 @@ test(
     await expect(page.getByText(`Under “${party}”`)).toBeHidden();
     await saved(page);
     await closeItem(page, dinner);
-    await expect(eventSticker(page, dinner)).toBeHidden();
+    await expect(eventRow(page, party, dinner)).toBeHidden();
     await closeItem(page, party);
     await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeHidden();
     const itsDay = await openWeekdayPage(page, itsWeeks, 3);

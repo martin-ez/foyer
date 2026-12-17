@@ -23,7 +23,7 @@ import {
   boxOf,
   bundleBuildTimeout,
   drag,
-  itemPage,
+  itemLayer,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
   taskRow,
@@ -328,23 +328,30 @@ test("steps a list item in and out with a finger swiped along it", async ({ page
 });
 
 test(
-  "writes on a task's body page, which the member's other devices show",
+  "types headings and numbered lines in a task's document, which the member's other devices show",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     const space = await openSpaceOfItsOwn(page);
     const task = await addTask(page, `Trip ${Date.now()}`);
     await taskRow(page, task).click();
-    await addTextAt(page, itemPage(page, task), 0.1, 0.4);
+    await itemLayer(page, task).getByRole("textbox", { name: "Task" }).click();
     await page.keyboard.type("## Pack");
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
     await page.keyboard.type("1. Passports");
-    await done(page);
-    await expect(textGroupNamed(page, "Pack\n1. Passports")).toBeVisible();
-    await saveScreenshot(page, testInfo, "text-on-body-page");
+    await page.keyboard.press("Escape");
+    const heading = (on: Page) => itemLayer(on, task).getByRole("textbox", { name: "Heading 2" });
+    const numbered = (on: Page) =>
+      itemLayer(on, task).getByRole("textbox", { name: "Numbered item" });
+    await expect(heading(page)).toHaveValue("Pack");
+    await expect(numbered(page)).toHaveValue("Passports");
+    await saved(page);
+    await saveScreenshot(page, testInfo, "text-in-task-document");
 
     const other = await sameMemberOnAnotherDevice(page, space);
     await taskRow(other, task).click();
-    await expectOnAnotherDevice(textGroupNamed(other, "Pack\n1. Passports")).toBeVisible();
+    await expectOnAnotherDevice(numbered(other)).toHaveValue("Passports");
+    await expect(heading(other)).toHaveValue("Pack");
   },
 );
 

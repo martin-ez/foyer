@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { newNote, notebookLayer, notePage, openNotebookOf } from "./notes";
+import { newNote, notePage, openNotebookOf, stickHere, stickingSheet, stuckHere } from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
@@ -14,12 +14,10 @@ import {
   closeItem,
   createSpace,
   createSpaceOfItsOwn,
-  itemLayer,
   openDetails,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -30,25 +28,7 @@ function noteStickerOf(page: Page, title: string) {
   return page.getByRole("button", { name: `Note: ${title}` });
 }
 
-function stickingSheet(page: Page) {
-  return page.getByRole("dialog", { name: "Stick on this page" });
-}
-
-function stuckHere(page: Page) {
-  return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
-}
-
-async function stickHere(page: Page, kind: "task" | "note", title: string, elsewhere = "") {
-  await choosePageTool(page, "Stick something here");
-  const sheet = stickingSheet(page);
-  await sheet.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
-  await sheet.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
-  await expect(stuckHere(page).getByRole("button", { name: `Take off “${title}”` })).toBeVisible();
-  await sheet.getByRole("button", { name: "Close" }).click();
-  await expect(sheet).toBeHidden();
-}
-
-test("sticks a task on a fresh page, which makes its note, and a note on it and on a task's body page, which another device sees, opens them, and takes one off without changing it", async ({
+test("sticks a task on a fresh page, which makes its note, and a note on it and a task on that note's page, which another device sees, opens them, and takes one off without changing it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwn(page);
@@ -80,19 +60,12 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await closeItem(page, task);
   await noteStickerOf(page, recipes).click();
   await expect(notePage(page, recipes, 1)).toBeVisible();
-
-  await openSpace(page, space);
-  await taskRow(page, task).click();
-  await expect(itemLayer(page, task)).toBeVisible();
-  await stickHere(page, "note", ideas);
   await stickHere(page, "task", otherTask);
-  await expect(noteStickerOf(page, ideas)).toBeVisible();
   await expect(stickerOf(page, otherTask)).toBeVisible();
   await saved(page);
-  await saveScreenshot(page, testInfo, "references-on-task-page");
+  await saveScreenshot(page, testInfo, "references-on-another-note");
+  await page.getByRole("button", { name: "Next page", exact: true }).click();
 
-  await noteStickerOf(page, ideas).click();
-  await expect(notebookLayer(page, space)).toBeVisible();
   await expect(notePage(page, ideas, 1)).toBeVisible();
   await expect(stickerOf(page, task)).toBeVisible();
   await choosePageTool(page, "Stick something here");
@@ -107,17 +80,13 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeVisible();
   await stickingSheet(page).getByRole("button", { name: "Close" }).click();
   await saved(page);
-  await closeItem(page, `${space} notebook`);
-  await closeItem(page, task);
-  await openNotebookOf(page, space);
-  if (testInfo.project.name === "phone") {
-    await page.getByRole("button", { name: "Previous page" }).click();
-  }
+  await page.getByRole("button", { name: "Previous page" }).click();
   await expect(notePage(page, recipes, 1)).toBeVisible();
+  await expect(stickerOf(page, otherTask)).toBeVisible();
 });
 
 test(
-  "shows a reference to a note only its owner sees hidden to someone else on a shared task's body page",
+  "shows a reference to a note only its owner sees hidden to someone else on a shared note's page",
   { tag: oneViewport },
   async ({ page, browser }, testInfo) => {
     await signIn(page);
@@ -128,20 +97,18 @@ test(
     await openNotebookOf(page, own);
     const note = `Surprise party plans ${Date.now()}`;
     await newNote(page, note);
-    await openSpace(page, shared);
-    const task = await addTask(page, `Book the hall ${Date.now()}`);
+    await openNotebookOf(page, shared);
+    const hall = `Book the hall ${Date.now()}`;
 
-    await taskRow(page, task).click();
-    await stickHere(page, "note", note, ` in ${own}`);
+    await newNote(page, hall, () => stickHere(page, "note", note, ` in ${own}`));
     await expect(noteStickerOf(page, note)).toBeVisible();
     await saved(page);
 
     const theirs = await (await browser.newContext({ ...testInfo.project.use })).newPage();
     await signIn(theirs, housemate);
     await upToDate(theirs);
-    await openSpace(theirs, shared);
-    await taskRow(theirs, task).click();
-    await expect(itemLayer(theirs, task)).toBeVisible();
+    await openNotebookOf(theirs, shared);
+    await expect(notePage(theirs, hall, 1)).toBeVisible();
     await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
     await expect(noteStickerOf(theirs, note)).toBeHidden();
     await choosePageTool(theirs, "Stick something here");

@@ -1,5 +1,5 @@
 # How does capture work?
-Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590 and #772
+Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590, #772 and #773
 
 **Applies when:** capturing anything in the app or from an iOS Shortcut, or changing capture keys.
 
@@ -14,7 +14,7 @@ Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590 and #
   - The task goes where it lives. Its words lift off the line as a sticker. With its space's list in sight, the sticker flies to the list's end, straightening, and lands as its row with a faint wash of its adder's colour that fades, and a light tap; the rows don't move until it arrives. With the list out of sight, the sticker shrinks into the space chip, which dips and counts what this capture has added there. A task added within 2 seconds of the last drops into its place, or into the chip, with no travel, wash or tap. With Reduce Motion nothing travels: the row fades in where it lands.
   - Pasting several lines into a task's line asks once, such as "Add 4 tasks to Inbox?", naming up to three of them. Adding them makes a task of each line, with the capture's space, date, time and repeat, in one action; keeping it as one puts the lines in the line, joined by spaces.
   - Once added, a slim line says where it went, such as "“Picture hooks” is in Home", with Open and Undo; after pasted lines, it says how many went where, with Undo alone. Undo takes back the last added, or every task of the paste: its row lifts off and sinks away, or the chip's count goes down, and the line doesn't refill. The slim line goes once the next is typed.
-  - **Right after adding,** Open grows what was added out of the slim line, its page over the view, while the sheet steps aside under it. Holding the send button, or ⌘Return on a keyboard, adds and opens it in one step. A task's page opens with the cursor waiting in an Under it line, where the next sticker under it goes: each Return adds a task under it there, as a sticker, and clears the line, the same rhythm as capture. ✕, or pulling the page down, shrinks it back into its row when its list is in sight, and the sheet is back, without its slim line, ready for the next.
+  - **Right after adding,** Open grows what was added out of the slim line, its document over the view, while the sheet steps aside under it. Holding the send button, or ⌘Return on a keyboard, adds and opens it in one step. A task's document opens with the cursor waiting in a task line at its end, "A subtask, or a few words on it": each Return adds a task under it, the same rhythm as capture, and Return on an empty task line writes text instead. ✕, or pulling the document down, shrinks it back into its row when its list is in sight, and the sheet is back, without its slim line, ready for the next.
     - The iPad app doesn't hear ⌘Return yet (#675).
   - Once the capture closes, the row of the last task it added keeps its wash a moment longer, so the eye finds it.
 - **The kind's icon,** a ring for a task, a page for a note, a ticket for an event, lifts the three kinds out of it at a tap, and switches what is being written to the one picked. What's typed stays.
@@ -30,7 +30,6 @@ Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590 and #
   - The key is shown once, when made, and never sent again. It works only for `Capture`, and does not expire. It stops when replaced or removed, or while its member's email is off the allowlist.
   - `CaptureService` calls, for a signed-in member: `MakeKey {}` returns `{key}`, replacing any key they had; `RemoveKey {}`; `GetKey {}` returns `{exists, created_at, last_used_at}`, shown in the account menu's Shortcuts entry.
 
-Not built yet: a task's details written as the first line of its document, #773.
 
 **Why:**
 - Capture must be as fast as Todoist's, so it opens as a task without asking what kind; sorting later, as in Getting Things Done, keeps it instant.
@@ -38,7 +37,7 @@ Not built yet: a task's details written as the first line of its document, #773.
 - A note is written on its page, not in a line, so picking Note goes straight to the page, with what was typed kept as its title. An empty page someone opened and left is a change of mind, not a note to keep, but a title is what someone meant to keep.
 - A capture is mostly a title typed fast, so, as in Todoist's Quick Add, nothing competes with the line until there are words, and then where it goes and when come first.
 - What is captured in a space, or on a day, usually belongs there, so starting from the view saves sorting it later. On a month, the day picked is the one being looked at; on a week, its first day not past is the soonest a task for it could be. The chips show where it goes and when, and a tap on one changes it to any space or day, not only back to the Inbox or no date.
-- Breaking a task into steps comes most often right after writing it down, so its page, with the first step one line away, is a tap from the slim line, or a held send button from the line itself, without leaving the capture for good.
+- Breaking a task into steps comes most often right after writing it down, so its document, with the first step already waiting, is a tap from the slim line, or a held send button from the line itself, without leaving the capture for good.
 - A title is what was typed: reading dates out of it would change words the member wrote, and the date chip already shows the day. An event captured on a day is as likely meant for that day as a task, so only its time needs fixing.
 - A day is quicker tapped than typed, and Foyer's own month shows what is already on each day, as a paper calendar would. A time is the one thing people already know how to set with their system's picker, and React Native has no picker of its own on the iPad, so the app takes the community's, as the boards ask.
 - A repeat is chosen once the day is, so its common rules can be worded from that day; Custom keeps every rule a task's details allow. A day, a time and a repeat are fields every task already has, so picking them adds nothing to what is stored.

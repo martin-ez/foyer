@@ -186,10 +186,9 @@ message ItemDelete {
   string item_id = 1;
 }
 
-// Puts an item at the end of what's under another item, or at the top of its space. An item
-// under a parent in another space moves into it, with everything under it. The change made last
-// wins. Under a note, a device sends it in the same push as the item's sticker moving to the note's
-// first page. Under a task or an event, it's an item of its document, with no sticker.
+// Puts an item at the end of what's under another item, or at the top of its space, moving it with
+// everything under it into the parent's space. The change made last wins. Under a note, a device
+// sends it in the same push as its sticker moving to the note's first page.
 message ItemSetParent {
   string item_id = 1;
   // An item the member sees, other than the item or anything under it, or empty for the top

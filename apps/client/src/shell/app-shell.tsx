@@ -26,7 +26,7 @@ import { clipped, text, textState, useLayout } from "../design/styles";
 import { colours, lines, sizes, spacing } from "../design/tokens";
 import { CapturedNote } from "../notebook/captured-note";
 import { NotebookLayer } from "../notebook/notebook-layer";
-import { ItemPage, layerLabel } from "../tasks/item-page";
+import { holdsDocument, ItemDocument, layerLabel } from "../tasks/item-document";
 import { TypingStripLayer, TypingStrips, TypingStripsContext } from "../text/typing-strip";
 import {
   CaptureInCorner,
@@ -153,7 +153,10 @@ export function AppShell() {
                               <LayersInFront
                                 content={(opened) =>
                                   opened.kind === "item" ? (
-                                    <ItemPage itemId={opened.itemId} justAdded={opened.justAdded} />
+                                    <ItemDocument
+                                      itemId={opened.itemId}
+                                      justAdded={opened.justAdded}
+                                    />
                                   ) : opened.kind === "note" ? (
                                     <CapturedNote spaceId={opened.spaceId} noteId={opened.noteId} />
                                   ) : (
@@ -164,6 +167,7 @@ export function AppShell() {
                                   )
                                 }
                                 label={(opened) => layerLabel(opened, state)}
+                                document={(opened) => holdsDocument(opened, state)}
                               />
                             </CarriesToSpaces>
                             {UndoForChecks ? <UndoForChecks /> : null}

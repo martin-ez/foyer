@@ -1767,18 +1767,34 @@ describe("tasks and stickers", () => {
     expect(sync.getState().items.size).toBe(2);
   });
 
-  it("adds a task with its description in the same change", () => {
+  it("adds a task with the words its document starts with, a line of text each, in the same action", () => {
     startUpToDate([spaceRow(1, inbox)], 1);
 
-    const itemId = sync.addTask(inbox.id, "Picture hooks", { description: "Two, for the hall" });
+    const itemId = sync.addTask(inbox.id, "Picture hooks", {
+      words: "Two, for the hall\n\n*Brass*, if they have them",
+    });
 
-    expect(changesIn(household().lastPush())).toEqual([
+    const push = household().lastPush();
+    expect(changesIn(push)).toEqual([
+      { case: "itemCreate", value: expect.objectContaining({ itemId, description: "", date: "" }) },
       {
-        case: "itemCreate",
-        value: expect.objectContaining({ itemId, description: "Two, for the hall", date: "" }),
+        case: "listLineCreate",
+        value: expect.objectContaining({ parentId: itemId, markdown: "Two, for the hall" }),
+      },
+      {
+        case: "listLineCreate",
+        value: expect.objectContaining({
+          parentId: itemId,
+          markdown: "\\*Brass\\*, if they have them",
+        }),
       },
     ]);
-    expect(sync.getState().items.get(itemId)).toMatchObject({ description: "Two, for the hall" });
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    const lines = [...sync.getState().listLines.values()].sort(byPosition);
+    expect(lines.map(({ parentId, markdown }) => ({ parentId, markdown }))).toEqual([
+      { parentId: itemId, markdown: "Two, for the hall" },
+      { parentId: itemId, markdown: "\\*Brass\\*, if they have them" },
+    ]);
   });
 
   it("adds a dated task that repeats in the same push, and leaves the rule off without a date", () => {
@@ -1916,7 +1932,7 @@ describe("tasks and stickers", () => {
     expect(sync.moveToSpace(task.id, home.id)).toBe(null);
   });
 
-  it("puts an item back under the item it was under, at its place there, in one action", () => {
+  it("puts an item back under the task it was under, at its place in its document, in one action", () => {
     startUpToDate(withSticker(), 6);
     const was = sync.moveToSpace(task.id, home.id);
     if (!was) throw new Error("It didn't move");
@@ -1930,10 +1946,6 @@ describe("tasks and stickers", () => {
         value: expect.objectContaining({ itemId: task.id, parentId: party.id }),
       },
       {
-        case: "stickerPlace",
-        value: expect.objectContaining({ itemId: task.id, pageId: partyBody }),
-      },
-      {
         case: "itemSetPosition",
         value: expect.objectContaining({ itemId: task.id, position: "M" }),
       },
@@ -1945,26 +1957,7 @@ describe("tasks and stickers", () => {
       parentId: party.id,
       position: "M",
     });
-    expect(stickersOn(partyBody, state.stickers.values()).map(({ itemId }) => itemId)).toEqual([
-      task.id,
-    ]);
-  });
-
-  it("puts an item back under the item it was under keeping a sticker of it stuck there since, placing no other", () => {
-    startUpToDate(withSticker(), 6);
-    const was = sync.moveToSpace(task.id, home.id);
-    if (!was) throw new Error("It didn't move");
-    const reference = { ...sticker, id: "019a8f4e-5c00-7000-8000-0000000000d2", y: 300 };
-    household().update(stickerRow(7, reference));
-
-    sync.putBack(task.id, { ...was, position: "M" });
-
-    expect(changesIn(household().lastPush()).map((change) => change.case)).toEqual([
-      "itemSetParent",
-      "itemSetPosition",
-    ]);
-    const onParty = stickersOn(partyBody, sync.getState().stickers.values());
-    expect(onParty.map(({ id }) => id)).toEqual([reference.id]);
+    expect(stickersOn(partyBody, state.stickers.values())).toEqual([]);
   });
 
   it("puts an item back at its place in its space's list once the item it was under is gone", () => {
@@ -2453,7 +2446,7 @@ describe("nesting tasks", () => {
     stuck(12, cake.id, foodBody),
   ];
 
-  it("puts a task under another, with its sticker on that task's new body page, at once", () => {
+  it("puts a task under another at once, with no sticker, as the task holds it in its document", () => {
     startUpToDate([spaceRow(1, inbox), itemRow(4, party), itemRow(6, cake)], 6);
 
     sync.putUnder(cake.id, party.id);
@@ -2463,27 +2456,10 @@ describe("nesting tasks", () => {
         case: "itemSetParent",
         value: expect.objectContaining({ itemId: cake.id, parentId: party.id }),
       },
-      {
-        case: "pageCreate",
-        value: expect.objectContaining({
-          pageId: partyBody,
-          kind: PageKind.ITEM,
-          itemId: party.id,
-        }),
-      },
-      {
-        case: "stickerPlace",
-        value: expect.objectContaining({
-          pageId: partyBody,
-          itemId: cake.id,
-          x: pageMargin,
-          y: pageMargin,
-        }),
-      },
     ]);
     expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: party.id });
     expect(listOf(inbox.id)).toEqual([party.id]);
-    expect(itemsStuckOn(partyBody)).toEqual([cake.id]);
+    expect(sync.getState().pages.has(partyBody)).toBe(false);
   });
 
   it("undoes all of an action the household refuses, saying once that it couldn't be saved", () => {
@@ -2532,7 +2508,6 @@ describe("nesting tasks", () => {
 
     expect(shown(food.id)).toEqual({ spaceId: home.id, parentId: shopping.id });
     expect(shown(cake.id)).toEqual({ spaceId: home.id, parentId: food.id });
-    expect(itemsStuckOn(itemPageId(shopping.id))).toEqual([food.id]);
   });
 
   it("does nothing when a task is already under that parent", () => {
@@ -2543,7 +2518,7 @@ describe("nesting tasks", () => {
     expect(household().pushes()).toEqual([]);
   });
 
-  it("adds a task under another, in its space, below the last one on its body page", () => {
+  it("adds a task at the end of what's under another, in its space, with no sticker", () => {
     startUpToDate(nested(), 12);
 
     const added = sync.addTaskUnder(party.id, "  Drinks ");
@@ -2557,6 +2532,25 @@ describe("nesting tasks", () => {
         case: "itemSetParent",
         value: expect.objectContaining({ itemId: added, parentId: party.id }),
       },
+    ]);
+    expect(listOf(inbox.id, party.id)).toEqual([food.id, added]);
+  });
+
+  it("adds a task under a note with its sticker in the next free spot of the note's first page", () => {
+    const list: RowInit = {
+      seq: 4n,
+      row: { case: "item", value: { ...party, kind: ItemKind.NOTE } },
+    };
+    startUpToDate(
+      nested().map((row) => (row.seq === 4n ? list : row)),
+      12,
+    );
+
+    const added = sync.addTaskUnder(party.id, "Drinks");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      expect.objectContaining({ case: "itemCreate" }),
+      expect.objectContaining({ case: "itemSetParent" }),
       {
         case: "stickerPlace",
         value: expect.objectContaining({
@@ -2567,67 +2561,6 @@ describe("nesting tasks", () => {
       },
     ]);
     expect(itemsStuckOn(partyBody)).toEqual([food.id, added]);
-  });
-
-  it("says where the next task added under another goes, below the last one on its body page", () => {
-    startUpToDate(nested(), 12);
-
-    const spot = sync.nextSpotUnder(party.id);
-    const added = sync.addTaskUnder(party.id, "Drinks");
-
-    expect(spot.y).toBe(48 + itemStickerSize.height + stickerGap);
-    const placed = stickersOn(partyBody, sync.getState().stickers.values()).find(
-      ({ itemId }) => itemId === added,
-    );
-    expect({ x: placed?.x, y: placed?.y }).toEqual(spot);
-  });
-
-  it("says where the next task added under another goes below the typed text on its body page, and adds it there", () => {
-    const group = create(TextGroupSchema, {
-      id: "019a8f4e-5c00-7000-8000-0000000000e1",
-      pageId: partyBody,
-      x: 280,
-      y: 200,
-      width: 240,
-    });
-    const block = create(TextBlockSchema, {
-      id: "019a8f4e-5c00-7000-8000-0000000000e2",
-      groupId: group.id,
-      order: "V",
-      markdown: "Balloons, and the long string to tie them to the gate with",
-    });
-    startUpToDate(
-      [
-        ...nested(),
-        { seq: 13n, row: { case: "textGroup", value: group } },
-        { seq: 14n, row: { case: "textBlock", value: block } },
-      ],
-      14,
-    );
-
-    const spot = sync.nextSpotUnder(party.id);
-    const added = sync.addTaskUnder(party.id, "Drinks");
-
-    expect(spot).toEqual({
-      x: pageMargin,
-      y: 200 + estimateTextHeight(group, [block]) + stickerGap,
-    });
-    const placed = stickersOn(partyBody, sync.getState().stickers.values()).find(
-      ({ itemId }) => itemId === added,
-    );
-    expect({ x: placed?.x, y: placed?.y }).toEqual(spot);
-  });
-
-  it("says where the first task added under one with no body page yet goes", () => {
-    startUpToDate(nested(), 12);
-
-    const spot = sync.nextSpotUnder(cake.id);
-    const added = sync.addTaskUnder(cake.id, "Candles");
-
-    const placed = stickersOn(itemPageId(cake.id), sync.getState().stickers.values());
-    expect(placed.map(({ itemId, x, y }) => ({ itemId, x, y }))).toEqual([
-      { itemId: added, ...spot },
-    ]);
   });
 
   it("takes a task out of its parent before moving it to another space", () => {
@@ -2674,14 +2607,14 @@ describe("nesting tasks", () => {
     expect(sync.getState().items.size).toBe(0);
   });
 
-  it("moves the items under a deleted task up to its own parent, onto that one's body page", () => {
+  it("moves the items under a deleted task up to its own parent, into that one's document", () => {
     startUpToDate(nested(), 12);
 
     sync.deleteTask(food.id, "move-up");
 
     expect(shown(cake.id)).toEqual({ spaceId: inbox.id, parentId: party.id });
     expect(sync.getState().items.has(food.id)).toBe(false);
-    expect(itemsStuckOn(partyBody)).toEqual([cake.id]);
+    expect(itemsStuckOn(partyBody)).toEqual([]);
   });
 
   it("keeps the sticker an item moved up from a deleted task already has on its new parent's body page", () => {
@@ -2715,6 +2648,88 @@ describe("nesting tasks", () => {
         value && "completionId" in value ? value.itemId : null,
       ),
     ).toEqual([party.id, food.id, cake.id]);
+  });
+
+  it("writes a task's document as one action: lines of text, tasks under it and their titles", () => {
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        itemRow(4, party),
+        itemRow(5, { ...cake, parentId: party.id, position: "M" }),
+      ],
+      5,
+    );
+
+    const waiting = sync.writeDocument(party.id, [
+      { id: "019a8f4e-5c00-7000-8000-0000000000e1", kind: "heading3", depth: 0, text: "Food" },
+      { id: cake.id, kind: "task", depth: 0, text: "Bake the cake" },
+      { id: "019a8f4e-5c00-7000-8000-0000000000e2", kind: "task", depth: 0, text: "Drinks" },
+      { id: "019a8f4e-5c00-7000-8000-0000000000e3", kind: "task", depth: 0, text: "" },
+    ]);
+
+    const push = household().lastPush();
+    expect(changesIn(push).map(({ case: kind }) => kind)).toEqual([
+      "itemSetTitle",
+      "listLineCreate",
+      "itemCreate",
+      "itemSetParent",
+      "itemSetPosition",
+    ]);
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    expect(waiting.map(({ line, after }) => [line.id, after])).toEqual([
+      ["019a8f4e-5c00-7000-8000-0000000000e3", "019a8f4e-5c00-7000-8000-0000000000e2"],
+    ]);
+    const state = sync.getState();
+    expect(state.items.get(cake.id)?.title).toBe("Bake the cake");
+    expect(state.items.get("019a8f4e-5c00-7000-8000-0000000000e2")).toMatchObject({
+      title: "Drinks",
+      parentId: party.id,
+    });
+    expect(state.listLines.get("019a8f4e-5c00-7000-8000-0000000000e1")).toMatchObject({
+      parentId: party.id,
+      markdown: "### Food",
+    });
+  });
+
+  it("keeps a task with anything under it when its line is typed away", () => {
+    startUpToDate(
+      nested().map((row) =>
+        row.seq === 5n ? itemRow(5, { ...food, parentId: party.id, position: "M" }) : row,
+      ),
+      12,
+    );
+
+    sync.writeDocument(party.id, []);
+
+    expect(household().pushes()).toEqual([]);
+    expect(sync.getState().items.has(food.id)).toBe(true);
+  });
+
+  it("changes a line of a document as Markdown, and nothing when it's the same", () => {
+    const lineId = "019a8f4e-5c00-7000-8000-0000000000e1";
+    const line: RowInit = {
+      seq: 5n,
+      row: {
+        case: "listLine",
+        value: {
+          id: lineId,
+          spaceId: inbox.id,
+          parentId: party.id,
+          position: "M",
+          markdown: "Food",
+        },
+      },
+    };
+    startUpToDate([spaceRow(1, inbox), itemRow(4, party), line], 5);
+
+    sync.editLine(lineId, "Food");
+    sync.editLine(lineId, "**Food**");
+
+    expect(household().pushes()).toHaveLength(1);
+    expect(changesIn(household().lastPush())).toEqual([
+      { case: "listLineEdit", value: expect.objectContaining({ lineId, markdown: "**Food**" }) },
+    ]);
+    expect(sync.getState().listLines.get(lineId)?.markdown).toBe("**Food**");
   });
 });
 
@@ -2996,19 +3011,15 @@ describe("notes", () => {
     expect(sync.getState().textGroups.has(group.id)).toBe(false);
   });
 
-  it("puts a note under a task, with a note's sticker on the task's body page", () => {
+  it("puts a note under a task with no sticker, as the task holds it in its document", () => {
     startUpToDate(withNote(), 8);
 
     sync.putUnder(ideas.id, party.id);
 
-    const placed = changesIn(household().lastPush()).find(
-      (change) => change.case === "stickerPlace",
-    );
-    expect(placed?.value).toMatchObject({
-      pageId: itemPageId(party.id),
-      itemId: ideas.id,
-      kind: StickerKind.NOTE,
-    });
+    expect(changesIn(household().lastPush()).map(({ case: kind }) => kind)).toEqual([
+      "itemSetParent",
+    ]);
+    expect(sync.getState().items.get(ideas.id)?.parentId).toBe(party.id);
   });
 
   it("takes a note out of a task, back at the end of its space's list, with no sticker", () => {
@@ -3603,7 +3614,7 @@ describe("events", () => {
       }));
     }
 
-    it("puts an event under a task at once, with an event's sticker on the task's body page", () => {
+    it("puts an event under a task at once, which holds it in its document, keeping it on its day", () => {
       startUpToDate(
         [spaceRow(1, inbox), spaceRow(2, personal), dinner, itemRow(5, party), onItsDay],
         8,
@@ -3616,27 +3627,9 @@ describe("events", () => {
           case: "itemSetParent",
           value: expect.objectContaining({ itemId: dinnerId, parentId: party.id }),
         },
-        {
-          case: "pageCreate",
-          value: expect.objectContaining({
-            pageId: partyBody,
-            kind: PageKind.ITEM,
-            itemId: party.id,
-          }),
-        },
-        {
-          case: "stickerPlace",
-          value: expect.objectContaining({
-            pageId: partyBody,
-            itemId: dinnerId,
-            kind: StickerKind.EVENT,
-            x: pageMargin,
-            y: pageMargin,
-          }),
-        },
       ]);
       expect(sync.getState().items.get(dinnerId)?.parentId).toBe(party.id);
-      expect(stuckOn(partyBody)).toEqual([{ itemId: dinnerId, kind: StickerKind.EVENT }]);
+      expect(stuckOn(partyBody)).toEqual([]);
       expect(stuckOn(dinnersDay)).toEqual([{ itemId: dinnerId, kind: StickerKind.EVENT }]);
     });
 
