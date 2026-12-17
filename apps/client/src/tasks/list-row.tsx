@@ -24,6 +24,7 @@ import { OpenBeside } from "./open-button";
 import type { RowDetail } from "./row-details";
 import { useRowDrag } from "./row-drag";
 import type { RowGestures } from "./row-gestures";
+import { tickable } from "./task-lists";
 import { RingTick, StruckTitle, type TickInk, useTickInk } from "./tick-ink";
 
 /** The items under an item in a list: how many there are, whether they're folded away, and what
@@ -44,14 +45,16 @@ export type RowMoving = {
 };
 
 /** An item as a row, indented by its depth: its tick, ticket or page, its title, crossed out in
- *  `ticked` once ticked, and its second line, after its `space` where spaces meet. Tapping it opens
- *  it, but with `onChange` its second line and space change it in place. `moving` lets it move. */
+ *  `ticked` once ticked, its second line, after its `space` where spaces meet, and its `amount` on
+ *  the right, for a bill. Tapping it opens it, given `onOpen`, but with `onChange` its second line
+ *  and space change it in place. `moving` lets it move. */
 export function ListRow({
   item,
   depth,
   details,
   space,
   ticked,
+  amount,
   more,
   under,
   moving,
@@ -66,6 +69,8 @@ export function ListRow({
   space?: Pick<Space, "kind" | "name" | "colour">;
   /** The colour of whoever ticked the task, or null while it's open. */
   ticked: string | null;
+  /** What a bill comes to each time, as people read it, such as "$120". */
+  amount?: string;
   /** Whether a task's document holds what the list doesn't show, which keeps the round button
    *  beside its title shown, rather than only under the pointer. Without it, there's none. */
   more?: boolean;
@@ -73,7 +78,7 @@ export function ListRow({
   moving?: RowMoving;
   onLayout?: ViewProps["onLayout"];
   onTick: (done: boolean) => void;
-  onOpen: () => void;
+  onOpen?: () => void;
   onChange?: (changing: Changing) => void;
 }) {
   const drag = useRowDrag(moving?.gestures ?? stays, moving !== undefined);
@@ -101,7 +106,9 @@ export function ListRow({
       ? `Event: ${item.title}`
       : item.kind === ItemKind.NOTE
         ? spokenNote(item)
-        : undefined;
+        : amount !== undefined
+          ? `${item.title}, ${amount}`
+          : undefined;
   const ink = useTickInk(ticked);
   const [near, setNear] = useState(false);
   const inPlace = onChange !== undefined && (space !== undefined || details.length > 0);
@@ -116,7 +123,7 @@ export function ListRow({
       onLayout={onLayout}
       style={[styles.row, { paddingLeft: depth * sizes.row.indent }, shifted, hidden]}
     >
-      {item.kind === ItemKind.TASK ? (
+      {tickable(item) ? (
         <RoundTick title={item.title} done={ticked !== null} ink={ink} onTick={onTick} />
       ) : (
         <KindMark kind={item.kind} />
@@ -124,7 +131,7 @@ export function ListRow({
       <View style={styles.lines}>
         <View>
           <Pressable
-            accessibilityRole="button"
+            accessibilityRole={onOpen ? "button" : undefined}
             accessibilityLabel={
               label === undefined || inPlace ? label : withDetails(label, space, details)
             }
@@ -144,6 +151,11 @@ export function ListRow({
           <LineToChange space={space} details={details} hold={hold} onChange={onChange} />
         ) : null}
       </View>
+      {amount !== undefined ? (
+        <Text aria-hidden style={[styles.amount, ticked !== null ? textState.done : null]}>
+          {amount}
+        </Text>
+      ) : null}
       {under ? <FoldControl title={titleOf(item)} under={under} /> : null}
     </Animated.View>
   );
@@ -332,6 +344,7 @@ const styles = StyleSheet.create({
     borderColor: colours.faint,
   },
   mark: { width: sizes.row.tick, alignItems: "center" },
+  amount: { ...text.entry, fontVariant: ["tabular-nums"] },
   lines: { flex: 1 },
   secondLine: { flexDirection: "row", alignItems: "center" },
   space: { flexShrink: 1 },

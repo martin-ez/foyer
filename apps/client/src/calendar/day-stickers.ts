@@ -20,6 +20,7 @@ import { type Sticker, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/
 import { minutesIntoLocalDay } from "../page/calendar-date";
 import type { PageInBox } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
+import { tickable } from "../tasks/task-lists";
 import { timeOf } from "./events";
 
 /** A sticker as it's drawn: where its top-left corner is, and how far down an event's runs, or
@@ -126,7 +127,8 @@ export function moreInHead(date: string, stickers: Iterable<Sticker>): number {
 
 /** How many tasks and events this device sees on a day, so hidden ones aren't counted: the tasks
  *  dated that day, with a time or not, and those with stickers on its page, such as a repeating
- *  task's on a day it was ticked; and the events with stickers on its page. */
+ *  task's on a day it was ticked; and the events with stickers on its page. A bill paid by hand
+ *  due that day counts as a task. */
 export function countOnDay(
   date: string,
   items: Iterable<Item>,
@@ -137,7 +139,7 @@ export function countOnDay(
   const events = new Set<string>();
   for (const item of items) {
     seen.set(item.id, item);
-    if (item.kind === ItemKind.TASK && item.date === date) tasks.add(item.id);
+    if (tickable(item) && item.date === date) tasks.add(item.id);
   }
   const pageId = dayPageId(date);
   for (const sticker of stickers) {
@@ -163,7 +165,7 @@ export function countsByDay(
   };
   for (const item of items) {
     seen.set(item.id, item);
-    if (item.kind === ItemKind.TASK && item.date !== "") on(item.date).tasks.add(item.id);
+    if (tickable(item) && item.date !== "") on(item.date).tasks.add(item.id);
   }
   for (const sticker of stickers) {
     const page = calendarPageOf(sticker.pageId);

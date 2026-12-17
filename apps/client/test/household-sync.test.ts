@@ -20,7 +20,7 @@ import {
 } from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
-import { ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { BudgetKind, ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import {
   CalendarState,
@@ -389,7 +389,7 @@ describe("catching up", () => {
     expect(names()).toEqual(["Inbox", "Personal", "Shared", "Later shared"]);
   });
 
-  it("leaves out the Budget space, its items and lines, and its bills' ticks, which no view shows", () => {
+  it("keeps the Budget space out of the spaces and its lines out of the state, but keeps its items and their ticks, for its bills", () => {
     const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
     const rent = "019a8f4e-5c00-7000-8000-0000000000d1";
     const value = { id: rent, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Rent" };
@@ -407,7 +407,9 @@ describe("catching up", () => {
     const { spaces, archivedSpaces, budget: kept, items, listLines, completions } = sync.getState();
     expect([...spaces, ...archivedSpaces].map(({ name }) => name)).toEqual([""]);
     expect(kept).toMatchObject({ id: budget.id, name: "Budget" });
-    expect([items.size, listLines.size, completions.size]).toEqual([0, 0, 0]);
+    expect([...items.keys()]).toEqual([rent]);
+    expect(listLines.size).toBe(0);
+    expect([...completions.values()].map(({ itemId }) => itemId)).toEqual([rent]);
   });
 
   it("keeps the newer of two versions of a row, whichever arrives first", () => {
@@ -2576,6 +2578,44 @@ describe("repeating tasks", () => {
     ]);
     expect(occurrencesDone()).toEqual([]);
     expect(shownTask().date).toBe(today);
+  });
+
+  it("ticks a bill paid by hand as a repeating task, moving it to its next due date with nothing on the calendar", () => {
+    const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
+    const value = {
+      ...task,
+      spaceId: budget.id,
+      title: "Electricity",
+      kind: ItemKind.BUDGET,
+      budgetKind: BudgetKind.EXPENSE,
+      amount: 12000n,
+      repeat: "FREQ=MONTHLY",
+      repeatFrom: RepeatFrom.SCHEDULE,
+      paidByHand: true,
+    };
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, { ...budget, kind: SpaceKind.BUDGET }),
+        { seq: 3n, row: { case: "item", value } },
+      ],
+      3,
+    );
+
+    sync.tickTask(task.id);
+
+    expect(
+      household()
+        .lastPush()
+        .changes.map(({ change }) => change),
+    ).toEqual([
+      {
+        case: "taskTick",
+        value: expect.objectContaining({ occurrence: today, nextDate: "2026-12-17" }),
+      },
+    ]);
+    expect(occurrencesDone()).toEqual([today]);
+    expect(shownTask().date).toBe("2026-12-17");
   });
 
   it("shows the household's date once it commits a tick that didn't move the task", () => {

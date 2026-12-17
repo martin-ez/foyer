@@ -173,7 +173,8 @@ export type SyncState = {
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
   /** The household's Budget space, or null until it arrives. Lists and pickers don't show it, and
-   *  its items, lines and ticks are left out of the state. */
+   *  its lines are left out of the state. Its items and their ticks are kept with the others, for
+   *  the bills paid by hand that Today and the calendar show. */
   budget: Space | null;
   /** The archived spaces the member sees, in the same order. Their items, pages and stickers are
    *  kept, read-only, until they're restored. */
@@ -1111,7 +1112,8 @@ export class HouseholdSync {
   }
 
   /** Ticks a task, which adds a completion unless it's already done. A repeating task's tick is
-   *  for its current occurrence, and moves it to its next date from today. */
+   *  for its current occurrence, and moves it to its next date from today. A bill paid by hand
+   *  ticks as a repeating task does. */
   tickTask(itemId: string): void {
     this.tickTasks([itemId]);
   }
@@ -2785,7 +2787,7 @@ export class HouseholdSync {
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
-    const budget = leaveOutBudget(spaces, items, listLines, completions);
+    const budget = leaveOutBudget(spaces, listLines);
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -3002,9 +3004,7 @@ const kindOrder: Record<SpaceKind, number> = {
 
 function leaveOutBudget(
   spaces: Map<string, Space>,
-  items: Map<string, Item>,
   listLines: Map<string, ListLine>,
-  completions: Map<string, Completion>,
 ): Space | null {
   let budget: Space | null = null;
   const budgets = new Set<string>();
@@ -3014,17 +3014,7 @@ function leaveOutBudget(
     budgets.add(id);
     spaces.delete(id);
   }
-  if (budgets.size === 0) return null;
-  const budgetItems = new Set<string>();
-  for (const [id, item] of items) {
-    if (!budgets.has(item.spaceId)) continue;
-    budgetItems.add(id);
-    items.delete(id);
-  }
   for (const [id, line] of listLines) if (budgets.has(line.spaceId)) listLines.delete(id);
-  for (const [id, completion] of completions) {
-    if (budgetItems.has(completion.itemId)) completions.delete(id);
-  }
   return budget;
 }
 

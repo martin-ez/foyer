@@ -16,14 +16,23 @@ export function cardPlaces(memberId: string, spaces: readonly Space[]): Place[] 
   ];
 }
 
-/** Sorts spaces in the order of their cards: the Inbox, then the shared spaces, then the personal
- *  ones, each in the order they were made. */
+/** Sorts spaces in the order of their cards: the Inbox, the Budget space, then the shared spaces,
+ *  then the personal ones, each in the order they were made. */
 export function byCardOrder(a: Pick<Space, "id" | "kind">, b: Pick<Space, "id" | "kind">): number {
   return kindOrder(a.kind) - kindOrder(b.kind) || a.id.localeCompare(b.id);
 }
 
 function kindOrder(kind: SpaceKind): number {
-  return kind === SpaceKind.INBOX ? 0 : kind === SpaceKind.SHARED ? 1 : 2;
+  switch (kind) {
+    case SpaceKind.INBOX:
+      return 0;
+    case SpaceKind.BUDGET:
+      return 1;
+    case SpaceKind.SHARED:
+      return 2;
+    default:
+      return 3;
+  }
 }
 
 /** A card's name, as the names under the row show it: Calendar, Inbox, or the space's. */

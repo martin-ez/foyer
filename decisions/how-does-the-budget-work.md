@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876
+Decided in #876 and #884
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, or the household's currency, or working out what a budget item comes to in a month.
 
@@ -28,7 +28,8 @@ Decided in #876
   - Its words are its document: lines under it, as for a task (`can-items-hold-other-items.md`). It has no `description`, no time of day and no stickers. It stays at the top of the list, and nothing but lines goes under it.
   - Each field keeps the time and id of the change that set it last, and the change made last wins.
 - **A bill paid by hand is a repeating task.** Anyone who sees it ticks it when it's paid, with `TaskTick`'s occurrence its due date and `next_date` its next one, and can untick it, as `how-do-tasks-work.md` says. A bill paid automatically, and a Budget, can't be ticked.
-  - Showing bills paid by hand on Today and the calendar, and keeping automatic ones off them, is built in #884.
+  - It shows on Today and in the calendar's day lists on its due date, and counts as a task on the week and the month, as a repeating task does, with its amount beside it. There is no second task to keep in step with it. Ticking it changes no amount; it only marks that due date paid.
+  - Bills paid automatically, Income and Budgets never show there.
 - **The monthly amount is never stored.** `monthlyAmount` in `@foyer/shared` works it out from the amount and the rule: what it comes to in a year, divided by 12, rounded half up to a whole minor unit. A week is a 52nd of a year, so a weekly amount comes to 52 ÷ 12 of itself. Twice a month comes 24 times a year. `budgetSums` adds each kind's monthly amounts, and what goes out: every kind but Income. A kind's share of what goes out is its sum divided by that.
 - **The list:**
   - The kinds are sections the list always draws, in their order, and are never stored. A budget item is in its kind's section.

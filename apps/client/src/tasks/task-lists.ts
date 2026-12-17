@@ -3,12 +3,19 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { Completion } from "@foyer/shared/gen/foyer/task/v1/task_pb";
+import { billsInOrder, isBill } from "../budget/bills";
 import { byCardOrder } from "../cards/card-order";
 import { currentOccurrence } from "./repeats";
 
+/** Whether an item is ticked as a task is: a task, or a bill paid by hand. */
+export function tickable(item: Pick<Item, "kind" | "paidByHand">): boolean {
+  return item.kind === ItemKind.TASK || isBill(item);
+}
+
 /** The ids of the tasks that are done: those with a completion for their current occurrence,
  *  which is a repeating task's date, and none for a task that doesn't repeat. A task turned into
- *  a note or an event keeps its completions, but isn't done. */
+ *  a note or an event keeps its completions, but isn't done. A bill paid by hand is done as a
+ *  repeating task is. */
 export function doneTasks(
   items: ReadonlyMap<string, Item>,
   completions: Iterable<Completion>,
@@ -25,7 +32,7 @@ export function whoTicked(
   const ticked = new Map<string, string>();
   for (const { itemId, occurrence, doneBy } of completions) {
     const item = items.get(itemId);
-    if (item?.kind === ItemKind.TASK && occurrence === currentOccurrence(item)) {
+    if (item && tickable(item) && occurrence === currentOccurrence(item)) {
       ticked.set(itemId, doneBy);
     }
   }
@@ -183,18 +190,27 @@ export function openTasksUnder(
   });
 }
 
-/** The items of every space that isn't archived, which a day's list and Today's event come from. */
+/** The items of every space that isn't archived, and of the Budget space once it has arrived,
+ *  which a day's list and Today's event come from. */
 export function listedItems(state: {
   items: ReadonlyMap<string, Item>;
   spaces: readonly { id: string }[];
+  budget?: { id: string } | null;
 }): Item[] {
-  const listed = new Set(state.spaces.map(({ id }) => id));
+  const listed = new Set(daySpaces(state).map(({ id }) => id));
   return [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId));
+}
+
+/** The spaces a day's list draws from: those that aren't archived, and the Budget space, for its
+ *  bills paid by hand, once it has arrived. */
+export function daySpaces<S>(state: { spaces: readonly S[]; budget?: S | null }): S[] {
+  return state.budget ? [...state.spaces, state.budget] : [...state.spaces];
 }
 
 /** The open tasks dated `today`, an ISO 8601 date, or earlier: overdue first, then those with a
  *  time, earliest first, then the rest, each by space in card order, then in list order. `done`
- *  holds the ids of the tasks that are done. Events under tasks aren't listed. */
+ *  holds the ids of the tasks that are done. Events under tasks aren't listed. The Budget space,
+ *  among `spaces`, gives its bills paid by hand, as repeating tasks, in its list's order. */
 export function todayList(
   today: string,
   spaces: readonly Space[],
@@ -218,13 +234,15 @@ export function dayList(
   const group = ({ date, time }: Item) => (date < day ? 0 : time !== "" ? 1 : 2);
   return [...spaces]
     .sort(byCardOrder)
-    .flatMap((space) => spaceList(space.id, all))
-    .filter(({ id, kind, date }) => kind === ItemKind.TASK && listed(date) && !done.has(id))
+    .flatMap((space) =>
+      space.kind === SpaceKind.BUDGET ? billsInOrder(space.id, all) : spaceList(space.id, all),
+    )
+    .filter((item) => tickable(item) && listed(item.date) && !done.has(item.id))
     .sort((a, b) => group(a) - group(b) || (group(a) === 1 ? a.time.localeCompare(b.time) : 0));
 }
 
-/** The tasks a list showed open, in `shown`, that have been ticked since: each still a task in
- *  `items`, with a completion for the occurrence it was shown at. Each is given as it is now but on
+/** The tasks a list showed open, in `shown`, that have been ticked since: each still a task, or a
+ *  bill paid by hand, in `items`, with a completion for the occurrence it was shown at. Each is given as it is now but on
  *  the date it was shown at, as a repeating task's tick moves it on, with who ticked it. */
 export function tickedSinceShown(
   shown: ReadonlyMap<string, Item>,
@@ -235,7 +253,7 @@ export function tickedSinceShown(
   const all = [...completions];
   for (const [id, was] of shown) {
     const item = items.get(id);
-    if (item?.kind !== ItemKind.TASK) continue;
+    if (!item || !tickable(item)) continue;
     const occurrence = currentOccurrence(was);
     const completion = all.find((done) => done.itemId === id && done.occurrence === occurrence);
     if (completion)

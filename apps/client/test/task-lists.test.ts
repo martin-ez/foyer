@@ -1,6 +1,11 @@
 import { create } from "@bufbuild/protobuf";
 import { itemPageId } from "@foyer/shared";
-import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import {
+  BudgetKind,
+  ItemKind,
+  ItemSchema,
+  RepeatFrom,
+} from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
@@ -8,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import {
   canMoveTo,
   dayList,
+  daySpaces,
   doneTasks,
   itemsUnder,
   listedItems,
@@ -41,6 +47,32 @@ function task(id: string, spaceId: string, date = "", position = "V") {
   return create(ItemSchema, { id, kind: ItemKind.TASK, spaceId, title, date, position });
 }
 
+const budget = create(SpaceSchema, {
+  id: "019a8f4e-5c00-7000-8000-0000000000a4",
+  kind: SpaceKind.BUDGET,
+  name: "Budget",
+});
+
+function bill(
+  id: string,
+  date: string,
+  { kind = BudgetKind.EXPENSE, paidByHand = true, position = "V" } = {},
+) {
+  return create(ItemSchema, {
+    id,
+    kind: ItemKind.BUDGET,
+    spaceId: budget.id,
+    title: `Bill ${id}`,
+    date,
+    position,
+    repeat: "FREQ=MONTHLY",
+    repeatFrom: RepeatFrom.SCHEDULE,
+    budgetKind: kind,
+    amount: 12000n,
+    paidByHand,
+  });
+}
+
 function onPage(itemId: string) {
   const pageId = itemPageId("019a8f4e-5c00-7000-8000-0000000000c9");
   return create(StickerSchema, { id: `s${itemId}`, pageId, itemId, x: 36, y: 36 });
@@ -72,6 +104,22 @@ describe("listedItems", () => {
     );
 
     expect(listedItems({ items, spaces: [inbox, mine] }).map(({ id }) => id)).toEqual(["a", "c"]);
+  });
+
+  it("gives the Budget space's items too, once it has arrived", () => {
+    const items = new Map([task("a", inbox.id), bill("b", "2026-11-17")].map((i) => [i.id, i]));
+
+    expect(listedItems({ items, spaces: [inbox], budget }).map(({ id }) => id)).toEqual(["a", "b"]);
+    expect(listedItems({ items, spaces: [inbox], budget: null }).map(({ id }) => id)).toEqual([
+      "a",
+    ]);
+  });
+});
+
+describe("daySpaces", () => {
+  it("gives the spaces that aren't archived, then the Budget space once it has arrived", () => {
+    expect(daySpaces({ spaces: [inbox, home], budget })).toEqual([inbox, home, budget]);
+    expect(daySpaces({ spaces: [inbox, home], budget: null })).toEqual([inbox, home]);
   });
 });
 
@@ -161,6 +209,36 @@ describe("dayList", () => {
     expect(listed.map(({ id }) => id)).toEqual(["b", "a"]);
   });
 
+  it("lists the bills paid by hand due then as tasks, after the Inbox's and before the other spaces', in the order of the Budget space's list", () => {
+    const items = [
+      task("a", home.id, "2026-11-17"),
+      task("b", inbox.id, "2026-11-17"),
+      bill("c", "2026-11-17", { kind: BudgetKind.SUBSCRIPTION }),
+      bill("d", "2026-11-17", { kind: BudgetKind.DEBT, position: "W" }),
+      bill("e", "2026-11-17", { kind: BudgetKind.DEBT, position: "V" }),
+      bill("f", "2026-11-18"),
+      bill("g", "2026-11-12"),
+    ];
+
+    const listed = dayList("2026-11-17", "2026-11-17", [home, budget, inbox], items, new Set());
+
+    expect(listed.map(({ id }) => id)).toEqual(["g", "b", "e", "d", "c", "a"]);
+  });
+
+  it("leaves out bills paid automatically, Income, Budgets and bills that are done", () => {
+    const items = [
+      bill("a", "2026-11-17", { paidByHand: false }),
+      bill("b", "2026-11-17", { kind: BudgetKind.INCOME, paidByHand: false }),
+      create(ItemSchema, { ...bill("c", ""), budgetKind: BudgetKind.BUDGET, paidByHand: false }),
+      bill("d", "2026-11-17"),
+      bill("e", "2026-11-17"),
+    ];
+
+    const listed = dayList("2026-11-17", "2026-11-17", [budget], items, new Set(["e"]));
+
+    expect(listed.map(({ id }) => id)).toEqual(["d"]);
+  });
+
   it("lists on an earlier day only the tasks dated that day", () => {
     const items = [task("a", inbox.id, "2026-11-15"), task("b", inbox.id, "2026-11-16")];
 
@@ -217,6 +295,17 @@ describe("tickedSinceShown", () => {
     expect(since.size).toBe(0);
   });
 
+  it("gives a bill paid by hand on the due date it was shown at, though ticking moved it on", () => {
+    const shownAt = bill("a", "2026-11-17");
+    const movedOn = create(ItemSchema, { ...shownAt, date: "2026-12-17" });
+
+    const since = tickedSinceShown(byId(shownAt), byId(movedOn), [
+      ticked("a", "2026-11-17", "alex"),
+    ]);
+
+    expect(since.get("a")?.item.date).toBe("2026-11-17");
+  });
+
   it("leaves out tasks gone since, or turned into another kind", () => {
     const shown = byId(task("a", inbox.id, "2026-11-17"), task("b", inbox.id, "2026-11-17"));
     const note = create(ItemSchema, { ...task("b", inbox.id), kind: ItemKind.NOTE });
@@ -254,6 +343,19 @@ describe("whoTicked", () => {
         ["b", "sam"],
       ]),
     );
+  });
+
+  it("gives a bill paid by hand the member who ticked its current due date, as a repeating task", () => {
+    const items = new Map([bill("a", "2026-12-17"), bill("b", "2026-11-17")].map((i) => [i.id, i]));
+    const ticked = (itemId: string, occurrence: string, doneBy: string) =>
+      create(CompletionSchema, { id: `c${itemId}${occurrence}`, itemId, occurrence, doneBy });
+
+    const by = whoTicked(items, [
+      ticked("a", "2026-11-17", "alex"),
+      ticked("b", "2026-11-17", "sam"),
+    ]);
+
+    expect(by).toEqual(new Map([["b", "sam"]]));
   });
 });
 

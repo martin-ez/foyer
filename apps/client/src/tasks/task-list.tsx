@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Animated, type HostInstance, StyleSheet, Text, View } from "react-native";
+import { describeAmount, isBill } from "../budget/bills";
 import { LandsHere } from "../capture/landings";
 import { useCarrying } from "../cards/space-tray";
 import { inside } from "../cards/tray";
@@ -30,7 +31,8 @@ import { shownTree } from "./task-lists";
 
 /** A list named by its heading, of tasks and the items under them as rows, or `empty`. Items under
  *  an item fold away, as this device remembers. Given `spaces`, rows name their space, and in a
- *  list of one `day` leave its date out. A row's second line and space change it on a sheet. */
+ *  list of one `day` leave its date out. A row's second line and space change it on a sheet. A bill
+ *  paid by hand shows its amount, stays in the Budget space and has nothing to change in place. */
 export function TaskList({
   heading,
   headingShown = true,
@@ -89,6 +91,8 @@ export function TaskList({
   const carry = carries ? carrying : null;
   const today = useToday();
   const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
+  const amountOf = (item: Item) =>
+    isBill(item) ? describeAmount(item.amount, state.budget?.currency ?? "") : undefined;
   const tickedIn = (itemId: string) => {
     const by = ticked.get(itemId);
     if (by === undefined) return null;
@@ -180,6 +184,7 @@ export function TaskList({
                 details={rowDetails(item, { today, day })}
                 space={spaceOf(item)}
                 ticked={tickedIn(id)}
+                amount={amountOf(item)}
                 under={
                   underIt === 0 ? undefined : { count: underIt, folded: true, onFold: () => {} }
                 }
@@ -257,17 +262,22 @@ export function TaskList({
               details={rowDetails(item, { today, day })}
               space={spaceOf(item)}
               ticked={tickedIn(item.id)}
+              amount={amountOf(item)}
               more={holdingMore.has(item.id)}
               under={
                 under === 0
                   ? undefined
                   : { count: under, folded: folded.has(item.id), onFold: () => fold(item.id) }
               }
-              moving={onMove || carry ? moving(item, depth, index, under, onMove) : undefined}
+              moving={
+                (onMove || carry) && !isBill(item)
+                  ? moving(item, depth, index, under, onMove)
+                  : undefined
+              }
               onTick={(done) => onTick(item.id, done)}
-              onOpen={() => onOpenTask(item.id)}
+              onOpen={isBill(item) ? undefined : () => onOpenTask(item.id)}
               onChange={
-                item.kind === ItemKind.NOTE
+                item.kind === ItemKind.NOTE || isBill(item)
                   ? undefined
                   : (what) => setChanging({ itemId: item.id, what })
               }
