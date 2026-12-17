@@ -1,5 +1,5 @@
 # How do devices stay in sync with the household?
-Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268 and #334
+Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334 and #772
 
 **Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or row, making one action send several changes, deciding which devices receive something, changing how devices connect, catch up or send changes, or changing what a device does after the household is restored. What devices store themselves is in `what-do-devices-keep-offline.md`.
 
@@ -17,7 +17,7 @@ Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268 and #334
   - Changes to different values never conflict.
   - An `at` later than the household's clock counts as the household's time, so a fast clock cannot win forever.
   - The household's own changes, such as those read from Google Calendar, use the time they were made there.
-- **Who receives what:** each row belongs to the household (such as members), a space, or one member (such as their Google connection). Household rows go to all members, a space's rows to the members who see it (`what-is-a-space-and-who-can-see-it.md`), and a member's rows to them alone. Stickers, strokes and text belong to their page: a calendar page's go to all members, an item page's to those who see the item's space. Nobody learns of changes in spaces they cannot see.
+- **Who receives what:** each row belongs to the household (such as members), a space, or one member (such as their Google connection). Household rows go to all members, a space's rows to the members who see it (`what-is-a-space-and-who-can-see-it.md`), and a member's rows to them alone. Stickers, strokes and text belong to their page: a calendar page's go to all members, a note's page's to those who see the note's space. Nobody learns of changes in spaces they cannot see.
 - **Catch-up:** on connecting, a device pulls from its cursor, then pulls the ink of the pages it holds. The reply holds the current version of each row changed after the cursor, never ink, at most 500 rows, and never splits one change's rows. The device pulls again from the reply's cursor until it is done.
 - **While connected,** a device receives every change it can see as soon as it is committed, its own included.
 - **Ink:**
@@ -49,7 +49,7 @@ Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268 and #334
 - A browser's tabs share one session cookie, and signing in does not end the session before it. Without the `member_id` check, a tab open as one member would connect as another, mix their rows, and send the first member's changes under the other's name (#220).
 - Cloudflare tolerates going over 10 ms of CPU only now and then. A whole day's changes in one reply took 7 ms (#4). Applying changes costs far more than sending them: a push of 100 changes took 30 to 230 ms, and of 10 changes 5 to 26 ms (#107), and a device back from a long time offline sends its pushes one after another. So replies and pushes are small.
 - A change sent again while its session lasts always gets the same answer. One from an ended session can arrive later and is applied as new. Nothing is lost: an edit loses to anything newer, and creating something that exists is refused, though the device then says it could not be saved.
-- An action applied in part leaves things half done, such as a task taken out of another with its sticker still on the other's body page (#151). Refusing it whole leaves every device as it was.
+- An action applied in part leaves things half done, such as a task taken out of a note with its sticker still on the note's page (#151). Refusing it whole leaves every device as it was.
 - After a restore, devices hold rows numbered higher than the household's, which they would keep over the restored ones, and cursors past its latest change. Starting over replaces them; only unsent changes exist nowhere else.
 
 **Rejected:**

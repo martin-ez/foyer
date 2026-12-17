@@ -1,11 +1,11 @@
 # What does a sticker's position mean?
-Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558 and #770
+Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558, #770 and #772
 
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
 **Answer:**
 - **Every sticker has a fixed spot on its page,** the same for everyone. Each kind of page adds its own placing rules, set in `@foyer/shared` and shared by the devices and the household.
-- **On free pages** (notebook and body pages), position means nothing: a sticker is placed by hand.
+- **On free pages** (a note's pages), position means nothing: a sticker is placed by hand.
   - When an item is put under another, or stuck on a page with Stick something here, its device places its sticker at the next free spot on that page: at the left margin, below the lowest sticker, typed text or ink it holds, and on a note's first page below its title. A full page takes its lowest spot. Ink the device has not pulled can still be covered.
   - When an item is deleted with children its device did not move, such as ones added offline elsewhere, the household moves them up to its parent and places their stickers there by the same rules, in the same change, so no device has to repair a missing sticker. It places them below the lowest sticker only, since it lays out no text and reads no ink. Children moved up to the top of the space go to the end of its list, with no sticker.
   - An item put or moved up under one whose first page already holds its sticker, such as a reference stuck there, keeps that sticker as its place, where it is, and gets no other. Taking the item out removes it, as it removes any place, since nothing records which stickers were stuck by hand.

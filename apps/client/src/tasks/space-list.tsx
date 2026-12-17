@@ -3,7 +3,7 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { LandsHere } from "../capture/landings";
-import { Picture } from "../design/pictures";
+import { Picture, ShareRing } from "../design/pictures";
 import { colours, families, listLooks, listText, sizes, textStyle } from "../design/tokens";
 import { pagesOfNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
@@ -25,6 +25,7 @@ import {
   listDocument,
   listRules,
   newTaskSpots,
+  subtaskCounts,
   type WaitingLine,
   whatItemsHold,
   withWaiting,
@@ -32,7 +33,7 @@ import {
 } from "./list-document";
 import { SecondLine } from "./list-row";
 import { currentOccurrence } from "./repeats";
-import { rowDetails } from "./row-details";
+import { type RowDetail, rowDetails } from "./row-details";
 import { tickedSinceShown, whoTicked } from "./task-lists";
 import { useTick } from "./ticking";
 
@@ -183,6 +184,7 @@ export function SpaceList({
     setWaiting((were) => [...were, { line, after }]);
     typing.caretAt(line.id, { start: 0, end: 0 });
   };
+  const counts = subtaskCounts(document, (itemId) => ticked.has(itemId));
   const below = (line: Line): ReactNode => {
     const item = stored(line.id);
     if (item?.kind === ItemKind.NOTE) {
@@ -194,16 +196,20 @@ export function SpaceList({
       );
     }
     const details = item ? rowDetails(item, { today }) : [];
-    if (!item || details.length === 0) return null;
+    const count = item?.kind === ItemKind.TASK ? counts.get(item.id) : undefined;
+    if (!item || (details.length === 0 && !count)) return null;
+    const shown = count ? <SubtasksThenDetails count={count} details={details} /> : null;
+    if (details.length === 0) return shown;
+    const said = details.map(({ text }) => text);
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={details.map(({ text }) => text).join(", ")}
+        accessibilityLabel={[...(count ? [subtasksSaid(count)] : []), ...said].join(", ")}
         accessibilityHint="Opens its details, to change them"
         disabled={archived}
         onPress={() => setChanging(item.id)}
       >
-        <SecondLine details={details} />
+        {shown ?? <SecondLine details={details} />}
       </Pressable>
     );
   };
@@ -273,6 +279,26 @@ export function SpaceList({
   );
 }
 
+function SubtasksThenDetails({
+  count,
+  details,
+}: {
+  count: { done: number; all: number };
+  details: readonly RowDetail[];
+}) {
+  const { ring, done, track } = listText.subtasks;
+  return (
+    <View accessible accessibilityLabel={subtasksSaid(count)} style={styles.subtasks}>
+      <ShareRing share={count.done / count.all} size={ring} colour={done} track={track} />
+      <SecondLine details={[{ text: `${count.done} of ${count.all}` }, ...details]} />
+    </View>
+  );
+}
+
+function subtasksSaid({ done, all }: { done: number; all: number }): string {
+  return `${done} of ${all} subtasks done`;
+}
+
 function NewTask({ onPress }: { onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.newTask}>
@@ -309,6 +335,7 @@ const looks: LineLooks = {
   step: listText.step,
   marker: listText.step,
   ring: listText.ring,
+  thread: { ...listText.thread, threaded: isItemLine },
 };
 
 const styles = StyleSheet.create({
@@ -319,5 +346,6 @@ const styles = StyleSheet.create({
     paddingBottom: listText.newTask.below,
   },
   plus: { width: listText.step, paddingLeft: (listText.ring - sizes.mark.small) / 2 },
+  subtasks: { flexDirection: "row", alignItems: "center", gap: listText.subtasks.gap },
   newTaskWords: textStyle(listText.newTask.look),
 });

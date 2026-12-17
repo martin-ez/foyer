@@ -1,5 +1,6 @@
 import { reset } from "cloudflare:test";
 import { a4Portrait, dayPageId, itemPageId } from "@foyer/shared";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { ChangeResult, Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
@@ -84,11 +85,13 @@ async function spaceWithThingsInIt(device: Device) {
   const spaceId = await newSharedSpace(device, "Home");
   const task = itemCreate({ spaceId, date: day });
   const taskId = idOf(task);
-  const bodyId = itemPageId(taskId);
-  const body = pageCreate({ pageId: bodyId, kind: PageKind.ITEM, itemId: taskId, ...a4Portrait });
+  const note = itemCreate({ spaceId, kind: ItemKind.NOTE, title: "Plans" });
+  const noteId = idOf(note);
+  const bodyId = itemPageId(noteId);
+  const body = pageCreate({ pageId: bodyId, kind: PageKind.ITEM, itemId: noteId, ...a4Portrait });
   const group = textGroupCreate({ pageId: bodyId });
   const block = textBlockCreate({ groupId: idOf(group) });
-  await device.push(task, itemSetTime(taskId, "09:00"), body, group, block);
+  await device.push(task, itemSetTime(taskId, "09:00"), note, body, group, block);
   const otherSpaceId = await newSharedSpace(device, "Garden");
   const otherTask = itemCreate({ spaceId: otherSpaceId, title: "Weed the beds" });
   await device.push(otherTask);
@@ -98,6 +101,7 @@ async function spaceWithThingsInIt(device: Device) {
   return {
     spaceId,
     taskId,
+    noteId,
     bodyId,
     groupId: idOf(group),
     blockId: idOf(block),
@@ -179,7 +183,7 @@ describe("changes inside an archived space", () => {
     ["adding a task to it", ({ spaceId }) => [itemCreate({ spaceId })]],
     ["renaming it", ({ spaceId }) => [spaceRename(spaceId, "Our home")]],
     ["changing its colour", ({ spaceId }) => [spaceSetColour(spaceId, "plum")]],
-    ["changing the guides on a task's page", ({ bodyId }) => [pageSetGuides(bodyId, "grid")]],
+    ["changing the guides on a note's page", ({ bodyId }) => [pageSetGuides(bodyId, "grid")]],
     [
       "changing a task's fields",
       ({ taskId }) => [
@@ -219,13 +223,13 @@ describe("changes inside an archived space", () => {
       ],
     ],
     [
-      "making its items' body pages",
-      ({ taskId, bodyId }) => [
-        pageCreate({ pageId: bodyId, kind: PageKind.ITEM, itemId: taskId, ...a4Portrait }),
+      "making its notes' pages",
+      ({ noteId, bodyId }) => [
+        pageCreate({ pageId: bodyId, kind: PageKind.ITEM, itemId: noteId, ...a4Portrait }),
       ],
     ],
     [
-      "writing on its items' body pages",
+      "writing on its notes' pages",
       ({ bodyId, groupId, blockId }) => [
         textGroupCreate({ pageId: bodyId }),
         textBlockCreate({ groupId, order: "W" }),

@@ -38,13 +38,12 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753 
   - `ItemSetKind {item_id, kind, starts_on, ends_on, starts_at, ends_at}`: turns a task into a note or an event.
 - **Turning a task into a line of its list,** and a line into a task, is in `what-does-a-spaces-list-hold.md`.
 - **Turning a task into a note or an event,** from its editor, after the app says what will change:
-  - It keeps its id, title, description, children, stickers on other items' pages, and completions, which are hidden and deleted with it. Its stickers take the new kind.
+  - It keeps its id, title, children, stickers on notes' and calendar pages, and completions, which are hidden and deleted with it. Its stickers take the new kind.
   - Only tasks turn: the household refuses turning any other item. When two devices turn a task offline, the first to arrive wins and the other is refused.
   - **Into a note:** its date, time and repeat rule are cleared, and time fields are refused. The device takes its calendar stickers off in the same push, after the change, and the household removes any left. Its children stay, and it opens in its notebook. A note holds no lines, so the household refuses the turn while lines are under the task: in the same push, the device first deletes them, and after the turn writes them as one text group at the top of the note's first page, below what's on it, one block per line, then places a sticker there below that text for each child that has none. The device measures the text, so the stickers never land on it.
   - **Into an event:** the app asks when, starting from the task: at its time for an hour, all day on its date, or all day today if undated. It needs exactly one pair of time fields. Its repeat rule and time are cleared, so a repeating task becomes one event on its next date, and the household sets its date in its calendar's time zone. It is refused in a space with `calendar_state` `none`, so in the same push the device first moves the task, with everything under it, to a space with a Google calendar, which the app asks for. Its children and lines stay under it, out of Google. Its calendar stickers move to the event's days, and the household writes it to Google as a new event.
 - Devices receive items as `Item {id, kind, space_id, title, description, date, created_by, created_at, repeat, repeat_from, parent_id, starts_on, ends_on, starts_at, ends_at, time, series_id, position}`.
 
-Not built yet: a task without a description, its words moved into its document and capture's details line writing there, and tasks and events without body pages, #773.
 
 **Why:**
 - Turning an item changes only `kind`, so its id, stickers and children stay (#52).

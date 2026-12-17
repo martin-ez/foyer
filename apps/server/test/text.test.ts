@@ -99,13 +99,13 @@ async function newText(device: Device, pageId: string, ...first: ChangeInit[]) {
   return { groupId: idOf(group), blockId: idOf(block) };
 }
 
-async function newTaskWithBodyPage(device: Device, spaceId: string) {
-  const task = itemCreate({ spaceId });
-  const pageId = itemPageId(idOf(task));
-  const body = pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(task), ...a4Portrait });
-  await device.push(task, body);
+async function newNoteWithFirstPage(device: Device, spaceId: string) {
+  const note = itemCreate({ spaceId, kind: ItemKind.NOTE });
+  const pageId = itemPageId(idOf(note));
+  const page = pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(note), ...a4Portrait });
+  await device.push(note, page);
   await device.updates();
-  return { itemId: idOf(task), pageId };
+  return { itemId: idOf(note), pageId };
 }
 
 describe("text groups", () => {
@@ -156,11 +156,11 @@ describe("text groups", () => {
     }
   });
 
-  it("sends the text on a personal task's body page only to its owner's devices", async () => {
+  it("sends the text on a personal note's page only to its owner's devices", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL);
-    const { pageId } = await newTaskWithBodyPage(alexDevice, personal);
+    const { pageId } = await newNoteWithFirstPage(alexDevice, personal);
     await samDevice.updates();
 
     const { groupId, blockId } = await newText(alexDevice, pageId);
@@ -493,7 +493,7 @@ describe("text on an item's pages", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const shared = await newSharedSpace(alexDevice);
-    const { itemId, pageId } = await newTaskWithBodyPage(alexDevice, shared);
+    const { itemId, pageId } = await newNoteWithFirstPage(alexDevice, shared);
     const { groupId, blockId } = await newText(alexDevice, pageId);
     await samDevice.updates();
 
@@ -513,7 +513,7 @@ describe("text on an item's pages", () => {
     const samDevice = await connect(sam);
     const shared = await newSharedSpace(alexDevice);
     const inbox = await spaceOwnedBy(alexDevice, SpaceKind.INBOX);
-    const { itemId, pageId } = await newTaskWithBodyPage(alexDevice, shared);
+    const { itemId, pageId } = await newNoteWithFirstPage(alexDevice, shared);
     const { groupId, blockId } = await newText(alexDevice, pageId);
     await samDevice.updates();
     const [before] = (await samDevice.catchUp()).slice(-1);

@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753 and #770
+Decided in #10, #13, #30, #72, #98, #328, #753, #770 and #772
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -10,7 +10,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753 and #770
   - **Personal spaces:** only their owner sees them. A member can have several, each named, such as "Work". Each member gets one named "Personal" on joining. Only the owner can rename, recolour, archive or restore one.
   - **Shared spaces:** every member sees them, including members who join later. Any member can create, rename, recolour, archive or restore one.
 - **Hidden items:** a member who cannot see an item still sees its stickers, with their contents hidden (`what-is-a-sticker.md`).
-- **Calendar pages are the exception:** their ink and typed text are always the whole household's, while the stickers under them keep their own space's visibility. Private handwriting belongs in a personal notebook or on an item's body page.
+- **Calendar pages are the exception:** their ink and typed text are always the whole household's, while the stickers under them keep their own space's visibility. Private handwriting belongs in a personal notebook.
 - **Archiving** replaces deleting: a finished space is archived, and can be restored.
   - An archived space and its items leave every list and space picker for everyone, until restored. Everything is kept, and devices keep receiving it, so restoring is instant.
   - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.": changing its items and its list's lines, creating items in it or moving them in or out, changing its items' stickers on any page, making or writing on its pages and its items' pages, and renaming it or showing or hiding its done tasks. In an archived space a member does not see, a change is refused as for any space they do not see.

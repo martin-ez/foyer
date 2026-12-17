@@ -12,11 +12,13 @@ import {
   bundleBuildTimeout,
   closeItem,
   detailsOf,
+  documentLine,
+  itemLayer,
   openDetails,
+  openFromDocument,
   openFromList,
   openSpace,
   openTaskDetails,
-  stickerOf,
   taskRow,
   todayInBrowser,
 } from "./tasks";
@@ -145,15 +147,15 @@ test(
     await page.getByLabel("New task under it").fill(packing);
     await page.getByRole("button", { name: "Add under it" }).click();
     await detailsOf(page, trip).getByRole("button", { name: "Close", exact: true }).click();
-    await stickerOf(page, packing).click();
+    await openFromDocument(page, trip, packing);
     await openDetails(page, packing);
     await page.getByLabel("New task under it").fill(socks);
     await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, socks)).toBeAttached();
+    await expect(await documentLine(page, packing, socks)).toBeAttached();
     await closeItem(page, packing);
     await closeItem(page, trip);
     await openFromList(page, trip);
-    await stickerOf(page, packing).click();
+    await openFromDocument(page, trip, packing);
     await openDetails(page, packing);
     await page.getByRole("button", { name: "Turn into an event" }).click();
     await page.getByLabel("First day").fill("someday");
@@ -165,9 +167,11 @@ test(
     await page.getByRole("button", { name: "Turn it into an event" }).click();
     await expect(page.getByText(`Under “${trip}”`)).toBeVisible();
     await saved(page);
-    await expect(stickerOf(page, socks)).toBeVisible();
+    await expect(await documentLine(page, packing, socks)).toBeVisible();
     await closeItem(page, packing);
-    await expect(page.getByRole("button", { name: `Event: ${packing}` })).toBeVisible();
+    await expect(
+      itemLayer(page, trip).getByRole("button", { name: `Event: ${packing}`, exact: true }),
+    ).toBeVisible();
     await closeItem(page, trip);
 
     await openSpace(page, "Inbox");
@@ -176,7 +180,7 @@ test(
     await openTaskDetails(page, party);
     await page.getByLabel("New task under it").fill(cake);
     await page.getByRole("button", { name: "Add under it" }).click();
-    await expect(stickerOf(page, cake)).toBeAttached();
+    await expect(await documentLine(page, party, cake)).toBeAttached();
     await page.getByRole("button", { name: "Turn into an event" }).click();
     await expect(page.getByText(/the Inbox has none/)).toBeVisible();
     await page.getByRole("checkbox", { name: "In Personal" }).click();
@@ -219,6 +223,8 @@ test(
     await expect(taskRow(other, cake)).toBeHidden();
     await expect(taskRow(other, party)).toBeHidden();
     for (const event of await eventsOnDay(other, 0, [party])) await event.click();
-    await expectOnAnotherDevice(stickerOf(other, cake)).toBeVisible();
+    await expectOnAnotherDevice(
+      itemLayer(other, party).getByRole("textbox", { name: "Task" }),
+    ).toHaveValue(cake);
   },
 );

@@ -44,7 +44,6 @@ Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #
   - `PageDelete {page_id}` deletes a note's added page with its ink, text and stickers, leaving tombstones. Anyone who sees the note can do it. Refused on a note's first page and on other kinds of page. The app asks first when the page holds something.
   - Devices receive the pages they see as `Page`, and a page's ink when they open it (`how-do-devices-stay-in-sync.md`).
 
-Not built yet: tasks and events without body pages, #773. Until then they keep one, which holds their children's stickers.
 
 **Why:**
 - Foyer should feel tangible, like a planner and a notebook. A fixed shape keeps scribbles in place on every device and at every zoom, and the messy, layered look is part of the fun.

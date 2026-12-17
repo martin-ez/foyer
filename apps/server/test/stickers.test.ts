@@ -73,7 +73,7 @@ function bodyPage(itemId: string) {
 }
 
 async function newTaskWithoutSticker(device: Device, spaceId: string) {
-  const holder = itemCreate({ spaceId, title: "Plans" });
+  const holder = itemCreate({ spaceId, kind: ItemKind.NOTE, title: "Plans" });
   const task = itemCreate({ spaceId });
   await device.push(holder, pageCreate(bodyPage(idOf(holder))), task);
   await device.updates();
@@ -124,10 +124,10 @@ describe("placing stickers", () => {
     }
   });
 
-  it("places a page, a task and its sticker in one push, as a device adding a task under another does", async () => {
+  it("places a page, a task and its sticker in one push, as a device adding a task under a note does", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const party = itemCreate({ spaceId: inbox, title: "Party" });
+    const party = itemCreate({ spaceId: inbox, kind: ItemKind.NOTE, title: "Party" });
     await device.push(party);
     const task = itemCreate({ spaceId: inbox });
     const place = stickerPlace({ pageId: itemPageId(idOf(party)), itemId: idOf(task) });
@@ -337,7 +337,7 @@ describe("moving stickers", () => {
 });
 
 describe("removing stickers", () => {
-  it("refuses peeling a task's sticker off its parent's body page", async () => {
+  it("refuses peeling a task's sticker off its parent note's first page", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const { itemId, pageId } = await newTaskWithoutSticker(device, inbox);
@@ -348,7 +348,7 @@ describe("removing stickers", () => {
 
     expect(resultOf(committed.results[0])).toEqual({
       refused:
-        "A task's sticker stays on its parent's body page until the task is deleted or moved.",
+        "A task's sticker stays on its parent note's first page until the task is deleted or moved.",
     });
     expect((await stickersCaughtUpBy(device)).map(({ id }) => id)).toEqual([idOf(place)]);
   });
@@ -478,11 +478,11 @@ describe("references on free pages", () => {
     return (await device.catchUp()).flatMap(({ rows }) => rows);
   }
 
-  it("sticks any task or note the member sees on a task's body page and on a note's pages, for every device that sees them", async () => {
+  it("sticks any task or note the member sees on a note's pages, for every device that sees them", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const spaceId = await newSharedSpace(alexDevice);
-    const party = await newTaskWithSticker(alexDevice, spaceId);
+    const party = { itemId: await newNote(alexDevice, spaceId, "Party") };
     const cake = await newTaskWithSticker(alexDevice, spaceId);
     const ideas = await newNote(alexDevice, spaceId);
     const recipes = await newNote(alexDevice, spaceId, "Recipes");
@@ -542,7 +542,7 @@ describe("references on free pages", () => {
   it("takes a task's reference off without changing the task or its other stickers", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const party = await newTaskWithSticker(device, inbox);
+    const party = { itemId: await newNote(device, inbox, "Party") };
     const cake = await newTaskWithSticker(device, inbox);
     const reference = stickerPlace({ pageId: itemPageId(party.itemId), itemId: cake.itemId });
     await device.push(pageCreate(bodyPage(party.itemId)), reference);
@@ -555,7 +555,7 @@ describe("references on free pages", () => {
     expect(removedIn(await device.updates())).toEqual([idOf(reference)]);
     const rows = await caughtUpBy(device);
     expect(itemsIn(rows)).toEqual(before);
-    expect(stickersIn(rows).map(({ id }) => id)).toEqual([party.stickerId, cake.stickerId]);
+    expect(stickersIn(rows).map(({ id }) => id)).toEqual([cake.stickerId]);
   });
 
   it("sends a reference to an item a member can't see without the item, and only lets those who see it move or remove it", async () => {
@@ -563,7 +563,7 @@ describe("references on free pages", () => {
     const samDevice = await connect(sam);
     const spaceId = await newSharedSpace(alexDevice);
     const personal = await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL);
-    const party = await newTaskWithSticker(alexDevice, spaceId);
+    const party = { itemId: await newNote(alexDevice, spaceId, "Party") };
     const secret = await newTaskWithSticker(alexDevice, personal);
     const reference = stickerPlace({ pageId: itemPageId(party.itemId), itemId: secret.itemId });
     await alexDevice.push(pageCreate(bodyPage(party.itemId)), reference);
@@ -599,7 +599,7 @@ describe("references on free pages", () => {
     const samDevice = await connect(sam);
     const spaceId = await newSharedSpace(alexDevice);
     const personal = await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL);
-    const party = await newTaskWithSticker(alexDevice, spaceId);
+    const party = { itemId: await newNote(alexDevice, spaceId, "Party") };
     const cake = await newTaskWithSticker(alexDevice, spaceId);
     const reference = stickerPlace({ pageId: itemPageId(party.itemId), itemId: cake.itemId });
     await alexDevice.push(pageCreate(bodyPage(party.itemId)), reference);

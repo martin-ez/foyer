@@ -29,6 +29,12 @@ describe("styleAt", () => {
       ),
     ).toEqual({ transform: "translateY(20px) scale(1.5)", opacity: "0.5" });
   });
+
+  it("stretches a view's height alone", () => {
+    expect(styleAt({ scaleY: { at: [0, 1], is: [0, 1] } }, 0.25)).toEqual({
+      transform: "scaleY(0.25)",
+    });
+  });
 });
 
 describe("valueOfRun", () => {
