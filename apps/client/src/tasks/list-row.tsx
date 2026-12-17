@@ -46,7 +46,7 @@ export type RowMoving = {
 
 /** An item as a row, indented by its depth: its tick, ticket or page, its title, crossed out in
  *  `ticked` once ticked, and its second line, after its `space` where spaces meet. Tapping it opens
- *  it, as does a task's round button beside its title, but with `onChange` its second line and
+ *  it, which a task's round button beside its title says, but with `onChange` its second line and
  *  space change it in place. `moving` lets it move. */
 export function ListRow({
   item,
@@ -68,8 +68,8 @@ export function ListRow({
   space?: Pick<Space, "kind" | "name" | "colour">;
   /** The colour of whoever ticked the task, or null while it's open. */
   ticked: string | null;
-  /** Whether a task's document holds what the list doesn't show, which keeps the button that opens
-   *  it shown beside its title, rather than only under the pointer. Without it, there's none. */
+  /** Whether a task's document holds what the list doesn't show, which keeps the round button
+   *  beside its title shown, rather than only under the pointer. Without it, there's none. */
   more?: boolean;
   under?: RowUnder;
   moving?: RowMoving;
@@ -140,7 +140,7 @@ export function ListRow({
           </Pressable>
           {opens ? (
             <BesideWords text={titleOf(item)} look={text.entry}>
-              <OpenButton title={titleOf(item)} shown={near || more} onOpen={onOpen} />
+              <OpenButton title={titleOf(item)} shown={near || more} />
             </BesideWords>
           ) : null}
         </View>

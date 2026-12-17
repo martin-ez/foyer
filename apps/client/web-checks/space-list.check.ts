@@ -23,6 +23,7 @@ import {
   openTaskDetails,
   sameMemberOnAnotherDevice,
   taskLine,
+  taskRow,
   todayInBrowser,
 } from "./tasks";
 
@@ -313,9 +314,9 @@ test("lists only a task's items under it, writes text under it in its document, 
   await closeItem(page, bed);
   await saved(page);
   await openToday(page);
-  await expect(openBed).toBeVisible();
+  await expect(taskRow(page, bed)).toBeVisible();
   await saveScreenshot(page, testInfo, "today-task-holding-text");
-  await openBed.click();
+  await taskRow(page, bed).click();
   await expect(itemLayer(page, bed)).toBeVisible();
 });
 

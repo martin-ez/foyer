@@ -9,7 +9,8 @@ import { useKeepFocus } from "../text/keep-focus";
 
 /** The round button beside a task's title, with a few lines in it, that opens the task's document,
  *  named by the task's `title` for screen readers. Shown only while `shown`, fading in and out,
- *  and out of sight it takes no touches. */
+ *  and out of sight it takes no touches. Without `onOpen` it's only drawn, beside the title of a
+ *  row that opens the task wherever it's tapped. */
 export function OpenButton({
   title,
   shown,
@@ -17,26 +18,37 @@ export function OpenButton({
 }: {
   title: string;
   shown: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const [showing] = useState(() => new Motion(shown ? 1 : 0));
   const keep = useKeepFocus();
   useLayoutEffect(() => {
     showing.to(shown ? 1 : 0, shown ? paces.fade : paces.fadeAway);
   }, [shown, showing]);
+  const lines = <Picture picture="document" size={open.lines} colour={open.ink} />;
   return (
-    <MovedView motion={showing} look={fadingIn} style={shown ? styles.shown : styles.away}>
-      <View {...keep} {...inertOnWeb(!shown)} aria-hidden={!shown}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${title}`}
-          hitSlop={(sizes.touchTarget - open.size) / 2}
-          onPress={onOpen}
-          style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
-        >
-          <Picture picture="document" size={open.lines} colour={open.ink} />
-        </Pressable>
-      </View>
+    <MovedView
+      motion={showing}
+      look={fadingIn}
+      style={shown && onOpen ? styles.shown : styles.away}
+    >
+      {onOpen ? (
+        <View {...keep} {...inertOnWeb(!shown)} aria-hidden={!shown}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${title}`}
+            hitSlop={(sizes.touchTarget - open.size) / 2}
+            onPress={onOpen}
+            style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
+          >
+            {lines}
+          </Pressable>
+        </View>
+      ) : (
+        <View aria-hidden style={styles.button}>
+          {lines}
+        </View>
+      )}
     </MovedView>
   );
 }
