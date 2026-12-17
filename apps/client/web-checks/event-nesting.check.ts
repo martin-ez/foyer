@@ -14,6 +14,7 @@ import {
   createSpaceOfItsOwn,
   documentLine,
   itemLayer,
+  listLines,
   openDetails,
   openFromList,
   openSpace,
@@ -139,7 +140,7 @@ test(
   },
 );
 
-test("offers to open an event to write in it from a line under it in its space's list, never text there", {
+test("offers to open an event to write in it from a line under it in its space's list, never text there, and lists a task typed there under it", {
   tag: oneViewport,
 }, async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -149,6 +150,7 @@ test("offers to open an event to write in it from a line under it in its space's
   const stamp = Date.now();
   const dinner = `Dinner ${stamp}`;
   const table = "Table for six at eight.";
+  const wine = "Buy wine";
   await openSpace(page, "Personal");
   const party = await addTask(page, `Party ${stamp}`);
   await addEventOnItsDay(page, dinner, "Personal");
@@ -174,6 +176,13 @@ test("offers to open an event to write in it from a line under it in its space's
   await expect(itemLayer(page, dinner)).toBeVisible();
   await page.keyboard.type(table);
   await expect(await documentLine(page, dinner, table)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(`[ ] ${wine}`);
+  await expect(await documentLine(page, dinner, wine)).toBeVisible();
   await saved(page);
   await closeItem(page, dinner);
+
+  const list = page.getByRole("list", { name: "Personal" });
+  await expect(list.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
+  await expect.poll(() => listLines(page, "Personal")).toContain(`[ ] ${wine}`);
 });

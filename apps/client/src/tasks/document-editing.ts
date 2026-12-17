@@ -125,6 +125,11 @@ export function useDocumentEditing({
     },
     type: (line) => {
       const asMarkdown = state.listLines.has(line.id);
+      if (asMarkdown && line.kind === "task") {
+        drafts.dropAll();
+        write(lines.map((each) => (each.id === line.id ? line : each)));
+        return;
+      }
       drafts.type(line.id, asMarkdown ? markdownOf(line) : line.text);
       live.typed(line);
     },
