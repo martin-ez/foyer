@@ -157,7 +157,8 @@ test("ticks a task under one from its document", async ({ page }) => {
 
   await layer.getByRole("checkbox", { name: `Done: ${title}` }).click();
 
-  await expect(layer.getByRole("button", { name: title, exact: true })).toBeVisible();
+  await expect(layer.getByRole("checkbox", { name: `Done: ${title}` })).toBeChecked();
+  await expect(await documentLine(page, parent, title)).toBeVisible();
   await saved(page);
 });
 
