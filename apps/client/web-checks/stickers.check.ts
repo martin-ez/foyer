@@ -11,6 +11,7 @@ import {
   notePage,
   noteWithTask,
   openNotebookOf,
+  stickOnNotebookPage,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
@@ -231,6 +232,53 @@ test("springs a task's sticker back to its place on the first page of the note i
   expect(await boxOf(sticker)).toEqual(stuck);
   await saveScreenshot(page, testInfo, "sticker-sprung-back");
   await saved(page);
+});
+
+test("lands a sticker carried off a note's page and back onto its paper where it's let go", async ({
+  page,
+}) => {
+  const { note, title } = await taskOnANote(page);
+  const sticker = stickerOf(page, title);
+  const sheet = notePage(page, note, 1);
+  await lyingStill(sheet);
+  const desk = await boxOf(sheet);
+  const before = await boxOf(sticker);
+  const from = middleOf(before);
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(desk.x + 4, from.y, { steps: 8 });
+  await page.mouse.move(from.x, from.y + 80, { steps: 8 });
+  await page.mouse.up();
+
+  await expect(sticker).toBeVisible();
+  await lyingStill(sticker);
+  expect((await boxOf(sticker)).y).toBeGreaterThan(before.y + 40);
+  await expect(message(page, `${title} is off this page`)).toHaveCount(0);
+  await saved(page);
+});
+
+test("leaves a sticker taken off a note's page with Undo once another device has stuck it there again", async ({
+  page,
+}) => {
+  const { note, title } = await taskOnANote(page);
+  const other = await sameMemberOnAnotherDevice(page, space);
+  await openNotebookOf(other, space);
+  await expect(notePage(other, note, 1)).toBeVisible();
+  await dropOffThePage(page, notePage(page, note, 1), stickerOf(page, title));
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.hover();
+  await saved(page);
+  await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
+
+  await stickOnNotebookPage(other, notePage(other, note, 1), title);
+  await saved(other);
+  await expectOnAnotherDevice(stickerOf(page, title)).toBeVisible();
+  await undo.click();
+
+  await saved(page);
+  await expect(stickerOf(page, title)).toHaveCount(1);
+  await expectOnAnotherDevice(stickerOf(other, title)).toHaveCount(1);
 });
 
 test("zooms the page under two fingers that spread on a sticker", async ({ page }) => {
