@@ -1,10 +1,10 @@
 # What is a household, and who can join it?
-Decided in #54 and #155
+Decided in #54, #155 and #876
 
 **Applies when:** addressing the household's storage, adding an environment, deciding who may sign in, or storing or showing anything about the people in a household.
 
 **Answer:**
-- **One household per deployment.** The local backend, the household's Worker and the preview each hold exactly one: one Durable Object, always named `household`. Anyone else deploys their own copy. The household stores no fields of its own until a feature needs one.
+- **One household per deployment.** The local backend, the household's Worker and the preview each hold exactly one: one Durable Object, always named `household`. Anyone else deploys their own copy. The household stores no fields of its own until a feature needs one: so far, its currency (`how-does-the-budget-work.md`).
 - **Who can join is an allowlist in a secret, `HOUSEHOLD_MEMBERS`: a JSON list of email addresses.**
   - It is set on the household's Worker, in the previews' base configuration, and locally in `apps/server/.dev.vars`, never in the repository.
   - Changes take effect at once, with no deploy. A missing or malformed list lets nobody in.

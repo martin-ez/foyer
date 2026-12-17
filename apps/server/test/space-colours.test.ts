@@ -60,6 +60,7 @@ describe("a new space's colour", () => {
     const device = await connect(alex);
 
     expect(coloursByName(await spacesSeenBy(device))).toEqual({
+      Budget: "ochre",
       Inbox: "",
       Personal: "terracotta",
     });
@@ -101,6 +102,7 @@ describe("a new space's colour", () => {
     await samDevice.push(work);
 
     expect(coloursByName(await spacesSeenBy(samDevice))).toEqual({
+      Budget: "ochre",
       Inbox: "",
       Personal: "terracotta",
       Home: "sage",
@@ -274,6 +276,7 @@ describe("storage from before space colours", () => {
     const samSees = spacesIn((await samDevice.catchUp(before)).flatMap(({ rows }) => rows));
 
     expect(coloursByName(alexSees)).toEqual({
+      Budget: "ochre",
       Inbox: "",
       Personal: "berry",
       Home: "terracotta",
@@ -281,6 +284,7 @@ describe("storage from before space colours", () => {
       Garden: "sage",
     });
     expect(coloursByName(samSees)).toEqual({
+      Budget: "ochre",
       Inbox: "",
       Personal: "berry",
       Work: "slate",

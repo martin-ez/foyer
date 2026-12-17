@@ -75,7 +75,7 @@ describe("opening a sync connection", () => {
     const device = await Device.connect(token);
     devices.push(device);
 
-    expect(await device.welcome()).toBe(2);
+    expect(await device.welcome()).toBe(3);
   });
 
   it("welcomes each device with the member whose session its connection carries", async () => {
@@ -102,7 +102,7 @@ describe("opening a sync connection", () => {
     const device = Device.from(response);
     devices.push(device);
 
-    expect(await device.welcome()).toBe(1);
+    expect(await device.welcome()).toBe(2);
   });
 
   it("renews the web app's cookie when opening is the session's first use that day", async () => {
@@ -420,7 +420,7 @@ describe("refused changes", () => {
     );
 
     expect(committed.results[0]?.result.case).toBe("refused");
-    expect(seqOf(committed.results[1])).toBe(2);
+    expect(seqOf(committed.results[1])).toBe(3);
   });
 });
 
@@ -715,6 +715,7 @@ describe("space names", () => {
     );
 
     expect(await namesOn(device)).toEqual([
+      "Budget",
       "Personal",
       "Groceries",
       "groceries 2",
@@ -741,7 +742,7 @@ describe("space names", () => {
 
     await device.push(spaceCreate({ name }), spaceCreate({ name }));
 
-    expect(await namesOn(device)).toEqual(["Personal", name, `${"a".repeat(117)} 2`]);
+    expect(await namesOn(device)).toEqual(["Budget", "Personal", name, `${"a".repeat(117)} 2`]);
   });
 
   it("doesn't count other members' personal spaces as clashes", async () => {
@@ -757,7 +758,7 @@ describe("space names", () => {
     const renamed = await alexDevice.push(spaceRename(spaceIdOf(shared), "work"));
 
     expect(renamed.results[0]?.result.case).toBe("seq");
-    expect(await namesOn(alexDevice)).toEqual(["Personal", "Garden", "work"]);
+    expect(await namesOn(alexDevice)).toEqual(["Budget", "Personal", "Garden", "work"]);
   });
 
   it("doesn't check the name of a rename that loses to one made later", async () => {
@@ -791,9 +792,10 @@ describe("catching up", () => {
     expect(replies[0]?.done).toBe(true);
     expect(Number(replies[0]?.cursor)).toBe(latest);
     const rows = describeRows(replies[0]?.rows ?? []);
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     expect(rows).toEqual(
       expect.arrayContaining([
+        { space: "Budget", kind: SpaceKind.BUDGET, ownerId: "" },
         { member: "member" },
         { space: "", kind: SpaceKind.INBOX, ownerId: owner.memberId },
         { space: "Personal", kind: SpaceKind.PERSONAL, ownerId: owner.memberId },
@@ -831,7 +833,7 @@ describe("catching up", () => {
     expect(replies.length).toBeGreaterThan(1);
     for (const reply of replies) expect(reply.rows.length).toBeLessThanOrEqual(pullReplyRowLimit);
     const rows = replies.flatMap(({ rows }) => rows);
-    expect(rows).toHaveLength(pullReplyRowLimit + 10 + 3);
+    expect(rows).toHaveLength(pullReplyRowLimit + 10 + 4);
     expect(rows.map(({ seq }) => Number(seq))).toEqual(
       rows.map(({ seq }) => Number(seq)).toSorted((a, b) => a - b),
     );
@@ -848,7 +850,7 @@ describe("catching up", () => {
 
     const replies = await device.catchUp();
 
-    expect(replies.map(({ rows }) => rows.length)).toEqual([pullReplyRowLimit - 3, 3]);
+    expect(replies.map(({ rows }) => rows.length)).toEqual([pullReplyRowLimit - 2, 3]);
     expect(describeRows(replies[1]?.rows ?? [])).toContainEqual({ member: "member" });
   });
 
@@ -865,9 +867,10 @@ describe("catching up", () => {
 
     expect(replies.length).toBeGreaterThan(1);
     const rows = describeRows(replies.flatMap(({ rows }) => rows));
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
     expect(rows).toEqual(
       expect.arrayContaining([
+        { space: "Budget", kind: SpaceKind.BUDGET, ownerId: "" },
         { member: "housemate" },
         { space: "Home", kind: SpaceKind.SHARED, ownerId: "" },
         { member: "member" },
@@ -937,10 +940,11 @@ describe("storage from before sync", () => {
     const welcomed = await device.welcome();
     const replies = await device.catchUp();
 
-    expect(welcomed).toBe(4);
+    expect(welcomed).toBe(5);
     expect(describeRows(replies.flatMap(({ rows }) => rows))).toEqual([
       { member: "Alex" },
       { space: "Home", kind: SpaceKind.SHARED, ownerId: "" },
+      { space: "Budget", kind: SpaceKind.BUDGET, ownerId: "" },
     ]);
   });
 });

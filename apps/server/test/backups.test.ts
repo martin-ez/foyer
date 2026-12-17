@@ -488,19 +488,23 @@ describe("restoring", () => {
       `${firstCopy}/manifest.json`,
       JSON.stringify({ ...manifest, migration: manifest.migration - 1 }),
     );
-    const households = (await linesOf(`${firstCopy}/household/1.jsonl`)).map(
-      ({ generation: _, ...household }) => household,
-    );
-    await backups.put(
-      `${firstCopy}/household/1.jsonl`,
-      `${households.map((household) => JSON.stringify(household)).join("\n")}\n`,
-    );
+    const rewrite = async (
+      table: string,
+      change: (rows: Record<string, unknown>[]) => Record<string, unknown>[],
+    ) => {
+      const key = `${firstCopy}/${table}/1.jsonl`;
+      const rows = change(await linesOf(key));
+      await backups.put(key, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`);
+    };
+    await rewrite("household", (rows) => rows.map(({ currency: _, ...household }) => household));
+    await rewrite("spaces", (rows) => rows.filter(({ kind }) => kind !== "budget"));
 
     await loadCopy(firstCopy);
     const after = await Device.connect(token);
     devices.push(after);
 
     expect((await after.next("welcome")).generation).toMatch(/\S/);
+    expect(namesOfSpaces(await received(after))).toContain("Budget");
   });
 
   it("refuses connections and calls while a copy loads, without ending anyone's session", async () => {

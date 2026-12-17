@@ -53,7 +53,7 @@ export async function handleSignIn(request: Request): Promise<Response> {
     case callbackPath:
       return finishGoogleSignIn(request, url);
     case "/auth/dev":
-      return signInWithoutGoogle(url);
+      return signInWithoutGoogle(request, url);
     case "/auth/dev/google":
       return inLocalHousehold(request, url, (name) => fakeConsentPage(url, name));
     case "/auth/dev/strokes":
@@ -98,7 +98,8 @@ async function finishGoogleSignIn(request: Request, url: URL): Promise<Response>
       codeVerifier,
       redirectUri: callbackAddress(url),
     });
-    const member = account.emailVerified ? await theHousehold().join(account) : null;
+    const languages = request.headers.get("Accept-Language");
+    const member = account.emailVerified ? await theHousehold().join(account, languages) : null;
     return await signIn(url, app, member, { cookies: [done] });
   } catch (error) {
     console.error(`Signing in with Google failed: ${error}`);
@@ -106,7 +107,7 @@ async function finishGoogleSignIn(request: Request, url: URL): Promise<Response>
   }
 }
 
-async function signInWithoutGoogle(url: URL): Promise<Response> {
+async function signInWithoutGoogle(request: Request, url: URL): Promise<Response> {
   const named = url.searchParams.get("household");
   if (named !== null && !isHouseholdName(named)) return notAHouseholdName();
   const app = appIn(url);
@@ -115,7 +116,8 @@ async function signInWithoutGoogle(url: URL): Promise<Response> {
   }
   const household = named ?? theHouseholdName;
   const email = url.searchParams.get("email") ?? "";
-  const member = await householdNamed(household).joinWithoutGoogle(email);
+  const languages = request.headers.get("Accept-Language");
+  const member = await householdNamed(household).joinWithoutGoogle(email, languages);
   return signIn(url, app, member, { household });
 }
 

@@ -662,6 +662,134 @@ export const householdMigrations: readonly Migration[] = [
     bury("page", pages);
     sql.exec(`DELETE FROM pages WHERE id IN (SELECT id FROM (${pages}))`);
   },
+  (sql) => {
+    sql.exec(`PRAGMA defer_foreign_keys = on;
+    CREATE TABLE old_spaces AS SELECT * FROM spaces;
+    DROP TABLE spaces;
+    CREATE TABLE spaces (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('inbox', 'personal', 'shared', 'budget')),
+      owner_id TEXT REFERENCES members (id),
+      name TEXT,
+      created_by TEXT REFERENCES members (id),
+      created_at INTEGER NOT NULL,
+      seq INTEGER NOT NULL DEFAULT 0,
+      name_at INTEGER NOT NULL DEFAULT 0,
+      name_change_id TEXT NOT NULL DEFAULT '',
+      archived INTEGER NOT NULL DEFAULT 0,
+      archived_at INTEGER NOT NULL DEFAULT 0,
+      archived_change_id TEXT NOT NULL DEFAULT '',
+      colour TEXT NOT NULL DEFAULT '',
+      colour_at INTEGER NOT NULL DEFAULT 0,
+      colour_change_id TEXT NOT NULL DEFAULT '',
+      show_done INTEGER NOT NULL DEFAULT 1,
+      show_done_at INTEGER NOT NULL DEFAULT 0,
+      show_done_change_id TEXT NOT NULL DEFAULT '',
+      CHECK ((owner_id IS NULL) = (kind IN ('shared', 'budget'))),
+      CHECK ((name IS NULL) = (kind = 'inbox')),
+      CHECK ((created_by IS NULL) = (kind = 'budget')),
+      CHECK (kind != 'budget' OR archived = 0)
+    );
+    INSERT INTO spaces (id, kind, owner_id, name, created_by, created_at, seq, name_at,
+      name_change_id, archived, archived_at, archived_change_id, colour, colour_at,
+      colour_change_id, show_done, show_done_at, show_done_change_id)
+    SELECT id, kind, owner_id, name, created_by, created_at, seq, name_at, name_change_id,
+      archived, archived_at, archived_change_id, colour, colour_at, colour_change_id, show_done,
+      show_done_at, show_done_change_id
+    FROM old_spaces;
+    DROP TABLE old_spaces;
+    CREATE UNIQUE INDEX one_inbox_per_member ON spaces (owner_id) WHERE kind = 'inbox';
+    CREATE UNIQUE INDEX one_budget ON spaces (kind) WHERE kind = 'budget';
+    CREATE INDEX spaces_by_seq ON spaces (seq);
+    CREATE TABLE old_items AS SELECT * FROM items;
+    DROP TABLE items;
+    CREATE TABLE items (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('task', 'event', 'note', 'budget')),
+      space_id TEXT NOT NULL REFERENCES spaces (id),
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      date TEXT,
+      created_by TEXT REFERENCES members (id),
+      created_at INTEGER NOT NULL,
+      seq INTEGER NOT NULL,
+      space_at INTEGER NOT NULL,
+      space_change_id TEXT NOT NULL,
+      title_at INTEGER NOT NULL,
+      title_change_id TEXT NOT NULL,
+      description_at INTEGER NOT NULL,
+      description_change_id TEXT NOT NULL,
+      date_at INTEGER NOT NULL,
+      date_change_id TEXT NOT NULL,
+      repeat TEXT,
+      repeat_from TEXT CHECK (repeat_from IN ('schedule', 'completion')),
+      repeat_at INTEGER NOT NULL DEFAULT 0,
+      repeat_change_id TEXT NOT NULL DEFAULT '',
+      parent_id TEXT,
+      parent_at INTEGER NOT NULL DEFAULT 0,
+      parent_change_id TEXT NOT NULL DEFAULT '',
+      starts_on TEXT,
+      ends_on TEXT,
+      starts_at INTEGER,
+      ends_at INTEGER,
+      time_at INTEGER NOT NULL DEFAULT 0,
+      time_change_id TEXT NOT NULL DEFAULT '',
+      time TEXT,
+      series_id TEXT,
+      position TEXT NOT NULL DEFAULT '',
+      position_at INTEGER NOT NULL DEFAULT 0,
+      position_change_id TEXT NOT NULL DEFAULT '',
+      budget_kind TEXT CHECK (budget_kind IN ('income', 'expense', 'debt', 'subscription', 'budget')),
+      budget_kind_at INTEGER NOT NULL DEFAULT 0,
+      budget_kind_change_id TEXT NOT NULL DEFAULT '',
+      amount INTEGER CHECK (amount > 0),
+      amount_at INTEGER NOT NULL DEFAULT 0,
+      amount_change_id TEXT NOT NULL DEFAULT '',
+      paid_by_hand INTEGER NOT NULL DEFAULT 0,
+      paid_by_hand_at INTEGER NOT NULL DEFAULT 0,
+      paid_by_hand_change_id TEXT NOT NULL DEFAULT '',
+      CHECK (created_by IS NOT NULL OR kind = 'event'),
+      CHECK ((starts_on IS NULL) = (ends_on IS NULL)),
+      CHECK ((starts_at IS NULL) = (ends_at IS NULL)),
+      CHECK ((kind = 'event') = ((starts_on IS NULL) != (starts_at IS NULL))),
+      CHECK ((kind = 'budget') = (budget_kind IS NOT NULL)),
+      CHECK ((kind = 'budget') = (amount IS NOT NULL)),
+      CHECK (paid_by_hand = 0 OR budget_kind IN ('expense', 'debt', 'subscription'))
+    );
+    INSERT INTO items (id, kind, space_id, title, description, date, created_by, created_at, seq,
+      space_at, space_change_id, title_at, title_change_id, description_at, description_change_id,
+      date_at, date_change_id, repeat, repeat_from, repeat_at, repeat_change_id, parent_id,
+      parent_at, parent_change_id, starts_on, ends_on, starts_at, ends_at, time_at, time_change_id,
+      time, series_id, position, position_at, position_change_id)
+    SELECT id, kind, space_id, title, description, date, created_by, created_at, seq,
+      space_at, space_change_id, title_at, title_change_id, description_at, description_change_id,
+      date_at, date_change_id, repeat, repeat_from, repeat_at, repeat_change_id, parent_id,
+      parent_at, parent_change_id, starts_on, ends_on, starts_at, ends_at, time_at, time_change_id,
+      time, series_id, position, position_at, position_change_id
+    FROM old_items;
+    DROP TABLE old_items;
+    CREATE INDEX items_by_seq ON items (seq);
+    CREATE INDEX items_by_space ON items (space_id);
+    CREATE INDEX items_by_parent ON items (parent_id) WHERE parent_id IS NOT NULL;
+    CREATE INDEX items_by_series ON items (series_id) WHERE series_id IS NOT NULL;
+    ALTER TABLE list_lines ADD COLUMN budget_kind TEXT
+      CHECK (budget_kind IN ('income', 'expense', 'debt', 'subscription', 'budget'));
+    ALTER TABLE household ADD COLUMN currency TEXT NOT NULL DEFAULT ''`);
+
+    const now = Date.now();
+    const seq = sql
+      .exec<{ seq: number }>("UPDATE household SET seq = seq + 1 RETURNING seq")
+      .one().seq;
+    sql.exec(
+      `INSERT INTO spaces (id, kind, name, created_at, seq, name_at, colour, colour_at)
+       VALUES (?, 'budget', 'Budget', ?, ?, ?, 'ochre', ?)`,
+      newId(),
+      now,
+      seq,
+      now,
+      now,
+    );
+  },
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

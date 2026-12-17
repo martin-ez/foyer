@@ -4,6 +4,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { encodeSamples, newId, syncPath } from "@foyer/shared";
 import { Input, type StrokeAddSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import {
+  BudgetKind,
   type ItemCreateSchema,
   ItemKind,
   type ItemSetKindSchema,
@@ -323,6 +324,54 @@ export function itemCreate(
   return { ...madeNow(made), change: { case: "itemCreate", value } };
 }
 
+/** Creates a budget item: an Expense of 45.00 due on 2026-12-01 and monthly after, paid
+ *  automatically, unless `item` says otherwise, made by the device now unless `made` does. */
+export function budgetItemCreate(
+  item: Omit<MessageInitShape<typeof ItemCreateSchema>, "$typeName"> & { spaceId: string },
+  made: Made = {},
+): ChangeInit {
+  return itemCreate(
+    {
+      kind: ItemKind.BUDGET,
+      title: "Electricity",
+      budgetKind: BudgetKind.EXPENSE,
+      amount: 4500n,
+      repeat: "FREQ=MONTHLY",
+      date: "2026-12-01",
+      ...item,
+    },
+    made,
+  );
+}
+
+/** Changes how much a budget item comes to, made by the device now unless `made` says otherwise. */
+export function itemSetAmount(itemId: string, amount: bigint, made: Made = {}): ChangeInit {
+  return { ...madeNow(made), change: { case: "itemSetAmount", value: { itemId, amount } } };
+}
+
+/** Changes what a budget item is, with the date it's next due when a Budget becomes another kind,
+ *  made by the device now unless `made` says otherwise. */
+export function itemSetBudgetKind(
+  itemId: string,
+  budgetKind: BudgetKind,
+  date = "",
+  made: Made = {},
+): ChangeInit {
+  const value = { itemId, budgetKind, date };
+  return { ...madeNow(made), change: { case: "itemSetBudgetKind", value } };
+}
+
+/** Changes whether a budget item is paid by hand, made by the device now unless `made` says
+ *  otherwise. */
+export function itemSetPaidByHand(
+  itemId: string,
+  paidByHand: boolean,
+  made: Made = {},
+): ChangeInit {
+  const value = { itemId, paidByHand };
+  return { ...madeNow(made), change: { case: "itemSetPaidByHand", value } };
+}
+
 /** Places a task's sticker, made by the device now unless `made` says otherwise. */
 export function stickerPlace(
   sticker: Omit<MessageInitShape<typeof StickerPlaceSchema>, "$typeName"> & {
@@ -467,6 +516,9 @@ export function idOf({ change }: ChangeInit): string {
     case "itemSetParent":
     case "itemSetKind":
     case "itemSetPosition":
+    case "itemSetAmount":
+    case "itemSetBudgetKind":
+    case "itemSetPaidByHand":
     case "taskUntick":
     case "taskToListLine":
       return change.value.itemId ?? "";

@@ -156,12 +156,22 @@ export function weekdayName(day: Weekday): string {
   return weekdayNames[day];
 }
 
-/** Where a monthly rule falls, as people read it, such as "on day 17" or "on the last Friday". */
+/** Where a monthly rule falls, as people read it, such as "on day 17", "on days 1 and 15" or "on
+ *  the last Friday". */
 export function describeMonthly(on: MonthlyOn): string {
-  if ("day" in on) return on.day === -1 ? "on the last day" : `on day ${on.day}`;
+  if ("day" in on) return `on ${dayOfMonth(on.day)}`;
+  if ("days" in on) {
+    const [first, second] = on.days;
+    if (first > 0 && second > 0) return `on days ${first} and ${second}`;
+    return `on ${dayOfMonth(first)} and ${dayOfMonth(second)}`;
+  }
   const places = ["", "first", "second", "third", "fourth", "fifth"];
   const place = on.nth === -1 ? "last" : (places[on.nth] ?? `${on.nth}th`);
   return `on the ${place} ${weekdayNames[on.weekday]}`;
+}
+
+function dayOfMonth(day: number): string {
+  return day === -1 ? "the last day" : `day ${day}`;
 }
 
 /** How a task repeats, as people read it, such as "Every week on Tuesday" or "Every 3 days after

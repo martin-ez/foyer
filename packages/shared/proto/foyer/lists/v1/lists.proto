@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package foyer.lists.v1;
 
+import "foyer/item/v1/item.proto";
 import "google/protobuf/timestamp.proto";
 
 // A line of a space's list that isn't an item: text, a heading, or a bulleted or numbered line.
@@ -12,8 +13,8 @@ message ListLine {
   string id = 1;
   // The space it's in, whose members see it.
   string space_id = 2;
-  // The task or event it's under, in the same space, or empty at the top of its space's list. It
-  // moves to another space with that item, and is deleted with it.
+  // The task, event or budget item it's under, in the same space, or empty at the top of its
+  // space's list. It moves to another space with that item, and is deleted with it.
   string parent_id = 3;
   // Where it is among the lines and items under the same parent, which sort together by position,
   // then by id. Made as an item's position is: 0-9, A-Z and a-z, never ending in 0, and compared
@@ -26,6 +27,10 @@ message ListLine {
   // The member who made it, and when, by their device's clock.
   string created_by = 6;
   google.protobuf.Timestamp created_at = 7;
+  // The kind of budget item whose section of the Budget space's list a line at its top is in,
+  // which never changes. Unspecified for a line under a budget item, in its document, and for every
+  // line of every other space.
+  foyer.item.v1.BudgetKind budget_kind = 8;
 }
 
 // Adds a line to a space's list.
@@ -34,12 +39,16 @@ message ListLineCreate {
   string line_id = 1;
   // A space the member sees.
   string space_id = 2;
-  // A task or event in that space that the member sees, or empty for the top of the list.
+  // A task, event or budget item in that space that the member sees, or empty for the top of the
+  // list.
   string parent_id = 3;
   // Where it goes among the lines and items under its parent, as ListLine.position describes.
   string position = 4;
   // Its Markdown, as ListLine.markdown describes.
   string markdown = 5;
+  // As ListLine.budget_kind describes: required for a line at the top of the Budget space's list,
+  // and refused for any other line.
+  foyer.item.v1.BudgetKind budget_kind = 6;
 }
 
 // Changes a line's text. The change made last wins on the whole line, by the device's clock.
@@ -52,7 +61,9 @@ message ListLineEdit {
 
 // Moves a line within its space's list: under another task or event, or to the top, and among the
 // lines and items there. Its parent and its position change together, and the move made last wins,
-// by the device's clock. Moving a deleted line has no effect.
+// by the device's clock. Moving a deleted line has no effect. In the Budget space, a line keeps its
+// parent: a line at the top stays in its kind's section, and a line under a budget item stays in its
+// document.
 message ListLineMove {
   string line_id = 1;
   // A task or event in the line's space that the member sees, or empty for the top of the list. A
@@ -68,7 +79,8 @@ message ListLineDelete {
 }
 
 // Turns a line into a task with the same id, space, parent and position, and the same creator and
-// time of creation. The line is gone, as if deleted. Turning a deleted line has no effect.
+// time of creation. The line is gone, as if deleted. Turning a deleted line has no effect. Refused
+// in the Budget space, which holds no tasks.
 message ListLineToTask {
   string line_id = 1;
   // The task's title: trimmed, then refused if blank or over 500 Unicode code points.

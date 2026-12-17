@@ -172,6 +172,9 @@ export type SyncState = {
   /** The spaces the member sees that aren't archived, which every list and picker shows: their
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
+  /** The household's Budget space, or null until it arrives. Lists and pickers don't show it, and
+   *  its items, lines and ticks are left out of the state. */
+  budget: Space | null;
   /** The archived spaces the member sees, in the same order. Their items, pages and stickers are
    *  kept, read-only, until they're restored. */
   archivedSpaces: Space[];
@@ -500,7 +503,10 @@ export class HouseholdSync {
   createSpace(kind: SpaceKind.PERSONAL | SpaceKind.SHARED, name: string): string {
     const spaceId = newId();
     const trimmed = name.trim();
-    const colour = defaultSpaceColour(this.#state.spaces.map(({ colour }) => colour));
+    const { spaces, budget } = this.#state;
+    const colour = defaultSpaceColour(
+      [...spaces, ...(budget ? [budget] : [])].map((s) => s.colour),
+    );
     this.#make(`creating “${trimmed}”`, {
       case: "spaceCreate",
       value: { spaceId, kind, name: trimmed, colour },
@@ -2779,6 +2785,7 @@ export class HouseholdSync {
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
+    const budget = leaveOutBudget(spaces, items, listLines, completions);
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -2789,6 +2796,7 @@ export class HouseholdSync {
         .map(({ member }) => member)
         .sort((a, b) => a.id.localeCompare(b.id)),
       spaces: inOrder.filter(({ archived }) => !archived),
+      budget,
       archivedSpaces: inOrder.filter(({ archived }) => archived),
       pages,
       items,
@@ -2988,8 +2996,37 @@ const kindOrder: Record<SpaceKind, number> = {
   [SpaceKind.INBOX]: 0,
   [SpaceKind.PERSONAL]: 1,
   [SpaceKind.SHARED]: 2,
-  [SpaceKind.UNSPECIFIED]: 3,
+  [SpaceKind.BUDGET]: 3,
+  [SpaceKind.UNSPECIFIED]: 4,
 };
+
+function leaveOutBudget(
+  spaces: Map<string, Space>,
+  items: Map<string, Item>,
+  listLines: Map<string, ListLine>,
+  completions: Map<string, Completion>,
+): Space | null {
+  let budget: Space | null = null;
+  const budgets = new Set<string>();
+  for (const [id, space] of spaces) {
+    if (space.kind !== SpaceKind.BUDGET) continue;
+    budget = space;
+    budgets.add(id);
+    spaces.delete(id);
+  }
+  if (budgets.size === 0) return null;
+  const budgetItems = new Set<string>();
+  for (const [id, item] of items) {
+    if (!budgets.has(item.spaceId)) continue;
+    budgetItems.add(id);
+    items.delete(id);
+  }
+  for (const [id, line] of listLines) if (budgets.has(line.spaceId)) listLines.delete(id);
+  for (const [id, completion] of completions) {
+    if (budgetItems.has(completion.itemId)) completions.delete(id);
+  }
+  return budget;
+}
 
 function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {
   switch (change.kind) {

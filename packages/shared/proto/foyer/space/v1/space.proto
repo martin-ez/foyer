@@ -2,16 +2,17 @@ syntax = "proto3";
 
 package foyer.space.v1;
 
-// A container for tasks, events and notes that decides who can see and change them. Every member
-// who can see a space can edit its items. Devices receive the spaces they can see.
+// A container for tasks, events, notes or budget items that decides who can see and change them.
+// Every member who can see a space can edit its items. Devices receive the spaces they can see.
 message Space {
   // A UUID version 7, made by the device that created the space, or by the backend for the spaces
-  // a member gets when they join.
+  // a member gets when they join and for the Budget space.
   string id = 1;
   SpaceKind kind = 2;
-  // The member whose Inbox or personal space it is. Empty for shared spaces.
+  // The member whose Inbox or personal space it is. Empty for shared spaces and the Budget space.
   string owner_id = 3;
-  // Such as "Work" or "Home". Empty for the Inbox, which has no name.
+  // Such as "Work" or "Home". Empty for the Inbox, which has no name, and always "Budget" for the
+  // Budget space.
   string name = 4;
   // The member whose Google account holds the space's calendar. Empty until it has one. Only the
   // household sets it.
@@ -29,15 +30,20 @@ message Space {
   // Whether the space's list shows its done tasks, the same for everyone who sees it. True unless
   // someone hid them. The Inbox's always show.
   bool show_done = 9;
+  // The household's one currency, which every amount in the Budget space is in, as an ISO 4217 code
+  // such as "USD". It says which symbol amounts show and how many minor units make one. Only the
+  // household sets it, from the language and region of the first member it learns them from as they
+  // sign in, and nobody changes it. Empty until then, and on every space but the Budget space.
+  string currency = 10;
 }
 
-// Where a space's Google calendar stands. Each space except the Inbox gets one: a personal space's
-// in its owner's Google account, a shared space's in its creator's, or, if they haven't connected
-// Google, in the account of the member who connected first.
+// Where a space's Google calendar stands. Each space except the Inbox and the Budget space gets one:
+// a personal space's in its owner's Google account, a shared space's in its creator's, or, if they
+// haven't connected Google, in the account of the member who connected first.
 enum CalendarState {
   CALENDAR_STATE_UNSPECIFIED = 0;
   // The space has no calendar yet: nobody who can hold it has connected Google, or the household is
-  // still creating it. The Inbox always has none.
+  // still creating it. The Inbox and the Budget space always have none.
   CALENDAR_STATE_NONE = 1;
   // The calendar exists and the household can use it.
   CALENDAR_STATE_SYNCING = 2;
@@ -58,6 +64,11 @@ enum SpaceKind {
   SPACE_KIND_PERSONAL = 2;
   // A space every member of the household sees, including members who join later.
   SPACE_KIND_SHARED = 3;
+  // The household's Budget space, which plans its money: exactly one, made with the household,
+  // named "Budget", which every member sees, as they see a shared space. It holds only budget
+  // items and list lines, and has no notebook. It can't be created, renamed or archived, and any
+  // member can change its colour.
+  SPACE_KIND_BUDGET = 4;
 }
 
 // Creates a personal or shared space. A personal space belongs to the member who creates it.
@@ -77,7 +88,8 @@ message SpaceCreate {
 }
 
 // Renames a personal or shared space. Only its owner can rename a personal space, and neither the
-// Inbox nor an archived space can be renamed. The rename made last wins, by the device's clock.
+// Inbox, the Budget space nor an archived space can be renamed. The rename made last wins, by the
+// device's clock.
 message SpaceRename {
   string space_id = 1;
   // Trimmed, then refused if blank or over 120 Unicode code points, or if it clashes, ignoring case,
@@ -86,9 +98,10 @@ message SpaceRename {
   string name = 2;
 }
 
-// Changes a personal or shared space's colour. Whoever can rename a space can change its colour:
-// any member for a shared space, only its owner for a personal one. The Inbox's colour can't be
-// changed, nor an archived space's. The change made last wins, by the device's clock.
+// Changes a personal, shared or Budget space's colour. Whoever can rename a space can change its
+// colour: any member for a shared space, only its owner for a personal one, and any member for the
+// Budget space too. The Inbox's colour can't be changed, nor an archived space's. The change made
+// last wins, by the device's clock.
 message SpaceSetColour {
   string space_id = 1;
   // The name of a colour in the palette. Any other is refused.
@@ -96,7 +109,8 @@ message SpaceSetColour {
 }
 
 // Archives a personal or shared space, or restores it; the change made last wins, by the device's
-// clock. Only its owner can archive or restore a personal space, and the Inbox can't be archived.
+// clock. Only its owner can archive or restore a personal space, and neither the Inbox nor the
+// Budget space can be archived.
 // Inside an archived space, every change is refused, and its Google calendar isn't kept in step.
 message SpaceSetArchived {
   string space_id = 1;
@@ -104,8 +118,9 @@ message SpaceSetArchived {
 }
 
 // Shows or hides a space's done tasks in its list, for everyone who sees it. Whoever can rename the
-// space can: any member for a shared space, only its owner for a personal one. Refused on the Inbox
-// and on an archived space. The change made last wins, by the device's clock.
+// space can: any member for a shared space, only its owner for a personal one, and any member for
+// the Budget space's bills. Refused on the Inbox and on an archived space. The change made last
+// wins, by the device's clock.
 message SpaceSetShowDone {
   string space_id = 1;
   bool show_done = 2;

@@ -73,6 +73,7 @@ describe("a space's done tasks", () => {
       SpaceKind.INBOX,
       SpaceKind.PERSONAL,
       SpaceKind.SHARED,
+      SpaceKind.BUDGET,
     ]);
     expect(spaces.every(({ showDone }) => showDone)).toBe(true);
   });
@@ -208,11 +209,13 @@ describe("storage from before done tasks could be hidden", () => {
 
     expect(alexSees.map(({ name, showDone }) => [name, showDone]).sort()).toEqual([
       ["", true],
+      ["Budget", true],
       ["Garden", true],
       ["Personal", true],
     ]);
     expect(samSees.map(({ name, showDone }) => [name, showDone]).sort()).toEqual([
       ["", true],
+      ["Budget", true],
       ["Garden", true],
     ]);
   });

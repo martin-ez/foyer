@@ -5,9 +5,13 @@ export type Weekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
 export const weekdays: readonly Weekday[] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
 /** Which day of the month a monthly rule falls on: a day of the month, counted from its end when
- *  negative, or a weekday's place in the month, such as the second Tuesday, or the last Friday when
- *  `nth` is -1. */
-export type MonthlyOn = { day: number } | { weekday: Weekday; nth: number };
+ *  negative; two days, as twice a month on the 1st and the 15th, in the order they fall in a
+ *  month of 31 days; or a weekday's place in the month, such as the second Tuesday, or the last
+ *  Friday when `nth` is -1. */
+export type MonthlyOn =
+  | { day: number }
+  | { days: readonly [number, number] }
+  | { weekday: Weekday; nth: number };
 
 /** A repeat rule Foyer understands, every `interval` days, weeks, months or years. A part left
  *  out comes from the date the rule starts from, as in iCalendar: a weekly rule with no days
@@ -61,9 +65,15 @@ export function parseRepeat(text: string): RepeatRule | null {
     case "MONTHLY": {
       if (byMonth !== undefined || (byDay !== undefined && byMonthDay !== undefined)) return null;
       if (byMonthDay !== undefined) {
-        const day = wholeNumber(byMonthDay);
-        if (day === null || day === 0 || Math.abs(day) > 31) return null;
-        return { frequency: "monthly", interval, on: { day } };
+        const days = byMonthDay.split(",").map(wholeNumber);
+        if (!days.every((day) => day !== null && day !== 0 && Math.abs(day) <= 31)) return null;
+        const [first, second, ...rest] = (days as number[]).sort(
+          (a, b) => placeInLongMonth(a) - placeInLongMonth(b),
+        );
+        if (first === undefined || rest.length > 0) return null;
+        if (second === undefined) return { frequency: "monthly", interval, on: { day: first } };
+        if (placeInLongMonth(first) === placeInLongMonth(second)) return null;
+        return { frequency: "monthly", interval, on: { days: [first, second] } };
       }
       if (byDay !== undefined) {
         const match = /^([+-]?[1-5])(MO|TU|WE|TH|FR|SA|SU)$/.exec(byDay);
@@ -106,7 +116,10 @@ export function formatRepeat(rule: RepeatRule): string {
       break;
     case "monthly":
       if (rule.on && "day" in rule.on) parts.push(`BYMONTHDAY=${rule.on.day}`);
-      else if (rule.on) parts.push(`BYDAY=${rule.on.nth}${rule.on.weekday}`);
+      else if (rule.on && "days" in rule.on) {
+        const days = [...rule.on.days].sort((a, b) => placeInLongMonth(a) - placeInLongMonth(b));
+        parts.push(`BYMONTHDAY=${days.join(",")}`);
+      } else if (rule.on) parts.push(`BYDAY=${rule.on.nth}${rule.on.weekday}`);
       break;
     case "yearly":
       if (rule.on) parts.push(`BYMONTH=${rule.on.month}`, `BYMONTHDAY=${rule.on.day}`);
@@ -160,10 +173,11 @@ export function occurrenceAfter(rule: RepeatRule, start: string, after: string):
   const searchLimit = 1000;
   for (let unit = Math.max(0, Math.floor(unitsToFirst / interval)) * interval, tries = 0; ; ) {
     if (tries++ > searchLimit) return null;
-    const day = monthly
-      ? monthlyDay(rule.on, startYear, startMonth + unit, startDay)
-      : yearlyDay(rule.on, startYear + unit, startMonth, startDay);
-    if (day !== null && day >= first) return dateOf(day);
+    const days = monthly
+      ? monthlyDays(rule.on, startYear, startMonth + unit, startDay)
+      : [yearlyDay(rule.on, startYear + unit, startMonth, startDay)];
+    const day = days.find((each) => each !== null && each >= first);
+    if (day !== undefined && day !== null) return dateOf(day);
     unit += interval;
   }
 }
@@ -192,8 +206,26 @@ function wholeNumber(text: string): number | null {
   return /^[+-]?\d{1,2}$/.test(text) ? Number(text) : null;
 }
 
-function monthlyDay(
+/** Where a day of the month, counted from its end when negative, falls in a month of 31 days. */
+function placeInLongMonth(day: number): number {
+  return day > 0 ? day : 32 + day;
+}
+
+/** The days a monthly rule falls on in a month, earliest first, each null if the month lacks it. */
+function monthlyDays(
   on: MonthlyOn | null,
+  year: number,
+  monthFromYear: number,
+  startDay: number,
+): (number | null)[] {
+  if (on === null || !("days" in on)) return [monthlyDay(on, year, monthFromYear, startDay)];
+  return on.days
+    .map((day) => monthlyDay({ day }, year, monthFromYear, startDay))
+    .sort((a, b) => (a ?? 0) - (b ?? 0));
+}
+
+function monthlyDay(
+  on: Exclude<MonthlyOn, { days: readonly [number, number] }> | null,
   year: number,
   monthFromYear: number,
   startDay: number,

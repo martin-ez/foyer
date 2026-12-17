@@ -389,6 +389,27 @@ describe("catching up", () => {
     expect(names()).toEqual(["Inbox", "Personal", "Shared", "Later shared"]);
   });
 
+  it("leaves out the Budget space, its items and lines, and its bills' ticks, which no view shows", () => {
+    const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
+    const rent = "019a8f4e-5c00-7000-8000-0000000000d1";
+    const value = { id: rent, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Rent" };
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, { ...budget, kind: SpaceKind.BUDGET, colour: "ochre" }),
+        { seq: 3n, row: { case: "item", value } },
+        lineRow(4, { id: newId(), spaceId: budget.id, markdown: "Home" }),
+        completionRow(5, { id: newId(), itemId: rent, doneBy: me, occurrence: "2026-12-01" }),
+      ],
+      5,
+    );
+
+    const { spaces, archivedSpaces, budget: kept, items, listLines, completions } = sync.getState();
+    expect([...spaces, ...archivedSpaces].map(({ name }) => name)).toEqual([""]);
+    expect(kept).toMatchObject({ id: budget.id, name: "Budget" });
+    expect([items.size, listLines.size, completions.size]).toEqual([0, 0, 0]);
+  });
+
   it("keeps the newer of two versions of a row, whichever arrives first", () => {
     sync.start();
     household().welcome(9);
@@ -971,6 +992,18 @@ describe("space colours", () => {
 
     expect([colourOf(garden), colourOf(work)]).toEqual(["sage", "berry"]);
     expect(sentCreates()).toEqual(["sage", "berry"]);
+  });
+
+  it("counts the Budget space's colour, though no list shows it", () => {
+    startUpToDate([
+      spaceRow(1, inbox),
+      spaceRow(2, { ...home, colour: "terracotta" }),
+      spaceRow(3, { name: "Budget", kind: SpaceKind.BUDGET, colour: "sage" }),
+    ]);
+
+    const garden = sync.createSpace(SpaceKind.SHARED, "Garden");
+
+    expect(colourOf(garden)).toBe("berry");
   });
 
   it("leaves archived spaces out of a new space's colour", () => {

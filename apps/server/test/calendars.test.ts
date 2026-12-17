@@ -337,7 +337,7 @@ describe("the fake Google, locally", () => {
 });
 
 describe("making calendars", () => {
-  it("makes one for each of the member's spaces, made before they connected, and none for the Inbox", async () => {
+  it("makes one for each of the member's spaces, made before they connected, and none for the Inbox or the Budget", async () => {
     const { token, device, memberId } = await member(alex);
     await createShared(device, "Groceries");
 
@@ -347,16 +347,16 @@ describe("making calendars", () => {
     expect(calendarNames(alexsAccount)).toEqual(["Foyer · Groceries", "Foyer · Personal"]);
     expect(fakeGoogle.calendarsOf(alexsAccount)[0]?.timeZone).toBe("Europe/Madrid");
     const spaces = spacesIn(await received(device));
-    for (const space of spaces.filter(({ kind }) => kind !== SpaceKind.INBOX)) {
+    const withoutCalendar = [SpaceKind.INBOX, SpaceKind.BUDGET];
+    for (const space of spaces.filter(({ kind }) => !withoutCalendar.includes(kind))) {
       expect(space).toMatchObject({
         calendarMemberId: memberId,
         calendarState: CalendarState.SYNCING,
       });
     }
-    expect(spaces.find(({ kind }) => kind === SpaceKind.INBOX)).toMatchObject({
-      calendarMemberId: "",
-      calendarState: CalendarState.NONE,
-    });
+    for (const space of spaces.filter(({ kind }) => withoutCalendar.includes(kind))) {
+      expect(space).toMatchObject({ calendarMemberId: "", calendarState: CalendarState.NONE });
+    }
   });
 
   it("makes one for a new space, and renames it with its space", async () => {

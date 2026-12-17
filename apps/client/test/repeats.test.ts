@@ -193,6 +193,11 @@ describe("describeMonthly", () => {
     expect(describeMonthly({ day: -1 })).toBe("on the last day");
   });
 
+  it("names the two days of a rule that comes twice a month", () => {
+    expect(describeMonthly({ days: [1, 15] })).toBe("on days 1 and 15");
+    expect(describeMonthly({ days: [15, -1] })).toBe("on day 15 and the last day");
+  });
+
   it("names a weekday's place in the month, from first to fifth, or the last", () => {
     expect(describeMonthly({ weekday: "MO", nth: 1 })).toBe("on the first Monday");
     expect(describeMonthly({ weekday: "SU", nth: 5 })).toBe("on the fifth Sunday");

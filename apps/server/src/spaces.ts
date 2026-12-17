@@ -32,27 +32,28 @@ export function createFirstSpaces(sql: SqlStorage, memberId: string, seq: number
 }
 
 /** The colours of the spaces a member sees that aren't archived, which a new space's colour is
- *  worked out from: every shared space's and their own personal spaces'. */
+ *  worked out from: every shared space's, the Budget space's and their own personal spaces'. */
 export function coloursSeenBy(sql: SqlStorage, memberId: string): string[] {
   return sql
     .exec<{ colour: string }>(
       `SELECT colour FROM spaces
-       WHERE (kind = 'shared' OR (kind = 'personal' AND owner_id = ?)) AND archived = 0`,
+       WHERE (kind IN ('shared', 'budget') OR (kind = 'personal' AND owner_id = ?))
+         AND archived = 0`,
       memberId,
     )
     .toArray()
     .map(({ colour }) => colour);
 }
 
-/** Whether a member can see a space, and so its items: every member sees every shared space, and
- *  only its owner sees an Inbox or a personal space. False for a member or a space that doesn't
- *  exist. */
+/** Whether a member can see a space, and so its items: every member sees every shared space and
+ *  the Budget space, and only its owner sees an Inbox or a personal space. False for a member or a
+ *  space that doesn't exist. */
 export function canSee(sql: SqlStorage, memberId: string, spaceId: string): boolean {
   return (
     sql
       .exec(
         `SELECT 1 FROM spaces JOIN members ON members.id = ?
-         WHERE spaces.id = ? AND (spaces.kind = 'shared' OR spaces.owner_id = members.id)`,
+         WHERE spaces.id = ? AND (spaces.owner_id IS NULL OR spaces.owner_id = members.id)`,
         memberId,
         spaceId,
       )
@@ -61,8 +62,9 @@ export function canSee(sql: SqlStorage, memberId: string, spaceId: string): bool
 }
 
 /** The names of the spaces a member sees, archived ones included, which a new name mustn't clash
- *  with: every shared space's and their own personal spaces', leaving out `except`. Others'
- *  personal spaces don't count, so that a refusal never reveals a private space's name. */
+ *  with: every shared space's, the Budget space's and their own personal spaces', leaving out
+ *  `except`. Others' personal spaces don't count, so that a refusal never reveals a private
+ *  space's name. */
 export function namesSeenBy(sql: SqlStorage, memberId: string, except = ""): string[] {
   return spacesSeenBy(sql, memberId, except).map(({ name }) => name);
 }
@@ -76,10 +78,24 @@ export function spacesSeenBy(
   return sql
     .exec<{ name: string; archived: number }>(
       `SELECT name, archived FROM spaces
-       WHERE (kind = 'shared' OR (kind = 'personal' AND owner_id = ?)) AND id != ?`,
+       WHERE (kind IN ('shared', 'budget') OR (kind = 'personal' AND owner_id = ?)) AND id != ?`,
       memberId,
       except,
     )
     .toArray()
     .map(({ name, archived }) => ({ name, archived: archived !== 0 }));
+}
+
+/** What kind of space a space is, or null for one that doesn't exist. */
+export function spaceKindOf(
+  sql: SqlStorage,
+  spaceId: string,
+): "inbox" | "personal" | "shared" | "budget" | null {
+  const [space] = sql
+    .exec<{ kind: "inbox" | "personal" | "shared" | "budget" }>(
+      "SELECT kind FROM spaces WHERE id = ?",
+      spaceId,
+    )
+    .toArray();
+  return space?.kind ?? null;
 }

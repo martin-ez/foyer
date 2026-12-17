@@ -1,3 +1,18 @@
+export {
+  type BudgetKindName,
+  type BudgetSums,
+  budgetAmountLimit,
+  budgetAmountProblem,
+  budgetKindName,
+  budgetKindNamed,
+  budgetKinds,
+  budgetRepeatProblem,
+  budgetRule,
+  budgetSums,
+  canBePaidByHand,
+  hasDueDate,
+  monthlyAmount,
+} from "./budget";
 export { calendarName } from "./calendar";
 export {
   type Box,

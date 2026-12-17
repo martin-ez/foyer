@@ -117,7 +117,8 @@ function base64Url(text: string): string {
 }
 
 /** Signs in with Google from the start, as a browser would: opens `/auth/google`, comes back from
- *  Google with a code, and returns where the backend then sends the browser. */
+ *  Google with a code, and returns where the backend then sends the browser. The browser asks for
+ *  the languages in `acceptLanguage`, if given. */
 export async function signInWithGoogle(
   claims: GoogleClaims,
   options: {
@@ -125,6 +126,7 @@ export async function signInWithGoogle(
     tamper?: (callback: URL) => void;
     keepCookie?: boolean;
     googleStatus?: number;
+    acceptLanguage?: string;
   } = {},
 ) {
   const start = await requestBackend(
@@ -139,9 +141,10 @@ export async function signInWithGoogle(
   options.tamper?.(callback);
 
   const tokenRequests = googleSigningIn(claims, options.googleStatus);
-  const returned = await requestBackend(callback.toString(), {
-    headers: options.keepCookie === false ? {} : { Cookie: pending?.split(";")[0] ?? "" },
-  });
+  const headers: Record<string, string> = {};
+  if (options.keepCookie !== false) headers.Cookie = pending?.split(";")[0] ?? "";
+  if (options.acceptLanguage) headers["Accept-Language"] = options.acceptLanguage;
+  const returned = await requestBackend(callback.toString(), { headers });
   return { start, google, returned, tokenRequests };
 }
 

@@ -149,7 +149,7 @@ describe("creating tasks", () => {
     [
       "an item of no kind",
       { kind: ItemKind.UNSPECIFIED },
-      "An item must be a task, an event or a note.",
+      "An item must be a task, an event, a note or a budget item.",
     ],
     [
       "a time on a note",

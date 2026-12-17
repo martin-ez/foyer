@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { type BudgetKindName, budgetKindNamed } from "@foyer/shared";
 import {
   GoogleConnectionSchema,
   GoogleConnectionState,
@@ -7,7 +8,12 @@ import {
   OtherEventSchema,
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { Input, type Stroke, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
-import { ItemKind, ItemSchema, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import {
+  BudgetKind,
+  ItemKind,
+  ItemSchema,
+  RepeatFrom,
+} from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { MemberSchema } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import { PageKind, PageSchema } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -266,7 +272,7 @@ type MemberRow = { id: string; name: string; seq: number };
 
 type SpaceRow = {
   id: string;
-  kind: "inbox" | "personal" | "shared";
+  kind: "inbox" | "personal" | "shared" | "budget";
   owner_id: string | null;
   name: string | null;
   seq: number;
@@ -275,6 +281,7 @@ type SpaceRow = {
   archived: number;
   colour: string;
   show_done: number;
+  currency: string;
 };
 
 type GoogleConnectionRow = {
@@ -297,7 +304,7 @@ type PageRow = {
 
 type ItemRow = {
   id: string;
-  kind: "task" | "event" | "note";
+  kind: "task" | "event" | "note" | "budget";
   space_id: string;
   title: string;
   description: string;
@@ -314,6 +321,9 @@ type ItemRow = {
   ends_at: number | null;
   series_id: string | null;
   position: string;
+  budget_kind: BudgetKindName | null;
+  amount: number | null;
+  paid_by_hand: number;
   seq: number;
   owner_id: string | null;
 };
@@ -326,6 +336,7 @@ type ListLineRow = {
   markdown: string;
   created_by: string;
   created_at: number;
+  budget_kind: BudgetKindName | null;
   seq: number;
   owner_id: string | null;
 };
@@ -416,7 +427,8 @@ const selectMembers = `SELECT ${memberColumns} FROM members`;
 
 const selectSpaces = `SELECT spaces.id, spaces.kind, spaces.owner_id, spaces.name, spaces.seq,
   spaces.archived, spaces.colour, spaces.show_done, space_calendars.member_id AS calendar_member_id,
-  google_connections.state AS calendar_holder_state
+  google_connections.state AS calendar_holder_state,
+  CASE spaces.kind WHEN 'budget' THEN (SELECT currency FROM household) ELSE '' END AS currency
   FROM spaces LEFT JOIN space_calendars ON space_calendars.space_id = spaces.id
   LEFT JOIN google_connections ON google_connections.member_id = space_calendars.member_id`;
 
@@ -442,13 +454,13 @@ const itemSeenBy = "(spaces.owner_id IS NULL OR spaces.owner_id = ?)";
 const itemColumns = `items.id, items.kind, items.space_id, items.title, items.description,
   items.date, items.time, items.repeat, items.repeat_from, items.parent_id, items.created_by, items.created_at,
   items.starts_on, items.ends_on, items.starts_at, items.ends_at, items.series_id, items.position,
-  items.seq`;
+  items.budget_kind, items.amount, items.paid_by_hand, items.seq`;
 
 const selectItems = `SELECT ${itemColumns}, spaces.owner_id FROM ${itemsWithOwner}`;
 
 const listLineColumns = `list_lines.id, list_lines.space_id, list_lines.parent_id,
   list_lines.position, list_lines.markdown, list_lines.created_by, list_lines.created_at,
-  list_lines.seq`;
+  list_lines.budget_kind, list_lines.seq`;
 
 const selectListLines = `SELECT ${listLineColumns}, spaces.owner_id
   FROM list_lines JOIN spaces ON spaces.id = list_lines.space_id`;
@@ -522,6 +534,7 @@ const spaceKinds = {
   inbox: SpaceKind.INBOX,
   personal: SpaceKind.PERSONAL,
   shared: SpaceKind.SHARED,
+  budget: SpaceKind.BUDGET,
 } as const;
 
 const pageKinds = {
@@ -531,7 +544,12 @@ const pageKinds = {
   item: PageKind.ITEM,
 } as const;
 
-const itemKinds = { task: ItemKind.TASK, event: ItemKind.EVENT, note: ItemKind.NOTE } as const;
+const itemKinds = {
+  task: ItemKind.TASK,
+  event: ItemKind.EVENT,
+  note: ItemKind.NOTE,
+  budget: ItemKind.BUDGET,
+} as const;
 
 const repeatFroms = {
   schedule: RepeatFrom.SCHEDULE,
@@ -711,6 +729,7 @@ function spaceRow(space: SpaceRow): VisibleRow {
     archived: space.archived !== 0,
     colour: space.colour,
     showDone: space.show_done !== 0,
+    currency: space.currency,
   });
   return {
     row: create(RowSchema, { seq: BigInt(space.seq), row: { case: "space", value } }),
@@ -773,6 +792,9 @@ function itemRow(item: ItemRow): VisibleRow {
     ...(item.ends_at === null ? {} : { endsAt: timestampFromMs(item.ends_at) }),
     seriesId: item.series_id ?? "",
     position: item.position,
+    budgetKind: item.budget_kind ? budgetKindNamed(item.budget_kind) : BudgetKind.UNSPECIFIED,
+    amount: BigInt(item.amount ?? 0),
+    paidByHand: item.paid_by_hand !== 0,
   });
   return {
     row: create(RowSchema, { seq: BigInt(item.seq), row: { case: "item", value } }),
@@ -789,6 +811,7 @@ function listLineRow(line: ListLineRow): VisibleRow {
     markdown: line.markdown,
     createdBy: line.created_by,
     createdAt: timestampFromMs(line.created_at),
+    budgetKind: line.budget_kind ? budgetKindNamed(line.budget_kind) : BudgetKind.UNSPECIFIED,
   });
   return {
     row: create(RowSchema, { seq: BigInt(line.seq), row: { case: "listLine", value } }),

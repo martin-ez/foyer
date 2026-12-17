@@ -35,6 +35,7 @@ export async function handleSyncConnection(request: Request): Promise<Response> 
         Upgrade: "websocket",
         [syncConnectionHeaders.member]: session.member.id,
         [syncConnectionHeaders.session]: session.sessionId,
+        "Accept-Language": request.headers.get("Accept-Language") ?? "",
       },
     }),
   );
