@@ -10,6 +10,7 @@ import { type Browser, expect, type Locator, type Page, test } from "@playwright
 import { sizes } from "../src/design/tokens";
 import { type Camera, type Desk, fittedCamera, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
+import { oneViewport } from "./browser";
 import { dayPage, describeDayOfMonth, openDayInMonth, restingBoxOf } from "./calendar-pages";
 import { openCard } from "./moving";
 import { expectOnFreshPage, freshPage, openNotebookOf, typeOn } from "./notes";
@@ -17,8 +18,10 @@ import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
+  addDatedTask,
   addTask,
   addUnderOpenTask,
+  boxOf,
   closeItem,
   createSpace,
   documentLine,
@@ -26,6 +29,7 @@ import {
   openFromList,
   openSpace,
   openTaskDetails,
+  stickerOf,
   taskLine,
   taskRow,
 } from "./tasks";
@@ -46,6 +50,8 @@ type Sheet = { box: Box; camera: Camera };
 const dayNoOtherCheckOpens = { months: 12, dayOfMonth: 15 };
 
 const dayOnlyTheLayersCheckDates = { months: 12, dayOfMonth: 20 };
+
+const dayOnlyCarryingUses = { months: 12, dayOfMonth: 10 };
 
 test("shows who else is on the page and where they point, through the household", async ({
   browser,
@@ -319,6 +325,77 @@ test("shows what someone else types on a notebook page as they type", async ({
   await alex.page.context().close();
 });
 
+test(
+  "lifts a sticker someone else carries, moves it up and down with them, and settles it where it's dropped",
+  { tag: oneViewport },
+  async ({ browser }, testInfo) => {
+    test.setTimeout(bundleBuildTimeout + 90_000);
+    const baseURL = testInfo.project.use.baseURL;
+    const space = `Balcony ${Date.now()}`;
+    const alex = await openAs(browser, baseURL, member);
+    await createSpace(alex.page, space, "shared");
+    await openSpace(alex.page, space);
+    const date = await dateOf(alex.page, dayOnlyCarryingUses);
+    const title = await addDatedTask(alex.page, date, {
+      title: `Repot the fern ${Date.now()}`,
+      time: "10:00",
+    });
+    await openCard(alex.page, "Calendar");
+    const { pageId, name: day } = await openDayNoOtherCheckOpens(alex, dayOnlyCarryingUses);
+    const sam = await openAs(browser, baseURL, housemate);
+    await openDayNoOtherCheckOpens(sam, dayOnlyCarryingUses);
+    await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 1 });
+    await expect.poll(() => lastHere(sam)).toEqual({ pageId, members: 1 });
+
+    const samsSticker = stickerOf(sam.page, title);
+    const alexsSticker = stickerOf(alex.page, title);
+    const resting = await restingBoxOf(alex.page, alexsSticker);
+    const taken = await restingBoxOf(sam.page, samsSticker);
+    const grab = { x: taken.x + taken.width / 2, y: taken.y + taken.height / 2 };
+    await sam.page.mouse.move(grab.x, grab.y);
+    await sam.page.mouse.down();
+    await expect.poll(() => carried(sam)).toBe(true);
+    const carriedTo = { x: grab.x + 60, y: grab.y + 120 };
+    await sam.page.mouse.move(carriedTo.x, carriedTo.y, { steps: 12 });
+    const pointer = await onPage(sam.page, day, carriedTo);
+    await expect.poll(() => distance(lastPoint(sam), pointer)).toBeLessThan(1);
+    await expectOnAnotherDevice
+      .poll(async () => (await boxOf(alexsSticker)).y - resting.y)
+      .toBeGreaterThan(100);
+    const carriedBox = await restingBoxOf(alex.page, alexsSticker);
+    expect(Math.abs(middleOf(carriedBox).x - middleOf(resting).x)).toBeLessThan(1);
+    await saveScreenshot(alex.page, testInfo, "sticker-carried-by-someone-else");
+    await saveScreenshot(sam.page, testInfo, "sticker-carried");
+
+    await sam.page.mouse.up();
+    await saved(sam.page);
+    const dropped = await restingBoxOf(sam.page, samsSticker);
+    await expectOnAnotherDevice
+      .poll(async () => {
+        const box = await restingBoxOf(alex.page, alexsSticker);
+        return Math.abs(box.y - dropped.y) < 1 && Math.abs(box.x - resting.x) < 1;
+      })
+      .toBe(true);
+
+    const before = await restingBoxOf(alex.page, alexsSticker);
+    const again = middleOf(dropped);
+    await sam.page.mouse.move(again.x, again.y);
+    await sam.page.mouse.down();
+    await sam.page.mouse.move(again.x, again.y - 80, { steps: 8 });
+    await expectOnAnotherDevice
+      .poll(async () => before.y - (await boxOf(alexsSticker)).y)
+      .toBeGreaterThan(60);
+    await sam.page.context().close();
+    await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 0 });
+    await expectOnAnotherDevice
+      .poll(async () => {
+        const box = await restingBoxOf(alex.page, alexsSticker);
+        return Math.abs(box.y - before.y) < 1;
+      })
+      .toBe(true);
+  },
+);
+
 async function openDayNoOtherCheckOpens(device: Member, day = dayNoOtherCheckOpens) {
   const name = await openDayInMonth(device.page, day.months, day.dayOfMonth);
   await expect(dayPage(device.page, name)).toBeVisible();
@@ -358,6 +435,14 @@ async function openAs(browser: Browser, baseURL: string | undefined, email: stri
   await upToDate(page);
   await openCard(page, "Calendar");
   return device;
+}
+
+function carried({ sent }: Member) {
+  return sent.some((message) => message.case === "point" && message.value.stickerId !== "");
+}
+
+function middleOf(box: Box): Point {
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 function kinds(messages: (Sent | Received)[]) {

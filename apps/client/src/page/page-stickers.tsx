@@ -1,9 +1,9 @@
 import { calendarPageOf, type PageSize } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
-import { feel, useLift } from "../design/motion";
+import { feel, moveAt, useLift, useReduceMotion } from "../design/motion";
 import { Scribble } from "../design/pictures";
 import { clipped, notchShade, stuck, text } from "../design/styles";
 import { colours, lines, radii, sizes } from "../design/tokens";
@@ -11,11 +11,13 @@ import { NoteInSmall } from "../notebook/note-in-small";
 import { titleOf } from "../notebook/notes";
 import { useGrowFrom, useOpenFrom } from "../shell/layers";
 import { useToday } from "../shell/today";
+import type { Carried } from "../sync/live-lane";
 import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
 import { RingTick, StruckTitle, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { describeSticker, stickerClock } from "./describe-sticker";
 import { usePageScale } from "./page-scale";
+import { glidePace } from "./presence-markers";
 import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
 import { keepOnPage, stickerSize, ticksUnderStickers } from "./sticker-layout";
@@ -48,6 +50,8 @@ export function PageStickers({
   onTick,
   levelOf = () => 0,
   top = 1,
+  carried = noneCarried,
+  onCarry = () => {},
 }: {
   pageId: string;
   stickers: readonly Sticker[];
@@ -75,8 +79,15 @@ export function PageStickers({
   levelOf?: (sticker: Sticker) => number;
   /** The level above everything on the page, where a sticker is lifted while it's dragged. */
   top?: number;
+  /** The stickers others on the page are carrying, by sticker. */
+  carried?: ReadonlyMap<string, Carried>;
+  /** Called with a sticker and where it's carried from, in the page's points, as it's taken to be
+   *  moved and as it moves, and with null for where once it's let go. */
+  onCarry?: (stickerId: string, at: Point | null) => void;
 }) {
-  const oneLine = calendarPageOf(pageId) !== null;
+  const calendar = calendarPageOf(pageId);
+  const oneLine = calendar !== null;
+  const upAndDown = calendar?.kind === "day";
   const today = useToday();
   const under = oneLine
     ? ticksUnderStickers(
@@ -113,10 +124,15 @@ export function PageStickers({
         onTick={() => onTick(sticker, ticked === null)}
         level={levelOf(sticker)}
         top={top}
+        carried={carried.get(sticker.id)}
+        upAndDown={upAndDown}
+        onCarry={(at) => onCarry(sticker.id, at)}
       />
     );
   });
 }
+
+const noneCarried: ReadonlyMap<string, Carried> = new Map();
 
 function StickerView({
   sticker,
@@ -136,6 +152,9 @@ function StickerView({
   onTick,
   level,
   top,
+  carried,
+  upAndDown,
+  onCarry,
 }: {
   sticker: Sticker;
   item: Item | undefined;
@@ -154,6 +173,9 @@ function StickerView({
   onTick: () => void;
   level: number;
   top: number;
+  carried: Carried | undefined;
+  upAndDown: boolean;
+  onCarry: (at: Point | null) => void;
 }) {
   const [dragged, setDragged] = useState<Point | null>(null);
   const [pressed, setPressed] = useState(false);
@@ -165,15 +187,44 @@ function StickerView({
   const scale = usePageScale();
   const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
+  const grabbed = useRef<Point | null>(null);
+  const carryTo = (by: Point) => {
+    const grab = grabbed.current;
+    if (!grab) return;
+    const at = { x: place.x + grab.x + by.x, y: place.y + grab.y + by.y };
+    onCarry({
+      x: Math.min(Math.max(at.x, 0), page.width),
+      y: Math.min(Math.max(at.y, 0), page.height),
+    });
+  };
   const drop = () => {
     setDragged(null);
     setPressed(false);
+    if (grabbed.current) onCarry(null);
+    grabbed.current = null;
   };
+  const letGoOnLeaving = useRef(onCarry);
+  letGoOnLeaving.current = onCarry;
+  useEffect(
+    () => () => {
+      if (grabbed.current) letGoOnLeaving.current(null);
+    },
+    [],
+  );
+  const carriedBy = useCarriedBy(
+    dragged ? undefined : carried,
+    place,
+    (at) => keepOnPage(at, size, page),
+    upAndDown,
+  );
   const drag = useStickerDrag(
     {
-      lifted: () => {
+      lifted: (grab) => {
         setPressed(true);
-        if (!fixed && !pinned) feel("lift");
+        if (fixed || pinned) return;
+        feel("lift");
+        grabbed.current = grab;
+        carryTo({ x: 0, y: 0 });
       },
       dragged: (by) => {
         if (fixed || pinned) {
@@ -181,10 +232,12 @@ function StickerView({
           return;
         }
         setDragged(by);
+        carryTo(by);
       },
       dropped: (by) => {
-        drop();
         if (!fixed && !pinned) onMove(to(by));
+        carryTo(by);
+        drop();
       },
       tapped: (corner) => {
         drop();
@@ -198,7 +251,7 @@ function StickerView({
     item !== undefined,
     "once held",
   );
-  const at = dragged ? to(dragged) : { x: place.x, y: place.y };
+  const at = dragged ? to(dragged) : carriedBy.base;
   const shape = shapes[sticker.kind];
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
@@ -208,11 +261,12 @@ function StickerView({
     ...(task && item && !tickable && ticked !== null ? ["done"] : []),
     ...(fixed && item ? ["archived"] : []),
   ].join(", ");
-  const zIndex = dragged ? top : level;
+  const zIndex = dragged || carriedBy.moved ? top : level;
   const slip = shape === "slip";
-  const lift = useLift(dragged !== null || pressed || openFromHere, {
+  const lift = useLift(dragged !== null || pressed || openFromHere || carriedBy.lifted, {
     turn: slip ? sizes.sticker.slip.turn : 0,
   });
+  const liftOrTurn = shape === undefined ? [] : (lift?.transform ?? (slip ? slipTurn : []));
 
   return (
     <>
@@ -228,6 +282,7 @@ function StickerView({
           shape === undefined ? styles.outline : styles[shape],
           shape === undefined ? null : (lift ?? stuck),
           slip && !lift ? styles.slipTurned : null,
+          carriedBy.moved ? { transform: [...carriedBy.moved, ...liftOrTurn] } : null,
         ]}
       >
         {shape === "ticket" ? (
@@ -264,6 +319,66 @@ function StickerView({
       ) : null}
     </>
   );
+}
+
+function useCarriedBy(
+  carried: Carried | undefined,
+  place: Point,
+  keep: (at: Point) => Point,
+  upAndDown: boolean,
+): {
+  base: Point;
+  lifted: boolean;
+  moved: ReturnType<Animated.ValueXY["getTranslateTransform"]> | null;
+} {
+  const reduce = useReduceMotion();
+  const [taken, setTaken] = useState<{ from: Point; letGo: boolean } | null>(null);
+  if (carried && (!taken || (taken.letGo && !carried.letGo))) {
+    setTaken({ from: { x: place.x, y: place.y }, letGo: carried.letGo });
+  } else if (carried && taken && taken.letGo !== carried.letGo) {
+    setTaken({ ...taken, letGo: carried.letGo });
+  } else if (!carried && taken) setTaken(null);
+  const from = carried && taken ? taken.from : place;
+  const shown = carried
+    ? keep({ x: from.x + (upAndDown ? 0 : carried.by.x), y: from.y + carried.by.y })
+    : place;
+  const moved = place.x !== from.x || place.y !== from.y;
+  const stays = shown.x === from.x && shown.y === from.y;
+  const settled = !carried || (carried.letGo && (moved || stays));
+  const base = settled ? place : from;
+  const target = settled ? { x: 0, y: 0 } : { x: shown.x - base.x, y: shown.y - base.y };
+  const [offset] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
+  const [active, setActive] = useState(false);
+  if (!settled && !active) setActive(true);
+  const last = useRef({ base, target, settled });
+  useLayoutEffect(() => {
+    const was = last.current;
+    last.current = { base, target, settled };
+    if (was.settled || (was.base.x === base.x && was.base.y === base.y)) return;
+    offset.setValue({
+      x: was.target.x + was.base.x - base.x,
+      y: was.target.y + was.base.y - base.y,
+    });
+  });
+  useEffect(() => {
+    if (!active) return;
+    const to = { x: target.x, y: target.y };
+    if (reduce) {
+      offset.setValue(to);
+      if (settled) setActive(false);
+      return;
+    }
+    const glide = moveAt(offset, to, glidePace, false);
+    glide.start(({ finished }) => {
+      if (finished && settled) setActive(false);
+    });
+    return () => glide.stop();
+  }, [offset, active, target.x, target.y, settled, reduce]);
+  return {
+    base,
+    lifted: active && !settled,
+    moved: active ? offset.getTranslateTransform() : null,
+  };
 }
 
 function Contents({
@@ -405,12 +520,14 @@ function TickTarget({
   );
 }
 
+const slipTurn = [{ rotate: `${sizes.sticker.slip.turn}deg` }];
+
 const styles = StyleSheet.create({
   sticker: { position: "absolute", pointerEvents: "auto" },
   label: { backgroundColor: colours.sticker, borderRadius: radii.round },
   ticket: { borderRadius: radii.sticker },
   slip: { backgroundColor: colours.sticker, borderRadius: radii.paper },
-  slipTurned: { transform: [{ rotate: `${sizes.sticker.slip.turn}deg` }] },
+  slipTurned: { transform: slipTurn },
   slipContents: {
     position: "absolute",
     left: 0,

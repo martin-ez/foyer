@@ -8,7 +8,8 @@ import type { Marker } from "./presence";
 
 const useNativeDriver = Platform.OS !== "web";
 
-const glidePace: Pace = { duration: pointInterval, curve: "even" };
+/** How what follows someone else's pointer, such as their marker, glides to each new position. */
+export const glidePace: Pace = { duration: pointInterval, curve: "even" };
 
 /** The others on a page, each as a marker in their colour: pointing, with its tip on their spot,
  *  gliding to each new one, or jumping there with Reduce Motion on; or waiting, round, until they first point. Drawn in the page's own
