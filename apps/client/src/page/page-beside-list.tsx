@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { clipped, useLayout } from "../design/styles";
+import { sizes } from "../design/tokens";
 import { CaptureAside } from "../shell/capture-place";
 import { useCardHome } from "../shell/card-home";
 import { useCovered, useInFront } from "../shell/in-front";
@@ -142,6 +143,7 @@ export function PageBesideList({
             smallest: steps.fitted,
             largest,
             edge: widthAt(steps, "edge"),
+            covered: lies === "spread" ? sizes.strip * toEdge : 0,
             left,
             width,
             byLayout,
@@ -151,7 +153,7 @@ export function PageBesideList({
             onDoubleTap,
           }
         : undefined,
-    [steps, largest, left, width, byLayout, lies, onWidth, onLetGo, onCatch, onDoubleTap],
+    [steps, largest, left, width, toEdge, byLayout, lies, onWidth, onLetGo, onCatch, onDoubleTap],
   );
   const margin = across?.margin;
   const fitting = useMemo<PageFitting>(

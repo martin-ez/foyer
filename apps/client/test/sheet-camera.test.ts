@@ -448,6 +448,18 @@ describe("a page larger than the screen", () => {
     expect(pulled.y + page.height * 2).toBe(700 - deskAtPageEdge);
   });
 
+  it("stops its top with some desk showing below what covers the desk's top, and only its top", () => {
+    const covered = { ...edge, covered: 28 };
+
+    const pushed = panCamera(closer, covered, page, { x: 5000, y: 5000 });
+    const pulled = panCamera(closer, covered, page, { x: -5000, y: -5000 });
+
+    expect(pushed).toMatchObject({ x: deskAtPageEdge, y: 28 + deskAtPageEdge });
+    expect(pulled.x + page.width * 2).toBe(900 - deskAtPageEdge);
+    expect(pulled.y + page.height * 2).toBe(700 - deskAtPageEdge);
+    expect(atTop(pushed, covered, page)).toBe(true);
+  });
+
   it("says which of its sides show, where it can't move to show more of them", () => {
     const left = panCamera(closer, edge, page, { x: 5000, y: 0 });
     const right = panCamera(closer, edge, page, { x: -5000, y: 0 });

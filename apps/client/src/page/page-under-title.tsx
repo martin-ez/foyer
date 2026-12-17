@@ -2,6 +2,7 @@ import type { PageSize } from "@foyer/shared";
 import { type ReactNode, useMemo, useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View, type ViewStyle } from "react-native";
 import { clipped } from "../design/styles";
+import { sizes } from "../design/tokens";
 import { CaptureAside } from "../shell/capture-place";
 import { useCovered, useInFront } from "../shell/in-front";
 import { useSpreadOverPapers } from "../shell/papers-over-list";
@@ -120,6 +121,7 @@ export function PageUnderTitle({
             smallest: steps.fitted,
             largest,
             edge: widthAt(steps, "edge"),
+            covered: spreads ? sizes.strip * out : 0,
             left,
             width,
             byLayout,
@@ -129,7 +131,7 @@ export function PageUnderTitle({
             onDoubleTap,
           }
         : undefined,
-    [steps, largest, left, width, byLayout, onWidth, onLetGo, onCatch, onDoubleTap],
+    [steps, largest, left, width, spreads, out, byLayout, onWidth, onLetGo, onCatch, onDoubleTap],
   );
   const fitting = useMemo<PageFitting>(
     () => ({

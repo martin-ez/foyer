@@ -12,6 +12,8 @@ export type PageSpreading = SpreadWidths & {
   width: number;
   /** How wide the page is edge to edge, past which it's zoomed in. */
   edge: number;
+  /** How far down the desk the strip over it reaches, as much of it as shows. */
+  covered: number;
   byLayout: boolean;
   /** Told how wide the fingers make the page at `time`, in milliseconds on their touches' clock. */
   onWidth: (width: number, time: number) => void;

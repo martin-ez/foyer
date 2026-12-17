@@ -20,6 +20,9 @@ export type Desk = Size & {
   /** The desk's margin around the page, `deskMargin` unless it shrinks as the page goes edge to
    *  edge. */
   margin?: number;
+  /** How far down the desk what lies over its top reaches, such as a strip, below which the top of
+   *  a page larger than the desk stops. */
+  covered?: number;
 };
 
 /** A point on the screen, in screen points from the sheet's top-left corner. */
@@ -285,18 +288,24 @@ export function roomForPen(view: Size, at: Point): Point {
 
 function keepOnDesk(camera: Camera, view: Desk, page: PageSize): Camera {
   const margin = marginOf(view);
-  const along = (position: number, viewLength: number, pageLength: number, before: number) => {
+  const along = (
+    position: number,
+    viewLength: number,
+    pageLength: number,
+    before: number,
+    covered = 0,
+  ) => {
     const length = pageLength * camera.scale;
     const room = viewLength - before - margin;
     if (length <= room) return before + (room - length) / 2;
     const larger = length > viewLength + spreadSlop;
-    const start = larger ? Math.max(before, deskAtPageEdge) : before;
+    const start = larger ? Math.max(before, covered + deskAtPageEdge) : before;
     const end = larger ? Math.max(margin, deskAtPageEdge) : margin;
     return Math.min(start, Math.max(viewLength - end - length, position));
   };
   return {
     x: along(camera.x, view.width, page.width, leftMargin(view)),
-    y: along(camera.y, view.height, page.height, margin),
+    y: along(camera.y, view.height, page.height, margin, view.covered),
     scale: camera.scale,
   };
 }

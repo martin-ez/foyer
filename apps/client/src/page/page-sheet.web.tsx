@@ -201,7 +201,7 @@ export function PageSheet({
     });
   }, [fit, aside, across, down, from, margin]);
   const shownDesk = useRef(desk.view);
-  shownDesk.current = desk.view;
+  shownDesk.current = spread ? { ...desk.view, covered: spread.covered } : desk.view;
   const opening = openingCamera({ ...desk.view, aside, across, down, from, margin }, size, fit);
   const fittedWidth = size.width * opening.scale;
   useEffect(() => {
@@ -477,7 +477,7 @@ export function PageSheet({
     : spread
       ? spreadCamera(
           desk.camera.scale > 0 ? desk.camera : opening,
-          { ...desk.view, aside, margin },
+          { ...desk.view, aside, margin, covered: spread.covered },
           size,
           spread.width > spread.smallest + spreadSlop ? spread.width : size.width * opening.scale,
           spread,
