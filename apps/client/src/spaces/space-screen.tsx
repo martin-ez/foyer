@@ -280,5 +280,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   line: text.message,
-  list: { paddingTop: spacing.medium, maxWidth: sizes.column },
+  list: { flexGrow: 1, paddingTop: spacing.medium, maxWidth: sizes.column },
 });

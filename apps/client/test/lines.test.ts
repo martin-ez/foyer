@@ -23,6 +23,7 @@ import {
   toggleStyle,
   turnInto,
   typeText,
+  writeText,
 } from "../src/text/lines";
 
 const allKinds: LineKind[] = [
@@ -164,6 +165,40 @@ describe("typeText", () => {
   it("changes nothing when the text doesn't fit", () => {
     const typing = typingIn(sketch("Short"), "l1", 5);
     expect(typeText(typing, rulesWith(), "x".repeat(41))).toBe(typing);
+  });
+});
+
+describe("writeText", () => {
+  it("takes what's written in a line away from the caret, leaving the caret where it is", () => {
+    const typing = typingIn(sketch("Buy milk", "[ ] Call the"), "l1", 3);
+    const written = writeText(typing, rulesWith(), "l2", "Call the plumber");
+    expect(drawn(written.lines)).toEqual(["Buy milk", "[ ] Call the plumber"]);
+    expect(written.caret).toEqual(typing.caret);
+  });
+
+  it("puts the caret at the end of what's written in the caret's line", () => {
+    const typing = typingIn(sketch("- Seeds"), "l1", 0);
+    const written = writeText(typing, rulesWith(), "l1", "Seeds and pots");
+    expect(drawn(written.lines)).toEqual(["- Seeds and pots"]);
+    expect(written.caret).toEqual({ lineId: "l1", selection: { start: 14, end: 14 } });
+  });
+
+  it("keeps what's written as it is, never reading a start of Markdown in it", () => {
+    const typing = typingIn(sketch("Notes"), "l1", 0);
+    const written = writeText(typing, rulesWith(), "l1", "# 1");
+    expect(written.lines[0]).toMatchObject({ kind: "paragraph", text: "# 1" });
+  });
+
+  it("changes nothing in a line that isn't typed, that's gone, or where the text doesn't fit", () => {
+    const lines: Line[] = [
+      { id: "l1", kind: "paragraph", depth: 0, text: "Short" },
+      { id: "n1", kind: "note", depth: 0, text: "Plans" },
+    ];
+    const typing = typingIn(lines, "l1", 0);
+    const rules = rulesWith({ kinds: [...allKinds, "note"] });
+    expect(writeText(typing, rules, "n1", "Plans for May")).toBe(typing);
+    expect(writeText(typing, rules, "gone", "Words")).toBe(typing);
+    expect(writeText(typing, rules, "l1", "x".repeat(41))).toBe(typing);
   });
 });
 

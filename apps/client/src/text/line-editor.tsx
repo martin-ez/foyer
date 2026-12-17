@@ -36,6 +36,7 @@ import {
   lines as strokes,
   travelPace,
 } from "../design/tokens";
+import { FieldHandwriting } from "../ink/field-handwriting";
 import { KindMark } from "../tasks/list-row";
 import { useTextLines } from "../tasks/text-lines";
 import { RingTick, StrikeThrough, type TickInk, useTickInk } from "../tasks/tick-ink";
@@ -146,7 +147,8 @@ type Tucked = {
 
 /** The lines a place holds, each typed in its own field in the place's look, a note's or an event's
  *  title opening it, with the tools to type them, but for the lines `writers` gives to others.
- *  `scale` gives how many screen points a line's point is now, `toolScale` how many at rest. */
+ *  `scale` gives how many screen points a line's point is now, `toolScale` how many at rest. Where
+ *  the place takes `handwriting`, the Pencil's words written on a line are typed at its end. */
 export function LineEditor({
   typing,
   looks,
@@ -159,6 +161,7 @@ export function LineEditor({
   beside = nothingBeside,
   around = asItIs,
   listed = false,
+  handwriting = false,
   placeholder,
   writers = noWriters,
   tuck = null,
@@ -182,6 +185,7 @@ export function LineEditor({
   around?: (line: Line, shown: ReactNode, raised: boolean) => ReactNode;
   /** Whether each line is an item of the list around the editor, for screen readers. */
   listed?: boolean;
+  handwriting?: boolean;
   placeholder?: string;
   writers?: Writers;
   /** Lines going under a line or coming out from under it, until `onTucked` hears they're done. */
@@ -267,6 +271,7 @@ export function LineEditor({
                 tucked={tucks.get(line.id) ?? null}
                 over={tuck?.under === line.id}
                 listed={listed}
+                handwriting={handwriting}
                 placeholder={index === 0 && lines.length === 1 ? placeholder : undefined}
                 tools={tools}
                 moving={{
@@ -709,6 +714,7 @@ function EditedLine({
   tucked,
   over,
   listed,
+  handwriting,
   placeholder,
   tools,
   moving,
@@ -731,6 +737,7 @@ function EditedLine({
   tucked: Tucked | null;
   over: boolean;
   listed: boolean;
+  handwriting: boolean;
   placeholder: string | undefined;
   tools: LineTools;
   moving: LineMoving;
@@ -1056,41 +1063,50 @@ function EditedLine({
                         </Pressable>
                       )}
                       {typed ? (
-                        <TextInput
-                          ref={input}
-                          multiline
-                          rows={1}
-                          scrollEnabled={false}
-                          editable={editable}
-                          value={line.text}
-                          placeholder={placeholder && line.text === "" ? placeholder : undefined}
-                          placeholderTextColor={colours.outline}
-                          accessibilityLabel={lineKindNames[line.kind]}
-                          onChangeText={(text) => typing.change(line.id, text)}
-                          onFocus={() => typing.focus(line.id)}
-                          onBlur={() => typing.leave(line.id)}
-                          onSelectionChange={({ nativeEvent }) =>
-                            typing.select(line.id, nativeEvent.selection)
-                          }
-                          onKeyPress={(event) => {
-                            const press = event.nativeEvent as KeyPress & { isComposing?: boolean };
-                            if (press.isComposing) return;
-                            const key = lineKeyOf(press);
-                            if (key === null) return;
-                            const typesItself = key === "return" || key === "stepIn";
-                            if (Platform.OS !== "web" && typesItself) return;
-                            if (typing.press(key)) event.preventDefault();
-                          }}
-                          onLayout={({ nativeEvent }) => {
-                            if (nativeEvent.layout.width === laidWidth.current) return;
-                            laidWidth.current = nativeEvent.layout.width;
-                            measureWords();
-                          }}
-                          onContentSizeChange={({ nativeEvent }) =>
-                            setHeight(nativeEvent.contentSize.height)
-                          }
-                          style={[styles.input, words, { height: Math.max(height, lineHeight) }]}
-                        />
+                        <Handwritten
+                          taken={handwriting}
+                          text={line.text}
+                          look={words}
+                          onWritten={editable ? (text) => typing.writeIn(line.id, text) : undefined}
+                        >
+                          <TextInput
+                            ref={input}
+                            multiline
+                            rows={1}
+                            scrollEnabled={false}
+                            editable={editable}
+                            value={line.text}
+                            placeholder={placeholder && line.text === "" ? placeholder : undefined}
+                            placeholderTextColor={colours.outline}
+                            accessibilityLabel={lineKindNames[line.kind]}
+                            onChangeText={(text) => typing.change(line.id, text)}
+                            onFocus={() => typing.focus(line.id)}
+                            onBlur={() => typing.leave(line.id)}
+                            onSelectionChange={({ nativeEvent }) =>
+                              typing.select(line.id, nativeEvent.selection)
+                            }
+                            onKeyPress={(event) => {
+                              const press = event.nativeEvent as KeyPress & {
+                                isComposing?: boolean;
+                              };
+                              if (press.isComposing) return;
+                              const key = lineKeyOf(press);
+                              if (key === null) return;
+                              const typesItself = key === "return" || key === "stepIn";
+                              if (Platform.OS !== "web" && typesItself) return;
+                              if (typing.press(key)) event.preventDefault();
+                            }}
+                            onLayout={({ nativeEvent }) => {
+                              if (nativeEvent.layout.width === laidWidth.current) return;
+                              laidWidth.current = nativeEvent.layout.width;
+                              measureWords();
+                            }}
+                            onContentSizeChange={({ nativeEvent }) =>
+                              setHeight(nativeEvent.contentSize.height)
+                            }
+                            style={[styles.input, words, { height: Math.max(height, lineHeight) }]}
+                          />
+                        </Handwritten>
                       ) : null}
                       {line.kind === "task" ? (
                         <StrikeThrough text={line.text} look={words} ink={ink} />
@@ -1121,6 +1137,36 @@ function EditedLine({
         </MovedView>
       </MovedView>
     </View>
+  );
+}
+
+/** A line's field, `children`, taking the Pencil's handwriting when it's `taken`, the words typed
+ *  at the end of its `text` while `onWritten` takes them. */
+function Handwritten({
+  taken,
+  text,
+  look,
+  onWritten,
+  children,
+}: {
+  taken: boolean;
+  text: string;
+  look: TextStyle;
+  onWritten: ((text: string) => void) | undefined;
+  children: ReactNode;
+}) {
+  if (!taken) return children;
+  return (
+    <FieldHandwriting
+      value={text}
+      onChangeText={onWritten}
+      spaced
+      multiline
+      inset={0}
+      textStyle={look}
+    >
+      {children}
+    </FieldHandwriting>
   );
 }
 

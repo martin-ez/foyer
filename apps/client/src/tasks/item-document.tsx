@@ -156,6 +156,7 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
         >
           <LineEditor
             typing={editing.typing}
+            handwriting
             looks={documentLooks}
             editable={editing.editable}
             doneBy={inkOf}
