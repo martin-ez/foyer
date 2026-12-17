@@ -4,9 +4,9 @@ import { holdToLift } from "../design/tokens";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { type LiftedBy, type LineLift, liftSlop } from "./line-lifting";
 
-/** Lets a finger lift a line by holding it still, or a pointer by its grip as soon as it moves,
- *  even off the grip. Until then, a touch scrolls or swipes and the grip is tapped as usual; once a
- *  line is let go, the click that follows does nothing. */
+/** Lets a finger or a mouse lift a line by holding it still, or a pointer by its grip as soon as it
+ *  moves, even off the grip. Until then, a touch scrolls or swipes, a mouse selects, and the grip
+ *  is tapped as usual; once a line is let go, the click that follows does nothing. */
 export function useLineLift(
   lift: LineLift,
   enabled: boolean,
@@ -82,14 +82,15 @@ export function useLineLift(
     };
     const pressed = (event: PointerEvent) => {
       if (event.button !== 0 || !event.isPrimary || held) return;
-      const touch = event.pointerType === "touch";
-      if (by === "hold" && !touch) return;
+      const holds =
+        event.pointerType === "touch" || (by === "hold" && event.pointerType === "mouse");
+      if (by === "hold" && !holds) return;
       held = {
         pointerId: event.pointerId,
         x: event.clientX,
         y: event.clientY,
         lifted: false,
-        timer: touch ? setTimeout(liftNow, holdToLift) : null,
+        timer: holds ? setTimeout(liftNow, holdToLift) : null,
       };
       for (const [type, listener] of following) {
         document.addEventListener(type, listener as EventListener);

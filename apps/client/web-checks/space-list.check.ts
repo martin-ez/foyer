@@ -510,6 +510,52 @@ test(
   },
 );
 
+test(
+  "lifts a task a mouse holds still and drops it where the lines part, while a mouse that moves at once selects its words",
+  {
+    tag: oneViewport,
+  },
+  async ({ page }, testInfo) => {
+    await page.keyboard.type("[ ] Party");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Bins out");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Cake");
+    const typed = ["[ ] Party", "[ ] Bins out", "[ ] Cake"];
+    await expect.poll(() => listLines(page, space)).toEqual(typed);
+    await saved(page);
+    const bins = taskLine(page, "Bins out");
+    const words = await boxOf(bins);
+    await page.mouse.move(words.x + 2, words.y + words.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(words.x + 40, words.y + words.height / 2, { steps: 4 });
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+    expect(await bins.evaluate((field: HTMLTextAreaElement) => field.selectionEnd)).toBeGreaterThan(
+      await bins.evaluate((field: HTMLTextAreaElement) => field.selectionStart),
+    );
+    await expect.poll(() => listLines(page, space)).toEqual(typed);
+
+    const party = await boxOf(taskLine(page, "Party"));
+    const cake = await boxOf(taskLine(page, "Cake"));
+    const at = { x: party.x + party.width / 4, y: party.y + party.height / 2 };
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.move(at.x, cake.y + cake.height, { steps: 10 });
+    await saveScreenshot(page, testInfo, "space-list-task-held");
+    await page.mouse.up();
+
+    const landed = ["[ ] Bins out", "[ ] Cake", "[ ] Party"];
+    await expect.poll(() => listLines(page, space)).toEqual(landed);
+    await saved(page);
+    await page.reload();
+    await upToDate(page);
+    await openSpace(page, space);
+    await expect.poll(() => listLines(page, space)).toEqual(landed);
+  },
+);
+
 test("lists a note holding tasks at its place, which opens it", async ({ page }, testInfo) => {
   const first = await addTask(page, `Water the plants ${Date.now()}`);
   const cake = await addTask(page, `Order the cake ${Date.now()}`);
