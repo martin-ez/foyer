@@ -35,10 +35,9 @@ import { PileCard, type PileFace, paperNames } from "./pile-card";
 import { useMinute } from "./use-minute";
 import { weekInSmall } from "./week-in-small";
 
-/** The Calendar on a phone: the view's day's list, which a sideways swipe moves a day, printing
- *  the next day's list in place, `inPlace`, under the day's page, week or month laid from the pile
- *  in the corner, or swapped as two fingers move between them. The paper lying there moves the
- *  list's day with it, and renders only as it does. */
+/** The Calendar on a phone: the view's day's list, which a swipe moves a day `inPlace`, under the
+ *  day's page, week or month laid from the pile in the corner, or swapped as two fingers move
+ *  between them. The paper lying there moves the list's day with it, and renders only as it does. */
 export function CalendarOnPhone({
   view,
   today,
@@ -178,9 +177,6 @@ function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: 
 
 const dayRests = swipeRests(true, true);
 
-/** The day's list, `children`, which a finger swipes sideways a day: its printing drifts and fades
- *  with the finger as along a title row, and is gone past the let-go point, and let go there, or
- *  flicked, the next day's list prints in place with `onStep`, a day on, `1`, or back, `-1`. */
 function SwipesDays({
   onStep,
   children,
