@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { holdToLift } from "../src/design/tokens";
 import { expectOnAnotherDevice } from "./another-device";
+import { moveFingersApart } from "./fingers";
 import { fingerOn, middleOf, onPhone } from "./moving";
 import { freshPage, notePage, noteWithTask, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -87,6 +88,15 @@ test("opens a sticker's task with a finger's tap, and lifts the sticker to move 
   await expect(itemLayer(page, title)).toBeVisible();
   await closeItem(page, title);
   await lyingStill(sticker);
+  await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+
+  const stuck = await boxOf(sticker);
+  await finger.down(middleOf(stuck));
+  await page.waitForTimeout(holdToLift + 200);
+  await finger.up();
+  await lyingStill(sticker);
+  expect(await boxOf(sticker)).toEqual(stuck);
+  await expect(itemLayer(page, title)).toHaveCount(0);
 
   const other = await sameMemberOnAnotherDevice(page, space);
   await openNotebookOf(other, space);
@@ -129,5 +139,16 @@ test("moves the page, not a sticker, under a finger that moves as soon as it tou
   const after = await boxOf(sticker);
   expect(Math.abs(after.x - before.x)).toBeLessThan(1);
   expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+  await expect(itemLayer(page, title)).toHaveCount(0);
+});
+
+test("zooms the page under two fingers that spread on a sticker", async ({ page }) => {
+  const { title } = await taskOnANote(page);
+  const sticker = stickerOf(page, title);
+  const before = await boxOf(sticker);
+
+  await moveFingersApart(page, sticker, 20, 80);
+
+  await expect.poll(async () => (await boxOf(sticker)).width).toBeGreaterThan(before.width * 1.5);
   await expect(itemLayer(page, title)).toHaveCount(0);
 });
