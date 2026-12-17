@@ -3,6 +3,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
 import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
+import { onPhone } from "./moving";
 import { newNote, openNotebookOf } from "./notes";
 import { openFoyerAgain } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -12,6 +13,7 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  clickWords,
   closeItem,
   dayInBrowser,
   itemLayer,
@@ -23,6 +25,7 @@ import {
   openTaskDetails,
   sameMemberOnAnotherDevice,
   taskLine,
+  taskRow,
   todayInBrowser,
 } from "./tasks";
 
@@ -264,6 +267,117 @@ test("ticks a task in its place, and opens it from its line", async ({ page }, t
   await expect(itemLayer(page, "Take the bins out")).toBeVisible();
   await closeItem(page, "Take the bins out");
 });
+
+test("lists only a task's items under it, writes text under it in its document, and shows its open button while it holds more", async ({
+  page,
+}, testInfo) => {
+  const bed = "Build the raised bed";
+  const measure = "Measure the east bed";
+  const planks = "Get the planks cut at the yard.";
+  const openBed = page.getByRole("button", { name: `Open ${bed}`, exact: true });
+  await page.keyboard.type(`[ ] ${bed}`);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(measure);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+
+  const under = page.getByRole("menu", { name: "Under a task", exact: true });
+  await expect(under).toContainText("Text and headings go in its document");
+  await expect(under.getByRole("menuitem")).toHaveCount(2);
+  await expect(under.getByRole("menuitem", { name: "Task", exact: true })).toBeVisible();
+  if (onPhone(page)) await expect(under).not.toContainText("⌘ Return");
+  else await expect(under).toContainText("⌘ Return");
+  await saveScreenshot(page, testInfo, "space-list-under-a-task");
+  await under.getByRole("menuitem", { name: /^Open the task to write/ }).click();
+
+  await expect(itemLayer(page, bed)).toBeVisible();
+  await expect(caretField(page)).toHaveValue("");
+  await page.keyboard.type(planks);
+  const lines = itemLayer(page, bed).getByRole("textbox");
+  await expect.poll(() => lines.evaluateAll(valuesOf)).toEqual([measure, planks]);
+  await saved(page);
+  await closeItem(page, bed);
+
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${bed}`, `[ ] ${measure}`]);
+  await taskLine(page, measure).click();
+  await page.keyboard.press("Escape");
+  await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1);
+  await expect(openBed).toBeVisible();
+  const openMeasure = page.getByRole("button", { name: `Open ${measure}`, exact: true });
+  await expect(openMeasure).toHaveCount(0);
+  await saved(page);
+  await saveScreenshot(page, testInfo, "space-list-task-holding-text");
+  if (!onPhone(page)) {
+    await taskLine(page, measure).hover();
+    await expect(openMeasure).toBeVisible();
+    await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1);
+    await expect(openMeasure).toHaveCount(0);
+  }
+
+  await openBed.click();
+  await expect(itemLayer(page, bed)).toBeVisible();
+  await closeItem(page, bed);
+  const today = await todayInBrowser(page);
+  await openTaskDetails(page, bed);
+  await page.getByLabel("Date", { exact: true }).fill(today);
+  await page.getByRole("button", { name: "Save" }).click();
+  await closeItem(page, bed);
+  await saved(page);
+  await openToday(page);
+  await expect(taskRow(page, bed)).toBeVisible();
+  await saveScreenshot(page, testInfo, "today-task-holding-text");
+  await taskRow(page, bed).click();
+  await expect(itemLayer(page, bed)).toBeVisible();
+});
+
+test("opens a task to write in it with ⌘Return from an empty line under it, leaving no line in the list", async ({
+  page,
+}) => {
+  const fence = "Paint the fence";
+  const coats = "Two coats, the green.";
+  await page.keyboard.type(`[ ] ${fence}`);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ControlOrMeta+Enter");
+
+  await expect(itemLayer(page, fence)).toBeVisible();
+  await expect(caretField(page)).toHaveValue("");
+  await page.keyboard.type(coats);
+  const lines = itemLayer(page, fence).getByRole("textbox");
+  await expect.poll(() => lines.evaluateAll(valuesOf)).toEqual([coats]);
+  await saved(page);
+  await closeItem(page, fence);
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${fence}`]);
+});
+
+test("offers only a task under a note in its list, its text going on the note's pages", async ({
+  page,
+}) => {
+  const cake = await addTask(page, `Order the cake ${Date.now()}`);
+  const ideas = `Party ideas ${Date.now()}`;
+  await openNotebookOf(page, space);
+  await newNote(page, ideas);
+  await openSpace(page, space);
+  await openTaskDetails(page, cake);
+  await page.getByLabel("Put it under another task").fill(ideas);
+  await page.getByRole("button", { name: `Put under “${ideas}”` }).click();
+  await closeItem(page, cake);
+
+  await clickWords(taskLine(page, cake));
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+
+  const under = page.getByRole("menu", { name: "Under a note", exact: true });
+  await expect(under).toContainText("Text and headings go on its pages");
+  await expect(under.getByRole("menuitem")).toHaveCount(1);
+  await expect(under.getByRole("menuitem", { name: "Task", exact: true })).toBeVisible();
+});
+
+function valuesOf(fields: Element[]) {
+  return fields.map((field) => (field as HTMLTextAreaElement).value);
+}
 
 test("adds a task at the end of its space's list, and won't add a blank one", async ({
   page,

@@ -19,8 +19,9 @@ export type DocumentEntry =
   | { readonly kind: "line"; readonly line: ListLine }
   | { readonly kind: "item"; readonly item: Item };
 
-/** A task line the document can't hold yet, as it has no title, which waits to be named: shown
- *  after the line `after`, or first when null. */
+/** A line the document doesn't hold yet, which waits to be typed in: a task line, as it has no
+ *  title, or a line of text the document opened waiting in, shown after the line `after`, or first
+ *  when null. */
 export type WaitingTask = { readonly line: Line; readonly after: string | null };
 
 /** A change that makes an item's document hold what was typed. */
@@ -68,6 +69,14 @@ export function documentEntries(
       entries.push({ entry: { kind: "item", item }, id: item.id, position: item.position });
   }
   return entries.sort(byPosition).map(({ entry }) => entry);
+}
+
+/** The ids of the items whose documents hold anything: a line, or an item, under them. */
+export function holdingAnything(lines: Iterable<ListLine>, items: Iterable<Item>): Set<string> {
+  const parents = new Set<string>();
+  for (const { parentId } of lines) if (parentId !== "") parents.add(parentId);
+  for (const { parentId } of items) if (parentId !== "") parents.add(parentId);
+  return parents;
 }
 
 /** An item's document as lines: an event's description first, then each line under it, and each

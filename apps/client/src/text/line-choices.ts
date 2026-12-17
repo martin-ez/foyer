@@ -1,4 +1,5 @@
 import type { PictureName } from "../design/pictures";
+import type { LineKey } from "./line-keys";
 import { isHeading, type LineKind } from "./lines";
 
 /** A kind of line as a menu offers it: its name, the mark before it, and the Markdown that starts a
@@ -11,10 +12,12 @@ export type KindChoice = {
 };
 
 /** Something a place offers in its menu of kinds besides the kinds, such as sticking something on
- *  a page, with the picture before its name, and what it does. */
+ *  a page, with the picture before its name, the key that does the same, said after it, and what
+ *  it does. */
 export type LineExtra = {
   readonly name: string;
   readonly picture: PictureName;
+  readonly shortcut?: { readonly key: LineKey; readonly said: string };
   act(): void;
 };
 

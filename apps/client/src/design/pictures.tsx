@@ -7,7 +7,7 @@ import { colours, lines, radii } from "./tokens";
 
 /** What a picture shows: a plus, crosses, a chevron, back, arrows, dots, a calendar's spans,
  *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, the capture's
- *  pictures, and while typing, a line stepped out or in and the grip that holds a line. */
+ *  pictures, a document's lines, and while typing, a line stepped out or in and a line's grip. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -39,6 +39,7 @@ export type PictureName =
   | "send"
   | "calendar"
   | "details"
+  | "document"
   | "chosen"
   | "clock"
   | "repeat"
@@ -64,6 +65,7 @@ const pageOutline: Mark[] = [
 const sheet: Mark = { box: [5, 3, 14, 18, 0] };
 const marks = {
   stroke: 2,
+  small: 2.6,
   outline: 1.6,
   tick: 2.9,
   arrow: 2.7,
@@ -299,6 +301,10 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { line: [4, 12, 20, 12] },
       { line: [4, 17.3, 13.3, 17.3] },
     ],
+  },
+  document: {
+    stroke: marks.small,
+    marks: [{ line: [3, 5, 21, 5] }, { line: [3, 12, 21, 12] }, { line: [3, 19, 13, 19] }],
   },
   chosen: {
     stroke: marks.arrow,

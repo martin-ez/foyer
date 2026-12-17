@@ -12,6 +12,7 @@ import {
   bundleBuildTimeout,
   closeItem,
   createSpaceOfItsOwn,
+  documentLine,
   itemLayer,
   openDetails,
   openFromList,
@@ -137,3 +138,42 @@ test(
     await expect(itsDay.getByRole("button", { name: `Event: ${dinner}` })).toBeVisible();
   },
 );
+
+test("offers to open an event to write in it from a line under it in its space's list, never text there", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 120_000);
+  await signIn(page);
+  await upToDate(page);
+  await connectAtFakeGoogle(page, /^Continue as /);
+  const stamp = Date.now();
+  const dinner = `Dinner ${stamp}`;
+  const table = "Table for six at eight.";
+  await openSpace(page, "Personal");
+  const party = await addTask(page, `Party ${stamp}`);
+  await addEventOnItsDay(page, dinner, "Personal");
+  await eventSticker(page, dinner).click();
+  await openDetails(page, dinner);
+  await page.getByLabel("Put it under a task").fill(party);
+  await page.getByRole("button", { name: `Put under “${party}”` }).click();
+  await expect(page.getByText(`Under “${party}”`)).toBeVisible();
+  await closeItem(page, dinner);
+  await openSpace(page, "Personal");
+  await page
+    .getByRole("list", { name: "Personal" })
+    .getByRole("button", { name: "New task", exact: true })
+    .click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("/");
+
+  const under = page.getByRole("menu", { name: "Under an event", exact: true });
+  await expect(under).toContainText("Text and headings go in its document");
+  await expect(under.getByRole("menuitem")).toHaveCount(2);
+  await under.getByRole("menuitem", { name: /^Open the event to write/ }).click();
+  await expect(itemLayer(page, dinner)).toBeVisible();
+  await page.keyboard.type(table);
+  await expect(await documentLine(page, dinner, table)).toBeVisible();
+  await saved(page);
+  await closeItem(page, dinner);
+});

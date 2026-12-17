@@ -10,6 +10,7 @@ import { fingerOn, onPhone } from "../web-checks/moving";
 import {
   addUnderOpenTask,
   boxOf,
+  clickWords,
   closeItem,
   documentLine,
   itemGone,
@@ -43,7 +44,7 @@ test("opens a task from its line", async ({ page, measure }) => {
   await measure("opens a task from its line", {
     prepare: async () => {
       if (await itemLayer(page, task).isVisible()) await closeItem(page, task);
-      await taskLine(page, task).click();
+      await clickWords(taskLine(page, task));
       const open = page.getByRole("button", { name: `Open ${task}`, exact: true });
       at = await restingMiddleOf(page, open);
     },
@@ -257,7 +258,7 @@ test("opens a task under another, on top of its document", async ({ page, measur
   await measure("opens a task on top of its parent's document", {
     prepare: async () => {
       if (await itemLayer(page, under).isVisible()) await closeItem(page, under);
-      await (await documentLine(page, parent, under)).click();
+      await clickWords(await documentLine(page, parent, under));
     },
     act: () => page.keyboard.press("ControlOrMeta+Enter"),
     arrived: () => expect(itemLayer(page, under)).toBeVisible(),
@@ -274,7 +275,7 @@ test("goes back from a task to the one it's under", async ({ page, measure }) =>
   await measure("goes back to the task it's under", {
     prepare: async () => {
       if (!(await itemLayer(page, under).isVisible())) {
-        await (await documentLine(page, parent, under)).click();
+        await clickWords(await documentLine(page, parent, under));
         await page.keyboard.press("ControlOrMeta+Enter");
       }
       const back = itemLayer(page, under).getByRole("button", { name: `Under ${parent}` });

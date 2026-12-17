@@ -25,6 +25,7 @@ import { useTouchKeyboard } from "../shell/touch-keyboard";
 import { BlockDrafts } from "../text/block-drafts";
 import { wordsOf } from "../text/lifted-look";
 import { blockKindOf, lineOf, markdownOf } from "../text/line-blocks";
+import { slashQuery } from "../text/line-choices";
 import { LineEditor, type LineLook, type LineLooks, type LineTuck } from "../text/line-editor";
 import { type LinePlace, useLineTyping } from "../text/line-typing";
 import { isHeading, type Line, type LineKind } from "../text/lines";
@@ -46,6 +47,7 @@ import {
   isItemLine,
   type ListWrite,
   listDocument,
+  listedUnder,
   listRules,
   newTaskSpots,
   subtaskCounts,
@@ -200,10 +202,48 @@ export function SpaceList({
     return at?.kind === "item" ? at.item : undefined;
   };
 
+  const writeIn = (lineId: string) => {
+    const listed = listedUnder(lines, lineId);
+    const parent = listed ? stored(listed.parentId) : undefined;
+    if (!listed || !parent || parent.kind === ItemKind.NOTE) return;
+    const at = typing.lines.findIndex(({ id }) => id === lineId);
+    const line = typing.lines[at];
+    const holds = (typing.lines[at + 1]?.depth ?? 0) > (line?.depth ?? 0);
+    if (line && !holds && (line.text.trim() === "" || slashQuery(line.text) !== null)) {
+      typing.remove(lineId);
+    }
+    drafts.flush();
+    typing.stop();
+    Keyboard.dismiss();
+    open(parent.id, { kind: "text", after: listed.after });
+  };
+
   const place: LinePlace = {
     rules,
     lines,
     editable,
+    under: (lineId) => {
+      const listed = listedUnder(lines, lineId);
+      if (!listed) return null;
+      const parent = stored(listed.parentId);
+      const kind = parent?.kind ?? ItemKind.TASK;
+      const named = kind === ItemKind.EVENT ? "event" : kind === ItemKind.NOTE ? "note" : "task";
+      const writes = parent !== undefined && kind !== ItemKind.NOTE;
+      return {
+        heading: `Under ${named === "event" ? "an" : "a"} ${named}`,
+        note: `Text and headings go ${kind === ItemKind.NOTE ? "on its pages" : "in its document"}`,
+        extras: writes
+          ? [
+              {
+                name: `Open the ${named} to write`,
+                picture: "next",
+                shortcut: { key: "open", said: "⌘ Return" },
+                act: () => writeIn(lineId),
+              },
+            ]
+          : [],
+      };
+    },
     write,
     type: (line) => {
       touched();
@@ -231,7 +271,10 @@ export function SpaceList({
           tick(lineId, !ticked.has(lineId), was ? currentOccurrence(was) : undefined);
         },
     open: (lineId) => {
-      if (!stored(lineId)) return;
+      if (!stored(lineId)) {
+        writeIn(lineId);
+        return;
+      }
       drafts.flush();
       typing.stop();
       Keyboard.dismiss();
@@ -395,6 +438,7 @@ export function SpaceList({
             if (by === undefined) return null;
             return by === "" ? colours.black : memberColour(by, state.members);
           }}
+          more={(lineId) => document.inside.has(lineId)}
           below={below}
           after={(line) =>
             spots.includes(line.id) ? (

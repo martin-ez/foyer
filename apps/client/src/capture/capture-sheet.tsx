@@ -306,7 +306,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
         }
         growFrom({ box, key, into });
         setOpening(key);
-        openItem(itemId, true);
+        openItem(itemId, { kind: "task" });
       });
     if (landings) landings.rowOf(itemId, open);
     else open(null);

@@ -1,9 +1,11 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { useState } from "react";
 import {
   type AccessibilityActionEvent,
   Animated,
   Platform,
+  type PointerEvent,
   Pressable,
   type PressableProps,
   StyleSheet,
@@ -18,6 +20,7 @@ import { colours, holdToLift, lines, radii, sizes, spacing } from "../design/tok
 import { spokenNote, titleOf } from "../notebook/notes";
 import { SpaceName } from "../spaces/space-tab";
 import type { Changing } from "./item-sheets";
+import { OpenBeside } from "./open-button";
 import type { RowDetail } from "./row-details";
 import { useRowDrag } from "./row-drag";
 import type { RowGestures } from "./row-gestures";
@@ -49,6 +52,7 @@ export function ListRow({
   details,
   space,
   ticked,
+  more,
   under,
   moving,
   onLayout,
@@ -62,6 +66,9 @@ export function ListRow({
   space?: Pick<Space, "kind" | "name" | "colour">;
   /** The colour of whoever ticked the task, or null while it's open. */
   ticked: string | null;
+  /** Whether a task's document holds what the list doesn't show, which keeps the round button
+   *  beside its title shown, rather than only under the pointer. Without it, there's none. */
+  more?: boolean;
   under?: RowUnder;
   moving?: RowMoving;
   onLayout?: ViewProps["onLayout"];
@@ -96,12 +103,16 @@ export function ListRow({
         ? spokenNote(item)
         : undefined;
   const ink = useTickInk(ticked);
+  const [near, setNear] = useState(false);
   const inPlace = onChange !== undefined && (space !== undefined || details.length > 0);
+  const opens = item.kind === ItemKind.TASK && more !== undefined;
   const hold: Hold = moving && Platform.OS !== "web" ? holdsStill : {};
   return (
     <Animated.View
       role="listitem"
       {...drag}
+      onPointerEnter={opens ? (event) => byMouse(event) && setNear(true) : undefined}
+      onPointerLeave={opens ? (event) => byMouse(event) && setNear(false) : undefined}
       onLayout={onLayout}
       style={[styles.row, { paddingLeft: depth * sizes.row.indent }, shifted, hidden]}
     >
@@ -111,19 +122,24 @@ export function ListRow({
         <KindMark kind={item.kind} />
       )}
       <View style={styles.lines}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            label === undefined || inPlace ? label : withDetails(label, space, details)
-          }
-          accessibilityActions={actions.length > 0 ? actions : undefined}
-          onAccessibilityAction={act}
-          onPress={onOpen}
-          {...hold}
-        >
-          <StruckTitle text={titleOf(item)} look={text.entry} ink={ink} />
-          {inPlace ? null : <SecondLine space={space} details={details} />}
-        </Pressable>
+        <View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              label === undefined || inPlace ? label : withDetails(label, space, details)
+            }
+            accessibilityActions={actions.length > 0 ? actions : undefined}
+            onAccessibilityAction={act}
+            onPress={onOpen}
+            {...hold}
+          >
+            <StruckTitle text={titleOf(item)} look={text.entry} ink={ink} />
+            {inPlace ? null : <SecondLine space={space} details={details} />}
+          </Pressable>
+          {opens ? (
+            <OpenBeside text={titleOf(item)} look={text.entry} shown={near || more} />
+          ) : null}
+        </View>
         {onChange && inPlace ? (
           <LineToChange space={space} details={details} hold={hold} onChange={onChange} />
         ) : null}
@@ -273,6 +289,10 @@ function FoldControl({
       </View>
     </Pressable>
   );
+}
+
+function byMouse(event: PointerEvent): boolean {
+  return event.nativeEvent.pointerType === "mouse";
 }
 
 function withDetails(
