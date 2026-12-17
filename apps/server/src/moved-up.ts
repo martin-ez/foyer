@@ -10,6 +10,7 @@ import {
 import { memberFor } from "./calendar-stickers";
 import { stickersOnPage } from "./pages";
 import type { RowKey } from "./rows";
+import { keepOnePlace } from "./stickers";
 
 /** An item a delete moved up, out from under the item deleted. */
 export type MovedUp = { id: string; kind: StickerKindName; created_by: string | null };
@@ -18,9 +19,9 @@ export type MovedUp = { id: string; kind: StickerKindName; created_by: string | 
  *  member who deleted their parent, or if null, the member the household acts for. */
 export type Placer = { by: string | null; at: number };
 
-/** Places a sticker for each item moved up under a note, on its first page, made if need be, below
- *  its stickers and head but not its writing, unless it has one there. Items moved under a task or
- *  an event, or to the top of their space, get none. Returns the rows changed, in `seq`. */
+/** Gives each item moved up under a note one sticker on its first page, made if need be: one it has
+ *  there, or a new one below the page's stickers and head but not its writing. Items moved under a
+ *  task or an event, or to the top of their space, get none. Returns the rows changed, in `seq`. */
 export function stickMovedUp(
   sql: SqlStorage,
   moved: readonly MovedUp[],
@@ -37,7 +38,7 @@ export function stickMovedUp(
     .toArray();
   if (parent?.kind !== "note") return [];
   return moved.flatMap((item): RowKey[] => {
-    if (isStuckOn(sql, pageId, item.id)) return [];
+    if (isStuckOn(sql, pageId, item.id)) return keepOnePlace(sql, item.id, seq);
     const by = placer.by ?? memberFor(sql, { ...item, space_id: to.spaceId });
     const [made] = sql
       .exec<PageSize>("SELECT width, height FROM pages WHERE id = ?", pageId)

@@ -99,6 +99,12 @@ async function cursorOf(device: Device) {
   return Number((await device.catchUp()).at(-1)?.cursor);
 }
 
+async function stickersOfCaughtUpBy(device: Device, itemId: string) {
+  return (await rowsCaughtUpBy(device)).flatMap(({ row }) =>
+    row.case === "sticker" && row.value.itemId === itemId ? [row.value.id] : [],
+  );
+}
+
 async function itemAsCaughtUpBy(device: Device, itemId: string) {
   return itemsIn(await rowsCaughtUpBy(device)).find(({ id }) => id === itemId);
 }
@@ -709,6 +715,26 @@ describe("deleting an item with items under it", () => {
       },
     ]);
   });
+  it("keeps only the earlier of two stickers one already has on its new parent note's first page", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const party = await newNote(alexDevice, home);
+    const food = await newTask(alexDevice, home, party);
+    const cake = await newTask(alexDevice, home, food);
+    const partyPage = await bodyPageOf(alexDevice, party);
+    const earlier = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(30));
+    const later = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(20));
+    await alexDevice.push(later, earlier);
+    await Promise.all([alexDevice.updates(), samDevice.updates()]);
+
+    await alexDevice.push(itemDelete(food));
+
+    for (const device of [alexDevice, samDevice]) {
+      expect(deletedIn(await device.updates(), RowKind.STICKER)).toEqual([idOf(later)]);
+      expect(await stickersOfCaughtUpBy(device, cake)).toEqual([idOf(earlier)]);
+    }
+  });
 });
 
 describe("deleting an item with everything under it", () => {
@@ -860,5 +886,132 @@ describe("stickers of items under another", () => {
       },
     ]);
     expect(takenOut.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
+  });
+
+  it("keep only the earlier of two that devices out of touch place, one sticking the item on the note and one putting it under", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const party = await newNote(alexDevice, home);
+    const cake = await newTask(alexDevice, home);
+    const partyPage = await bodyPageOf(alexDevice, party);
+    await Promise.all([alexDevice.updates(), samDevice.updates()]);
+    const reference = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(30));
+    const place = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(20));
+    await alexDevice.push(reference);
+
+    const committed = await samDevice.push(
+      ...together([itemSetParent(cake, party, secondsAgo(20)), place]),
+    );
+
+    expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
+    for (const device of [alexDevice, samDevice]) {
+      expect(deletedIn(await device.updates(), RowKind.STICKER)).toEqual([idOf(place)]);
+      expect(await stickersOfCaughtUpBy(device, cake)).toEqual([idOf(reference)]);
+    }
+    expect((await samDevice.push(stickerRemove(idOf(reference)))).results.map(resultOf)).toEqual([
+      {
+        refused:
+          "A task's sticker stays on its parent note's first page until the task is deleted or moved.",
+      },
+    ]);
+  });
+
+  it("keep the earlier of two that devices out of touch place, whichever arrives first", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const party = await newNote(alexDevice, home);
+    const cake = await newTask(alexDevice, home);
+    const partyPage = await bodyPageOf(alexDevice, party);
+    await Promise.all([alexDevice.updates(), samDevice.updates()]);
+    const reference = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(30));
+    const place = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(20));
+    await samDevice.push(...together([itemSetParent(cake, party, secondsAgo(20)), place]));
+    await Promise.all([alexDevice.updates(), samDevice.updates()]);
+
+    const committed = await alexDevice.push(reference);
+
+    expect(committed.results.map(resultOf)).toEqual([{ committed: true }]);
+    for (const device of [alexDevice, samDevice]) {
+      expect(deletedIn(await device.updates(), RowKind.STICKER)).toEqual([idOf(place)]);
+      expect(await stickersOfCaughtUpBy(device, cake)).toEqual([idOf(reference)]);
+    }
+  });
+
+  it("keep only the earlier of two that devices out of touch place, each putting the item under the same note", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const party = await newNote(alexDevice, home);
+    const cake = await newTask(alexDevice, home);
+    const partyPage = await bodyPageOf(alexDevice, party);
+    await Promise.all([alexDevice.updates(), samDevice.updates()]);
+    const alexPlace = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(30));
+    const samPlace = stickerPlace({ pageId: partyPage, itemId: cake, y: 100 }, secondsAgo(20));
+    await alexDevice.push(...together([itemSetParent(cake, party, secondsAgo(30)), alexPlace]));
+
+    await samDevice.push(...together([itemSetParent(cake, party, secondsAgo(20)), samPlace]));
+
+    for (const device of [alexDevice, samDevice]) {
+      expect(deletedIn(await device.updates(), RowKind.STICKER)).toEqual([idOf(samPlace)]);
+      expect(await stickersOfCaughtUpBy(device, cake)).toEqual([idOf(alexPlace)]);
+    }
+  });
+
+  it("keep the one with the smaller id of two placed at the same time", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const party = await newNote(device, inbox);
+    const cake = await newTask(device, inbox, party);
+    const partyPage = await bodyPageOf(device, party);
+    const [first, second] = [newId(), newId()].sort();
+    const at = secondsAgo(20);
+
+    await device.push(
+      stickerPlace({ pageId: partyPage, itemId: cake, stickerId: second }, at),
+      stickerPlace({ pageId: partyPage, itemId: cake, stickerId: first }, at),
+    );
+
+    expect(await stickersOfCaughtUpBy(device, cake)).toEqual([first]);
+  });
+
+  it("keep every reference to an item on a note it isn't under", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const party = await newNote(device, inbox);
+    const shopping = await newNote(device, inbox);
+    const cake = await newTask(device, inbox, party);
+    const shoppingPage = await bodyPageOf(device, shopping);
+    const references = [
+      stickerPlace({ pageId: shoppingPage, itemId: cake }, secondsAgo(30)),
+      stickerPlace({ pageId: shoppingPage, itemId: cake }, secondsAgo(20)),
+    ];
+
+    await device.push(...references);
+
+    expect(deletedIn(await device.updates(), RowKind.STICKER)).toEqual([]);
+    expect(await stickersOfCaughtUpBy(device, cake)).toEqual(references.map(idOf));
+  });
+
+  it("keep only the earlier of an item's references on a note's first page once it's put under the note", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const home = await newSharedSpace(alexDevice);
+    const party = await newNote(alexDevice, home);
+    const cake = await newTask(alexDevice, home);
+    const partyPage = await bodyPageOf(alexDevice, party);
+    const earlier = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(30));
+    const later = stickerPlace({ pageId: partyPage, itemId: cake }, secondsAgo(20));
+    await alexDevice.push(earlier);
+    await samDevice.push(later);
+    await Promise.all([alexDevice.updates(), samDevice.updates()]);
+
+    await samDevice.push(itemSetParent(cake, party));
+
+    for (const device of [alexDevice, samDevice]) {
+      expect(deletedIn(await device.updates(), RowKind.STICKER)).toEqual([idOf(later)]);
+      expect(await stickersOfCaughtUpBy(device, cake)).toEqual([idOf(earlier)]);
+    }
   });
 });
