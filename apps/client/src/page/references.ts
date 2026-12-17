@@ -8,7 +8,7 @@ import { stickersOn } from "./sticker-layout";
 /** A sticker on a page with the item it shows. */
 export type Reference = { sticker: Sticker; item: Item };
 
-/** The references on a free page, such as a note's page or a task's body page, that the member
+/** The references on a free page, such as a note's page, that the member
  *  sees, in the order they stack: every sticker of an item they see, except those of the items
  *  under the page's item on its first page, which are there because they're under it. */
 export function referencesOn(

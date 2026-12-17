@@ -2,6 +2,7 @@ import { reset } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { a4Portrait, dayPageId, encodeSamples, itemPageId, readStrokeFixture } from "@foyer/shared";
 import { Input, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
@@ -45,11 +46,11 @@ const dayPage = pageCreate({ pageId: day, kind: PageKind.DAY, ...a4Portrait });
 const nextDay = dayPageId("2026-11-24");
 const nextDayPage = pageCreate({ pageId: nextDay, kind: PageKind.DAY, ...a4Portrait });
 
-function taskWithPage(spaceId: string): { pageId: string; changes: ChangeInit[] } {
-  const task = itemCreate({ spaceId });
-  const pageId = itemPageId(idOf(task));
-  const page = pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(task), ...a4Portrait });
-  return { pageId, changes: [task, page] };
+function noteWithPage(spaceId: string): { pageId: string; changes: ChangeInit[] } {
+  const note = itemCreate({ spaceId, kind: ItemKind.NOTE });
+  const pageId = itemPageId(idOf(note));
+  const page = pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(note), ...a4Portrait });
+  return { pageId, changes: [note, page] };
 }
 
 function strokesIn(rows: Row[]) {
@@ -204,7 +205,7 @@ describe("adding a stroke", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await personalSpaceOf(alexDevice);
-    const { pageId, changes } = taskWithPage(personal);
+    const { pageId, changes } = noteWithPage(personal);
     await alexDevice.push(...changes);
 
     const committed = await samDevice.push(strokeAdd({ pageId }));
@@ -215,7 +216,7 @@ describe("adding a stroke", () => {
   it("refuses adding or erasing ink on a page of an archived space, but not on a calendar page", async () => {
     const device = await connect(alex);
     const space = spaceCreate({ name: "Garden" });
-    const { pageId, changes } = taskWithPage(idOf(space));
+    const { pageId, changes } = noteWithPage(idOf(space));
     const drawn = strokeAdd({ pageId });
     const onCalendar = strokeAdd({ pageId: day });
     await device.push(
@@ -296,7 +297,7 @@ describe("a page's ink", () => {
     const alexOtherDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await personalSpaceOf(alexDevice);
-    const { pageId, changes } = taskWithPage(personal);
+    const { pageId, changes } = noteWithPage(personal);
     await alexDevice.push(...changes);
     const pulled = await samDevice.catchUpInk(pageId);
     await Promise.all([samDevice.updates(), alexOtherDevice.updates()]);
@@ -395,7 +396,7 @@ describe("erasing strokes", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const personal = await personalSpaceOf(alexDevice);
-    const { pageId, changes } = taskWithPage(personal);
+    const { pageId, changes } = noteWithPage(personal);
     const hidden = strokeAdd({ pageId });
     await alexDevice.push(...changes, dayPage, hidden);
     const seen = strokeAdd({ pageId: day });

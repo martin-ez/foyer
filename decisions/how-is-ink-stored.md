@@ -1,11 +1,11 @@
 # How is ink stored, and where does it belong?
-Decided in #10, #18 and #414
+Decided in #10, #18, #414 and #772
 
 **Applies when:** saving, syncing, erasing or exporting ink, adding a way to capture or draw it, or deciding what a stroke belongs to, how it moves or who sees it.
 
 **Answer:**
 - **Ink is stored in Foyer's own format, the same on every platform:** each stroke is a brush (tool, colour, size) and a list of samples. Platform formats, such as PencilKit's drawing data, are never stored, and SVG and PNG are only ever made from Foyer's strokes.
-- **Ink belongs to a page,** never to a sticker or a text block, and follows its page's rules for who sees it (`what-is-a-page.md`). A note meant to travel with an item goes on the item's body page. On a week, a stroke inside one day's column goes on that day's page (`what-is-a-page.md`).
+- **Ink belongs to a page,** never to a sticker or a text block, and follows its page's rules for who sees it (`what-is-a-page.md`). Only notes and calendar days have pages: a task's or an event's writing is typed in its document (`can-items-hold-other-items.md`). On a week, a stroke inside one day's column goes on that day's page (`what-is-a-page.md`).
 - **Position:** a stroke is measured from the page or, when drawn on a typed text block, from that block, so it moves with the block. The block is only a reference point: deleting it leaves the ink where it was on the page.
 - **Strokes,** in `strokes`, sent as `foyer.ink.v1.Stroke`:
   - `id`: a UUID version 7 made by the device.

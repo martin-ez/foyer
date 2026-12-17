@@ -135,7 +135,7 @@ export function removeSticker(sql: SqlStorage, memberId: string, remove: Sticker
   if (sticker.kind === "task" && onItsPlace) {
     return {
       refused:
-        "A task's sticker stays on its parent's body page until the task is deleted or moved.",
+        "A task's sticker stays on its parent note's first page until the task is deleted or moved.",
     };
   }
 

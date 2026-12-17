@@ -1,18 +1,22 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { connectAtFakeGoogle, readGoogleNow } from "./google-calendar";
-import { choosePageTool } from "./pages";
+import {
+  freshPage,
+  newNote,
+  notePage,
+  noteWithTask,
+  openNotebookOf,
+  stickOnNotebookPage,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
-  addUnderOpenTask,
   boxOf,
   bundleBuildTimeout,
   closeItem,
   openDetails,
-  openFromList,
-  openSpace,
   openSpaceOfItsOwn,
   stickerOf,
 } from "./tasks";
@@ -60,14 +64,18 @@ async function zoomInOn(page: Page, sticker: Locator) {
 test("draws a task's sticker with its tick, its title and its date under it, ticks it, and lifts it while it's dragged", async ({
   page,
 }, testInfo) => {
-  await openSpaceOfItsOwn(page);
+  const space = await openSpaceOfItsOwn(page);
   const later = await dayInBrowser(page, 3);
-  const house = await addTask(page, `House jobs ${Date.now()}`);
-  const plumber = `Call the plumber ${Date.now()}`;
-  const bins = `Bins out ${Date.now()}`;
-  const boiler = `Book the boiler service before the cold weather comes ${Date.now()}`;
-  await openFromList(page, house);
-  for (const title of [plumber, bins, boiler]) await addUnderOpenTask(page, house, title);
+  const plumber = await addTask(page, `Call the plumber ${Date.now()}`);
+  const bins = await addTask(page, `Bins out ${Date.now()}`);
+  const boiler = await addTask(
+    page,
+    `Book the boiler service before the cold weather comes ${Date.now()}`,
+  );
+  const jobs = `House jobs ${Date.now()}`;
+  await noteWithTask(page, space, jobs, plumber);
+  await stickOnNotebookPage(page, notePage(page, jobs, 1), bins, undefined, { x: 0.5, y: 0.55 });
+  await stickOnNotebookPage(page, notePage(page, jobs, 1), boiler, undefined, { x: 0.5, y: 0.8 });
   await stickerOf(page, plumber).click();
   await openDetails(page, plumber);
   await page.getByLabel("Date", { exact: true }).fill(later.date);
@@ -113,17 +121,10 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   await calendar.getByRole("button", { name: "Add event" }).click();
   await google.close();
   await readGoogleNow(page);
-  await openSpace(page, "Personal");
-  const plan = await addTask(page, `Plan the week ${Date.now()}`);
-  await openFromList(page, plan);
-
-  await choosePageTool(page, "Stick something here");
-  await page.getByLabel("Find something to stick here").fill(away);
-  await page.getByRole("button", { name: `Stick event “${away}”` }).click();
-  await page
-    .getByRole("dialog", { name: "Stick on this page" })
-    .getByRole("button", { name: "Close" })
-    .click();
+  await openNotebookOf(page, "Personal");
+  await newNote(page, `Plan the week ${Date.now()}`, () =>
+    stickOnNotebookPage(page, freshPage(page), away),
+  );
 
   const ticket = page.getByRole("button", { name: `Event: ${away}` });
   await expect(ticket).toContainText(`All day · ${first.dayAndMonth} – ${last.dayAndMonth}`);

@@ -78,7 +78,7 @@ describe("creating tasks", () => {
     const madeOn = Date.UTC(2026, 10, 17, 9, 30);
 
     const create = itemCreate(
-      { spaceId, title: "  Buy milk ", description: "Oat, if they have it", date: "2026-11-18" },
+      { spaceId, title: "  Buy milk ", date: "2026-11-18" },
       { at: madeAt(madeOn) },
     );
     const committed = await alexDevice.push(create);
@@ -92,7 +92,6 @@ describe("creating tasks", () => {
           kind: ItemKind.TASK,
           spaceId,
           title: "Buy milk",
-          description: "Oat, if they have it",
           date: "2026-11-18",
           createdBy: memberId,
         }),
@@ -243,7 +242,7 @@ async function newTask(device: Device, spaceId: string, title = "Buy milk") {
 }
 
 describe("editing tasks", () => {
-  it("changes a task's title, description and date for every device that sees its space", async () => {
+  it("changes a task's title and date for every device that sees its space", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const spaceId = await newSharedSpace(alexDevice);
@@ -252,24 +251,36 @@ describe("editing tasks", () => {
 
     const committed = await samDevice.push(
       itemSetTitle(itemId, " Buy oat milk  "),
-      itemSetDescription(itemId, "From the corner shop"),
       itemSetDate(itemId, "2026-11-20"),
     );
 
-    expect(committed.results.map(resultOf)).toEqual([
-      { committed: true },
-      { committed: true },
-      { committed: true },
-    ]);
+    expect(committed.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);
     for (const device of [alexDevice, samDevice]) {
       expect(itemsIn(await device.updates()).at(-1)).toEqual(
-        expect.objectContaining({
-          title: "Buy oat milk",
-          description: "From the corner shop",
-          date: "2026-11-20",
-        }),
+        expect.objectContaining({ title: "Buy oat milk", description: "", date: "2026-11-20" }),
       );
     }
+  });
+
+  it("refuses a description on a task, whose words are lines of its document", async () => {
+    const device = await connect(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const itemId = await newTask(device, inbox);
+    const described = itemCreate({ spaceId: inbox, title: "Call the plumber", description: "Hi" });
+
+    const committed = await device.push(
+      described,
+      itemSetDescription(itemId, "From the corner shop"),
+      itemSetDescription(itemId, ""),
+    );
+
+    const refused = "A task has no description: its words are lines of its document.";
+    expect(committed.results.map(resultOf)).toEqual([
+      { refused },
+      { refused },
+      { committed: true },
+    ]);
+    expect(itemsIn(await device.updates()).map(({ id }) => id)).toEqual([itemId]);
   });
 
   it("clears a task's date", async () => {
@@ -562,38 +573,36 @@ describe("moving tasks", () => {
     expect(deletedIn(caughtUp, RowKind.ITEM)).toEqual([]);
   });
 
-  it("takes a task's completions and body page with it, out of other members' sight and back", async () => {
+  it("takes a task's completions with it, out of other members' sight and back", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const shared = await newSharedSpace(alexDevice);
     const inbox = await spaceOwnedBy(alexDevice, SpaceKind.INBOX);
     const itemId = await newTask(alexDevice, shared);
     const tick = taskTick({ itemId });
-    await alexDevice.push(tick, bodyPage(itemId));
+    await alexDevice.push(tick);
     await alexDevice.updates();
     await samDevice.updates();
     const [before] = (await samDevice.catchUp()).slice(-1);
 
     await alexDevice.push(itemMove(itemId, inbox, { at: madeAt(Date.now() - 20_000) }));
 
-    expect(kindsIn(await alexDevice.updates()).sort()).toEqual(["completion", "item", "page"]);
+    expect(kindsIn(await alexDevice.updates()).sort()).toEqual(["completion", "item"]);
     for (const rows of [
       await samDevice.updates(),
       await rowsCaughtUpBy(samDevice, Number(before?.cursor)),
     ]) {
-      expect(kindsIn(rows)).toEqual(["deleted", "deleted", "deleted"]);
+      expect(kindsIn(rows)).toEqual(["deleted", "deleted"]);
       expect(deletedIn(rows, RowKind.COMPLETION)).toEqual([idOf(tick)]);
-      expect(deletedIn(rows, RowKind.PAGE)).toEqual([itemPageId(itemId)]);
     }
 
     await alexDevice.push(itemMove(itemId, shared));
 
-    expect(kindsIn(await samDevice.updates()).sort()).toEqual(["completion", "item", "page"]);
+    expect(kindsIn(await samDevice.updates()).sort()).toEqual(["completion", "item"]);
     const caughtUp = kindsIn(await rowsCaughtUpBy(samDevice));
     expect(caughtUp.filter((kind) => kind !== "member" && kind !== "space").sort()).toEqual([
       "completion",
       "item",
-      "page",
     ]);
   });
 
@@ -774,10 +783,10 @@ describe("deleting tasks", () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const spaceId = await newSharedSpace(alexDevice);
-    const holder = await newTask(alexDevice, spaceId, "Party");
+    const holder = itemCreate({ spaceId, kind: ItemKind.NOTE, title: "Party" });
     const task = itemCreate({ spaceId });
-    const place = stickerPlace({ pageId: itemPageId(holder), itemId: idOf(task) });
-    await alexDevice.push(bodyPage(holder), task, place);
+    const place = stickerPlace({ pageId: itemPageId(idOf(holder)), itemId: idOf(task) });
+    await alexDevice.push(holder, bodyPage(idOf(holder)), task, place);
     await samDevice.updates();
 
     const committed = await samDevice.push(itemDelete(idOf(task)));
@@ -788,17 +797,17 @@ describe("deleting tasks", () => {
       expect(deletedIn(live, RowKind.ITEM)).toEqual([idOf(task)]);
       expect(deletedIn(live, RowKind.STICKER)).toEqual([idOf(place)]);
       const rows = await rowsCaughtUpBy(device);
-      expect(itemsIn(rows).map(({ id }) => id)).toEqual([holder]);
+      expect(itemsIn(rows).map(({ id }) => id)).toEqual([idOf(holder)]);
       expect(rows.some(({ row }) => row.case === "sticker")).toBe(false);
     }
   });
 
-  it("deletes a task's completions and body page with it", async () => {
+  it("deletes a task's completions with it", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const itemId = await newTask(alexDevice, await newSharedSpace(alexDevice));
     const tick = taskTick({ itemId });
-    await alexDevice.push(tick, bodyPage(itemId));
+    await alexDevice.push(tick);
     await samDevice.updates();
 
     await samDevice.push(itemDelete(itemId));
@@ -806,10 +815,7 @@ describe("deleting tasks", () => {
     for (const device of [alexDevice, samDevice]) {
       const live = await device.updates();
       expect(deletedIn(live, RowKind.COMPLETION)).toEqual([idOf(tick)]);
-      expect(deletedIn(live, RowKind.PAGE)).toEqual([itemPageId(itemId)]);
-      const kinds = kindsIn(await rowsCaughtUpBy(device));
-      expect(kinds).not.toContain("completion");
-      expect(kinds).not.toContain("page");
+      expect(kindsIn(await rowsCaughtUpBy(device))).not.toContain("completion");
     }
   });
 
@@ -854,16 +860,14 @@ describe("storage from before lists", () => {
       (each) => idOf(each),
     ) as [string, string, string, string, string, string, string];
     const partyPage = itemPageId(partyId);
-    const onPartyPage = [
-      stickerPlace({ pageId: partyPage, itemId: cakeId, y: 36 }),
-      stickerPlace({ pageId: partyPage, itemId: drinksId, y: 94 }),
+    const onPartyPage: [string, string, number][] = [
+      [newId(), cakeId, 36],
+      [newId(), drinksId, 94],
     ];
     await alexDevice.push(
       ...created,
       itemSetParent(drinksId, partyId),
       itemSetParent(cakeId, partyId),
-      bodyPage(partyId),
-      ...onPartyPage,
     );
     const cursor = Number((await samDevice.catchUp()).at(-1)?.cursor);
     const spacePages = [`space:${home}:1`, `space:${home}:2`];
@@ -875,6 +879,25 @@ describe("storage from before lists", () => {
       sql.exec(`ALTER TABLE items DROP COLUMN position;
         ALTER TABLE items DROP COLUMN position_at;
         ALTER TABLE items DROP COLUMN position_change_id`);
+      sql.exec(
+        `INSERT INTO pages (id, kind, item_id, width, height, created_by, created_at, seq)
+         VALUES (?, 'item', ?, 595, 842, ?, 0, 1)`,
+        partyPage,
+        partyId,
+        memberId,
+      );
+      for (const [id, itemId, y] of onPartyPage) {
+        sql.exec(
+          `INSERT INTO stickers (id, page_id, x, y, kind, item_id, placed_at, placed_change_id,
+             placed_by, seq)
+           VALUES (?, ?, 36, ?, 'task', ?, 0, '', ?, 1)`,
+          id,
+          partyPage,
+          y,
+          itemId,
+          memberId,
+        );
+      }
       for (const [index, pageId] of spacePages.entries()) {
         sql.exec(
           `INSERT INTO pages (id, kind, space_id, number, width, height, created_by, created_at,
@@ -952,7 +975,7 @@ describe("storage from before lists", () => {
     const stickers = (await rowsCaughtUpBy(samDevice)).flatMap(({ row }) =>
       row.case === "sticker" ? [row.value.id] : [],
     );
-    expect(stickers.sort()).toEqual(onPartyPage.map((each) => idOf(each)).sort());
+    expect(stickers.sort()).toEqual(onPartyPage.map(([id]) => id).sort());
     const ink = (await samDevice.catchUpInk(spacePages[0] ?? "")).flatMap(({ rows }) => rows);
     expect(ink.filter(({ row }) => row.case === "stroke")).toEqual([]);
   });

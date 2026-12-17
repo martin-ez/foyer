@@ -27,6 +27,7 @@ import {
   itemMove,
   itemSetParent,
   itemSetPosition,
+  listLineCreate,
   madeAt,
   pageCreate,
   signIn,
@@ -35,8 +36,6 @@ import {
   stickerPlace,
   stickerRemove,
   taskTick,
-  textBlockCreate,
-  textGroupCreate,
   together,
 } from "./sync-device";
 
@@ -83,7 +82,7 @@ function stickersIn(rows: Row[]) {
 }
 
 function spot(index: number) {
-  return pageMargin + index * (itemStickerSize.height + stickerGap);
+  return noteHeadRoom + index * (itemStickerSize.height + stickerGap);
 }
 
 function deletedIn(rows: Row[], kind: RowKind) {
@@ -135,6 +134,13 @@ async function bodyPageOf(device: Device, itemId: string) {
   return itemPageId(itemId);
 }
 
+async function newNote(device: Device, spaceId: string) {
+  const create = itemCreate({ spaceId, kind: ItemKind.NOTE }, secondsAgo(60));
+  await device.push(create);
+  await device.updates();
+  return idOf(create);
+}
+
 async function newTask(device: Device, spaceId: string, under?: string) {
   const create = itemCreate({ spaceId }, secondsAgo(60));
   await device.push(create);
@@ -165,11 +171,11 @@ describe("putting an item under another", () => {
     expect(itemsIn(await samDevice.updates())).toEqual([{ ...under, parentId: "" }]);
   });
 
-  it("leaves the item where it was when placing its sticker on its parent's page is refused", async () => {
+  it("leaves the item where it was when placing its sticker on its parent note's page is refused", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const home = await newSharedSpace(alexDevice);
-    const party = await newTask(alexDevice, home);
+    const party = await newNote(alexDevice, home);
     const cake = await newTask(alexDevice, home);
     const bodyPage = await bodyPageOf(alexDevice, party);
     await Promise.all([alexDevice.updates(), samDevice.updates()]);
@@ -403,7 +409,7 @@ describe("moving an item with items under it", () => {
     const home = await newSharedSpace(alexDevice);
     const garden = await newSharedSpace(alexDevice);
     const personal = await spaceOwnedBy(alexDevice, SpaceKind.PERSONAL);
-    const party = await newTask(alexDevice, home);
+    const party = await newNote(alexDevice, home);
     const carried = await putManyUnder(alexDevice, home, party);
     await samDevice.updates();
     const beforeGarden = await cursorOf(samDevice);
@@ -452,20 +458,16 @@ async function putManyUnder(device: Device, spaceId: string, parent: string) {
     const task = carry(RowKind.ITEM, itemCreate({ spaceId }, secondsAgo(60)));
     const itemId = idOf(task);
     const under = index < 20 ? parent : first;
-    const sticker = stickerPlace({ pageId: itemPageId(under), itemId }, secondsAgo(50));
-    const changes = [
-      task,
-      itemSetParent(itemId, under, secondsAgo(50)),
-      carry(RowKind.STICKER, sticker),
-    ];
+    const changes = [task, itemSetParent(itemId, under, secondsAgo(50))];
+    if (under === parent) {
+      const sticker = stickerPlace({ pageId: itemPageId(parent), itemId }, secondsAgo(50));
+      changes.push(carry(RowKind.STICKER, sticker));
+    }
     if (index === 0) first = itemId;
     if (index % 5 === 0)
       changes.push(carry(RowKind.COMPLETION, taskTick({ itemId }, secondsAgo(50))));
-    if (index % 10 === 0) {
-      const group = carry(RowKind.TEXT_GROUP, textGroupCreate({ pageId: itemPageId(itemId) }));
-      const block = carry(RowKind.TEXT_BLOCK, textBlockCreate({ groupId: idOf(group) }));
-      changes.push(carry(RowKind.PAGE, bodyPage(itemId)), group, block);
-    }
+    if (index % 10 === 0)
+      changes.push(carry(RowKind.LIST_LINE, listLineCreate({ spaceId, parentId: itemId })));
     const committed = await device.push(...changes);
     expect(committed.results.map(resultOf)).not.toContainEqual(
       expect.objectContaining({ refused: expect.anything() }),
@@ -482,6 +484,7 @@ const carriedKinds = {
   completion: RowKind.COMPLETION,
   textGroup: RowKind.TEXT_GROUP,
   textBlock: RowKind.TEXT_BLOCK,
+  listLine: RowKind.LIST_LINE,
 } as const;
 
 function carriedIn(rows: Row[]): Map<RowKind, string[]> {
@@ -527,23 +530,20 @@ describe("deleting an item with items under it", () => {
     });
   });
 
-  it("gives every device a sticker for each, in their list's order, below the last on its parent's body page", async () => {
+  it("gives every device a sticker for each, in their list's order, below the last on their parent note's first page", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const { memberId } = await signIn(alex);
     const home = await newSharedSpace(alexDevice);
-    const party = await newTask(alexDevice, home);
+    const party = await newNote(alexDevice, home);
     const drinks = await newTask(alexDevice, home, party);
     const food = await newTask(alexDevice, home, party);
     const cake = await newTask(alexDevice, home, food);
     const pie = await newTask(alexDevice, home, food);
     const partyPage = await bodyPageOf(alexDevice, party);
-    const foodPage = await bodyPageOf(alexDevice, food);
     await alexDevice.push(
       stickerPlace({ pageId: partyPage, itemId: drinks, y: spot(0) }),
       stickerPlace({ pageId: partyPage, itemId: food, y: spot(1) }),
-      stickerPlace({ pageId: foodPage, itemId: cake, y: spot(0) }),
-      stickerPlace({ pageId: foodPage, itemId: pie, y: spot(1) }),
       itemSetPosition(pie, "1"),
     );
     await alexDevice.updates();
@@ -560,9 +560,8 @@ describe("deleting an item with items under it", () => {
     }
   });
 
-  it("makes the parent's body page for them when nobody has put anything on it yet", async () => {
+  it("places no sticker for them under a task or an event, which holds them in its document", async () => {
     const device = await connect(alex);
-    const { memberId } = await signIn(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
     const party = await newTask(device, inbox);
     const food = await newTask(device, inbox, party);
@@ -571,18 +570,13 @@ describe("deleting an item with items under it", () => {
     await device.push(itemDelete(food));
 
     const rows = await device.updates();
-    const partyPage = itemPageId(party);
-    expect(pagesIn(rows)).toEqual([{ id: partyPage, kind: PageKind.ITEM, itemId: party }]);
-    expect(stickersIn(rows)).toEqual([
-      {
-        pageId: partyPage,
-        itemId: cake,
-        x: pageMargin,
-        y: spot(0),
-        kind: StickerKind.TASK,
-        placedBy: memberId,
-      },
-    ]);
+    expect(pagesIn(rows)).toEqual([]);
+    expect(stickersIn(rows)).toEqual([]);
+    expect(await itemAsCaughtUpBy(device, cake)).toEqual({
+      id: cake,
+      spaceId: inbox,
+      parentId: party,
+    });
   });
 
   it("moves them to the end of their space's list, with no sticker, when they reach the top", async () => {
@@ -609,7 +603,7 @@ describe("deleting an item with items under it", () => {
     await connectGoogle(token);
     await work();
     const personal = await spaceOwnedBy(device, SpaceKind.PERSONAL);
-    const party = await newTask(device, personal);
+    const party = await newNote(device, personal);
     const food = await newTask(device, personal, party);
     const dinner = itemCreate({
       spaceId: personal,
@@ -661,11 +655,11 @@ describe("deleting an item with items under it", () => {
     ]);
   });
 
-  it("gives them stickers in the next free spot of their new parent's body page", async () => {
+  it("gives them stickers in the next free spot of their new parent note's first page", async () => {
     const device = await connect(alex);
     const { memberId } = await signIn(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const party = await newTask(device, inbox);
+    const party = await newNote(device, inbox);
     const shopping = await newTask(device, inbox, party);
     const food = await newTask(device, inbox, party);
     const cake = await newTask(device, inbox, food);
@@ -691,10 +685,10 @@ describe("deleting an item with items under it", () => {
     ]);
   });
 
-  it("keeps a sticker one already has on its new parent's body page as its place, placing no other", async () => {
+  it("keeps a sticker one already has on its new parent note's first page as its place, placing no other", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const party = await newTask(device, inbox);
+    const party = await newNote(device, inbox);
     const food = await newTask(device, inbox, party);
     const cake = await newTask(device, inbox, food);
     const reference = stickerPlace({ pageId: await bodyPageOf(device, party), itemId: cake });
@@ -711,18 +705,18 @@ describe("deleting an item with items under it", () => {
     expect((await device.push(stickerRemove(idOf(reference)))).results.map(resultOf)).toEqual([
       {
         refused:
-          "A task's sticker stays on its parent's body page until the task is deleted or moved.",
+          "A task's sticker stays on its parent note's first page until the task is deleted or moved.",
       },
     ]);
   });
 });
 
-describe("deleting a task with everything under it", () => {
+describe("deleting an item with everything under it", () => {
   it("deletes them in one action, each as its own change, for every device that sees them", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const home = await newSharedSpace(alexDevice);
-    const party = await newTask(alexDevice, home);
+    const party = await newNote(alexDevice, home);
     const carried = await putManyUnder(alexDevice, home, party);
     await samDevice.updates();
     const before = await cursorOf(samDevice);
@@ -742,9 +736,7 @@ describe("deleting a task with everything under it", () => {
     }
     const afterFirst = await rowsCaughtUpBy(samDevice, seqs[0] ?? 0);
     expect(deletedIn(afterFirst, RowKind.ITEM)).not.toContain(idOf(deletions[0] ?? itemDelete("")));
-    expect(deletedIn(afterFirst, RowKind.STICKER)).toHaveLength(
-      (carried.get(RowKind.STICKER)?.length ?? 0) - 1,
-    );
+    expect(deletedIn(afterFirst, RowKind.ITEM)).toHaveLength(deletions.length - 1);
   });
 
   it("sends a personal task's deletions only to its owner's devices", async () => {
@@ -830,11 +822,11 @@ function oneAfterAnother(seqs: (number | null)[]) {
 }
 
 describe("stickers of items under another", () => {
-  it("go on their parent's body page, and on another's as a reference", async () => {
+  it("go on their parent note's first page, and on another note's as a reference", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const party = await newTask(device, inbox);
-    const shopping = await newTask(device, inbox);
+    const party = await newNote(device, inbox);
+    const shopping = await newNote(device, inbox);
     const cake = await newTask(device, inbox, party);
 
     const committed = await device.push(
@@ -848,7 +840,7 @@ describe("stickers of items under another", () => {
   it("leave a page once the item no longer belongs there, and stay while it does", async () => {
     const device = await connect(alex);
     const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
-    const party = await newTask(device, inbox);
+    const party = await newNote(device, inbox);
     const cake = await newTask(device, inbox);
     const onBody = stickerPlace({ pageId: await bodyPageOf(device, party), itemId: cake });
 
@@ -864,7 +856,7 @@ describe("stickers of items under another", () => {
       { committed: true },
       {
         refused:
-          "A task's sticker stays on its parent's body page until the task is deleted or moved.",
+          "A task's sticker stays on its parent note's first page until the task is deleted or moved.",
       },
     ]);
     expect(takenOut.results.map(resultOf)).toEqual([{ committed: true }, { committed: true }]);

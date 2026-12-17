@@ -94,15 +94,15 @@ describe("a new page's guides", () => {
     }
   });
 
-  it("keeps each kind of guides on a task's body page as well as a note's", async () => {
+  it("keeps each kind of guides on a note's first page", async () => {
     const device = await connect(alex);
     const spaceId = await newSpace(device);
 
     for (const guides of ["blank", "dots", "grid", "lines"]) {
-      const taskId = await newItem(device, spaceId, ItemKind.TASK);
-      await device.push(pageCreate(firstPage(taskId, guides)));
+      const noteId = await newItem(device, spaceId, ItemKind.NOTE);
+      await device.push(pageCreate(firstPage(noteId, guides)));
 
-      expect((await pageSeenBy(device, itemPageId(taskId)))?.guides).toBe(guides);
+      expect((await pageSeenBy(device, itemPageId(noteId)))?.guides).toBe(guides);
     }
   });
 

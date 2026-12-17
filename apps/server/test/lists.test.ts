@@ -1,6 +1,6 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { a4Portrait, itemPageId, newId } from "@foyer/shared";
+import { a4Portrait, byPosition, itemPageId, newId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
@@ -8,6 +8,9 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
+import { theHousehold } from "../src/household";
+import { moveDescriptionsIntoDocuments } from "../src/lists";
+import { householdMigrations, runJobs } from "../src/migrations";
 import { connectGoogle, work } from "./calendar-helpers";
 import {
   type ChangeInit,
@@ -17,7 +20,6 @@ import {
   itemDelete,
   itemMove,
   itemSetDate,
-  itemSetDescription,
   itemSetParent,
   listLineChange,
   listLineCreate,
@@ -582,11 +584,7 @@ describe("turning a line into a task, and back", () => {
     const tasks = [
       await kept((itemId) => [taskTick({ itemId })]),
       await kept((itemId) => [itemSetDate(itemId, "2026-12-19")]),
-      await kept((itemId) => [itemSetDescription(itemId, "From the yard by the station")]),
       await kept((itemId) => [stickerPlace({ pageId: notePage, itemId })]),
-      await kept((itemId) => [
-        pageCreate({ pageId: itemPageId(itemId), kind: PageKind.ITEM, itemId, ...a4Portrait }),
-      ]),
       await kept((itemId) => [listLineCreate({ spaceId, parentId: itemId })]),
       await kept((itemId) => {
         const subtask = itemCreate({ spaceId });
@@ -601,8 +599,8 @@ describe("turning a line into a task, and back", () => {
     }
 
     const notPlain =
-      "Only a task with nothing to lose can be turned into a line: no ticks, stickers, date, " +
-      "description, page, or anything under it.";
+      "Only a task with nothing to lose can be turned into a line: no ticks, stickers, date, or " +
+      "anything under it.";
     expect(results).toEqual([
       ...tasks.map(() => ({ refused: notPlain })),
       { refused: "Only a task can be turned into a line." },
@@ -687,5 +685,106 @@ describe("lines in an archived space", () => {
 
     const archived = { refused: "This space is archived. Restore it to change it." };
     expect(results).toEqual(Array.from({ length: 6 }, () => archived));
+  });
+});
+
+describe("storage from before tasks and events opened as their document", () => {
+  it("writes a task's description as its document's first lines, and buries task and event pages", async () => {
+    const { memberId } = await signIn(alex);
+    const alexDevice = await connect(alex, true);
+    const samDevice = await connect(sam);
+    const spaceId = await newSharedSpace(alexDevice);
+    await work();
+    const shed = await newTask(alexDevice, spaceId, "Paint the shed");
+    const paint = itemCreate({ spaceId, title: "Buy paint" });
+    const planting = itemCreate({
+      spaceId,
+      kind: ItemKind.EVENT,
+      title: "Plant the beds",
+      startsOn: "2026-12-19",
+      endsOn: "2026-12-19",
+    });
+    const ideas = itemCreate({ spaceId, kind: ItemKind.NOTE, title: "Ideas" });
+    const ideasPage = itemPageId(idOf(ideas));
+    const onIdeas = stickerPlace({ pageId: ideasPage, itemId: shed });
+    await pushed(
+      alexDevice,
+      paint,
+      itemSetParent(idOf(paint), shed),
+      planting,
+      ideas,
+      pageCreate({ pageId: ideasPage, kind: PageKind.ITEM, itemId: idOf(ideas), ...a4Portrait }),
+      onIdeas,
+    );
+    await work();
+    const cursor = Number((await samDevice.catchUp()).at(-1)?.cursor);
+    const buried = [itemPageId(shed), itemPageId(idOf(planting))];
+    const [stickerId, groupId, blockId] = [newId(), newId(), newId()];
+
+    await runInDurableObject(theHousehold(), async (_, { storage }) => {
+      const { sql } = storage;
+      sql.exec(
+        "UPDATE items SET description = ? WHERE id = ?",
+        "Two coats.\n\n  Green, like the door. ",
+        shed,
+      );
+      for (const pageId of buried) {
+        sql.exec(
+          `INSERT INTO pages (id, kind, item_id, width, height, created_by, created_at, seq)
+           VALUES (?, 'item', ?, 595, 842, ?, 0, 1)`,
+          pageId,
+          pageId.slice("item:".length),
+          memberId,
+        );
+      }
+      sql.exec(
+        `INSERT INTO stickers (id, page_id, x, y, kind, item_id, placed_at, placed_change_id,
+           placed_by, seq)
+         VALUES (?, ?, 36, 36, 'task', ?, 0, '', ?, 1)`,
+        stickerId,
+        buried[0],
+        idOf(paint),
+        memberId,
+      );
+      sql.exec(
+        `INSERT INTO text_groups (id, page_id, x, y, width, placed_at, placed_change_id, placed_by,
+           width_at, width_change_id, created_by, created_at, seq)
+         VALUES (?, ?, 36, 400, 200, 0, '', ?, 0, '', ?, 0, 1)`,
+        groupId,
+        buried[1],
+        memberId,
+        memberId,
+      );
+      sql.exec(
+        `INSERT INTO text_blocks (id, group_id, block_order, order_at, order_change_id, markdown,
+           markdown_at, markdown_change_id, created_by, created_at, seq)
+         VALUES (?, ?, 'V', 0, '', 'Bring the trowel', 0, '', ?, 0, 1)`,
+        blockId,
+        groupId,
+        memberId,
+      );
+      const documents = householdMigrations.find(
+        (migration) => typeof migration === "function" && String(migration).includes("documents"),
+      );
+      if (typeof documents === "function") documents(sql);
+      runJobs(storage, { "move task descriptions into documents": moveDescriptionsIntoDocuments });
+    });
+
+    const rows = await caughtUp(samDevice, cursor);
+    expect(deletedIn(rows, RowKind.PAGE)).toEqual([...buried].sort());
+    expect(deletedIn(rows, RowKind.STICKER)).toEqual([stickerId]);
+    expect(deletedIn(rows, RowKind.TEXT_GROUP)).toEqual([groupId]);
+    expect(deletedIn(rows, RowKind.TEXT_BLOCK)).toEqual([blockId]);
+    const { lines, items } = await heldBy(samDevice);
+    expect(items.get(shed)?.description).toBe("");
+    const document = [...lines.values(), ...items.values()]
+      .filter(({ parentId }) => parentId === shed)
+      .sort(byPosition)
+      .map((each) => ("markdown" in each ? each.markdown : each.title));
+    expect(document).toEqual(["Two coats.", "Green, like the door.", "Buy paint"]);
+    const onNotes = (await caughtUp(samDevice)).flatMap(({ row }) =>
+      row.case === "sticker" && row.value.pageId.startsWith("item:") ? [row.value.id] : [],
+    );
+    expect(onNotes).toEqual([idOf(onIdeas)]);
   });
 });

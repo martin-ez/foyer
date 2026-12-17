@@ -5,7 +5,6 @@ import { changedFields, shownFields, shownRepeat } from "../src/tasks/task-edits
 
 const fields = {
   title: "Buy milk",
-  description: "From the corner shop",
   date: "2026-11-17",
   time: "",
 };
@@ -23,7 +22,6 @@ describe("shownFields", () => {
 
     expect(shownFields(renamedElsewhere, { title: "Buy milk and bread" })).toEqual({
       title: "Buy milk and bread",
-      description: "From the corner shop",
       date: "2026-11-18",
       time: "",
     });
@@ -45,17 +43,16 @@ describe("changedFields", () => {
   });
 
   it("leaves out an edited field that matches the task as it is now", () => {
-    expect(
-      changedFields(task, { title: " Buy milk ", description: "From the corner shop" }),
-    ).toEqual({});
+    expect(changedFields(task, { title: " Buy milk ", date: "2026-11-17" })).toEqual({});
   });
 
   it("saves an edited field over a change made elsewhere, with the title trimmed", () => {
     const renamedElsewhere = { ...task, title: "Buy oat milk" };
 
-    expect(
-      changedFields(renamedElsewhere, { title: " Buy milk and bread ", description: "" }),
-    ).toEqual({ title: "Buy milk and bread", description: "" });
+    expect(changedFields(renamedElsewhere, { title: " Buy milk and bread ", date: "" })).toEqual({
+      title: "Buy milk and bread",
+      date: "",
+    });
   });
 
   it("saves a new way of repeating, and leaves out one that matches how the task repeats now", () => {

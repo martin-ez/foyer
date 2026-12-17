@@ -51,7 +51,7 @@ describe("longDay", () => {
 
 describe("headLine", () => {
   it("says a task has no date", () => {
-    expect(headLine(task({}), locale)).toBe("No date");
+    expect(headLine(task({}), locale)).toBe("No date · add details");
   });
 
   it("says a dated task's day, and any time when it has none", () => {

@@ -6,10 +6,19 @@ import {
   closeCapture,
   openCapture,
 } from "../web-checks/capture";
-import { closeItem, itemGone, itemLayer, openFromList, taskLine } from "../web-checks/tasks";
+import {
+  addUnderOpenTask,
+  closeItem,
+  documentLine,
+  itemGone,
+  itemLayer,
+  openFromList,
+  taskLine,
+} from "../web-checks/tasks";
 import { inView, openHousehold, restingMiddleOf, spaces, tap, test } from "./motion";
 
 const task = spaces.House[0];
+const parent = spaces.House[7];
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);
@@ -107,4 +116,40 @@ test("ticks a task in its list", async ({ page, measure }) => {
     arrived: () =>
       expect(page.getByRole("checkbox", { name: `Done: ${title}`, checked: false })).toHaveCount(0),
   });
+});
+
+test("opens a task under another, on top of its document", async ({ page, measure }) => {
+  const under = "Buy plant food";
+  await openFromList(page, parent);
+  await addUnderOpenTask(page, parent, under);
+  await measure("opens a task on top of its parent's document", {
+    prepare: async () => {
+      if (await itemLayer(page, under).isVisible()) await closeItem(page, under);
+      await (await documentLine(page, parent, under)).click();
+    },
+    act: () => page.keyboard.press("ControlOrMeta+Enter"),
+    arrived: () => expect(itemLayer(page, under)).toBeVisible(),
+  });
+  await closeItem(page, under);
+  await closeItem(page, parent);
+});
+
+test("goes back from a task to the one it's under", async ({ page, measure }) => {
+  const under = "Buy a watering can";
+  let at = { x: 0, y: 0 };
+  await openFromList(page, parent);
+  await addUnderOpenTask(page, parent, under);
+  await measure("goes back to the task it's under", {
+    prepare: async () => {
+      if (!(await itemLayer(page, under).isVisible())) {
+        await (await documentLine(page, parent, under)).click();
+        await page.keyboard.press("ControlOrMeta+Enter");
+      }
+      const back = itemLayer(page, under).getByRole("button", { name: `Under ${parent}` });
+      at = await restingMiddleOf(page, back);
+    },
+    act: () => tap(page, at),
+    arrived: () => itemGone(page, under),
+  });
+  await closeItem(page, parent);
 });

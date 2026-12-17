@@ -142,13 +142,14 @@ export function RoundButton({
   );
 }
 
-/** A picture alone in a touch target, with no outline, named by `label` for screen readers, such
- *  as Close above all the cards, or `small`, as a chip's height among the capture's chips. Faint
- *  and off while `disabled`; `expanded` says whether what it opens is open. */
+/** A picture alone in a touch target, with no outline, named by `label` for screen readers: `small`
+ *  as tall as a chip, `quiet` smaller in the labels' colour. Faint and off while `disabled`;
+ *  `expanded` says whether what it opens is open. */
 export function PictureButton({
   label,
   picture,
   small = false,
+  quiet = false,
   disabled = false,
   expanded,
   onPress,
@@ -156,6 +157,7 @@ export function PictureButton({
   label: string;
   picture: PictureName;
   small?: boolean;
+  quiet?: boolean;
   disabled?: boolean;
   expanded?: boolean;
   onPress: () => void;
@@ -177,8 +179,8 @@ export function PictureButton({
     >
       <Picture
         picture={picture}
-        size={small ? sizes.icon.button : sizes.icon.large}
-        colour={disabled ? colours.faint : small ? colours.label : colours.strong}
+        size={small ? sizes.icon.button : quiet ? sizes.icon.small : sizes.icon.large}
+        colour={disabled ? colours.faint : small || quiet ? colours.label : colours.strong}
       />
     </Sinking>
   );
