@@ -59,10 +59,9 @@ type Typing = { lineId: string; text: string; caret: number };
 
 const noLiveLines: ReadonlyMap<string, LiveLine> = new Map();
 
-/** Tells the household which page and which space's list the device is in, while connected and in
- *  the foreground, where it points while someone else is on the page, which line its person is
- *  writing in and what they type there while someone else sees it, and keeps what the household
- *  says about who else is there, where they're writing and what they type. */
+/** Tells the household where the device is, where it points, which line its person writes in and
+ *  what they type there, the last two only while someone else is there, and keeps what the household
+ *  says of who else is there, where they write and what they type. */
 export class LiveLane {
   readonly #send: (message: DeviceMessageInit) => void;
   readonly #listeners = new Set<() => void>();
@@ -214,10 +213,9 @@ export class LiveLane {
     else if (this.#isAt(place) && Date.now() - this.#lockedAt >= lockRenewal) this.#lock(lineId);
   }
 
-  /** Says what the device's person has in the line they're writing in, as it would be saved, and
-   *  where their caret is, for the others there to see as they type, while someone else is there
-   *  and the day's limit isn't reached. One that comes sooner than `pointInterval` after the last
-   *  one sent waits until then, replaced by any that come after it. */
+  /** Shows the others there the line its person writes in, as it would be saved, and their caret,
+   *  until the day's limit is reached. One that comes sooner than `pointInterval` after the last
+   *  waits until then, replaced by any that come after it. */
   showTyping(lineId: string, text: string, caret: number): void {
     const typing = { lineId, text, caret };
     this.#shown = typing;

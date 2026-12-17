@@ -68,10 +68,9 @@ export function newLiveConnection(now: number): LiveConnection {
   };
 }
 
-/** Keeps track of which page and which space's list each connected device is in, where it points,
- *  which line it locks and what it types there, and tells the devices there about each other. A
- *  member's last position outlives its device while another of theirs is on the page. Only the day's
- *  count of positions and typings is stored. */
+/** Keeps track of which page and space's list each connected device is in, where it points, which
+ *  line it locks and what it types there, and tells the devices there about each other. Only the
+ *  day's count of positions and typings is stored. */
 export class LiveLane {
   readonly #ctx: DurableObjectState;
   readonly #canSee: (memberId: string, place: LivePlace) => boolean;
@@ -95,10 +94,8 @@ export class LiveLane {
   }
 
   /** Puts a device on a page and in a space's list, either empty for none, leaving out one its
-   *  member can't see, and tells the devices where it was and where it is who is there. A page it
-   *  stays on keeps where it pointed, and a line its person writes in stays theirs while it's still
-   *  where the device is. One entering while the day's limit is reached is told so, and one entering
-   *  where someone writes, who. */
+   *  member can't see, and tells the devices where it was and where it is who is there. A line its
+   *  person writes in stays theirs while it's still where the device is. */
   enter(socket: WebSocket, pageId: string, listSpaceId = ""): void {
     const now = Date.now();
     const device = this.#device(socket);
@@ -249,10 +246,9 @@ export class LiveLane {
     if (used === dailyPointLimit) this.#tellLimit();
   }
 
-  /** Takes or renews a device's lock on a line on its page or in its list, as `lock` does, and
-   *  passes what its person typed there on to the other members' devices that see the line, unless
-   *  someone else holds it, it comes faster than `pointsPerSecond`, the text is too long or the day's
-   *  limit is reached, which every device is told of. Every typing counts towards the limit. */
+  /** Takes or renews a device's lock on a line, as `lock` does, and passes what its person typed
+   *  there on to the others who see it, unless someone else holds it, it comes too fast or is too
+   *  long, or the day's limit, which every typing counts towards, is reached. */
   typing(socket: WebSocket, lineId: string, text: string, caret: number): void {
     const now = Date.now();
     const device = this.#device(socket);
@@ -307,10 +303,9 @@ export class LiveLane {
     if (writing) this.#announceLocks(writing.place, now);
   }
 
-  /** Takes every device off a page or out of a list its member can no longer see, such as the page
-   *  of a task that moved out of their sight or was deleted, and ends a lock on a line that's gone
-   *  or left where it was, and tells the others there. The device isn't told, as when it enters a
-   *  page it can't see. */
+  /** Takes every device off a page or out of a list its member can no longer see, and ends a lock
+   *  on a line that's gone or left where it was, telling the others there but not the device, as
+   *  when it enters a page it can't see. */
   checkSight(): void {
     const now = Date.now();
     const left: LivePlace[] = [];

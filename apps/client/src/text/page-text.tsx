@@ -115,8 +115,6 @@ function heldMarks({ group, blocks, box }: ShownGroup, editing: TextEditing, lev
   });
 }
 
-/** Where a caret lies in a laid-out block, after its first `words` characters, from the block's
- *  top-left corner, less its drop. */
 function caretIn(
   block: LaidOutBlock,
   words: number,

@@ -728,7 +728,6 @@ function closeIfOpen(socket: WebSocket, code: number, reason: string): void {
   } catch {}
 }
 
-/** Where a line is: a text block on its page, or a list line or a task in its space's list. */
 function placeOfLine(sql: SqlStorage, lineId: string): LivePlace | null {
   const pageId = pageOfBlock(sql, lineId);
   if (pageId !== null) return { kind: "page", id: pageId };
@@ -736,7 +735,6 @@ function placeOfLine(sql: SqlStorage, lineId: string): LivePlace | null {
   return spaceId === null ? null : { kind: "list", id: spaceId };
 }
 
-/** The line whose text a change saves, which keeps its writer's lock, or null. */
 function savedLineOf(change: Change["change"]): string | null {
   switch (change.case) {
     case "textBlockEdit":

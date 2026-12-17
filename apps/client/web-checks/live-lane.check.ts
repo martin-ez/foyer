@@ -18,12 +18,15 @@ import { housemate, member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   addTask,
+  addUnderOpenTask,
   closeItem,
   createSpace,
+  documentLine,
   itemLayer,
   openFromList,
   openSpace,
   openTaskDetails,
+  taskLine,
   taskRow,
 } from "./tasks";
 
@@ -226,6 +229,40 @@ test("shows what someone else types in a shared space's list as they type, and k
   await saveScreenshot(sam.page, testInfo, "list-typing-live-other-way");
   await alex.page.keyboard.press("Escape");
   await saved(alex.page);
+
+  const task = await addTask(alex.page, "Order compost");
+  const samsTask = taskLine(sam.page, task);
+  const alexsTask = alex.page
+    .getByRole("list", { name: space })
+    .getByRole("textbox", { name: "Task", exact: true })
+    .first();
+  await expectOnAnotherDevice(samsTask).toBeVisible();
+  await samsTask.click();
+  await sam.page.keyboard.press("End");
+  await sam.page.keyboard.type(" and mulch", { delay: 60 });
+  await expectOnAnotherDevice(alexsTask).toHaveValue("Order compost and mulch");
+  await expect(alexsTask).not.toBeEditable();
+  await sam.page.keyboard.press("Escape");
+  await saved(sam.page);
+  const renamed = "Order compost and mulch";
+  await expectOnAnotherDevice(alexsTask).toBeEditable();
+
+  await openFromList(alex.page, renamed);
+  await addUnderOpenTask(alex.page, renamed, "Bark");
+  await saved(alex.page);
+  await openFromList(sam.page, renamed);
+  const samsBark = await documentLine(sam.page, renamed, "Bark");
+  const alexsBark = await documentLine(alex.page, renamed, "Bark");
+  await samsBark.click();
+  await sam.page.keyboard.press("End");
+  await sam.page.keyboard.type(" chips", { delay: 60 });
+  await expectOnAnotherDevice(alexsBark).toHaveValue("Bark chips");
+  await expect(alexsBark).not.toBeEditable();
+  await saveScreenshot(alex.page, testInfo, "document-typing-live");
+  await sam.page.keyboard.press("Escape");
+  await saved(sam.page);
+  await closeItem(sam.page, renamed);
+  await closeItem(alex.page, renamed);
 
   await sam.page.context().close();
   await expectOnAnotherDevice.poll(() => lastHereInList(alex)).toBe(0);

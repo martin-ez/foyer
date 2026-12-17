@@ -120,8 +120,6 @@ export function useListWriting(
   }, [sync, writingIn]);
 }
 
-/** The space whose list shows a line or a task, by its id, or null for anything else, such as a
- *  line not saved yet. */
 function spaceOfLine(state: SyncState, lineId: string): string | null {
   const line = state.listLines.get(lineId);
   if (line) return line.spaceId;

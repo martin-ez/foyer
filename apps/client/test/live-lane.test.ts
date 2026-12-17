@@ -514,6 +514,21 @@ describe("the space's list the device is in", () => {
     expect(lane.getListState()).toBe(list);
   });
 
+  it("leaves its list with its page in the background, and enters both again in the foreground", () => {
+    lane.connected();
+    lane.enter(today);
+    lane.enterList(home);
+    sentSince();
+
+    lane.setActive(false);
+    lane.setActive(true);
+
+    expect(sentSince()).toEqual([
+      ["leave", {}],
+      ["enter", { pageId: today, listSpaceId: home }],
+    ]);
+  });
+
   it("keeps who else is in its list apart from who is on its page", () => {
     lane.connected();
     lane.enter(today);
@@ -599,6 +614,22 @@ describe("what the device's person types", () => {
 
     say({ case: "here", value: { listSpaceId: home, members: [{ memberId: sam }] } });
     expect(sentSince()).toEqual([["typing", { lineId: seeds, text: "Seeds", caret: 5 }]]);
+  });
+
+  it("sends what's typed on its page only while someone else is on the page", () => {
+    const block = "019a8f4e-5c00-7000-8000-0000000000e1";
+    lane.connected();
+    lane.enter(today);
+    lane.enterList(home);
+    say({ case: "here", value: { listSpaceId: home, members: [{ memberId: sam }] } });
+    lane.write(block);
+    sentSince();
+
+    lane.showTyping(block, "Seeds", 5);
+    expect(sentSince()).toEqual([]);
+
+    here(today, { memberId: kim });
+    expect(sentSince()).toEqual([["typing", { lineId: block, text: "Seeds", caret: 5 }]]);
   });
 
   it("sends at most 4 a second, the latest last, and nothing that didn't change", () => {
@@ -705,6 +736,24 @@ describe("what others type", () => {
     typed(kim, "Bulbs", 5);
     lane.leaveList(home);
     expect(lane.getState().liveLines.size).toBe(0);
+  });
+});
+
+describe("what others type on the page", () => {
+  it("keeps it with the page's state, not the list's", () => {
+    const block = "019a8f4e-5c00-7000-8000-0000000000e1";
+    lane.connected();
+    lane.enter(today);
+    say({ case: "locks", value: { pageId: today, lines: [{ lineId: block, memberId: sam }] } });
+
+    say({ case: "typed", value: { memberId: sam, lineId: block, text: "Seeds", caret: 5 } });
+
+    expect(lane.getPageState().liveLines.get(block)).toEqual({
+      memberId: sam,
+      text: "Seeds",
+      caret: 5,
+    });
+    expect(lane.getListState().liveLines.size).toBe(0);
   });
 });
 

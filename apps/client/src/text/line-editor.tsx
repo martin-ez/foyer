@@ -723,7 +723,6 @@ function EditedLine({
   onHover,
 }: {
   line: Line;
-  /** Where someone else's caret is in the line they type in, or null. */
   liveCaret: number | null;
   first: boolean;
   marker: string | null;

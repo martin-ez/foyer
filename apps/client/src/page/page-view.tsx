@@ -485,8 +485,6 @@ function useKeptLayers(stacking: Stacking<ThingOnPage>, page: PageSize): DrawnLa
   }, [stacking, page]);
 }
 
-/** The page's blocks, with what others type in the lines they write in in place of what's saved,
- *  so the page shows it as they type. */
 function withLiveText(
   blocks: ReadonlyMap<string, TextBlock>,
   liveLines: ReadonlyMap<string, LiveLine>,
