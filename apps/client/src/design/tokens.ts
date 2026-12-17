@@ -678,6 +678,11 @@ export const liftedLine = { raise: 8, turn: -1.5, scale: 1.02 } as const;
  *  a little smaller, and `rise` points nearer to it. */
 export const liftedMenu = { scale: 0.96, rise: 4 } as const;
 
+/** A sticker carried off its page: while it's off, it shows `off` of itself, to say it peels off
+ *  where it's let go, within `edge` points of the screen's edge too. Let go there, it peels away,
+ *  shrinking to `scale` as it fades. */
+export const peeling = { off: 0.6, edge: 24, scale: 0.85 } as const;
+
 /** How far a view's title rises as it fades, and comes down from as it prints, when it turns
  *  into another's. */
 export const titleTurn = { rise: 8 } as const;

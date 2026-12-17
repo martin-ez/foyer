@@ -3,24 +3,15 @@ import { itemPageId } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { titleOf } from "../notebook/notes";
+import type { OffPage } from "./peeling";
 import { stickersOn } from "./sticker-layout";
 
-/** A sticker on a page with the item it shows. */
-export type Reference = { sticker: Sticker; item: Item };
-
-/** The references on a free page, such as a note's page, that the member
- *  sees, in the order they stack: every sticker of an item they see, except those of the items
- *  under the page's item on its first page, which are there because they're under it. */
-export function referencesOn(
-  pageId: string,
-  stickers: Iterable<Sticker>,
-  items: ReadonlyMap<string, Item>,
-): Reference[] {
-  return stickersOn(pageId, stickers).flatMap((sticker) => {
-    const item = items.get(sticker.itemId);
-    if (!item || (item.parentId !== "" && pageId === itemPageId(item.parentId))) return [];
-    return [{ sticker, item }];
-  });
+/** What letting go of an item's sticker off a free page, such as a note's page, does: on the first
+ *  page of the item it's under, the sticker is its place there and springs back, and anywhere else
+ *  it's a reference, which peels off. One the member can't see stays on. */
+export function offFreePage(pageId: string, item: Item | undefined): OffPage {
+  if (!item) return "stays on";
+  return item.parentId !== "" && pageId === itemPageId(item.parentId) ? "springs back" : "peels";
 }
 
 /** The tasks, events and notes the member could stick on a free page, whose names hold `search`,

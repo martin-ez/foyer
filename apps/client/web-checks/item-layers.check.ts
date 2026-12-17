@@ -2,17 +2,13 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { holdToLift } from "../src/design/tokens";
 import { oneViewport } from "./browser";
+import { openToday } from "./calendar-pages";
 import { fingerOn, middleOf, onPhone } from "./moving";
-import {
-  freshPage,
-  notePage,
-  stickOnNotebookPage,
-  takeOffNotebookPage,
-  tapThePaper,
-} from "./notes";
+import { notePage, tapThePaper } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { offline, saved, upToDate } from "./sync-status";
 import {
+  addDatedTask,
   addTask,
   boxOf,
   bundleBuildTimeout,
@@ -28,6 +24,7 @@ import {
   openFromList,
   openSpaceOfItsOwn,
   taskRow,
+  todayInBrowser,
   viewTitle,
 } from "./tasks";
 import { showTouchKeyboard } from "./touch-keyboard";
@@ -311,17 +308,25 @@ test("hides the view's sheet while an item is open in front of it, and shows it 
     test.info().project.name !== "ipad",
     "Only a wide screen leaves the rows beside a sheet",
   );
-  const title = await addTask(page);
-  const sticking = page.getByRole("dialog", { name: "Stick on this page" });
-  await stickOnNotebookPage(page, freshPage(page), title);
-  await takeOffNotebookPage(page, freshPage(page));
+  const today = await todayInBrowser(page);
+  const moving = await addDatedTask(page, today);
+  const title = await addDatedTask(page, today, { title: `Call the plumber ${Date.now()}` });
+  await openToday(page);
+  const tasks = page.getByRole("list", { name: "Tasks" });
+  await tasks
+    .getByRole("listitem")
+    .filter({ hasText: moving })
+    .getByRole("button", { name: `In ${space}` })
+    .click();
+  const sheet = page.getByRole("dialog", { name: `Move “${moving}”` });
+  await expect(sheet).toBeVisible();
 
-  await openFromList(page, title);
+  await tasks.getByRole("button", { name: new RegExp(`^${title}`) }).click();
 
   await expect(itemLayer(page, title)).toBeVisible();
-  await expect(sticking).toBeHidden();
+  await expect(sheet).toBeHidden();
   await closeItem(page, title);
-  await expect(sticking).toBeVisible();
+  await expect(sheet).toBeVisible();
 });
 
 test("closes a task's document pulled down far enough, and springs back when let go early", async ({

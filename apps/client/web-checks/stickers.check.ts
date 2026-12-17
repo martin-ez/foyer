@@ -3,7 +3,15 @@ import { holdToLift } from "../src/design/tokens";
 import { expectOnAnotherDevice } from "./another-device";
 import { moveFingersApart } from "./fingers";
 import { fingerOn, middleOf, onPhone } from "./moving";
-import { freshPage, notePage, noteWithTask, openNotebookOf } from "./notes";
+import {
+  dropOffThePage,
+  freshPage,
+  message,
+  newNote,
+  notePage,
+  noteWithTask,
+  openNotebookOf,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -14,7 +22,9 @@ import {
   drag,
   itemLayer,
   lyingStill,
+  openSpace,
   openSpaceOfItsOwn,
+  openTaskDetails,
   sameMemberOnAnotherDevice,
   stickerOf,
 } from "./tasks";
@@ -140,6 +150,87 @@ test("moves the page, not a sticker, under a finger that moves as soon as it tou
   expect(Math.abs(after.x - before.x)).toBeLessThan(1);
   expect(Math.abs(after.y - before.y)).toBeLessThan(1);
   await expect(itemLayer(page, title)).toHaveCount(0);
+});
+
+test("takes a sticker off a note's page let go on the desk, and puts it back with Undo, on this device and another", async ({
+  page,
+}, testInfo) => {
+  const { note, title } = await taskOnANote(page);
+  const sticker = stickerOf(page, title);
+  const stuck = await boxOf(sticker);
+  const other = await sameMemberOnAnotherDevice(page, space);
+  await openNotebookOf(other, space);
+  await expect(notePage(other, note, 1)).toBeVisible();
+  await expect(stickerOf(other, title)).toBeVisible();
+
+  await dropOffThePage(page, notePage(page, note, 1), sticker);
+
+  await expect(sticker).toBeHidden();
+  await expect(message(page, `${title} is off this page`)).toBeVisible();
+  await saveScreenshot(page, testInfo, "sticker-taken-off");
+  await saved(page);
+  await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
+
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+
+  await expect(sticker).toBeVisible();
+  await lyingStill(sticker);
+  expect(await boxOf(sticker)).toEqual(stuck);
+  await saved(page);
+  await expectOnAnotherDevice(stickerOf(other, title)).toBeVisible();
+});
+
+test("takes a sticker off a note's page that a finger holds and carries to the screen's edge", async ({
+  page,
+}, testInfo) => {
+  const { note, title } = await taskOnANote(page);
+  const sticker = stickerOf(page, title);
+  const from = middleOf(await boxOf(sticker));
+  const finger = await fingerOn(page);
+  await finger.down(from);
+  await page.waitForTimeout(holdToLift + 200);
+  const steps = 10;
+  for (let step = 1; step <= steps; step++) {
+    await finger.move({ x: from.x - ((from.x - 1) * step) / steps, y: from.y });
+  }
+  await page.waitForTimeout(200);
+  await saveScreenshot(page, testInfo, "sticker-off-the-page");
+
+  await finger.up(200);
+
+  await expect(sticker).toBeHidden();
+  await expect(message(page, `${title} is off this page`)).toBeVisible();
+  await expect(notePage(page, note, 1)).toBeVisible();
+  await expect(freshPage(page)).toBeHidden();
+  await saved(page);
+});
+
+test("springs a task's sticker back to its place on the first page of the note it's under, let go off the page", async ({
+  page,
+}, testInfo) => {
+  const title = await addTask(page, `Cake ${Date.now()}`);
+  await openNotebookOf(page, space);
+  const note = `Party ${Date.now()}`;
+  await newNote(page, note);
+  await openSpace(page, space);
+  await openTaskDetails(page, title);
+  await page.getByLabel("Put it under another task").fill(note);
+  await page.getByRole("button", { name: `Put under “${note}”` }).click();
+  await closeItem(page, title);
+  await saved(page);
+  await openNotebookOf(page, space);
+  await expect(notePage(page, note, 1)).toBeVisible();
+  const sticker = stickerOf(page, title);
+  await lyingStill(sticker);
+  const stuck = await boxOf(sticker);
+
+  await dropOffThePage(page, notePage(page, note, 1), sticker);
+
+  await expect(message(page, `${title} is under this note`)).toBeVisible();
+  await lyingStill(sticker);
+  expect(await boxOf(sticker)).toEqual(stuck);
+  await saveScreenshot(page, testInfo, "sticker-sprung-back");
+  await saved(page);
 });
 
 test("zooms the page under two fingers that spread on a sticker", async ({ page }) => {
