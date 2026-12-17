@@ -14,8 +14,8 @@ export type LineLift = {
   cancelled(): void;
 };
 
-/** What lifts a line: a finger holding the line still, or its grip, which a pointer lifts as soon
- *  as it moves, or a finger holding it still. */
+/** What lifts a line: a finger or a mouse holding the line still, or its grip, which a pointer
+ *  lifts as soon as it moves, or a finger holding it still. */
 export type LiftedBy = "hold" | "grip";
 
 /** How far a finger or a pointer moves, in points, before holding stops counting, or before the
