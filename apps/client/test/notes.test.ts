@@ -272,11 +272,10 @@ describe("headOf", () => {
     });
   });
 
-  it("heads an untitled note's first page with the day it was made, as it's named", () => {
+  it("heads an untitled note's first page with its name alone, which says the day it was made", () => {
     process.env.TZ = "Europe/London";
     expect(headOf(first, { ...seeds, title: "" }, false, today, "en-GB")).toEqual({
       title: "Note, 29 November 2026",
-      day: "29 November 2026",
     });
   });
 
