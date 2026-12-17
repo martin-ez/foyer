@@ -15,6 +15,7 @@ import {
   dayInBrowser,
   itemLayer,
   listLines,
+  lyingStill,
   openFromList,
   openSpace,
   openSpaceOfItsOwn,
@@ -232,7 +233,9 @@ test(
     const row = (await boxOf(taskLine(page, "Bins out"))).height;
 
     await taskLine(page, "Party").hover();
-    const grip = await boxOf(page.getByRole("button", { name: "Move Party, or open its menu" }));
+    const handle = page.getByRole("button", { name: "Move Party, or open its menu" });
+    await lyingStill(handle);
+    const grip = await boxOf(handle);
     const at = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
@@ -265,7 +268,12 @@ test("lists a note holding tasks at its place, which opens it", async ({ page },
   await expect(page.getByText(`Under “${ideas}”`)).toBeVisible();
   await closeItem(page, cake);
 
-  await expect.poll(() => namesIn(page, space)).toEqual([first, ideas, cake]);
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${first}`, ideas, `[ ] ${cake}`]);
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("button", { name: `Note: ${ideas}` }) }),
+  ).toContainText("Note · 1 page");
   await saved(page);
   await saveScreenshot(page, testInfo, "note-in-space-list");
 });

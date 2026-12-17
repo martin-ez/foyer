@@ -16,6 +16,7 @@ import {
   createSpaceOfItsOwn,
   itemGone,
   listLines,
+  lyingStill,
   openApp,
   openDetails,
   openSpace,
@@ -71,7 +72,9 @@ async function liftRow(page: Page, title: string) {
 
 async function liftLine(page: Page, title: string) {
   await taskLine(page, title).hover();
-  const grip = await boxOf(page.getByRole("button", { name: `Move ${title}, or open its menu` }));
+  const handle = page.getByRole("button", { name: `Move ${title}, or open its menu` });
+  await lyingStill(handle);
+  const grip = await boxOf(handle);
   const start = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();

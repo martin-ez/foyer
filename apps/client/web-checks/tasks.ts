@@ -154,20 +154,24 @@ export async function openFromList(page: Page, title: string) {
 }
 
 /** The lines of the space `space`'s list, in order: a task's title after "[ ] ", or "[x] " once
- *  it's done, and any other line's words as typed. */
+ *  it's done, a note's or an event's title, and any other line's words as typed. */
 export async function listLines(page: Page, space: string): Promise<string[]> {
   const lines: string[] = [];
   for (const item of await page.getByRole("list", { name: space }).getByRole("listitem").all()) {
-    const field = item.getByRole("textbox");
-    const words =
-      (await field.count()) > 0
-        ? await field.first().inputValue()
-        : ((await item.textContent()) ?? "");
+    const words = await wordsOfLine(item);
     const tick = item.getByRole("checkbox");
     if ((await tick.count()) === 0) lines.push(words);
     else lines.push(`${(await tick.first().isChecked()) ? "[x]" : "[ ]"} ${words}`);
   }
   return lines;
+}
+
+async function wordsOfLine(line: Locator): Promise<string> {
+  const field = line.getByRole("textbox");
+  if ((await field.count()) > 0) return field.first().inputValue();
+  const title = line.getByRole("button", { name: /^(Note|Event): / });
+  if ((await title.count()) > 0) return (await title.first().textContent()) ?? "";
+  return (await line.textContent()) ?? "";
 }
 
 /** A task's sticker on the open page. */
