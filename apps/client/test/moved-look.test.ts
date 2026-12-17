@@ -29,6 +29,14 @@ describe("styleAt", () => {
       ),
     ).toEqual({ transform: "translateY(20px) scale(1.5)", opacity: "0.5" });
   });
+
+  it("grows a view in height alone", () => {
+    const folding = {
+      translateY: { at: [0, 1], is: [0, -20] },
+      scaleY: { at: [0, 1], is: [1, 0] },
+    };
+    expect(styleAt(folding, 0.25)).toEqual({ transform: "translateY(-5px) scaleY(0.75)" });
+  });
 });
 
 describe("valueOfRun", () => {

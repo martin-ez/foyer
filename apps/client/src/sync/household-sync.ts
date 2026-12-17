@@ -509,6 +509,14 @@ export class HouseholdSync {
     });
   }
 
+  /** Shows or hides a space's done tasks in its list, for everyone who sees it. */
+  setSpaceShowDone(spaceId: string, showDone: boolean): void {
+    this.#make(showDone ? "showing a space's done tasks" : "hiding a space's done tasks", {
+      case: "spaceSetShowDone",
+      value: { spaceId, showDone },
+    });
+  }
+
   /** Renames a personal or shared space. Spaces at the start and end of the name are dropped. */
   renameSpace(spaceId: string, name: string): void {
     const trimmed = name.trim();
@@ -2313,7 +2321,14 @@ export class HouseholdSync {
               : defaultSpaceColour(shown.map((space) => space.colour));
             spaces.set(
               spaceId,
-              create(SpaceSchema, { id: spaceId, kind, ownerId, name: numbered, colour: given }),
+              create(SpaceSchema, {
+                id: spaceId,
+                kind,
+                ownerId,
+                name: numbered,
+                colour: given,
+                showDone: true,
+              }),
             );
           }
           break;
@@ -2322,6 +2337,12 @@ export class HouseholdSync {
           const { spaceId, colour } = change.change.value;
           const space = spaces.get(spaceId);
           if (space) spaces.set(spaceId, { ...space, colour });
+          break;
+        }
+        case "spaceSetShowDone": {
+          const { spaceId, showDone } = change.change.value;
+          const space = spaces.get(spaceId);
+          if (space) spaces.set(spaceId, { ...space, showDone });
           break;
         }
         case "spaceRename": {

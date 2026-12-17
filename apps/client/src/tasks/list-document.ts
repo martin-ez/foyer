@@ -255,6 +255,76 @@ export function writeList(
   };
 }
 
+/** The done tasks of `done` a list leaves off its paper while it hides them: each done task with
+ *  nothing under it but tasks it leaves off too, so a task still to do never goes with its item.
+ *  Notes, events and lines of text always show. */
+export function hiddenDone(document: ListDocument, done: ReadonlySet<string>): Set<string> {
+  const hidden = new Set<string>();
+  const holdingShown = new Set<string>();
+  for (const stored of [...document.stored.values()].reverse()) {
+    if (stored.kind !== "item") continue;
+    const { item, parentId } = stored;
+    const hides = item.kind === ItemKind.TASK && done.has(item.id) && !holdingShown.has(item.id);
+    if (hides) hidden.add(item.id);
+    else holdingShown.add(parentId);
+  }
+  return hidden;
+}
+
+/** The lines as typed, `shown`, with the lines of `document` they leave off, `hidden`, put back
+ *  where they were, so that writing them keeps them: each after the line it followed, or the
+ *  nearest line before that one still there, among what's under its own item and a step in from
+ *  it, never taking in the lines after it. A hidden line whose item has gone goes with it. */
+export function withHidden(
+  document: ListDocument,
+  shown: readonly Line[],
+  hidden: ReadonlySet<string>,
+): Line[] {
+  const lines = [...shown];
+  if (hidden.size === 0) return lines;
+  const at = (id: string) => lines.findIndex((line) => line.id === id);
+  const under = (parent: number, index: number) => {
+    const depth = lines[parent]?.depth ?? 0;
+    return lines.slice(parent + 1, index + 1).every((line) => line.depth > depth);
+  };
+  document.lines.forEach((line, index) => {
+    const stored = document.stored.get(line.id);
+    if (!hidden.has(line.id) || stored?.kind !== "item") return;
+    const parent = stored.parentId === "" ? -1 : at(stored.parentId);
+    if (stored.parentId !== "" && parent < 0) return;
+    let anchor = parent;
+    for (let before = index - 1; before >= 0; before -= 1) {
+      const found = at(document.lines[before]?.id ?? "");
+      if (found < 0 || (parent >= 0 && found !== parent && !under(parent, found))) continue;
+      anchor = found;
+      break;
+    }
+    const depth = parent < 0 ? 0 : Math.min((lines[parent]?.depth ?? 0) + 1, listDepth);
+    let into = anchor + 1;
+    while ((lines[into]?.depth ?? -1) > depth) into += 1;
+    lines.splice(into, 0, { ...line, depth });
+  });
+  return lines;
+}
+
+/** The headings of `lines` whose sections hold tasks, every one of them `hidden`: a heading's
+ *  section runs to the next heading of its size or bigger. */
+export function allDoneHeadings(lines: readonly Line[], hidden: ReadonlySet<string>): Set<string> {
+  const allDone = new Set<string>();
+  lines.forEach((heading, index) => {
+    if (!isHeading(heading.kind)) return;
+    let tasks = 0;
+    for (const line of lines.slice(index + 1)) {
+      if (isHeading(line.kind) && sizeOf(line.kind) >= sizeOf(heading.kind)) break;
+      if (line.kind !== "task") continue;
+      if (!hidden.has(line.id)) return;
+      tasks += 1;
+    }
+    if (tasks > 0) allDone.add(heading.id);
+  });
+  return allDone;
+}
+
 /** Where the list offers a new task at the foot of a heading's section: after the last line of
  *  each section a heading of its size or bigger ends, and after the list's last line. A heading
  *  with nothing under it has no section, and so no foot. */

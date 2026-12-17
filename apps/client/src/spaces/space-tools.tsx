@@ -4,7 +4,7 @@ import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { describeSpaceCalendar } from "../calendar/google-calendar";
-import { MenuItem, MenuItems, MenuPanel, TitleMenu } from "../design/menu";
+import { MenuItem, MenuItems, MenuPanel, MenuSwitch, TitleMenu } from "../design/menu";
 import { colours, lines, radii, sizes, spacing } from "../design/tokens";
 import { Chip } from "../people/chip";
 import type { HouseholdSync } from "../sync/household-sync";
@@ -38,9 +38,9 @@ export function SpaceChips({
   );
 }
 
-/** A space's menu, at the end of its title row, to rename it, change its colour or archive it,
- *  saying under its items where the space's Google calendar stands for the member `memberId`.
- *  The Inbox has none. */
+/** A space's menu, at the end of its title row, to rename it, change its colour, show or hide its
+ *  done tasks or archive it, for everyone in a shared space as its heading says, saying under its
+ *  items where the space's Google calendar stands for the member `memberId`. The Inbox has none. */
 export function SpaceMenu({
   space,
   memberId,
@@ -50,7 +50,10 @@ export function SpaceMenu({
   space: Space;
   memberId: string;
   members: readonly Member[];
-  sync: Pick<HouseholdSync, "nameProblem" | "renameSpace" | "setSpaceColour" | "archiveSpace">;
+  sync: Pick<
+    HouseholdSync,
+    "nameProblem" | "renameSpace" | "setSpaceColour" | "setSpaceShowDone" | "archiveSpace"
+  >;
 }) {
   const [menu, setMenu] = useState<"closed" | "open" | "renaming" | "colouring">("closed");
   if (space.kind === SpaceKind.INBOX) return null;
@@ -58,14 +61,24 @@ export function SpaceMenu({
 
   return (
     <TitleMenu
-      label="This space: rename, change its colour or archive"
+      label="This space: rename, change its colour, show its done tasks or archive"
       open={menu !== "closed"}
       onToggle={() => setMenu(menu === "closed" ? "open" : "closed")}
     >
       {menu === "open" ? (
-        <MenuItems note={describeSpaceCalendar(space, memberId, members) ?? undefined}>
+        <MenuItems
+          heading={
+            space.kind === SpaceKind.SHARED ? `${space.name} · for everyone in it` : undefined
+          }
+          note={describeSpaceCalendar(space, memberId, members) ?? undefined}
+        >
           <MenuItem title="Rename" onPress={() => setMenu("renaming")} />
           <MenuItem title="Change colour" onPress={() => setMenu("colouring")} />
+          <MenuSwitch
+            title="Show done tasks"
+            on={space.showDone}
+            onPress={() => sync.setSpaceShowDone(space.id, !space.showDone)}
+          />
           <MenuItem
             title="Archive"
             onPress={() => {

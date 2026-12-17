@@ -9,7 +9,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { useReduceMotion } from "./motion";
+import { reducingMotion, useReduceMotion } from "./motion";
 import { Motion, MovedView } from "./motion-value";
 import type { MovedLook } from "./moved-look";
 import { Picture, type PictureName } from "./pictures";
@@ -111,12 +111,24 @@ export function PictureMenu({
   );
 }
 
-/** A title menu's items, listed under its dots, with a `note` under them when there's something
- *  to say about what the menu is for, such as where a space's calendar stands. */
-export function MenuItems({ note, children }: { note?: string; children: ReactNode }) {
+/** A title menu's items, listed under its dots, with a `heading` over them when it says whom they
+ *  change things for, and a `note` under them when there's something to say about what the menu
+ *  is for, such as where a space's calendar stands. */
+export function MenuItems({
+  heading,
+  note,
+  children,
+}: {
+  heading?: string;
+  note?: string;
+  children: ReactNode;
+}) {
   return (
     <View style={[styles.under, styles.items]}>
-      <View accessibilityRole="menu">{children}</View>
+      {heading ? <Text style={styles.heading}>{heading}</Text> : null}
+      <View accessibilityRole="menu" aria-label={heading}>
+        {children}
+      </View>
       {note ? <Text style={styles.note}>{note}</Text> : null}
     </View>
   );
@@ -131,6 +143,43 @@ export function MenuItem({ title, onPress }: { title: string; onPress: () => voi
       style={({ pressed }) => [styles.item, pressed ? styles.pressed : null]}
     >
       <Text style={text.message}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** One of a title menu's items that turns a setting on or off, named by its `title`, with a switch
+ *  at its end whose knob slides over at Touch as it turns `on`. */
+export function MenuSwitch({
+  title,
+  on,
+  onPress,
+}: {
+  title: string;
+  on: boolean;
+  onPress: () => void;
+}) {
+  const [knob] = useState(() => new Motion(on ? 1 : 0));
+  const was = useRef(on);
+  useLayoutEffect(() => {
+    if (was.current === on) return;
+    was.current = on;
+    if (reducingMotion()) knob.set(on ? 1 : 0);
+    else knob.to(on ? 1 : 0, paces.touch);
+  });
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={title}
+      aria-checked={on}
+      onPress={onPress}
+      style={({ pressed }) => [styles.item, styles.switchItem, pressed ? styles.pressed : null]}
+    >
+      <Text style={[text.message, styles.switchTitle]}>{title}</Text>
+      <View aria-hidden style={[styles.toggle, on ? styles.toggleOn : null]}>
+        <MovedView motion={knob} look={sliding} style={styles.knob}>
+          {null}
+        </MovedView>
+      </View>
     </Pressable>
   );
 }
@@ -273,6 +322,9 @@ export function LiftedMenuItem({
   );
 }
 
+const sliding: MovedLook = {
+  translateX: { at: [0, 1], is: [0, sizes.toggle.width - sizes.toggle.height] },
+};
 const lifting = { at: [0, 1], is: [liftedMenu.scale, 1] };
 const fading: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
 const liftingDown: MovedLook = {
@@ -330,6 +382,12 @@ const styles = StyleSheet.create({
   reach: { position: "absolute", top: 0, bottom: 0, width: 0 },
   under: { ...sheet, position: "absolute", top: "100%", right: 0 },
   items: { minWidth: sizes.panel / 2, paddingVertical: spacing.extraSmall },
+  heading: {
+    ...text.detail,
+    paddingHorizontal: spacing.medium,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.extraSmall,
+  },
   note: {
     ...text.detail,
     maxWidth: sizes.panel / 2,
@@ -343,5 +401,27 @@ const styles = StyleSheet.create({
   panel: { width: sizes.panel, maxHeight: sizes.panel },
   inside: { gap: spacing.small, padding: spacing.small },
   item: { ...choice, borderRadius: radii.sticker },
+  switchItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.medium,
+    minWidth: (sizes.panel * 3) / 4,
+  },
+  switchTitle: { flex: 1 },
+  toggle: {
+    width: sizes.toggle.width,
+    height: sizes.toggle.height,
+    padding: (sizes.toggle.height - sizes.toggle.knob) / 2,
+    borderRadius: radii.round,
+    backgroundColor: colours.rule,
+  },
+  toggleOn: { backgroundColor: colours.black },
+  knob: {
+    width: sizes.toggle.knob,
+    height: sizes.toggle.knob,
+    borderRadius: radii.round,
+    backgroundColor: colours.sticker,
+    boxShadow: boxShadow(depth.stuck),
+  },
   pressed: { backgroundColor: colours.shade },
 });

@@ -114,7 +114,7 @@ test("says who sees a space, renames and archives it from its menu, and restores
     await expect(page.getByText("Personal", { exact: true })).toBeHidden();
   }
 
-  const menuName = "This space: rename, change its colour or archive";
+  const menuName = "This space: rename, change its colour, show its done tasks or archive";
   const menu = page.getByRole("button", { name: menuName });
   const archive = page.getByRole("menuitem", { name: "Archive" });
   await menu.click();

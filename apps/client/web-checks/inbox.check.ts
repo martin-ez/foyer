@@ -31,7 +31,9 @@ test("shows the Inbox as the member's own, with what waits to be sorted and sinc
   await expect(viewTitle(page)).toHaveText("Inbox");
   await expect(page.getByRole("img", { name: /^Seen by / })).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "This space: rename, change its colour or archive" }),
+    page.getByRole("button", {
+      name: "This space: rename, change its colour, show its done tasks or archive",
+    }),
   ).toHaveCount(0);
 
   const yesterday = await dayInBrowser(page, -1);
