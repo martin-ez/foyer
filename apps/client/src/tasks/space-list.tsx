@@ -418,8 +418,6 @@ function subtasksSaid({ done, all }: { done: number; all: number }): string {
   return `${done} of ${all} subtasks done`;
 }
 
-/** The line that adds a task to a section, `onAdd` with a tap, or with the words the Pencil writes
- *  on it, `onWritten`. */
 function NewTask({
   onAdd,
   onWritten,
@@ -454,7 +452,6 @@ function NewTask({
   );
 }
 
-/** The room under a list's last line, where the Pencil writes a task at its end, `onWritten`. */
 function WrittenBelow({
   writable,
   onWritten,

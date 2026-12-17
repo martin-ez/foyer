@@ -30,10 +30,9 @@ export function useTaskWords({
   return words;
 }
 
-/** A line where the Pencil writes a new task, `writable` while the place can take one: the words
- *  written wait in it in `look`, after a task's ring, `ring` wide, in a column `column` wide and
- *  `height` tall. While nothing is written, it shows `mark` in the column and `children` after it.
- *  `fills` stretches it to the height of the view holding it, for the Pencil to write anywhere. */
+/** A line where the Pencil writes a new task while `writable`, its words waiting in `look` after a
+ *  task's ring, in a column `column` wide and `height` tall, where `mark` and `children` show until
+ *  a word is written. `fills` stretches it to the view holding it. */
 export function WrittenTask({
   writing,
   writable,
