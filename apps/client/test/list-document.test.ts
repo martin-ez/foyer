@@ -443,6 +443,17 @@ describe("writing under a task", () => {
     expect(drawn(typeText(top, rules, "# cages").lines).at(-1)).toBe("cages");
   });
 
+  it("keeps lines pasted under a task tasks, their Markdown as typed", () => {
+    const made = pressReturn(typingIn(document, "measure", 7), rules);
+    const pasted = typeText(made, rules, "Prime the wood\n# Sand it\n- Paint it");
+    expect(drawn(pasted.lines).slice(1, 5)).toEqual([
+      "  [ ] measure",
+      "  [ ] Prime the wood",
+      "  [ ] # Sand it",
+      "  [ ] - Paint it",
+    ]);
+  });
+
   it("takes an empty line under a task away with ⌫, the caret at the end of the line above", () => {
     const made = pressReturn(typingIn(document, "measure", 7), rules);
     const back = backspaceAtStart(made, rules);

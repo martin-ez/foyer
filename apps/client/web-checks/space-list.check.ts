@@ -3,6 +3,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
 import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
+import { onPhone } from "./moving";
 import { newNote, openNotebookOf } from "./notes";
 import { openFoyerAgain } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -12,6 +13,7 @@ import {
   addTask,
   boxOf,
   bundleBuildTimeout,
+  clickWords,
   closeItem,
   dayInBrowser,
   itemLayer,
@@ -284,6 +286,8 @@ test("lists only a task's items under it, writes text under it in its document, 
   await expect(under).toContainText("Text and headings go in its document");
   await expect(under.getByRole("menuitem")).toHaveCount(2);
   await expect(under.getByRole("menuitem", { name: "Task", exact: true })).toBeVisible();
+  if (onPhone(page)) await expect(under).not.toContainText("⌘ Return");
+  else await expect(under).toContainText("⌘ Return");
   await saveScreenshot(page, testInfo, "space-list-under-a-task");
   await under.getByRole("menuitem", { name: /^Open the task to write/ }).click();
 
@@ -300,9 +304,16 @@ test("lists only a task's items under it, writes text under it in its document, 
   await page.keyboard.press("Escape");
   await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1);
   await expect(openBed).toBeVisible();
-  await expect(page.getByRole("button", { name: `Open ${measure}`, exact: true })).toHaveCount(0);
+  const openMeasure = page.getByRole("button", { name: `Open ${measure}`, exact: true });
+  await expect(openMeasure).toHaveCount(0);
   await saved(page);
   await saveScreenshot(page, testInfo, "space-list-task-holding-text");
+  if (!onPhone(page)) {
+    await taskLine(page, measure).hover();
+    await expect(openMeasure).toBeVisible();
+    await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1);
+    await expect(openMeasure).toHaveCount(0);
+  }
 
   await openBed.click();
   await expect(itemLayer(page, bed)).toBeVisible();
@@ -318,6 +329,50 @@ test("lists only a task's items under it, writes text under it in its document, 
   await saveScreenshot(page, testInfo, "today-task-holding-text");
   await taskRow(page, bed).click();
   await expect(itemLayer(page, bed)).toBeVisible();
+});
+
+test("opens a task to write in it with ⌘Return from an empty line under it, leaving no line in the list", async ({
+  page,
+}) => {
+  const fence = "Paint the fence";
+  const coats = "Two coats, the green.";
+  await page.keyboard.type(`[ ] ${fence}`);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ControlOrMeta+Enter");
+
+  await expect(itemLayer(page, fence)).toBeVisible();
+  await expect(caretField(page)).toHaveValue("");
+  await page.keyboard.type(coats);
+  const lines = itemLayer(page, fence).getByRole("textbox");
+  await expect.poll(() => lines.evaluateAll(valuesOf)).toEqual([coats]);
+  await saved(page);
+  await closeItem(page, fence);
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${fence}`]);
+});
+
+test("offers only a task under a note in its list, its text going on the note's pages", async ({
+  page,
+}) => {
+  const cake = await addTask(page, `Order the cake ${Date.now()}`);
+  const ideas = `Party ideas ${Date.now()}`;
+  await openNotebookOf(page, space);
+  await newNote(page, ideas);
+  await openSpace(page, space);
+  await openTaskDetails(page, cake);
+  await page.getByLabel("Put it under another task").fill(ideas);
+  await page.getByRole("button", { name: `Put under “${ideas}”` }).click();
+  await closeItem(page, cake);
+
+  await clickWords(taskLine(page, cake));
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+
+  const under = page.getByRole("menu", { name: "Under a note", exact: true });
+  await expect(under).toContainText("Text and headings go on its pages");
+  await expect(under.getByRole("menuitem")).toHaveCount(1);
+  await expect(under.getByRole("menuitem", { name: "Task", exact: true })).toBeVisible();
 });
 
 function valuesOf(fields: Element[]) {
