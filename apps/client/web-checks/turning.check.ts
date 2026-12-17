@@ -154,7 +154,6 @@ test(
     await expect(await documentLine(page, packing, socks)).toBeAttached();
     await closeItem(page, packing);
     await closeItem(page, trip);
-    await page.getByRole("button", { name: `Hide the item in ${trip}` }).click();
     await openFromList(page, trip);
     await openFromDocument(page, trip, packing);
     await openDetails(page, packing);
@@ -171,7 +170,7 @@ test(
     await expect(await documentLine(page, packing, socks)).toBeVisible();
     await closeItem(page, packing);
     await expect(
-      itemLayer(page, trip).getByRole("button", { name: packing, exact: true }),
+      itemLayer(page, trip).getByRole("button", { name: `Event: ${packing}`, exact: true }),
     ).toBeVisible();
     await closeItem(page, trip);
 

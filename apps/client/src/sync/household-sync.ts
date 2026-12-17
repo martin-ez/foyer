@@ -1247,12 +1247,13 @@ export class HouseholdSync {
           const title = edit.title.trim();
           placed.set(itemId, parentId);
           const value = { itemId, kind: ItemKind.TASK, spaceId, title };
+          const onNote = items.get(parentId)?.kind === ItemKind.NOTE;
           const under: ChangeInit[] =
             parentId === ""
               ? []
               : [
                   { case: "itemSetParent", value: { itemId, parentId } },
-                  ...this.#stickOnBody(parentId, itemId, StickerKind.TASK, layout),
+                  ...(onNote ? this.#stickOnBody(parentId, itemId, StickerKind.TASK, layout) : []),
                 ];
           return [
             { case: "itemCreate", value },

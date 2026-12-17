@@ -83,6 +83,14 @@ describe("documentLines", () => {
     ]);
   });
 
+  it("shows a note under it with no title by the name the notebook gives it", () => {
+    const entries = documentEntries(party.id, [], [under(party.id, "n1", "M", "", ItemKind.NOTE)]);
+
+    expect(documentLines(party, entries)).toEqual([
+      { id: "n1", kind: "note", depth: 0, text: "Note" },
+    ]);
+  });
+
   it("starts an event's document with its description", () => {
     const entries = documentEntries(dinner.id, [line("l1", dinner.id, "M", "Bring wine")], []);
 

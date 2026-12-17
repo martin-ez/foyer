@@ -523,6 +523,36 @@ describe("a space's list lines", () => {
     expect(sync.getState().items.get(paint)?.title).toBe("Paint");
   });
 
+  it("adds a task typed under a task with no page for it, and under a note on the note's first page", () => {
+    const paint = "019a8f4e-5c00-7000-8000-0000000000c3";
+    const brushes = "019a8f4e-5c00-7000-8000-0000000000c4";
+    const plans = "019a8f4e-5c00-7000-8000-0000000000c5";
+    const tins = "019a8f4e-5c00-7000-8000-0000000000c6";
+    const note = { id: plans, spaceId: home.id, title: "Plans", position: "W" };
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, home),
+        itemRow(3, { id: paint, spaceId: home.id, title: "Paint", position: "V" }),
+        { seq: 4n, row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } },
+      ],
+      4,
+    );
+
+    sync.editList(home.id, [
+      { kind: "addTask", itemId: brushes, parentId: paint, position: "V", title: "Brushes" },
+      { kind: "addTask", itemId: tins, parentId: plans, position: "V", title: "Tins" },
+    ]);
+
+    expect(listOf(home.id, paint)).toEqual([brushes]);
+    expect(listOf(home.id, plans)).toEqual([tins]);
+    const stuck = [...sync.getState().stickers.values()];
+    expect(stuck.map(({ pageId, itemId }) => [pageId, itemId])).toEqual([
+      [itemPageId(plans), tins],
+    ]);
+    expect(sync.getState().pages.has(itemPageId(paint))).toBe(false);
+  });
+
   it("moves the lines under a task with it into another space, and deletes them with it", () => {
     const paint = "019a8f4e-5c00-7000-8000-0000000000c3";
     const garden = { id: "019a8f4e-5c00-7000-8000-0000000000a3", name: "Garden" };
