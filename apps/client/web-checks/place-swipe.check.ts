@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import { restingBoxOf } from "./calendar-pages";
 import { fingerOn, onPhone, openCard, titleHandle } from "./moving";
 import { notebookInCorner, notebookOnItsOwn } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { boxOf, bundleBuildTimeout, openApp, viewTitle } from "./tasks";
+import { bundleBuildTimeout, openApp, viewTitle } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -10,7 +11,7 @@ test.beforeEach(() => {
 
 async function swipeTitleRow(page: Page, share: number, { holding = false, quick = false } = {}) {
   const finger = await fingerOn(page);
-  const title = await boxOf(titleHandle(page));
+  const title = await restingBoxOf(page, titleHandle(page));
   const { width = 0 } = page.viewportSize() ?? {};
   const row = onPhone(page) ? width : width / 2;
   const from = { x: share < 0 ? row * 0.8 : row * 0.2, y: title.y + title.height / 2 };
