@@ -83,7 +83,9 @@ export type LineLook = {
 };
 
 /** How a place sets its lines: each kind's look, the ink and family of their words, how far a step
- *  in goes, how wide the column before a list item's words is, and a task's ring. */
+ *  in goes, how wide the column before a list item's words is, a task's ring, and the thread a
+ *  line stepped in hangs from, run down from the ring of each line it's under, for the kinds that
+ *  `threaded` says, if any. */
 export type LineLooks = {
   of(kind: LineKind): LineLook;
   colour: string;
@@ -91,6 +93,7 @@ export type LineLooks = {
   step: number;
   marker: number;
   ring: number;
+  thread?: { width: number; colour: string; threaded(kind: LineKind): boolean };
 };
 
 type Part = { key: string; fresh: boolean; by: number };
@@ -605,6 +608,7 @@ const along: MovedLook = { translateX: { at: [0, 1], is: [0, 1] } };
 const across: MovedLook = { translateY: { at: [0, 1], is: [0, 1] } };
 const showing: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
 const sizing: MovedLook = { scale: { at: [0, 1], is: [0, 1] } };
+const drawingDown: MovedLook = { scaleY: { at: [0, 1], is: [0, 1] } };
 
 type Swiping = { from: number; taken: number; across: number };
 
@@ -675,23 +679,29 @@ function EditedLine({
     sizing: new Motion(1),
     marking: new Motion(1),
     gone: new Motion(0),
+    threading: new Motion(1),
   }));
   const [gone, setGone] = useState<{ marker: string; left: number } | null>(null);
   const ink = useTickInk(done);
   const typed = isTyped(line.kind);
   const marked = line.kind === "task" || !typed || marker !== null;
   const start = line.depth * looks.step + (marked ? looks.marker : 0);
+  const threads = looks.thread?.threaded(line.kind) ? line.depth : 0;
   const swiping = useRef<Swiping | null>(null);
   const depth = useRef(line.depth);
   depth.current = line.depth;
-  const was = useRef({ start, size: look.size, marked, marker });
+  const was = useRef({ start, size: look.size, marked, marker, depth: line.depth });
 
   const followFinger = (now: Swiping) =>
     moves.along.set(now.across / scale() - (depth.current - now.from) * looks.step);
 
   useLayoutEffect(() => {
     const before = was.current;
-    was.current = { start, size: look.size, marked, marker };
+    was.current = { start, size: look.size, marked, marker, depth: line.depth };
+    if (threads > 0 && line.depth > before.depth && !reducingMotion()) {
+      moves.threading.set(0);
+      moves.threading.to(1, paces.touch);
+    }
     const now = swiping.current;
     if (now) {
       followFinger(now);
@@ -801,6 +811,16 @@ function EditedLine({
               style={[{ paddingBottom: look.below ?? 0 }, moving.hidden ? styles.hidden : null]}
             >
               <View {...hold} style={raised ? styles.raised : null}>
+                {threads > 0 && looks.thread ? (
+                  <Threads
+                    count={threads}
+                    looks={looks}
+                    thread={looks.thread}
+                    drawing={moves.threading}
+                    above={first ? 0 : look.above}
+                    below={after === null ? (look.below ?? 0) : 0}
+                  />
+                ) : null}
                 <View
                   {...swipe}
                   role={listed ? "listitem" : undefined}
@@ -969,6 +989,45 @@ function EditedLine({
   );
 }
 
+/** The threads a line `count` steps in hangs from, one under the ring of each line it's under,
+ *  running from the gap above it to the gap below, so that they join the threads of the lines
+ *  around it. The one under the line it's right under draws down as `drawing` goes to 1. */
+function Threads({
+  count,
+  looks,
+  thread,
+  drawing,
+  above,
+  below,
+}: {
+  count: number;
+  looks: LineLooks;
+  thread: NonNullable<LineLooks["thread"]>;
+  drawing: Motion;
+  above: number;
+  below: number;
+}) {
+  const style = (level: number) => [
+    styles.thread,
+    {
+      left: level * looks.step + (looks.ring - thread.width) / 2,
+      width: thread.width,
+      backgroundColor: thread.colour,
+    },
+  ];
+  const levels = Array.from({ length: count - 1 }, (_, level) => level);
+  return (
+    <View aria-hidden style={[styles.threads, { top: -above, bottom: -below }]}>
+      {levels.map((level) => (
+        <View key={level} style={style(level)} />
+      ))}
+      <MovedView motion={drawing} look={drawingDown} style={style(count - 1)}>
+        {null}
+      </MovedView>
+    </View>
+  );
+}
+
 function TaskRing({
   title,
   size,
@@ -1023,6 +1082,8 @@ function OpenArrow({
 
 const styles = StyleSheet.create({
   line: { position: "relative" },
+  threads: { position: "absolute", left: 0, right: 0, pointerEvents: "none" },
+  thread: { position: "absolute", top: 0, bottom: 0, transformOrigin: "left top" },
   hidden: { opacity: 0 },
   lifted: { position: "absolute", zIndex: 2, pointerEvents: "none" },
   raised: { zIndex: 1 },
