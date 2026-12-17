@@ -12,8 +12,10 @@ import {
   papers,
   putNotebookBack,
   stickList,
+  stickOnNotebookPage,
 } from "../web-checks/notes";
-import { openHousehold, restingBoxOf, tap, test, untilStill } from "./motion";
+import { stickerOf } from "../web-checks/tasks";
+import { openHousehold, restingBoxOf, spaces, tap, test, untilStill } from "./motion";
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);
@@ -189,5 +191,67 @@ test("rolls the list up into a blank sticker and fades it as it's dropped", asyn
     },
     act: () => page.keyboard.press("Escape"),
     arrived: () => expect(blankSticker(page)).toHaveCount(0),
+  });
+});
+
+test("carries a sticker across a notebook page and lands it where it's let go", async ({
+  page,
+  measure,
+}) => {
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  const title = spaces.House[5];
+  await stickOnNotebookPage(page, freshPage(page), title, undefined, { x: 0.5, y: 0.4 });
+  const sticker = stickerOf(page, title);
+  let from = { x: 0, y: 0 };
+  let by = 0;
+  await measure("carries a sticker across a notebook page", {
+    prepare: async () => {
+      const paper = await restingBoxOf(page, freshPage(page));
+      from = middleOf(await restingBoxOf(page, sticker));
+      by = (from.y < paper.y + paper.height / 2 ? 1 : -1) * paper.height * 0.2;
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+    },
+    act: async () => {
+      for (let step = 1; step <= 12; step++) {
+        await page.waitForTimeout(16);
+        await page.mouse.move(from.x, from.y + (by * step) / 12);
+      }
+      await page.mouse.up();
+    },
+    arrived: () =>
+      expect
+        .poll(async () => Math.abs(middleOf(await restingBoxOf(page, sticker)).y - from.y))
+        .toBeGreaterThan(Math.abs(by) / 2),
+  });
+});
+
+test("peels a sticker off a notebook page as it's let go on the desk", async ({
+  page,
+  measure,
+}) => {
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  const title = spaces.House[4];
+  const sticker = stickerOf(page, title);
+  let from = { x: 0, y: 0 };
+  let desk = 0;
+  await measure("peels a sticker off a notebook page", {
+    prepare: async () => {
+      if ((await sticker.count()) === 0) await stickOnNotebookPage(page, freshPage(page), title);
+      desk = (await restingBoxOf(page, freshPage(page))).x;
+      from = middleOf(await restingBoxOf(page, sticker));
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+    },
+    act: async () => {
+      for (let step = 1; step <= 12; step++) {
+        await page.waitForTimeout(16);
+        await page.mouse.move(from.x - ((from.x - desk - 4) * step) / 12, from.y);
+      }
+      await page.mouse.up();
+    },
+    arrived: () => expect(sticker).toHaveCount(0),
   });
 });

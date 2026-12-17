@@ -273,6 +273,13 @@ function completionRow(
   return { seq: BigInt(seq), row: { case: "completion", value: completion } };
 }
 
+function debtStatementRow(
+  seq: number,
+  statement: { id: string; itemId: string; on: string; balance: bigint; rate?: number },
+): RowInit {
+  return { seq: BigInt(seq), row: { case: "debtStatement", value: statement } };
+}
+
 function onPages({ change }: Pick<Change, "change">): boolean {
   return (
     change.case === "pageCreate" ||
@@ -389,10 +396,12 @@ describe("catching up", () => {
     expect(names()).toEqual(["Inbox", "Personal", "Shared", "Later shared"]);
   });
 
-  it("keeps the Budget space and its items apart, and leaves out its lines and its bills' ticks", () => {
+  it("keeps the Budget space and its items apart, and leaves out its lines, its bills' ticks and its debts' statements", () => {
     const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
     const rent = "019a8f4e-5c00-7000-8000-0000000000d1";
+    const card = "019a8f4e-5c00-7000-8000-0000000000d2";
     const value = { id: rent, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Rent" };
+    const debt = { id: card, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Credit card" };
     startUpToDate(
       [
         spaceRow(1, inbox),
@@ -400,16 +409,23 @@ describe("catching up", () => {
         { seq: 3n, row: { case: "item", value } },
         lineRow(4, { id: newId(), spaceId: budget.id, markdown: "Home" }),
         completionRow(5, { id: newId(), itemId: rent, doneBy: me, occurrence: "2026-12-01" }),
+        { seq: 6n, row: { case: "item", value: debt } },
+        debtStatementRow(7, { id: newId(), itemId: card, on: "2026-12-01", balance: 840000n }),
       ],
-      5,
+      7,
     );
 
-    const { spaces, archivedSpaces, budget: kept, budgetItems } = sync.getState();
-    const { items, listLines, completions } = sync.getState();
+    const state = sync.getState();
+    const { spaces, archivedSpaces, budget: kept, items, listLines, completions } = state;
     expect([...spaces, ...archivedSpaces].map(({ name }) => name)).toEqual([""]);
     expect(kept).toMatchObject({ id: budget.id, name: "Budget" });
-    expect([...budgetItems.values()].map(({ title }) => title)).toEqual(["Rent"]);
-    expect([items.size, listLines.size, completions.size]).toEqual([0, 0, 0]);
+    expect([...state.budgetItems.values()].map(({ title }) => title)).toEqual([
+      "Rent",
+      "Credit card",
+    ]);
+    expect([items.size, listLines.size, completions.size, state.debtStatements.size]).toEqual([
+      0, 0, 0, 0,
+    ]);
   });
 
   it("keeps the newer of two versions of a row, whichever arrives first", () => {
@@ -5315,6 +5331,23 @@ describe("keeping the household on the device", () => {
     store = new KeptInMemory();
     date = today;
     launch();
+  });
+
+  it("keeps a Debt's statements, and forgets one once it's deleted", async () => {
+    const statement = "019a8f4e-5c00-7000-8000-0000000000e1";
+    const itemId = "019a8f4e-5c00-7000-8000-0000000000d2";
+    const set = { id: statement, itemId, on: "2026-12-01", balance: 840000n, rate: 1990 };
+    await caughtUp([spaceRow(1, inbox), debtStatementRow(2, set)], 2);
+
+    expect(store.rows.get(`debtStatement ${statement}`)?.row.row).toMatchObject({
+      case: "debtStatement",
+      value: { itemId, balance: 840000n, rate: 1990 },
+    });
+
+    const deleted = { kind: RowKind.DEBT_STATEMENT, id: statement };
+    household().update({ seq: 3n, row: { case: "deleted", value: deleted } });
+
+    expect(store.rows.has(`debtStatement ${statement}`)).toBe(false);
   });
 
   it("starts from what it kept before connecting, and catches up from where it was", async () => {

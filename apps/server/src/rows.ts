@@ -7,6 +7,7 @@ import {
   OtherCalendarSchema,
   OtherEventSchema,
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import { DebtStatementSchema } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import { Input, type Stroke, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import {
   BudgetKind,
@@ -38,7 +39,8 @@ export type RowKey = {
     | "stroke"
     | "other_calendar"
     | "other_event"
-    | "list_line";
+    | "list_line"
+    | "debt_statement";
   id: string;
 };
 
@@ -70,7 +72,7 @@ export function nextSeqs(sql: SqlStorage, count: number): number[] {
 const pulledTables = [
   ["members", "spaces", "pages", "google_connections"],
   ["items", "stickers", "completions", "tombstones", "hidden_rows"],
-  ["text_groups", "text_blocks", "list_lines"],
+  ["text_groups", "text_blocks", "list_lines", "debt_statements"],
   ["other_calendars", "other_events"],
 ];
 
@@ -231,6 +233,11 @@ function readCurrentRows(
       return readAs(`${selectOtherEvents} WHERE other_events.id IN ${inJson}`, otherEventRow);
     case "list_line":
       return readAs(`${selectListLines} WHERE list_lines.id IN ${inJson}`, listLineRow);
+    case "debt_statement":
+      return readAs(
+        `${selectDebtStatements} WHERE debt_statements.id IN ${inJson}`,
+        debtStatementRow,
+      );
   }
 }
 
@@ -366,6 +373,18 @@ type CompletionRow = {
   owner_id: string | null;
 };
 
+type DebtStatementRow = {
+  id: string;
+  item_id: string;
+  day: string;
+  balance: number;
+  rate: number | null;
+  set_at: number;
+  set_by: string;
+  seq: number;
+  owner_id: string | null;
+};
+
 type TextGroupRow = {
   id: string;
   page_id: string;
@@ -481,6 +500,13 @@ const completionColumns = `completions.id, completions.item_id, completions.occu
 
 const selectCompletions = `SELECT ${completionColumns}, spaces.owner_id FROM ${completionsWithOwner}`;
 
+const debtStatementColumns = `debt_statements.id, debt_statements.item_id, debt_statements.day,
+  debt_statements.balance, debt_statements.rate, debt_statements.set_at, debt_statements.set_by,
+  debt_statements.seq`;
+
+const selectDebtStatements = `SELECT ${debtStatementColumns}, spaces.owner_id FROM debt_statements
+  JOIN items ON items.id = debt_statements.item_id JOIN spaces ON spaces.id = items.space_id`;
+
 const textGroupsWithOwner = `text_groups JOIN pages ON pages.id = text_groups.page_id
   ${joinPageSpace} WHERE (pages.kind != 'item' OR page_items.id IS NOT NULL)`;
 
@@ -576,6 +602,7 @@ const rowKinds = {
   other_calendar: RowKind.OTHER_CALENDAR,
   other_event: RowKind.OTHER_EVENT,
   list_line: RowKind.LIST_LINE,
+  debt_statement: RowKind.DEBT_STATEMENT,
 } as const;
 
 const googleConnectionStates = {
@@ -625,6 +652,11 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     (completion) => completion.item_id,
     seenAmong(seenItemsAmong),
   ).map(completionRow);
+  const debtStatements = keepSeen(
+    changedIn<Unowned<DebtStatementRow>>("debt_statements", debtStatementColumns),
+    (statement) => statement.item_id,
+    seenAmong(seenItemsAmong),
+  ).map(debtStatementRow);
   const googleConnections = readAll<GoogleConnectionRow>(
     sql,
     `${selectGoogleConnections} WHERE seq > ? AND seq <= ? AND member_id = ?`,
@@ -679,6 +711,7 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     ...listLines,
     ...stickers,
     ...completions,
+    ...debtStatements,
     ...googleConnections,
     ...textGroups,
     ...textBlocks,
@@ -849,6 +882,25 @@ function completionRow(completion: CompletionRow): VisibleRow {
   return {
     row: create(RowSchema, { seq: BigInt(completion.seq), row: { case: "completion", value } }),
     visibleTo: completion.owner_id,
+  };
+}
+
+function debtStatementRow(statement: DebtStatementRow): VisibleRow {
+  const value = create(DebtStatementSchema, {
+    id: statement.id,
+    itemId: statement.item_id,
+    on: statement.day,
+    balance: BigInt(statement.balance),
+    ...(statement.rate === null ? {} : { rate: statement.rate }),
+    setAt: timestampFromMs(statement.set_at),
+    setBy: statement.set_by,
+  });
+  return {
+    row: create(RowSchema, {
+      seq: BigInt(statement.seq),
+      row: { case: "debtStatement", value },
+    }),
+    visibleTo: statement.owner_id,
   };
 }
 

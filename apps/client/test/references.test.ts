@@ -8,7 +8,7 @@ import {
   StickerSchema,
 } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { describe, expect, it } from "vitest";
-import { referencesOn, stickable } from "../src/page/references";
+import { offFreePage, stickable } from "../src/page/references";
 
 const home = "019a8f4e-5c00-7000-8000-0000000000a1";
 const archived = "019a8f4e-5c00-7000-8000-0000000000a2";
@@ -53,37 +53,21 @@ const dinner = item("dinner", "Birthday dinner", {
 const old = item("old", "Birthday last year", { spaceId: archived });
 const notePage = itemPageId(ideas.id);
 
-describe("referencesOn", () => {
-  it("lists the stickers of items the member sees on a page, in the order they stack", () => {
-    const stickers = [
-      sticker("s1", notePage, scarf.id, 20),
-      sticker("s2", notePage, party.id, 10),
-      sticker("s3", itemPageId(party.id), dinner.id),
-    ];
-
-    const references = referencesOn(notePage, stickers, byId(ideas, party, scarf, dinner));
-
-    expect(references.map(({ sticker, item }) => [sticker.id, item.title])).toEqual([
-      ["s2", "Party"],
-      ["s1", "Buy a scarf"],
-    ]);
+describe("offFreePage", () => {
+  it("springs an item's sticker back on the first page of the item it's under", () => {
+    expect(offFreePage(notePage, cake)).toBe("springs back");
   });
 
-  it("leaves out stickers of items the member can't see", () => {
-    const stickers = [sticker("s1", notePage, "someone-elses"), sticker("s2", notePage, party.id)];
-
-    expect(referencesOn(notePage, stickers, byId(party)).map(({ item }) => item.id)).toEqual([
-      party.id,
-    ]);
-  });
-
-  it("leaves out the items under the page's item on its first page, but not on another page", () => {
+  it("peels off a reference, and the item's sticker on another page of its parent", () => {
     const added = "019a8f4e-5c00-7000-8000-0000000000d1";
-    const stickers = [sticker("s1", notePage, cake.id), sticker("s2", added, cake.id)];
-    const items = byId(ideas, cake);
 
-    expect(referencesOn(notePage, stickers, items)).toEqual([]);
-    expect(referencesOn(added, stickers, items).map(({ sticker }) => sticker.id)).toEqual(["s2"]);
+    expect(offFreePage(notePage, party)).toBe("peels");
+    expect(offFreePage(notePage, dinner)).toBe("peels");
+    expect(offFreePage(added, cake)).toBe("peels");
+  });
+
+  it("keeps on the page a sticker whose item the member can't see", () => {
+    expect(offFreePage(notePage, undefined)).toBe("stays on");
   });
 });
 

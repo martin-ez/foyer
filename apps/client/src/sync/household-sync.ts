@@ -54,6 +54,7 @@ import type {
   OtherCalendar,
   OtherEvent,
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import type { DebtStatement } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import {
   type Input,
   type Stroke,
@@ -173,7 +174,7 @@ export type SyncState = {
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
   /** The household's Budget space, or null until it arrives. Lists and pickers don't show it, and
-   *  its items, lines and ticks are left out of the rest of the state. */
+   *  its items, lines, ticks and statements are left out of the rest of the state. */
   budget: Space | null;
   /** The Budget space's items, by id, which only the Budget's own views and card show. */
   budgetItems: ReadonlyMap<string, Item>;
@@ -190,6 +191,9 @@ export type SyncState = {
   stickers: ReadonlyMap<string, Sticker>;
   /** The completions of the tasks the member sees, by id: one each time a task was ticked. */
   completions: ReadonlyMap<string, Completion>;
+  /** The statements of the Debts in the Budget space, by id, which say what each owed on a day.
+   *  Left out with the Budget space's items. */
+  debtStatements: ReadonlyMap<string, DebtStatement>;
   /** The lines of text in the lists of the spaces the member sees, between their items, by id. */
   listLines: ReadonlyMap<string, ListLine>;
   /** The text groups on the pages the member sees, by id. */
@@ -351,6 +355,7 @@ export class HouseholdSync {
   readonly #items = new Map<string, { seq: bigint; item: Item }>();
   readonly #stickers = new Map<string, { seq: bigint; sticker: Sticker }>();
   readonly #completions = new Map<string, { seq: bigint; completion: Completion }>();
+  readonly #debtStatements = new Map<string, { seq: bigint; statement: DebtStatement }>();
   readonly #listLines = new Map<string, { seq: bigint; line: ListLine }>();
   readonly #googleConnections = new Map<string, { seq: bigint; connection: GoogleConnection }>();
   readonly #otherCalendars = new Map<string, { seq: bigint; calendar: OtherCalendar }>();
@@ -373,6 +378,7 @@ export class HouseholdSync {
     item: this.#items,
     sticker: this.#stickers,
     completion: this.#completions,
+    debtStatement: this.#debtStatements,
     listLine: this.#listLines,
     googleConnection: this.#googleConnections,
     otherCalendar: this.#otherCalendars,
@@ -2288,6 +2294,9 @@ export class HouseholdSync {
         case "completion":
           this.#completions.set(key.id, { seq, completion: row.value });
           break;
+        case "debtStatement":
+          this.#debtStatements.set(key.id, { seq, statement: row.value });
+          break;
         case "listLine":
           this.#listLines.set(key.id, { seq, line: row.value });
           break;
@@ -2406,6 +2415,9 @@ export class HouseholdSync {
     const stickers = new Map([...this.#stickers].map(([id, { sticker }]) => [id, sticker]));
     const completions = new Map(
       [...this.#completions].map(([id, { completion }]) => [id, completion]),
+    );
+    const debtStatements = new Map(
+      [...this.#debtStatements].map(([id, { statement }]) => [id, statement]),
     );
     const textGroups = new Map([...this.#textGroups].map(([id, { group }]) => [id, group]));
     const textBlocks = new Map([...this.#textBlocks].map(([id, { block }]) => [id, block]));
@@ -2644,6 +2656,9 @@ export class HouseholdSync {
           for (const [id, completion] of completions) {
             if (completion.itemId === itemId) completions.delete(id);
           }
+          for (const [id, statement] of debtStatements) {
+            if (statement.itemId === itemId) debtStatements.delete(id);
+          }
           for (const [id, group] of textGroups) if (itemPages.has(group.pageId)) deleteGroup(id);
           for (const [id, line] of listLines) if (line.parentId === itemId) listLines.delete(id);
           break;
@@ -2787,7 +2802,13 @@ export class HouseholdSync {
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
-    const { budget, budgetItems } = leaveOutBudget(spaces, items, listLines, completions);
+    const { budget, budgetItems } = leaveOutBudget(
+      spaces,
+      items,
+      listLines,
+      completions,
+      debtStatements,
+    );
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -2805,6 +2826,7 @@ export class HouseholdSync {
       items,
       stickers,
       completions,
+      debtStatements,
       listLines,
       textGroups,
       textBlocks,
@@ -2971,6 +2993,7 @@ type RowKindName =
   | "item"
   | "sticker"
   | "completion"
+  | "debtStatement"
   | "listLine"
   | "googleConnection"
   | "otherCalendar"
@@ -2986,6 +3009,7 @@ const rowKindNames: Partial<Record<RowKind, RowKindName>> = {
   [RowKind.ITEM]: "item",
   [RowKind.STICKER]: "sticker",
   [RowKind.COMPLETION]: "completion",
+  [RowKind.DEBT_STATEMENT]: "debtStatement",
   [RowKind.LIST_LINE]: "listLine",
   [RowKind.GOOGLE_CONNECTION]: "googleConnection",
   [RowKind.OTHER_CALENDAR]: "otherCalendar",
@@ -3008,6 +3032,7 @@ function leaveOutBudget(
   items: Map<string, Item>,
   listLines: Map<string, ListLine>,
   completions: Map<string, Completion>,
+  debtStatements: Map<string, DebtStatement>,
 ): { budget: Space | null; budgetItems: Map<string, Item> } {
   let budget: Space | null = null;
   const budgets = new Set<string>();
@@ -3027,6 +3052,9 @@ function leaveOutBudget(
   for (const [id, line] of listLines) if (budgets.has(line.spaceId)) listLines.delete(id);
   for (const [id, completion] of completions) {
     if (budgetItems.has(completion.itemId)) completions.delete(id);
+  }
+  for (const [id, statement] of debtStatements) {
+    if (budgetItems.has(statement.itemId)) debtStatements.delete(id);
   }
   return { budget, budgetItems };
 }
