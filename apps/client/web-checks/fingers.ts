@@ -83,6 +83,4 @@ export async function moveFingersApart(
   await touch.detach();
 }
 
-/** How long fingers hold still before lifting for their speed not to count, a little longer than
- *  `stillMovingWithinMs`. */
 const heldStillFor = 150;

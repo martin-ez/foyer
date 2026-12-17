@@ -68,11 +68,9 @@ const edgeSlop = 1;
 
 const stillAfterLifting = 120;
 
-/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet,
- *  stopping dead at its edges. From its fitted size, two fingers move between papers where its view
- *  lets them. A touch that moves or zooms it isn't a tap, and a drag down from its top pulls off a
- *  paper it lies on. Zoomed in, it makes room for the Pencil as it lifts near the screen's edge,
- *  and tells its map where it lies. */
+/** A page on the desk, fitted as its layout asks, in a view iOS zooms and moves as one sheet. From
+ *  its fitted size, two fingers move between papers where its view lets them. A touch that moves
+ *  or zooms it isn't a tap, and a drag down from its top pulls off a paper it lies on. */
 export function PageSheet({
   size,
   ruling,
@@ -633,8 +631,6 @@ function DrawnOnSheet({
   );
 }
 
-/** Where the sheet can scroll to show from `wanted` on, as near it as the page `zoom` times its size
- *  lets it, with the room beside its left edge. */
 function offsetWithin(wanted: Point, view: Desk, page: PageSize, zoom: number): Point {
   const within = (at: number, least: number, most: number) =>
     Math.min(Math.max(least, most), Math.max(least, at));

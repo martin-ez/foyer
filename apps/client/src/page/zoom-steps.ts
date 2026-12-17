@@ -35,11 +35,9 @@ export function closestWidth(widths: StepWidths): number {
   return widthAt(widths, "edge") * pageZoom.closest;
 }
 
-/** Where a page let go of at `width` comes to rest, having started from the step `from`, as it
- *  zooms on at `speed` points of width a millisecond: below edge to edge, at a step, the next one
- *  once it's past that step's let-go point or flicked, as a paper pulled is, or else back at
- *  `from`; let go closer than edge to edge, where it zooms freely, it stays where it's left unless
- *  its speed brings it to rest within `pageZoom.settlesWithin` of edge to edge, where it settles. */
+/** Where a page let go of at `width`, zooming at `speed`, comes to rest from the step `from`: at
+ *  the next step once past its let-go point or flicked, or else back at `from`; or beyond edge to
+ *  edge where it is, unless it would rest within `pageZoom.settlesWithin` of edge to edge. */
 export function restAfterZoom(
   widths: StepWidths,
   from: ZoomStep,

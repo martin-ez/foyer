@@ -217,8 +217,6 @@ export function PageStrip({
   );
 }
 
-/** A small map of a page larger than the screen, in its strip, with what shows of it marked. A tap
- *  lays the page back edge to edge, and dragging moves the mark, and the page with it. */
 function MapInStrip({ map, onTap }: { map: PageMap; onTap: () => void }) {
   const mapped = useSyncExternalStore(map.subscribe, map.mapped, map.mapped);
   const page = mapped?.page;

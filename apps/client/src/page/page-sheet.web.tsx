@@ -61,9 +61,7 @@ import { useWriting, type Writing, WritingContext } from "./writing";
 
 /** A page on the desk, drawn by Skia, fitted as its layout asks. Pinching, or ctrl or ⌘ and
  *  scrolling, zooms it, or from its fitted size moves between papers where its view lets it.
- *  Dragging, scrolling or dragging with space held moves it, gliding on once let go, down from its
- *  top pulls off a paper it lies on, and a still click taps. Zoomed in, it makes room for the
- *  Pencil as it lifts near the screen's edge, and tells its map where it lies. */
+ *  Dragging or scrolling moves it, down from its top pulls off its paper, and a still click taps. */
 export function PageSheet({
   size,
   ruling,
@@ -672,8 +670,6 @@ type Gestures = {
   };
 };
 
-/** Which ways a swipe turns the page: `back`, dragged right, to the page before, and `on`,
- *  dragged left, to the next. */
 type Ways = { back: boolean; on: boolean };
 
 const eitherWay: Ways = { back: true, on: true };
@@ -689,8 +685,6 @@ type Drag = {
   last: Point;
 };
 
-/** A touch on the page, from its first finger down to its last lifting: how fast its fingers
- *  move it, whether they zoomed it, moved it, or swiped or pulled it instead. */
 class Touch {
   #x = new FingerSpeed();
   #y = new FingerSpeed();
@@ -704,9 +698,7 @@ class Touch {
     this.elsewise = false;
   }
 
-  /** Follows the middle of the fingers on the page, `at`, again from where it is, as a finger
-   *  touches down or lifts. */
-  from(at: Point, time: number): void {
+  restartFrom(at: Point, time: number): void {
     this.#x.start(at.x, time);
     this.#y.start(at.y, time);
   }
@@ -716,7 +708,6 @@ class Touch {
     this.#y.move(at.y, time);
   }
 
-  /** How fast the fingers moved the page as they lifted at `time`, if only moving it. */
   glidesAt(time: number): Point | null {
     if (this.zoomed || this.elsewise || !this.moved) return null;
     return { x: this.#x.at(time), y: this.#y.at(time) };
@@ -749,9 +740,7 @@ const penEraserButton = 5;
 
 const wheelLetsGoAfter = 150;
 
-/** How far two fingers' spread must change in one move, as a share of it, for the touch to count
- *  as zooming the page rather than only moving it. */
-const zoomsPast = 0.002;
+const spreadChangeThatZooms = 0.002;
 
 function followGestures(element: HTMLElement, gestures: Gestures): () => void {
   let pen: number | null = null;
@@ -767,7 +756,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
   };
   const fingersChanged = (time: number) => {
     const middle = middleOf(pointersOnScreen.values());
-    if (middle) touch.from(middle, time);
+    if (middle) touch.restartFrom(middle, time);
   };
   const panned = (by: Point) => {
     touch.moved = true;
@@ -915,7 +904,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         element.setPointerCapture(event.pointerId);
         spaceDrag = { pointerId: event.pointerId, last: onScreen(event) };
         touch.start();
-        touch.from(onScreen(event), event.timeStamp);
+        touch.restartFrom(onScreen(event), event.timeStamp);
         cursor();
         gestures.hold(true);
         gestures.catch();
@@ -1081,7 +1070,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         const from = midpoint(before, other);
         const to = midpoint(now, other);
         const factor = distance(now, other) / apart;
-        if (Math.abs(factor - 1) > zoomsPast) touch.zoomed = true;
+        if (Math.abs(factor - 1) > spreadChangeThatZooms) touch.zoomed = true;
         touch.moved = true;
         gestures.zoom(
           factor,
