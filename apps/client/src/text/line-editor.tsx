@@ -1,5 +1,7 @@
 import { type ComponentRef, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  type HostInstance,
+  type LayoutChangeEvent,
   Platform,
   type PointerEvent,
   Pressable,
@@ -8,18 +10,37 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useCarrying } from "../cards/space-tray";
 import { Lifted } from "../design/menu";
 import { feel, reducingMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
 import { useLayout } from "../design/styles";
-import { colours, families, paces, sizes, lines as strokes, weights } from "../design/tokens";
+import {
+  colours,
+  families,
+  paces,
+  sizes,
+  spacing,
+  lines as strokes,
+  weights,
+} from "../design/tokens";
 import { RingTick, useTickInk } from "../tasks/tick-ink";
+import {
+  type LaidOutLine,
+  type LineLanding,
+  type LinePoint,
+  landingAmong,
+  partedLines,
+} from "./lifted-lines";
+import { LiftedSlip, LiftedWords } from "./lifted-look";
 import { type KeyPress, lineKeyOf } from "./line-keys";
+import { useLineLift } from "./line-lift";
+import type { LineLift, WindowPoint } from "./line-lifting";
 import { useLineSwipe } from "./line-swipe";
 import { InScreenPoints, KindsMenu, LineHandle, LineMenuOf, WordsStrip } from "./line-tools";
 import type { LineMenu, LineTyping } from "./line-typing";
-import { type Line, type LineKind, takesStyles } from "./lines";
+import { type Line, type LineKind, liftedWith, takesStyles } from "./lines";
 import { listMarkers } from "./text-groups";
 import { useTypingStrip } from "./typing-strip";
 import { noWriters, WriterMark, type Writers } from "./writer-mark";
@@ -59,9 +80,32 @@ export type LineLooks = {
 
 type Part = { key: string; fresh: boolean; by: number };
 
+/** Lines lifted off the others: the line held, with the lines it lifts, from `first` to just
+ *  before `end`, the lines as they were and were laid out when it lifted, where the finger lifted
+ *  it, in the window, where it would land now, and whether the tray of spaces carries it. It's held
+ *  in the hand, landing among or away from the others, or settling where the tray took it. */
+type Lifting = {
+  serial: number;
+  lineId: string;
+  first: number;
+  end: number;
+  lines: readonly Line[];
+  laidOut: readonly LaidOutLine[];
+  head: { y: number; width: number };
+  from: WindowPoint;
+  landing: LineLanding;
+  carried: boolean;
+  phase: "held" | "landing" | "settling";
+};
+
+type LaidOut = { height: number; width: number };
+
 /** The lines a place holds, each typed in its own field in the place's look, with the tools to type
- *  them, but for the lines `writers` gives to others. `scale` gives how many screen points a line's
- *  point is now, `toolScale` how many as the lines rest, and `doneBy` who ticked a task. */
+ *  them, but for the lines `writers` gives to others. A line is lifted, with the lines under it, by
+ *  its grip or a finger held on it, and lands where the lines part, or where the place puts lines
+ *  let go away from them, or in a space's card the tray of spaces carries it to. `scale` gives how
+ *  many screen points a line's point is now, `toolScale` how many as the lines rest, and `doneBy`
+ *  who ticked a task. */
 export function LineEditor({
   typing,
   looks,
@@ -85,13 +129,7 @@ export function LineEditor({
   const [hovered, setHovered] = useState<string | null>(null);
   const phone = useLayout().device === "phone";
   useTypingStrip(typing, editable && typing.focused && caretLineId !== null);
-  const markers = listMarkers(
-    lines.map(({ kind, depth }) => ({
-      kind: kind === "task" ? "paragraph" : kind,
-      indent: depth,
-      runs: [],
-    })),
-  );
+  const markers = markersOf(lines);
   const seen = useRef<ReadonlySet<string> | null>(null);
   const fresh = seen.current ? lines.filter(({ id }) => !seen.current?.has(id)) : [];
   const firstFresh = lines.findIndex(({ id }) => fresh.some((line) => line.id === id));
@@ -108,8 +146,12 @@ export function LineEditor({
     const isFresh = fresh.includes(line);
     return { key, fresh: isFresh, by: isFresh ? 0 : by };
   };
+  const lifting = useLineLifting(typing, looks, scale, doneBy);
+  const { lifted } = lifting;
+  const shifts = lifted ? shiftsOf(lifted) : noShifts;
+  const hidden = lifted ? lifted.lines.slice(lifted.first, lifted.end).map(({ id }) => id) : [];
   return (
-    <>
+    <View>
       {lines.map((line, index) => (
         <EditedLine
           key={line.id}
@@ -131,21 +173,374 @@ export function LineEditor({
               editable &&
               !writers.byLine.has(line.id) &&
               !selecting &&
+              (lifted === null || lifted.lineId === line.id) &&
               (menu?.lineId === line.id
                 ? openFromHandle(menu)
                 : line.id === hovered || (line.id === caretLineId && !phone)),
             menu:
+              lifted === null &&
               menu?.lineId === line.id &&
               !writers.byLine.has(line.id) &&
               !(menu.kind === "kinds" && menu.from === "strip")
                 ? menu
                 : null,
-            words: selecting && menu === null && line.id === caretLineId,
+            words: lifted === null && selecting && menu === null && line.id === caretLineId,
+          }}
+          moving={{
+            lift: lifting.liftOf(line.id),
+            shift: shifts.get(line.id) ?? 0,
+            now: lifted === null || lifted.phase === "settling",
+            hidden: hidden.includes(line.id),
+            onLaidOut: (laidOut) => lifting.laidOut.set(line.id, laidOut),
+            onView: (view) => {
+              if (view) lifting.views.set(line.id, view);
+              else lifting.views.delete(line.id);
+            },
+            gripTapped: lifting.gripTapped,
           }}
           onHover={(over) => setHovered((was) => (over ? line.id : was === line.id ? null : was))}
         />
       ))}
-    </>
+      {lifted && !lifted.carried ? (
+        <LiftedOver lifted={lifted} lifting={lifting} looks={looks} doneBy={doneBy} />
+      ) : null}
+    </View>
+  );
+}
+
+const noShifts: ReadonlyMap<string, number> = new Map();
+
+function markersOf(lines: readonly Line[]): (string | null)[] {
+  return listMarkers(
+    lines.map(({ kind, depth }) => ({
+      kind: kind === "task" ? "paragraph" : kind,
+      indent: depth,
+      runs: [],
+    })),
+  );
+}
+
+function shiftsOf(lifted: Lifting): ReadonlyMap<string, number> {
+  if (lifted.phase === "settling") return noShifts;
+  const { shifts } = partedLines(lifted.laidOut, lifted, lifted.landing);
+  return new Map(lifted.lines.map(({ id }, index) => [id, shifts[index] ?? 0]));
+}
+
+/** Where `lines` lie, stacked down from the top of their view, each `placed` as high as it was last
+ *  laid out under the space above it. A web view tells its size again only as it changes, not as it
+ *  moves, so where each lies is worked out rather than kept. */
+function laidOutDown(
+  lines: readonly Line[],
+  placed: readonly LaidOut[],
+  looks: LineLooks,
+): LaidOutLine[] {
+  let top = 0;
+  return placed.map(({ height }, index) => {
+    const line = lines[index];
+    const above = index === 0 || line === undefined ? 0 : looks.of(line.kind).above;
+    const laid = { top, bottom: top + above + height };
+    top = laid.bottom;
+    return laid;
+  });
+}
+
+function homeOf(lifted: Pick<Lifting, "first" | "lines">): { to: number; depth: number } {
+  return { to: lifted.first, depth: lifted.lines[lifted.first]?.depth ?? 0 };
+}
+
+type LineLifting = {
+  /** The lines lifted now, or null. */
+  lifted: Lifting | null;
+  /** Where the lifted lines lie, from where they lay, in the lines' points. */
+  at: { x: Motion; y: Motion };
+  /** Where each line was last laid out among the others, by its id. */
+  laidOut: Map<string, LaidOut>;
+  /** Each line's view, by its id. */
+  views: Map<string, HostInstance>;
+  /** What lifts the line `lineId`, and moves it until it lands. */
+  liftOf(lineId: string): LineLift;
+  /** Whether a tap on a grip just now only let go of its line, and opens nothing. */
+  gripTapped(): boolean;
+};
+
+/** Lifting lines off the others in `typing`'s lines and landing them, as `LineEditor` does. */
+function useLineLifting(
+  typing: LineTyping,
+  looks: LineLooks,
+  scale: () => number,
+  doneBy: (lineId: string) => string | null,
+): LineLifting {
+  const carry = useCarrying();
+  const [lifted, setLifted] = useState<Lifting | null>(null);
+  const live = useRef<Lifting | null>(null);
+  const serial = useRef(0);
+  const endedAt = useRef(0);
+  const [laidOut] = useState(() => new Map<string, LaidOut>());
+  const [views] = useState(() => new Map<string, HostInstance>());
+  const [at] = useState(() => ({ x: new Motion(0), y: new Motion(0) }));
+  const latest = useRef({ typing, looks, scale, doneBy, carry });
+  latest.current = { typing, looks, scale, doneBy, carry };
+
+  const show = (next: Lifting | null) => {
+    live.current = next;
+    setLifted(next);
+  };
+  const end = (was: Lifting) => {
+    if (live.current?.serial !== was.serial) return;
+    endedAt.current = Date.now();
+    show(null);
+    at.x.set(0);
+    at.y.set(0);
+  };
+  const byOf = (now: Lifting, point: WindowPoint): LinePoint => {
+    const points = latest.current.scale() || 1;
+    return { x: (point.x - now.from.x) / points, y: (point.y - now.from.y) / points };
+  };
+  const cornerOf = (now: Lifting, by: LinePoint): LinePoint => ({
+    x: by.x,
+    y: (now.laidOut[now.first]?.top ?? 0) + by.y,
+  });
+  const isAway = (now: Lifting, by: LinePoint): boolean => {
+    const { looks: shown } = latest.current;
+    const head = now.lines[now.first];
+    const top = now.laidOut[now.first]?.top ?? 0;
+    const bottom = now.laidOut[now.end - 1]?.bottom ?? top;
+    const last = now.laidOut.at(-1)?.bottom ?? bottom;
+    const row = head === undefined ? 0 : shown.of(head.kind).lineHeight;
+    const left = (head?.depth ?? 0) * shown.step;
+    const middle = {
+      x: (left + now.head.width) / 2 + by.x,
+      y: (top + bottom) / 2 + by.y,
+    };
+    return (
+      middle.x < 0 || middle.x > now.head.width || middle.y < -row / 2 || middle.y > last + row / 2
+    );
+  };
+  const landingAt = (now: Lifting, point: WindowPoint): LineLanding => {
+    const { typing: current, looks: shown, carry: tray } = latest.current;
+    if (now.carried && tray?.move(point)) return "nowhere";
+    const by = byOf(now, point);
+    const away = current.away;
+    if (!now.carried && away && isAway(now, by) && away.at(now.lineId, cornerOf(now, by))) {
+      return "away";
+    }
+    return (
+      landingAmong(now.lines, current.rules, now.laidOut, now.lineId, by, shown.step) ?? homeOf(now)
+    );
+  };
+  const landsAt = (now: Lifting, land: LineLanding, by: LinePoint): LinePoint => {
+    const { typing: current, looks: shown } = latest.current;
+    const headDepth = now.lines[now.first]?.depth ?? 0;
+    if (land === "away") {
+      const corner = current.away?.at(now.lineId, cornerOf(now, by));
+      if (corner) {
+        return {
+          x: corner.x - headDepth * shown.step,
+          y: corner.y - (now.laidOut[now.first]?.top ?? 0),
+        };
+      }
+      return { x: 0, y: 0 };
+    }
+    const landing = land === "nowhere" ? homeOf(now) : land;
+    const { lands } = partedLines(now.laidOut, now, landing);
+    return { x: (landing.depth - headDepth) * shown.step, y: lands ?? 0 };
+  };
+  const sameAsLifted = (now: Lifting) => {
+    const { lines } = latest.current.typing;
+    return (
+      lines.length === now.lines.length && lines.every((line, i) => line.id === now.lines[i]?.id)
+    );
+  };
+  const landOwn = (now: Lifting, land: LineLanding, by: LinePoint) => {
+    const target = landsAt(now, land, by);
+    const landing: Lifting = { ...now, landing: land, phase: "landing" };
+    show(landing);
+    const landed = () => {
+      if (live.current?.serial !== landing.serial) return;
+      const { typing: current } = latest.current;
+      if (typeof land === "object") current.land(now.lineId, land.to, land.depth);
+      else if (land === "away") current.away?.land(now.lineId, cornerOf(now, by));
+      end(landing);
+    };
+    if (reducingMotion()) {
+      landed();
+      return;
+    }
+    at.x.to(target.x, paces.settle);
+    at.y.to(target.y, paces.settle, landed);
+  };
+
+  const heldNow = (lineId: string): Lifting | null => {
+    const now = live.current;
+    return now?.phase === "held" && now.lineId === lineId ? now : null;
+  };
+
+  const liftOf = (lineId: string): LineLift => ({
+    lifted: (point) => {
+      const { typing: current, looks: shown, carry: tray } = latest.current;
+      if (live.current !== null || !current.editable) return;
+      const range = liftedWith(current.lines, lineId);
+      if (!range) return;
+      const each = current.lines.map(({ id }) => laidOut.get(id));
+      if (each.some((line) => line === undefined)) return;
+      const placed = each as LaidOut[];
+      const laid = laidOutDown(current.lines, placed, shown);
+      const head = placed[range.first];
+      const headTop = laid[range.first];
+      if (!head || !headTop) return;
+      if (current.menu) current.closeMenu();
+      serial.current += 1;
+      const item = tray ? (current.carried?.(lineId) ?? null) : null;
+      const now: Lifting = {
+        serial: serial.current,
+        lineId,
+        first: range.first,
+        end: range.end,
+        lines: current.lines,
+        laidOut: laid,
+        head: { y: headTop.bottom - head.height, width: head.width },
+        from: point,
+        landing: { to: range.first, depth: current.lines[range.first]?.depth ?? 0 },
+        carried: item !== null,
+        phase: "held",
+      };
+      at.x.set(0);
+      at.y.set(0);
+      feel("lift");
+      show(now);
+      if (!item || !tray) return;
+      const points = latest.current.scale() || 1;
+      const indent = (current.lines[range.first]?.depth ?? 0) * shown.step * points;
+      const room = ((laid[range.end - 1]?.bottom ?? 0) - (laid[range.first]?.top ?? 0)) * points;
+      const look = (
+        <LiftedWords
+          lines={current.lines.slice(range.first, range.end)}
+          markers={markersOf(current.lines).slice(range.first, range.end)}
+          looks={shown}
+          doneBy={latest.current.doneBy}
+        />
+      );
+      views.get(lineId)?.measureInWindow((left, top, width) => {
+        if (live.current?.serial !== now.serial) return;
+        tray.lift({
+          item,
+          look,
+          row: { left: left + indent, top, width: width - indent, height: room },
+          from: point,
+          onSettled: () => end(now),
+        });
+      });
+    },
+    dragged: (point) => {
+      const now = heldNow(lineId);
+      if (!now) return;
+      const by = byOf(now, point);
+      if (!now.carried) {
+        at.x.set(by.x);
+        at.y.set(by.y);
+      }
+      const land = landingAt(now, point);
+      if (sameLanding(land, now.landing)) return;
+      if (typeof land === "object" && typeof now.landing === "object") {
+        if (land.depth !== now.landing.depth) feel("step");
+      }
+      show({ ...now, landing: land });
+    },
+    dropped: (point) => {
+      const now = heldNow(lineId);
+      if (!now) return;
+      const by = byOf(now, point);
+      const land = sameAsLifted(now) ? landingAt(now, point) : homeOf(now);
+      const { carry: tray, typing: current } = latest.current;
+      if (now.carried && tray) {
+        const landing = typeof land === "object" ? land : homeOf(now);
+        const lands = landsAt(now, landing, by);
+        const points = latest.current.scale() || 1;
+        const went = tray.drop(point, {
+          x: now.from.x + lands.x * points,
+          y: now.from.y + lands.y * points,
+        });
+        if (went === "list" && typeof land === "object") {
+          current.land(now.lineId, land.to, land.depth);
+        }
+        show({ ...now, landing: went === "home" ? homeOf(now) : landing, phase: "settling" });
+        return;
+      }
+      feel("land");
+      landOwn(now, land, by);
+    },
+    cancelled: () => {
+      const now = heldNow(lineId);
+      if (!now) return;
+      const { carry: tray } = latest.current;
+      if (now.carried && tray) {
+        tray.cancel();
+        show({ ...now, landing: homeOf(now), phase: "settling" });
+        return;
+      }
+      landOwn(now, homeOf(now), { x: 0, y: 0 });
+    },
+  });
+
+  return {
+    lifted,
+    at,
+    laidOut,
+    views,
+    liftOf,
+    gripTapped: () => live.current !== null || Date.now() - endedAt.current < gripAfterLift,
+  };
+}
+
+/** How long after lines land a tap on a grip still only let go of them, in milliseconds. */
+const gripAfterLift = 300;
+
+function sameLanding(one: LineLanding, other: LineLanding): boolean {
+  if (typeof one === "string" || typeof other === "string") return one === other;
+  return one.to === other.to && one.depth === other.depth;
+}
+
+/** The lines lifted, drawn over the others on a slip of paper that follows the finger. */
+function LiftedOver({
+  lifted,
+  lifting,
+  looks,
+  doneBy,
+}: {
+  lifted: Lifting;
+  lifting: LineLifting;
+  looks: LineLooks;
+  doneBy: (lineId: string) => string | null;
+}) {
+  const head = lifted.lines[lifted.first];
+  const left = (head?.depth ?? 0) * looks.step;
+  return (
+    <MovedView
+      motion={lifting.at.x}
+      look={along}
+      style={[
+        styles.lifted,
+        {
+          top: lifted.head.y - spacing.extraSmall,
+          left: left - spacing.small,
+          width: lifted.head.width - left + 2 * spacing.small,
+        },
+      ]}
+    >
+      <MovedView motion={lifting.at.y} look={across}>
+        <LiftedSlip
+          held={lifted.phase === "held"}
+          row={head === undefined ? 0 : looks.of(head.kind).lineHeight}
+        >
+          <LiftedWords
+            lines={lifted.lines.slice(lifted.first, lifted.end)}
+            markers={markersOf(lifted.lines).slice(lifted.first, lifted.end)}
+            looks={looks}
+            doneBy={doneBy}
+          />
+        </LiftedSlip>
+      </MovedView>
+    </MovedView>
   );
 }
 
@@ -154,6 +549,19 @@ type LineTools = {
   handle: boolean;
   menu: LineMenu | null;
   words: boolean;
+};
+
+/** How a line moves while lines are lifted: what lifts it, how far down it's moved as the others
+ *  part, at once or at Settle, whether it's hidden as it's lifted, where it's laid out, its view,
+ *  and whether a tap on its grip only let go of it. */
+type LineMoving = {
+  lift: LineLift;
+  shift: number;
+  now: boolean;
+  hidden: boolean;
+  onLaidOut: (laidOut: LaidOut) => void;
+  onView: (view: HostInstance | null) => void;
+  gripTapped: () => boolean;
 };
 
 function byMouse(event: PointerEvent): boolean {
@@ -187,6 +595,7 @@ function EditedLine({
   done,
   placeholder,
   tools,
+  moving,
   onHover,
 }: {
   line: Line;
@@ -202,6 +611,7 @@ function EditedLine({
   done: string | null;
   placeholder: string | undefined;
   tools: LineTools;
+  moving: LineMoving;
   onHover: (over: boolean) => void;
 }) {
   const look = looks.of(line.kind);
@@ -211,6 +621,7 @@ function EditedLine({
   const [moves] = useState(() => ({
     along: new Motion(0),
     parting: new Motion(0),
+    shift: new Motion(moving.shift),
     showing: new Motion(1),
     sizing: new Motion(1),
     marking: new Motion(1),
@@ -268,6 +679,15 @@ function EditedLine({
     }
   }, [partKey]);
 
+  const shifted = useRef(moving.shift);
+  useLayoutEffect(() => {
+    const { shift, now } = moving;
+    if (shift === shifted.current) return;
+    shifted.current = shift;
+    if (now || reducingMotion()) moves.shift.set(shift);
+    else moves.shift.to(shift, paces.settle);
+  });
+
   const request = typing.focusRequest;
   useEffect(() => {
     if (!request || request.lineId !== line.id) return;
@@ -304,8 +724,10 @@ function EditedLine({
         moves.along.to(0, paces.touch);
       },
     },
-    editable,
+    editable && !moving.hidden,
   );
+  const hold = useLineLift(moving.lift, editable, "hold");
+  const grip = useLineLift(moving.lift, editable, "grip");
 
   const lineHeight = look.lineHeight;
   const words = {
@@ -319,118 +741,142 @@ function EditedLine({
   const fromHandle = menu !== null && (menu.kind === "line" || menu.from === "handle");
   const raised = tools.handle || menu !== null || tools.words;
   return (
-    <MovedView
-      motion={moves.parting}
-      look={across}
+    <View
+      ref={moving.onView}
+      onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+        moving.onLaidOut({ height: layout.height, width: layout.width })
+      }
       style={[{ marginTop: first ? 0 : look.above }, raised ? styles.raised : null]}
     >
-      <MovedView motion={moves.showing} look={showing}>
-        <View
-          {...swipe}
-          onPointerEnter={(event) => byMouse(event) && onHover(true)}
-          onPointerLeave={(event) => byMouse(event) && onHover(false)}
-          style={[styles.line, typing.picked.has(line.id) ? styles.picked : null]}
-        >
-          {writer !== null ? <WriterMark memberId={writer} writers={writers} /> : null}
-          <InScreenPoints left={line.depth * looks.step} top={lineHeight / 2} scale={tools.scale}>
-            <LineHandle
-              shown={tools.handle}
-              words={line.text}
-              open={menu?.kind === "line"}
-              onAdd={() => typing.addBelow(line.id)}
-              onGrip={() =>
-                menu?.kind === "line" ? typing.closeMenu() : typing.openLineMenu(line.id)
-              }
-            />
-          </InScreenPoints>
-          <InScreenPoints left={start} top={0} scale={tools.scale} under={false}>
-            <Lifted shown={tools.words} from="above">
-              <WordsStrip typing={typing} styles={takesStyles(line.kind)} />
-            </Lifted>
-          </InScreenPoints>
-          <InScreenPoints
-            left={fromHandle ? line.depth * looks.step : start}
-            top={Math.max(height, lineHeight)}
-            scale={tools.scale}
-          >
-            <View style={fromHandle ? styles.fromGrip : null}>
-              <Lifted shown={menu !== null} from="below" style={styles.menu}>
-                {kinds ? (
-                  <KindsMenu typing={typing} menu={kinds} />
-                ) : menu ? (
-                  <LineMenuOf typing={typing} lineId={line.id} />
-                ) : null}
-              </Lifted>
-            </View>
-          </InScreenPoints>
-          {gone ? (
-            <MovedView
-              motion={moves.gone}
-              look={showing}
-              style={[styles.gone, { left: gone.left, top: look.drop }]}
-            >
-              <Text style={[styles.marker, words, { width: looks.marker }]}>{gone.marker}</Text>
-            </MovedView>
-          ) : null}
-          <MovedView
-            motion={moves.along}
-            look={along}
-            style={[styles.row, { paddingLeft: line.depth * looks.step, top: look.drop }]}
-          >
-            {marked ? (
-              <MovedView motion={moves.marking} look={showing} style={{ width: looks.marker }}>
-                {line.kind === "task" ? (
-                  <TaskRing
-                    size={looks.ring}
-                    height={lineHeight}
-                    done={done}
-                    onTick={() => typing.tick(line.id)}
+      <MovedView motion={moves.parting} look={across}>
+        <MovedView motion={moves.shift} look={across}>
+          <MovedView motion={moves.showing} look={showing}>
+            <View {...hold} style={moving.hidden ? styles.hidden : null}>
+              <View
+                {...swipe}
+                onPointerEnter={(event) => byMouse(event) && onHover(true)}
+                onPointerLeave={(event) => byMouse(event) && onHover(false)}
+                style={[styles.line, typing.picked.has(line.id) ? styles.picked : null]}
+              >
+                {writer !== null ? <WriterMark memberId={writer} writers={writers} /> : null}
+                <InScreenPoints
+                  left={line.depth * looks.step}
+                  top={lineHeight / 2}
+                  scale={tools.scale}
+                >
+                  <LineHandle
+                    shown={tools.handle}
+                    words={line.text}
+                    open={menu?.kind === "line"}
+                    grip={grip}
+                    onAdd={() => typing.addBelow(line.id)}
+                    onGrip={() => {
+                      if (moving.gripTapped()) return;
+                      if (menu?.kind === "line") typing.closeMenu();
+                      else typing.openLineMenu(line.id);
+                    }}
+                    onMove={(by) => typing.moveLine(line.id, by)}
                   />
-                ) : (
-                  <Text style={[styles.marker, words]}>{marker}</Text>
-                )}
-              </MovedView>
-            ) : null}
-            <MovedView motion={moves.sizing} look={sizing} style={styles.words}>
-              <TextInput
-                ref={input}
-                multiline
-                rows={1}
-                scrollEnabled={false}
-                editable={editable}
-                value={line.text}
-                placeholder={placeholder && line.text === "" ? placeholder : undefined}
-                accessibilityLabel={lineKindNames[line.kind]}
-                onChangeText={(text) => typing.change(line.id, text)}
-                onFocus={() => typing.focus(line.id)}
-                onBlur={() => typing.leave(line.id)}
-                onSelectionChange={({ nativeEvent }) =>
-                  typing.select(line.id, nativeEvent.selection)
-                }
-                onKeyPress={(event) => {
-                  const press = event.nativeEvent as KeyPress & { isComposing?: boolean };
-                  if (press.isComposing) return;
-                  const key = lineKeyOf(press);
-                  if (key === null) return;
-                  const typesItself = key === "return" || key === "stepIn";
-                  if (Platform.OS !== "web" && typesItself) return;
-                  if (typing.press(key)) event.preventDefault();
-                }}
-                onContentSizeChange={({ nativeEvent }) => setHeight(nativeEvent.contentSize.height)}
-                style={[
-                  styles.input,
-                  words,
-                  {
-                    fontWeight: look.bold ? weights.bold : weights.regular,
-                    height: Math.max(height, lineHeight),
-                  },
-                ]}
-              />
-            </MovedView>
+                </InScreenPoints>
+                <InScreenPoints left={start} top={0} scale={tools.scale} under={false}>
+                  <Lifted shown={tools.words} from="above">
+                    <WordsStrip typing={typing} styles={takesStyles(line.kind)} />
+                  </Lifted>
+                </InScreenPoints>
+                <InScreenPoints
+                  left={fromHandle ? line.depth * looks.step : start}
+                  top={Math.max(height, lineHeight)}
+                  scale={tools.scale}
+                >
+                  <View style={fromHandle ? styles.fromGrip : null}>
+                    <Lifted shown={menu !== null} from="below" style={styles.menu}>
+                      {kinds ? (
+                        <KindsMenu typing={typing} menu={kinds} />
+                      ) : menu ? (
+                        <LineMenuOf typing={typing} lineId={line.id} />
+                      ) : null}
+                    </Lifted>
+                  </View>
+                </InScreenPoints>
+                {gone ? (
+                  <MovedView
+                    motion={moves.gone}
+                    look={showing}
+                    style={[styles.gone, { left: gone.left, top: look.drop }]}
+                  >
+                    <Text style={[styles.marker, words, { width: looks.marker }]}>
+                      {gone.marker}
+                    </Text>
+                  </MovedView>
+                ) : null}
+                <MovedView
+                  motion={moves.along}
+                  look={along}
+                  style={[styles.row, { paddingLeft: line.depth * looks.step, top: look.drop }]}
+                >
+                  {marked ? (
+                    <MovedView
+                      motion={moves.marking}
+                      look={showing}
+                      style={{ width: looks.marker }}
+                    >
+                      {line.kind === "task" ? (
+                        <TaskRing
+                          size={looks.ring}
+                          height={lineHeight}
+                          done={done}
+                          onTick={() => typing.tick(line.id)}
+                        />
+                      ) : (
+                        <Text style={[styles.marker, words]}>{marker}</Text>
+                      )}
+                    </MovedView>
+                  ) : null}
+                  <MovedView motion={moves.sizing} look={sizing} style={styles.words}>
+                    <TextInput
+                      ref={input}
+                      multiline
+                      rows={1}
+                      scrollEnabled={false}
+                      editable={editable}
+                      value={line.text}
+                      placeholder={placeholder && line.text === "" ? placeholder : undefined}
+                      accessibilityLabel={lineKindNames[line.kind]}
+                      onChangeText={(text) => typing.change(line.id, text)}
+                      onFocus={() => typing.focus(line.id)}
+                      onBlur={() => typing.leave(line.id)}
+                      onSelectionChange={({ nativeEvent }) =>
+                        typing.select(line.id, nativeEvent.selection)
+                      }
+                      onKeyPress={(event) => {
+                        const press = event.nativeEvent as KeyPress & { isComposing?: boolean };
+                        if (press.isComposing) return;
+                        const key = lineKeyOf(press);
+                        if (key === null) return;
+                        const typesItself = key === "return" || key === "stepIn";
+                        if (Platform.OS !== "web" && typesItself) return;
+                        if (typing.press(key)) event.preventDefault();
+                      }}
+                      onContentSizeChange={({ nativeEvent }) =>
+                        setHeight(nativeEvent.contentSize.height)
+                      }
+                      style={[
+                        styles.input,
+                        words,
+                        {
+                          fontWeight: look.bold ? weights.bold : weights.regular,
+                          height: Math.max(height, lineHeight),
+                        },
+                      ]}
+                    />
+                  </MovedView>
+                </MovedView>
+              </View>
+            </View>
           </MovedView>
-        </View>
+        </MovedView>
       </MovedView>
-    </MovedView>
+    </View>
   );
 }
 
@@ -462,6 +908,8 @@ function TaskRing({
 
 const styles = StyleSheet.create({
   line: { position: "relative" },
+  hidden: { opacity: 0 },
+  lifted: { position: "absolute", zIndex: 2, pointerEvents: "none" },
   raised: { zIndex: 1 },
   menu: { marginTop: sizes.typing.handle.gap / 2 },
   fromGrip: { marginLeft: -(sizes.typing.handle.grip + sizes.typing.handle.gap) },

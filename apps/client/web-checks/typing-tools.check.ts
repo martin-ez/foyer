@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
-import { onPhone } from "./moving";
+import { fingerOn, middleOf, onPhone } from "./moving";
 import { expectOnFreshPage, freshPage, openNotebookOf } from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -180,4 +180,98 @@ test("the strip over a touch keyboard steps the line's kind, indents and styles 
   await strip.getByRole("button", { name: "Done: put the keyboard away" }).click();
   await expect(strip).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Bulleted item" })).toHaveCount(0);
+});
+
+async function typeShopping(page: Page) {
+  await typeOnFreshPage(page);
+  await page.keyboard.type("Shopping");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- Milk");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Oat");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Eggs");
+  await expectLines(page, ["Shopping", "Milk", "Oat", "Eggs"]);
+}
+
+function lines(page: Page): Locator {
+  return page.getByRole("textbox");
+}
+
+async function expectLines(page: Page, words: string[]) {
+  await expect
+    .poll(() =>
+      lines(page).evaluateAll((fields) =>
+        fields.map((field) => (field as HTMLTextAreaElement).value),
+      ),
+    )
+    .toEqual(words);
+}
+
+async function lineWith(page: Page, words: string): Promise<Locator> {
+  for (const field of await lines(page).all()) {
+    if ((await field.inputValue()) === words) return field;
+  }
+  throw new Error(`No line says ${words}`);
+}
+
+/** Lifts the line `words`, by its grip with the mouse on an iPad's viewport or by a finger held on
+ *  it on a phone's, moves it `by` this far, calling `meanwhile` while it's held, and lets it go. */
+async function liftLine(
+  page: Page,
+  words: string,
+  by: { x: number; y: number },
+  meanwhile: () => Promise<void> = async () => {},
+) {
+  const field = await lineWith(page, words);
+  const from = middleOf(await boxOf(field));
+  if (onPhone(page)) {
+    const finger = await fingerOn(page);
+    await finger.down(from);
+    await page.waitForTimeout(600);
+    for (let step = 1; step <= 10; step++) {
+      await finger.move({ x: from.x + (by.x * step) / 10, y: from.y + (by.y * step) / 10 });
+    }
+    await meanwhile();
+    await finger.up();
+    return;
+  }
+  await field.hover();
+  const grip = page.getByRole("button", { name: `Move ${words}, or open its menu` });
+  const at = middleOf(await boxOf(grip));
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + by.x, at.y + by.y, { steps: 10 });
+  await meanwhile();
+  await page.mouse.up();
+}
+
+test("a line's grip, or a finger held on it, lifts it with the lines under it, and it lands where the lines part", async ({
+  page,
+}, testInfo) => {
+  await typeShopping(page);
+  const row = (await boxOf(await lineWith(page, "Eggs"))).height;
+
+  await liftLine(page, "Milk", { x: 0, y: row * 2 }, () =>
+    saveScreenshot(page, testInfo, "typing-line-lifted"),
+  );
+  await expectLines(page, ["Shopping", "Eggs", "Milk", "Oat"]);
+
+  await liftLine(page, "Eggs", { x: 60, y: row * 2.2 });
+  await expectLines(page, ["Shopping", "Milk", "Oat", "Eggs"]);
+  await expect(page.getByRole("textbox", { name: "Bulleted item" }).last()).toHaveValue("Eggs");
+});
+
+test("a line let go away from its text lands on the page's guides as text of its own", async ({
+  page,
+}) => {
+  await typeShopping(page);
+  const pageBox = await boxOf(freshPage(page));
+
+  await liftLine(page, "Milk", { x: 0, y: pageBox.height * 0.3 });
+
+  await expectLines(page, ["Shopping", "Eggs"]);
+  await expect(page.getByRole("button", { name: /Milk/ })).toBeVisible();
 });

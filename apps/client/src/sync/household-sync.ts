@@ -1238,6 +1238,46 @@ export class HouseholdSync {
     return newGroupId;
   }
 
+  /** Takes lines out of a text group to a group of their own on its page, with its corner `at` and
+   *  as wide as theirs, as one action, as when someone lets lines they lifted go away from the
+   *  others: the lines move there in their order, and change to how they're given, such as stepped
+   *  out. When they're all the group's lines, the group moves there itself. Returns the id of the
+   *  group they're in, or null if they aren't all the group's. */
+  liftOutLines(groupId: string, lines: readonly Line[], at: Point): string | null {
+    const group = this.#state.textGroups.get(groupId);
+    const blocks = blocksIn(groupId, this.#state.textBlocks);
+    const taken = new Set(lines.map(({ id }) => id));
+    const ours = lines.every(({ id }) => this.#state.textBlocks.get(id)?.groupId === groupId);
+    if (!group || lines.length === 0 || !ours) return null;
+    const edits = lines.flatMap((line): ChangeInit[] => {
+      const markdown = markdownOf(line);
+      const was = this.#state.textBlocks.get(line.id)?.markdown;
+      return was === markdown
+        ? []
+        : [{ case: "textBlockEdit", value: { blockId: line.id, markdown } }];
+    });
+    if (blocks.every(({ id }) => taken.has(id))) {
+      this.#make("moving text", { case: "textGroupMove", value: { groupId, ...at } }, ...edits);
+      return groupId;
+    }
+    const newGroupId = newId();
+    let order: string | null = null;
+    const moves = lines.map((line): ChangeInit => {
+      order = orderBetween(order, null);
+      return { case: "textBlockMove", value: { blockId: line.id, groupId: newGroupId, order } };
+    });
+    this.#make(
+      "moving text",
+      {
+        case: "textGroupCreate",
+        value: { groupId: newGroupId, pageId: group.pageId, ...at, width: group.width },
+      },
+      ...moves,
+      ...edits,
+    );
+    return newGroupId;
+  }
+
   /** Joins a text group onto the end of another on the same page: its blocks move there, after the
    *  other's, and it's deleted. */
   joinTextGroups(intoGroupId: string, fromGroupId: string): void {
