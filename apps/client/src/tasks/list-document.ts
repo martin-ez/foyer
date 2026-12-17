@@ -272,9 +272,8 @@ export function hiddenDone(document: ListDocument, done: ReadonlySet<string>): S
 }
 
 /** The lines as typed, `shown`, with the lines of `document` they leave off, `hidden`, put back
- *  where they were, so that writing them keeps them: each after the line it followed, or the
- *  nearest line before that one still there, among what's under its own item and a step in from
- *  it, never taking in the lines after it. A hidden line whose item has gone goes with it. */
+ *  where they were, after the nearest line before them still there and under their own item, so
+ *  writing them keeps them. A hidden line whose item has gone goes with it. */
 export function withHidden(
   document: ListDocument,
   shown: readonly Line[],

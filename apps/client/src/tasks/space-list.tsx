@@ -41,10 +41,7 @@ import { useTick } from "./ticking";
 
 /** A space's list, named `name`, as one document read and typed in place: text, headings, tasks,
  *  and notes and events that open when tapped. Typing waits until the device is up to date, and an
- *  `archived` space never changes. Ticks keep their place, and the capture's tasks land on it.
- *  Unless it `showDone`, it leaves its done tasks off the paper, saying how many at its foot, with
- *  Show to lay them back for this visit; a task ticked while it's looked at stays until it's left
- *  or untouched for a while, then folds away. */
+ *  `archived` space never changes. Ticks keep their place, and the capture's tasks land on it. */
 export function SpaceList({
   spaceId,
   name,
@@ -54,6 +51,8 @@ export function SpaceList({
   spaceId: string;
   name: string;
   archived: boolean;
+  /** Unless it's set, done tasks are left off, counted at the foot with Show to lay them back for
+   *  the visit; a task ticked while the list is looked at folds away once it's left or untouched. */
   showDone: boolean;
 }) {
   const { state, sync } = useHousehold();
@@ -355,7 +354,6 @@ export function SpaceList({
   );
 }
 
-/** The foot of a list hiding its done tasks, saying how many, `count`, with Show to lay them back. */
 function HiddenFoot({ count, onShow }: { count: number; onShow: () => void }) {
   return (
     <Pressable
@@ -378,7 +376,6 @@ function sameIds(one: ReadonlySet<string>, other: ReadonlySet<string>): boolean 
   return one.size === other.size && [...one].every((id) => other.has(id));
 }
 
-/** How long a task ticked while its list hides done tasks stays, once nobody touches the list. */
 const lingersForMs = 4_000;
 const noIds: ReadonlySet<string> = new Set();
 

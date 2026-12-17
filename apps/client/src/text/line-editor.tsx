@@ -274,7 +274,6 @@ export function LineEditor({
   );
 }
 
-/** Folds the lines `folding` shut from 0 to 1 whenever they change, then tells `onFolded`. */
 function useFold(
   folding: ReadonlySet<string>,
   onFolded: (() => void) | undefined,
@@ -295,9 +294,6 @@ function useFold(
   return { motion, reduce };
 }
 
-/** How far each of `lines` rises as the lines `folding` fold shut, from where it lies now to where
- *  it lies once they're gone, a folding line rising to where the lines before it end, and how far
- *  what follows them all rises. */
 function closingsOf(
   lines: readonly Line[],
   folding: ReadonlySet<string>,
@@ -325,8 +321,6 @@ function closingsOf(
   return { by, total: now - after };
 }
 
-/** How a line, or what follows the lines, rises by `rise` as lines fold shut, folding shut itself
- *  if it `folds`. Each look sets all it moves, so a line that stops folding lies as it did. */
 function closingLook(rise: number, folds: boolean, fades = folds): MovedLook {
   return {
     translateY: { at: [0, 1], is: [0, -rise] },
