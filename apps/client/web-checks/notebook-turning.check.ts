@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { still } from "./fingers";
 import { fingerOn, middleOf, stopTheClock, tapOnStoppedClock } from "./moving";
 import {
   addNotePage,
@@ -29,7 +30,7 @@ async function swipe(
   shareOfWidth: number,
   { flick = false, meanwhile }: { flick?: boolean; meanwhile?: () => Promise<void> } = {},
 ) {
-  const box = await boxOf(sheet);
+  const box = await shownOf(page, sheet);
   const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const touch = await page.context().newCDPSession(page);
   const start = Date.now();
@@ -162,7 +163,7 @@ test("on a phone, stops a turning page under a finger that touches it, to push i
   await expect(saysPage(page, 2, 2)).toBeVisible();
 });
 
-test("doesn't turn a notebook's page with a swipe on an iPad, and moves it instead once a phone zooms in on it", async ({
+test("doesn't turn a notebook's page with a swipe on an iPad, and moves it instead once a phone zooms in on it, until its edge shows and a new swipe turns it", async ({
   page,
 }, testInfo) => {
   const space = await openSpaceOfItsOwn(page);
@@ -180,10 +181,29 @@ test("doesn't turn a notebook's page with a swipe on an iPad, and moves it inste
   await swipe(page, sheet, -0.7);
   await expect(sheet).toBeVisible();
   await expect(onFirstPage).toBeVisible();
-  if (testInfo.project.name === "phone") {
-    await expect.poll(async () => (await boxOf(written)).x).toBeLessThan(before.x - 20);
+  if (testInfo.project.name !== "phone") return;
+  await expect.poll(async () => (await boxOf(written)).x).toBeLessThan(before.x - 20);
+  const swiped = 0.7 * (await shownOf(page, sheet)).width;
+  const across = async () => (await boxOf(written)).x;
+  for (let swipes = 0; swipes < 10; swipes++) {
+    const from = await still(across);
+    await swipe(page, sheet, -0.7);
+    await expect(onFirstPage).toBeVisible();
+    if (from - (await still(across)) < swiped - 5) break;
   }
+  await swipe(page, sheet, -0.7);
+  await expect(saysPage(page, 2, 2).first()).toBeVisible();
 });
+
+async function shownOf(page: Page, sheet: Locator) {
+  const box = await boxOf(sheet);
+  const screen = page.viewportSize() ?? { width: box.x + box.width, height: box.y + box.height };
+  const x = Math.max(0, box.x);
+  const y = Math.max(0, box.y);
+  const width = Math.min(screen.width, box.x + box.width) - x;
+  const height = Math.min(screen.height, box.y + box.height) - y;
+  return { x, y, width, height };
+}
 
 async function pinchOut(page: Page, sheet: Locator) {
   const box = await boxOf(sheet);

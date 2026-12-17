@@ -22,6 +22,7 @@ import { text, textState, useLayout } from "../design/styles";
 import { boxShadow, colours, depth, paces, radii, sizes, spacing } from "../design/tokens";
 import type { Size } from "../page/sheet-camera";
 import { useKeyboardHeight } from "./keyboard-height";
+import { usePaletteHeight } from "./palette-height";
 import { useHeldList } from "./sheets";
 import { setTestHooks } from "./test-hooks";
 import { undoPlace } from "./undo-place";
@@ -111,7 +112,7 @@ function UndoMessage({
   onGone: () => void;
 }) {
   const layout = useLayout();
-  const keyboard = useKeyboardHeight();
+  const keyboard = Math.max(useKeyboardHeight(), usePaletteHeight());
   const layerRef = useRef<HostInstance>(null);
   const [frame, setFrame] = useState<Size>({ width: 0, height: 0 });
   const [height, setHeight] = useState<number>(sizes.message.height);

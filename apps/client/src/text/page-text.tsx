@@ -14,6 +14,7 @@ import {
 import { usePageScale, useSheetScale } from "../page/page-scale";
 import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
+import { useKeepFocus } from "./keep-focus";
 import { useKeepPointer } from "./keep-pointer";
 import { LineEditor, type LineLooks } from "./line-editor";
 import type { TextEditing } from "./text-editing";
@@ -31,6 +32,7 @@ export function PageText({
   onDragging,
   levelOf = () => 0,
   top = 1,
+  bare = false,
 }: {
   groups: readonly ShownGroup[];
   editing: TextEditing;
@@ -40,6 +42,9 @@ export function PageText({
   levelOf?: (groupId: string) => number;
   /** The level above everything on the page, where the editor lies. */
   top?: number;
+  /** Whether the editor shows only the words and the caret, with no outline or placeholder, as on
+   *  a page typed on wherever it's tapped. */
+  bare?: boolean;
 }) {
   const { waiting } = editing;
   const edited =
@@ -61,7 +66,7 @@ export function PageText({
       {groups
         .filter(({ group }) => group.id !== editing.groupId)
         .flatMap((laidOut) => heldMarks(laidOut, editing, levelOf(laidOut.group.id)))}
-      {edited ? <TextEditor laidOut={edited} editing={editing} level={top} /> : null}
+      {edited ? <TextEditor laidOut={edited} editing={editing} level={top} bare={bare} /> : null}
     </>
   );
 }
@@ -151,14 +156,17 @@ function TextEditor({
   laidOut,
   editing,
   level,
+  bare,
 }: {
   laidOut: ShownGroup;
   editing: TextEditing;
   level: number;
+  bare: boolean;
 }) {
   const { group, box } = laidOut;
   const [widening, setWidening] = useState<number | null>(null);
   const keep = useKeepPointer();
+  const keepFocus = useKeepFocus();
   const widthBy = (by: number) => groupWidthWithin(group, group.width + by, box, editing.onGuides);
   const width = widening === null ? group.width : widthBy(widening);
   const resize = useStickerDrag(
@@ -183,6 +191,7 @@ function TextEditor({
       {...keep}
       style={[
         styles.editor,
+        bare ? null : styles.outlined,
         {
           left: box.x + group.x,
           top: box.y + group.y,
@@ -197,16 +206,18 @@ function TextEditor({
         editable={editing.editable}
         scale={scale}
         toolScale={toolScale}
-        placeholder="Type here"
+        placeholder={bare ? undefined : "Type here"}
         writers={editing.writers}
       />
-      <View
-        {...resize}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel="Width of the text"
-        style={styles.handle}
-      />
+      <View {...keepFocus} style={styles.handle}>
+        <View
+          {...resize}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Width of the text"
+          style={styles.fill}
+        />
+      </View>
     </View>
   );
 }
@@ -227,14 +238,9 @@ const pageLooks: LineLooks = {
 const styles = StyleSheet.create({
   target: { position: "absolute", pointerEvents: "auto" },
   held: { position: "absolute", pointerEvents: "none" },
-  editor: {
-    position: "absolute",
-    outlineColor: colours.faint,
-    outlineStyle: "dashed",
-    outlineWidth: lines.hairline,
-    pointerEvents: "auto",
-    userSelect: "text",
-  },
+  editor: { position: "absolute", pointerEvents: "auto", userSelect: "text" },
+  outlined: { outlineColor: colours.faint, outlineStyle: "dashed", outlineWidth: lines.hairline },
+  fill: { flex: 1, pointerEvents: "auto" },
   handle: {
     position: "absolute",
     top: 0,

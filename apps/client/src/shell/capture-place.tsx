@@ -9,8 +9,9 @@ import {
 import { StyleSheet, View } from "react-native";
 import { CaptureButton } from "../design/buttons";
 import { useLayout } from "../design/styles";
-import { sizes } from "../design/tokens";
+import { sizes, spacing } from "../design/tokens";
 import { useInFront } from "./in-front";
+import { usePaletteHeight } from "./palette-height";
 
 /** Where the capture starts: in a space, the Inbox when there's none, and dated a day, or not. */
 export type CaptureStart = { spaceId?: string; date?: string };
@@ -126,6 +127,15 @@ function startsOfViews() {
   return { starts, startFrom };
 }
 
+/** Where the capture button's corner lies, in from the right and the foot of the view that fills
+ *  the frame, above iPadOS's palette of the Pencil's tools while that lies at the foot. */
+export function useCaptureCorner(): { right: number; bottom: number } {
+  const { device } = useLayout();
+  const palette = usePaletteHeight();
+  const corner = sizes.captureCorner[device];
+  return { right: corner.right, bottom: Math.max(corner.bottom, palette + spacing.small) };
+}
+
 /** The capture button, in the corner of the frame. */
 export function CaptureInCorner({ capture }: { capture: CapturePlace }) {
   return <CaptureButton label="Capture" expanded={capture.shown} onPress={capture.toggle} />;
@@ -146,10 +156,12 @@ function useHoldCorner(holding: boolean): boolean {
 export function CaptureAtFoot({ inset }: { inset: number }) {
   const capture = use(CapturePlaceContext);
   const { wide } = useLayout();
+  const palette = usePaletteHeight();
   const holding = useHoldCorner(wide);
   if (!holding || !capture) return null;
+  const bottom = Math.max(inset, palette + spacing.small);
   return (
-    <View style={[styles.placed, { right: inset, bottom: inset }]}>
+    <View style={[styles.placed, { right: inset, bottom }]}>
       <CaptureButton label="Capture" expanded={capture.shown} onPress={capture.toggle} />
     </View>
   );
@@ -180,10 +192,10 @@ export function CaptureFrom({ spaceId, date }: CaptureStart) {
  *  while the view is in front, such as a notebook's New note. It lies in the corner of the view
  *  that holds it, which fills the frame. */
 export function InCaptureCorner({ children }: { children: ReactNode }) {
-  const { device } = useLayout();
+  const corner = useCaptureCorner();
   const holding = useHoldCorner(true);
   if (!holding) return null;
-  return <View style={[styles.placed, sizes.captureCorner[device]]}>{children}</View>;
+  return <View style={[styles.placed, corner]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

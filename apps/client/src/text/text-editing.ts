@@ -21,10 +21,11 @@ import { BlockDrafts } from "./block-drafts";
 import { lineOf, markdownOf, pageLineRules } from "./line-blocks";
 import type { LineExtra } from "./line-choices";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
-import type { Line } from "./lines";
+import { type Line, liftOut } from "./lines";
 import {
   blocksIn,
   groupBelow,
+  groupMovedTo,
   groupsOn,
   groupWidthWithin,
   newTextSpot,
@@ -63,7 +64,8 @@ export type TextEditing = {
   cancelPlacing(): void;
   place(tap: Point): void;
   /** Puts the caret where new text would go at `tap`, as `place` does, but makes the text only
-   *  once something is typed, so that leaving it makes nothing. */
+   *  once something is typed, so that leaving it makes nothing. Text edited or waiting elsewhere
+   *  is finished first. */
   waitAt(tap: Point): void;
   edit(groupId: string): void;
   setKind(kind: TextBlockKind): void;
@@ -148,6 +150,17 @@ export function useTextEditing(
     setWaiting(null);
   }, [drafts, sync]);
 
+  const group = groupId === null ? undefined : state.textGroups.get(groupId);
+  const shown: ShownPart = (group && boxesShownOn(pageId, page, inBoxes).get(group.pageId)) ?? page;
+  const landsAway = (lineId: string, corner: Point): Point | null => {
+    const out = liftOut(lines, lineId);
+    const made = !waiting || waiting.group.id !== groupId;
+    if (!group || !out || !editable || !made || out.lifted.some(({ id }) => held.has(id))) {
+      return null;
+    }
+    return groupMovedTo(group, corner, shown, onGuides);
+  };
+
   const place: LinePlace = {
     rules: pageLineRules,
     lines,
@@ -168,6 +181,26 @@ export function useTextEditing(
     },
     leave: (lineId) => drafts.leave(lineId),
     extras,
+    away: {
+      at: (lineId, corner) => {
+        const at = landsAway(lineId, corner);
+        return at && group ? { x: at.x - group.x, y: at.y - group.y } : null;
+      },
+      land: (lineId, corner) => {
+        const at = landsAway(lineId, corner);
+        const out = liftOut(typing.lines, lineId);
+        if (!at || !out || groupId === null) return;
+        drafts.flush();
+        const caret = typing.caret();
+        const into = sync.liftOutLines(groupId, out.lifted, at);
+        if (into === null) return;
+        typing.forget();
+        if (caret && into !== groupId && out.lifted.some(({ id }) => id === caret.lineId)) {
+          setGroupId(into);
+          typing.caretAt(caret.lineId, caret.selection);
+        }
+      },
+    },
     finish,
   };
   const typing = useLineTyping(place);
@@ -211,9 +244,7 @@ export function useTextEditing(
     setGroupId(next);
   };
 
-  const group = groupId === null ? undefined : state.textGroups.get(groupId);
   const caretIndex = blocks.findIndex(({ id }) => id === caretLineId);
-  const shown: ShownPart = (group && boxesShownOn(pageId, page, inBoxes).get(group.pageId)) ?? page;
   const below = group
     ? groupBelow(
         group,
@@ -247,12 +278,12 @@ export function useTextEditing(
     },
     waitAt: (tap) => {
       if (!editable) return;
-      if (waiting) {
+      const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
+      if (waiting && waitsAt(waiting, spot)) {
         typing.caretAt(waiting.block.id, { start: 0, end: 0 });
         return;
       }
       finish();
-      const spot = newTextSpot(pageId, page, inBoxes, tap, onGuides);
       const box = boxesShownOn(pageId, page, inBoxes).get(spot.pageId) ?? { x: 0, y: 0, ...page };
       const made = create(TextGroupSchema, {
         id: newId(),
@@ -314,6 +345,11 @@ export function useTextEditing(
     },
     finish,
   };
+}
+
+function waitsAt(waiting: WaitingText, spot: ReturnType<typeof newTextSpot>): boolean {
+  const { group } = waiting;
+  return group.pageId === spot.pageId && group.x === spot.at.x && group.y === spot.at.y;
 }
 
 const noBoxes: readonly PageInBox[] = [];

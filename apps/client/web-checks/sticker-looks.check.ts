@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { connectAtFakeGoogle, readGoogleNow } from "./google-calendar";
-import { newNote, noteWithTask, openNotebookOf, stickHere } from "./notes";
+import { freshPage, newNote, notePage, noteWithTask, openNotebookOf, stickHere } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -65,8 +65,9 @@ test("draws a task's sticker with its tick, its title and its date under it, tic
     page,
     `Book the boiler service before the cold weather comes ${Date.now()}`,
   );
-  await noteWithTask(page, space, `House jobs ${Date.now()}`, plumber);
-  for (const title of [bins, boiler]) await stickHere(page, "task", title);
+  const jobs = `House jobs ${Date.now()}`;
+  await noteWithTask(page, space, jobs, plumber);
+  for (const title of [bins, boiler]) await stickHere(page, notePage(page, jobs, 1), "task", title);
   await stickerOf(page, plumber).click();
   await openDetails(page, plumber);
   await page.getByLabel("Date", { exact: true }).fill(later.date);
@@ -113,7 +114,9 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   await google.close();
   await readGoogleNow(page);
   await openNotebookOf(page, "Personal");
-  await newNote(page, `Plan the week ${Date.now()}`, () => stickHere(page, "event", away));
+  await newNote(page, `Plan the week ${Date.now()}`, () =>
+    stickHere(page, freshPage(page), "event", away),
+  );
 
   const ticket = page.getByRole("button", { name: `Event: ${away}` });
   await expect(ticket).toContainText(`All day · ${first.dayAndMonth} – ${last.dayAndMonth}`);

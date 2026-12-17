@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated } from "react-native";
+import { FingerSpeed } from "../design/letting-go";
 import { letGo, moveAt, reducingMotion } from "../design/motion";
 import { paces, pageZoom } from "../design/tokens";
 import { keepZoom, readKeptZoom } from "./kept-zoom";
@@ -11,6 +12,7 @@ import {
   restAfterZoom,
   type StepWidths,
   stepBackFrom,
+  stepOnFrom,
   stepSlop,
   widthAt,
   type ZoomedPaper,
@@ -35,8 +37,10 @@ export type ZoomSteps = {
   moveTo: (step: ZoomStep) => void;
   /** Settles the page one step back from where it is. */
   stepBack: () => void;
-  onWidth: (width: number) => void;
-  onLetGo: () => void;
+  /** Settles the page one step closer than it is, up to edge to edge. */
+  stepOn: () => void;
+  onWidth: (width: number, time: number) => void;
+  onLetGo: (time: number) => void;
   onCatch: () => void;
   onDoubleTap: () => void;
   /** Whether the Pencil is writing on the page now. */
@@ -46,8 +50,8 @@ export type ZoomSteps = {
 };
 
 /** Holds a `kind` of page that zooms in steps `widths` wide, from the step the device kept for it:
- *  following the fingers, settling at a step once they let go or staying where they leave it
- *  beyond edge to edge, and keeping the step it rests at for next time. */
+ *  following the fingers, settling at a step once they let go, going on at their speed, or staying
+ *  where they leave it beyond edge to edge, and keeping the step it rests at for next time. */
 export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): ZoomSteps {
   const [zoom, setZoomNow] = useState<Zoom>(() => ({
     step: keptStep(readKeptZoom(kind)),
@@ -58,6 +62,8 @@ export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): Zoom
   latest.current.widths = widths;
   latest.current.kind = kind;
   const motion = useRef<Animated.CompositeAnimation | null>(null);
+  const heading = useRef<ZoomStep>(zoom.step);
+  const speed = useRef(new FingerSpeed());
   const before = useRef<ZoomStep>(zoom.step === "edge" ? "across" : zoom.step);
   const [writing, setWriting] = useState(false);
   const writingUntil = useRef(0);
@@ -72,6 +78,10 @@ export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): Zoom
       const { widths, zoom } = latest.current;
       return widths ? (zoom.width ?? widthAt(widths, zoom.step)) : null;
     };
+    const widthHeadedFor = () => {
+      const { widths } = latest.current;
+      return motion.current && widths ? widthAt(widths, heading.current) : widthNow();
+    };
     const stop = () => {
       motion.current?.stop();
       motion.current = null;
@@ -81,7 +91,7 @@ export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): Zoom
       if (step !== "edge") before.current = step;
       void keepZoom(latest.current.kind, step);
     };
-    const moveTo = (step: ZoomStep, how: "settle" | "spring" = "settle") => {
+    const moveTo = (step: ZoomStep, lettingGo: { speed: number } | null = null) => {
       stop();
       const { widths } = latest.current;
       const from = widthNow();
@@ -96,9 +106,12 @@ export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): Zoom
       }
       const moving = new Animated.Value(from);
       moving.addListener(({ value }) => setZoom({ step, width: value, byLayout: true }));
-      const animation =
-        how === "spring" ? letGo(moving, to, 0, false) : moveAt(moving, to, paces.settle, false);
+      const towards = lettingGo && (to - from) * lettingGo.speed > 0 ? lettingGo.speed : 0;
+      const animation = lettingGo
+        ? letGo(moving, to, towards * 1000, false)
+        : moveAt(moving, to, paces.settle, false);
       motion.current = animation;
+      heading.current = step;
       animation.start(({ finished }) => {
         moving.removeAllListeners();
         if (!finished) return;
@@ -110,18 +123,27 @@ export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): Zoom
       moveTo: (step: ZoomStep) => moveTo(step),
       stepBack: () => {
         const { widths } = latest.current;
-        const width = widthNow();
+        const width = widthHeadedFor();
         if (!widths || width === null) return;
         moveTo(stepBackFrom(widths, width));
       },
-      onWidth: (width: number) => {
+      stepOn: () => {
+        const { widths } = latest.current;
+        const width = widthHeadedFor();
+        if (!widths || width === null) return;
+        moveTo(stepOnFrom(widths, width));
+      },
+      onWidth: (width: number, time: number) => {
         stop();
+        if (latest.current.zoom.byLayout) speed.current.start(width, time);
+        else speed.current.move(width, time);
         setZoom({ step: latest.current.zoom.step, width, byLayout: false });
       },
-      onLetGo: () => {
+      onLetGo: (time: number) => {
         const { widths, zoom } = latest.current;
         if (!widths || zoom.byLayout || zoom.width === null) return;
-        const after = restAfterZoom(widths, zoom.step, zoom.width);
+        const lettingGo = { speed: speed.current.at(time) };
+        const after = restAfterZoom(widths, zoom.step, zoom.width, lettingGo.speed);
         if (after.width !== null) {
           setZoom({
             step: "edge",
@@ -131,7 +153,7 @@ export function useZoomSteps(kind: ZoomedPaper, widths: StepWidths | null): Zoom
           void keepZoom(latest.current.kind, "edge");
           return;
         }
-        moveTo(after.step, widthAt(widths, after.step) < zoom.width ? "spring" : "settle");
+        moveTo(after.step, lettingGo);
       },
       onCatch: () => {
         if (!motion.current) return;

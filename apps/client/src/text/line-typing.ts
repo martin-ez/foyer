@@ -1,4 +1,6 @@
+import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useRef, useState } from "react";
+import type { LinePoint } from "./lifted-lines";
 import { choicesFor, type LineChoice, type LineExtra, nextKind, slashQuery } from "./line-choices";
 import type { LineKey } from "./line-keys";
 import { LineUndo } from "./line-undo";
@@ -13,6 +15,7 @@ import {
   type Line,
   type LineKind,
   type LineRules,
+  landLines,
   moveLines,
   pickedLines,
   pickLines,
@@ -52,8 +55,22 @@ export type LinePlace = {
   /** What the place offers in the menu of kinds besides them, such as sticking something on a
    *  page. */
   readonly extras?: readonly LineExtra[];
+  /** The item a line stands for, such as a task in a space's list, which lifting the line carries
+   *  to the spaces' cards, or null for a line that stands for none. */
+  carried?(lineId: string): Item | null;
+  /** Where lines lifted off the others land when they're let go away from them, as on a page,
+   *  where they land on its guides as text of their own. */
+  readonly away?: LinesAway;
   /** Stops typing, as Escape does. */
   finish(): void;
+};
+
+/** Where lines lifted off the others land away from them: the line `lineId`, with what's under it,
+ *  its corner moved to `corner` from the first line's, lands at the corner `at` gives, or nowhere
+ *  when it gives null, and `land` puts it there, out of the lines. */
+export type LinesAway = {
+  at(lineId: string, corner: LinePoint): LinePoint | null;
+  land(lineId: string, corner: LinePoint): void;
 };
 
 /** Where a menu of kinds was opened from, which says where it lies and what choosing does: the
@@ -92,6 +109,8 @@ export type LineTyping = {
   readonly menu: LineMenu | null;
   /** The kinds of line the place takes. */
   readonly kinds: readonly LineKind[];
+  /** What the place allows its lines. */
+  readonly rules: LineRules;
   /** Whether the lines can be changed now. */
   readonly editable: boolean;
   readonly focusRequest: FocusRequest | null;
@@ -132,6 +151,18 @@ export type LineTyping = {
   addBelow(lineId: string): void;
   /** Deletes the line `lineId` with what's under it, as its menu does. */
   remove(lineId: string): void;
+  /** Moves the line `lineId` with what's under it past the line above or below, as ⌥↑ and ⌥↓ move
+   *  the caret's. */
+  moveLine(lineId: string, by: 1 | -1): void;
+  /** Lands the line `lineId`, lifted with what's under it, in the gap before the `to`th of the
+   *  other lines, or after them all, `depth` steps in, keeping the caret where it was. */
+  land(lineId: string, to: number, depth: number): void;
+  /** The item a line stands for, which lifting it carries to the spaces' cards, or null where the
+   *  place carries none. */
+  readonly carried: ((lineId: string) => Item | null) | null;
+  /** Where lines lifted off the others land away from them, or null where they land only among
+   *  them. */
+  readonly away: LinesAway | null;
   /** Whether the line `lineId` is a task, or another line, the place opens. */
   opens(lineId: string): boolean;
   /** Opens the line `lineId`, as its menu does. */
@@ -308,6 +339,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
     focused,
     menu,
     kinds: rules.kinds,
+    rules,
     editable: place.editable,
     focusRequest,
     caret: () =>
@@ -438,6 +470,23 @@ export function useLineTyping(place: LinePlace): LineTyping {
     remove: (lineId) => {
       acting((typing) => deleteLine(typing, rules, lineId), lineId, false);
     },
+    moveLine: (lineId, by) => {
+      acting((typing) => moveLines({ ...typing, picked: null }, by), lineId, false);
+    },
+    land: (lineId, to, depth) => {
+      const before = typingNow(caretLineId ?? lineId);
+      const landed = before && landLines(before.lines, rules, lineId, to, depth);
+      if (!before || !landed || sameLines(before.lines, landed)) return;
+      const next = { ...before, lines: landed, picked: null };
+      if (!place.editable || changesHeld(before, next, place.held)) return;
+      setOpened(null);
+      setPicked(null);
+      undo.keep(before, null, Date.now());
+      place.write(landed);
+      if (focused) requestFocus(before.caret);
+    },
+    carried: place.carried ? (lineId) => place.carried?.(lineId) ?? null : null,
+    away: place.away ?? null,
     opens,
     open: (lineId) => {
       setOpened(null);
@@ -470,6 +519,13 @@ const noExtras: readonly LineExtra[] = [];
 
 function within(highlight: number, choices: readonly LineChoice[]): number {
   return Math.max(0, Math.min(highlight, choices.length - 1));
+}
+
+function sameLines(was: readonly Line[], now: readonly Line[]): boolean {
+  return (
+    was.length === now.length &&
+    was.every((line, index) => line.id === now[index]?.id && line.depth === now[index]?.depth)
+  );
 }
 
 function onlyTextOf(before: Typing, next: Typing): string | null {

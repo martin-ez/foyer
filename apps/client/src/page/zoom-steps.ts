@@ -1,4 +1,4 @@
-import { restAfterLetGo } from "../design/letting-go";
+import { flickCarriesMs, restAfterLetGo } from "../design/letting-go";
 import { letGoPoints, pageZoom } from "../design/tokens";
 
 /** The kinds of paper that zoom in steps, each of which a device keeps the step of. */
@@ -35,26 +35,37 @@ export function closestWidth(widths: StepWidths): number {
   return widthAt(widths, "edge") * pageZoom.closest;
 }
 
-/** Where a page let go of at `width` comes to rest, having started from the step `from`: at the
- *  next step once it's past that step's let-go point, as a paper pulled is, or else back at
- *  `from`; or where it is, beyond edge to edge, where it zooms freely. */
+/** Where a page let go of at `width`, zooming at `speed`, comes to rest from the step `from`: at
+ *  the next step once past its let-go point or flicked, or else back at `from`; or beyond edge to
+ *  edge where it is, unless it would rest within `pageZoom.settlesWithin` of edge to edge. */
 export function restAfterZoom(
   widths: StepWidths,
   from: ZoomStep,
   width: number,
+  speed = 0,
 ): { step: ZoomStep; width: number | null } {
   const steps = stepsOf(widths);
   const edge = widthAt(widths, "edge");
-  if (width > edge + stepSlop) return { step: "edge", width };
+  if (width > edge + stepSlop) {
+    const comesTo = width + speed * flickCarriesMs;
+    if (comesTo > edge * (1 + pageZoom.settlesWithin)) return { step: "edge", width };
+    return { step: "edge", width: null };
+  }
   const rest = restAfterLetGo(
     steps.map(([, at]) => at),
     widthAt(widths, from),
     width,
-    0,
+    speed,
     letGoPoints.pull,
   );
   const step = steps.find(([, at]) => at === rest)?.[0] ?? "fitted";
   return { step, width: null };
+}
+
+/** Where a page `width` wide goes a step closer, as ⌘+ takes it: to the next wider step, or edge
+ *  to edge from there or closer. */
+export function stepOnFrom(widths: StepWidths, width: number): ZoomStep {
+  return stepsOf(widths).find(([, at]) => at > width + stepSlop)?.[0] ?? "edge";
 }
 
 /** How far a page `width` wide has spread from one step to the next: `toAcross` from fitted to

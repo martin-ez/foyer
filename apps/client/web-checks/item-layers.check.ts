@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { notePage } from "./notes";
+import { freshPage, notePage, stickOnNotebookPage, tapThePaper } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { offline, saved, upToDate } from "./sync-status";
 import {
@@ -246,9 +246,9 @@ test("moves a task to another space from its head", async ({ page }) => {
   await saved(page);
 });
 
-test("opens a note in a task's document as its space's notebook, at the note's first page", async ({
+test("opens a note in a task's document as its space's notebook, at the note's first page, which takes typing from a tap on its paper, with no tools around it", async ({
   page,
-}) => {
+}, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
   await taskRow(page, parent).click();
   await openFromDocument(page, parent, title);
@@ -267,6 +267,12 @@ test("opens a note in a task's document as its space's notebook, at the note's f
 
   await expect(notebook).toBeVisible();
   await expect(notePage(page, title, 1)).toBeVisible();
+  await expect(
+    notebook.getByRole("button", { name: /^(Add text|Stick something here|This page: .+)$/ }),
+  ).toHaveCount(0);
+  await tapThePaper(page, notePage(page, title, 1), { x: 0.4, y: 0.6 });
+  await expect(notebook.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await saveScreenshot(page, testInfo, "notebook-layer");
 });
 
 test("hides the view's sheet while an item is open in front of it, and shows it again once it closes", async ({
@@ -278,8 +284,7 @@ test("hides the view's sheet while an item is open in front of it, and shows it 
   );
   const title = await addTask(page);
   const sticking = page.getByRole("dialog", { name: "Stick on this page" });
-  await page.getByRole("button", { name: "Stick something here" }).click();
-  await expect(sticking).toBeVisible();
+  await stickOnNotebookPage(page, freshPage(page));
 
   await taskRow(page, title).click();
 

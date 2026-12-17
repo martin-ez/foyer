@@ -11,11 +11,21 @@ fail() {
   exit 1
 }
 
+open_foyer_links_without_asking() {
+  booted=$(xcrun simctl list devices booted | grep "iPad" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+  for device in $booted; do
+    xcrun simctl spawn "$device" defaults write com.apple.launchservices.schemeapproval \
+      "com.apple.CoreSimulator.CoreSimulatorBridge-->foyer" -string io.github.martin-ez.foyer
+  done
+}
+
 xcrun simctl list devices booted | grep -q "iPad" || fail "No iPad simulator is booted."
 curl -s -o /dev/null --max-time 5 http://localhost:8787 ||
   fail "The local backend doesn't answer at http://localhost:8787."
 curl -s -o /dev/null --max-time 5 http://localhost:8081/status ||
   fail "Expo's development server doesn't answer at http://localhost:8081."
+
+open_foyer_links_without_asking
 
 rm -rf ios-checks/results ios-checks/screenshots
 [ $# -gt 0 ] || set -- ios-checks

@@ -2,8 +2,16 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { newNote, notePage, openNotebookOf, stickHere, stickingSheet, stuckHere } from "./notes";
-import { choosePageTool } from "./pages";
+import {
+  freshPage,
+  newNote,
+  notePage,
+  openNotebookOf,
+  stickHere,
+  stickingSheet,
+  stickOnNotebookPage,
+  stuckHere,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -38,9 +46,9 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   const recipes = `Recipes ${Date.now()}`;
   await newNote(page, recipes);
   const ideas = `Gift ideas ${Date.now()}`;
-  await newNote(page, ideas, () => stickHere(page, "task", task));
+  await newNote(page, ideas, () => stickHere(page, freshPage(page), "task", task));
 
-  await stickHere(page, "note", recipes);
+  await stickHere(page, notePage(page, ideas, 1), "note", recipes);
   await expect(stickerOf(page, task)).toBeVisible();
   await expect(noteStickerOf(page, recipes)).toBeVisible();
   await saved(page);
@@ -60,7 +68,7 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await closeItem(page, task);
   await noteStickerOf(page, recipes).click();
   await expect(notePage(page, recipes, 1)).toBeVisible();
-  await stickHere(page, "task", otherTask);
+  await stickHere(page, notePage(page, recipes, 1), "task", otherTask);
   await expect(stickerOf(page, otherTask)).toBeVisible();
   await saved(page);
   await saveScreenshot(page, testInfo, "references-on-another-note");
@@ -68,7 +76,7 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
 
   await expect(notePage(page, ideas, 1)).toBeVisible();
   await expect(stickerOf(page, task)).toBeVisible();
-  await choosePageTool(page, "Stick something here");
+  await stickOnNotebookPage(page, notePage(page, ideas, 1));
   await stickingSheet(page)
     .getByRole("textbox", { name: "Find something to stick here" })
     .fill("o");
@@ -100,7 +108,7 @@ test(
     await openNotebookOf(page, shared);
     const hall = `Book the hall ${Date.now()}`;
 
-    await newNote(page, hall, () => stickHere(page, "note", note, ` in ${own}`));
+    await newNote(page, hall, () => stickHere(page, freshPage(page), "note", note, ` in ${own}`));
     await expect(noteStickerOf(page, note)).toBeVisible();
     await saved(page);
 
@@ -111,7 +119,7 @@ test(
     await expect(notePage(theirs, hall, 1)).toBeVisible();
     await expectOnAnotherDevice(theirs.getByRole("button", { name: "Note, hidden" })).toBeVisible();
     await expect(noteStickerOf(theirs, note)).toBeHidden();
-    await choosePageTool(theirs, "Stick something here");
+    await stickOnNotebookPage(theirs, notePage(theirs, hall, 1));
     await expect(theirs.getByText("Nothing is stuck on this page.")).toBeVisible();
     await theirs.getByLabel("Find something to stick here").fill(note);
     await expect(theirs.getByText(`Nothing else to stick matches “${note}”.`)).toBeVisible();
@@ -133,7 +141,7 @@ test("keeps a reference to a task in an archived space on the page, and doesn't 
   await openNotebookOf(page, space);
   const note = `Garden ${Date.now()}`;
   await newNote(page, note);
-  await stickHere(page, "task", task, ` in ${elsewhere}`);
+  await stickHere(page, notePage(page, note, 1), "task", task, ` in ${elsewhere}`);
   await saved(page);
 
   await archiveSpace(page, elsewhere);
@@ -142,6 +150,6 @@ test("keeps a reference to a task in an archived space on the page, and doesn't 
 
   await expect(notePage(page, note, 1)).toBeVisible();
   await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
-  await choosePageTool(page, "Stick something here");
+  await stickOnNotebookPage(page, notePage(page, note, 1));
   await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeDisabled();
 });

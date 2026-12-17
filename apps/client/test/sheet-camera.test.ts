@@ -3,9 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   atTop,
   type Camera,
+  centredOn,
+  deskAtPageEdge,
   deskMargin,
+  edgesShowing,
   fitsAcross,
   fittedCamera,
+  largerThanDesk,
   largestScale,
   openingCamera,
   openingScale,
@@ -15,6 +19,8 @@ import {
   pointOnPage,
   resizeCamera,
   roomBeside,
+  roomForPen,
+  shownPart,
   snapshotMove,
   spreadCamera,
   zoomCamera,
@@ -309,12 +315,14 @@ describe("zooming a page in steps", () => {
     expect(camera).toMatchObject({ x: deskMargin, scale: 1200 / page.width });
   });
 
-  it("keeps the margin the desk has as the page goes edge to edge", () => {
+  it("keeps the margin the desk has as the page goes edge to edge, and stops a page larger than the desk with some desk at its edge", () => {
     const edge = { width: 900, height: 848, margin: 0 };
 
-    expect(spreadCamera({ ...fitted, x: 5000 }, edge, page, 1200, widths).x).toBe(0);
-    expect(spreadCamera({ ...fitted, x: -5000 }, edge, page, 1200, widths).x).toBe(900 - 1200);
     expect(spreadCamera(fitted, edge, page, 900, widths).x).toBe(0);
+    expect(spreadCamera({ ...fitted, x: 5000 }, edge, page, 1200, widths).x).toBe(deskAtPageEdge);
+    expect(spreadCamera({ ...fitted, x: -5000 }, edge, page, 1200, widths).x).toBe(
+      900 - deskAtPageEdge - 1200,
+    );
   });
 
   it("keeps the room beside its left edge that the desk keeps there", () => {
@@ -424,6 +432,85 @@ describe("moving the page", () => {
     const camera = fittedCamera(view, page);
 
     expect(panCamera(camera, view, page, { x: 50, y: 50 })).toEqual(camera);
+  });
+});
+
+describe("a page larger than the screen", () => {
+  const edge = { width: 900, height: 700, margin: 0 };
+  const closer = { x: 0, y: 0, scale: 2 };
+
+  it("stops with some desk showing at every edge it's moved to", () => {
+    const pushed = panCamera(closer, edge, page, { x: 5000, y: 5000 });
+    const pulled = panCamera(closer, edge, page, { x: -5000, y: -5000 });
+
+    expect(pushed).toMatchObject({ x: deskAtPageEdge, y: deskAtPageEdge });
+    expect(pulled.x + page.width * 2).toBe(900 - deskAtPageEdge);
+    expect(pulled.y + page.height * 2).toBe(700 - deskAtPageEdge);
+  });
+
+  it("stops its top with some desk showing below what covers the desk's top, and only its top", () => {
+    const covered = { ...edge, covered: 28 };
+
+    const pushed = panCamera(closer, covered, page, { x: 5000, y: 5000 });
+    const pulled = panCamera(closer, covered, page, { x: -5000, y: -5000 });
+
+    expect(pushed).toMatchObject({ x: deskAtPageEdge, y: 28 + deskAtPageEdge });
+    expect(pulled.x + page.width * 2).toBe(900 - deskAtPageEdge);
+    expect(pulled.y + page.height * 2).toBe(700 - deskAtPageEdge);
+    expect(atTop(pushed, covered, page)).toBe(true);
+  });
+
+  it("says which of its sides show, where it can't move to show more of them", () => {
+    const left = panCamera(closer, edge, page, { x: 5000, y: 0 });
+    const right = panCamera(closer, edge, page, { x: -5000, y: 0 });
+
+    expect(edgesShowing(left, edge, page)).toEqual({ left: true, right: false });
+    expect(edgesShowing(right, edge, page)).toEqual({ left: false, right: true });
+    expect(edgesShowing({ ...closer, x: -100 }, edge, page)).toEqual({ left: false, right: false });
+    expect(edgesShowing(fittedCamera(edge, page), edge, page)).toEqual({ left: true, right: true });
+  });
+
+  it("is larger than the desk once it's wider or taller than it", () => {
+    expect(largerThanDesk(closer, edge, page)).toBe(true);
+    expect(largerThanDesk({ x: 0, y: 0, scale: 700 / 800 }, edge, page)).toBe(false);
+    expect(largerThanDesk({ x: 0, y: 0, scale: 1.5 }, edge, page)).toBe(true);
+  });
+
+  it("shows the part of it the desk covers, in its points", () => {
+    expect(shownPart({ x: -200, y: -100, scale: 2 }, edge)).toEqual({
+      x: 100,
+      y: 50,
+      width: 450,
+      height: 350,
+    });
+  });
+
+  it("moves to lay a point of it in the middle of the desk, as far as it goes", () => {
+    expect(centredOn(closer, edge, page, { x: 300, y: 400 })).toEqual({
+      x: 450 - 600,
+      y: 350 - 800,
+      scale: 2,
+    });
+    expect(centredOn(closer, edge, page, { x: 0, y: 0 })).toMatchObject({
+      x: deskAtPageEdge,
+      y: deskAtPageEdge,
+    });
+  });
+});
+
+describe("making room for the Pencil", () => {
+  const desk = { width: 900, height: 600 };
+
+  it("moves the page a third of the desk away from an edge the Pencil lifted near", () => {
+    expect(roomForPen(desk, { x: 850, y: 300 })).toEqual({ x: -300, y: 0 });
+    expect(roomForPen(desk, { x: 50, y: 300 })).toEqual({ x: 300, y: 0 });
+    expect(roomForPen(desk, { x: 450, y: 580 })).toEqual({ x: 0, y: -200 });
+    expect(roomForPen(desk, { x: 880, y: 10 })).toEqual({ x: -300, y: 200 });
+  });
+
+  it("leaves the page where it is when the Pencil lifted away from the edges", () => {
+    expect(roomForPen(desk, { x: 450, y: 300 })).toEqual({ x: 0, y: 0 });
+    expect(roomForPen(desk, { x: 800, y: 500 })).toEqual({ x: 0, y: 0 });
   });
 });
 

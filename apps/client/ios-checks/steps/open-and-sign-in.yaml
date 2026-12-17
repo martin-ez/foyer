@@ -1,4 +1,5 @@
-# Opens the app afresh and signs in without Google as you@example.com.
+# Opens the app afresh and signs in without Google as you@example.com, then waits for iPadOS's
+# palette to rise over today's page, and what's at the foot to rise above it, before a flow taps.
 appId: io.github.martin-ez.foyer
 ---
 - runFlow: open.yaml
@@ -8,3 +9,8 @@ appId: io.github.martin-ez.foyer
       id: sync-status
       text: Up to date
     timeout: 30000
+- extendedWaitUntil:
+    visible: Draw with the mouse
+    timeout: 10000
+    optional: true
+- waitForAnimationToEnd

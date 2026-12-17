@@ -173,3 +173,34 @@ test("lifts the strip over a touch keyboard as it rises", async ({ page, measure
     arrived: () => expect(strip).toBeVisible(),
   });
 });
+
+test("lifts a line with a finger held on it and lands it where the lines part", async ({
+  page,
+  measure,
+}) => {
+  await typeOnADay(page, 46, ["- Bread", "Milk", "Eggs"]);
+  let first = "";
+  let from = { x: 0, y: 0 };
+  let row = 0;
+  let finger: Awaited<ReturnType<typeof fingerOn>> | null = null;
+  await measure("lifts a line and lands it where the lines part", {
+    prepare: async () => {
+      first = await items(page).first().inputValue();
+      from = await restingMiddleOf(page, items(page).first());
+      row = (await restingBoxOf(page, items(page).first())).height;
+      finger = await fingerOn(page);
+      await untilStill(page);
+    },
+    act: async () => {
+      if (!finger) return;
+      await finger.down(from);
+      await page.waitForTimeout(500);
+      for (let step = 1; step <= 12; step++) {
+        await page.waitForTimeout(16);
+        await finger.move({ x: from.x, y: from.y + (row * 1.5 * step) / 12 });
+      }
+      await finger.up();
+    },
+    arrived: () => expect(items(page).first()).not.toHaveValue(first),
+  });
+});

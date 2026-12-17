@@ -14,6 +14,7 @@ import {
   depth,
   type Felt,
   feltOn,
+  glide as gliding,
   layoutFor,
   letGoSpring,
   liftedHold,
@@ -69,6 +70,31 @@ export function letGo(
     restSpeedThreshold: restBelowPointsASecond / points,
     useNativeDriver,
   });
+}
+
+/** Glides paper let go of at `velocity`, in points a millisecond, to a stop, slowing as a scroll
+ *  view does on iOS: `moveBy` moves it on by each frame's points, and says whether it could, so it
+ *  stops dead where it can't. Gives a function that stops it, or null when it was too slow to go. */
+export function glide(
+  velocity: { x: number; y: number },
+  moveBy: (by: { x: number; y: number }) => boolean,
+): (() => void) | null {
+  if (Math.hypot(velocity.x, velocity.y) < gliding.stopsBelow) return null;
+  const along = new Animated.ValueXY({ x: 0, y: 0 });
+  let last = { x: 0, y: 0 };
+  const animation = Animated.decay(along, {
+    velocity,
+    deceleration: gliding.slowsTo,
+    useNativeDriver: false,
+  });
+  along.addListener((now) => {
+    const by = { x: now.x - last.x, y: now.y - last.y };
+    if (by.x === 0 && by.y === 0) return;
+    last = now;
+    if (!moveBy(by)) animation.stop();
+  });
+  animation.start(() => along.removeAllListeners());
+  return () => animation.stop();
 }
 
 let reduced = false;
@@ -142,18 +168,23 @@ export type Lift = {
   )[];
 };
 
-/** How something lies at rest, before it's lifted and once it has landed. */
+/** How something lies at rest, before it's lifted and once it has landed, and how it's held. */
 export type AtRest = {
   /** Its shadow: none, as ink printed on paper, or as a sticker stuck on it. */
   rest?: "printed" | "stuck";
   /** How far it's turned, in degrees. */
   turn?: number;
+  /** How it's held once lifted: as `liftedHold`, unless it says otherwise. */
+  hold?: { raise: number; turn: number; scale: number };
 };
 
 /** How something lifts into the hand while `held`: it rises, turns and grows at Touch as its shadow
  *  drops away, and lands at Settle, its shadow tightening last, or with Reduce Motion on changes
  *  only its shadow. Gives how it lies while it's lifted or landing, and null once it has landed. */
-export function useLift(held: boolean, { rest = "stuck", turn = 0 }: AtRest = {}): Lift | null {
+export function useLift(
+  held: boolean,
+  { rest = "stuck", turn = 0, hold = liftedHold }: AtRest = {},
+): Lift | null {
   const reduce = useReduceMotion();
   const [lift] = useState(() => new Animated.Value(held ? 1 : 0));
   const [active, setActive] = useState(held);
@@ -175,14 +206,14 @@ export function useLift(held: boolean, { rest = "stuck", turn = 0 }: AtRest = {}
   return {
     boxShadow: boxShadowOf,
     transform: [
-      { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -liftedHold.raise] }) },
+      { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -hold.raise] }) },
       {
         rotate: lift.interpolate({
           inputRange: [0, 1],
-          outputRange: [`${turn}deg`, `${liftedHold.turn}deg`],
+          outputRange: [`${turn}deg`, `${hold.turn}deg`],
         }),
       },
-      { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, liftedHold.scale] }) },
+      { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, hold.scale] }) },
     ],
   };
 }

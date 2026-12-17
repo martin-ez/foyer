@@ -211,6 +211,7 @@ export function useNotebook(
             page={openPageOf(shown, freshAtEnd, today)}
             bound={{ turned: at }}
             onOpenItem={open}
+            typedByTap
           >
             {headOn(shown)}
           </PageView>

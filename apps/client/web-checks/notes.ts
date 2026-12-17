@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { onPhone, openCard, pullPaperOff } from "./moving";
-import { choosePageTool } from "./pages";
 import { saved } from "./sync-status";
 import { boxOf, lyingStill, viewTitle } from "./tasks";
 
@@ -153,17 +152,36 @@ export async function expectGuides(page: Page, name: string) {
   await expect(page.getByRole("button", { name: `Paper: ${name}`, exact: true })).toHaveCount(1);
 }
 
-/** Types `text` on the open page, `sheet`, near its top-left corner, and waits until it's saved. */
-export async function typeOn(page: Page, sheet: Locator, text: string) {
-  await choosePageTool(page, "Add text");
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
+/** Taps the paper of the notebook page `sheet` `at` a share of its width and height, where nothing
+ *  is, once it lies still, since a touch on moving paper catches it, which puts the caret at the
+ *  margin of the row there, and waits for it. */
+export async function tapThePaper(page: Page, sheet: Locator, at = { x: 0.4, y: 0.3 }) {
+  await lyingStill(sheet);
   const box = await boxOf(sheet);
-  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.3);
+  await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
   await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+}
+
+/** Types `text` on the open notebook page, `sheet`, after a tap on its paper near its top, finishes
+ *  with Escape and waits until it's saved. */
+export async function typeOn(page: Page, sheet: Locator, text: string) {
+  await tapThePaper(page, sheet);
   await page.keyboard.type(text);
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: text, exact: true })).toBeVisible();
   await saved(page);
+}
+
+/** Opens Stick on this page for the open notebook page, `sheet`, which has no tools around it: with
+ *  / on its paper, near its foot, then Stick something. */
+export async function stickOnNotebookPage(page: Page, sheet: Locator) {
+  await tapThePaper(page, sheet, { x: 0.5, y: 0.75 });
+  await page.keyboard.type("/stick");
+  await page
+    .getByRole("menu", { name: "Turn into", exact: true })
+    .getByRole("menuitem", { name: "Stick something" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Stick on this page" })).toBeVisible();
 }
 
 /** Makes a note in the open notebook on its fresh page, by typing `first` on it or by doing what
@@ -192,28 +210,29 @@ export function stuckHere(page: Page): Locator {
   return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
 }
 
-/** Sticks the `kind` titled `title` on the open page from its sticking sheet, where it's offered
- *  as `Stick <kind> “<title>”` and then `elsewhere`, such as where it lives. */
+/** Sticks the `kind` titled `title` on the open notebook page `sheet` from its sticking sheet, where
+ *  it's offered as `Stick <kind> “<title>”` and then `elsewhere`, such as where it lives. */
 export async function stickHere(
   page: Page,
+  sheet: Locator,
   kind: "task" | "note" | "event",
   title: string,
   elsewhere = "",
 ) {
-  await choosePageTool(page, "Stick something here");
-  const sheet = stickingSheet(page);
-  await sheet.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
-  await sheet.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
+  await stickOnNotebookPage(page, sheet);
+  const sticking = stickingSheet(page);
+  await sticking.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
+  await sticking.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
   await expect(stuckHere(page).getByRole("button", { name: `Take off “${title}”` })).toBeVisible();
-  await sheet.getByRole("button", { name: "Close" }).click();
-  await expect(sheet).toBeHidden();
+  await sticking.getByRole("button", { name: "Close" }).click();
+  await expect(sticking).toBeHidden();
 }
 
 /** Makes a note named `note` in the notebook of `space`, its view open, with the task `task`'s
  *  sticker on its first page, and leaves the notebook open on that page. */
 export async function noteWithTask(page: Page, space: string, note: string, task: string) {
   await openNotebookOf(page, space);
-  await newNote(page, note, () => stickHere(page, "task", task));
+  await newNote(page, note, () => stickHere(page, freshPage(page), "task", task));
   await expect(page.getByRole("button", { name: `Task: ${task}` })).toBeVisible();
   await lyingStill(notePage(page, note, 1));
 }

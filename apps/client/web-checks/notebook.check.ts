@@ -17,9 +17,9 @@ import {
   putNotebookBack,
   renameNote,
   stickHere,
+  stickOnNotebookPage,
   typeOn,
 } from "./notes";
-import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -127,7 +127,7 @@ test("shows on a note's sticker the ink another device wrote on the note's first
   const firstPage = await lastInkPulled(sent);
   expect(firstPage).toMatch(/^item:/);
   const picnic = `Picnic ${Date.now()}`;
-  await newNote(page, picnic, () => stickHere(page, "note", title));
+  await newNote(page, picnic, () => stickHere(page, freshPage(page), "note", title));
   await saved(page);
 
   const iPad = await inkDevice(page);
@@ -164,7 +164,7 @@ test("opens a note stuck on a page in another space's notebook in its own space'
   const menu = `Menu ${Date.now()}`;
   await newNote(page, menu);
 
-  await choosePageTool(page, "Stick something here");
+  await stickOnNotebookPage(page, notePage(page, menu, 1));
   await page.getByLabel("Find something to stick here").fill(recipes);
   await page.getByRole("button", { name: `Stick note “${recipes}” in ${space}` }).click();
   await page

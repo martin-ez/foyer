@@ -1,4 +1,4 @@
-import { requireNativeModule, requireNativeView } from "expo";
+import { NativeModule, requireNativeModule, requireNativeView } from "expo";
 import type { ComponentType, Ref } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 
@@ -120,3 +120,36 @@ export const readsHandwriting: boolean = requireNativeModule<{ readsHandwriting:
 export const isSimulator: boolean = requireNativeModule<{ isSimulator: boolean }>(
   "FoyerInk",
 ).isSimulator;
+
+/** Where iPadOS's palette of the Pencil's tools lies in the window, in its points, and how big the
+ *  window is. */
+export type PaletteLying = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  windowWidth: number;
+  windowHeight: number;
+};
+
+type PaletteMoved = ({ shown: true } & PaletteLying) | { shown: false };
+
+declare class PaletteEvents extends NativeModule<{
+  onPaletteMoved: (event: PaletteMoved) => void;
+}> {}
+
+const paletteEvents = requireNativeModule<PaletteEvents>("FoyerInk");
+
+/** Tells `listener` where iPadOS's palette lies each time it shows or moves, and null once it
+ *  hides. Returns what stops it. */
+export function followPalette(listener: (lying: PaletteLying | null) => void): () => void {
+  const subscription = paletteEvents.addListener("onPaletteMoved", (event) => {
+    if (!event.shown) {
+      listener(null);
+      return;
+    }
+    const { x, y, width, height, windowWidth, windowHeight } = event;
+    listener({ x, y, width, height, windowWidth, windowHeight });
+  });
+  return () => subscription.remove();
+}

@@ -48,7 +48,10 @@ export function useInkWriting({
   const pass = useRef<{ erased: Set<string>; at: Point } | null>(null);
 
   const add = (drawn: DrawnStroke): string[] => {
-    writing?.wrote();
+    const last = drawn.x.length - 1;
+    const x = drawn.x[last];
+    const y = drawn.y[last];
+    writing?.wrote(x !== undefined && y !== undefined ? { x, y } : undefined);
     const written = writtenOn(pageId, inkFrom, drawn);
     return samplesInPieces(written.samples).map((samples) =>
       sync.addStroke(written.pageId, {
