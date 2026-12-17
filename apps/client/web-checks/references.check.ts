@@ -45,8 +45,6 @@ function stuckHere(page: Page) {
   return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
 }
 
-/** Sticks the item `title` on the page shown: a task's page, from its tools, or with `onNotebook`,
- *  the notebook's page shown, from its paper. */
 async function stickHere(
   page: Page,
   kind: "task" | "note",

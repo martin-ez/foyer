@@ -30,9 +30,15 @@ test("puts the caret at the margin of the row a tap on a notebook page's paper f
   const { sides, apart } = notebookPrint.guides;
 
   await tapThePaper(page, sheet, { x: 0.7, y: 0.4 });
-  const margin = (await boxOf(caret(page))).x;
+  const waits = await boxOf(caret(page));
+  const margin = waits.x;
   await expect(page.getByRole("button", { name: /^Add a line below/ })).toHaveCount(1);
   await saveScreenshot(page, testInfo, "notebook-caret-waits");
+  await tapThePaper(page, sheet, { x: 0.5, y: 0.5 });
+  const lower = await boxOf(caret(page));
+  expect(lower.x).toBeCloseTo(margin, 0);
+  expect(lower.y).toBeGreaterThan(waits.y);
+  await expect(page.getByRole("button", { name: /^Add a line below/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(caret(page)).toHaveCount(0);
   await expectOnFreshPage(page);
