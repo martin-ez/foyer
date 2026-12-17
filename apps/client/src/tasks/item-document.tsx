@@ -1,6 +1,6 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
   Pressable,
@@ -14,15 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PictureButton } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text, useLayout } from "../design/styles";
-import {
-  colours,
-  documents,
-  holdToLift,
-  sizes,
-  spacing,
-  lines as strokes,
-  textStyle,
-} from "../design/tokens";
+import { colours, documents, holdToLift, sizes, spacing, textStyle } from "../design/tokens";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { pagesOfNote, spokenNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
@@ -38,16 +30,16 @@ import {
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
-import { LineEditor, type LineLook, type LineLooks, type LineRow } from "../text/line-editor";
+import { LineEditor, type LineLook, type LineLooks } from "../text/line-editor";
 import { liftSlop } from "../text/line-lifting";
 import type { Line, LineKind } from "../text/lines";
 import { useDocumentEditing } from "./document-editing";
 import { headLine } from "./item-head";
 import { ChangeSheet, type Changing } from "./item-sheets";
-import { KindMark, SecondLine } from "./list-row";
+import { SecondLine } from "./list-row";
 import { rowDetails } from "./row-details";
 import { whoTicked } from "./task-lists";
-import { RingTick, StruckTitle, useTickInk } from "./tick-ink";
+import { RingTick, useTickInk } from "./tick-ink";
 import { useTick } from "./ticking";
 
 /** A task or an event opened as its document, in a layer: its head, each part tapped to change it,
@@ -109,31 +101,19 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
     else open(to.id);
   };
 
-  const rowOf = (line: Line): LineRow | null => {
+  const underLine = (line: Line): ReactNode => {
     const child = state.items.get(line.id);
-    if (!child || child.parentId !== item.id) {
-      return line.kind === "task" ? { mark: <WaitingRing /> } : null;
+    if (!child || child.parentId !== item.id) return null;
+    if (child.kind === ItemKind.NOTE) {
+      const pages = pagesOfNote(child.id, state.pages.values()).length;
+      return (
+        <SecondLine
+          details={[{ text: "Note" }, { text: pages === 1 ? "1 page" : `${pages} pages` }]}
+        />
+      );
     }
-    if (child.kind === ItemKind.TASK) {
-      const ink = inkOf(child.id);
-      const details = rowDetails(child, { today });
-      return {
-        words:
-          ink === null ? undefined : (
-            <DoneTitle title={child.title} ink={ink} onOpen={() => open(child.id)} />
-          ),
-        under: details.length > 0 ? <SecondLine details={details} /> : undefined,
-      };
-    }
-    const details =
-      child.kind === ItemKind.EVENT
-        ? rowDetails(child, { today })
-        : [{ text: notePages(pagesOfNote(child.id, state.pages.values()).length) }];
-    return {
-      mark: <KindMark kind={child.kind} />,
-      words: <OpenedTitle item={child} onOpen={() => open(child.id)} />,
-      under: <SecondLine details={details} />,
-    };
+    const details = rowDetails(child, { today });
+    return details.length > 0 ? <SecondLine details={details} /> : null;
   };
 
   const phone = !wide;
@@ -179,7 +159,7 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
             looks={documentLooks}
             editable={editing.editable}
             doneBy={inkOf}
-            rowOf={rowOf}
+            below={underLine}
             placeholder={
               item.kind === ItemKind.TASK ? "A subtask, or a few words on it" : "A few words on it"
             }
@@ -347,40 +327,6 @@ function HeadTick({
   );
 }
 
-function WaitingRing() {
-  const ink = useTickInk(null);
-  return <RingTick size={lines.ring} line={strokes.stroke} ink={ink} pressed={false} />;
-}
-
-function DoneTitle({ title, ink, onOpen }: { title: string; ink: string; onOpen: () => void }) {
-  const ticking = useTickInk(ink);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint="Opens it"
-      onPress={onOpen}
-      style={styles.opened}
-    >
-      <StruckTitle text={title} look={taskLook} ink={ticking} />
-    </Pressable>
-  );
-}
-
-function OpenedTitle({ item, onOpen }: { item: Item; onOpen: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={item.kind === ItemKind.NOTE ? spokenNote(item) : item.title}
-      accessibilityHint="Opens it"
-      onPress={onOpen}
-      style={styles.opened}
-    >
-      <Text style={taskLook}>{titleOf(item)}</Text>
-    </Pressable>
-  );
-}
-
 function Gone({ onClose }: { onClose: () => void }) {
   return (
     <View style={styles.gone}>
@@ -437,10 +383,6 @@ function spokenTitle(item: Item): string {
   return item.kind === ItemKind.NOTE ? spokenNote(item) : item.title;
 }
 
-function notePages(count: number): string {
-  return `Note · ${count} ${count === 1 ? "page" : "pages"}`;
-}
-
 function nameOf(space: Space): string {
   return space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
 }
@@ -479,6 +421,8 @@ const kindLooks: Record<LineKind, LineLook> = {
   task: lookOf(lines.task),
   bulleted: lookOf(lines.listed),
   numbered: lookOf(lines.listed),
+  note: lookOf(lines.task),
+  event: lookOf(lines.task),
 };
 
 const documentLooks: LineLooks = {
@@ -492,7 +436,6 @@ const documentLooks: LineLooks = {
   centredMarkers: true,
 };
 
-const taskLook = { ...textStyle(lines.task.look), lineHeight: lines.task.lineHeight };
 const underLook = textStyle(documents.head.under.look);
 const lineLook = textStyle(documents.head.line);
 
@@ -521,6 +464,5 @@ const styles = StyleSheet.create({
     marginRight: -documents.head.close.beyond,
   },
   lines: { flexGrow: 1 },
-  opened: { alignSelf: "flex-start" },
   gone: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.medium },
 });

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { blockChanges, lineOf, markdownOf, pageLineRules } from "../src/text/line-blocks";
-import type { Line } from "../src/text/lines";
+import {
+  blockChanges,
+  lineOf,
+  markdownOf,
+  notebookLineRules,
+  pageLineRules,
+} from "../src/text/line-blocks";
+import { type Line, pressReturn, type Typing, typeText } from "../src/text/lines";
 
 const line = (id: string, text: string, kind: Line["kind"] = "paragraph", depth = 0): Line => ({
   id,
@@ -17,8 +23,10 @@ describe("lineOf and markdownOf", () => {
     expect(markdownOf(line("b", "# not a heading"))).toBe("\\# not a heading");
   });
 
-  it("write a task as text, which a page's blocks can't hold", () => {
+  it("write a task, a note or an event as text, which a page's blocks can't hold", () => {
     expect(markdownOf(line("a", "Buy compost", "task", 1))).toBe("Buy compost");
+    expect(markdownOf(line("b", "Garden plans", "note", 1))).toBe("Garden plans");
+    expect(markdownOf(line("c", "Plant sale", "event"))).toBe("Plant sale");
   });
 });
 
@@ -34,6 +42,28 @@ describe("pageLineRules", () => {
   it("refuses a line too long for a block", () => {
     expect(pageLineRules.fits(line("a", "x".repeat(10_000)))).toBe(true);
     expect(pageLineRules.fits(line("a", "x".repeat(10_001)))).toBe(false);
+  });
+});
+
+describe("notebookLineRules", () => {
+  const typingIn = (lines: Line[], start: number): Typing => ({
+    lines,
+    caret: { lineId: "a", selection: { start, end: start } },
+    picked: null,
+  });
+
+  it("turns a line started as a task into one, which a page's lines leave as text", () => {
+    const typing = typingIn([line("a", "[ ]")], 3);
+    expect(typeText(typing, notebookLineRules, "[ ] ").lines[0]).toMatchObject({ kind: "task" });
+    expect(typeText(typing, pageLineRules, "[ ] ").lines[0]).toMatchObject({ kind: "paragraph" });
+  });
+
+  it("makes text after a task, as after a heading, and keeps a list going", () => {
+    const after = (kind: Line["kind"]) =>
+      pressReturn(typingIn([line("a", "Sow", kind)], 3), notebookLineRules).lines[1]?.kind;
+    expect(after("task")).toBe("paragraph");
+    expect(after("heading1")).toBe("paragraph");
+    expect(after("bulleted")).toBe("bulleted");
   });
 });
 

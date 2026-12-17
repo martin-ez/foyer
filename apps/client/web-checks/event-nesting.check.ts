@@ -14,9 +14,9 @@ import {
   createSpaceOfItsOwn,
   itemLayer,
   openDetails,
+  openFromList,
   openSpace,
   openTaskDetails,
-  taskRow,
 } from "./tasks";
 
 function titleField(page: Page) {
@@ -28,7 +28,7 @@ function eventSticker(page: Page, title: string) {
 }
 
 function eventRow(page: Page, parent: string, title: string) {
-  return itemLayer(page, parent).getByRole("button", { name: title, exact: true });
+  return itemLayer(page, parent).getByRole("button", { name: `Event: ${title}`, exact: true });
 }
 
 const itsWeeks = 29;
@@ -56,7 +56,7 @@ test(
     const stamp = Date.now();
     await openSpace(page, "Personal");
     const party = await addTask(page, `Party ${stamp}`);
-    await taskRow(page, party).click();
+    await openFromList(page, party);
     let moving = await askWhereToMove(page, party);
     await expect(moving.getByRole("button", { name: "Move to Inbox" })).toBeVisible();
     await moving.getByRole("button", { name: "Close", exact: true }).click();
@@ -97,7 +97,7 @@ test(
     await saveScreenshot(page, testInfo, "task-holding-event-offers");
     await page.getByLabel("Put it under another task").fill("");
     await closeItem(page, party);
-    await taskRow(page, party).click();
+    await openFromList(page, party);
     moving = await askWhereToMove(page, party);
     await expect(moving.getByRole("button", { name: `Move to ${garden}` })).toBeVisible();
     await expect(moving.getByRole("button", { name: "Move to Inbox" })).toBeHidden();
@@ -105,7 +105,7 @@ test(
     await closeItem(page, party);
 
     await openSpace(page, "Personal");
-    await taskRow(page, party).click();
+    await openFromList(page, party);
     await expect(itemLayer(page, party)).toBeVisible();
     await expect(eventRow(page, party, dinner)).toBeVisible();
     await saveScreenshot(page, testInfo, "event-in-task-document");
@@ -121,7 +121,7 @@ test(
     await expect(titleField(page)).toHaveValue(dinner);
     await closeItem(page, dinner);
 
-    await taskRow(page, party).click();
+    await openFromList(page, party);
     await eventRow(page, party, dinner).click();
     await openDetails(page, dinner);
     await expect(titleField(page)).toHaveValue(dinner);

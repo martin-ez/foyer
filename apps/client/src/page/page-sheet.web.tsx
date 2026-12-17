@@ -69,6 +69,7 @@ export function PageSheet({
   label,
   onPoint,
   onTap,
+  onDoubleTap,
   children,
   layers = noLayers,
   pencil,
@@ -86,6 +87,10 @@ export function PageSheet({
   /** Called when the page itself is clicked or tapped, rather than something on it, in points from
    *  its top-left corner. */
   onTap?: (at: Point) => void;
+  /** Called when the paper is tapped or clicked twice, not something on it or its strip, in its
+   *  points, where a double tap would otherwise zoom it, as one still does on its desk and strip. A
+   *  single tap then waits to see whether a second follows. */
+  onDoubleTap?: (at: Point) => void;
   /** Views above the page, laid out in its own points. Only those that ask for the pointer, such
    *  as stickers, take it. Those with a `zIndex` stack with `layers` by it. */
   children?: ReactNode;
@@ -141,6 +146,7 @@ export function PageSheet({
   pulling.current = pull;
   const pointing = useRef<((at: Point) => void) | undefined>(undefined);
   const tapping = useRef<((at: Point) => void) | undefined>(undefined);
+  const doubleTapping = useRef<((at: Point) => void) | undefined>(undefined);
   const [held, setHeld] = useState(false);
   const { fit, aside, across, down, from, margin, onFitted, spread } = usePageFitting();
   const spreading = useRef(spread);
@@ -413,8 +419,8 @@ export function PageSheet({
       },
       point: (at) => pointing.current?.(at),
       tap: (at) => tapping.current?.(at),
-      doubleTaps: () => spreading.current !== undefined,
-      doubleTap: () => spreading.current?.onDoubleTap(),
+      doubleTaps: () => doubleTapping.current !== undefined,
+      doubleTap: (at) => doubleTapping.current?.(at),
       letGo: (time) => {
         decides.current = false;
         const way = between.current;
@@ -502,6 +508,19 @@ export function PageSheet({
   };
   pointing.current = (at) => onThePage(at, onPoint);
   tapping.current = (at) => onThePage(at, onTap);
+  doubleTapping.current =
+    onDoubleTap || spread
+      ? (at) => {
+          let stuck = false;
+          if (onDoubleTap && at.y >= (shownDesk.current.covered ?? 0)) {
+            onThePage(at, (onPage) => {
+              stuck = true;
+              onDoubleTap(onPage);
+            });
+          }
+          if (!stuck) spreading.current?.onDoubleTap();
+        }
+      : undefined;
   const onCamera = {
     width: size.width,
     height: size.height,
@@ -653,7 +672,7 @@ type Gestures = {
   point(at: Point): void;
   tap(at: Point): void;
   doubleTaps(): boolean;
-  doubleTap(): void;
+  doubleTap(at: Point): void;
   letGo(time: number): void;
   catch(): void;
   hold(held: boolean): void;
@@ -793,7 +812,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     if (last && time - last.time < pageZoom.doubleTap && distance(last.at, point) < tapSlop * 4) {
       clearTimeout(last.waiting);
       lastTap = null;
-      gestures.doubleTap();
+      gestures.doubleTap(point);
       return;
     }
     if (last) clearTimeout(last.waiting);

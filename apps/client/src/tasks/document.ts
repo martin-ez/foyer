@@ -8,6 +8,7 @@ import {
 } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
+import { titleOf } from "../notebook/notes";
 import type { Opened } from "../shell/layers";
 import { indentLimit, lineOf, markdownOf } from "../text/line-blocks";
 import { isHeading, type Line, type LineKind, type LineRules } from "../text/lines";
@@ -69,8 +70,9 @@ export function documentEntries(
   return entries.sort(byPosition).map(({ entry }) => entry);
 }
 
-/** An item's document as typed lines: an event's description first, then each line under it, and
- *  each item under it by its title, a task as a task. `waiting` are task lines not named yet. */
+/** An item's document as lines: an event's description first, then each line under it, and each
+ *  item under it by its title, as a task, a note or an event. `waiting` are task lines not named
+ *  yet. */
 export function documentLines(
   parent: Item,
   entries: readonly DocumentEntry[],
@@ -116,7 +118,7 @@ export function documentRules(parent: Item, titles: ReadonlyMap<string, string>)
       if (line.id === description) return itemDescriptionProblem(line.text) === null;
       const title = titles.get(line.id);
       if (title !== undefined) return line.text === title;
-      if (line.kind === "task") return line.text.trim() === "" || titleOf(line) !== null;
+      if (line.kind === "task") return line.text.trim() === "" || typedTitleOf(line) !== null;
       return listLineProblem(markdownOf(line)) === null;
     },
     newId,
@@ -152,7 +154,7 @@ export function documentChanges(
       continue;
     }
     const entry = stored.get(line.id);
-    const title = line.kind === "task" ? titleOf(line) : null;
+    const title = line.kind === "task" ? typedTitleOf(line) : null;
     if (line.kind === "task" && title === null && entry?.kind !== "item") {
       waiting.push({ line, after });
       if (entry?.kind === "line" && entry.line.markdown !== "") {
@@ -249,7 +251,7 @@ function placings(order: readonly Placed[], changes: readonly DocumentChange[]):
       position = orderBetween(before, next);
       positions[index] = position;
       if (turned) {
-        const title = turned.kind === "task" ? titleOf(turned) : null;
+        const title = turned.kind === "task" ? typedTitleOf(turned) : null;
         placing.push(
           title !== null
             ? { kind: "addTask", itemId: id, position, title }
@@ -274,8 +276,9 @@ function placings(order: readonly Placed[], changes: readonly DocumentChange[]):
 function lineOfEntry(entry: DocumentEntry): Line {
   if (entry.kind === "line") return lineOf(entry.line);
   const { item } = entry;
-  const kind: LineKind = item.kind === ItemKind.TASK ? "task" : "paragraph";
-  return { id: item.id, kind, depth: 0, text: item.title };
+  const kind: LineKind =
+    item.kind === ItemKind.TASK ? "task" : item.kind === ItemKind.NOTE ? "note" : "event";
+  return { id: item.id, kind, depth: 0, text: titleOf(item) };
 }
 
 function idOf(entry: DocumentEntry): string {
@@ -286,7 +289,7 @@ function positionOf(entry: DocumentEntry): string {
   return entry.kind === "line" ? entry.line.position : entry.item.position;
 }
 
-function titleOf(line: Line): string | null {
+function typedTitleOf(line: Line): string | null {
   const title = line.text.trim();
   return itemTitleProblem(title) === null ? title : null;
 }

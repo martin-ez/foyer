@@ -63,7 +63,7 @@ describe("documentEntries", () => {
 });
 
 describe("documentLines", () => {
-  it("shows lines as typed lines, a task as a task and an event or a note by its title", () => {
+  it("shows lines as typed lines, and a task, an event and a note as their own kinds of line", () => {
     const entries = documentEntries(
       party.id,
       [line("l1", party.id, "D", "## Who comes"), line("l2", party.id, "X", "- Sam")],
@@ -77,8 +77,8 @@ describe("documentLines", () => {
     expect(documentLines(party, entries)).toEqual([
       { id: "l1", kind: "heading2", depth: 0, text: "Who comes" },
       { id: "t1", kind: "task", depth: 0, text: "Invite Sam" },
-      { id: "e1", kind: "paragraph", depth: 0, text: "Dinner" },
-      { id: "n1", kind: "paragraph", depth: 0, text: "Recipes" },
+      { id: "e1", kind: "event", depth: 0, text: "Dinner" },
+      { id: "n1", kind: "note", depth: 0, text: "Recipes" },
       { id: "l2", kind: "bulleted", depth: 0, text: "Sam" },
     ]);
   });

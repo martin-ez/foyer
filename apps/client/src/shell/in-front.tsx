@@ -38,6 +38,16 @@ export function useViewPlace(): Place | null {
   return use(ViewPlaceContext);
 }
 
+/** Whether the view in front takes touches and the keyboard's focus: not while the cards move
+ *  over it, as when it's opened from them. */
+export const ViewSettledContext = createContext(true);
+
+/** Whether the calling component's view has settled in front, as `ViewSettledContext` says, so
+ *  that the keyboard's focus can go into it. */
+export function useViewSettled(): boolean {
+  return useInFront() && use(ViewSettledContext);
+}
+
 /** Whether the calling component's view is the one in front, so shown. */
 export function useInFront(): boolean {
   return useIsFocused() && use(ShownContext);

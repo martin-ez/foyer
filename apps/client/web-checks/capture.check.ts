@@ -43,8 +43,10 @@ import {
   documentLine,
   itemGone,
   itemLayer,
+  openFromList,
   openSpace,
   openSpaceOfItsOwn,
+  taskLine,
   taskRow,
 } from "./tasks";
 
@@ -662,7 +664,7 @@ test(
     await expect(detailsLine).toBeHidden();
     await expect(captureField(page)).toBeFocused();
     await closeCapture(page);
-    await taskRow(page, title).click();
+    await openFromList(page, title);
     const lines = itemLayer(page, title).getByRole("textbox");
     await expect(lines.first()).toHaveAccessibleName("Text");
     await expect(lines.first()).toHaveValue(details);
@@ -768,8 +770,7 @@ test("sends a task to its list in sight, or else counts it into the space chip, 
   const landed = `Picture hooks ${Date.now()}`;
   await capture(page, landed, space);
 
-  const list = page.getByRole("list", { name: space });
-  await expect(list.getByRole("button", { name: landed })).toBeVisible();
+  await expect(taskLine(page, landed)).toBeVisible();
   await expect(spaceChip(page, space)).toHaveAccessibleName(`Where it goes: ${space}`);
 
   await pickSpace(page, "Inbox");

@@ -16,6 +16,7 @@ import {
   itemLayer,
   openDetails,
   openFromDocument,
+  openFromList,
   openSpace,
   openTaskDetails,
   taskRow,
@@ -154,7 +155,7 @@ test(
     await closeItem(page, packing);
     await closeItem(page, trip);
     await page.getByRole("button", { name: `Hide the item in ${trip}` }).click();
-    await taskRow(page, trip).click();
+    await openFromList(page, trip);
     await openFromDocument(page, trip, packing);
     await openDetails(page, packing);
     await page.getByRole("button", { name: "Turn into an event" }).click();

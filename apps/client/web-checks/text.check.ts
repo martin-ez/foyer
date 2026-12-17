@@ -24,9 +24,9 @@ import {
   bundleBuildTimeout,
   drag,
   itemLayer,
+  openFromList,
   openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -339,7 +339,7 @@ test(
   async ({ page }, testInfo) => {
     const space = await openSpaceOfItsOwn(page);
     const task = await addTask(page, `Trip ${Date.now()}`);
-    await taskRow(page, task).click();
+    await openFromList(page, task);
     await itemLayer(page, task).getByRole("textbox", { name: "Task" }).click();
     await page.keyboard.type("## Pack");
     await page.keyboard.press("Enter");
@@ -355,7 +355,7 @@ test(
     await saveScreenshot(page, testInfo, "text-in-task-document");
 
     const other = await sameMemberOnAnotherDevice(page, space);
-    await taskRow(other, task).click();
+    await openFromList(other, task);
     await expectOnAnotherDevice(numbered(other)).toHaveValue("Passports");
     await expect(heading(other)).toHaveValue("Pack");
   },

@@ -16,7 +16,6 @@ import {
   openNotebookOf,
   putNotebookBack,
   renameNote,
-  stickHere,
   stickOnNotebookPage,
   typeOn,
 } from "./notes";
@@ -28,11 +27,11 @@ import {
   createSpaceOfItsOwn,
   itemLayer,
   openDetails,
+  openFromList,
   openSpace,
   openSpaceOfItsOwn,
   openTaskDetails,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -106,7 +105,7 @@ test(
     await saveScreenshot(page, testInfo, "notebook-note-under-task");
 
     await openSpace(page, space);
-    await taskRow(page, task).click();
+    await openFromList(page, task);
     const row = itemLayer(page, task).getByRole("button", { name: `Note: ${title}` });
     await expect(row).toBeVisible();
     await saveScreenshot(page, testInfo, "notebook-note-in-task-document");
@@ -127,7 +126,7 @@ test("shows on a note's sticker the ink another device wrote on the note's first
   const firstPage = await lastInkPulled(sent);
   expect(firstPage).toMatch(/^item:/);
   const picnic = `Picnic ${Date.now()}`;
-  await newNote(page, picnic, () => stickHere(page, freshPage(page), "note", title));
+  await newNote(page, picnic, () => stickOnNotebookPage(page, freshPage(page), title));
   await saved(page);
 
   const iPad = await inkDevice(page);
@@ -164,13 +163,7 @@ test("opens a note stuck on a page in another space's notebook in its own space'
   const menu = `Menu ${Date.now()}`;
   await newNote(page, menu);
 
-  await stickOnNotebookPage(page, notePage(page, menu, 1));
-  await page.getByLabel("Find something to stick here").fill(recipes);
-  await page.getByRole("button", { name: `Stick note “${recipes}” in ${space}` }).click();
-  await page
-    .getByRole("dialog", { name: "Stick on this page" })
-    .getByRole("button", { name: "Close" })
-    .click();
+  await stickOnNotebookPage(page, notePage(page, menu, 1), recipes, space);
   await page.getByRole("button", { name: `Note: ${recipes}` }).click();
 
   await expect(notebookLayer(page, space)).toBeVisible();

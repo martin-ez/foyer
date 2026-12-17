@@ -29,6 +29,7 @@ import { useLayOnArrival } from "../shell/place-swipe";
 import { Printed } from "../shell/printed";
 import { TitleRow } from "../shell/title-row";
 import { currentOccurrence } from "../tasks/repeats";
+import { SpaceList } from "../tasks/space-list";
 import { TaskList } from "../tasks/task-list";
 import { spaceTree, tickedSinceShown, whoTicked } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
@@ -143,14 +144,18 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
         ]}
         scrollEnabled={!holding}
       >
-        <SpaceTasks
-          spaceId={spaceId}
-          heading={name}
-          archived={archived}
-          scrollsIn={scroller}
-          onOpenTask={open}
-          onHolding={setHolding}
-        />
+        {shownSpace.kind === SpaceKind.INBOX ? (
+          <SpaceTasks
+            spaceId={spaceId}
+            heading={name}
+            archived={archived}
+            scrollsIn={scroller}
+            onOpenTask={open}
+            onHolding={setHolding}
+          />
+        ) : (
+          <SpaceList spaceId={spaceId} name={name} archived={archived} />
+        )}
       </ScrollView>
     </Printed>
   );

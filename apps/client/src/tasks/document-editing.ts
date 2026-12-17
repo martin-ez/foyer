@@ -1,6 +1,7 @@
 import { newId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { titleOf } from "../notebook/notes";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { BlockDrafts } from "../text/block-drafts";
 import { markdownOf } from "../text/line-blocks";
@@ -62,7 +63,7 @@ export function useDocumentEditing({
       new Map(
         entries.flatMap((entry) =>
           entry.kind === "item" && entry.item.kind !== ItemKind.TASK
-            ? [[entry.item.id, entry.item.title] as const]
+            ? [[entry.item.id, titleOf(entry.item)] as const]
             : [],
         ),
       ),

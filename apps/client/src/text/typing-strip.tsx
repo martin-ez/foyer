@@ -92,6 +92,8 @@ function Strip({ typing, lineId }: { typing: LineTyping; lineId: string }) {
   const styled = takesStyles(line.kind);
   const { date } = typing;
   const name = kindName(line.kind);
+  const turns = typing.turns(lineId);
+  const off = turns ? null : textState.off;
   return (
     <View {...keep}>
       <View style={styles.adding}>
@@ -111,10 +113,11 @@ function Strip({ typing, lineId }: { typing: LineTyping; lineId: string }) {
         <ToolButton
           wide
           label={`Kind of line: ${name}. Tap for the next`}
+          disabled={!turns}
           onPress={typing.nextKind}
         >
-          <Text style={styles.kind}>Aa</Text>
-          <Text style={styles.kindName}>{name}</Text>
+          <Text style={[styles.kind, off]}>Aa</Text>
+          <Text style={[styles.kindName, off]}>{name}</Text>
         </ToolButton>
         <View style={styles.rule} />
         <ToolButton

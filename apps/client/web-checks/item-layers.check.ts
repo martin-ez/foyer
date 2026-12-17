@@ -3,7 +3,13 @@ import { expect, type Page, test } from "@playwright/test";
 import { holdToLift } from "../src/design/tokens";
 import { oneViewport } from "./browser";
 import { fingerOn, middleOf, onPhone } from "./moving";
-import { freshPage, notePage, stickOnNotebookPage, tapThePaper } from "./notes";
+import {
+  freshPage,
+  notePage,
+  stickOnNotebookPage,
+  takeOffNotebookPage,
+  tapThePaper,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { offline, saved, upToDate } from "./sync-status";
 import {
@@ -19,6 +25,7 @@ import {
   lyingStill,
   openDetails,
   openFromDocument,
+  openFromList,
   openSpaceOfItsOwn,
   taskRow,
   viewTitle,
@@ -49,7 +56,7 @@ async function typeIn(page: Page, title: string, tasks: readonly string[], words
 async function taskWithOneUnder(page: Page): Promise<{ parent: string; title: string }> {
   const parent = await addTask(page, `Party ${Date.now()}`);
   const title = `Cake ${Date.now()}`;
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await typeIn(page, parent, [title], "Gran brings the candles");
   await closeItem(page, parent);
   return { parent, title };
@@ -60,7 +67,7 @@ test("opens a task from its row as its document in front of the view, with no pa
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
 
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
 
   const layer = itemLayer(page, parent);
   await expect(layer).toBeVisible();
@@ -83,7 +90,7 @@ test("opens a task from its row as its document in front of the view, with no pa
 
 test("lies on the whole screen of a phone, and in the middle of a wide one", async ({ page }) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   const layer = itemLayer(page, title);
   await lyingStill(layer);
 
@@ -101,7 +108,7 @@ test("opens a task under one on top of its document, saying what it's under, whi
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await lyingStill(itemLayer(page, parent));
   const under = await boxOf(itemLayer(page, parent));
 
@@ -129,7 +136,7 @@ test("opens a task under one from the strip over a touch keyboard, which offers 
   page,
 }) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await lyingStill(itemLayer(page, parent));
   await (await documentLine(page, parent, "Gran brings the candles")).click();
   await showTouchKeyboard(page, onPhone(page) ? 300 : 360);
@@ -145,7 +152,7 @@ test("opens a task under one from the strip over a touch keyboard, which offers 
 
 test("ticks a task under one from its document", async ({ page }) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   const layer = itemLayer(page, parent);
 
   await layer.getByRole("checkbox", { name: `Done: ${title}` }).click();
@@ -162,7 +169,7 @@ test("keeps the items open in front of a view in its address, so a reload opens 
   page,
 }) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await openFromDocument(page, parent, title);
   await expect.poll(() => openInAddress(page)).toHaveLength(2);
 
@@ -182,7 +189,7 @@ test("opens again only the items the member sees among those the address names",
   tag: oneViewport,
 }, async ({ page }) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   await expect(itemLayer(page, title)).toBeVisible();
   await expect.poll(() => openInAddress(page)).toHaveLength(1);
   const [opened = ""] = openInAddress(page);
@@ -209,7 +216,7 @@ test("keeps the items the address names while the household can't be reached, an
     socket.close();
   });
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   await expect(itemLayer(page, title)).toBeVisible();
   await expect.poll(() => openInAddress(page)).toHaveLength(1);
   const opened = openInAddress(page);
@@ -230,7 +237,7 @@ test("changes a task's details from its head, and opens them again from its date
   page,
 }, testInfo) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   await openDetails(page, title);
   await saveScreenshot(page, testInfo, "item-details");
 
@@ -254,7 +261,7 @@ test("changes a task's details from its head, and opens them again from its date
 test("moves a task to another space from its head", async ({ page }) => {
   const title = await addTask(page);
   const other = await createSpaceOfItsOwn(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
 
   await itemLayer(page, title)
     .getByRole("button", { name: `In ${space}` })
@@ -271,7 +278,7 @@ test("opens a note in a task's document as its space's notebook, at the note's f
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await openFromDocument(page, parent, title);
   await openDetails(page, title);
   await page.getByRole("button", { name: "Turn into a note" }).click();
@@ -305,9 +312,10 @@ test("hides the view's sheet while an item is open in front of it, and shows it 
   );
   const title = await addTask(page);
   const sticking = page.getByRole("dialog", { name: "Stick on this page" });
-  await stickOnNotebookPage(page, freshPage(page));
+  await stickOnNotebookPage(page, freshPage(page), title);
+  await takeOffNotebookPage(page, freshPage(page));
 
-  await taskRow(page, title).click();
+  await openFromList(page, title);
 
   await expect(itemLayer(page, title)).toBeVisible();
   await expect(sticking).toBeHidden();
@@ -319,7 +327,7 @@ test("closes a task's document pulled down far enough, and springs back when let
   page,
 }) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   const layer = itemLayer(page, title);
   await lyingStill(layer);
   const head = layer.getByRole("button", { name: `${title}, No date · add details` });
@@ -340,7 +348,7 @@ test("moves a line held in a phone's document down without pulling the document,
 }) => {
   test.skip(!onPhone(page), "Only a phone's document is pulled down from its lines.");
   const title = await addTask(page, `Shop ${Date.now()}`);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   const layer = itemLayer(page, title);
   await lyingStill(layer);
   await layer.getByRole("textbox", { name: "Task" }).click();

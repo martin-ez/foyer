@@ -1,6 +1,8 @@
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { ReactNode } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, type TextStyle, View } from "react-native";
 import { useLift } from "../design/motion";
+import { textState } from "../design/styles";
 import {
   colours,
   families,
@@ -9,9 +11,23 @@ import {
   lines as strokes,
   weights,
 } from "../design/tokens";
+import { KindMark } from "../tasks/list-row";
 import { RingTick, useTickInk } from "../tasks/tick-ink";
-import type { LineLooks } from "./line-editor";
-import type { Line } from "./lines";
+import type { LineLook, LineLooks } from "./line-editor";
+import { isTyped, type Line } from "./lines";
+
+/** How a line's words are set as `look`, in the place's `looks`, greyed once it's `done`. */
+export function wordsOf(look: LineLook, looks: LineLooks, done: boolean): TextStyle {
+  return {
+    fontSize: look.size,
+    lineHeight: look.lineHeight,
+    fontFamily: look.family ?? looks.family,
+    color: done ? textState.done.color : (look.colour ?? looks.colour),
+    fontWeight: look.weight ?? (look.bold ? weights.bold : weights.regular),
+    letterSpacing: look.letterSpacing,
+    textTransform: look.capitals ? "uppercase" : undefined,
+  };
+}
 
 /** The words of lines lifted off the others, each with its mark from `markers`, as the place sets
  *  them, stepped in from the first as they lie under it, with who ticked a task from `doneBy`.
@@ -80,14 +96,8 @@ function LiftedLine({
 }) {
   const look = looks.of(line.kind);
   const ink = useTickInk(done);
-  const words = {
-    fontSize: look.size,
-    lineHeight: look.lineHeight,
-    fontFamily: looks.family,
-    color: looks.colour,
-    fontWeight: look.bold ? weights.bold : weights.regular,
-  };
-  const marked = line.kind === "task" || marker !== null;
+  const words = wordsOf(look, looks, done !== null);
+  const marked = line.kind === "task" || !isTyped(line.kind) || marker !== null;
   return (
     <View
       style={[
@@ -103,6 +113,8 @@ function LiftedLine({
         <View style={[styles.mark, { width: looks.marker, height: look.lineHeight }]}>
           {line.kind === "task" ? (
             <RingTick size={looks.ring} line={strokes.stroke} ink={ink} pressed={false} />
+          ) : !isTyped(line.kind) ? (
+            <KindMark kind={line.kind === "note" ? ItemKind.NOTE : ItemKind.EVENT} />
           ) : (
             <Text style={[styles.marker, words]}>{marker}</Text>
           )}

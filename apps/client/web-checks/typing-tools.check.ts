@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
 import { fingerOn, middleOf, onPhone } from "./moving";
-import { expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
+import { blankSticker, expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
 import { showTouchKeyboard } from "./touch-keyboard";
@@ -25,7 +25,7 @@ function line(page: Page, kind: string): Locator {
   return page.getByRole("textbox", { name: kind, exact: true });
 }
 
-test("the / menu turns a new line into the kind typed after it, and a page adds Stick something", async ({
+test("the / menu turns a new line into the kind typed after it, and a notebook page adds Task and Stick something", async ({
   page,
 }, testInfo) => {
   await typeOnFreshPage(page);
@@ -34,7 +34,7 @@ test("the / menu turns a new line into the kind typed after it, and a page adds 
   const kinds = kindsMenu(page);
   await expect(kinds).toBeVisible();
   await expect(kinds.getByRole("menuitem", { name: "Stick something" })).toBeVisible();
-  await expect(kinds.getByRole("menuitem", { name: "Task" })).toBeHidden();
+  await expect(kinds.getByRole("menuitem", { name: "Task" })).toBeVisible();
   await saveScreenshot(page, testInfo, "typing-slash-menu");
 
   await page.keyboard.type("he");
@@ -70,7 +70,9 @@ test("the / menu turns a new line into the kind typed after it, and a page adds 
   await page.keyboard.press("Backspace");
   await page.keyboard.type("/stick");
   await kinds.getByRole("menuitem", { name: "Stick something" }).click();
-  await expect(page.getByRole("dialog", { name: "Stick on this page" })).toBeVisible();
+  await expect(blankSticker(page)).toBeFocused();
+  await expect(blankSticker(page)).toHaveValue("");
+  await expect(page.getByText("/stick", { exact: true })).toHaveCount(0);
 });
 
 test("the margin handle adds a line below, and its grip turns the line into another kind or deletes it", async ({

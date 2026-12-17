@@ -518,6 +518,70 @@ export const blockLooks: Record<TextBlockKind, { size: number; bold: boolean; ro
   numbered: { size: 12, bold: false, rows: 1 },
 };
 
+/** How each kind of line in a space's list looks, with the space above and below it: text a little
+ *  lighter and roomier than a task, three sizes of heading, a list item as text, and the title of a
+ *  task, a note or an event as `item`. */
+export const listLooks: Record<
+  TextBlockKind | "item",
+  { look: TextLook; above: number; below: number }
+> = {
+  paragraph: {
+    look: { family: "typed", weight: "regular", size: 15, colour: "strong", lineHeight: 1.5 },
+    above: 6,
+    below: 8,
+  },
+  heading1: {
+    look: { family: "printed", weight: "medium", size: 20, colour: "strong", lineHeight: 1.2 },
+    above: 20,
+    below: 2,
+  },
+  heading2: {
+    look: { family: "typed", weight: "semiBold", size: 15.5, colour: "black", lineHeight: 1.3 },
+    above: 14,
+    below: 1,
+  },
+  heading3: {
+    look: {
+      family: "printed",
+      weight: "semiBold",
+      size: 12,
+      colour: "label",
+      lineHeight: 1.3,
+      letterSpacing: 0.08,
+      capitals: true,
+    },
+    above: 12,
+    below: 1,
+  },
+  bulleted: {
+    look: { family: "typed", weight: "regular", size: 15, colour: "strong", lineHeight: 1.5 },
+    above: 2,
+    below: 2,
+  },
+  numbered: {
+    look: { family: "typed", weight: "regular", size: 15, colour: "strong", lineHeight: 1.5 },
+    above: 2,
+    below: 2,
+  },
+  item: {
+    look: { family: "typed", weight: "regular", size: 15.5, colour: "black", lineHeight: 1.3 },
+    above: 7,
+    below: 7,
+  },
+};
+
+/** A space's list: how far a line steps in, which is as wide as the column before a title, a
+ *  task's ring, and the line that offers a new task with the room its + takes. */
+export const listText = {
+  step: sizes.row.tick + spacing.medium,
+  ring: sizes.row.tick,
+  newTask: {
+    look: { family: "typed", weight: "regular", size: 14.5, colour: "outline" } as TextLook,
+    above: 6,
+    below: 6,
+  },
+} as const;
+
 /** One shadow, in points, with its blur as CSS measures it: dropped behind, or inset within, and
  *  grown or shrunk by its spread. */
 export type Shadow = {

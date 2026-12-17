@@ -9,9 +9,11 @@ import {
   backspaceAtStart,
   type Caret,
   canStep,
+  canTurn,
   changesHeld,
   deleteLine,
   emptyLine,
+  isTyped,
   type Line,
   type LineKind,
   type LineRules,
@@ -46,9 +48,9 @@ export type LinePlace = {
   leave(lineId: string): void;
   /** Ticks or unticks a task. */
   tick?(lineId: string): void;
-  /** Opens a task, or another line `opens` says it opens. */
+  /** Opens a task, a note or an event, or the lines `opens` says it opens. */
   open?(lineId: string): void;
-  /** Whether a line opens, such as an item in a list: by default, a task does. */
+  /** Whether a line opens: by default, a task, a note or an event does. */
   opens?(lineId: string): boolean;
   /** Picks a task's date, as the date button over the keyboard does. */
   date?(lineId: string): void;
@@ -134,6 +136,10 @@ export type LineTyping = {
   canStep(lineId: string, by: 1 | -1): boolean;
   /** Ticks or unticks a task by its ring. */
   tick(lineId: string): void;
+  /** Whether the line `lineId` can turn into another kind. */
+  turns(lineId: string): boolean;
+  /** Why the place keeps the line `lineId` the kind it is, or null when it doesn't. */
+  keeps(lineId: string): string | null;
   turnInto(kind: LineKind): void;
   /** Turns the caret's line into the next of text and the headings, as Aa over the keyboard does. */
   nextKind(): void;
@@ -163,7 +169,7 @@ export type LineTyping = {
   /** Where lines lifted off the others land away from them, or null where they land only among
    *  them. */
   readonly away: LinesAway | null;
-  /** Whether the line `lineId` is a task, or another line, the place opens. */
+  /** Whether the place opens the line `lineId`, such as a task, a note or an event. */
   opens(lineId: string): boolean;
   /** Opens the line `lineId`, as its menu does. */
   open(lineId: string): void;
@@ -251,9 +257,14 @@ export function useLineTyping(place: LinePlace): LineTyping {
     return before ? apply(before, act(before), typed) : false;
   };
   const caretLine = () => lines.find(({ id }) => id === caretLineId);
-  const opens = (lineId: string) =>
-    place.open !== undefined &&
-    (place.opens?.(lineId) ?? lines.find(({ id }) => id === lineId)?.kind === "task");
+  const opens = (lineId: string) => {
+    const line = lines.find(({ id }) => id === lineId);
+    return (
+      place.open !== undefined &&
+      line !== undefined &&
+      (place.opens?.(lineId) ?? opensKind(line.kind))
+    );
+  };
   const undoLast = (before: Typing | null) => {
     const back = before && undo.undo(before, rules.newId);
     if (!back || !place.editable || changesHeld(before, back, place.held)) return;
@@ -441,6 +452,17 @@ export function useLineTyping(place: LinePlace): LineTyping {
       return typing !== null && place.editable && canStep(typing, rules, by, lineId);
     },
     tick: (lineId) => place.tick?.(lineId),
+    turns: (lineId) => {
+      const line = lines.find(({ id }) => id === lineId);
+      return (
+        line !== undefined &&
+        rules.kinds.some((kind) => kind !== line.kind && canTurn(rules, line, kind))
+      );
+    },
+    keeps: (lineId) => {
+      const line = lines.find(({ id }) => id === lineId);
+      return line && isTyped(line.kind) ? (rules.keeps?.(line) ?? null) : null;
+    },
     turnInto: (kind) => {
       acting((typing) => turnInto(typing, rules, kind), undefined, false);
     },
@@ -516,6 +538,10 @@ type Opened =
   | { kind: "line"; lineId: string };
 
 const noExtras: readonly LineExtra[] = [];
+
+function opensKind(kind: LineKind): boolean {
+  return kind === "task" || !isTyped(kind);
+}
 
 function within(highlight: number, choices: readonly LineChoice[]): number {
   return Math.max(0, Math.min(highlight, choices.length - 1));

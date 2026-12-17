@@ -162,6 +162,34 @@ export async function tapThePaper(page: Page, sheet: Locator, at = { x: 0.4, y: 
   await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
 }
 
+/** Double-clicks the open notebook page `sheet` on its desk, above its paper, which takes the page
+ *  edge to edge, or once it lies edge to edge, on its strip there, which takes it back: a double
+ *  tap on the paper would stick something. */
+export async function doubleTapTheDesk(page: Page, sheet: Locator) {
+  await lyingStill(sheet);
+  const box = await boxOf(sheet);
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + 4);
+}
+
+/** Double-clicks the paper of the notebook page `sheet` `at` a share of its width and height, where
+ *  nothing is, which lands a blank sticker there, and waits for the caret in it. */
+export async function doubleTapThePaper(page: Page, sheet: Locator, at = { x: 0.5, y: 0.4 }) {
+  await lyingStill(sheet);
+  const box = await boxOf(sheet);
+  await page.mouse.dblclick(box.x + box.width * at.x, box.y + box.height * at.y);
+  await expect(blankSticker(page)).toBeFocused();
+}
+
+/** The blank sticker on the open page, whose words are what it becomes. */
+export function blankSticker(page: Page): Locator {
+  return page.getByRole("textbox", { name: "Stick something here" });
+}
+
+/** The list under the blank sticker on the open page. */
+export function stickList(page: Page): Locator {
+  return page.getByRole("menu", { name: "What to stick" });
+}
+
 /** Types `text` on the open notebook page, `sheet`, after a tap on its paper near its top, finishes
  *  with Escape and waits until it's saved. */
 export async function typeOn(page: Page, sheet: Locator, text: string) {
@@ -172,14 +200,31 @@ export async function typeOn(page: Page, sheet: Locator, text: string) {
   await saved(page);
 }
 
-/** Opens Stick on this page for the open notebook page, `sheet`, which has no tools around it: with
- *  / on its paper, near its foot, then Stick something. */
-export async function stickOnNotebookPage(page: Page, sheet: Locator, at = { x: 0.5, y: 0.75 }) {
-  await tapThePaper(page, sheet, at);
-  await page.keyboard.type("/stick");
+/** Sticks the task, event or note `title` on the open notebook page, `sheet`, with a blank sticker
+ *  `at` a share of its width and height, near its foot unless it says otherwise: from the space
+ *  `elsewhere`, when it isn't the notebook's. */
+export async function stickOnNotebookPage(
+  page: Page,
+  sheet: Locator,
+  title: string,
+  elsewhere?: string,
+  at = { x: 0.5, y: 0.75 },
+) {
+  await doubleTapThePaper(page, sheet, at);
+  await page.keyboard.type(title);
+  const name = elsewhere ? `${title}, in ${elsewhere}` : title;
+  await stickList(page).getByRole("menuitem", { name, exact: true }).click();
+  await expect(blankSticker(page)).toHaveCount(0);
+}
+
+/** Opens Stick on this page for the open notebook page, `sheet`, which has something stuck on it,
+ *  to take it off: with / on its paper, above where stickers go, then Take a sticker off. */
+export async function takeOffNotebookPage(page: Page, sheet: Locator) {
+  await tapThePaper(page, sheet, { x: 0.5, y: 0.35 });
+  await page.keyboard.type("/take");
   await page
     .getByRole("menu", { name: "Turn into", exact: true })
-    .getByRole("menuitem", { name: "Stick something" })
+    .getByRole("menuitem", { name: "Take a sticker off" })
     .click();
   await expect(page.getByRole("dialog", { name: "Stick on this page" })).toBeVisible();
 }
@@ -210,33 +255,13 @@ export function stuckHere(page: Page): Locator {
   return stickingSheet(page).getByRole("list", { name: "Stuck on this page" });
 }
 
-/** Sticks the `kind` titled `title` on the open notebook page `sheet`, tapped `at` (high on its
- *  right unless given), from its sticking sheet, which offers it as `Stick <kind> “<title>”`
- *  followed by `elsewhere`. */
-export async function stickHere(
-  page: Page,
-  sheet: Locator,
-  kind: "task" | "note" | "event",
-  title: string,
-  {
-    elsewhere = "",
-    at = { x: 0.75, y: 0.2 },
-  }: { elsewhere?: string; at?: { x: number; y: number } } = {},
-) {
-  await stickOnNotebookPage(page, sheet, at);
-  const sticking = stickingSheet(page);
-  await sticking.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
-  await sticking.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
-  await expect(stuckHere(page).getByRole("button", { name: `Take off “${title}”` })).toBeVisible();
-  await sticking.getByRole("button", { name: "Close" }).click();
-  await expect(sticking).toBeHidden();
-}
-
 /** Makes a note named `note` in the notebook of `space`, its view open, with the task `task`'s
- *  sticker on its first page, and leaves the notebook open on that page. */
+ *  sticker high on its first page, and leaves the notebook open on that page. */
 export async function noteWithTask(page: Page, space: string, note: string, task: string) {
   await openNotebookOf(page, space);
-  await newNote(page, note, () => stickHere(page, freshPage(page), "task", task));
+  await newNote(page, note, () =>
+    stickOnNotebookPage(page, freshPage(page), task, undefined, { x: 0.5, y: 0.3 }),
+  );
   await expect(page.getByRole("button", { name: `Task: ${task}` })).toBeVisible();
   await lyingStill(notePage(page, note, 1));
 }

@@ -9,7 +9,9 @@ import {
   detailsOf,
   itemGone,
   itemLayer,
+  listLines,
   moveItem,
+  openFromList,
   openSpace,
   openSpaceOfItsOwn,
   openTaskDetails,
@@ -30,11 +32,7 @@ test("lists a space's tasks in the order they were added", { tag: oneViewport },
   const first = await addTask(page);
   const second = await addTask(page);
 
-  const titles = await page
-    .getByRole("list", { name: space })
-    .getByRole("listitem")
-    .allTextContents();
-  expect(titles).toEqual([first, second]);
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${first}`, `[ ] ${second}`]);
 });
 
 test("edits a task's title and date, on this device and another", {
@@ -100,7 +98,7 @@ test(
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     const title = await addTask(page);
-    await taskRow(page, title).click();
+    await openFromList(page, title);
 
     await moveItem(page, title, "Personal");
     await closeItem(page, title);
