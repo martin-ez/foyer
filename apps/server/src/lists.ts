@@ -30,9 +30,8 @@ const lineNeedsKind = "A line at the top of the Budget space's list is in a kind
 const lineHasNoKind = "Only a line at the top of the Budget space's list is in a kind's section.";
 
 /** Adds a line to a space's list, at the top or under a task, an event or a budget item in the
- *  same space, which the member sees. A line at the top of the Budget space's list says which
- *  kind's section it's in, and no other line does. Adding a line under a deleted item has no
- *  effect, as it would go with it. */
+ *  same space, which the member sees. Only a line at the top of the Budget space's list names its
+ *  kind's section. Adding a line under a deleted item has no effect. */
 export function createListLine(
   sql: SqlStorage,
   memberId: string,
@@ -100,10 +99,9 @@ export function editListLine(
   return { seq, changed: [key], unchanged: [] };
 }
 
-/** Moves a line under a task or an event in its space, or to the top, and among the lines and items
- *  there, unless a later move won. In the Budget space, a line keeps its parent, so it stays in its
- *  kind's section or its item's document. Moving a deleted line, or under a deleted item, does
- *  nothing. */
+/** Moves a line under a task or an event in its space, or to the top, among the lines and items
+ *  there, unless a later move won. In the Budget space a line keeps its parent. Moving a deleted
+ *  line, or under a deleted item, does nothing. */
 export function moveListLine(
   sql: SqlStorage,
   memberId: string,

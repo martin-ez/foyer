@@ -5,9 +5,8 @@ export type Weekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
 export const weekdays: readonly Weekday[] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
 /** Which day of the month a monthly rule falls on: a day of the month, counted from its end when
- *  negative; two days, as twice a month on the 1st and the 15th, in the order they fall in a
- *  month of 31 days; or a weekday's place in the month, such as the second Tuesday, or the last
- *  Friday when `nth` is -1. */
+ *  negative; two days, in the order they fall in a month of 31 days; or a weekday's place in the
+ *  month, such as the second Tuesday, or the last Friday when `nth` is -1. */
 export type MonthlyOn =
   | { day: number }
   | { days: readonly [number, number] }
@@ -206,12 +205,10 @@ function wholeNumber(text: string): number | null {
   return /^[+-]?\d{1,2}$/.test(text) ? Number(text) : null;
 }
 
-/** Where a day of the month, counted from its end when negative, falls in a month of 31 days. */
 function placeInLongMonth(day: number): number {
   return day > 0 ? day : 32 + day;
 }
 
-/** The days a monthly rule falls on in a month, earliest first, each null if the month lacks it. */
 function monthlyDays(
   on: MonthlyOn | null,
   year: number,

@@ -2,9 +2,8 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { newId } from "@foyer/shared";
 import { BudgetKind, ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import type { ChangeResult, Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
+import { type ChangeResult, type Row, RowKind } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it } from "vitest";
-import { currencyOfLanguages } from "../src/currency";
 import { theHousehold } from "../src/household";
 import { householdMigrations, migrate } from "../src/migrations";
 import { localBackendUrl, member, requestBackend, signInWithGoogle } from "./backend";
@@ -14,6 +13,7 @@ import {
   Device,
   idOf,
   itemCreate,
+  itemDelete,
   itemMove,
   itemSetAmount,
   itemSetBudgetKind,
@@ -97,15 +97,12 @@ async function itemOn(device: Device, itemId: string) {
   return itemsIn(await rowsCaughtUpBy(device)).find(({ id }) => id === itemId);
 }
 
-/** Pushes changes one at a time, so that a refused one doesn't hide the rest, and returns what
- *  became of each. */
 async function pushEach(device: Device, ...changes: ChangeInit[]) {
   const results = [];
   for (const change of changes) results.push(resultOf((await device.push(change)).results[0]));
   return results;
 }
 
-/** Creates a budget item in the Budget space, and returns its id. */
 async function newBudgetItem(
   device: Device,
   item: Omit<Parameters<typeof budgetItemCreate>[0], "spaceId"> = {},
@@ -244,10 +241,15 @@ describe("the household's currency", () => {
     ["the region of the language most wanted", "en-US;q=0.5, de-CH", "CHF"],
     ["the region a language is most used in", "ja", "JPY"],
     ["the next language, past one with no known region", "xx-QQ, pt-BR", "BRL"],
-    ["nothing, for no languages", "", null],
-    ["nothing, for any language", "*", null],
-  ])("is %s", (_, languages, currency) => {
-    expect(currencyOfLanguages(languages)).toBe(currency);
+    ["no region, for no languages", "", ""],
+    ["no region, for any language", "*", ""],
+  ])("is taken from %s", async (_, languages, currency) => {
+    await requestBackend(`${localBackendUrl}/auth/dev?email=${alex}`, {
+      headers: { "Accept-Language": languages },
+    });
+    const device = await connect(alex);
+
+    expect((await budgetOf(device))?.currency).toBe(currency);
   });
 });
 
@@ -358,6 +360,11 @@ describe("budget items", () => {
     ],
     ["a Budget with a due date", { budgetKind: BudgetKind.BUDGET }, "A Budget has no due date."],
     ["an Expense with no due date", { date: "" }, "A budget item always has a date it's next due."],
+    [
+      "a due date that isn't a day",
+      { date: "1/12/2026" },
+      "A budget item's due date must be a day, as in “2026-11-17”.",
+    ],
     [
       "Income paid by hand",
       { budgetKind: BudgetKind.INCOME, paidByHand: true },
@@ -574,9 +581,89 @@ describe("changing a budget item", () => {
     });
   });
 
+  it("refuses a kind it can't take, and a due date it can't take with it", async () => {
+    const device = await connect(alex);
+    const bill = await newBudgetItem(device);
+    const limit = await newBudgetItem(device, {
+      budgetKind: BudgetKind.BUDGET,
+      date: "",
+      repeat: "FREQ=MONTHLY",
+    });
+
+    const results = await pushEach(
+      device,
+      itemSetBudgetKind(bill, BudgetKind.UNSPECIFIED),
+      itemSetBudgetKind(bill, BudgetKind.DEBT, "2027-01-05"),
+      itemSetBudgetKind(bill, BudgetKind.BUDGET, "2027-01-05"),
+      itemSetBudgetKind(limit, BudgetKind.DEBT, "5 January"),
+    );
+
+    expect(results).toEqual([
+      { refused: "A budget item must be Income, an Expense, a Debt, a Subscription or a Budget." },
+      { refused: "Only a Budget becoming another kind takes a due date." },
+      { refused: "A Budget has no due date." },
+      { refused: "A budget item's due date must be a day, as in “2026-11-17”." },
+    ]);
+    expect(await itemOn(device, bill)).toMatchObject({
+      budgetKind: BudgetKind.EXPENSE,
+      date: "2026-12-01",
+    });
+  });
+
+  it("keeps the kind changed last, and what it keeps with it", async () => {
+    const alexDevice = await connect(alex);
+    const samDevice = await connect(sam);
+    const spaceId = await spaceOf(alexDevice, SpaceKind.BUDGET);
+    const create = budgetItemCreate(
+      { spaceId, paidByHand: true },
+      { at: madeAt(Date.now() - 30_000) },
+    );
+    await alexDevice.push(create);
+    const itemId = idOf(create);
+
+    await alexDevice.push(
+      itemSetBudgetKind(itemId, BudgetKind.DEBT, "", { at: madeAt(Date.now() - 10_000) }),
+    );
+    const late = await samDevice.push(
+      itemSetBudgetKind(itemId, BudgetKind.INCOME, "", { at: madeAt(Date.now() - 20_000) }),
+    );
+
+    expect(resultOf(late.results[0])).toEqual({ committed: true });
+    expect(await itemOn(samDevice, itemId)).toMatchObject({
+      budgetKind: BudgetKind.DEBT,
+      paidByHand: true,
+    });
+  });
+
+  it("has no effect once the item is deleted", async () => {
+    const device = await connect(alex);
+    const itemId = await newBudgetItem(device);
+    await device.push(itemDelete(itemId));
+    await device.updates();
+
+    const results = await pushEach(
+      device,
+      itemSetAmount(itemId, 100n),
+      itemSetBudgetKind(itemId, BudgetKind.DEBT),
+      itemSetPaidByHand(itemId, true),
+    );
+
+    expect(results).toEqual([{ committed: true }, { committed: true }, { committed: true }]);
+    const rows = await device.updates();
+    expect(itemsIn(rows)).toEqual([]);
+    expect(rows.every(({ row }) => row.case === "deleted" && row.value.kind === RowKind.ITEM)).toBe(
+      true,
+    );
+  });
+
   it("changes how often it comes, within what a budget item can come by", async () => {
     const device = await connect(alex);
     const itemId = await newBudgetItem(device);
+    const limit = await newBudgetItem(device, {
+      budgetKind: BudgetKind.BUDGET,
+      date: "",
+      repeat: "FREQ=MONTHLY",
+    });
 
     const results = await pushEach(
       device,
@@ -584,6 +671,7 @@ describe("changing a budget item", () => {
       itemSetRepeat(itemId, ""),
       itemSetRepeat(itemId, "FREQ=DAILY"),
       itemSetRepeat(itemId, "FREQ=MONTHLY", RepeatFrom.COMPLETION),
+      itemSetRepeat(limit, "FREQ=WEEKLY"),
     );
 
     expect(results).toEqual([
@@ -591,6 +679,7 @@ describe("changing a budget item", () => {
       { refused: "A budget item always says how often it comes." },
       { refused: "Nothing in the budget comes more often than once a week." },
       { refused: "A budget item's dates always follow its rule." },
+      { refused: "A Budget always comes monthly." },
     ]);
     expect((await itemOn(device, itemId))?.repeat).toBe("FREQ=WEEKLY;INTERVAL=2");
   });

@@ -14,7 +14,8 @@ message ListLine {
   // The space it's in, whose members see it.
   string space_id = 2;
   // The task, event or budget item it's under, in the same space, or empty at the top of its
-  // space's list. It moves to another space with that item, and is deleted with it.
+  // space's list. It moves to another space with that item, and is deleted with it. In the Budget
+  // space, it never changes.
   string parent_id = 3;
   // Where it is among the lines and items under the same parent, which sort together by position,
   // then by id. Made as an item's position is: 0-9, A-Z and a-z, never ending in 0, and compared
@@ -61,9 +62,7 @@ message ListLineEdit {
 
 // Moves a line within its space's list: under another task or event, or to the top, and among the
 // lines and items there. Its parent and its position change together, and the move made last wins,
-// by the device's clock. Moving a deleted line has no effect. In the Budget space, a line keeps its
-// parent: a line at the top stays in its kind's section, and a line under a budget item stays in its
-// document.
+// by the device's clock. Moving a deleted line has no effect.
 message ListLineMove {
   string line_id = 1;
   // A task or event in the line's space that the member sees, or empty for the top of the list. A

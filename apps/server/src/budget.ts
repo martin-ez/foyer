@@ -135,11 +135,9 @@ export function setItemPaidByHand(
   return { seq, changed: [key], unchanged: [] };
 }
 
-/** Changes what a budget item the member sees is, unless a later change to it won. Becoming Income
- *  or a Budget makes it paid automatically, and becoming a Budget clears its date and makes it
- *  come monthly, whatever changed them last, as those kinds can't keep them. A Budget becoming
- *  another kind takes the change's date as when it's next due. Changing a deleted item has no
- *  effect. */
+/** Changes a budget item's kind unless a later change won, clearing what the new kind can't keep:
+ *  Income and Budgets are paid automatically, and a Budget has no date and comes monthly. A Budget
+ *  becoming another kind takes the change's date. A deleted item is left as it is. */
 export function setItemBudgetKind(
   sql: SqlStorage,
   memberId: string,

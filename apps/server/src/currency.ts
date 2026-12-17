@@ -1,6 +1,5 @@
 import { nextSeq, type RowKey } from "./rows";
 
-/** The currency each region uses, as ISO 4217 codes, by the ISO 3166 regions that use them. */
 const regionsByCurrency: Record<string, string> = {
   AED: "AE",
   AFN: "AF",
@@ -163,11 +162,7 @@ const currencyByRegion = new Map(
   ),
 );
 
-/** The currency of the language most wanted in an Accept-Language header, such as "es-CO,es;q=0.9"
- *  for COP, as an ISO 4217 code: the currency of its region, or of the region where its language
- *  is most likely spoken when it names none, as English's is the United States. Null when no
- *  language in it names a region Foyer knows the currency of. */
-export function currencyOfLanguages(acceptLanguage: string | null): string | null {
+function currencyOfLanguages(acceptLanguage: string | null): string | null {
   for (const tag of languagesWanted(acceptLanguage ?? "")) {
     try {
       const region = new Intl.Locale(tag).maximize().region;

@@ -215,8 +215,6 @@ type Task = {
   date_change_id: string;
 };
 
-/** A task the member sees, or a budget item, which can be ticked only when it's paid by hand and
- *  unticked whenever, or else what ticking or unticking it does. */
 function taskFor(
   sql: SqlStorage,
   memberId: string,

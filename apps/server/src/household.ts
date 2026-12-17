@@ -127,10 +127,9 @@ export class Household extends DurableObject<Env> {
     if (!this.#restoring()) this.#backups.schedule();
   }
 
-  /** Opens a sync connection for the session the Worker checked, named by the headers in
-   *  `syncConnectionHeaders`, unless a copy is loading, and welcomes it with the household's latest
-   *  change and generation and the session's member. A household with no currency yet takes it
-   *  from the languages the device asks for. Reads Google Calendar's changes soon after. */
+  /** Opens a sync connection for the session the Worker checked, unless a copy is loading, takes
+   *  the household's currency from the device's languages if it has none, and welcomes it with the
+   *  latest change, generation and member. Reads Google Calendar's changes soon after. */
   override async fetch(request: Request): Promise<Response> {
     const memberId = request.headers.get(syncConnectionHeaders.member);
     const sessionId = request.headers.get(syncConnectionHeaders.session);
@@ -308,9 +307,8 @@ export class Household extends DurableObject<Env> {
   }
 
   /** Lets a Google account in when its email is on the allowlist, as the member who signed in with
-   *  it before, or as a new member with their first spaces, whom connected devices then receive.
-   *  The household takes its currency from the languages their sign-in asked for, in its
-   *  Accept-Language header, until it has one. Returns null for an account that isn't let in. */
+   *  it before, or as a new member with their first spaces, sent to connected devices. Takes the
+   *  household's currency from their languages if it has none. Null for an account not let in. */
   join(account: GoogleAccount, acceptLanguage: string | null = null): Member | null {
     this.#refuseWhileRestoring();
     if (!isOnAllowlist(account.email, this.#id)) return null;

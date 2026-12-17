@@ -60,11 +60,9 @@ const taskHasNoDescription = "A task has no description: its words are lines of 
 /** What an item is, as the household stores it. */
 export type ItemKindName = "task" | "event" | "note" | "budget";
 
-/** Creates a task, an event, a note or a budget item in a space the member sees, with a trimmed
- *  title that isn't too long, or blank but on a note. A task's date is a day or empty, and a note
- *  has none. An event needs a time and a space with a Google calendar, whose time zone dates it. A
- *  budget item goes only in the Budget space, which holds nothing else, with the fields
- *  `budgetFieldsIn` takes. */
+/** Creates an item in a space the member sees, with a trimmed title that isn't too long, or blank
+ *  but on a note. A task's date is a day or empty, and a note has none. An event needs a time and a
+ *  space with a Google calendar; a budget item, the Budget space and `budgetFieldsIn`'s fields. */
 export function createItem(
   sql: SqlStorage,
   memberId: string,

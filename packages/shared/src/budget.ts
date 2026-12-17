@@ -57,10 +57,9 @@ export function budgetAmountProblem(amount: number | bigint): string | null {
 /** The rule every Budget comes by: once a month. */
 export const budgetRule = "FREQ=MONTHLY";
 
-/** Why a budget item of this kind can't come by this rule, as a sentence, or null if it can. A
- *  Budget comes monthly. Anything else comes weekly or every few weeks, on its due date's weekday;
- *  monthly, twice a month on two days, or every few months; or yearly: never more often than
- *  weekly, nor less often than yearly. */
+/** Why a budget item of this kind can't come by this rule, or null if it can: a Budget comes
+ *  monthly; anything else weekly or every few weeks on its due date's weekday, monthly, twice a
+ *  month, every few months up to 12, or yearly. */
 export function budgetRepeatProblem(kind: BudgetKindName, repeat: string): string | null {
   const rule = parseRepeat(repeat);
   if (!rule) return "Foyer can't count a budget item by this rule.";

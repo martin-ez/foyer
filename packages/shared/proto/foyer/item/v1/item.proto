@@ -61,10 +61,8 @@ message Item {
   // What a budget item is, which decides its section of the Budget space's list. Unspecified for
   // every other kind of item.
   BudgetKind budget_kind = 19;
-  // How much a budget item comes to each time it comes, as a whole number of the household's
-  // currency's minor units, such as cents: positive and at most 10,000,000,000,000. A bill whose
-  // amount changes keeps one estimate. 0 for every other kind of item. What it comes to in a month
-  // is worked out from it and the item's rule, never stored.
+  // How much a budget item comes to each time, in the currency's minor units, such as cents: more
+  // than 0 and at most 10,000,000,000,000. 0 for other items. Its monthly share is never stored.
   int64 amount = 20;
   // Whether a budget item is paid by hand, when it shows on Today and the calendar on its due dates
   // and is ticked there, as a repeating task is, rather than paid automatically. Always false for
@@ -118,7 +116,6 @@ enum BudgetKind {
 // Creates an item, at the end of its space's list: the household gives it a position after every
 // other item and list line at the top of its space. An event can only be created in a space with a
 // Google calendar, whose calendar_state isn't none, and the household writes it to that calendar.
-// A budget item can only be created in the Budget space, and the Budget space holds nothing else.
 message ItemCreate {
   // A new UUID version 7, made by the device.
   string item_id = 1;
@@ -148,9 +145,9 @@ message ItemCreate {
   int64 amount = 12;
   // Whether a budget item is paid by hand. Refused for Income, a Budget and any other kind.
   bool paid_by_hand = 13;
-  // How often a budget item comes, as an iCalendar RRULE that ItemSetRepeat would take for it, and
-  // required for one. Its next date always comes from the schedule. Refused for any other kind,
-  // which sets a rule with ItemSetRepeat.
+  // How often a budget item comes, and required for one: every 1 to 52 weeks on its due date's
+  // weekday, every 1 to 12 months, twice a month or yearly, and "FREQ=MONTHLY" for a Budget.
+  // Refused for any other kind, which sets a rule with ItemSetRepeat.
   string repeat = 14;
 }
 
@@ -171,9 +168,8 @@ message ItemSetDescription {
 }
 
 // Changes an item's date, or clears it, which also clears a task's time. The change made last wins,
-// by the device's clock. A repeating task's date and a budget item's can't be cleared. Refused on
-// an event, whose date the household sets from when it starts, on a note and on a Budget, which
-// have no date.
+// by the device's clock. A repeating task's or a budget item's date can't be cleared. Refused on an
+// event, whose date comes from when it starts, and on a note or a Budget, which have no date.
 message ItemSetDate {
   string item_id = 1;
   // A plain ISO 8601 date such as "2026-11-17", or empty to clear it.
@@ -192,15 +188,11 @@ message ItemSetTime {
 // Sets the rule a task repeats by, and where its next date comes from, or stops it repeating. The
 // change made last wins. A task needs a date to repeat, so a device setting a rule on a dateless
 // task sends an ItemSetDate with the rule's first date from today before this, in the same push.
-// It also sets how often a budget item comes, which never stops.
 message ItemSetRepeat {
   string item_id = 1;
-  // An iCalendar RRULE, or empty to stop it repeating. The household takes FREQ and INTERVAL, with
-  // weekly BYDAY of plain days, monthly BYMONTHDAY of one day or two, or one BYDAY with its place,
-  // such as -1FR, and yearly BYMONTH with BYMONTHDAY. It refuses any other rule. A budget item's
-  // comes no more often than weekly and no less often than yearly: weekly or every few weeks, on
-  // its due date's weekday; monthly, twice a month on two days, or every few months; or yearly.
-  // A Budget's is always "FREQ=MONTHLY", and a budget item's is never empty.
+  // An iCalendar RRULE, or empty to stop a task repeating. The household takes FREQ and INTERVAL,
+  // with weekly BYDAY of plain days, monthly BYMONTHDAY of one or two days or one BYDAY with its
+  // place, such as -1FR, and yearly BYMONTH with BYMONTHDAY; for a budget item, as ItemCreate's.
   string repeat = 2;
   // Required with a rule, and always REPEAT_FROM_SCHEDULE for a budget item. Ignored when the rule
   // is empty.
@@ -215,11 +207,9 @@ message ItemSetAmount {
   int64 amount = 2;
 }
 
-// Changes what a budget item is, which moves it to that kind's section of the Budget space's list.
-// The change made last wins, by the device's clock. Becoming Income or a Budget makes it paid
-// automatically, and becoming a Budget clears its date and makes it come monthly, so a device
-// keeping what it comes to in a month sends an ItemSetAmount after this, in the same push. Refused
-// on any other kind of item.
+// Changes what a budget item is, and so its section of the list; the change made last wins. Income
+// and Budgets are paid automatically, and a Budget has no date and comes monthly, so the household
+// clears what they can't keep. Refused on any other kind of item.
 message ItemSetBudgetKind {
   string item_id = 1;
   BudgetKind budget_kind = 2;
@@ -249,8 +239,7 @@ message ItemMove {
 
 // Turns a task into a note or an event, keeping its id, pages, ticks and the items under it, and
 // changing its stickers' kind. A note loses its date, time and repeat rule, and an event its time
-// and repeat rule. Refused on any item but a task, so the first of two turns of a task wins, and
-// never turns a task into a budget item.
+// and repeat rule. Refused on any item but a task, so the first of two turns of a task wins.
 message ItemSetKind {
   // A task the member sees.
   string item_id = 1;
@@ -274,8 +263,7 @@ message ItemDelete {
 
 // Puts an item at the end of what's under another item, or at the top of its space, moving it with
 // everything under it into the parent's space. The change made last wins. Under a note, a device
-// sends it in the same push as its sticker moving to the note's first page. A budget item stays at
-// the top of the Budget space, and nothing goes under one but list lines.
+// sends it in the same push as its sticker moving to the note's first page.
 message ItemSetParent {
   string item_id = 1;
   // An item the member sees, other than the item or anything under it, or empty for the top

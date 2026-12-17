@@ -30,10 +30,9 @@ message Space {
   // Whether the space's list shows its done tasks, the same for everyone who sees it. True unless
   // someone hid them. The Inbox's always show.
   bool show_done = 9;
-  // The household's one currency, which every amount in the Budget space is in, as an ISO 4217 code
-  // such as "USD". It says which symbol amounts show and how many minor units make one. Only the
-  // household sets it, from the language and region of the first member it learns them from as they
-  // sign in, and nobody changes it. Empty until then, and on every space but the Budget space.
+  // The household's one currency, as an ISO 4217 code such as "USD", on the Budget space only. The
+  // household takes it from the first languages a member's browser or app names a region in, and
+  // nobody changes it. Empty until then.
   string currency = 10;
 }
 
@@ -64,10 +63,9 @@ enum SpaceKind {
   SPACE_KIND_PERSONAL = 2;
   // A space every member of the household sees, including members who join later.
   SPACE_KIND_SHARED = 3;
-  // The household's Budget space, which plans its money: exactly one, made with the household,
-  // named "Budget", which every member sees, as they see a shared space. It holds only budget
-  // items and list lines, and has no notebook. It can't be created, renamed or archived, and any
-  // member can change its colour.
+  // The household's one Budget space, named "Budget", made with it and seen by every member. It
+  // holds only budget items and list lines, has no notebook, and can't be created, renamed or
+  // archived.
   SPACE_KIND_BUDGET = 4;
 }
 
@@ -98,9 +96,8 @@ message SpaceRename {
   string name = 2;
 }
 
-// Changes a personal, shared or Budget space's colour. Whoever can rename a space can change its
-// colour: any member for a shared space, only its owner for a personal one, and any member for the
-// Budget space too. The Inbox's colour can't be changed, nor an archived space's. The change made
+// Changes a space's colour: any member a shared space's or the Budget space's, and only its owner a
+// personal one's. The Inbox's colour can't be changed, nor an archived space's. The change made
 // last wins, by the device's clock.
 message SpaceSetColour {
   string space_id = 1;
@@ -109,18 +106,16 @@ message SpaceSetColour {
 }
 
 // Archives a personal or shared space, or restores it; the change made last wins, by the device's
-// clock. Only its owner can archive or restore a personal space, and neither the Inbox nor the
-// Budget space can be archived.
+// clock. Only its owner can for a personal space, and never for the Inbox or the Budget space.
 // Inside an archived space, every change is refused, and its Google calendar isn't kept in step.
 message SpaceSetArchived {
   string space_id = 1;
   bool archived = 2;
 }
 
-// Shows or hides a space's done tasks in its list, for everyone who sees it. Whoever can rename the
-// space can: any member for a shared space, only its owner for a personal one, and any member for
-// the Budget space's bills. Refused on the Inbox and on an archived space. The change made last
-// wins, by the device's clock.
+// Shows or hides a space's done tasks in its list, for everyone who sees it. Any member can for a
+// shared space or the Budget space, only its owner for a personal one. Refused on the Inbox and on
+// an archived space. The change made last wins, by the device's clock.
 message SpaceSetShowDone {
   string space_id = 1;
   bool show_done = 2;

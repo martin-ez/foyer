@@ -4,10 +4,9 @@ package foyer.task.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// A record that a task was done, or a budget item paid by hand was paid: every tick adds one, and a
-// task is done when it has one for its current occurrence: its date when it repeats, and none
-// otherwise. A budget item paid by hand ticks as a repeating task does. Completions belong to their
-// task's space, so they reach the same members, move with the task and are deleted with it.
+// A record that a task was done, or a bill paid: every tick adds one, and a task is done when it
+// has one for its current occurrence: its date when it repeats, and none otherwise. Completions
+// belong to their item's space, so they reach the same members, move with it and go with it.
 message Completion {
   // A UUID version 7, made by the device that ticked the task.
   string id = 1;
@@ -24,13 +23,11 @@ message Completion {
 
 // Ticks a task, adding a completion for an occurrence unless it has one, and moves a repeating task
 // to its next date. Against an untick of the same occurrence, or another change to the date, the
-// change made last wins, by the device's clock. Anyone who can see the task can tick it. A budget
-// item paid by hand ticks as a repeating task does, which changes no amount; one paid
-// automatically can't be ticked.
+// change made last wins, by the device's clock. Anyone who can see the task can tick it.
 message TaskTick {
   // A new UUID version 7, made by the device.
   string completion_id = 1;
-  // A task, or a budget item paid by hand, that the member sees.
+  // A task the member sees, or a budget item paid by hand, which ticks as a repeating task does.
   string item_id = 2;
   // The occurrence, as a plain ISO 8601 date: a repeating task's date when it's ticked. Empty for a
   // task that doesn't repeat.

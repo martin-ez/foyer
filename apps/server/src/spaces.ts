@@ -61,10 +61,9 @@ export function canSee(sql: SqlStorage, memberId: string, spaceId: string): bool
   );
 }
 
-/** The names of the spaces a member sees, archived ones included, which a new name mustn't clash
- *  with: every shared space's, the Budget space's and their own personal spaces', leaving out
- *  `except`. Others' personal spaces don't count, so that a refusal never reveals a private
- *  space's name. */
+/** The names a new name mustn't clash with: those of the spaces a member sees, archived ones
+ *  included, leaving out `except`. Others' personal spaces don't count, so that a refusal never
+ *  reveals a private space's name. */
 export function namesSeenBy(sql: SqlStorage, memberId: string, except = ""): string[] {
   return spacesSeenBy(sql, memberId, except).map(({ name }) => name);
 }
