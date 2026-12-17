@@ -44,7 +44,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boundsOf } from "../src/ink/stroke-outline";
 import { untitledNoteTitle } from "../src/notebook/notes";
 import { localToday } from "../src/page/calendar-date";
-import { stickersOn } from "../src/page/sticker-layout";
+import { stickerSize, stickersOn } from "../src/page/sticker-layout";
 import {
   archivedSpaceOf,
   type Connect,
@@ -3154,6 +3154,100 @@ describe("notes", () => {
     ]);
   });
 
+  it("sticks a task where it's put on a page, kept on the page", () => {
+    startUpToDate(withNote(), 8);
+
+    sync.stickOnPage(added, party.id, { x: 200, y: 300 });
+    const first = changesIn(household().lastPush());
+    sync.stickOnPage(added, party.id, { x: -40, y: 5000 });
+
+    expect(first).toEqual([
+      {
+        case: "stickerPlace",
+        value: expect.objectContaining({ pageId: added, itemId: party.id, x: 200, y: 300 }),
+      },
+    ]);
+    const size = stickerSize(StickerKind.TASK, added);
+    expect(changesIn(household().lastPush())[0]?.value).toMatchObject({
+      x: 0,
+      y: a4Portrait.height - size.height,
+    });
+  });
+
+  it("makes a task on a fresh page and sticks it where it's put, with the page's note, in one action", () => {
+    startUpToDate(withNote(), 8);
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id });
+
+    const taskId = sync.stickNew(
+      itemPageId(noteId),
+      { x: 120, y: 240 },
+      {
+        kind: "task",
+        spaceId: home.id,
+        title: " Buy compost ",
+      },
+    );
+
+    const push = household().lastPush();
+    expect(changesIn(push)).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({ itemId: noteId, kind: ItemKind.NOTE }),
+      },
+      { case: "pageCreate", value: expect.objectContaining({ pageId: itemPageId(noteId) }) },
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({
+          itemId: taskId,
+          kind: ItemKind.TASK,
+          spaceId: home.id,
+          title: "Buy compost",
+        }),
+      },
+      {
+        case: "stickerPlace",
+        value: expect.objectContaining({
+          pageId: itemPageId(noteId),
+          itemId: taskId,
+          kind: StickerKind.TASK,
+          x: 120,
+          y: 240,
+        }),
+      },
+    ]);
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    expect(sync.getState().items.get(taskId)).toMatchObject({ title: "Buy compost" });
+    expect(stickersOn(itemPageId(noteId), sync.getState().stickers.values())).toEqual([
+      expect.objectContaining({ itemId: taskId, x: 120, y: 240 }),
+    ]);
+  });
+
+  it("makes a note and sticks it as a slip on a page that's already made", () => {
+    startUpToDate(withNote(), 8);
+
+    const noteId = sync.stickNew(
+      added,
+      { x: 60, y: 90 },
+      {
+        kind: "note",
+        spaceId: inbox.id,
+        title: "Seed swap",
+      },
+    );
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({ itemId: noteId, kind: ItemKind.NOTE, title: "Seed swap" }),
+      },
+      {
+        case: "stickerPlace",
+        value: expect.objectContaining({ pageId: added, kind: StickerKind.NOTE, x: 60, y: 90 }),
+      },
+    ]);
+  });
+
   it("puts a task under a note, with its sticker below the head of the note's first page", () => {
     startUpToDate(withNote(), 8);
 
@@ -3524,6 +3618,54 @@ describe("events", () => {
     expect(stickers.map(({ pageId, occurrence, kind }) => [pageId, occurrence, kind])).toEqual(
       [...new Set([first, last])].map((day) => [dayPageId(day ?? ""), day, StickerKind.EVENT]),
     );
+  });
+
+  it("makes an event stuck on a note's page, with its stickers on its days too, in one action", () => {
+    const note = {
+      id: "019a8f4e-5c00-7000-8000-0000000000c2",
+      spaceId: personal.id,
+      title: "Plans",
+    };
+    const notePage = itemPageId(note.id);
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, personal),
+        { seq: 3n, row: { case: "item", value: { kind: ItemKind.NOTE, ...note } } },
+        pageRow(4, { id: notePage, kind: PageKind.ITEM, itemId: note.id }),
+      ],
+      4,
+    );
+
+    const itemId = sync.stickNew(
+      notePage,
+      { x: 80, y: 160 },
+      {
+        kind: "event",
+        spaceId: personal.id,
+        title: "Dinner",
+        time: { allDay: false, startsAt, endsAt },
+      },
+    );
+
+    const push = household().lastPush();
+    expect(changesIn(push)[0]).toEqual({
+      case: "itemCreate",
+      value: expect.objectContaining({
+        itemId,
+        kind: ItemKind.EVENT,
+        title: "Dinner",
+        startsAt: timestampFromMs(startsAt),
+      }),
+    });
+    expect(changesIn(push).at(-1)).toEqual({
+      case: "stickerPlace",
+      value: expect.objectContaining({ pageId: notePage, kind: StickerKind.EVENT, x: 80, y: 160 }),
+    });
+    expect(new Set(push.changes.map(({ actionId }) => actionId)).size).toBe(1);
+    const pages = [...sync.getState().stickers.values()].map(({ pageId }) => pageId);
+    expect(pages).toContain(notePage);
+    expect(pages).toContain(dayPageId(localToday(new Date(startsAt))));
   });
 
   it("changes when an event happens at once, from times to all day", () => {

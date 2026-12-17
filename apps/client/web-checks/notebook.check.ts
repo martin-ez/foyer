@@ -161,13 +161,7 @@ test("opens a note stuck on a page in another space's notebook in its own space'
   const menu = `Menu ${Date.now()}`;
   await newNote(page, menu);
 
-  await stickOnNotebookPage(page, notePage(page, menu, 1));
-  await page.getByLabel("Find something to stick here").fill(recipes);
-  await page.getByRole("button", { name: `Stick note “${recipes}” in ${space}` }).click();
-  await page
-    .getByRole("dialog", { name: "Stick on this page" })
-    .getByRole("button", { name: "Close" })
-    .click();
+  await stickOnNotebookPage(page, notePage(page, menu, 1), recipes, space);
   await page.getByRole("button", { name: `Note: ${recipes}` }).click();
 
   await expect(notebookLayer(page, space)).toBeVisible();

@@ -78,6 +78,7 @@ export function PageSheet({
   label,
   onPoint,
   onTap,
+  onDoubleTap,
   children,
   layers = noLayers,
   pencil,
@@ -95,6 +96,10 @@ export function PageSheet({
   /** Called when the page itself is tapped, rather than something on it, in points from its
    *  top-left corner. */
   onTap?: (at: Point) => void;
+  /** Called when the paper is tapped twice, not something on it or its strip, in its points, where
+   *  a double tap would otherwise zoom it, as one still does on its desk and strip. A single tap
+   *  then waits to see whether a second follows. */
+  onDoubleTap?: (at: Point) => void;
   /** Views above the page, laid out in its own points. Only those that ask for touches, such as
    *  stickers, take them. Those with a `zIndex` stack with `layers` by it. */
   children?: ReactNode;
@@ -128,6 +133,14 @@ export function PageSheet({
   const decides = useRef(false);
   const fingersAt = useRef<Point | null>(null);
   const sheetView = useRef<HostInstance>(null);
+  const deskView = useRef<HostInstance>(null);
+  const doubleTapping = useRef(onDoubleTap);
+  doubleTapping.current = onDoubleTap;
+  const deskTap = useRef<{ from: Point; last: { at: Point; time: number } | null }>({
+    from: { x: 0, y: 0 },
+    last: null,
+  });
+  const onDesk = useRef(false);
   const sized = useRef(size);
   sized.current = size;
   const { width: pageWidth, height: pageHeight } = size;
@@ -343,9 +356,16 @@ export function PageSheet({
     if (one && two) {
       fingersAt.current = { x: (one.pageX + two.pageX) / 2, y: (one.pageY + two.pageY) / 2 };
     }
+    const { from } = deskTap.current;
+    if (two || (one && Math.hypot(one.pageX - from.x, one.pageY - from.y) >= tapSlop)) {
+      onDesk.current = false;
+    }
   };
   const touchedDown = (event: GestureResponderEvent) => {
     const { touches } = event.nativeEvent;
+    const [only] = touches;
+    onDesk.current = touches.length === 1 && only !== undefined;
+    if (only) deskTap.current.from = { x: only.pageX, y: only.pageY };
     const held = fingers.current;
     if (held.still) clearTimeout(held.still);
     held.still = null;
@@ -357,6 +377,10 @@ export function PageSheet({
     spreading.current?.onCatch();
   };
   const lifted = ({ nativeEvent }: GestureResponderEvent) => {
+    if (nativeEvent.touches.length === 0 && onDesk.current) {
+      onDesk.current = false;
+      tappedDesk(deskTap.current.from, nativeEvent.timestamp);
+    }
     const held = fingers.current;
     if (nativeEvent.touches.length > 0 || !held.on) return;
     if (held.still) clearTimeout(held.still);
@@ -470,6 +494,33 @@ export function PageSheet({
   );
   const tapping = useRef(onTap);
   tapping.current = onTap;
+  const tappedDesk = (at: Point, time: number) => {
+    const spread = spreading.current;
+    if (!spread) return;
+    sheetView.current?.measureInWindow((x, y, width, height) => {
+      if (at.x >= x && at.y >= y && at.x <= x + width && at.y <= y + height) return;
+      const last = deskTap.current.last;
+      if (last && twice(last, at, time)) {
+        deskTap.current.last = null;
+        spreading.current?.onDoubleTap();
+        return;
+      }
+      deskTap.current.last = { at, time };
+    });
+  };
+  const doubleTapped = (at: Point, onPage: Point) => {
+    const spread = spreading.current;
+    const sticks = doubleTapping.current;
+    const covered = spread?.covered ?? 0;
+    if (!sticks) spread?.onDoubleTap();
+    else if (covered <= 0) sticks(onPage);
+    else {
+      deskView.current?.measureInWindow((_x, y) => {
+        if (at.y - y < covered) spreading.current?.onDoubleTap();
+        else doubleTapping.current?.(onPage);
+      });
+    }
+  };
   const tapped = ({ nativeEvent }: GestureResponderEvent) => {
     const from = tapFrom.current;
     tapFrom.current = null;
@@ -478,20 +529,16 @@ export function PageSheet({
     }
     const onPage = { x: nativeEvent.locationX, y: nativeEvent.locationY };
     const spread = spreading.current;
-    if (!spread) {
+    if (!spread && !doubleTapping.current) {
       onTap?.(onPage);
       return;
     }
     const at = { x: nativeEvent.pageX, y: nativeEvent.pageY };
     const last = lastTap.current;
-    if (
-      last &&
-      nativeEvent.timestamp - last.time < pageZoom.doubleTap &&
-      Math.hypot(at.x - last.at.x, at.y - last.at.y) < tapSlop * 4
-    ) {
+    if (last && twice(last, at, nativeEvent.timestamp)) {
       clearTimeout(last.waiting);
       lastTap.current = null;
-      spread.onDoubleTap();
+      doubleTapped(at, onPage);
       return;
     }
     if (last) clearTimeout(last.waiting);
@@ -504,6 +551,7 @@ export function PageSheet({
 
   return (
     <View
+      ref={deskView}
       style={styles.desk}
       onLayout={onLayout}
       onTouchStart={touchedDown}
@@ -545,7 +593,9 @@ export function PageSheet({
             >
               <View
                 style={sheet}
-                onStartShouldSetResponder={() => onTap !== undefined || spread !== undefined}
+                onStartShouldSetResponder={() =>
+                  onTap !== undefined || onDoubleTap !== undefined || spread !== undefined
+                }
                 onResponderGrant={({ nativeEvent }) => {
                   tapFrom.current = { x: nativeEvent.pageX, y: nativeEvent.pageY };
                 }}
@@ -602,6 +652,13 @@ export function PageSheet({
 }
 
 const noLayers: readonly DrawnLayer[] = [];
+
+function twice(last: { at: Point; time: number }, at: Point, time: number): boolean {
+  return (
+    time - last.time < pageZoom.doubleTap &&
+    Math.hypot(at.x - last.at.x, at.y - last.at.y) < tapSlop * 4
+  );
+}
 
 function DrawnOnSheet({
   drawn,

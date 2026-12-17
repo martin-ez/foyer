@@ -1,12 +1,12 @@
 # How is a notebook page written on?
-Decided in #762
+Decided in #762 and #763
 
 **Applies when:** changing what a finger, a mouse, a pen or a keyboard does on a notebook page, or putting controls on or around one.
 
 **Answer:**
 - **No toolbar:** what touches the page decides what it does. The page's bar holds only where the page is, ‹ ›, Add page and ⋯.
 - **A finger never draws ink.** A tap on the paper puts the caret at the margin of the guide row it falls on, and nothing is made until something is typed. A tap elsewhere finishes what was typed and puts the caret there. A tap on a sticker opens it, a swipe turns the page and a pinch zooms.
-- **A double tap sticks something** on the page. Not built yet: #763.
+- **A double tap sticks something** on the page: a blank sticker lands where it was tapped, and becomes an item the member sees, or a new task, note or event made with its words. A line typed as a task, or `/` then Stick something, turns into a blank sticker too.
 - **Holding a sticker or typed text lifts it,** so a swipe that starts on one still turns the page. Not built yet: #803.
 - **A mouse** clicks for the caret, as a finger taps, and never draws either. Over a line of typed text, its margin handle shows. Not built yet for text that isn't being typed in: #804.
 - **A keyboard** types where the caret is, with the same typing tools as a list's lines. Escape finishes.

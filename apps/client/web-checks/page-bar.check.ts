@@ -5,6 +5,7 @@ import { penOn } from "./ink";
 import { fingerOn, openCard } from "./moving";
 import {
   addNotePage,
+  doubleTapTheDesk,
   expectOnFreshPage,
   freshPage,
   newNote,
@@ -456,7 +457,7 @@ test("takes a space's notebook edge to edge with a double tap and back to where 
   await expect(notebookBar).toBeVisible();
   expectAt(await still(zoom), beside);
 
-  await freshPage(page).dblclick();
+  await doubleTapTheDesk(page, freshPage(page));
   await expect(stripBack).toBeVisible();
   await expect(stripBack).toContainText(space);
   const edge = await still(zoom);
@@ -467,7 +468,7 @@ test("takes a space's notebook edge to edge with a double tap and back to where 
   await expect(stripBack).toBeVisible();
   expectAt(await still(zoom), edge);
 
-  await freshPage(page).dblclick();
+  await doubleTapTheDesk(page, freshPage(page));
   await expect(stripBack).toHaveCount(0);
   await expect(bringBack).toBeVisible();
   expectAt(await still(zoom), across);
@@ -526,7 +527,7 @@ test("spreads a space's notebook on a phone over its title to the screen's edges
   const zoom = headWidth(page, space);
   const fitted = await still(zoom);
 
-  await freshPage(page).dblclick();
+  await doubleTapTheDesk(page, freshPage(page));
   await expect(stripBack).toBeVisible();
   const edge = await still(zoom);
   expect(edge).toBeGreaterThan(fitted);

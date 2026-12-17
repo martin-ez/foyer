@@ -18,7 +18,7 @@ import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import type { LiveState } from "../sync/live-lane";
 import { BlockDrafts } from "./block-drafts";
-import { lineOf, markdownOf, pageLineRules } from "./line-blocks";
+import { lineOf, markdownOf, notebookLineRules, pageLineRules } from "./line-blocks";
 import type { LineExtra } from "./line-choices";
 import { type LinePlace, type LineTyping, useLineTyping } from "./line-typing";
 import { type Line, liftOut } from "./lines";
@@ -37,6 +37,18 @@ import type { Writers } from "./writer-mark";
 /** New text waiting where the caret is, before anything is typed: its group and first block, as
  *  they'll be made once something is, and the `box` its page shows in, as a shown group's. */
 export type WaitingText = { group: TextGroup; block: TextBlock; box: Box };
+
+/** A line taken out of a page's text as it turns into something else, such as a sticker: its
+ *  words, the corner it lay at, in the page's points, and a way to put it back as text, or null
+ *  when it held no words. */
+export type TakenLine = { words: string; corner: Point; putBack: (() => void) | null };
+
+/** How a page whose text can't hold tasks takes a line turned into one out of its text: `topOf`
+ *  says how far down its group a line lies, and `take` hears the line taken. */
+export type TaskLines = {
+  topOf(groupId: string, lineId: string): number;
+  take(taken: TakenLine): void;
+};
 
 /** Typed text on a page as someone edits it, and what they can do to it. Text can be changed only
  *  while the device is up to date with the household, and never on a read-only page, nor a line
@@ -78,6 +90,9 @@ export type TextEditing = {
   resize(width: number): void;
   move(groupId: string, to: Point): void;
   remove(): void;
+  /** Takes the line `lineId` out of the text edited, and stops editing, as the line turns into
+   *  something else. Returns null when it isn't there. */
+  takeLine(lineId: string): TakenLine | null;
   finish(): void;
 };
 
@@ -94,6 +109,8 @@ export function useTextEditing(
   inBoxes: readonly PageInBox[] = noBoxes,
   extras: readonly LineExtra[] = noExtras,
   onGuides = false,
+  /** Where lines turned into tasks go, taken out of the text. */
+  tasks?: TaskLines,
 ): TextEditing {
   const editable = !readOnly && state.status === "up-to-date";
   const onPage = live.pageId === pageId;
@@ -161,13 +178,45 @@ export function useTextEditing(
     return groupMovedTo(group, corner, shown, onGuides);
   };
 
+  const take = (lineId: string, written: readonly Line[]): TakenLine | null => {
+    const line = written.find(({ id }) => id === lineId);
+    if (!line || groupId === null) return null;
+    drafts.flush();
+    const waits = waiting !== null && waiting.group.id === groupId;
+    const made = waits ? undefined : state.textGroups.get(groupId);
+    const from = waits ? waiting.group : made;
+    if (!from) return null;
+    const corner = { x: from.x, y: from.y + (tasks?.topOf(groupId, lineId) ?? 0) };
+    const rest = written.filter(({ id }) => id !== lineId);
+    if (made) sync.writeLines(made.id, rest);
+    finish();
+    const words = line.text;
+    if (!made || words.trim() === "") return { words, corner, putBack: null };
+    const asText = written.map((each): Line => (each.id === lineId ? asParagraph(each) : each));
+    const putBack = () => {
+      if (sync.getState().textGroups.has(made.id)) {
+        sync.writeLines(made.id, asText);
+        return;
+      }
+      const again = asText.map((each) => ({ ...each, id: newId() }));
+      sync.addLines(made.pageId, { x: made.x, y: made.y }, made.width, newId(), again);
+    };
+    return { words, corner, putBack };
+  };
+
   const place: LinePlace = {
-    rules: pageLineRules,
+    rules: tasks ? notebookLineRules : pageLineRules,
     lines,
     editable,
     held,
     write: (written) => {
       drafts.dropAll();
+      const task = tasks && written.find(({ kind }) => kind === "task");
+      if (tasks && task) {
+        const taken = take(task.id, written);
+        if (taken) tasks.take(taken);
+        return;
+      }
       if (makeWaiting(written)) return;
       if (groupId !== null) sync.writeLines(groupId, written);
     },
@@ -343,8 +392,13 @@ export function useTextEditing(
       typing.stop();
       setGroupId(null);
     },
+    takeLine: (lineId) => take(lineId, typing.lines),
     finish,
   };
+}
+
+function asParagraph(line: Line): Line {
+  return { ...line, kind: "paragraph", depth: 0 };
 }
 
 function waitsAt(waiting: WaitingText, spot: ReturnType<typeof newTextSpot>): boolean {
