@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { backToToday, paperPile, show } from "../web-checks/calendar-pages";
+import { backToToday, layPaper, paperPile, show } from "../web-checks/calendar-pages";
 import { penOn } from "../web-checks/ink";
 import { fingerOn, onPhone } from "../web-checks/moving";
 import { describeDayInBrowser } from "../web-checks/pages";
@@ -124,7 +124,7 @@ test("settles the day's page on its next step once two fingers let go past its l
   measure,
 }) => {
   let middle = { x: 0, y: 0 };
-  await showOnly(page, "Day");
+  await dayPageShown(page);
   await measure("settles the day's page on its next step", {
     prepare: async () => {
       await laidAt(page, "fitted");
@@ -142,7 +142,7 @@ test("glides the day's page on once a finger flicks it, zoomed in", async ({ pag
   let from = { x: 0, y: 0 };
   let to = { x: 0, y: 0 };
   let before = 0;
-  await showOnly(page, "Day");
+  await dayPageShown(page);
   await measure("glides the day's page on after a flick", {
     prepare: async () => {
       await zoomedIn(page);
@@ -165,7 +165,7 @@ test("makes room for the pen as it lifts near the edge of the day's page, zoomed
   let stroke: { x: number; y: number }[] = [];
   let before = 0;
   let width = 0;
-  await showOnly(page, "Day");
+  await dayPageShown(page);
   const pen = await penOn(page);
   await measure("makes room for the pen", {
     prepare: async () => {
@@ -182,6 +182,11 @@ test("makes room for the pen as it lifts near the edge of the day's page, zoomed
     arrived: () => expect.poll(async () => (await tenAm(page)).x).toBeLessThan(before - width / 4),
   });
 });
+
+async function dayPageShown(page: Page) {
+  await showOnly(page, "Day");
+  if (onPhone(page)) await layPaper(page, "Day page");
+}
 
 function tenAm(page: Page) {
   return boxOf(page.getByText(/^10\sAM$/));
@@ -212,6 +217,8 @@ async function zoomedIn(page: Page) {
   await laidAt(page, "edge");
   const { width, height } = await sizeOf(page);
   await page.mouse.move(width / 2, height / 2);
+  await page.mouse.wheel(0, -30_000);
+  await untilStill(page);
   await page.keyboard.down("Meta");
   for (let turn = 0; turn < 3; turn++) await page.mouse.wheel(0, -60);
   await page.keyboard.up("Meta");
