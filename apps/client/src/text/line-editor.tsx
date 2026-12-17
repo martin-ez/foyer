@@ -25,7 +25,6 @@ import { Lifted } from "../design/menu";
 import { feel, reducingMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
-import { Picture } from "../design/pictures";
 import { useLayout } from "../design/styles";
 import {
   colours,
@@ -36,11 +35,11 @@ import {
   lines as strokes,
   travelPace,
 } from "../design/tokens";
+import { BesideWords } from "../tasks/beside-words";
 import { KindMark } from "../tasks/list-row";
-import { useTextLines } from "../tasks/text-lines";
+import { OpenButton } from "../tasks/open-button";
 import { RingTick, StrikeThrough, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { fieldWidth, wordsHeight } from "./field-height";
-import { useKeepFocus } from "./keep-focus";
 import {
   type LaidOutLine,
   type LineLanding,
@@ -50,6 +49,7 @@ import {
 } from "./lifted-lines";
 import { LiftedSlip, LiftedWords, wordsOf } from "./lifted-look";
 import { blockKindOf } from "./line-blocks";
+import { slashQuery } from "./line-choices";
 import { type KeyPress, lineKeyOf } from "./line-keys";
 import { useLineLift } from "./line-lift";
 import type { LineLift, WindowPoint } from "./line-lifting";
@@ -145,8 +145,9 @@ type Tucked = {
 };
 
 /** The lines a place holds, each typed in its own field in the place's look, a note's or an event's
- *  title opening it, with the tools to type them, but for the lines `writers` gives to others.
- *  `scale` gives how many screen points a line's point is now, `toolScale` how many at rest. */
+ *  title opening it, and a task the place opens with a round button beside its title, with the
+ *  tools to type them, but for the lines `writers` gives to others. `scale` gives how many screen
+ *  points a line's point is now, `toolScale` how many at rest. */
 export function LineEditor({
   typing,
   looks,
@@ -154,6 +155,7 @@ export function LineEditor({
   scale = unscaled,
   toolScale = 1,
   doneBy = notDone,
+  more = holdsNoMore,
   below = nothingBelow,
   after = nothingBelow,
   beside = nothingBeside,
@@ -171,6 +173,9 @@ export function LineEditor({
   toolScale?: number;
   /** Whoever ticked the task `lineId`, whose ink strikes it, or null while it isn't done. */
   doneBy?: (lineId: string) => string | null;
+  /** Whether opening the task `lineId` shows more than the lines here do, such as its document's
+   *  text, which keeps its open button shown, rather than only near it. */
+  more?: (lineId: string) => boolean;
   /** What a line shows under its words, such as a task's date. */
   below?: (line: Line) => ReactNode;
   /** What follows a line among the others, moving with it. */
@@ -222,6 +227,18 @@ export function LineEditor({
   }, [tuck?.serial]);
   const shifts = lifted ? shiftsOf(lifted) : noShifts;
   const hidden = lifted ? lifted.lines.slice(lifted.first, lifted.end).map(({ id }) => id) : [];
+  const besideOf = (line: Line, near: boolean): ReactNode => {
+    const named = line.text.trim() !== "" && slashQuery(line.text) === null;
+    const opens = line.kind === "task" && named && typing.opens(line.id);
+    if (!opens) return beside(line, near);
+    return (
+      <OpenButton
+        title={line.text}
+        shown={near || more(line.id)}
+        onOpen={() => typing.open(line.id)}
+      />
+    );
+  };
   const toolsOf = (line: Line): LineTools => ({
     scale: toolScale,
     handle:
@@ -263,7 +280,7 @@ export function LineEditor({
                 done={line.kind === "task" ? doneBy(line.id) : null}
                 below={below(line)}
                 after={after(line)}
-                beside={beside(line, line.id === hovered || line.id === caretLineId)}
+                beside={besideOf(line, line.id === hovered || line.id === caretLineId)}
                 tucked={tucks.get(line.id) ?? null}
                 over={tuck?.under === line.id}
                 listed={listed}
@@ -675,6 +692,7 @@ function openFromHandle(menu: LineMenu): boolean {
 
 const unscaled = () => 1;
 const notDone = () => null;
+const holdsNoMore = () => false;
 const nothingBelow = () => null;
 const nothingBeside = () => null;
 
@@ -1102,16 +1120,6 @@ function EditedLine({
                       ) : null}
                       {below}
                     </MovedView>
-                    {line.kind === "task" &&
-                    line.id === typing.caretLineId &&
-                    line.text.trim() !== "" &&
-                    typing.opens(line.id) ? (
-                      <OpenArrow
-                        title={line.text}
-                        height={lineHeight}
-                        onOpen={() => typing.open(line.id)}
-                      />
-                    ) : null}
                   </MovedView>
                 </View>
               </View>
@@ -1120,36 +1128,6 @@ function EditedLine({
           </MovedView>
         </MovedView>
       </MovedView>
-    </View>
-  );
-}
-
-function BesideWords({
-  text,
-  look,
-  children,
-}: {
-  text: string;
-  look: TextStyle;
-  children: ReactNode;
-}) {
-  const { lines, props } = useTextLines(true, text);
-  const last = lines.at(-1);
-  return (
-    <View style={styles.beside}>
-      <Text {...props} aria-hidden style={[look, styles.unseen]}>
-        {text}
-      </Text>
-      {last ? (
-        <View
-          style={[
-            styles.besideWords,
-            { left: last.x + last.width, top: last.y, height: last.height },
-          ]}
-        >
-          {children}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -1217,31 +1195,6 @@ function TaskRing({
   );
 }
 
-function OpenArrow({
-  title,
-  height,
-  onOpen,
-}: {
-  title: string;
-  height: number;
-  onOpen: () => void;
-}) {
-  const keep = useKeepFocus();
-  return (
-    <View {...keep}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Open ${title}`}
-        hitSlop={(sizes.touchTarget - sizes.mark.small) / 2}
-        onPress={onOpen}
-        style={[styles.open, { height }]}
-      >
-        <Picture picture="next" size={sizes.mark.small} colour={colours.faint} />
-      </Pressable>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   line: { position: "relative" },
   threads: { position: "absolute", left: 0, right: 0, pointerEvents: "none" },
@@ -1257,14 +1210,5 @@ const styles = StyleSheet.create({
   marker: { fontFamily: families.typed },
   gone: { position: "absolute", top: 0 },
   ring: { justifyContent: "center" },
-  open: { justifyContent: "center", paddingLeft: spacing.small },
-  beside: { position: "absolute", left: 0, top: 0, right: 0, pointerEvents: "box-none" },
-  unseen: { opacity: 0, pointerEvents: "none" },
-  besideWords: {
-    position: "absolute",
-    flexDirection: "row",
-    alignItems: "center",
-    pointerEvents: "box-none",
-  },
   input: { padding: 0, margin: 0, borderWidth: 0, outlineStyle: "solid", outlineWidth: 0 },
 });

@@ -23,10 +23,12 @@ export type StoredLine =
     };
 
 /** A space's list as one document: the lines of text at its top and the items it lists, as lines
- *  in list order, with what each is stored as. */
+ *  in list order, with what each is stored as, and the lines of text under each item it lists, in
+ *  their order, which only that item's document shows. */
 export type ListDocument = {
   readonly lines: readonly Line[];
   readonly stored: ReadonlyMap<string, StoredLine>;
+  readonly inside: ReadonlyMap<string, readonly ListLine[]>;
 };
 
 /** A line not stored yet, such as a task with nothing typed in it: where it stands, after the line
@@ -51,6 +53,8 @@ const listKinds: readonly LineKind[] = [
   "numbered",
 ];
 
+const onlyTasks: readonly LineKind[] = ["task"];
+
 /** Whether a line of this kind is an item: a task, a note or an event. */
 export function isItemLine(kind: LineKind): boolean {
   return kind === "task" || kind === "note" || kind === "event";
@@ -74,14 +78,25 @@ export function listDocument(
     if (depth === 0) chunks.push({ id: item.id, position: item.position, entries: [entry] });
     else chunks.at(-1)?.entries.push(entry);
   }
+  const inside = new Map<string, ListLine[]>();
   for (const line of listLines) {
-    if (line.spaceId !== spaceId || line.parentId !== "") continue;
+    if (line.spaceId !== spaceId) continue;
+    if (line.parentId !== "") {
+      inside.set(line.parentId, [...(inside.get(line.parentId) ?? []), line]);
+      continue;
+    }
     chunks.push({ id: line.id, position: line.position, entries: [{ kind: "line", line }] });
   }
   const entries = chunks.sort(byPosition).flatMap((chunk) => chunk.entries);
+  const stored = new Map(entries.map((entry) => [idOf(entry), entry]));
   return {
     lines: entries.map((entry) => lineOfStored(entry, locale)),
-    stored: new Map(entries.map((entry) => [idOf(entry), entry])),
+    stored,
+    inside: new Map(
+      [...inside].flatMap(([parentId, lines]) =>
+        stored.has(parentId) ? [[parentId, lines.sort(byPosition)] as const] : [],
+      ),
+    ),
   };
 }
 
@@ -111,10 +126,12 @@ export function whatItemsHold(
 
 /** How a space's list takes typed lines: items step in under items up to `listDepth` steps, list
  *  items under list items, the rest never, and Return after a heading or an item makes a task. A
- *  stored task keeps its kind while `holding` says what it holds; a note or an event always does. */
+ *  line under an item is only ever a task, as text goes in the item's document. A stored task keeps
+ *  its kind while `holding` says what it holds; a note or an event always does. */
 export function listRules(document: ListDocument, holding: ReadonlyMap<string, string>): LineRules {
   return {
     kinds: listKinds,
+    kindsAt: (line) => (isItemLine(line.kind) && line.depth > 0 ? onlyTasks : null),
     deepest: (kind) =>
       isItemLine(kind) ? listDepth : kind === "bulleted" || kind === "numbered" ? indentLimit : 0,
     after: (kind) => (isHeading(kind) || isItemLine(kind) ? "task" : kind),
@@ -189,12 +206,13 @@ export function writeList(
   for (const [parentId, plans] of siblings) {
     const placed = plans.filter(({ stored }) => stored && storedParent(stored) === parentId);
     const staying = new Set(longestRising(placed, ({ stored }) => storedPosition(stored)));
+    const inside = (document.inside.get(parentId) ?? []).map(({ position }) => position);
     let before: string | null = null;
     plans.forEach((plan, index) => {
       let position = staying.has(plan) ? storedPosition(plan.stored) : null;
       if (position === null) {
         const next = plans.slice(index + 1).find((later) => staying.has(later));
-        position = orderBetween(before, next ? storedPosition(next.stored) : null);
+        position = placeAmong(inside, before, next ? storedPosition(next.stored) : null);
       }
       positionOf.set(plan.line.id, position);
       before = position;
@@ -274,6 +292,25 @@ export function subtaskCounts(
   return counts;
 }
 
+/** The item the line `lineId` is listed under among `lines`, and the item listed right above it
+ *  under the same one, if any, or null for a line at the top of the list. */
+export function listedUnder(
+  lines: readonly Line[],
+  lineId: string,
+): { parentId: string; after: string | null } | null {
+  const at = lines.findIndex(({ id }) => id === lineId);
+  const line = lines[at];
+  if (!line || line.depth === 0) return null;
+  let after: string | null = null;
+  for (let index = at - 1; index >= 0; index -= 1) {
+    const above = lines[index];
+    if (!above) continue;
+    if (above.depth < line.depth) return { parentId: above.id, after };
+    if (above.depth === line.depth) after ??= above.id;
+  }
+  return null;
+}
+
 /** Where the list offers a new task at the foot of a heading's section: after the last line of
  *  each section a heading of its size or bigger ends, and after the list's last line. A heading
  *  with nothing under it has no section, and so no foot. */
@@ -303,6 +340,20 @@ type Plan = {
   stored: StoredLine | undefined;
   as: "line" | "item" | "skip" | { after: string | null };
 };
+
+/** A position for an item placed among the items under a parent after the one at `before`, or
+ *  first when null, and before the one at `next`, or last when null, that keeps it next to them in
+ *  the parent's document, whose lines of text, at the positions `inside`, the list doesn't show:
+ *  right after the item before it, ahead of any line that follows that item, or right before the
+ *  item after it when it's first, or at the document's end when it's alone. */
+function placeAmong(inside: readonly string[], before: string | null, next: string | null): string {
+  if (before !== null) {
+    const line = inside.find((position) => position > before);
+    return orderBetween(before, line !== undefined && (next === null || line < next) ? line : next);
+  }
+  const above = inside.filter((position) => next === null || position < next).at(-1);
+  return orderBetween(above ?? null, next);
+}
 
 function lineOfStored(stored: StoredLine, locale?: string): Line {
   if (stored.kind === "line") return lineOf({ id: stored.line.id, markdown: stored.line.markdown });

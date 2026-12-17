@@ -142,11 +142,12 @@ export function taskLine(page: Page, title: string): Locator {
 }
 
 /** Opens the item `title` from the list in front: from its row, or in a space's list, from the
- *  button at the end of a task's line once the caret is in it, or by a note's or event's title. */
+ *  round button beside a task's title once the caret is in it, or by a note's or event's title. */
 export async function openFromList(page: Page, title: string) {
   const line = taskLine(page, title);
   if (await line.isVisible()) {
-    await line.click();
+    const height = (await line.boundingBox())?.height ?? 0;
+    await line.click({ position: { x: 1, y: height / 2 } });
     await page.getByRole("button", { name: `Open ${title}`, exact: true }).click();
     return;
   }

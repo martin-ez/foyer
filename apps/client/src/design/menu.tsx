@@ -196,20 +196,30 @@ export function Lifted({
 
 /** A small menu lifted out of what opens it, such as the / menu under the caret or a line's own
  *  menu beside its grip, on sticker paper, named by `label` for screen readers, with a `heading`
- *  over its rows when there's one to say what they do. */
+ *  over its rows when there's one to say what they do, and a `note` under them when there's more
+ *  to say. `wide` when its rows say more than their names, such as their keys. */
 export function LiftedMenu({
   label,
   heading,
+  note,
+  wide = false,
   children,
 }: {
   label: string;
   heading?: string;
+  note?: string;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <View accessibilityRole="menu" accessibilityLabel={label} style={styles.lifted}>
+    <View
+      accessibilityRole="menu"
+      accessibilityLabel={label}
+      style={[styles.lifted, wide ? styles.wide : null]}
+    >
       {heading ? <Text style={styles.liftedHeading}>{heading}</Text> : null}
       {children}
+      {note ? <Text style={styles.liftedNote}>{note}</Text> : null}
     </View>
   );
 }
@@ -297,10 +307,16 @@ const styles = StyleSheet.create({
     borderRadius: radii.menu,
     boxShadow: boxShadow(depth.lifted),
   },
+  wide: { width: sizes.typing.menu.wide },
   liftedHeading: {
     ...text.label,
     paddingTop: spacing.small,
     paddingBottom: spacing.extraSmall,
+    paddingHorizontal: spacing.medium,
+  },
+  liftedNote: {
+    ...text.detail,
+    paddingTop: spacing.small,
     paddingHorizontal: spacing.medium,
   },
   liftedItem: {

@@ -24,6 +24,9 @@ export type LineRules = {
   newId(): string;
   /** Why the place keeps `line` the kind it is, or null where it may turn into another. */
   keeps?(line: Line): string | null;
+  /** The only kinds `line` may be where it stands, such as a line under a task in a space's list,
+   *  which is a task, or null where it may be any of `kinds`. */
+  kindsAt?(line: Line): readonly LineKind[] | null;
   /** Whether `line` may step in under `above`, where the place says. */
   nests?(line: Line, above: Line): boolean;
 };
@@ -75,6 +78,7 @@ export function isTyped(kind: LineKind): boolean {
 export function canTurn(rules: LineRules, line: Line, kind: LineKind): boolean {
   if (line.kind === kind) return true;
   if (!isTyped(line.kind) || !rules.kinds.includes(kind)) return false;
+  if (rules.kindsAt?.(line)?.includes(kind) === false) return false;
   return (rules.keeps?.(line) ?? null) === null;
 }
 
@@ -135,7 +139,7 @@ export function typeText(typing: Typing, rules: LineRules, typed: string): Typin
     const text = index === more.length - 1 ? part + after : part;
     const fresh: Line = { id: rules.newId(), kind, depth: depthFor(rules, kind, line.depth), text };
     const started = lineStart(text, rules.kinds);
-    return started
+    return started && canTurn(rules, fresh, started.kind)
       ? { ...fresh, ...turnedTo(rules, fresh, started.kind), text: started.text }
       : fresh;
   });
@@ -235,15 +239,19 @@ export function canStep(typing: Typing, rules: LineRules, by: 1 | -1, lineId: st
 }
 
 /** ⌫ at the start of a line: it turns into text, or text joins the line above, the caret between
- *  them. With lines picked, they're deleted, leaving at least one line. */
+ *  them. An empty line that can't be text where it stands, such as under a task, goes, the caret
+ *  at the end of the line above. With lines picked, they're deleted, leaving at least one line. */
 export function backspaceAtStart(typing: Typing, rules: LineRules): Typing {
   if (typing.picked) return deletePicked(typing, rules);
   const at = caretLine(typing);
   if (!at) return typing;
   const { line, index } = at;
   if (line.kind !== "paragraph") {
-    if (!canTurn(rules, line, "paragraph")) return typing;
-    return withLine(typing, { ...line, ...turnedTo(rules, line, "paragraph") }, collapsed(0));
+    if (canTurn(rules, line, "paragraph")) {
+      return withLine(typing, { ...line, ...turnedTo(rules, line, "paragraph") }, collapsed(0));
+    }
+    const stays = rules.kindsAt?.(line)?.includes("paragraph") ?? true;
+    if (stays || line.text !== "") return typing;
   }
   const above = typing.lines[index - 1];
   if (!above || !isTyped(above.kind)) return typing;

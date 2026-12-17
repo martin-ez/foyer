@@ -52,13 +52,20 @@ import { useSheetsOverList } from "./sheets";
 const pullAfterPoints = 8;
 const touchLasts = 1500;
 
-/** What a layer in front of a view holds: a task's or an event's document, waiting for typing if
- *  the capture `justAdded` it, a space's notebook open at a note's first page, or a note just
- *  captured, on its own first page, before it's put away into its notebook. */
+/** What a layer in front of a view holds: a task's or an event's document, where it `waits` for
+ *  typing, if anywhere, a space's notebook open at a note's first page, or a note just captured, on
+ *  its own first page, before it's put away into its notebook. */
 export type Opened =
-  | { kind: "item"; itemId: string; justAdded?: boolean }
+  | { kind: "item"; itemId: string; waits?: Waits }
   | { kind: "notebook"; spaceId: string; noteId: string }
   | { kind: "note"; spaceId: string; noteId: string };
+
+/** Where an item's document waits for typing as it opens: in a new task line at its end, as when
+ *  the capture opens what it just added, or in a new line of text right after the line or item
+ *  `after`, or at its end when null, as when a task is opened to write in from a list. */
+export type Waits =
+  | { readonly kind: "task" }
+  | { readonly kind: "text"; readonly after: string | null };
 
 /** Where a layer is put away as it closes, rather than back into what opened it: into its notebook,
  *  or back into the capture button. */
@@ -265,17 +272,17 @@ export function useOpenFrom(key: string, closing = true): boolean {
 const noSubscribe = () => () => {};
 
 /** Opens an item as a layer in front of the view in front, or on top of the layers already open
- *  there: a task or an event as its document, and a note in its space's notebook. The document of
- *  one the capture has `justAdded` waits for typing. */
-export function useOpenItem(): (itemId: string, justAdded?: boolean) => void {
+ *  there: a task or an event as its document, which `waits` for typing where given, and a note in
+ *  its space's notebook. */
+export function useOpenItem(): (itemId: string, waits?: Waits) => void {
   const store = useStore();
   const place = use(PlaceContext);
   const { sync } = useHousehold();
-  return (itemId, justAdded = false) => {
+  return (itemId, waits) => {
     const item = sync.getState().items.get(itemId);
     if (!item) return;
     const opened = openedFor(item);
-    store.open(place, justAdded && opened.kind === "item" ? { ...opened, justAdded } : opened);
+    store.open(place, waits && opened.kind === "item" ? { ...opened, waits } : opened);
   };
 }
 

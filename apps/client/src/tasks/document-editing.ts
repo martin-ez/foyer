@@ -2,6 +2,7 @@ import { newId } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { titleOf } from "../notebook/notes";
+import type { Waits } from "../shell/layers";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { BlockDrafts } from "../text/block-drafts";
 import { markdownOf } from "../text/line-blocks";
@@ -25,14 +26,15 @@ export type DocumentEditing = {
 };
 
 /** Types in the document of `item` unless `readOnly`, an empty task's starting with a task line.
- *  `onOpen`, `onTick` and `onDate` open, tick and date the items under it. With `startsTyping`, the
- *  caret waits at its end, in a new task line after a task's lines. */
+ *  `onOpen`, `onTick` and `onDate` open, tick and date the items under it. Where it `waits`, the
+ *  caret waits as it opens: at its end, in a new task line after a task's lines, or in a new line
+ *  of text. */
 export function useDocumentEditing({
   item,
   state,
   sync,
   readOnly,
-  startsTyping = false,
+  waits,
   onOpen,
   onTick,
   onDate,
@@ -41,7 +43,7 @@ export function useDocumentEditing({
   state: SyncState;
   sync: HouseholdSync;
   readOnly: boolean;
-  startsTyping?: boolean;
+  waits?: Waits;
   onOpen: (itemId: string) => void;
   onTick: (itemId: string) => void;
   onDate: (itemId: string) => void;
@@ -51,9 +53,8 @@ export function useDocumentEditing({
     () => documentEntries(item.id, listLines.values(), items.values()),
     [item.id, listLines, items],
   );
-  const task = item.kind === ItemKind.TASK;
   const [waiting, setWaiting] = useState<readonly WaitingTask[]>(() =>
-    startsTyping && task && entries.length > 0 ? [waitingAfter(entries)] : [],
+    waitingAt(item, entries, waits),
   );
   const [blank] = useState<Line>(() => ({ id: newId(), kind: "task", depth: 0, text: "" }));
   const stored = useMemo(() => documentLines(item, entries, waiting), [item, entries, waiting]);
@@ -145,7 +146,10 @@ export function useDocumentEditing({
   };
   const typing = useLineTyping(place);
 
-  const [first] = useState(() => (startsTyping && !readOnly ? lines.at(-1) : undefined));
+  const [first] = useState(() => {
+    if (!waits || readOnly) return undefined;
+    return waits.kind === "text" ? waiting[0]?.line : lines.at(-1);
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: the caret waits once, as it opens.
   useEffect(() => {
     if (first === undefined) return;
@@ -156,8 +160,18 @@ export function useDocumentEditing({
   return { typing, editable: !readOnly };
 }
 
-function waitingAfter(entries: readonly DocumentEntry[]): WaitingTask {
-  const last = entries.at(-1);
-  const after = last ? (last.kind === "line" ? last.line.id : last.item.id) : null;
-  return { line: { id: newId(), kind: "task", depth: 0, text: "" }, after };
+function waitingAt(
+  item: Item,
+  entries: readonly DocumentEntry[],
+  waits: Waits | undefined,
+): WaitingTask[] {
+  const ids = entries.map((entry) => (entry.kind === "line" ? entry.line.id : entry.item.id));
+  const opening = item.kind === ItemKind.EVENT ? descriptionLineId(item.id) : null;
+  const end = ids.at(-1) ?? opening;
+  if (waits?.kind === "text") {
+    const after = waits.after !== null && ids.includes(waits.after) ? waits.after : end;
+    return [{ line: { id: newId(), kind: "paragraph", depth: 0, text: "" }, after }];
+  }
+  if (waits?.kind !== "task" || item.kind !== ItemKind.TASK || entries.length === 0) return [];
+  return [{ line: { id: newId(), kind: "task", depth: 0, text: "" }, after: end }];
 }

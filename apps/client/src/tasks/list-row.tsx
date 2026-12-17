@@ -1,9 +1,11 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
+import { useState } from "react";
 import {
   type AccessibilityActionEvent,
   Animated,
   Platform,
+  type PointerEvent,
   Pressable,
   type PressableProps,
   StyleSheet,
@@ -17,7 +19,9 @@ import { text, textState } from "../design/styles";
 import { colours, holdToLift, lines, radii, sizes, spacing } from "../design/tokens";
 import { spokenNote, titleOf } from "../notebook/notes";
 import { SpaceName } from "../spaces/space-tab";
+import { BesideWords } from "./beside-words";
 import type { Changing } from "./item-sheets";
+import { OpenButton } from "./open-button";
 import type { RowDetail } from "./row-details";
 import { useRowDrag } from "./row-drag";
 import type { RowGestures } from "./row-gestures";
@@ -42,13 +46,15 @@ export type RowMoving = {
 
 /** An item as a row, indented by its depth: its tick, ticket or page, its title, crossed out in
  *  `ticked` once ticked, and its second line, after its `space` where spaces meet. Tapping it opens
- *  it, but with `onChange` its second line and space change it in place. `moving` lets it move. */
+ *  it, as does a task's round button beside its title, but with `onChange` its second line and
+ *  space change it in place. `moving` lets it move. */
 export function ListRow({
   item,
   depth,
   details,
   space,
   ticked,
+  more,
   under,
   moving,
   onLayout,
@@ -62,6 +68,9 @@ export function ListRow({
   space?: Pick<Space, "kind" | "name" | "colour">;
   /** The colour of whoever ticked the task, or null while it's open. */
   ticked: string | null;
+  /** Whether a task's document holds what the list doesn't show, which keeps the button that opens
+   *  it shown beside its title, rather than only under the pointer. Without it, there's none. */
+  more?: boolean;
   under?: RowUnder;
   moving?: RowMoving;
   onLayout?: ViewProps["onLayout"];
@@ -96,12 +105,16 @@ export function ListRow({
         ? spokenNote(item)
         : undefined;
   const ink = useTickInk(ticked);
+  const [near, setNear] = useState(false);
   const inPlace = onChange !== undefined && (space !== undefined || details.length > 0);
+  const opens = item.kind === ItemKind.TASK && more !== undefined;
   const hold: Hold = moving && Platform.OS !== "web" ? holdsStill : {};
   return (
     <Animated.View
       role="listitem"
       {...drag}
+      onPointerEnter={opens ? (event) => byMouse(event) && setNear(true) : undefined}
+      onPointerLeave={opens ? (event) => byMouse(event) && setNear(false) : undefined}
       onLayout={onLayout}
       style={[styles.row, { paddingLeft: depth * sizes.row.indent }, shifted, hidden]}
     >
@@ -111,19 +124,26 @@ export function ListRow({
         <KindMark kind={item.kind} />
       )}
       <View style={styles.lines}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            label === undefined || inPlace ? label : withDetails(label, space, details)
-          }
-          accessibilityActions={actions.length > 0 ? actions : undefined}
-          onAccessibilityAction={act}
-          onPress={onOpen}
-          {...hold}
-        >
-          <StruckTitle text={titleOf(item)} look={text.entry} ink={ink} />
-          {inPlace ? null : <SecondLine space={space} details={details} />}
-        </Pressable>
+        <View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              label === undefined || inPlace ? label : withDetails(label, space, details)
+            }
+            accessibilityActions={actions.length > 0 ? actions : undefined}
+            onAccessibilityAction={act}
+            onPress={onOpen}
+            {...hold}
+          >
+            <StruckTitle text={titleOf(item)} look={text.entry} ink={ink} />
+            {inPlace ? null : <SecondLine space={space} details={details} />}
+          </Pressable>
+          {opens ? (
+            <BesideWords text={titleOf(item)} look={text.entry}>
+              <OpenButton title={titleOf(item)} shown={near || more} onOpen={onOpen} />
+            </BesideWords>
+          ) : null}
+        </View>
         {onChange && inPlace ? (
           <LineToChange space={space} details={details} hold={hold} onChange={onChange} />
         ) : null}
@@ -273,6 +293,10 @@ function FoldControl({
       </View>
     </Pressable>
   );
+}
+
+function byMouse(event: PointerEvent): boolean {
+  return event.nativeEvent.pointerType === "mouse";
 }
 
 function withDetails(

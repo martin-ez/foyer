@@ -265,6 +265,64 @@ test("ticks a task in its place, and opens it from its line", async ({ page }, t
   await closeItem(page, "Take the bins out");
 });
 
+test("lists only a task's items under it, writes text under it in its document, and shows its open button while it holds more", async ({
+  page,
+}, testInfo) => {
+  const bed = "Build the raised bed";
+  const measure = "Measure the east bed";
+  const planks = "Get the planks cut at the yard.";
+  const openBed = page.getByRole("button", { name: `Open ${bed}`, exact: true });
+  await page.keyboard.type(`[ ] ${bed}`);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(measure);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+
+  const under = page.getByRole("menu", { name: "Under a task", exact: true });
+  await expect(under).toContainText("Text and headings go in its document");
+  await expect(under.getByRole("menuitem")).toHaveCount(2);
+  await expect(under.getByRole("menuitem", { name: "Task", exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "space-list-under-a-task");
+  await under.getByRole("menuitem", { name: /^Open the task to write/ }).click();
+
+  await expect(itemLayer(page, bed)).toBeVisible();
+  await expect(caretField(page)).toHaveValue("");
+  await page.keyboard.type(planks);
+  const lines = itemLayer(page, bed).getByRole("textbox");
+  await expect.poll(() => lines.evaluateAll(valuesOf)).toEqual([measure, planks]);
+  await saved(page);
+  await closeItem(page, bed);
+
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${bed}`, `[ ] ${measure}`]);
+  await taskLine(page, measure).click();
+  await page.keyboard.press("Escape");
+  await page.mouse.move(1, (page.viewportSize()?.height ?? 2) - 1);
+  await expect(openBed).toBeVisible();
+  await expect(page.getByRole("button", { name: `Open ${measure}`, exact: true })).toHaveCount(0);
+  await saved(page);
+  await saveScreenshot(page, testInfo, "space-list-task-holding-text");
+
+  await openBed.click();
+  await expect(itemLayer(page, bed)).toBeVisible();
+  await closeItem(page, bed);
+  const today = await todayInBrowser(page);
+  await openTaskDetails(page, bed);
+  await page.getByLabel("Date", { exact: true }).fill(today);
+  await page.getByRole("button", { name: "Save" }).click();
+  await closeItem(page, bed);
+  await saved(page);
+  await openToday(page);
+  await expect(openBed).toBeVisible();
+  await saveScreenshot(page, testInfo, "today-task-holding-text");
+  await openBed.click();
+  await expect(itemLayer(page, bed)).toBeVisible();
+});
+
+function valuesOf(fields: Element[]) {
+  return fields.map((field) => (field as HTMLTextAreaElement).value);
+}
+
 test("adds a task at the end of its space's list, and won't add a blank one", async ({
   page,
 }, testInfo) => {

@@ -30,7 +30,8 @@ import { shownTree } from "./task-lists";
 
 /** A list named by its heading, of tasks and the items under them as rows, or `empty`. Items under
  *  an item fold away, as this device remembers. Given `spaces`, rows name their space, and in a
- *  list of one `day` leave its date out. A row's second line and space change it on a sheet. */
+ *  list of one `day` leave its date out. A row's second line and space change it on a sheet, and a
+ *  task's round button opens it, shown while its document holds what the list doesn't. */
 export function TaskList({
   heading,
   headingShown = true,
@@ -98,6 +99,11 @@ export function TaskList({
   const changed = changing ? state.items.get(changing.itemId) : undefined;
   const stopChanging = () => setChanging(null);
   const rows = shownTree(tasks, folded);
+  const listed = new Set(tasks.map(({ item }) => item.id));
+  const holdingMore = new Set([
+    ...[...state.listLines.values()].map(({ parentId }) => parentId),
+    ...[...state.items.values()].flatMap(({ id, parentId }) => (listed.has(id) ? [] : [parentId])),
+  ]);
   const carriedId = held?.id ?? settling;
   const heldAt = carriedId === null ? -1 : rows.findIndex(({ item }) => item.id === carriedId);
   const heldDepth = rows[heldAt]?.depth ?? 0;
@@ -252,6 +258,7 @@ export function TaskList({
               details={rowDetails(item, { today, day })}
               space={spaceOf(item)}
               ticked={tickedIn(item.id)}
+              more={holdingMore.has(item.id)}
               under={
                 under === 0
                   ? undefined
