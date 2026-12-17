@@ -4,6 +4,8 @@ import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
+import { MovedView } from "../design/motion-value";
+import type { MovedLook } from "../design/moved-look";
 import { pageText, spacing } from "../design/tokens";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { PagePencil } from "../ink/page-pencil";
@@ -16,10 +18,10 @@ import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { useLaidOutText } from "../text/laid-out-text";
-import type { LineExtra } from "../text/line-choices";
+import { type LineExtra, slashQuery } from "../text/line-choices";
 import { PageText } from "../text/page-text";
 import { offlineText, TextAcross, textTakesBar } from "../text/text-bar";
-import { useTextEditing } from "../text/text-editing";
+import { type TaskLines, type TextEditing, useTextEditing } from "../text/text-editing";
 import { showsWithin } from "../text/text-groups";
 import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
 import { useGuidesReprint } from "./guides-reprint";
@@ -29,6 +31,7 @@ import type { Bound, Ruling } from "./page-drawing";
 import { boxesShownOn, type PageInBox } from "./page-in-box";
 import { PageSheet } from "./page-sheet";
 import { PageStickers } from "./page-stickers";
+import { type PageSticking, usePageSticking } from "./page-sticking";
 import {
   HeldTools,
   PageToolPictures,
@@ -41,6 +44,7 @@ import { PaperCorner } from "./paper-corner";
 import { PageTaps } from "./paper-corner-state";
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
+import { referencesOn } from "./references";
 import type { Point } from "./sheet-camera";
 import { type Drawn, holdsInk, StackedDrawing, sameDrawn } from "./stacked-drawing";
 import { type DrawnLayer, type Stacking, stackOnPage } from "./stacking";
@@ -176,12 +180,47 @@ function ShownPage({
   const freshNote = page.kind === "item" ? sync.freshNoteOf(page.itemId) : undefined;
   const takesReferences = pageItem !== undefined ? !archived : freshNote !== undefined;
   const sticks = takesReferences && page.kind === "item";
-  const extras = useMemo(
-    (): readonly LineExtra[] =>
-      sticks
-        ? [{ name: "Stick something", picture: "sticker", act: () => setStickingOn(pageId) }]
-        : [],
-    [sticks, pageId],
+  const spaceId = pageItem?.spaceId ?? freshNote?.spaceId;
+  const blanks = typedByTap && sticks && spaceId !== undefined;
+  const sticking = useRef<PageSticking | null>(null);
+  const latestEditing = useRef<TextEditing | null>(null);
+  const takesOff = blanks && referencesOn(pageId, state.stickers.values(), state.items).length > 0;
+  const extras = useMemo((): readonly LineExtra[] => {
+    if (!sticks) return [];
+    const stickSomething: LineExtra = {
+      name: "Stick something",
+      picture: "sticker",
+      act: () => {
+        const lineId = latestEditing.current?.typing.caretLineId;
+        const taken = blanks && lineId ? latestEditing.current?.takeLine(lineId) : null;
+        if (!taken || !sticking.current) {
+          setStickingOn(pageId);
+          return;
+        }
+        const typed = slashQuery(taken.words) === null;
+        const { words, putBack } = typed ? taken : { words: "", putBack: null };
+        sticking.current.stickFrom(taken.corner, { words, makeFirst: true, putBack });
+      },
+    };
+    const takeOff: LineExtra = {
+      name: "Take a sticker off",
+      picture: "close",
+      act: () => setStickingOn(pageId),
+    };
+    return takesOff ? [stickSomething, takeOff] : [stickSomething];
+  }, [sticks, blanks, takesOff, pageId]);
+  const tasks = useMemo(
+    (): TaskLines | undefined =>
+      blanks
+        ? {
+            topOf: (groupId, lineId) =>
+              text.find(({ group }) => group.id === groupId)?.blocks.find(({ id }) => id === lineId)
+                ?.top ?? 0,
+            take: ({ words, corner, putBack }) =>
+              sticking.current?.stickFrom(corner, { words, makeFirst: true, putBack }),
+          }
+        : undefined,
+    [blanks, text],
   );
   const onGuides = page.kind === "item";
   const editing = useTextEditing(
@@ -194,7 +233,9 @@ function ShownPage({
     inBoxes,
     extras,
     onGuides,
+    tasks,
   );
+  latestEditing.current = editing;
   const ink = usePageInk(pageId, state.strokes, sync, on, inBoxes);
   const waits = useRef({ editing, at: textWaits?.at });
   waits.current = { editing, at: textWaits?.at };
@@ -217,6 +258,10 @@ function ShownPage({
   const offer = useOfferUndo();
   const tapPage = (at: Point) => {
     taps.tapped(at);
+    if (blank.open) {
+      blank.drop();
+      return;
+    }
     if (typedByTap) {
       if (editing.editable) editing.waitAt(at);
       else if (!archived) offer({ message: offlineText });
@@ -261,6 +306,16 @@ function ShownPage({
     [pageId, stickers, drawn, ink.shown, ink.shownFrom, text, editing.groupId, movingId],
   );
   const runs = useKeptLayers(stacking, size);
+  const blank = usePageSticking({
+    pageId,
+    pageItemId: page.kind === "item" ? page.itemId : "",
+    spaceId: spaceId ?? "",
+    page: size,
+    level: stacking.top + 1,
+    state,
+    sync,
+  });
+  sticking.current = blanks ? blank : null;
   const movedText = text.find(({ group }) => group.id === movingId);
   const lifted = useMemo<DrawnLayer | null>(() => {
     if (!movedText || !moving) return null;
@@ -275,6 +330,10 @@ function ShownPage({
   const layers = useMemo(() => (lifted ? [...runs, lifted] : runs), [runs, lifted]);
   const levelOf = (key: string) => stacking.levelOf.get(key) ?? 0;
   const select = (stickerId: string) => {
+    if (blank.open) {
+      blank.drop();
+      return;
+    }
     const itemId = state.stickers.get(stickerId)?.itemId;
     if (itemId !== undefined) onOpenItem?.(itemId);
   };
@@ -295,6 +354,10 @@ function ShownPage({
   };
 
   const stickOn = takesReferences && page.kind === "item" ? page.itemId : undefined;
+  const corner =
+    held && stickOn ? (
+      <PaperCorner key={pageId} pageId={pageId} pageWidth={width} taps={taps} />
+    ) : null;
   const sheet = (
     <PageSheet
       key={pageId}
@@ -304,6 +367,14 @@ function ShownPage({
       label={describePage(page, state)}
       onPoint={({ x, y }) => (on ? sync.live.point(x, y) : onPointed?.())}
       onTap={tapPage}
+      onDoubleTap={
+        blanks
+          ? (at) => {
+              editing.finish();
+              blank.stickAt(at);
+            }
+          : undefined
+      }
       layers={layers}
       pencil={
         archived ? undefined : (
@@ -318,8 +389,11 @@ function ShownPage({
       }
       around={around}
       controls={
-        held && stickOn ? (
-          <PaperCorner key={pageId} pageId={pageId} pageWidth={width} taps={taps} />
+        corner || blank.list ? (
+          <>
+            {corner}
+            {blank.list}
+          </>
         ) : undefined
       }
     >
@@ -355,6 +429,7 @@ function ShownPage({
         levelOf={(sticker) => levelOf(`sticker ${sticker.id}`)}
         top={stacking.top}
       />
+      {blank.blank}
       <PresenceMarkers markers={markers} level={stacking.top + 1} />
     </PageSheet>
   );
@@ -390,7 +465,10 @@ function ShownPage({
           }
         />
       ) : null}
-      {sheet}
+      <MovedView motion={blank.slide} look={slidUp} style={styles.fill}>
+        {sheet}
+      </MovedView>
+      {blank.asking}
       {stickOn && stickingOn === pageId ? (
         <StickOnPage
           key={`sticking on ${pageId}`}
@@ -405,6 +483,8 @@ function ShownPage({
 }
 
 const noBoxes: readonly PageInBox[] = [];
+
+const slidUp: MovedLook = { translateY: { at: [0, 1], is: [0, -1] } };
 
 const noBorrowed: readonly BorrowedSticker[] = [];
 

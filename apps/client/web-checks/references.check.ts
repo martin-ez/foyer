@@ -9,6 +9,7 @@ import {
   notePage,
   openNotebookOf,
   stickOnNotebookPage,
+  takeOffNotebookPage,
 } from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -49,10 +50,18 @@ async function stickHere(
   page: Page,
   kind: "task" | "note",
   title: string,
-  { elsewhere = "", onNotebook }: { elsewhere?: string; onNotebook?: Locator } = {},
+  {
+    elsewhere = "",
+    onNotebook,
+    at,
+  }: { elsewhere?: string; onNotebook?: Locator; at?: { x: number; y: number } } = {},
 ) {
-  if (onNotebook) await stickOnNotebookPage(page, onNotebook);
-  else await choosePageTool(page, "Stick something here");
+  if (onNotebook) {
+    const space = elsewhere.replace(/^ in /, "") || undefined;
+    await stickOnNotebookPage(page, onNotebook, title, space, at);
+    return;
+  }
+  await choosePageTool(page, "Stick something here");
   const sheet = stickingSheet(page);
   await sheet.getByRole("textbox", { name: "Find something to stick here" }).fill(title);
   await sheet.getByRole("button", { name: `Stick ${kind} “${title}”${elsewhere}` }).click();
@@ -73,7 +82,10 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   const ideas = `Gift ideas ${Date.now()}`;
   await newNote(page, ideas, () => stickHere(page, "task", task, { onNotebook: freshPage(page) }));
 
-  await stickHere(page, "note", recipes, { onNotebook: notePage(page, ideas, 1) });
+  await stickHere(page, "note", recipes, {
+    onNotebook: notePage(page, ideas, 1),
+    at: { x: 0.5, y: 0.55 },
+  });
   await expect(stickerOf(page, task)).toBeVisible();
   await expect(noteStickerOf(page, recipes)).toBeVisible();
   await saved(page);
@@ -108,7 +120,7 @@ test("sticks a task on a fresh page, which makes its note, and a note on it and 
   await expect(notebookLayer(page, space)).toBeVisible();
   await expect(notePage(page, ideas, 1)).toBeVisible();
   await expect(stickerOf(page, task)).toBeVisible();
-  await stickOnNotebookPage(page, notePage(page, ideas, 1));
+  await takeOffNotebookPage(page, notePage(page, ideas, 1));
   await stickingSheet(page)
     .getByRole("textbox", { name: "Find something to stick here" })
     .fill("o");
@@ -191,6 +203,6 @@ test("keeps a reference to a task in an archived space on the page, and doesn't 
 
   await expect(notePage(page, note, 1)).toBeVisible();
   await expect(page.getByRole("button", { name: `Task: ${task}, archived` })).toBeVisible();
-  await stickOnNotebookPage(page, notePage(page, note, 1));
+  await takeOffNotebookPage(page, notePage(page, note, 1));
   await expect(stuckHere(page).getByRole("button", { name: `Take off “${task}”` })).toBeDisabled();
 });

@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { freshPage, notePage, stickOnNotebookPage, tapThePaper } from "./notes";
+import {
+  freshPage,
+  notePage,
+  stickOnNotebookPage,
+  takeOffNotebookPage,
+  tapThePaper,
+} from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { offline, saved, upToDate } from "./sync-status";
@@ -304,7 +310,8 @@ test("hides the view's sheet while an item is open in front of it, and shows it 
   );
   const title = await addTask(page);
   const sticking = page.getByRole("dialog", { name: "Stick on this page" });
-  await stickOnNotebookPage(page, freshPage(page));
+  await stickOnNotebookPage(page, freshPage(page), title);
+  await takeOffNotebookPage(page, freshPage(page));
 
   await taskRow(page, title).click();
 

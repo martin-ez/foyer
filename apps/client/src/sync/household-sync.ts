@@ -96,7 +96,7 @@ import { boundsOf } from "../ink/stroke-outline";
 import { guidesBefore, notebookPages, pagesOfNote, titleOf } from "../notebook/notes";
 import { localToday, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
 import type { Point } from "../page/sheet-camera";
-import { spotOnPage } from "../page/sticker-layout";
+import { keepOnPage, spotOnPage, stickerSize } from "../page/sticker-layout";
 import { currentOccurrence, firstDateOf, repeatFromKind, tickOf } from "../tasks/repeats";
 import { itemsUnder } from "../tasks/task-lists";
 import { type BlockChange, blockChanges, markdownOf } from "../text/line-blocks";
@@ -121,6 +121,12 @@ export type AddedTask = {
 /** Where an item lies: its space, the item it's under, or empty at the top of its space, and its
  *  position among those beside it. */
 export type ItemPlace = { spaceId: string; parentId: string; position: string };
+
+/** An item made to be stuck on a page as it's made: a task or a note, or an event at its time,
+ *  titled and in a space. */
+export type MadeOnPage =
+  | { kind: "task" | "note"; spaceId: string; title: string }
+  | { kind: "event"; spaceId: string; title: string; time: EventTime };
 
 import { LiveLane } from "./live-lane";
 
@@ -697,21 +703,68 @@ export class HouseholdSync {
     this.#make(`deleting a page of “${title}”`, { case: "pageDelete", value: { pageId } });
   }
 
-  /** Sticks a task, event or note on a free page, such as a note's page or a task's body page, as a
-   *  reference, in the next free spot below the stickers, ink and text the device holds of it,
-   *  making the page if nothing is on it yet. */
-  stickOnPage(pageId: string, itemId: string): void {
+  /** Sticks a task, event or note on a free page as a reference, with its top-left corner at `at`,
+   *  kept on the page, or else in the next free spot below what the device holds of it, making the
+   *  page if nothing is on it yet. */
+  stickOnPage(pageId: string, itemId: string, at?: Point): void {
     const item = this.#state.items.get(itemId);
     if (!item) return;
-    const { pages, stickers } = this.#state;
     const kind = stickerKindOf(item);
-    const size = pageSizeFor("item");
-    const spot = spotOnPage(pageId, kind, pages, stickers.values(), size, this.#limitsOn(pageId));
-    const value = { stickerId: newId(), pageId, ...spot.at, itemId, kind };
+    const value = {
+      stickerId: newId(),
+      pageId,
+      ...this.#stickerSpot(pageId, kind, at),
+      itemId,
+      kind,
+    };
     this.#make(`sticking “${titleOf(item)}” on a page`, ...this.#creatingPage(pageId), {
       case: "stickerPlace",
       value,
     });
+  }
+
+  /** Makes an item at the end of its space's list and sticks it on a free page at `at`, as
+   *  `stickOnPage` does, in one action, with an event's stickers on its days too. Returns its id. */
+  stickNew(pageId: string, at: Point, made: MadeOnPage): string {
+    const itemId = newId();
+    const title = made.title.trim();
+    const { spaceId } = made;
+    const kinds = {
+      task: [ItemKind.TASK, StickerKind.TASK],
+      note: [ItemKind.NOTE, StickerKind.NOTE],
+      event: [ItemKind.EVENT, StickerKind.EVENT],
+    } as const;
+    const [itemKind, kind] = kinds[made.kind];
+    const value = { itemId, kind: itemKind, spaceId, title };
+    const creating: ChangeInit[] =
+      made.kind === "event"
+        ? [
+            { case: "itemCreate", value: { ...value, ...timeChange(made.time) } },
+            ...this.#onCalendar(itemId, StickerKind.EVENT, { kind: "event", time: made.time }),
+          ]
+        : [{ case: "itemCreate", value }];
+    const sticker = {
+      stickerId: newId(),
+      pageId,
+      ...this.#stickerSpot(pageId, kind, at),
+      itemId,
+      kind,
+    };
+    this.#make(
+      title === "" ? "adding a note on a page" : `adding “${title}” on a page`,
+      ...this.#creatingPage(pageId),
+      ...creating,
+      { case: "stickerPlace", value: sticker },
+    );
+    return itemId;
+  }
+
+  #stickerSpot(pageId: string, kind: StickerKind, at?: Point): Point {
+    const page = this.#state.pages.get(pageId) ?? pageSizeFor("item");
+    if (at) return keepOnPage(at, stickerSize(kind, pageId), page);
+    const { pages, stickers } = this.#state;
+    const size = pageSizeFor("item");
+    return spotOnPage(pageId, kind, pages, stickers.values(), size, this.#limitsOn(pageId)).at;
   }
 
   /** Takes a sticker off its page. Its item stays as it is. */

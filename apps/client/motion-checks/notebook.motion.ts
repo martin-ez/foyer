@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { middleOf } from "../web-checks/moving";
 import {
+  blankSticker,
   bringPapersOut,
   expectOnFreshPage,
   freshPage,
@@ -10,6 +11,7 @@ import {
   paperButtonShows,
   papers,
   putNotebookBack,
+  stickList,
 } from "../web-checks/notes";
 import { openHousehold, restingBoxOf, tap, test, untilStill } from "./motion";
 
@@ -139,5 +141,53 @@ test("puts the caret at the margin of a notebook page's row where a finger taps 
     },
     act: () => tap(page, at),
     arrived: () => expect(caret).toBeFocused(),
+  });
+});
+
+async function doubleTap(page: Page, at: { x: number; y: number }) {
+  await tap(page, at);
+  await tap(page, at);
+}
+
+async function noBlankSticker(page: Page) {
+  if ((await blankSticker(page).count()) > 0) await page.keyboard.press("Escape");
+  await expect(blankSticker(page)).toHaveCount(0);
+}
+
+test("lands a blank sticker where a finger double taps a notebook page's paper and unrolls the list under it", async ({
+  page,
+  measure,
+}) => {
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  let at = { x: 0, y: 0 };
+  await measure("lands a blank sticker and unrolls its list", {
+    prepare: async () => {
+      await noBlankSticker(page);
+      const paper = await restingBoxOf(page, freshPage(page));
+      at = { x: paper.x + paper.width / 2, y: paper.y + paper.height * 0.3 };
+    },
+    act: () => doubleTap(page, at),
+    arrived: () => expect(stickList(page)).toBeVisible(),
+  });
+  await noBlankSticker(page);
+});
+
+test("rolls the list up into a blank sticker and fades it as it's dropped", async ({
+  page,
+  measure,
+}) => {
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  await measure("rolls up and fades a dropped blank sticker", {
+    prepare: async () => {
+      await noBlankSticker(page);
+      const paper = await restingBoxOf(page, freshPage(page));
+      await doubleTap(page, { x: paper.x + paper.width / 2, y: paper.y + paper.height * 0.3 });
+      await expect(stickList(page)).toBeVisible();
+      await untilStill(page);
+    },
+    act: () => page.keyboard.press("Escape"),
+    arrived: () => expect(blankSticker(page)).toHaveCount(0),
   });
 });

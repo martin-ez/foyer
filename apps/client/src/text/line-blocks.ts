@@ -38,6 +38,14 @@ export function lineOf(block: Pick<TextBlock, "id" | "markdown">): Line {
   return { id: block.id, kind, depth: indent, text: typedTextOf(runs) };
 }
 
+/** What a notebook page's typed lines can be: a page's, and a task, which a page's text can't hold,
+ *  so that a line turned into one leaves the text to become a sticker. */
+export const notebookLineRules: LineRules = {
+  ...pageLineRules,
+  kinds: [...blockKinds, "task"],
+  after: (kind) => (isHeading(kind) || kind === "task" ? "paragraph" : kind),
+};
+
 /** A typed line as a text block's Markdown. A task, which a page's text can't hold, is text. */
 export function markdownOf(line: Line): string {
   const kind = blockKindOf(line.kind);

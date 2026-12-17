@@ -1,5 +1,5 @@
 # How do people move around Foyer?
-Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #619, #620, #622, #623, #640, #669 and #766
+Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #619, #620, #622, #623, #640, #669, #763 and #766
 
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
@@ -42,7 +42,7 @@ Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #57
   - Zoomed in, when the Pencil lifts within a tenth of the screen's edge, the page glides a third of the screen to make room. It never moves during a stroke.
   - On a computer, scrolling moves the page, and pinching a trackpad or scrolling with ⌘ zooms around the pointer. ⌘+ and ⌘− go a step on or back, ⌘0 lays the page at its fitted size, and dragging with space held moves it.
   - On the iPad, a page zoomed in doesn't stop with desk showing at its edge yet (#805), and the app doesn't hear the zoom keys yet (#648).
-  - Pinching back, or the strip's ‹, steps back a step, and a finger's double tap goes between edge to edge and the step before it. The buttons that give the page the whole width, or bring the list back, move it the same way.
+  - Pinching back, or the strip's ‹, steps back a step, and a finger's double tap on the desk around the page, or on its strip, goes between edge to edge and the step before it. On the paper of a page written on by tap, such as a notebook's, a double tap sticks something instead (`how-is-a-notebook-page-written-on.md`); on other pages it zooms there too. The buttons that give the page the whole width, or bring the list back, move it the same way.
   - The Calendar's week and month reach their steps only with a finger's double tap, since spreading on them at their fitted size opens a day. Once zoomed, spreading zooms closer and pinching steps back, without changing the paper. On a wide screen the week lies alone under its title, so its steps are fitted, edge to edge and closer. The month doesn't zoom in steps yet (#698).
   - A swipe from the screen's edge turns the page at any step, and so does a new swipe once the page's edge shows. While the Pencil writes, only a swipe from the edge turns it.
   - Everything on a page moves with it as one sheet, in every frame, also while the view settles or bounces. On the iPad, the page and its ink are one sheet that iOS zooms, since separate views drifted apart during iOS's zoom animation (#2).
@@ -76,6 +76,7 @@ Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #57
 - On a phone's one screen, the list stays as the desk and papers lie on it, as on a table, so a switch never hides the list.
 - Pinch belongs to writing, which is central. Giving a page the whole width is zooming in on it, so it uses the same gesture.
 - Gathering a day into its week and opening it back out is how paper is held: a page is put back in its pile, and picked out of it again. Nobody writes on a paper at its fitted size, so a pinch that starts there is free to change the paper, while one that starts zoomed in stays with writing. On the week and month, spreading opens the day the fingers are on, so reaching their steps takes the double tap.
+- Sticking something on a notebook page happens far more often than going edge to edge, which pinching also does, so the double tap on its paper sticks, and the desk around it and its strip, where nothing is written, keep the zoom.
 - Steps are places a page can rest and be found again, as paper is put down beside a list or picked up to write on. Edge to edge gives writing the whole screen, and zooming freely beyond it keeps detailed writing open.
 - Paper slid across a desk keeps going a little and stops at its edge; it doesn't stretch. Desk showing at the page's edge says the page ends there, and a separate swipe to turn it keeps moving around from turning it by accident. Zoomed in, the edges are out of sight, so the map says where on the page the screen is.
 - Writing across a page zoomed in reaches the screen's edge mid-word. Moving the page only once the Pencil lifts makes room without moving the paper under the pen.
@@ -99,3 +100,4 @@ Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #57
 - Pinching to move between month, week and day at any size (#622): it clashed with zooming to write, so a pinch changes the paper only from its fitted size.
 - Only the week and month pinching between papers, with the day's page keeping pinch for zooming (#622): the day would be the one paper that couldn't be gathered into its week.
 - Spreading on the fitted week zooming it in steps (#622): spreading there opens the day under the fingers, as gathering it closed, so the steps take a double tap.
+- A finger's double tap anywhere on a page going between edge to edge and the step before it (#763): on a notebook's paper, the double tap sticks something.
