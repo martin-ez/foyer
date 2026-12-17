@@ -484,9 +484,12 @@ describe("restoring", () => {
     const { token } = await connected(alex);
     await copyAt(firstCopyAt, firstCopy);
     const manifest = (await manifestOf(firstCopy)) as Manifest;
+    const budget = householdMigrations.findIndex((migration) =>
+      String(migration).includes("ADD COLUMN currency"),
+    );
     await backups.put(
       `${firstCopy}/manifest.json`,
-      JSON.stringify({ ...manifest, migration: manifest.migration - 1 }),
+      JSON.stringify({ ...manifest, migration: budget }),
     );
     const rewrite = async (
       table: string,

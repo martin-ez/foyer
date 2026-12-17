@@ -67,6 +67,16 @@ export {
 } from "./calendar-stickers";
 export { addDays, addMonths, daysBetween, daysIn, monthOf } from "./dates";
 export {
+  type DebtPayoff,
+  type DebtStatementOn,
+  type DebtWorkedOut,
+  debtBalanceProblem,
+  debtHorizonYears,
+  debtRateLimit,
+  debtRateProblem,
+  workOutDebt,
+} from "./debt";
+export {
   dayIn,
   type EventTime,
   type EventTimeFields,

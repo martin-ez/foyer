@@ -132,7 +132,10 @@ describe("the Budget space", () => {
     const alexId = newId();
     await runInDurableObject(theHousehold(), async (_, { storage }) => {
       await storage.deleteAll();
-      migrate(storage, householdMigrations.slice(0, -1));
+      const budget = householdMigrations.findIndex((migration) =>
+        String(migration).includes("ADD COLUMN currency"),
+      );
+      migrate(storage, householdMigrations.slice(0, budget));
       storage.sql.exec(
         "INSERT INTO members (id, email, google_subject, name, joined_at) VALUES (?, ?, 'dev', 'Alex', ?)",
         alexId,
