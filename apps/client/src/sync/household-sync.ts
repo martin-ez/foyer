@@ -817,9 +817,17 @@ export class HouseholdSync {
   }
 
   /** Moves a note, with everything under it, to the end of another space's list, taking it out of
-   *  its parent first, which takes its sticker off the parent's first page. */
+   *  its parent first, which takes its sticker off the parent's first page. A fresh page's note
+   *  that isn't made yet is made in that space instead, once something is put on it. */
   moveNote(itemId: string, spaceId: string): void {
-    this.#moveToSpace(itemId, spaceId);
+    const fresh = this.#state.items.has(itemId) ? undefined : this.#freshNotes.get(itemId);
+    if (!fresh) {
+      this.#moveToSpace(itemId, spaceId);
+      return;
+    }
+    if (fresh.spaceId === spaceId) return;
+    this.#freshNotes.set(itemId, { spaceId });
+    this.#changed();
   }
 
   /** Changes an event's description, which its Google event holds too. */

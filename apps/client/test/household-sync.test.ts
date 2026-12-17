@@ -3137,6 +3137,44 @@ describe("notes", () => {
     ]);
   });
 
+  it("moves a fresh page's note to another space without making it, and makes it there once something is put on it", () => {
+    startUpToDate();
+    const pushed = household().pushes().length;
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: inbox.id });
+    const listener = vi.fn();
+    sync.subscribe(listener);
+
+    sync.moveNote(noteId, home.id);
+
+    expect(household().pushes().length).toBe(pushed);
+    expect(sync.getState().items.has(noteId)).toBe(false);
+    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id });
+    expect(listener).toHaveBeenCalled();
+
+    sync.setTitle(noteId, "Seeds to swap");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "itemCreate",
+        value: expect.objectContaining({ itemId: noteId, kind: ItemKind.NOTE, spaceId: home.id }),
+      },
+    ]);
+  });
+
+  it("tells subscribers nothing when a fresh page's note is moved to the space it's in", () => {
+    startUpToDate();
+    const noteId = newId();
+    sync.startFreshNote({ noteId, spaceId: home.id });
+    const listener = vi.fn();
+    sync.subscribe(listener);
+
+    sync.moveNote(noteId, home.id);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(sync.freshNoteOf(noteId)).toEqual({ spaceId: home.id });
+  });
+
   it("makes nothing for a fresh page's note given an empty title", () => {
     startUpToDate();
     const pushed = household().pushes().length;

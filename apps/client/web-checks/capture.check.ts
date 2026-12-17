@@ -384,6 +384,71 @@ test("opens an untitled note from the capture, made only once something is put o
   await expectNotes(page, 1);
 });
 
+test("moves a note opened from the capture to another space from the bar over its page, made yet or not, and leaves it where it is when the bar or its own space is tapped again", async ({
+  page,
+}, testInfo) => {
+  await open(page);
+  const from = await createSpaceOfItsOwn(page);
+  const to = await createSpaceOfItsOwn(page);
+  await openSpace(page, from);
+
+  const where = (note: Locator) =>
+    note.getByRole("button", { name: `Where it lives: ${from} · `, exact: false });
+  const spacesOf = (note: Locator) => note.getByRole("radiogroup", { name: "Where it lives" });
+  const moveTo = async (note: Locator) => {
+    await expect(note.getByText(`${from} · `, { exact: false })).toBeVisible();
+    await where(note).click();
+    const spaces = spacesOf(note);
+    await expect(spaces.getByRole("radio", { name: from, exact: true })).toBeChecked();
+    await expect(spaces.getByRole("radio", { name: "Inbox", exact: true })).not.toBeChecked();
+    await saveScreenshot(page, testInfo, "capture-note-moving");
+    await spaces.getByRole("radio", { name: to, exact: true }).click();
+    await expect(spaces).toBeHidden();
+    await expect(note.getByText(`${to} · `, { exact: false })).toBeVisible();
+    await expect(note.getByText(`${from} · `, { exact: false })).toBeHidden();
+  };
+
+  await openCapture(page);
+  await openNoteFromCapture(page);
+  const fresh = itemLayer(page, "New note");
+  await expect(fresh).toBeVisible();
+  await where(fresh).click();
+  await spacesOf(fresh).getByRole("radio", { name: from, exact: true }).click();
+  await expect(spacesOf(fresh)).toBeHidden();
+  await where(fresh).click();
+  await expect(spacesOf(fresh)).toBeVisible();
+  await where(fresh).click();
+  await expect(spacesOf(fresh)).toBeHidden();
+  await expect(fresh.getByText(`${from} · `, { exact: false })).toBeVisible();
+  await moveTo(fresh);
+  const untitled = `Seeds to swap ${Date.now()}`;
+  const field = fresh.getByRole("textbox", { name: "Title" });
+  await field.click();
+  await field.fill(untitled);
+  await field.press("Enter");
+  const madeThere = itemLayer(page, `Note: ${untitled}`);
+  await expect(madeThere.getByText(`${to} · `, { exact: false })).toBeVisible();
+  await madeThere.getByRole("button", { name: "Done", exact: true }).click();
+  await itemGone(page, `Note: ${untitled}`);
+
+  const title = `Spare keys ${Date.now()}`;
+  await openCapture(page);
+  await captureField(page).fill(title);
+  await openNoteFromCapture(page);
+  const note = itemLayer(page, `Note: ${title}`);
+  await expect(note).toBeVisible();
+  await saved(page);
+  await moveTo(note);
+  await saveScreenshot(page, testInfo, "capture-note-moved");
+  await note.getByRole("button", { name: "Done", exact: true }).click();
+  await itemGone(page, `Note: ${title}`);
+
+  await saved(page);
+  await expectNotes(page, 0);
+  await openSpace(page, to);
+  await expectNotes(page, 2);
+});
+
 test("says a note opened from the capture isn't here any more once it's deleted on another device", async ({
   page,
 }) => {

@@ -188,12 +188,20 @@ export function MenuSwitch({
   );
 }
 
-/** What an item of a title menu opened, under its dots in the items' place, such as a field to
- *  rename what the menu is for, or what a picture menu holds, with a `heading` when it says what
- *  it's for. It scrolls when it's taller than a panel is wide. */
-export function MenuPanel({ heading, children }: { heading?: string; children: ReactNode }) {
+/** What an item of a title menu opened, under its dots, or `fromStart` under the start of what
+ *  opened it, such as a field to rename what the menu is for or what a picture menu holds, with a
+ *  `heading` when it says what it's for. It scrolls when it's taller than a panel is wide. */
+export function MenuPanel({
+  heading,
+  fromStart = false,
+  children,
+}: {
+  heading?: string;
+  fromStart?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <View style={[styles.under, styles.panel]}>
+    <View style={[styles.under, fromStart ? styles.underStart : null, styles.panel]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.inside}>
         {heading ? <Text style={[text.message, textState.chosen]}>{heading}</Text> : null}
         {children}
@@ -387,6 +395,7 @@ const styles = StyleSheet.create({
   },
   reach: { position: "absolute", top: 0, bottom: 0, width: 0 },
   under: { ...sheet, position: "absolute", top: "100%", right: 0 },
+  underStart: { right: undefined, left: 0 },
   items: { minWidth: sizes.panel / 2, paddingVertical: spacing.extraSmall },
   heading: {
     ...text.detail,
