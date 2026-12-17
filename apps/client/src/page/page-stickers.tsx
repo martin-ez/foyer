@@ -1,7 +1,7 @@
 import { calendarPageOf, type PageSize } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { feel, useLift } from "../design/motion";
 import { Scribble } from "../design/pictures";
@@ -159,7 +159,6 @@ function StickerView({
   const [pressed, setPressed] = useState(false);
   const [pressing, setPressing] = useState(false);
   const ink = useTickInk(ticked);
-  const lifted = useRef(false);
   const key = useId();
   const growFrom = useGrowFrom();
   const openFromHere = useOpenFrom(key);
@@ -167,20 +166,20 @@ function StickerView({
   const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
   const drop = () => {
-    lifted.current = false;
     setDragged(null);
     setPressed(false);
   };
   const drag = useStickerDrag(
     {
-      pressed: () => setPressed(true),
+      lifted: () => {
+        setPressed(true);
+        if (!fixed && !pinned) feel("lift");
+      },
       dragged: (by) => {
         if (fixed || pinned) {
           setPressed(false);
           return;
         }
-        if (!lifted.current) feel("lift");
-        lifted.current = true;
         setDragged(by);
       },
       dropped: (by) => {
@@ -197,6 +196,7 @@ function StickerView({
       cancelled: drop,
     },
     item !== undefined,
+    "once held",
   );
   const at = dragged ? to(dragged) : { x: place.x, y: place.y };
   const shape = shapes[sticker.kind];

@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { View, ViewProps } from "react-native";
+import { holdToLift } from "../design/tokens";
 import { usePageScale } from "./page-scale";
 import type { Point } from "./sheet-camera";
-import type { StickerGestures } from "./sticker-drag";
+import type { FingerLifts, StickerGestures } from "./sticker-drag";
+import { takeTap } from "./taken-taps";
 
-export type { StickerGestures } from "./sticker-drag";
+export type { FingerLifts, StickerGestures } from "./sticker-drag";
 
 /** How far a pointer can move, in screen pixels, and still count as a tap. */
 export const tapSlop = 4;
 
-/** Lets a pointer drag or tap a sticker on a page drawn on the web. The page under it doesn't move
- *  while the sticker is held, until a second finger goes down to pinch it. Returns the props for
- *  the sticker's view. */
+/** How far a finger can move, in screen pixels, while it holds a sticker still to lift it. */
+export const holdSlop = 6;
+
+/** Lets a pointer drag or tap a sticker on a page drawn on the web. A mouse or a pen takes it as it
+ *  presses, a finger as `lifts` says, and the page follows a finger until then, though the sticker
+ *  keeps its tap. A second finger leaves it to the page to pinch. Returns the sticker's props. */
 export function useStickerDrag(
   gestures: StickerGestures,
   enabled: boolean,
+  lifts: FingerLifts = "at once",
 ): ViewProps & { ref: (view: View | null) => void } {
   const latest = useRef(gestures);
   latest.current = gestures;
@@ -24,79 +30,114 @@ export function useStickerDrag(
 
   useEffect(() => {
     if (!element || !enabled) return;
-    let held: { pointerId: number; x: number; y: number; corner: Point } | null = null;
+    let held: {
+      pointerId: number;
+      x: number;
+      y: number;
+      corner: Point;
+      waited: boolean;
+      lifted: boolean;
+      timer: ReturnType<typeof setTimeout> | null;
+    } | null = null;
     const moved = (event: PointerEvent) => {
       const by = { x: event.clientX - (held?.x ?? 0), y: event.clientY - (held?.y ?? 0) };
       return { screen: Math.hypot(by.x, by.y), page: { x: by.x / scale(), y: by.y / scale() } };
     };
     const isHeld = (event: PointerEvent) => held !== null && event.pointerId === held.pointerId;
     const letGo = () => {
-      document.removeEventListener("pointerdown", pinched, true);
-      if (held && element.hasPointerCapture(held.pointerId)) {
-        element.releasePointerCapture(held.pointerId);
+      if (!held) return;
+      if (held.timer) clearTimeout(held.timer);
+      if (element.hasPointerCapture(held.pointerId)) element.releasePointerCapture(held.pointerId);
+      for (const [type, listener, options] of following) {
+        document.removeEventListener(type, listener as EventListener, options);
       }
       held = null;
+    };
+    const lift = () => {
+      if (!held) return;
+      held.timer = null;
+      held.lifted = true;
+      if (held.waited) {
+        try {
+          element.setPointerCapture(held.pointerId);
+        } catch {
+          letGo();
+          latest.current.cancelled();
+          return;
+        }
+      }
+      latest.current.lifted?.();
     };
     const pinched = (event: PointerEvent) => {
       if (!held || isHeld(event)) return;
       letGo();
       latest.current.cancelled();
     };
-
-    const listeners: [string, (event: PointerEvent) => void][] = [
-      [
-        "pointerdown",
-        (event) => {
-          if (event.button !== 0 || held || !event.isPrimary) return;
-          event.stopPropagation();
-          element.setPointerCapture(event.pointerId);
-          const { left, top } = element.getBoundingClientRect();
-          held = {
-            pointerId: event.pointerId,
-            x: event.clientX,
-            y: event.clientY,
-            corner: { x: left, y: top },
-          };
-          document.addEventListener("pointerdown", pinched, true);
-          latest.current.pressed?.();
-        },
-      ],
-      [
-        "pointermove",
-        (event) => {
-          if (isHeld(event)) latest.current.dragged(moved(event).page);
-        },
-      ],
-      [
-        "pointerup",
-        (event) => {
-          if (!held || !isHeld(event)) return;
-          const { screen, page } = moved(event);
-          const { corner } = held;
-          letGo();
-          if (screen < tapSlop) latest.current.tapped(corner);
-          else latest.current.dropped(page);
-        },
-      ],
-      [
-        "pointercancel",
-        (event) => {
-          if (!isHeld(event)) return;
-          letGo();
-          latest.current.cancelled();
-        },
-      ],
-    ];
-    for (const [type, listener] of listeners) {
-      element.addEventListener(type, listener as EventListener);
-    }
-    return () => {
-      letGo();
-      for (const [type, listener] of listeners) {
-        element.removeEventListener(type, listener as EventListener);
+    const followed = (event: PointerEvent) => {
+      if (!held || !isHeld(event)) return;
+      const { screen, page } = moved(event);
+      if (held.lifted) latest.current.dragged(page);
+      else if (screen > holdSlop) {
+        letGo();
+        latest.current.cancelled();
       }
     };
-  }, [element, enabled, scale]);
+    const up = (event: PointerEvent) => {
+      if (!held || !isHeld(event)) return;
+      const { screen, page } = moved(event);
+      const { corner, lifted, waited } = held;
+      letGo();
+      const still = screen < tapSlop;
+      if (!still && lifted) latest.current.dropped(page);
+      else if (still && !(lifted && waited)) latest.current.tapped(corner);
+      else latest.current.cancelled();
+    };
+    const cancel = (event: PointerEvent) => {
+      if (!isHeld(event)) return;
+      letGo();
+      latest.current.cancelled();
+    };
+    const noMenu = (event: Event) => {
+      if (held) event.preventDefault();
+    };
+    const following: [string, (event: PointerEvent) => void, boolean][] = [
+      ["pointerdown", pinched, true],
+      ["pointermove", followed, false],
+      ["pointerup", up, false],
+      ["pointercancel", cancel, false],
+    ];
+    const pressed = (event: PointerEvent) => {
+      if (event.button !== 0 || held || !event.isPrimary) return;
+      const waits = lifts === "once held" && event.pointerType === "touch";
+      if (waits) takeTap(event);
+      else {
+        event.stopPropagation();
+        element.setPointerCapture(event.pointerId);
+      }
+      const { left, top } = element.getBoundingClientRect();
+      held = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        corner: { x: left, y: top },
+        waited: waits,
+        lifted: false,
+        timer: waits ? setTimeout(lift, holdToLift) : null,
+      };
+      for (const [type, listener, options] of following) {
+        document.addEventListener(type, listener as EventListener, options);
+      }
+      latest.current.pressed?.();
+      if (!waits) lift();
+    };
+    element.addEventListener("pointerdown", pressed);
+    element.addEventListener("contextmenu", noMenu);
+    return () => {
+      letGo();
+      element.removeEventListener("pointerdown", pressed);
+      element.removeEventListener("contextmenu", noMenu);
+    };
+  }, [element, enabled, scale, lifts]);
 
   return { ref };
 }
