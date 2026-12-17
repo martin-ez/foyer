@@ -4,8 +4,8 @@ package foyer.item.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// A task, event or note. It lives in one space, which decides who can see and change it: every
-// member who can see the space. Devices receive the items they can see.
+// A task, event, note or budget item. It lives in one space, which decides who can see and change
+// it: every member who can see the space. Devices receive the items they can see.
 message Item {
   // A UUID version 7, made by the device that created the item.
   string id = 1;
@@ -15,11 +15,12 @@ message Item {
   // Trimmed, never blank, and at most 500 Unicode code points.
   string title = 4;
   // An event's description, as Google Calendar holds it: plain text of at most 10,000 Unicode code
-  // points, or empty. Always empty for a task, whose words are lines of its document, and a note.
+  // points, or empty. Always empty for a task or a budget item, whose words are lines of its
+  // document, and a note.
   string description = 5;
   // A day, as a plain ISO 8601 date such as "2026-11-17", with no time or time zone. Empty when it
   // has none. An event's is the day it starts in its Google calendar's time zone, which only the
-  // household sets.
+  // household sets. A budget item's is when it's next due, which every budget item but a Budget has.
   string date = 6;
   // The member who created it. Empty for an event added in Google Calendar.
   string created_by = 7;
@@ -28,8 +29,10 @@ message Item {
   google.protobuf.Timestamp created_at = 8;
   // The rule a repeating task follows, as an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=TU", or
   // empty for an item that doesn't repeat. A repeating task always has a date: its next occurrence.
+  // A budget item always has one, saying how often it comes, and a Budget's is "FREQ=MONTHLY".
   string repeat = 9;
-  // Where a repeating task's next date comes from. Unspecified when it doesn't repeat.
+  // Where a repeating task's next date comes from. Unspecified when it doesn't repeat, and always
+  // the schedule for a budget item.
   RepeatFrom repeat_from = 10;
   // The item it's under, which is in the same space, or empty at the top of its space.
   string parent_id = 11;
@@ -55,6 +58,16 @@ message Item {
   // together by position, then by id. Made of 0-9, A-Z and a-z, never ending in 0, and compared
   // character by character, so an item can always go between two others: "UV" between "U" and "V".
   string position = 18;
+  // What a budget item is, which decides its section of the Budget space's list. Unspecified for
+  // every other kind of item.
+  BudgetKind budget_kind = 19;
+  // How much a budget item comes to each time, in the currency's minor units, such as cents: more
+  // than 0 and at most 10,000,000,000,000. 0 for other items. Its monthly share is never stored.
+  int64 amount = 20;
+  // Whether a budget item is paid by hand, when it shows on Today and the calendar on its due dates
+  // and is ticked there, as a repeating task is, rather than paid automatically. Always false for
+  // Income, a Budget and every other kind of item.
+  bool paid_by_hand = 21;
 }
 
 // Where a repeating task's next date comes from when it's ticked.
@@ -67,7 +80,7 @@ enum RepeatFrom {
 }
 
 // What an item is. Turning an item into another kind, as ItemSetKind turns a task, keeps its id
-// and its stickers.
+// and its stickers. A budget item never turns, and nothing turns into one.
 enum ItemKind {
   ITEM_KIND_UNSPECIFIED = 0;
   // Something to do, which can be ticked. It opens as its document: the list lines and items
@@ -78,6 +91,26 @@ enum ItemKind {
   ITEM_KIND_EVENT = 2;
   // Something written down, on pages of its own.
   ITEM_KIND_NOTE = 3;
+  // Money the household plans for, coming in or going out, with how much and how often. It lives
+  // only in the Budget space, which holds no other kind, at the top of its list, and opens as its
+  // document, whose lines are its description.
+  ITEM_KIND_BUDGET = 4;
+}
+
+// What a budget item is. The Budget space's list shows the kinds as sections, in this order.
+enum BudgetKind {
+  BUDGET_KIND_UNSPECIFIED = 0;
+  // Money coming in, such as pay. Never paid, so never paid by hand.
+  BUDGET_KIND_INCOME = 1;
+  // A bill or another cost, such as rent.
+  BUDGET_KIND_EXPENSE = 2;
+  // A payment towards a debt, such as a credit card.
+  BUDGET_KIND_DEBT = 3;
+  // A subscription, such as a streaming service.
+  BUDGET_KIND_SUBSCRIPTION = 4;
+  // A monthly limit for spending on something, such as groceries, or for saving towards a goal. It
+  // always comes monthly, has no due date and is never paid by hand.
+  BUDGET_KIND_BUDGET = 5;
 }
 
 // Creates an item, at the end of its space's list: the household gives it a position after every
@@ -92,10 +125,11 @@ message ItemCreate {
   // Trimmed, then refused if blank or over 500 Unicode code points.
   string title = 4;
   // An event's description: plain text, refused if over 10,000 Unicode code points. Refused unless
-  // empty on a task, whose words are lines of its document.
+  // empty on a task or a budget item, whose words are lines of its document.
   string description = 5;
   // A plain ISO 8601 date such as "2026-11-17", or empty for none. Always empty for an event, whose
-  // date the household sets, and for a note, which has no date.
+  // date the household sets, and for a note, which has no date. Required for a budget item, as when
+  // it's next due, but for a Budget, which has none.
   string date = 6;
   // When an event happens, as in Item, and required for one: either starts_on and ends_on, or
   // starts_at and ends_at. Refused for any other kind.
@@ -103,6 +137,18 @@ message ItemCreate {
   string ends_on = 8;
   google.protobuf.Timestamp starts_at = 9;
   google.protobuf.Timestamp ends_at = 10;
+  // What a budget item is, as Item.budget_kind describes, and required for one. Refused for any
+  // other kind.
+  BudgetKind budget_kind = 11;
+  // A budget item's amount, as Item.amount describes, and required for one. Refused unless 0 for
+  // any other kind.
+  int64 amount = 12;
+  // Whether a budget item is paid by hand. Refused for Income, a Budget and any other kind.
+  bool paid_by_hand = 13;
+  // How often a budget item comes, and required for one: every 1 to 52 weeks on its due date's
+  // weekday, every 1 to 12 months, twice a month or yearly, and "FREQ=MONTHLY" for a Budget.
+  // Refused for any other kind, which sets a rule with ItemSetRepeat.
+  string repeat = 14;
 }
 
 // Changes an item's title. Each field's change made last wins, by the device's clock, so changes to
@@ -117,13 +163,13 @@ message ItemSetTitle {
 message ItemSetDescription {
   string item_id = 1;
   // Plain text, refused if over 10,000 Unicode code points, or empty. Refused unless empty on a
-  // task, whose words are lines of its document.
+  // task or a budget item, whose words are lines of its document.
   string description = 2;
 }
 
 // Changes an item's date, or clears it, which also clears a task's time. The change made last wins,
-// by the device's clock. A repeating task's date can't be cleared. Refused on an event, whose date
-// the household sets from when it starts, and on a note, which has no date.
+// by the device's clock. A repeating task's or a budget item's date can't be cleared. Refused on an
+// event, whose date comes from when it starts, and on a note or a Budget, which have no date.
 message ItemSetDate {
   string item_id = 1;
   // A plain ISO 8601 date such as "2026-11-17", or empty to clear it.
@@ -131,7 +177,8 @@ message ItemSetDate {
 }
 
 // Changes a task's time of day, or clears it. The change made last wins, by the device's clock. Only
-// a task with a date can have a time, and clearing its date clears its time.
+// a task with a date can have a time, and clearing its date clears its time. Refused on every other
+// kind of item.
 message ItemSetTime {
   string item_id = 1;
   // An ISO 8601 local time of hours and minutes, such as "19:00", or empty to clear it.
@@ -143,17 +190,45 @@ message ItemSetTime {
 // task sends an ItemSetDate with the rule's first date from today before this, in the same push.
 message ItemSetRepeat {
   string item_id = 1;
-  // An iCalendar RRULE, or empty to stop it repeating. The household takes FREQ and INTERVAL, with
-  // weekly BYDAY of plain days, monthly BYMONTHDAY or one BYDAY with its place, such as -1FR, and
-  // yearly BYMONTH with BYMONTHDAY. It refuses any other rule.
+  // An iCalendar RRULE, or empty to stop a task repeating. The household takes FREQ and INTERVAL,
+  // with weekly BYDAY of plain days, monthly BYMONTHDAY of one or two days or one BYDAY with its
+  // place, such as -1FR, and yearly BYMONTH with BYMONTHDAY; for a budget item, as ItemCreate's.
   string repeat = 2;
-  // Required with a rule. Ignored when the rule is empty.
+  // Required with a rule, and always REPEAT_FROM_SCHEDULE for a budget item. Ignored when the rule
+  // is empty.
   RepeatFrom repeat_from = 3;
+}
+
+// Changes how much a budget item comes to each time it comes. The change made last wins, by the
+// device's clock. Refused on any other kind of item.
+message ItemSetAmount {
+  string item_id = 1;
+  // As Item.amount describes: refused unless positive and at most 10,000,000,000,000.
+  int64 amount = 2;
+}
+
+// Changes what a budget item is, and so its section of the list; the change made last wins. Income
+// and Budgets are paid automatically, and a Budget has no date and comes monthly, so the household
+// clears what they can't keep. Refused on any other kind of item.
+message ItemSetBudgetKind {
+  string item_id = 1;
+  BudgetKind budget_kind = 2;
+  // When it's next due, as a plain ISO 8601 date, for a Budget becoming another kind, which needs
+  // one. Refused unless empty otherwise.
+  string date = 3;
+}
+
+// Changes whether a budget item is paid by hand, which puts it on Today and the calendar on its due
+// dates, or automatically. The change made last wins, by the device's clock. Refused on Income, a
+// Budget and any other kind of item.
+message ItemSetPaidByHand {
+  string item_id = 1;
+  bool paid_by_hand = 2;
 }
 
 // Moves an item, and everything under it, to another space, which changes who sees them, at the end
 // of the new space's list. The move made last wins. An item under another must be taken out first.
-// Events go only to a space with a Google calendar.
+// Events go only to a space with a Google calendar. Nothing moves into or out of the Budget space.
 message ItemMove {
   // Refused for an occurrence of a repeating event, or an item with one under it: its series moves
   // in Google Calendar.

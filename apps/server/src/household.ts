@@ -22,6 +22,7 @@ import {
   useCaptureKey,
 } from "./capture";
 import { applyPush } from "./changes";
+import { takeCurrency } from "./currency";
 import { theHouseholdName } from "./households";
 import { pullInk, strokesToRecord } from "./ink";
 import { moveDescriptionsIntoDocuments, spaceOfLine } from "./lists";
@@ -126,9 +127,9 @@ export class Household extends DurableObject<Env> {
     if (!this.#restoring()) this.#backups.schedule();
   }
 
-  /** Opens a sync connection for the session the Worker checked, named by the headers in
-   *  `syncConnectionHeaders`, unless a copy is loading, and welcomes it with the household's latest
-   *  change and generation and the session's member. Reads Google Calendar's changes soon after. */
+  /** Opens a sync connection for the session the Worker checked, unless a copy is loading, takes
+   *  the household's currency from the device's languages if it has none, and welcomes it with the
+   *  latest change, generation and member. Reads Google Calendar's changes soon after. */
   override async fetch(request: Request): Promise<Response> {
     const memberId = request.headers.get(syncConnectionHeaders.member);
     const sessionId = request.headers.get(syncConnectionHeaders.session);
@@ -138,11 +139,14 @@ export class Household extends DurableObject<Env> {
     if (isOfflineLocally(memberId, Date.now()) || this.#restoring()) {
       return new Response(null, { status: 503 });
     }
+    const { sql } = this.ctx.storage;
+    const languages = request.headers.get("Accept-Language");
+    const changed = this.ctx.storage.transactionSync(() => takeCurrency(sql, languages));
+    this.#sendUpdates(readRows(sql, changed));
     const { 0: device, 1: household } = new WebSocketPair();
     this.ctx.acceptWebSocket(household);
     const live = newLiveConnection(Date.now());
     household.serializeAttachment({ memberId, sessionId, live } satisfies SyncConnection);
-    const { sql } = this.ctx.storage;
     const generation = sql
       .exec<{ generation: string }>("SELECT generation FROM household")
       .one().generation;
@@ -303,9 +307,9 @@ export class Household extends DurableObject<Env> {
   }
 
   /** Lets a Google account in when its email is on the allowlist, as the member who signed in with
-   *  it before, or as a new member with their first spaces, whom connected devices then receive.
-   *  Returns null for an account that isn't let in. */
-  join(account: GoogleAccount): Member | null {
+   *  it before, or as a new member with their first spaces, sent to connected devices. Takes the
+   *  household's currency from their languages if it has none. Null for an account not let in. */
+  join(account: GoogleAccount, acceptLanguage: string | null = null): Member | null {
     this.#refuseWhileRestoring();
     if (!isOnAllowlist(account.email, this.#id)) return null;
     const { sql } = this.ctx.storage;
@@ -313,11 +317,15 @@ export class Household extends DurableObject<Env> {
       .exec<Member>("SELECT id, name FROM members WHERE google_subject = ?", account.subject)
       .toArray();
     if (existing) {
-      sql.exec("UPDATE members SET email = ? WHERE id = ?", account.email, existing.id);
+      const changed = this.ctx.storage.transactionSync(() => {
+        sql.exec("UPDATE members SET email = ? WHERE id = ?", account.email, existing.id);
+        return takeCurrency(sql, acceptLanguage);
+      });
+      this.#sendUpdates(readRows(sql, changed));
       return existing;
     }
     const member = { id: newId(), name: account.name };
-    this.ctx.storage.transactionSync(() => {
+    const changed = this.ctx.storage.transactionSync(() => {
       const seq = nextSeq(sql);
       sql.exec(
         "INSERT INTO members (id, email, google_subject, name, joined_at, seq) VALUES (?, ?, ?, ?, ?, ?)",
@@ -329,8 +337,9 @@ export class Household extends DurableObject<Env> {
         seq,
       );
       createFirstSpaces(sql, member.id, seq);
+      return takeCurrency(sql, acceptLanguage);
     });
-    this.#sendUpdates(readRows(sql, [{ kind: "member", id: member.id }]));
+    this.#sendUpdates(readRows(sql, [{ kind: "member", id: member.id }, ...changed]));
     return member;
   }
 
@@ -341,9 +350,9 @@ export class Household extends DurableObject<Env> {
   }
 
   /** Lets an email on the allowlist in without Google, for local development: as the first member
-   *  who signed in with it, or as a new member named after it. Returns null for an email that isn't
-   *  let in. */
-  joinWithoutGoogle(email: string): Member | null {
+   *  who signed in with it, or as a new member named after it, taking the household's currency as
+   *  `join` does. Returns null for an email that isn't let in. */
+  joinWithoutGoogle(email: string, acceptLanguage: string | null = null): Member | null {
     this.#refuseWhileRestoring();
     const address = email.trim().toLowerCase();
     if (!isOnAllowlist(address, this.#id)) return null;
@@ -353,10 +362,14 @@ export class Household extends DurableObject<Env> {
         address,
       )
       .toArray();
-    return (
-      existing ??
-      this.join({ subject: `dev:${address}`, email: address, name: address.split("@")[0] ?? "" })
-    );
+    if (existing) {
+      const { sql } = this.ctx.storage;
+      const changed = this.ctx.storage.transactionSync(() => takeCurrency(sql, acceptLanguage));
+      this.#sendUpdates(readRows(sql, changed));
+      return existing;
+    }
+    const name = address.split("@")[0] ?? "";
+    return this.join({ subject: `dev:${address}`, email: address, name }, acceptLanguage);
   }
 
   /** Google's id for the account a member signs in with, or null for a member who doesn't

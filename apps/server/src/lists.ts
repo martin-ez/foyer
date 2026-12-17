@@ -1,4 +1,6 @@
 import {
+  type BudgetKindName,
+  budgetKindName,
   isId,
   itemTitleProblem,
   listLinePositionProblem,
@@ -19,12 +21,17 @@ import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { type Applied, isLater, type Setter } from "./changes";
 import { findItem, idWasUsed, insertItem, itemFor, sees } from "./items";
 import { nextSeq, type RowKey } from "./rows";
-import { canSee } from "./spaces";
+import { canSee, spaceKindOf } from "./spaces";
 
 const lineUnderNote = "A line can't go under a note, whose writing is on its pages.";
 
-/** Adds a line to a space's list, at the top or under a task or an event in the same space, which
- *  the member sees. Adding a line under a deleted item has no effect, as it would go with it. */
+const lineNeedsKind = "A line at the top of the Budget space's list is in a kind's section.";
+
+const lineHasNoKind = "Only a line at the top of the Budget space's list is in a kind's section.";
+
+/** Adds a line to a space's list, at the top or under a task, an event or a budget item in the
+ *  same space, which the member sees. Only a line at the top of the Budget space's list names its
+ *  kind's section. Adding a line under a deleted item has no effect. */
 export function createListLine(
   sql: SqlStorage,
   memberId: string,
@@ -42,6 +49,10 @@ export function createListLine(
   const parent = parentFor(sql, memberId, line.spaceId, line.parentId);
   if ("refused" in parent) return parent;
   if ("gone" in parent) return { seq: nextSeq(sql), changed: [], unchanged: [key] };
+  const budgetKind = budgetKindName(line.budgetKind);
+  const inKind = spaceKindOf(sql, line.spaceId) === "budget" && parent.parentId === null;
+  if (inKind && !budgetKind) return { refused: lineNeedsKind };
+  if (!inKind && budgetKind) return { refused: lineHasNoKind };
 
   const seq = nextSeq(sql);
   insertLine(sql, {
@@ -50,6 +61,7 @@ export function createListLine(
     parentId: parent.parentId,
     position: line.position,
     markdown: line.markdown,
+    budgetKind,
     createdBy: memberId,
     createdAt: setter.at,
     setter,
@@ -87,8 +99,9 @@ export function editListLine(
   return { seq, changed: [key], unchanged: [] };
 }
 
-/** Moves a line under a task or an event in its space, or to the top, and among the lines and items
- *  there, unless a later move won. Moving a deleted line, or under a deleted item, does nothing. */
+/** Moves a line under a task or an event in its space, or to the top, among the lines and items
+ *  there, unless a later move won. In the Budget space a line keeps its parent. Moving a deleted
+ *  line, or under a deleted item, does nothing. */
 export function moveListLine(
   sql: SqlStorage,
   memberId: string,
@@ -103,6 +116,9 @@ export function moveListLine(
   const key: RowKey = { kind: "list_line", id: move.lineId };
   const parent = parentFor(sql, memberId, line.space_id, move.parentId);
   if ("refused" in parent) return parent;
+  if (line.space_kind === "budget" && "parentId" in parent && parent.parentId !== line.parent_id) {
+    return { refused: "In the Budget space, a line stays in its kind's section or its document." };
+  }
   if ("gone" in parent || !isLater(setter, { at: line.place_at, changeId: line.place_change_id })) {
     return { seq: nextSeq(sql), changed: [], unchanged: [key] };
   }
@@ -144,6 +160,7 @@ export function turnListLineIntoTask(
   const found = lineFor(sql, memberId, turn.lineId);
   if (!("line" in found)) return found.applied;
   const { line } = found;
+  if (line.space_kind === "budget") return { refused: "The Budget space holds no tasks." };
 
   const seq = nextSeq(sql);
   buryLine(sql, turn.lineId, line.owner_id, seq);
@@ -217,6 +234,7 @@ export function turnTaskIntoListLine(
     parentId: item.parent_id,
     position: task.position,
     markdown: turn.markdown,
+    budgetKind: null,
     createdBy: task.created_by ?? memberId,
     createdAt: task.created_at,
     setter,
@@ -303,6 +321,7 @@ function insertLine(
     parentId: string | null;
     position: string;
     markdown: string;
+    budgetKind: BudgetKindName | null;
     createdBy: string;
     createdAt: number;
     setter: Setter;
@@ -312,8 +331,8 @@ function insertLine(
   const { at, changeId } = line.setter;
   sql.exec(
     `INSERT INTO list_lines (id, space_id, parent_id, position, place_at, place_change_id,
-       markdown, markdown_at, markdown_change_id, created_by, created_at, seq)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       markdown, markdown_at, markdown_change_id, created_by, created_at, seq, budget_kind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     line.id,
     line.spaceId,
     line.parentId,
@@ -326,6 +345,7 @@ function insertLine(
     line.createdBy,
     line.createdAt,
     line.seq,
+    line.budgetKind,
   );
 }
 
@@ -382,6 +402,7 @@ export function moveDescriptionsIntoDocuments(storage: DurableObjectStorage): vo
           parentId: task.id,
           position,
           markdown: textLineOf(text),
+          budgetKind: null,
           createdBy,
           createdAt: setter.at,
           setter,

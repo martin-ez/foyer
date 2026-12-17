@@ -1,14 +1,15 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #770 and #772
+Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772 and #876
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
 **Answer:**
-- **Spaces decide who sees what.** Every task, event and note lives in exactly one space, and every member who can see a space can see and edit its items. There are no rules for single items. Moving an item to another space changes who sees it.
-- **Three kinds of space:**
+- **Spaces decide who sees what.** Every task, event, note and budget item lives in exactly one space, and every member who can see a space can see and edit its items. There are no rules for single items. Moving an item to another space changes who sees it.
+- **Four kinds of space:**
   - **The Inbox:** one for each member, private to them, holding their captures until they file them into another space. It is made when they join, has no name, and cannot be created, renamed, deleted or archived.
   - **Personal spaces:** only their owner sees them. A member can have several, each named, such as "Work". Each member gets one named "Personal" on joining. Only the owner can rename, recolour, archive or restore one.
   - **Shared spaces:** every member sees them, including members who join later. Any member can create, rename, recolour, archive or restore one.
+  - **The Budget space:** one for the household, which every member sees, as a shared space. The household makes it, named "Budget". It can't be created, renamed, deleted or archived, and holds only budget items and lines (`how-does-the-budget-work.md`).
 - **Hidden items:** a member who cannot see an item still sees its stickers, with their contents hidden (`what-is-a-sticker.md`).
 - **Calendar pages are the exception:** their ink and typed text are always the whole household's, while the stickers under them keep their own space's visibility. Private handwriting belongs in a personal notebook.
 - **Archiving** replaces deleting: a finished space is archived, and can be restored.
@@ -26,18 +27,19 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770 and #772
 - **Colours:** each space has a colour, shown as a small tab beside its name wherever items from several spaces meet.
   - **The palette:** eight muted notebook-cover colours, stored by name, in this order: `terracotta`, `sage`, `berry`, `slate`, `ochre`, `plum`, `teal`, `moss`. The names are the contract; how they look is design. An unknown or empty name is drawn neutral grey.
   - **A new space** takes the first colour that no space its creator sees uses, archived ones left out; once all eight are used, the least used, the earliest on a tie. The device sends it in `SpaceCreate`'s `colour`, so a space made offline has it at once. The household stores an empty or unknown colour as the one it works out the same way. The "Personal" space made on joining gets its colour the same way.
-  - **Changing it:** whoever can rename a space. The household refuses names outside the palette, the Inbox (always grey), and archived spaces. Restoring keeps the colour.
-- **Done tasks:** each space shows its done tasks in its list, or hides them, the same for everyone who sees it, shown by default. Whoever can rename a space can change it. The household refuses it on the Inbox, whose done tasks always show, and on archived spaces. Restoring keeps it. Text, headings, notes and events never hide (`what-does-a-spaces-list-hold.md`).
+  - **Changing it:** whoever can rename a space, and any member for the Budget space. The household refuses names outside the palette, the Inbox (always grey), and archived spaces. Restoring keeps the colour.
+  - The Budget space starts ochre, and counts like any space when a new space's colour is worked out.
+- **Done tasks:** each space shows its done tasks in its list, or hides them, the same for everyone who sees it, shown by default. Whoever can recolour a space can change it. The household refuses it on the Inbox, whose done tasks always show, and on archived spaces. Restoring keeps it. Text, headings, notes and events never hide (`what-does-a-spaces-list-hold.md`).
 - **Storage:** the `spaces` table holds:
   - `id`: a UUID version 7, made by the creating device, or by the server for the Inbox and "Personal" space it makes on joining;
-  - `kind`: `inbox`, `personal` or `shared`;
-  - `owner_id`: the member whose Inbox or personal space it is, empty for shared spaces;
+  - `kind`: `inbox`, `personal`, `shared` or `budget`;
+  - `owner_id`: the member whose Inbox or personal space it is, empty for shared spaces and the Budget space;
   - `name`, empty for the Inbox;
-  - `created_by`, `created_at`;
+  - `created_by`, empty for the Budget space, and `created_at`;
   - `archived`, with `archived_at` and `archived_change_id`;
   - `colour`, with `colour_at` and `colour_change_id`, empty for the Inbox.
   - `show_done`, true unless someone hid the space's done tasks, with `show_done_at` and `show_done_change_id`.
-- **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}`, `SpaceSetShowDone {space_id, show_done}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour, whether done tasks show and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived`, `colour` and `show_done`.
+- **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}`, `SpaceSetShowDone {space_id, show_done}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour, whether done tasks show and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived`, `colour` and `show_done`, and the Budget space with the household's `currency`.
 
 **Why:**
 - One rule per container is easier to understand and enforce than permissions on each item.

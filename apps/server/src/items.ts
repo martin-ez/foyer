@@ -1,4 +1,6 @@
 import {
+  type BudgetKindName,
+  budgetRepeatProblem,
   type EventTime,
   eventTimeFields,
   formatRepeat,
@@ -24,6 +26,7 @@ import {
   type ItemSetRepeat,
   RepeatFrom,
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type BudgetFields, budgetFieldsIn, budgetRefusals } from "./budget";
 import { dayPagesHolding, settleCalendarStickers } from "./calendar-stickers";
 import { type Applied, isLater, type Setter } from "./changes";
 import {
@@ -46,7 +49,7 @@ import {
   nextSeqs,
   type RowKey,
 } from "./rows";
-import { canSee } from "./spaces";
+import { canSee, spaceKindOf } from "./spaces";
 import { buryGroups, textOnPagesOf } from "./text";
 
 const badDate = "A task's date must be a day, as in “2026-11-17”.";
@@ -55,11 +58,11 @@ const badTime = "A task's time must be hours and minutes, as in “19:00”.";
 const taskHasNoDescription = "A task has no description: its words are lines of its document.";
 
 /** What an item is, as the household stores it. */
-export type ItemKindName = "task" | "event" | "note";
+export type ItemKindName = "task" | "event" | "note" | "budget";
 
-/** Creates a task, an event or a note in a space the member sees, with a trimmed title that isn't
- *  too long, or blank but on a note. A task's date is a day or empty, and a note has none. An event
- *  needs a time and a space with a Google calendar, whose time zone dates it. */
+/** Creates an item in a space the member sees, with a trimmed title that isn't too long, or blank
+ *  but on a note. A task's date is a day or empty, and a note has none. An event needs a time and a
+ *  space with a Google calendar; a budget item, the Budget space and `budgetFieldsIn`'s fields. */
 export function createItem(
   sql: SqlStorage,
   memberId: string,
@@ -68,14 +71,23 @@ export function createItem(
 ): Applied {
   if (!isId(item.itemId)) return { refused: "An item's id must be a UUID version 7." };
   const kind = itemKinds[item.kind];
-  if (!kind) return { refused: "An item must be a task, an event or a note." };
+  if (!kind) return { refused: "An item must be a task, an event, a note or a budget item." };
   if (idWasUsed(sql, item.itemId)) return { refused: "An item with this id already exists." };
   if (!canSee(sql, memberId, item.spaceId)) return { refused: "There's no such space." };
+  const inBudget = spaceKindOf(sql, item.spaceId) === "budget";
+  if (inBudget && kind !== "budget") return { refused: budgetRefusals.onlyBudgetItems };
+  if (!inBudget && kind === "budget") return { refused: budgetRefusals.onlyInBudget };
   const title = item.title.trim();
   const titleProblem = kind === "note" ? noteTitleProblem(title) : itemTitleProblem(title);
   const problem = titleProblem ?? itemDescriptionProblem(item.description);
   if (problem) return { refused: problem };
   if (kind === "task" && item.description !== "") return { refused: taskHasNoDescription };
+  if (kind === "budget" && item.description !== "")
+    return { refused: budgetRefusals.noDescription };
+  const budget = kind === "budget" ? budgetFieldsIn(item) : null;
+  if (budget && "problem" in budget) return { refused: budget.problem };
+  const budgetFields = item.budgetKind || item.amount || item.paidByHand || item.repeat;
+  if (kind !== "budget" && budgetFields) return { refused: budgetRefusals.onlyBudgetFields };
   const event = item.kind === ItemKind.EVENT;
   const time = event ? eventTimeIn(item) : null;
   if (time && "problem" in time) return { refused: time.problem };
@@ -100,6 +112,7 @@ export function createItem(
     createdAt: setter.at,
     setter,
     seq,
+    budget,
   });
   return { seq, changed: [{ kind: "item", id: item.itemId }], unchanged: [] };
 }
@@ -124,6 +137,8 @@ export function insertItem(
     seriesId?: string | null;
     /** Where it goes in its space's list, in place of the end. */
     place?: { parentId: string | null; position: string };
+    /** What makes it a budget item, for one. */
+    budget?: BudgetFields | null;
   },
 ): void {
   const { at, changeId } = item.setter;
@@ -131,14 +146,18 @@ export function insertItem(
   const [position = ""] = item.place
     ? [item.place.position]
     : positionsAtEnd(sql, item.spaceId, null, 1);
+  const budget = item.budget ?? null;
+  const budgetSet = budget ? [at, changeId] : [0, ""];
   sql.exec(
     `INSERT INTO items (id, kind, space_id, title, description, date, created_by, created_at, seq,
        space_at, space_change_id, title_at, title_change_id, description_at, description_change_id,
        date_at, date_change_id, starts_on, ends_on, starts_at, ends_at, time_at, time_change_id,
        series_id, position, position_at, position_change_id, parent_id, parent_at,
-       parent_change_id)
+       parent_change_id, budget_kind, amount, paid_by_hand, repeat, repeat_from, budget_kind_at,
+       budget_kind_change_id, amount_at, amount_change_id, paid_by_hand_at, paid_by_hand_change_id,
+       repeat_at, repeat_change_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-       ?)`,
+       ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     item.itemId,
     item.kind,
     item.spaceId,
@@ -162,6 +181,15 @@ export function insertItem(
     item.place?.parentId ?? null,
     item.place ? at : 0,
     item.place ? changeId : "",
+    budget?.kind ?? null,
+    budget?.amount ?? null,
+    budget?.paidByHand ? 1 : 0,
+    budget?.repeat ?? null,
+    budget ? "schedule" : null,
+    ...budgetSet,
+    ...budgetSet,
+    ...budgetSet,
+    ...budgetSet,
   );
   if (time) redateEvents(sql, [item.itemId], item.setter, item.seq);
 }
@@ -278,6 +306,7 @@ const itemKinds: Partial<Record<ItemKind, ItemKindName>> = {
   [ItemKind.TASK]: "task",
   [ItemKind.EVENT]: "event",
   [ItemKind.NOTE]: "note",
+  [ItemKind.BUDGET]: "budget",
 };
 
 /** An item that exists, with the space it lives in and the item it's under, or null. */
@@ -331,6 +360,7 @@ export function idWasUsed(sql: SqlStorage, id: string): boolean {
 type ItemRow = {
   kind: ItemKindName;
   space_id: string;
+  space_kind: string;
   owner_id: string | null;
   parent_id: string | null;
   parent_at: number;
@@ -350,6 +380,14 @@ type ItemRow = {
   date_change_id: string;
   time_at: number;
   time_change_id: string;
+  budget_kind: BudgetKindName | null;
+  budget_kind_at: number;
+  budget_kind_change_id: string;
+  amount_at: number;
+  amount_change_id: string;
+  paid_by_hand: number;
+  paid_by_hand_at: number;
+  paid_by_hand_change_id: string;
 } & PositionSet;
 
 type Field = "title" | "description" | "date" | "time";
@@ -375,8 +413,14 @@ export function setItemField(
   if (field === "description" && found.item.kind === "task" && value !== "") {
     return { refused: taskHasNoDescription };
   }
+  if (field === "description" && found.item.kind === "budget" && value !== "") {
+    return { refused: budgetRefusals.noDescription };
+  }
   if (field === "date" && found.item.kind === "event") return { refused: eventDateIsSet };
   if (field === "date" && found.item.kind === "note") return { refused: noteHasNoDate };
+  if (field === "date" && found.item.budget_kind === "budget") {
+    return { refused: budgetRefusals.budgetHasNoDate };
+  }
   if (field === "time" && found.item.kind !== "task") {
     return { refused: "Only tasks have a time of day." };
   }
@@ -384,6 +428,9 @@ export function setItemField(
   const key: RowKey = { kind: "item", id: itemId };
   const last = { at: found.item[`${field}_at`], changeId: found.item[`${field}_change_id`] };
   if (!isLater(setter, last)) return { seq: nextSeq(sql), changed: [], unchanged: [key] };
+  if (field === "date" && checked.value === null && found.item.kind === "budget") {
+    return { refused: budgetRefusals.alwaysDue };
+  }
   if (field === "date" && checked.value === null && found.item.repeat !== null) {
     return { refused: "A repeating task always has a date. Stop it repeating first." };
   }
@@ -439,12 +486,21 @@ export function setItemRepeat(
   }
   const found = itemFor(sql, memberId, change.itemId);
   if (!("item" in found)) return found.applied;
-  if (found.item.kind !== "task") return { refused: "Only tasks can repeat." };
+  const { item } = found;
+  if (item.kind !== "task" && item.kind !== "budget") return { refused: "Only tasks can repeat." };
+  if (item.kind === "budget" && item.budget_kind !== null) {
+    if (!repeat) return { refused: budgetRefusals.alwaysRepeats };
+    if (repeat.from !== "schedule") return { refused: budgetRefusals.followsSchedule };
+    const problem = budgetRepeatProblem(item.budget_kind, repeat.rule);
+    if (problem) return { refused: problem };
+  }
 
   const key: RowKey = { kind: "item", id: change.itemId };
-  const last = { at: found.item.repeat_at, changeId: found.item.repeat_change_id };
+  const last = { at: item.repeat_at, changeId: item.repeat_change_id };
   if (!isLater(setter, last)) return { seq: nextSeq(sql), changed: [], unchanged: [key] };
-  if (repeat && found.item.date === null) return { refused: "A task needs a date to repeat." };
+  if (repeat && item.date === null && item.kind === "task") {
+    return { refused: "A task needs a date to repeat." };
+  }
   const seq = nextSeq(sql);
   sql.exec(
     `UPDATE items SET repeat = ?, repeat_from = ?, repeat_at = ?, repeat_change_id = ?, seq = ?
@@ -469,7 +525,9 @@ export function setItemKind(
   change: ItemSetKind,
 ): Applied {
   const kind = change.kind === ItemKind.TASK ? undefined : itemKinds[change.kind];
-  if (!kind) return { refused: "A task can only be turned into a note or an event." };
+  if (!kind || kind === "budget") {
+    return { refused: "A task can only be turned into a note or an event." };
+  }
   const hasTime = change.startsOn || change.endsOn || change.startsAt || change.endsAt;
   const time = kind === "event" ? eventTimeIn(change) : null;
   if (time && "problem" in time) return { refused: time.problem };
@@ -536,6 +594,11 @@ export function moveItem(
   const found = itemFor(sql, memberId, move.itemId);
   if (!("item" in found)) return found.applied;
   if (!canSee(sql, memberId, move.spaceId)) return { refused: "There's no such space." };
+  const crossesBudget =
+    found.item.space_kind === "budget" || spaceKindOf(sql, move.spaceId) === "budget";
+  if (found.item.space_id !== move.spaceId && crossesBudget) {
+    return { refused: budgetRefusals.movesNowhere };
+  }
   if (found.item.parent_id !== null) {
     return { refused: "An item under another moves with it. Take it out first." };
   }
@@ -836,12 +899,15 @@ export function deleteItemsTogether(
   }));
 }
 
-/** Whether a member sees an item in a space of this kind and owner. */
+/** Whether a member sees an item in a space of this kind and owner: every member sees a shared
+ *  space and the Budget space, and only its owner any other. */
 export function sees(
   memberId: string,
   space: { space_kind: string; owner_id: string | null },
 ): boolean {
-  return space.space_kind === "shared" || space.owner_id === memberId;
+  return (
+    space.space_kind === "shared" || space.space_kind === "budget" || space.owner_id === memberId
+  );
 }
 
 function deleteLeaves(
@@ -1001,14 +1067,16 @@ export function itemFor(
   itemId: string,
 ): { item: ItemRow } | { applied: Applied } {
   const [item] = sql
-    .exec<ItemRow & { space_kind: string }>(
+    .exec<ItemRow>(
       `SELECT items.kind, items.space_id, spaces.owner_id, spaces.kind AS space_kind,
          items.parent_id, items.parent_at, items.parent_change_id, items.date, items.time,
          items.repeat, items.repeat_at, items.repeat_change_id,
          items.space_at, items.space_change_id,
          items.title_at, items.title_change_id, items.description_at, items.description_change_id,
          items.date_at, items.date_change_id, items.time_at, items.time_change_id,
-         items.position_at, items.position_change_id
+         items.position_at, items.position_change_id, items.budget_kind, items.budget_kind_at,
+         items.budget_kind_change_id, items.amount_at, items.amount_change_id,
+         items.paid_by_hand, items.paid_by_hand_at, items.paid_by_hand_change_id
        FROM items JOIN spaces ON spaces.id = items.space_id WHERE items.id = ?`,
       itemId,
     )

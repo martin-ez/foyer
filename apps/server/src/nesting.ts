@@ -1,4 +1,5 @@
 import type { ItemSetParent } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { budgetRefusals } from "./budget";
 import { type Applied, isLater, type Setter } from "./changes";
 import {
   eventNeedsCalendar,
@@ -28,6 +29,8 @@ export function setItemParent(
     if (!parent || !canSee(sql, memberId, parent.spaceId)) {
       return { refused: "There's no such item to go under." };
     }
+    if (item.kind === "budget") return { refused: budgetRefusals.staysAtTop };
+    if (parent.kind === "budget") return { refused: budgetRefusals.nothingUnder };
     parentSpace = parent.spaceId;
   }
 

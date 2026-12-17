@@ -17,6 +17,7 @@ import {
   type Push,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { spaceIsArchived, touchesArchivedSpace } from "./archived";
+import { setItemAmount, setItemBudgetKind, setItemPaidByHand } from "./budget";
 import { dayPagesHolding, itemsOfRows, settleCalendarStickers } from "./calendar-stickers";
 import { tickTask, tickTasksTogether, untickTask } from "./completions";
 import { queueEventWrites, wakeWaitingWrites } from "./event-sync";
@@ -340,6 +341,12 @@ function applyChange(
       return setItemKind(sql, memberId, setter, change.change.value);
     case "itemSetPosition":
       return setItemPosition(sql, memberId, setter, change.change.value);
+    case "itemSetAmount":
+      return setItemAmount(sql, memberId, setter, change.change.value);
+    case "itemSetBudgetKind":
+      return setItemBudgetKind(sql, memberId, setter, change.change.value);
+    case "itemSetPaidByHand":
+      return setItemPaidByHand(sql, memberId, setter, change.change.value);
     case "eventSetTime":
       return setEventTime(sql, memberId, setter, change.change.value);
     case "itemSetTime": {
@@ -439,6 +446,7 @@ function renameSpace(
     .toArray();
   if (!space) return { refused: "There's no such space." };
   if (space.kind === "inbox") return { refused: "The Inbox can't be renamed." };
+  if (space.kind === "budget") return { refused: "The Budget space's name can't be changed." };
   const name = rename.name.trim();
   const problem = spaceNameProblem(name);
   if (problem) return { refused: problem };
@@ -546,6 +554,7 @@ function setSpaceArchived(
     .toArray();
   if (!space) return { refused: "There's no such space." };
   if (space.kind === "inbox") return { refused: "The Inbox can't be archived." };
+  if (space.kind === "budget") return { refused: "The Budget space can't be archived." };
 
   const key: RowKey = { kind: "space", id: change.spaceId };
   if (!isLater(setter, { at: space.archived_at, changeId: space.archived_change_id })) {

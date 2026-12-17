@@ -1,5 +1,5 @@
 # What does a space's list hold?
-Decided in #753 and #772
+Decided in #753, #772 and #876
 
 **Applies when:** storing, syncing, ordering or showing what a space's list holds beside its items, such as lines of text and headings, turning a line into a task or back, putting a line under an item, or what a task's or an event's document holds.
 
@@ -10,19 +10,20 @@ Decided in #753 and #772
 - **Lines,** in `list_lines`, sent as `foyer.lists.v1.ListLine`:
   - `id`: a UUID version 7 made by the device (`what-does-an-id-look-like.md`). A line and an item never share an id, and an id a line or an item had is never used again but by turning one into the other.
   - `space_id`, which decides who sees it (`what-is-a-space-and-who-can-see-it.md`).
-  - `parent_id`: the task or event it's under, in its space, or empty at the top of the list. Never a note, whose writing is on its pages: the household refuses one. Lines are never parents.
+  - `parent_id`: the task, event or budget item it's under, in its space, or empty at the top of the list. Never a note, whose writing is on its pages: the household refuses one. Lines are never parents.
   - `position`: in the same fractional order as items' (`what-is-an-item.md`). Lines and items under the same parent sort together, by position, then by id, so text can sit between two tasks, and the household puts a new item after every item and line at the end of its list. `parent_id` and `position` change together, as one value, with `place_at` and `place_change_id`.
   - `markdown`: one line, with exactly the rules of a text block's `markdown` (`how-is-typed-text-stored.md`), so a list line and a page's block share one format and the same typing tools. Empty for an empty line of text. It keeps `markdown_at` and `markdown_change_id`.
   - `created_by`, `created_at`.
+  - `budget_kind`: the section of the Budget space's list a line at its top is in, required there and refused on every other line (`how-does-the-budget-work.md`).
 - **Changes,** by any member who sees the space, the change made last winning (`how-do-devices-stay-in-sync.md`):
-  - `ListLineCreate {line_id, space_id, parent_id, position, markdown}`. Under an item deleted meanwhile, it has no effect, as the line would have gone with it.
+  - `ListLineCreate {line_id, space_id, parent_id, position, markdown, budget_kind}`. Under an item deleted meanwhile, it has no effect, as the line would have gone with it.
   - `ListLineEdit {line_id, markdown}`, sent after a second's pause in typing and when the person leaves the line, as a block's text is.
-  - `ListLineMove {line_id, parent_id, position}`: within its space. A line changes space only with the item it's under.
+  - `ListLineMove {line_id, parent_id, position}`: within its space. A line changes space only with the item it's under. In the Budget space, a line keeps its parent.
   - `ListLineDelete {line_id}`, which leaves a tombstone.
   - A change to a deleted line has no effect. Inside an archived space, every change is refused.
 - **Under an item:** a line moves with its item to another space, out of sight of those who can't see it, and is deleted with it, without asking. The data nests to any depth, and a space's list shows three steps: Tab does nothing past the third, and anything deeper shows at the third.
 - **Turning a line into a task, and back,** keeps its id, space, parent, position, and who made it and when, in one change, so it doesn't move or flicker on other devices and Undo puts it back exactly. The kind it leaves keeps a tombstone.
-  - `ListLineToTask {line_id, title}`: the title is trimmed, and refused if blank or too long.
+  - `ListLineToTask {line_id, title}`: the title is trimmed, and refused if blank or too long. Refused in the Budget space, which holds no tasks.
   - `TaskToListLine {item_id, markdown}`: only for a task with nothing to lose, with no completions, stickers, date, description, page, or items or lines under it. The household refuses any other, so a tick made on another device meanwhile is kept. The app offers it only for such a task, and dims it with a line saying why for any other.
 - **Bold and italic** apply only to text and headings: on a task's line they're dimmed, and titles stay plain text everywhere.
 - **Done tasks** show in a space's list unless the space hides them, the same for everyone in it (`what-is-a-space-and-who-can-see-it.md`). Lines never hide.

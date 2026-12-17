@@ -36,6 +36,8 @@ describe("parseRepeat and formatRepeat", () => {
       "FREQ=MONTHLY",
       "FREQ=MONTHLY;BYMONTHDAY=15",
       "FREQ=MONTHLY;BYMONTHDAY=-1",
+      "FREQ=MONTHLY;BYMONTHDAY=1,15",
+      "FREQ=MONTHLY;BYMONTHDAY=15,-1",
       "FREQ=MONTHLY;INTERVAL=3;BYDAY=2TU",
       "FREQ=MONTHLY;BYDAY=-1FR",
       "FREQ=YEARLY",
@@ -52,6 +54,9 @@ describe("parseRepeat and formatRepeat", () => {
     expect(formatRepeat(rule("BYMONTHDAY=17;FREQ=YEARLY;BYMONTH=11"))).toBe(
       "FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=17",
     );
+    expect(formatRepeat(rule("FREQ=MONTHLY;BYMONTHDAY=-1,15"))).toBe(
+      "FREQ=MONTHLY;BYMONTHDAY=15,-1",
+    );
   });
 
   it("describes each kind of rule", () => {
@@ -65,6 +70,11 @@ describe("parseRepeat and formatRepeat", () => {
       frequency: "monthly",
       interval: 1,
       on: { weekday: "FR", nth: -1 },
+    });
+    expect(rule("FREQ=MONTHLY;BYMONTHDAY=20,5")).toEqual({
+      frequency: "monthly",
+      interval: 1,
+      on: { days: [5, 20] },
     });
     expect(rule("FREQ=YEARLY")).toEqual({ frequency: "yearly", interval: 1, on: null });
   });
@@ -92,7 +102,11 @@ describe("parseRepeat and formatRepeat", () => {
       "FREQ=WEEKLY;BYMONTHDAY=",
       "FREQ=MONTHLY;BYMONTHDAY=0",
       "FREQ=MONTHLY;BYMONTHDAY=32",
-      "FREQ=MONTHLY;BYMONTHDAY=1,15",
+      "FREQ=MONTHLY;BYMONTHDAY=1,15,28",
+      "FREQ=MONTHLY;BYMONTHDAY=15,15",
+      "FREQ=MONTHLY;BYMONTHDAY=31,-1",
+      "FREQ=MONTHLY;BYMONTHDAY=1,0",
+      "FREQ=MONTHLY;BYMONTHDAY=1,",
       "FREQ=MONTHLY;BYDAY=TU",
       "FREQ=MONTHLY;BYDAY=6TU",
       "FREQ=MONTHLY;BYDAY=2TU,4TU",
@@ -163,6 +177,32 @@ describe("the dates a rule falls on", () => {
       "2027-03-31",
       "2027-05-31",
     ]);
+  });
+
+  it("repeats twice a month on two days, skipping a day a month lacks", () => {
+    expect(occurrences("FREQ=MONTHLY;BYMONTHDAY=1,15", "2026-12-10", 4)).toEqual([
+      "2026-12-15",
+      "2027-01-01",
+      "2027-01-15",
+      "2027-02-01",
+    ]);
+    expect(occurrences("FREQ=MONTHLY;BYMONTHDAY=15,-1", "2027-01-20", 4)).toEqual([
+      "2027-01-31",
+      "2027-02-15",
+      "2027-02-28",
+      "2027-03-15",
+    ]);
+    expect(occurrences("FREQ=MONTHLY;BYMONTHDAY=10,30", "2027-01-31", 3)).toEqual([
+      "2027-02-10",
+      "2027-03-10",
+      "2027-03-30",
+    ]);
+  });
+
+  it("follows the schedule's two days when a bill paid twice a month is ticked", () => {
+    const twice = rule("FREQ=MONTHLY;BYMONTHDAY=1,15");
+    expect(nextDate(twice, "schedule", "2026-12-15", "2026-12-15")).toBe("2027-01-01");
+    expect(nextDate(twice, "schedule", "2027-01-01", "2026-12-28")).toBe("2027-01-15");
   });
 
   it("repeats monthly on a day counted from the month's end", () => {

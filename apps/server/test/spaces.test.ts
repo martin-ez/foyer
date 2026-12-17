@@ -8,10 +8,10 @@ import { localBackendUrl, member, requestBackend, signInWithGoogle } from "./bac
 
 type Space = {
   id: string;
-  kind: "inbox" | "personal" | "shared";
+  kind: "inbox" | "personal" | "shared" | "budget";
   owner_id: string | null;
   name: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: number;
 };
 
@@ -31,6 +31,10 @@ function spaces(): Promise<Space[]> {
   return runInDurableObject(theHousehold(), (_, { storage }) =>
     storage.sql.exec<Space>("SELECT * FROM spaces ORDER BY kind, id").toArray(),
   );
+}
+
+function membersSpaces(): Promise<Space[]> {
+  return spaces().then((all) => all.filter((space) => space.kind !== "budget"));
 }
 
 function spacesOf(memberId: string): Promise<Space[]> {
@@ -107,7 +111,7 @@ describe("joining the household", () => {
   it("gives someone who signs in with Google their first spaces", async () => {
     await signInWithGoogle(member);
 
-    expect((await spaces()).map((space) => [space.kind, space.name])).toEqual([
+    expect((await membersSpaces()).map((space) => [space.kind, space.name])).toEqual([
       ["inbox", null],
       ["personal", "Personal"],
     ]);
@@ -116,7 +120,7 @@ describe("joining the household", () => {
   it("gives someone who signs in without Google their first spaces", async () => {
     await requestBackend(`${localBackendUrl}/auth/dev?email=${member.email}`);
 
-    expect((await spaces()).map((space) => [space.kind, space.name])).toEqual([
+    expect((await membersSpaces()).map((space) => [space.kind, space.name])).toEqual([
       ["inbox", null],
       ["personal", "Personal"],
     ]);
@@ -201,6 +205,7 @@ describe("storage from before spaces", () => {
     });
 
     expect(given.map(({ kind, owner_id, name }) => ({ kind, owner_id, name }))).toEqual([
+      { kind: "budget", owner_id: null, name: "Budget" },
       { kind: "inbox", owner_id: alexId, name: null },
       { kind: "personal", owner_id: alexId, name: "Personal" },
     ]);

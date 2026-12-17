@@ -14,7 +14,7 @@ export function tickTask(
   tick: TaskTick,
 ): Applied {
   if (!isId(tick.completionId)) return { refused: "A completion's id must be a UUID version 7." };
-  const found = taskFor(sql, memberId, tick.itemId);
+  const found = taskFor(sql, memberId, tick.itemId, "tick");
   if ("applied" in found) return found.applied;
   const { task } = found;
   const repeats = task.repeat !== null;
@@ -177,7 +177,7 @@ export function untickTask(
   if (untick.occurrence !== "" && !isIsoDate(untick.occurrence)) {
     return { refused: "An occurrence is a day, as in “2026-11-17”." };
   }
-  const found = taskFor(sql, memberId, untick.itemId);
+  const found = taskFor(sql, memberId, untick.itemId, "untick");
   if ("applied" in found) return found.applied;
   const { task } = found;
 
@@ -219,11 +219,18 @@ function taskFor(
   sql: SqlStorage,
   memberId: string,
   itemId: string,
+  doing: "tick" | "untick",
 ): { task: Task } | { applied: Applied } {
   const found = itemFor(sql, memberId, itemId);
   if ("applied" in found) return found;
-  if (found.item.kind !== "task") return { applied: { refused: "Only tasks can be ticked." } };
-  return { task: found.item };
+  const { item } = found;
+  if (item.kind === "budget" && doing === "tick" && item.paid_by_hand === 0) {
+    return { applied: { refused: "Only a bill paid by hand is ticked when it's paid." } };
+  }
+  if (item.kind !== "task" && item.kind !== "budget") {
+    return { applied: { refused: "Only tasks can be ticked." } };
+  }
+  return { task: item };
 }
 
 function setDate(sql: SqlStorage, itemId: string, date: string, setter: Setter, seq: number) {

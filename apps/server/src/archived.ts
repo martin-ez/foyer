@@ -79,6 +79,9 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case "itemSetRepeat":
     case "itemSetKind":
     case "itemSetPosition":
+    case "itemSetAmount":
+    case "itemSetBudgetKind":
+    case "itemSetPaidByHand":
     case "itemDelete":
     case "taskTick":
     case "taskUntick":
