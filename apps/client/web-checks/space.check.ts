@@ -38,7 +38,9 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
   await expect(viewTitle(page)).toHaveText(space);
   await expect(page.getByRole("img", { name: /^Seen by / })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "This space: rename, change its colour or archive" }),
+    page.getByRole("button", {
+      name: "This space: rename, change its colour, show its done tasks or archive",
+    }),
   ).toBeVisible();
 
   if (testInfo.project.name === "phone") {
