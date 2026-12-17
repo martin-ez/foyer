@@ -8,7 +8,7 @@ import {
 import { type Applied, isLater, type Setter } from "./changes";
 import { findItem, type ItemKindName } from "./items";
 import { canSeePage } from "./pages";
-import { joinPageSpace, nextSeq, type RowKey } from "./rows";
+import { bury, inJson, joinPageSpace, nextSeq, type RowKey } from "./rows";
 import { canSee } from "./spaces";
 
 const stickerKinds: Partial<Record<StickerKind, ItemKindName>> = {
@@ -25,9 +25,9 @@ type PageRow = {
   height: number;
 };
 
-/** Places a sticker for an item on a page, where the member sees both and its corner is on it. A
- *  day's page takes those on its day, a week's or a month's page none, and an item's page, a free
- *  page, any item as a reference. */
+/** Places a sticker for an item on a page, where the member sees both and its corner is on it: a
+ *  day's page takes those on its day, a week's or a month's none, and a free page any item. Only
+ *  one stays on the item's parent's first page, as `keepOnePlace` says. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,
@@ -81,7 +81,39 @@ export function placeSticker(
     memberId,
     seq,
   );
-  return { seq, changed: [{ kind: "sticker", id: sticker.stickerId }], unchanged: [] };
+  const key: RowKey = { kind: "sticker", id: sticker.stickerId };
+  const peeled = keepOnePlace(sql, sticker.itemId, seq).filter(({ id }) => id !== key.id);
+  return { seq, changed: [key, ...peeled], unchanged: [] };
+}
+
+/** Keeps one sticker of an item on its parent's first page, its place there, the one placed
+ *  earliest and then with the smallest id, and peels the others off as change `seq`, since two
+ *  devices out of touch can each place one. Returns the stickers peeled off. */
+export function keepOnePlace(sql: SqlStorage, itemId: string, seq: number): RowKey[] {
+  const [item] = sql
+    .exec<{ parent_id: string | null }>("SELECT parent_id FROM items WHERE id = ?", itemId)
+    .toArray();
+  if (!item?.parent_id) return [];
+  const others = sql
+    .exec<{ id: string; owner_id: string | null }>(
+      `SELECT stickers.id, spaces.owner_id FROM stickers
+       JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
+       WHERE stickers.item_id = ? AND stickers.page_id = ?
+       ORDER BY stickers.placed_at, stickers.id LIMIT -1 OFFSET 1`,
+      itemId,
+      itemPageId(item.parent_id),
+    )
+    .toArray();
+  if (others.length === 0) return [];
+  sql.exec(
+    `DELETE FROM stickers WHERE id IN ${inJson}`,
+    JSON.stringify(others.map(({ id }) => id)),
+  );
+  bury(
+    sql,
+    others.map(({ id, owner_id }) => ({ kind: "sticker", id, visibleTo: owner_id, seq })),
+  );
+  return others.map(({ id }): RowKey => ({ kind: "sticker", id }));
 }
 
 /** Moves a sticker within its page and brings it to the top, unless a later move or placing won,
