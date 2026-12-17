@@ -49,7 +49,7 @@ test("lays every card in the row's order, from the card of the view it came from
 
   await showAllCards(page);
 
-  const row = ["Calendar", "Inbox", first, second];
+  const row = ["Calendar", "Inbox", "Budget", first, second];
   const middles = [];
   for (const name of row) {
     const box = await boxOf(card(page, name));
@@ -59,7 +59,7 @@ test("lays every card in the row's order, from the card of the view it came from
 
   if (testInfo.project.name === "phone") {
     const tabs = await cardNames(page).getByRole("tab").allTextContents();
-    expect(tabs.slice(0, 2)).toEqual(["Calendar", "Inbox"]);
+    expect(tabs.slice(0, 3)).toEqual(["Calendar", "Inbox", "Budget"]);
     expect(tabs.indexOf(first)).toBeLessThan(tabs.indexOf(second));
     await expectCentredAndChosen(page, second);
   } else {
