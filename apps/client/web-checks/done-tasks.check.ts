@@ -24,6 +24,7 @@ test.beforeEach(async ({ page }) => {
   space = `Garden ${randomUUID().slice(0, 8)}`;
   await createSpace(page, space, "shared");
   await openSpace(page, space);
+  await page.getByRole("list", { name: space }).getByRole("textbox").click();
   await expect(page.getByRole("textbox").and(page.locator(":focus"))).toBeVisible();
 });
 
@@ -116,8 +117,8 @@ test("hides a space's done tasks from its menu, folds one ticked once the list i
     "[ ] Tomato cages",
     "Jobs before winter",
   ];
-  await expect.poll(() => listLines(page, space)).toEqual(hidden);
   await expect(foot(page, 3)).toHaveText("3 done, hidden · Show");
+  await expect.poll(() => listLines(page, space)).toEqual(hidden);
   const heading = page.getByRole("textbox", { name: "Heading 1" }).first();
   await liesUnder(heading, taskLine(page, "Build the raised bed"));
   await expect(page.getByText("all done", { exact: true })).toBeVisible();
@@ -129,9 +130,9 @@ test("hides a space's done tasks from its menu, folds one ticked once the list i
   await drawnStill(page.getByRole("listitem").filter({ has: tick(page, "Measure the east bed") }));
   await saveScreenshot(page, testInfo, "done-tasks-ticked");
 
-  await expect(taskLine(page, "Measure the east bed")).toBeHidden({ timeout: 10_000 });
+  await expect(foot(page, 4)).toBeVisible({ timeout: 10_000 });
+  await expect(taskLine(page, "Measure the east bed")).toBeHidden();
   await expect.poll(() => listLines(page, space)).toEqual(hidden.toSpliced(2, 1));
-  await expect(foot(page, 4)).toBeVisible();
   await liesUnder(taskLine(page, "Build the raised bed"), taskLine(page, "Tomato cages"));
   await saveScreenshot(page, testInfo, "done-tasks-hidden");
 
@@ -168,6 +169,7 @@ test("keeps hidden tasks in their places as lines are written around them, hidde
   await tick(page, "Build the raised bed").click();
   await hideDoneTasks(page);
   await closeMenu(page);
+  await expect(page.getByRole("button", { name: "Show the done task" })).toBeVisible();
   await expect.poll(() => listLines(page, space)).toEqual(["[ ] Order bulbs", "[ ] Tomato cages"]);
 
   await taskLine(page, "Tomato cages").click();

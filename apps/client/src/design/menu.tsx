@@ -129,7 +129,11 @@ export function MenuItems({
       <View accessibilityRole="menu" aria-label={heading}>
         {children}
       </View>
-      {note ? <Text style={styles.note}>{note}</Text> : null}
+      {note ? (
+        <View style={styles.note}>
+          <Text style={styles.noteText}>{note}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -338,6 +342,8 @@ const liftingUp: MovedLook = {
   scale: lifting,
 };
 
+const switchWidth = (sizes.panel * 3) / 4;
+
 const styles = StyleSheet.create({
   fromTop: { transformOrigin: "left top" },
   fromBottom: { transformOrigin: "left bottom" },
@@ -389,8 +395,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.extraSmall,
   },
   note: {
-    ...text.detail,
-    maxWidth: sizes.panel / 2,
     marginTop: spacing.extraSmall,
     paddingHorizontal: spacing.medium,
     paddingTop: spacing.small,
@@ -398,6 +402,7 @@ const styles = StyleSheet.create({
     borderTopColor: colours.rule,
     borderTopWidth: lines.hairline,
   },
+  noteText: { ...text.detail, maxWidth: switchWidth - 2 * spacing.medium },
   panel: { width: sizes.panel, maxHeight: sizes.panel },
   inside: { gap: spacing.small, padding: spacing.small },
   item: { ...choice, borderRadius: radii.sticker },
@@ -405,7 +410,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.medium,
-    minWidth: (sizes.panel * 3) / 4,
+    minWidth: switchWidth,
   },
   switchTitle: { flex: 1 },
   toggle: {
