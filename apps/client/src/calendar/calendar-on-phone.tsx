@@ -1,16 +1,22 @@
 import { dayPageId, firstDayOfWeek } from "@foyer/shared";
-import { memo, type ReactNode, useMemo, useRef, useState } from "react";
-import { PanResponder, StyleSheet, View } from "react-native";
+import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, PanResponder, StyleSheet, View } from "react-native";
 import { monthDays } from "../cards/card-contents";
+import { afterNextPaint, moveAt } from "../design/motion";
+import { PaperDrag } from "../design/paper-drag";
+import { holdMoving } from "../design/stillness";
+import { letGoPoints, paces } from "../design/tokens";
+import { fingerOf } from "../design/touches";
 import { useFollowInk } from "../ink/page-ink";
 import { addDays, describeMonth, monthOf } from "../page/calendar-date";
 import { pullAfterPoints } from "../page/paper-pull";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { useHousehold } from "../shell/household";
 import { useOpenItem } from "../shell/layers";
+import { swipeRests, wayAfterSwipe, wayOf } from "../shell/next-place";
 import { type CardWords, PapersOverList } from "../shell/papers-over-list";
-import { Printed } from "../shell/printed";
-import { pulledAway } from "../shell/sheet-place";
+import { swipedPrinting, usePrintAfter } from "../shell/place-swipe";
+import { Printed, PrintedAs } from "../shell/printed";
 import { listedItems } from "../tasks/task-lists";
 import { DayTasks } from "../today/day-tasks";
 import { eventTodayShows } from "../today/today-event";
@@ -23,15 +29,16 @@ import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
-import { Moving, useAhead, usePinchMoves, useSwipeAlong } from "./moving";
+import { Moving, useAhead, usePinchMoves } from "./moving";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
 import { PileCard, type PileFace, paperNames } from "./pile-card";
 import { useMinute } from "./use-minute";
 import { weekInSmall } from "./week-in-small";
 
-/** The Calendar on a phone: the view's day's list, which a sideways swipe moves a day, under the
- *  day's page, week or month laid from the pile in the corner, or swapped as two fingers move
- *  between them. The paper lying there moves the list's day with it, and renders only as it does. */
+/** The Calendar on a phone: the view's day's list, which a sideways swipe moves a day, printing
+ *  the next day's list in place, `inPlace`, under the day's page, week or month laid from the pile
+ *  in the corner, or swapped as two fingers move between them. The paper lying there moves the
+ *  list's day with it, and renders only as it does. */
 export function CalendarOnPhone({
   view,
   today,
@@ -39,7 +46,7 @@ export function CalendarOnPhone({
 }: {
   view: CalendarView;
   today: string;
-  onView: (view: CalendarView) => void;
+  onView: (view: CalendarView, inPlace?: boolean) => void;
 }) {
   const day = view.date;
   const faces = usePileFaces(day, today);
@@ -120,12 +127,12 @@ function DayList({
 }: {
   day: string;
   today: string;
-  onView: (view: CalendarView) => void;
+  onView: (view: CalendarView, inPlace?: boolean) => void;
 }) {
   const open = useOpenItem();
   const ahead = useAhead();
   const step = (steps: number) =>
-    onView({ span: "day", date: addDays(ahead({ span: "day", date: day }).date, steps) });
+    onView({ span: "day", date: addDays(ahead({ span: "day", date: day }).date, steps) }, true);
   return (
     <View style={styles.fill}>
       <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={onView} />
@@ -169,49 +176,111 @@ function TodayList({ today, onOpenItem }: { today: string; onOpenItem: (itemId: 
   );
 }
 
+const dayRests = swipeRests(true, true);
+
+/** The day's list, `children`, which a finger swipes sideways a day: its printing drifts and fades
+ *  with the finger as along a title row, and is gone past the let-go point, and let go there, or
+ *  flicked, the next day's list prints in place with `onStep`, a day on, `1`, or back, `-1`. */
 function SwipesDays({
   onStep,
   children,
 }: {
-  onStep: (steps: number) => void;
+  onStep: (steps: 1 | -1) => void;
   children: ReactNode;
 }) {
-  const width = useRef(0);
-  const latestStep = useRef(onStep);
-  latestStep.current = onStep;
-  const along = useSwipeAlong();
-  const latestAlong = useRef(along);
-  latestAlong.current = along;
+  const [width, setWidth] = useState(0);
+  const [unprinted, setUnprinted] = useState(false);
+  const [gone] = useState(() => new Animated.Value(0));
+  const [drag] = useState(
+    () => new PaperDrag(0, { rests: () => dayRests, letGoAt: letGoPoints.along, felt: true }),
+  );
+  const swipe = useRef({ crossed: false, going: false, still: null as (() => void) | null });
+  const latest = useRef({ onStep, width });
+  latest.current = { onStep, width };
+  const printed = usePrintAfter(unprinted, () => {
+    swipe.current.still?.();
+    swipe.current.still = null;
+  });
+
+  useEffect(() => {
+    if (!unprinted) return;
+    let live = true;
+    afterNextPaint(() => {
+      if (!live) return;
+      drag.restAt(0);
+      gone.setValue(0);
+      swipe.current.crossed = false;
+      swipe.current.going = false;
+      setUnprinted(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [unprinted, drag, gone]);
+  useEffect(
+    () => () => {
+      drag.value.stopAnimation();
+      gone.stopAnimation();
+      swipe.current.still?.();
+    },
+    [drag, gone],
+  );
+
   const swipes = useMemo(() => {
-    const share = (dx: number) => (width.current > 0 ? dx / width.current : 0);
-    const letGo = (dx: number, speed: number) => {
-      if (!pulledAway(Math.abs(dx), width.current, Math.sign(dx) * speed)) {
-        latestAlong.current.release();
+    const cross = (along: number) => {
+      const crossed = wayAfterSwipe(dayRests, along, 0, letGoPoints.along) !== null;
+      if (crossed === swipe.current.crossed) return;
+      swipe.current.crossed = crossed;
+      moveAt(gone, crossed ? 1 : 0, crossed ? paces.fade : paces.print, false).start();
+    };
+    const step = (way: 1 | -1) => {
+      setUnprinted(true);
+      latest.current.onStep(way);
+    };
+    const letGo = (time: number) => {
+      ignoreTheClickAfterASwipe();
+      const way = wayOf(drag.letGo(time));
+      if (way === null) {
+        cross(0);
         return;
       }
-      latestStep.current(dx < 0 ? 1 : -1);
+      swipe.current.going = true;
+      swipe.current.still = holdMoving();
+      if (swipe.current.crossed) step(way);
+      else moveAt(gone, 1, paces.fade, false).start(() => step(way));
     };
     return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => drag.moving && !swipe.current.going,
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-        Math.abs(dx) > pullAfterPoints && Math.abs(dx) > Math.abs(dy),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dx }) => latestAlong.current.follow(share(dx)),
-      onPanResponderRelease: (_, { dx, vx }) => {
-        ignoreTheClickAfterASwipe();
-        letGo(dx, vx);
+        !swipe.current.going && Math.abs(dx) > pullAfterPoints && Math.abs(dx) > Math.abs(dy),
+      onPanResponderGrant: (event) => {
+        const { dx, since } = fingerOf(event);
+        drag.hold(latest.current.width, dx, event.nativeEvent.timestamp, since);
+        cross(drag.heldAt ?? 0);
       },
-      onPanResponderTerminate: () => latestAlong.current.release(),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (event) => {
+        drag.follow(fingerOf(event).dx, event.nativeEvent.timestamp);
+        cross(drag.heldAt ?? 0);
+      },
+      onPanResponderRelease: ({ nativeEvent }) => letGo(nativeEvent.timestamp),
+      onPanResponderTerminate: ({ nativeEvent }) => letGo(nativeEvent.timestamp),
     });
-  }, []);
+  }, [drag, gone]);
+
+  const leaving = useMemo(
+    () => (width > 0 ? swipedPrinting(drag.value, gone, width) : null),
+    [width, drag, gone],
+  );
   return (
     <View
       style={styles.fill}
-      onLayout={({ nativeEvent }) => {
-        width.current = nativeEvent.layout.width;
-      }}
+      onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
       {...swipes.panHandlers}
     >
-      {children}
+      <PrintedAs leaving={leaving} waiting={unprinted} printed={printed}>
+        {children}
+      </PrintedAs>
     </View>
   );
 }

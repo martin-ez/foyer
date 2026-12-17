@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dayPage, layPaper, paperPile, putPaperBack, restingBoxOf } from "./calendar-pages";
 import { fingerOn, openCard, stopTheClock } from "./moving";
 import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
@@ -187,7 +187,7 @@ test("moves the list a day when it's swiped sideways", async ({ page }) => {
   await expect(viewTitle(page)).toHaveText("Today");
 });
 
-test("moves the list with a finger swiping it sideways, and puts it back when let go before it's swiped away", async ({
+test("drifts the list's printing with a finger swiping it sideways, at most 24 points, fading, and brings it back when let go before its let-go point", async ({
   page,
 }) => {
   const list = page.getByRole("list", { name: "Tasks for today" });
@@ -197,15 +197,56 @@ test("moves the list with a finger swiping it sideways, and puts it back when le
   await page.mouse.move(width * 0.6, y);
   await page.mouse.down();
   for (let step = 1; step <= 8; step += 1) {
-    await page.mouse.move(width * (0.6 - step * 0.0125), y);
+    await page.mouse.move(width * (0.6 - step * 0.025), y);
     await page.waitForTimeout(30);
   }
-  await expect.poll(async () => (await boxOf(list)).x).toBeLessThan(rest.x - width * 0.05);
+  await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(rest.x - 24, 0);
+  await expect.poll(() => shownOf(list)).toBeLessThan(0.9);
   await page.mouse.up();
 
   await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(rest.x, 0);
+  await expect.poll(() => shownOf(list)).toBe(1);
   await expect(viewTitle(page)).toHaveText("Today");
 });
+
+test("catches the list's printing under a finger as it comes back, and moves the list a day when that finger swipes on", async ({
+  page,
+}) => {
+  const list = page.getByRole("list", { name: "Tasks for today" });
+  const rest = await boxOf(list);
+  const { width = 0 } = page.viewportSize() ?? {};
+  const y = rest.y + rest.height / 2;
+  await page.mouse.move(width * 0.6, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 8; step += 1) {
+    await page.mouse.move(width * (0.6 - step * 0.025), y);
+    await page.waitForTimeout(30);
+  }
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  expect((await boxOf(list)).x).toBeLessThan(rest.x - 12);
+  await page.mouse.move(width * 0.1, y, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  const tomorrow = page.getByRole("list", { name: "Tasks for tomorrow" });
+  await expect(tomorrow).toBeVisible();
+  await expect.poll(async () => (await boxOf(tomorrow)).x).toBeCloseTo(rest.x, 0);
+  await expect.poll(() => shownOf(tomorrow)).toBe(1);
+});
+
+/** How much of `locator` shows, from 0 to 1, with the views around it faded as they are. */
+function shownOf(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => {
+    let shown = 1;
+    for (let at: Element | null = element; at; at = at.parentElement) {
+      shown *= Number(getComputedStyle(at).opacity);
+    }
+    return shown;
+  });
+}
 
 test("moves the list a day when it's swiped sideways from a task, without lifting or opening the task", async ({
   page,

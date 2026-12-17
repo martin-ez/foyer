@@ -26,15 +26,26 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RoundButton } from "../design/buttons";
 import { letGo, moveAt, useReduceMotion } from "../design/motion";
+import { PaperDrag } from "../design/paper-drag";
 import { clipped, sheet, text, useLayout } from "../design/styles";
-import { boxShadow, colours, depth, lines, paces, radii, spacing } from "../design/tokens";
+import {
+  boxShadow,
+  colours,
+  depth,
+  letGoPoints,
+  lines,
+  paces,
+  radii,
+  spacing,
+} from "../design/tokens";
+import { fingerOf } from "../design/touches";
 import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
 import { useCovered, useInFront } from "./in-front";
 import { useKeyboardHeight } from "./keyboard-height";
 import { usePaletteHeight } from "./palette-height";
 import { useHoldsReload } from "./reload-holds";
-import { pulledAway, type SheetPlace, type SheetWidth, sheetPlace } from "./sheet-place";
+import { type SheetPlace, type SheetWidth, sheetPlace } from "./sheet-place";
 
 const useNativeDriver = Platform.OS !== "web";
 const pullAfterPoints = 8;
@@ -331,7 +342,6 @@ function PlacedSheet({
   const [motion] = useState(() => ({
     in: new Animated.Value(0),
     away: new Animated.Value(10_000),
-    pull: new Animated.Value(0),
     shift: new Animated.Value(0),
   }));
   const [height, setHeight] = useState(0);
@@ -343,9 +353,18 @@ function PlacedSheet({
   const wasHeld = useRef<ReactNode>(null);
   const under = held !== null ? underHeight : 0;
   const place = placeOver(under);
-  const latest = useRef({ shown, height, onGone });
-  latest.current = { shown, height, onGone };
   const below = height + place.bottom;
+  const latest = useRef({ shown, height, below, down, onGone });
+  latest.current = { shown, height, below, down, onGone };
+  const [pull] = useState(
+    () =>
+      new PaperDrag(0, {
+        rests: () => [0, latest.current.height],
+        letGoAt: letGoPoints.pull,
+        felt: true,
+      }),
+  );
+  const pulledOff = useRef<{ speed: number } | null>(null);
   const bottomWas = useRef(place.bottom);
   const underWas = useRef(under);
 
@@ -380,36 +399,50 @@ function PlacedSheet({
       return;
     }
     const pace = reduce ? paces.dissolve : down ? paces.travelOut : paces.settle;
-    const moves = [moveAt(motion.in, down ? 0 : 1, pace, useNativeDriver)];
-    if (down && !reduce) moves.push(moveAt(motion.pull, 0, pace, useNativeDriver));
-    const moving = Animated.parallel(moves);
+    const off = down ? pulledOff.current : null;
+    if (!down) pulledOff.current = null;
+    const { below } = latest.current;
+    const moving =
+      off && !reduce && below > 0
+        ? letGo(motion.in, 0, (-off.speed * 1000) / below, useNativeDriver, below)
+        : moveAt(motion.in, down ? 0 : 1, pace, useNativeDriver);
+    if (!off && (pull.held || pull.moving || pull.from !== 0)) {
+      if (!reduce) pull.moveTo(0, pace);
+      else if (!down) pull.restAt(0);
+    }
     moving.start(({ finished }) => {
       if (finished && latest.current.shown.leaving) latest.current.onGone();
     });
     return () => moving.stop();
-  }, [motion, height, shown.leaving, down, reduce]);
+  }, [motion, pull, height, shown.leaving, down, reduce]);
+  useEffect(() => () => pull.value.stopAnimation(), [pull]);
 
   const responder = useMemo(() => {
-    const release = (dy: number, speed: number) => {
-      if (pulledAway(dy, latest.current.height, speed)) latest.current.shown.close();
-      else letGo(motion.pull, 0, speed * 1000, useNativeDriver).start();
+    const release = (time: number) => {
+      const speed = pull.fingerSpeed(time);
+      if (pull.letGo(time) === 0) return;
+      pull.value.stopAnimation((at) => pull.restAt(at));
+      pulledOff.current = { speed: Math.max(0, speed) };
+      latest.current.shown.close();
     };
     return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => pull.moving && !latest.current.down,
       onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-        dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
+        !latest.current.down && dy > pullAfterPoints && Math.abs(dy) > Math.abs(dx),
+      onPanResponderGrant: (event) => {
+        const { dy, since } = fingerOf(event);
+        pull.hold(1, dy, event.nativeEvent.timestamp, since);
+      },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderMove: (_, { dy }) => motion.pull.setValue(Math.max(0, dy)),
-      onPanResponderRelease: (_, { dy, vy }) => release(dy, vy),
-      onPanResponderTerminate: (_, { dy, vy }) => release(dy, vy),
+      onPanResponderMove: (event) => pull.follow(fingerOf(event).dy, event.nativeEvent.timestamp),
+      onPanResponderRelease: ({ nativeEvent }) => release(nativeEvent.timestamp),
+      onPanResponderTerminate: ({ nativeEvent }) => release(nativeEvent.timestamp),
     });
-  }, [motion]);
+  }, [pull]);
 
-  const lowered = Animated.add(
-    reduce
-      ? motion.pull
-      : Animated.add(Animated.multiply(Animated.subtract(1, motion.in), motion.away), motion.pull),
-    motion.shift,
-  );
+  const lowered = reduce
+    ? motion.shift
+    : Animated.add(Animated.multiply(Animated.subtract(1, motion.in), motion.away), motion.shift);
   const drawnUnder = held ?? lingering;
   const blocking = (dimmed || shown.besideCloses) && !down;
   const beside = blocking ? (
@@ -457,36 +490,38 @@ function PlacedSheet({
           reduce ? { opacity: motion.in } : null,
         ]}
       >
-        <View
-          style={[
-            styles.sheet,
-            shown.width === "capture" ? styles.capture : null,
-            { maxHeight: place.maxHeight },
-          ]}
-        >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            bounces={false}
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-          >
-            {shown.content}
-          </ScrollView>
-        </View>
-        {shown.above ? <View style={styles.above}>{shown.above}</View> : null}
-        {drawnUnder ? (
+        <Animated.View style={{ transform: [{ translateY: pull.value }] }}>
           <View
-            onLayout={({ nativeEvent }) => {
-              if (held !== null) setUnderHeight(nativeEvent.layout.height);
-            }}
             style={[
-              styles.below,
-              { left: -place.left, width: layerWidth, paddingBottom: footInset },
+              styles.sheet,
+              shown.width === "capture" ? styles.capture : null,
+              { maxHeight: place.maxHeight },
             ]}
           >
-            {drawnUnder}
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+              style={styles.scroll}
+              contentContainerStyle={styles.content}
+            >
+              {shown.content}
+            </ScrollView>
           </View>
-        ) : null}
+          {shown.above ? <View style={styles.above}>{shown.above}</View> : null}
+          {drawnUnder ? (
+            <View
+              onLayout={({ nativeEvent }) => {
+                if (held !== null) setUnderHeight(nativeEvent.layout.height);
+              }}
+              style={[
+                styles.below,
+                { left: -place.left, width: layerWidth, paddingBottom: footInset },
+              ]}
+            >
+              {drawnUnder}
+            </View>
+          ) : null}
+        </Animated.View>
       </Animated.View>
     </View>
   );
