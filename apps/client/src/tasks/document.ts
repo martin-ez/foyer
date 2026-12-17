@@ -8,6 +8,7 @@ import {
 } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
+import type { Opened } from "../shell/layers";
 import { indentLimit, lineOf, markdownOf } from "../text/line-blocks";
 import { isHeading, type Line, type LineKind, type LineRules } from "../text/lines";
 
@@ -311,4 +312,13 @@ function longestRising<T extends { position: string }>(entries: readonly T[]): T
     if (entry) rising.unshift(entry);
   }
   return rising;
+}
+
+/** Whether a layer holds a task's or an event's document, rather than a notebook or a note's page,
+ *  as a task turned into a note shows its notebook. */
+export function holdsDocument(
+  opened: Opened,
+  state: { items: ReadonlyMap<string, Item> },
+): boolean {
+  return opened.kind === "item" && state.items.get(opened.itemId)?.kind !== ItemKind.NOTE;
 }

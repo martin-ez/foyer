@@ -10,6 +10,7 @@ import {
   documentEntries,
   documentLines,
   documentRules,
+  holdsDocument,
 } from "../src/tasks/document";
 import type { Line } from "../src/text/lines";
 
@@ -281,5 +282,21 @@ describe("documentChanges", () => {
 
     expect(changes).toEqual([{ kind: "describe", description: "At the bistro, at eight" }]);
     expect(waiting).toEqual([{ line: as("w1", "task", ""), after: description }]);
+  });
+});
+
+describe("holdsDocument", () => {
+  const note = item({ id: "019a8f4e-5c00-7000-8000-0000000000a3", kind: ItemKind.NOTE, title: "" });
+  const state = { items: new Map([party, dinner, note].map((each) => [each.id, each])) };
+
+  it("says a task's or an event's layer holds its document", () => {
+    expect(holdsDocument({ kind: "item", itemId: party.id }, state)).toBe(true);
+    expect(holdsDocument({ kind: "item", itemId: dinner.id }, state)).toBe(true);
+  });
+
+  it("says a layer of a notebook, a note or an item turned into a note holds no document", () => {
+    expect(holdsDocument({ kind: "item", itemId: note.id }, state)).toBe(false);
+    expect(holdsDocument({ kind: "notebook", spaceId, noteId: note.id }, state)).toBe(false);
+    expect(holdsDocument({ kind: "note", spaceId, noteId: note.id }, state)).toBe(false);
   });
 });

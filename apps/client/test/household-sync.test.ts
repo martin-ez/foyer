@@ -1856,12 +1856,11 @@ describe("tasks and stickers", () => {
     ]);
   });
 
-  it("changes a task's title, description and date at once, and undoes a refused change", () => {
+  it("changes a task's title and date at once, and undoes a refused change", () => {
     const milk = { id: task.id, spaceId: inbox.id, title: "Buy milk" };
     startUpToDate([spaceRow(1, inbox), itemRow(2, milk)], 2);
 
     sync.setTitle(task.id, " Buy oat milk ");
-    sync.setDescription(task.id, "From the corner shop");
     sync.setDate(task.id, "2026-11-20");
 
     const pushed = household()
@@ -1873,17 +1872,12 @@ describe("tasks and stickers", () => {
         value: expect.objectContaining({ itemId: task.id, title: "Buy oat milk" }),
       },
       {
-        case: "itemSetDescription",
-        value: expect.objectContaining({ itemId: task.id, description: "From the corner shop" }),
-      },
-      {
         case: "itemSetDate",
         value: expect.objectContaining({ itemId: task.id, date: "2026-11-20" }),
       },
     ]);
     expect(sync.getState().items.get(task.id)).toMatchObject({
       title: "Buy oat milk",
-      description: "From the corner shop",
       date: "2026-11-20",
     });
 
@@ -3535,6 +3529,20 @@ describe("events", () => {
     expect(stickers.map(({ pageId, occurrence, kind }) => [pageId, occurrence, kind])).toEqual(
       [...new Set([first, last])].map((day) => [dayPageId(day ?? ""), day, StickerKind.EVENT]),
     );
+  });
+
+  it("changes an event's description at once", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal), dinner], 4);
+
+    sync.setDescription(dinnerId, "Bring the wine");
+
+    expect(changesIn(household().lastPush())).toEqual([
+      {
+        case: "itemSetDescription",
+        value: expect.objectContaining({ itemId: dinnerId, description: "Bring the wine" }),
+      },
+    ]);
+    expect(sync.getState().items.get(dinnerId)).toMatchObject({ description: "Bring the wine" });
   });
 
   it("changes when an event happens at once, from times to all day", () => {

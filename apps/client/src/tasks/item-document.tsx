@@ -404,12 +404,6 @@ export function layerLabel(opened: Opened, state: SyncState): string {
   return `${space ? nameOf(space) : "Space"} notebook`;
 }
 
-/** Whether a layer holds a task's or an event's document, rather than a notebook or a note's page,
- *  as a task turned into a note shows its notebook. */
-export function holdsDocument(opened: Opened, state: SyncState): boolean {
-  return opened.kind === "item" && state.items.get(opened.itemId)?.kind !== ItemKind.NOTE;
-}
-
 function opens(layer: Opened | null, item: Item): boolean {
   if (layer?.kind === "item") return layer.itemId === item.id;
   return layer?.kind === "notebook" && layer.noteId === item.id;

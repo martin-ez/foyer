@@ -26,7 +26,8 @@ import { clipped, text, textState, useLayout } from "../design/styles";
 import { colours, lines, spacing } from "../design/tokens";
 import { CapturedNote } from "../notebook/captured-note";
 import { NotebookLayer } from "../notebook/notebook-layer";
-import { holdsDocument, ItemDocument, layerLabel } from "../tasks/item-document";
+import { holdsDocument } from "../tasks/document";
+import { ItemDocument, layerLabel } from "../tasks/item-document";
 import { TypingStripLayer, TypingStrips, TypingStripsContext } from "../text/typing-strip";
 import {
   CaptureInCorner,

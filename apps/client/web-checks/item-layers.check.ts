@@ -23,6 +23,7 @@ import {
   taskRow,
   viewTitle,
 } from "./tasks";
+import { showTouchKeyboard } from "./touch-keyboard";
 
 let space = "";
 
@@ -122,6 +123,24 @@ test("opens a task under one on top of its document, saying what it's under, whi
   await expect(itemLayer(page, parent)).toBeVisible();
   await closeItem(page, parent);
   await expect(taskRow(page, parent)).toBeVisible();
+});
+
+test("opens a task under one from the strip over a touch keyboard, which offers Open on no text line", async ({
+  page,
+}) => {
+  const { parent, title } = await taskWithOneUnder(page);
+  await taskRow(page, parent).click();
+  await lyingStill(itemLayer(page, parent));
+  await (await documentLine(page, parent, "Gran brings the candles")).click();
+  await showTouchKeyboard(page, onPhone(page) ? 300 : 360);
+  const strip = page.getByRole("toolbar", { name: "Typing" });
+  await expect(strip).toBeVisible();
+  await expect(strip.getByRole("button", { name: "Open" })).toBeHidden();
+
+  await (await documentLine(page, parent, title)).click();
+  await strip.getByRole("button", { name: "Open" }).click();
+
+  await expect(itemLayer(page, title)).toBeVisible();
 });
 
 test("ticks a task under one from its document", async ({ page }) => {
