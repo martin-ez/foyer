@@ -219,9 +219,7 @@ async function zoomedIn(page: Page) {
   await page.mouse.move(width / 2, height / 2);
   await page.mouse.wheel(0, -30_000);
   await untilStill(page);
-  await page.keyboard.down("Meta");
-  for (let turn = 0; turn < 3; turn++) await page.mouse.wheel(0, -60);
-  await page.keyboard.up("Meta");
+  await pinch(page, { x: width / 2, y: height / 2 }, 60, 120);
   await untilStill(page);
 }
 
