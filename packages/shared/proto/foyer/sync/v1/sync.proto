@@ -30,6 +30,7 @@ message DeviceMessage {
     Point point = 5;
     Lock lock = 6;
     Unlock unlock = 7;
+    Typing typing = 8;
   }
 }
 
@@ -122,6 +123,7 @@ message HouseholdMessage {
     Pointed pointed = 6;
     LiveLimit live_limit = 7;
     Locks locks = 8;
+    Typed typed = 9;
   }
 }
 

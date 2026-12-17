@@ -1,5 +1,5 @@
 import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { lockSilence, pointsPerSecond } from "@foyer/shared";
+import { lockSilence, pointsPerSecond, textBlockLimit } from "@foyer/shared";
 import { HouseholdMessageSchema } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { utcDay } from "./days";
 
@@ -7,13 +7,13 @@ import { utcDay } from "./days";
  *  the "ping" devices send every 30 seconds. */
 export const silenceLimit = 60_000;
 
-/** How many positions devices can send in a day, by midnight UTC, before the live lane stops
- *  passing them on: a third of the free plan's 100,000 daily requests, which each message a device
- *  sends counts against. */
+/** How many positions and typings devices can send in a day, by midnight UTC, before the live lane
+ *  stops passing them on: a third of the free plan's 100,000 daily requests, which each message a
+ *  device sends counts against. */
 export const dailyPointLimit = Math.floor(100_000 / 3);
 
-/** How many of a connection's positions the household counts in memory before it adds them to the
- *  day's stored count. It also adds them when the connection closes. */
+/** How many of a connection's positions and typings the household counts in memory before it adds
+ *  them to the day's stored count. It also adds them when the connection closes. */
 export const unsavedPointLimit = 100;
 
 /** What the live lane keeps with a connection, which survives the household sleeping. */
@@ -22,18 +22,29 @@ export type LiveConnection = {
   heardAt: number;
   /** The page the device is on, and where it last pointed there and when. */
   page: { id: string; position: { x: number; y: number } | null; pointedAt: number } | null;
+  /** The space whose list the device is in, missing on connections opened before lists were on the
+   *  live lane. */
+  list?: { spaceId: string } | null;
   /** How many positions the device can send at once, filled back up at `pointsPerSecond`. */
   allowance: number;
   allowanceAt: number;
-  /** The day, by UTC, of the positions the device sent that aren't in the stored count yet. */
+  /** How many typings the device can send at once, filled back up at `pointsPerSecond`, missing
+   *  on connections opened before there was typing. */
+  typingAllowance?: number;
+  typingAllowanceAt?: number;
+  /** The day, by UTC, of the positions and typings the device sent that aren't in the stored count
+   *  yet. */
   day: string;
   unsavedPoints: number;
-  /** The line of typed text the device's person is writing in, missing on connections opened
-   *  before there were locks. */
+  /** The line the device's person is writing in, missing on connections opened before there were
+   *  locks. */
   writing?: Writing | null;
 };
 
-type Writing = { lineId: string; pageId: string; until: number };
+/** Where a line is, and where a device can be: on a page, or in a space's list. */
+export type LivePlace = { kind: "page" | "list"; id: string };
+
+type Writing = { lineId: string; place?: LivePlace; until: number };
 
 type Attachment = { memberId: string; live?: LiveConnection };
 
@@ -48,107 +59,110 @@ export function newLiveConnection(now: number): LiveConnection {
     page: null,
     allowance: pointsPerSecond,
     allowanceAt: now,
+    list: null,
+    typingAllowance: pointsPerSecond,
+    typingAllowanceAt: now,
     day: utcDay(now),
     unsavedPoints: 0,
     writing: null,
   };
 }
 
-/** Keeps track of which page each connected device is on, where it points and which line it
- *  locks, and tells the devices on a page about each other. A member's last position outlives its
- *  device while another of theirs is on the page. Only the day's count of positions is stored. */
+/** Keeps track of which page and space's list each connected device is in, where it points, which
+ *  line it locks and what it types there, and tells the devices there about each other. Only the
+ *  day's count of positions and typings is stored. */
 export class LiveLane {
   readonly #ctx: DurableObjectState;
-  readonly #canSeePage: (memberId: string, pageId: string) => boolean;
-  readonly #pageOfLine: (lineId: string) => string | null;
+  readonly #canSee: (memberId: string, place: LivePlace) => boolean;
+  readonly #placeOfLine: (lineId: string) => LivePlace | null;
   readonly #wake: (at: number) => void;
   #stored: { day: string; points: number } | null = null;
 
-  /** `pageOfLine` finds the page a line of typed text is on, and `wake` asks for the household's
-   *  alarm, which runs `checkForSilence` and `checkLocks`, at a time. */
+  /** `canSee` says whether a member sees a page or a space, `placeOfLine` finds where a line is: a
+   *  text block on its page, or a list line or a task in its space's list, and `wake` asks for the
+   *  household's alarm, which runs `checkForSilence` and `checkLocks`, at a time. */
   constructor(
     ctx: DurableObjectState,
-    canSeePage: (memberId: string, pageId: string) => boolean,
-    pageOfLine: (lineId: string) => string | null,
+    canSee: (memberId: string, place: LivePlace) => boolean,
+    placeOfLine: (lineId: string) => LivePlace | null,
     wake: (at: number) => void,
   ) {
     this.#ctx = ctx;
-    this.#canSeePage = canSeePage;
-    this.#pageOfLine = pageOfLine;
+    this.#canSee = canSee;
+    this.#placeOfLine = placeOfLine;
     this.#wake = wake;
   }
 
-  /** Puts a device on a page its member can see, or on no page, ending its lock, and tells the
-   *  devices on the page it left and the page it entered who is there. One entering while the day's
-   *  limit for positions is reached is told so, and one entering where someone writes, who. */
-  enter(socket: WebSocket, pageId: string): void {
+  /** Puts a device on a page and in a space's list, either empty for none, leaving out one its
+   *  member can't see, and tells the devices where it was and where it is who is there. A line its
+   *  person writes in stays theirs while it's still where the device is. */
+  enter(socket: WebSocket, pageId: string, listSpaceId = ""): void {
     const now = Date.now();
     const device = this.#device(socket);
     if (!device) return;
-    const left = device.live.page?.id;
-    this.#handOver(device, now);
-    const stopped = this.#stopWriting(device, now);
-    const visible = this.#canSeePage(device.attachment.memberId, pageId);
-    device.live.page = visible ? { id: pageId, position: null, pointedAt: 0 } : null;
+    const { memberId } = device.attachment;
+    const writing = this.#writingOf(device, now);
+    const was = placesOf(device.live);
+    const sees = (kind: LivePlace["kind"], id: string) =>
+      id !== "" && this.#canSee(memberId, { kind, id }) ? id : null;
+    const page = sees("page", pageId);
+    const list = sees("list", listSpaceId);
+    if (device.live.page && device.live.page.id !== page) {
+      this.#handOver(device, now);
+      device.live.page = null;
+    }
+    if (page !== null && !device.live.page) {
+      device.live.page = { id: page, position: null, pointedAt: 0 };
+    }
+    device.live.list = list === null ? null : { spaceId: list };
     device.live.heardAt = now;
+    const stopped = writing && !isAt(device.live, writing.place) ? writing.place : null;
+    if (stopped) device.live.writing = null;
     this.#keep(device);
-    if (left !== undefined && left !== pageId) this.#announce(left, now);
-    if (stopped !== null) this.#announceLocks(stopped, now);
-    if (!visible) return;
-    this.#announce(pageId, now);
-    if (this.#locksShownTo(device, now).length > 0) this.#tellLocks(device, now);
+
+    const places = placesOf(device.live);
+    for (const place of was) if (!places.some(samePlace(place))) this.#announce(place, now);
+    if (stopped) this.#announceLocks(stopped, now);
+    for (const place of places) {
+      if (was.some(samePlace(place))) this.#tellHere(device, place, now);
+      else this.#announce(place, now);
+      if (this.#locksShownTo(device, place, now).length > 0) this.#tellLocks(device, place, now);
+    }
+    if (places.length === 0) return;
     if (this.pointsToday(now) >= dailyPointLimit) send(socket, { case: "liveLimit", value: {} });
     this.#scheduleSilenceCheck(now);
     this.#scheduleLockCheck(now);
   }
 
-  /** Takes a device off its page, and tells the others on it, as it does those who see the line
-   *  its person was writing in. */
+  /** Takes a device off its page and out of its list, and tells the others there, as it does those
+   *  who see the line its person was writing in. */
   leave(socket: WebSocket): void {
     const now = Date.now();
     const device = this.#device(socket);
     if (!device) return;
-    const left = device.live.page?.id;
+    const was = placesOf(device.live);
+    const writing = this.#writingOf(device, now);
     this.#handOver(device, now);
-    const stopped = this.#stopWriting(device, now);
     device.live.page = null;
+    device.live.list = null;
+    device.live.writing = null;
     device.live.heardAt = now;
     this.#keep(device);
-    if (left !== undefined) this.#announce(left, now);
-    if (stopped !== null) this.#announceLocks(stopped, now);
+    for (const place of was) this.#announce(place, now);
+    if (writing) this.#announceLocks(writing.place, now);
   }
 
-  /** Lets a device's person write in a line on its page until `lockSilence` after it last
-   *  locks or saves it, and tells the others who see it. Another device of the same member takes
-   *  the lock over; anyone else's takes nothing, and is told who holds the line. */
+  /** Lets a device's person write in a line on its page or in its list until `lockSilence` after
+   *  it last locks, types in or saves it, and tells the others who see it. Another device of the
+   *  same member takes the lock over; anyone else's takes nothing, and is told who holds the line. */
   lock(socket: WebSocket, lineId: string): void {
     const now = Date.now();
     const device = this.#device(socket);
     if (!device) return;
     device.live.heardAt = now;
     this.#keep(device);
-    const page = device.live.page;
-    const linePage = page ? this.#pageOfLine(lineId) : null;
-    if (!page || linePage === null || linePage !== page.id) return;
-    const memberId = device.attachment.memberId;
-    const holders = this.#holdersOf(lineId, now);
-    if (holders.some((holder) => holder.attachment.memberId !== memberId)) {
-      this.#tellLocks(device, now);
-      return;
-    }
-    const others = holders.filter((holder) => holder.socket !== socket);
-    for (const holder of others) {
-      holder.live.writing = null;
-      this.#keep(holder);
-    }
-    const was = this.#writingOf(device, now);
-    device.live.writing = { lineId, pageId: linePage, until: now + lockSilence };
-    this.#keep(device);
-    const changed = new Set<string>();
-    if (was && was.lineId !== lineId) changed.add(was.pageId);
-    if (was?.lineId !== lineId && others.length === 0) changed.add(linePage);
-    for (const pageId of changed) this.#announceLocks(pageId, now);
-    this.#scheduleLockCheck(now);
+    const place = this.#placeOfLine(lineId);
+    if (place && isAt(device.live, place)) this.#take(device, lineId, place, now);
   }
 
   /** Ends a device's lock on the line its person was writing in, and tells the others who see it. */
@@ -160,7 +174,7 @@ export class LiveLane {
     const writing = this.#writingOf(device, now);
     if (device.live.writing?.lineId === lineId) device.live.writing = null;
     this.#keep(device);
-    if (writing?.lineId === lineId) this.#announceLocks(writing.pageId, now);
+    if (writing?.lineId === lineId) this.#announceLocks(writing.place, now);
   }
 
   /** Keeps a device's lock on the line its person is writing in for another `lockSilence`, when
@@ -174,7 +188,7 @@ export class LiveLane {
     this.#keep(device);
   }
 
-  /** The member writing in a line of typed text, or null when nobody is. */
+  /** The member writing in a line, or null when nobody is. */
   writerOf(lineId: string): string | null {
     return this.#holdersOf(lineId, Date.now())[0]?.attachment.memberId ?? null;
   }
@@ -183,15 +197,15 @@ export class LiveLane {
    *  Checks again later while someone else sees a line someone is writing in. */
   checkLocks(): void {
     const now = Date.now();
-    const ended = new Set<string>();
+    const ended: LivePlace[] = [];
     for (const device of this.#devices()) {
       const writing = device.live.writing;
       if (!writing || writing.until > now) continue;
       device.live.writing = null;
       this.#keep(device);
-      ended.add(writing.pageId);
+      if (writing.place && !ended.some(samePlace(writing.place))) ended.push(writing.place);
     }
-    for (const pageId of ended) this.#announceLocks(pageId, now);
+    for (const place of ended) this.#announceLocks(place, now);
     this.#scheduleLockCheck(now);
   }
 
@@ -203,13 +217,7 @@ export class LiveLane {
     const device = this.#device(socket);
     if (!device) return;
     const { live } = device;
-    const today = utcDay(now);
-    if (live.day !== today) {
-      live.day = today;
-      live.unsavedPoints = 0;
-    }
-    live.unsavedPoints += 1;
-    live.heardAt = now;
+    this.#count(device, now);
     const refilled = ((now - live.allowanceAt) * pointsPerSecond) / 1000;
     live.allowance = Math.min(pointsPerSecond, live.allowance + Math.max(0, refilled));
     live.allowanceAt = now;
@@ -221,7 +229,6 @@ export class LiveLane {
     }
     const allowed = page !== null && live.allowance >= 1;
     if (allowed) live.allowance -= 1;
-    if (live.unsavedPoints >= unsavedPointLimit) this.#savePoints(live, now);
     this.#keep(device);
 
     const used = this.pointsToday(now);
@@ -231,60 +238,111 @@ export class LiveLane {
     }
     if (page && allowed) {
       const memberId = device.attachment.memberId;
-      for (const other of this.#onPage(page.id, now)) {
+      for (const other of this.#at({ kind: "page", id: page.id }, now)) {
         if (other.attachment.memberId === memberId) continue;
         send(other.socket, { case: "pointed", value: { memberId, x, y } });
       }
     }
-    if (used === dailyPointLimit) {
-      for (const each of this.#devices()) send(each.socket, { case: "liveLimit", value: {} });
-    }
+    if (used === dailyPointLimit) this.#tellLimit();
   }
 
-  /** Takes a device whose connection is closing off its page, tells the others on it, and stores
-   *  the positions it sent today in the day's count. */
+  /** Takes or renews a device's lock on a line, as `lock` does, and passes what its person typed
+   *  there on to the others who see it, unless someone else holds it, it comes too fast or is too
+   *  long, or the day's limit, which every typing counts towards, is reached. */
+  typing(socket: WebSocket, lineId: string, text: string, caret: number): void {
+    const now = Date.now();
+    const device = this.#device(socket);
+    if (!device) return;
+    const { live } = device;
+    this.#count(device, now);
+    this.#keep(device);
+    const place = this.#placeOfLine(lineId);
+    const holds = place !== null && isAt(live, place) && this.#take(device, lineId, place, now);
+    const at = live.typingAllowanceAt ?? now;
+    const refilled = ((now - at) * pointsPerSecond) / 1000;
+    const allowance = Math.min(
+      pointsPerSecond,
+      (live.typingAllowance ?? pointsPerSecond) + Math.max(0, refilled),
+    );
+    const allowed = holds && allowance >= 1 && !longerThan(text, textBlockLimit);
+    live.typingAllowance = allowed ? allowance - 1 : allowance;
+    live.typingAllowanceAt = now;
+    this.#keep(device);
+
+    const used = this.pointsToday(now);
+    if (used > dailyPointLimit) {
+      send(socket, { case: "liveLimit", value: {} });
+      return;
+    }
+    if (place && allowed) {
+      const memberId = device.attachment.memberId;
+      for (const other of this.#at(place, now)) {
+        if (other.attachment.memberId === memberId) continue;
+        send(other.socket, { case: "typed", value: { memberId, lineId, text, caret } });
+      }
+    }
+    if (used === dailyPointLimit) this.#tellLimit();
+  }
+
+  /** Takes a device whose connection is closing off its page and out of its list, tells the others
+   *  there, and stores the positions and typings it sent today in the day's count. */
   closed(socket: WebSocket): void {
     const now = Date.now();
     const attachment = socket.deserializeAttachment() as Attachment | null;
     if (!attachment?.live) return;
     const device = { socket, attachment, live: attachment.live };
-    const left = device.live.page?.id;
+    const was = placesOf(device.live);
+    const writing = this.#writingOf(device, now);
     this.#handOver(device, now);
     this.#savePoints(device.live, now);
-    const stopped = this.#stopWriting(device, now);
     device.live.page = null;
+    device.live.list = null;
+    device.live.writing = null;
     this.#keep(device);
-    if (left !== undefined) this.#announce(left, now);
-    if (stopped !== null) this.#announceLocks(stopped, now);
+    for (const place of was) this.#announce(place, now);
+    if (writing) this.#announceLocks(writing.place, now);
   }
 
-  /** Takes every device off a page its member can no longer see, such as the page of a task that
-   *  moved out of their sight or was deleted, and tells the others on it. The device isn't told, as
+  /** Takes every device off a page or out of a list its member can no longer see, and ends a lock
+   *  on a line that's gone or left where it was, telling the others there but not the device, as
    *  when it enters a page it can't see. */
   checkSight(): void {
     const now = Date.now();
-    const left = new Set<string>();
-    const stopped = new Set<string>();
+    const left: LivePlace[] = [];
+    const stopped: LivePlace[] = [];
+    const add = (places: LivePlace[], place: LivePlace) => {
+      if (!places.some(samePlace(place))) places.push(place);
+    };
     for (const device of this.#devices()) {
-      const page = device.live.page;
-      if (!page || this.#canSeePage(device.attachment.memberId, page.id)) continue;
-      const linePage = this.#stopWriting(device, now);
-      if (linePage !== null) stopped.add(linePage);
-      device.live.page = null;
-      this.#keep(device);
-      left.add(page.id);
+      const { memberId } = device.attachment;
+      const writing = this.#writingOf(device, now);
+      let changed = false;
+      for (const place of placesOf(device.live)) {
+        if (this.#canSee(memberId, place)) continue;
+        if (place.kind === "page") device.live.page = null;
+        else device.live.list = null;
+        add(left, place);
+        changed = true;
+      }
+      const lineAt = writing && this.#placeOfLine(writing.lineId);
+      if (writing && (!isAt(device.live, writing.place) || !samePlace(writing.place)(lineAt))) {
+        device.live.writing = null;
+        add(stopped, writing.place);
+        changed = true;
+      }
+      if (changed) this.#keep(device);
     }
-    for (const pageId of left) this.#announce(pageId, now);
-    for (const pageId of stopped) this.#announceLocks(pageId, now);
+    for (const place of left) this.#announce(place, now);
+    for (const place of stopped) this.#announceLocks(place, now);
   }
 
-  /** Takes every device the household hasn't heard from for `silenceLimit` off its page, closes its
-   *  connection, which the device opens again if it's still there, and tells the others on the
-   *  page. Checks again later while someone shares a page. */
+  /** Takes every device the household hasn't heard from for `silenceLimit` off its page and out of
+   *  its list, closes its connection, which the device opens again if it's still there, and tells
+   *  the others there. Checks again later while someone shares a page or a list. */
   checkForSilence(): void {
     const now = Date.now();
     for (const device of this.#devices()) {
-      if (!device.live.page || !this.#silent(device, now)) continue;
+      if (placesOf(device.live).length === 0 || !this.#silent(device, now)) continue;
       this.closed(device.socket);
       try {
         device.socket.close(1000, "Not heard from for a minute.");
@@ -293,11 +351,47 @@ export class LiveLane {
     this.#scheduleSilenceCheck(now);
   }
 
+  #count({ live }: Device, now: number): void {
+    const today = utcDay(now);
+    if (live.day !== today) {
+      live.day = today;
+      live.unsavedPoints = 0;
+    }
+    live.unsavedPoints += 1;
+    live.heardAt = now;
+    if (live.unsavedPoints >= unsavedPointLimit) this.#savePoints(live, now);
+  }
+
+  #take(device: Device, lineId: string, place: LivePlace, now: number): boolean {
+    const memberId = device.attachment.memberId;
+    const holders = this.#holdersOf(lineId, now);
+    if (holders.some((holder) => holder.attachment.memberId !== memberId)) {
+      this.#tellLocks(device, place, now);
+      return false;
+    }
+    const others = holders.filter((holder) => holder.socket !== device.socket);
+    for (const holder of others) {
+      holder.live.writing = null;
+      this.#keep(holder);
+    }
+    const was = this.#writingOf(device, now);
+    device.live.writing = { lineId, place, until: now + lockSilence };
+    this.#keep(device);
+    const changed: LivePlace[] = [];
+    if (was && was.lineId !== lineId) changed.push(was.place);
+    if (was?.lineId !== lineId && others.length === 0 && !changed.some(samePlace(place))) {
+      changed.push(place);
+    }
+    for (const each of changed) this.#announceLocks(each, now);
+    this.#scheduleLockCheck(now);
+    return true;
+  }
+
   #handOver(device: Device, now: number): void {
     const page = device.live.page;
     if (!page?.position) return;
     const memberId = device.attachment.memberId;
-    const others = this.#onPage(page.id, now).filter(
+    const others = this.#at({ kind: "page", id: page.id }, now).filter(
       (other) => other.socket !== device.socket && other.attachment.memberId === memberId,
     );
     const pointedSince = others.some(
@@ -309,60 +403,63 @@ export class LiveLane {
     this.#keep(heir);
   }
 
-  #announce(pageId: string, now: number): void {
-    const onPage = this.#onPage(pageId, now);
+  #announce(place: LivePlace, now: number): void {
+    const there = this.#at(place, now);
     const limited = this.pointsToday(now) >= dailyPointLimit;
+    for (const device of there) this.#hereFor(device, place, there, limited);
+  }
+
+  #tellHere(device: Device, place: LivePlace, now: number): void {
+    const limited = this.pointsToday(now) >= dailyPointLimit;
+    this.#hereFor(device, place, this.#at(place, now), limited);
+  }
+
+  #hereFor(device: Device, place: LivePlace, there: Device[], limited: boolean): void {
     const pointedAt = ({ live }: Device) => (live.page?.position ? live.page.pointedAt : -1);
-    for (const device of onPage) {
-      const latest = new Map<string, Device>();
-      for (const other of onPage) {
-        const memberId = other.attachment.memberId;
-        const known = latest.get(memberId);
-        if (memberId === device.attachment.memberId) continue;
-        if (!known || pointedAt(other) > pointedAt(known)) latest.set(memberId, other);
-      }
-      const members = [...latest]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([memberId, other]) => {
-          const position = limited ? null : other.live.page?.position;
-          return position ? { memberId, position } : { memberId };
-        });
-      send(device.socket, { case: "here", value: { pageId, members } });
+    const latest = new Map<string, Device>();
+    for (const other of there) {
+      const memberId = other.attachment.memberId;
+      const known = latest.get(memberId);
+      if (memberId === device.attachment.memberId) continue;
+      if (!known || pointedAt(other) > pointedAt(known)) latest.set(memberId, other);
     }
+    const members = [...latest]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([memberId, other]) => {
+        const position = limited || place.kind === "list" ? null : other.live.page?.position;
+        return position ? { memberId, position } : { memberId };
+      });
+    send(device.socket, { case: "here", value: { ...placeFields(place), members } });
   }
 
-  #stopWriting(device: Device, now: number): string | null {
-    const writing = this.#writingOf(device, now);
-    device.live.writing = null;
-    return writing?.pageId ?? null;
+  #tellLimit(): void {
+    for (const each of this.#devices()) send(each.socket, { case: "liveLimit", value: {} });
   }
 
-  #announceLocks(linePage: string, now: number): void {
-    for (const device of this.#devices()) {
-      if (device.live.page?.id === linePage && !this.#silent(device, now)) {
-        this.#tellLocks(device, now);
-      }
-    }
+  #announceLocks(place: LivePlace, now: number): void {
+    for (const device of this.#at(place, now)) this.#tellLocks(device, place, now);
   }
 
-  #tellLocks(device: Device, now: number): void {
-    const pageId = device.live.page?.id;
-    if (pageId === undefined) return;
+  #tellLocks(device: Device, place: LivePlace, now: number): void {
+    if (!isAt(device.live, place)) return;
     send(device.socket, {
       case: "locks",
-      value: { pageId, lines: this.#locksShownTo(device, now) },
+      value: { ...placeFields(place), lines: this.#locksShownTo(device, place, now) },
     });
   }
 
-  #locksShownTo(device: Device, now: number): { lineId: string; memberId: string }[] {
-    const pageId = device.live.page?.id;
-    if (pageId === undefined) return [];
+  #locksShownTo(
+    device: Device,
+    place: LivePlace,
+    now: number,
+  ): { lineId: string; memberId: string }[] {
+    if (!isAt(device.live, place)) return [];
     return this.#devices()
       .flatMap((other) => {
         const writing = this.#writingOf(other, now);
         const { memberId } = other.attachment;
         if (!writing || memberId === device.attachment.memberId) return [];
-        return writing.pageId === pageId ? [{ lineId: writing.lineId, memberId }] : [];
+        return samePlace(place)(writing.place) ? [{ lineId: writing.lineId, memberId }] : [];
       })
       .sort((a, b) => a.lineId.localeCompare(b.lineId));
   }
@@ -371,12 +468,11 @@ export class LiveLane {
     return this.#devices().filter((device) => this.#writingOf(device, now)?.lineId === lineId);
   }
 
-  #writingOf(device: Device, now: number): Writing | null {
+  #writingOf(device: Device, now: number): Required<Writing> | null {
     const writing = device.live.writing;
-    if (!writing || writing.until <= now || !device.live.page || this.#silent(device, now)) {
-      return null;
-    }
-    return writing;
+    if (!writing?.place || writing.until <= now || this.#silent(device, now)) return null;
+    if (!isAt(device.live, writing.place)) return null;
+    return { lineId: writing.lineId, place: writing.place, until: writing.until };
   }
 
   #scheduleLockCheck(now: number): void {
@@ -386,7 +482,7 @@ export class LiveLane {
       if (!writing) return [];
       const seen = devices.some(
         ({ attachment, live }) =>
-          attachment.memberId !== holder.attachment.memberId && live.page?.id === writing.pageId,
+          attachment.memberId !== holder.attachment.memberId && isAt(live, writing.place),
       );
       return seen ? [writing.until] : [];
     });
@@ -394,22 +490,26 @@ export class LiveLane {
   }
 
   #scheduleSilenceCheck(now: number): void {
-    const membersOn = new Map<string, Set<string>>();
-    const devices = this.#devices().filter(({ live }) => live.page);
+    const membersAt = new Map<string, Set<string>>();
+    const devices = this.#devices();
     for (const { attachment, live } of devices) {
-      const pageId = live.page?.id ?? "";
-      membersOn.set(pageId, (membersOn.get(pageId) ?? new Set()).add(attachment.memberId));
+      for (const place of placesOf(live)) {
+        const key = keyOf(place);
+        membersAt.set(key, (membersAt.get(key) ?? new Set()).add(attachment.memberId));
+      }
     }
     const deadlines = devices
-      .filter(({ live }) => (membersOn.get(live.page?.id ?? "")?.size ?? 0) > 1)
+      .filter(({ live }) =>
+        placesOf(live).some((place) => (membersAt.get(keyOf(place))?.size ?? 0) > 1),
+      )
       .map((device) => this.#lastHeard(device) + silenceLimit);
     if (deadlines.length === 0) return;
     this.#wake(Math.max(now, Math.min(...deadlines)));
   }
 
-  #onPage(pageId: string, now: number): Device[] {
+  #at(place: LivePlace, now: number): Device[] {
     return this.#devices().filter(
-      (device) => device.live.page?.id === pageId && !this.#silent(device, now),
+      (device) => isAt(device.live, place) && !this.#silent(device, now),
     );
   }
 
@@ -439,7 +539,8 @@ export class LiveLane {
     socket.serializeAttachment({ ...attachment, live });
   }
 
-  /** How many positions devices sent today, by UTC, which count towards the day's limit. */
+  /** How many positions and typings devices sent today, by UTC, which count towards the day's
+   *  limit. */
   pointsToday(now: number): number {
     const today = utcDay(now);
     const unsaved = this.#devices()
@@ -475,6 +576,38 @@ export class LiveLane {
     live.day = today;
     live.unsavedPoints = 0;
   }
+}
+
+function placesOf(live: LiveConnection): LivePlace[] {
+  const places: LivePlace[] = [];
+  if (live.page) places.push({ kind: "page", id: live.page.id });
+  if (live.list) places.push({ kind: "list", id: live.list.spaceId });
+  return places;
+}
+
+function isAt(live: LiveConnection, place: LivePlace): boolean {
+  return place.kind === "page" ? live.page?.id === place.id : live.list?.spaceId === place.id;
+}
+
+function samePlace(place: LivePlace): (other: LivePlace | null | undefined) => boolean {
+  return (other) => other?.kind === place.kind && other.id === place.id;
+}
+
+function keyOf(place: LivePlace): string {
+  return `${place.kind} ${place.id}`;
+}
+
+function placeFields(place: LivePlace): { pageId: string; listSpaceId: string } {
+  return place.kind === "page"
+    ? { pageId: place.id, listSpaceId: "" }
+    : { pageId: "", listSpaceId: place.id };
+}
+
+function longerThan(text: string, limit: number): boolean {
+  if (text.length <= limit) return false;
+  let count = 0;
+  for (const _ of text) if (++count > limit) return true;
+  return false;
 }
 
 function send(socket: WebSocket, message: HouseholdMessageInit): void {

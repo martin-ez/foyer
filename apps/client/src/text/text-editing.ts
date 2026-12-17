@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { boxesShownOn, type PageInBox } from "../page/page-in-box";
 import type { Point } from "../page/sheet-camera";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
-import type { LiveState } from "../sync/live-lane";
+import type { LiveLine, PageOnLane } from "../sync/live-lane";
 import { BlockDrafts } from "./block-drafts";
 import { lineOf, markdownOf, notebookLineRules, pageLineRules } from "./line-blocks";
 import type { LineExtra } from "./line-choices";
@@ -23,7 +23,8 @@ import {
   newTextSpot,
   type ShownPart,
 } from "./text-groups";
-import type { Writers } from "./writer-mark";
+import { codePointsBefore, indexAfterCodePoints, wordsIndexOf } from "./typed-text";
+import type { LiveTyping, Writers } from "./writer-mark";
 
 /** New text waiting where the caret is, before anything is typed: its group and first block, as
  *  they'll be made once something is, and the `box` its page shows in, as a shown group's. */
@@ -54,6 +55,11 @@ export type TextEditing = {
   onGuides: boolean;
   /** Who else is writing in which of the page's lines. */
   writers: Writers;
+  /** Where each writer's caret is in the line they write in, as they type, in the words it reads
+   *  as, without the stars that style them. */
+  carets: ReadonlyMap<string, number>;
+  /** What someone else is typing in a line they write in, for the editor to show, or null. */
+  live(line: Line): LiveTyping | null;
   /** The group being edited, or null: the waiting text's while it waits. */
   groupId: string | null;
   /** New text waiting for something to be typed, which makes it, or null. */
@@ -80,7 +86,7 @@ export function useTextEditing(
   page: PageSize,
   state: SyncState,
   sync: HouseholdSync,
-  live: LiveState,
+  live: PageOnLane,
   readOnly = false,
   inBoxes: readonly PageInBox[] = noBoxes,
   extras: readonly LineExtra[] = noExtras,
@@ -109,6 +115,17 @@ export function useTextEditing(
     [sync],
   );
   const held = useMemo(() => new Set(writers.byLine.keys()), [writers]);
+  const liveLines = onPage ? live.liveLines : noLiveLines;
+  const carets = useMemo(
+    () =>
+      new Map(
+        [...liveLines].map(([lineId, { text, caret }]) => {
+          const typed = lineOf({ id: lineId, markdown: text }).text;
+          return [lineId, wordsIndexOf(typed, indexAfterCodePoints(typed, caret))] as const;
+        }),
+      ),
+    [liveLines],
+  );
 
   const blocks = useMemo(
     () => (groupId === null ? [] : blocksIn(groupId, state.textBlocks)),
@@ -125,7 +142,15 @@ export function useTextEditing(
     setWaiting(null);
     return true;
   };
-  const latest = useRef({ groupId, held, stop: () => {} });
+  const latest = useRef<{
+    groupId: string | null;
+    held: ReadonlySet<string>;
+    stop: () => void;
+    lines: readonly Line[];
+    typing?: LineTyping;
+    selected?: LinePlace["selected"];
+  }>({ groupId, held, stop: () => {}, lines: [] });
+  const lastTyped = useRef<Line | null>(null);
   const finish = useCallback(() => {
     drafts.flush();
     const now = sync.getState();
@@ -200,7 +225,17 @@ export function useTextEditing(
         return;
       }
       drafts.type(line.id, markdownOf(line));
+      lastTyped.current = line;
       if (onPage) sync.live.typed(line.id);
+    },
+    selected: ({ lineId, selection }) => {
+      const line =
+        lastTyped.current?.id === lineId
+          ? lastTyped.current
+          : latest.current.lines.find(({ id }) => id === lineId);
+      if (!line || !onPage) return;
+      lastTyped.current = line;
+      sync.live.showTyping(lineId, markdownOf(line), codePointsBefore(line.text, selection.end));
     },
     leave: (lineId) => drafts.leave(lineId),
     extras,
@@ -227,7 +262,14 @@ export function useTextEditing(
     finish,
   };
   const typing = useLineTyping(place);
-  latest.current = { groupId, held, stop: typing.stop };
+  latest.current = {
+    groupId,
+    held,
+    stop: typing.stop,
+    lines: typing.lines,
+    typing,
+    selected: place.selected,
+  };
   const caretLineId = typing.caretLineId;
 
   const writingIn =
@@ -241,6 +283,9 @@ export function useTextEditing(
   useEffect(() => {
     if (writingIn === null) return;
     sync.live.write(writingIn);
+    const { typing, selected } = latest.current;
+    const caret = typing?.caret();
+    if (caret?.lineId === writingIn) selected?.(caret);
     return () => queueMicrotask(() => sync.live.stopWriting(writingIn));
   }, [sync, writingIn]);
 
@@ -270,6 +315,13 @@ export function useTextEditing(
     editable,
     onGuides,
     writers,
+    carets,
+    live: (line) => {
+      const typed = liveLines.get(line.id);
+      if (!typed || typed.memberId !== writers.byLine.get(line.id)) return null;
+      const shown = lineOf({ id: line.id, markdown: typed.text });
+      return { line: shown, caret: indexAfterCodePoints(shown.text, typed.caret) };
+    },
     groupId,
     waiting,
     typing,
@@ -326,6 +378,7 @@ function waitsAt(waiting: WaitingText, spot: ReturnType<typeof newTextSpot>): bo
 
 const noBoxes: readonly PageInBox[] = [];
 
-const noneHeld: LiveState["held"] = [];
+const noneHeld: PageOnLane["held"] = [];
+const noLiveLines: ReadonlyMap<string, LiveLine> = new Map();
 
 const noExtras: readonly LineExtra[] = [];

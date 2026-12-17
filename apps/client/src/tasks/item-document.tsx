@@ -38,6 +38,7 @@ import { holdingAnything } from "./document";
 import { useDocumentEditing } from "./document-editing";
 import { headLine } from "./item-head";
 import { ChangeSheet, type Changing } from "./item-sheets";
+import { ListOnLane, useListLive } from "./list-live";
 import { SecondLine } from "./list-row";
 import { rowDetails } from "./row-details";
 import { whoTicked } from "./task-lists";
@@ -83,10 +84,12 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
     if (by === undefined) return null;
     return by === "" ? colours.black : memberColour(by, state.members);
   };
+  const live = useListLive(item.spaceId, state, sync);
   const editing = useDocumentEditing({
     item,
     state,
     sync,
+    live,
     readOnly: archived,
     waits,
     onOpen: (itemId) => open(itemId),
@@ -117,18 +120,23 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
   };
 
   const phone = !wide;
+  const across = phone ? documents.phone.across : documents.inset.across;
   return (
     <View
       style={[
         styles.fill,
         phone
-          ? {
-              paddingTop: insets.top + documents.phone.top,
-              paddingHorizontal: documents.phone.across,
-            }
-          : { paddingTop: documents.inset.top, paddingHorizontal: documents.inset.across },
+          ? { paddingTop: insets.top + documents.phone.top, paddingHorizontal: across }
+          : { paddingTop: documents.inset.top, paddingHorizontal: across },
       ]}
     >
+      <ListOnLane
+        live={live}
+        typing={editing.typing}
+        state={state}
+        sync={sync}
+        editable={editing.editable && state.status === "up-to-date"}
+      />
       <DocumentHead
         item={item}
         parent={parent}
@@ -144,8 +152,11 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
       />
       <View style={styles.fill} {...(phone ? pull : null)}>
         <ScrollView
-          style={styles.fill}
-          contentContainerStyle={[styles.lines, { paddingBottom: insets.bottom + spacing.large }]}
+          style={[styles.fill, { marginHorizontal: -across }]}
+          contentContainerStyle={[
+            styles.lines,
+            { paddingHorizontal: across, paddingBottom: insets.bottom + spacing.large },
+          ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           bounces={!phone}
@@ -159,6 +170,8 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
             handwriting
             looks={documentLooks}
             editable={editing.editable}
+            writers={live.writers}
+            live={live.live}
             doneBy={inkOf}
             more={(lineId) => holding.has(lineId)}
             below={underLine}

@@ -9,18 +9,20 @@ import {
   pageText,
   radii,
   sizes,
+  someoneWriting,
   spacing,
 } from "../design/tokens";
 import { usePageScale, useSheetScale } from "../page/page-scale";
 import type { Point } from "../page/sheet-camera";
 import { useStickerDrag } from "../page/sticker-drag";
+import { memberColour } from "../people/members";
 import { useKeepFocus } from "./keep-focus";
 import { useKeepPointer } from "./keep-pointer";
 import { blockKindOf } from "./line-blocks";
 import { LineEditor, type LineLooks } from "./line-editor";
 import type { TextEditing } from "./text-editing";
 import { groupMovedTo, groupWidthWithin } from "./text-groups";
-import type { ShownGroup } from "./text-layout";
+import type { LaidOutBlock, ShownGroup } from "./text-layout";
 import { lineHeightOf, wordsDropOf } from "./text-rows";
 import { WriterMark } from "./writer-mark";
 
@@ -73,11 +75,13 @@ export function PageText({
 }
 
 function heldMarks({ group, blocks, box }: ShownGroup, editing: TextEditing, level: number) {
-  const { writers } = editing;
+  const { writers, carets } = editing;
   return blocks.flatMap((block) => {
     const memberId = writers.byLine.get(block.id);
     const top = group.y + block.top;
     if (memberId === undefined || top >= box.height) return [];
+    const caret = carets.get(block.id);
+    const at = caret === undefined ? null : caretIn(block, caret);
     return [
       <View
         key={block.id}
@@ -93,9 +97,33 @@ function heldMarks({ group, blocks, box }: ShownGroup, editing: TextEditing, lev
         ]}
       >
         <WriterMark memberId={memberId} writers={writers} />
+        {at ? (
+          <View
+            style={[
+              styles.caret,
+              {
+                left: at.x,
+                top: block.drop + at.y,
+                height: at.height,
+                backgroundColor: memberColour(memberId, writers.members),
+              },
+            ]}
+          />
+        ) : null}
       </View>,
     ];
   });
+}
+
+function caretIn(
+  block: LaidOutBlock,
+  words: number,
+): { x: number; y: number; height: number } | null {
+  const rects = words > 0 ? block.paragraph.getRectsForRange(0, words) : [];
+  const last = rects.at(-1);
+  if (last) return { x: last.x + last.width, y: last.y, height: last.height };
+  const [line] = block.paragraph.getLineMetrics();
+  return line ? { x: 0, y: 0, height: line.height } : null;
 }
 
 function TextTarget({
@@ -209,6 +237,7 @@ function TextEditor({
         toolScale={toolScale}
         placeholder={bare ? undefined : "Type here"}
         writers={editing.writers}
+        live={editing.live}
       />
       <View {...keepFocus} style={styles.handle}>
         <View
@@ -239,6 +268,7 @@ const pageLooks: LineLooks = {
 const styles = StyleSheet.create({
   target: { position: "absolute", pointerEvents: "auto" },
   held: { position: "absolute", pointerEvents: "none" },
+  caret: { position: "absolute", width: someoneWriting.caret },
   editor: { position: "absolute", pointerEvents: "auto", userSelect: "text" },
   outlined: { outlineColor: colours.faint, outlineStyle: "dashed", outlineWidth: lines.hairline },
   fill: { flex: 1, pointerEvents: "auto" },

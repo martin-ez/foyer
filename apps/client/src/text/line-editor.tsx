@@ -60,7 +60,7 @@ import type { LineMenu, LineTyping } from "./line-typing";
 import { isTyped, type Line, type LineKind, liftedWith, takesStyles } from "./lines";
 import { listMarkers } from "./text-groups";
 import { useTypingStrip } from "./typing-strip";
-import { noWriters, WriterMark, type Writers } from "./writer-mark";
+import { type LiveTyping, noWriters, WriterCaret, WriterMark, type Writers } from "./writer-mark";
 
 /** What each kind of line is called, as its field is labelled for screen readers. */
 export const lineKindNames: Record<LineKind, string> = {
@@ -164,6 +164,7 @@ export function LineEditor({
   handwriting = false,
   placeholder,
   writers = noWriters,
+  live = nobodyTyping,
   tuck = null,
   onTucked,
   folding = noLines,
@@ -195,6 +196,8 @@ export function LineEditor({
   handwriting?: boolean;
   placeholder?: string;
   writers?: Writers;
+  /** What someone else is typing in a line `writers` gives them, before it's saved, or null. */
+  live?: (line: Line) => LiveTyping | null;
   /** Lines going under a line or coming out from under it, until `onTucked` hears they're done. */
   tuck?: LineTuck | null;
   onTucked?: (serial: number) => void;
@@ -285,25 +288,29 @@ export function LineEditor({
     <View>
       {lines.map((line, index) => {
         const tools = toolsOf(line);
+        const writer = writers.byLine.get(line.id) ?? null;
+        const typedLive = writer === null ? null : live(line);
+        const shown = typedLive?.line ?? line;
         return (
           <Fragment key={line.id}>
             {around(
               line,
               <EditedLine
-                line={line}
+                line={shown}
+                liveCaret={typedLive?.caret ?? null}
                 first={index === 0}
                 marker={markers[index] ?? null}
                 part={partOf(line, index)}
                 looks={looks}
                 typing={typing}
                 editable={editable}
-                writer={writers.byLine.get(line.id) ?? null}
+                writer={writer}
                 writers={writers}
                 scale={scale}
                 done={line.kind === "task" ? doneBy(line.id) : null}
                 below={below(line)}
                 after={after(line)}
-                beside={besideOf(line, line.id === hovered || line.id === caretLineId)}
+                beside={besideOf(shown, line.id === hovered || line.id === caretLineId)}
                 tucked={tucks.get(line.id) ?? null}
                 over={tuck?.under === line.id}
                 fold={fold.motion}
@@ -354,6 +361,7 @@ export function LineEditor({
   );
 }
 
+const nobodyTyping = () => null;
 function useFold(
   folding: ReadonlySet<string>,
   onFolded: (() => void) | undefined,
@@ -810,6 +818,7 @@ type Swiping = { from: number; taken: number; across: number };
 
 function EditedLine({
   line,
+  liveCaret,
   first,
   marker,
   part,
@@ -835,6 +844,7 @@ function EditedLine({
   onHover,
 }: {
   line: Line;
+  liveCaret: number | null;
   first: boolean;
   marker: string | null;
   part: Part | null;
@@ -1235,6 +1245,16 @@ function EditedLine({
                         ) : null}
                         {line.kind === "task" ? (
                           <StrikeThrough text={line.text} look={words} ink={ink} />
+                        ) : null}
+                        {writer !== null && liveCaret !== null ? (
+                          <WriterCaret
+                            text={line.text}
+                            at={liveCaret}
+                            memberId={writer}
+                            writers={writers}
+                            look={words}
+                            height={lineHeight}
+                          />
                         ) : null}
                         {beside(words)}
                         {below}

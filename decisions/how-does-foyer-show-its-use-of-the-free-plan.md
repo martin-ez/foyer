@@ -6,7 +6,7 @@ Decided in #367
 **Answer:**
 - **Usage, in the account menu,** shows a few numbers against their free limits, for the period each covers: today by UTC for daily limits, the total for storage. Never earlier days. It says when the numbers were read, since they lag a few minutes, and when the daily limits reset at midnight UTC, both in the device's time.
   - **Requests** today, against 100,000: whichever of the account's two counts, the Worker's and the Durable Objects', each limited to 100,000 a day, is closer to its limit. Requests for the web app's files are free; each message a device sends counts as one.
-  - **Real-time updates** today: positions sent on the live lane, against its 33,333 a day (`how-do-people-see-who-else-is-on-a-page.md`).
+  - **Real-time updates** today: positions and typing sent on the live lane, against its 33,333 a day (`how-do-people-see-who-else-is-on-a-page.md`).
   - **Storage** in total, against 5 GB.
   - **Saves** today, against 100,000 rows written.
   - **Reads** today, against 5 million rows read.

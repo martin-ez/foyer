@@ -796,6 +796,8 @@ export const sending = {
 export const someoneWriting = {
   /** How strong the wash of the writer's colour is over the line. */
   wash: 0.1,
+  /** How wide the writer's caret is, in their colour, where they type. */
+  caret: 2,
 } as const;
 
 /** The spring a move goes on with once a finger lets it go: it starts at the finger's speed and is

@@ -1,5 +1,6 @@
-import { dropOnDayPage, type PageSize } from "@foyer/shared";
+import { dropOnDayPage, type PageSize, textBlockProblem } from "@foyer/shared";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
@@ -14,6 +15,7 @@ import { useHousehold } from "../shell/household";
 import { useCovered, useInFront } from "../shell/in-front";
 import { useOfferUndo } from "../shell/undo-message";
 import { archivedSpaceOf } from "../sync/household-sync";
+import type { LiveLine } from "../sync/live-lane";
 import { useLivePage } from "../sync/use-live-page";
 import { stickerTickedBy } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
@@ -147,7 +149,7 @@ function ShownPage({
   const [taps] = useState(() => new PageTaps());
   const pageId = pageIdOf(page);
   useLivePage(sync.live, pageId, on);
-  const live = useSyncExternalStore(sync.live.subscribe, sync.live.getState);
+  const live = useSyncExternalStore(sync.live.subscribe, sync.live.getPageState);
   const markers = live.pageId === pageId ? markersOn(live.here, state.members) : [];
   const { width, height } = sizeOf(page, state.pages);
   const size = useMemo(() => ({ width, height }), [width, height]);
@@ -163,10 +165,14 @@ function ShownPage({
   );
   const turned = bound?.turned;
   const open = useMemo(() => (turned === undefined ? undefined : { turned }), [turned]);
+  const blocks = useMemo(
+    () => withLiveText(state.textBlocks, live.pageId === pageId ? live.liveLines : noLiveLines),
+    [state.textBlocks, live.pageId, live.liveLines, pageId],
+  );
   const laidOut = useLaidOutText(
     [pageId, ...inBoxes.map((each) => each.pageId)],
     state.textGroups,
-    state.textBlocks,
+    blocks,
   );
   const text = useMemo(
     () => shownText(laidOut, pageId, size, inBoxes),
@@ -478,6 +484,23 @@ function useKeptLayers(stacking: Stacking<ThingOnPage>, page: PageSize): DrawnLa
     return layers;
   }, [stacking, page]);
 }
+
+function withLiveText(
+  blocks: ReadonlyMap<string, TextBlock>,
+  liveLines: ReadonlyMap<string, LiveLine>,
+): ReadonlyMap<string, TextBlock> {
+  if (liveLines.size === 0) return blocks;
+  let shown: Map<string, TextBlock> | null = null;
+  for (const [lineId, { text }] of liveLines) {
+    const block = blocks.get(lineId);
+    if (!block || block.markdown === text || textBlockProblem(text) !== null) continue;
+    shown ??= new Map(blocks);
+    shown.set(lineId, { ...block, markdown: text });
+  }
+  return shown ?? blocks;
+}
+
+const noLiveLines: ReadonlyMap<string, LiveLine> = new Map();
 
 function shownText(
   laidOut: readonly LaidOutGroup[],

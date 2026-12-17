@@ -47,6 +47,8 @@ export type LinePlace = {
   type(line: Line): void;
   /** Saves what's typed in a line now, as the caret leaves it. */
   leave(lineId: string): void;
+  /** Hears where the caret is, as it moves or its line is typed in. */
+  selected?(caret: Caret): void;
   /** Ticks or unticks a task. */
   tick?(lineId: string): void;
   /** Opens a task, a note or an event, or the lines `opens` says it opens. */
@@ -263,6 +265,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
       setTyped({ lineId: line.id, text: line.text });
       keepSelection(next.caret.selection);
       place.type(line);
+      place.selected?.(next.caret);
       if (!typed) requestFocus(next.caret);
       return true;
     }
@@ -418,7 +421,9 @@ export function useLineTyping(place: LinePlace): LineTyping {
       keepSelection({ start: 0, end: 0 });
     },
     select: (lineId, at) => {
-      if (lineId === caretLineId) keepSelection(at);
+      if (lineId !== caretLineId) return;
+      keepSelection(at);
+      place.selected?.({ lineId, selection: at });
     },
     leave: (lineId) => {
       setFocused(false);

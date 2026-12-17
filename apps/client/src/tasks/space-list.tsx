@@ -57,6 +57,7 @@ import {
   withWaiting,
   writeList,
 } from "./list-document";
+import { ListOnLane, useListLive } from "./list-live";
 import { SecondLine } from "./list-row";
 import { currentOccurrence } from "./repeats";
 import { type RowDetail, rowDetails } from "./row-details";
@@ -90,6 +91,7 @@ export function SpaceList({
   const settled = useViewSettled();
   const keyboard = useTouchKeyboard();
   const editable = !archived && state.status === "up-to-date";
+  const live = useListLive(spaceId, state, sync);
 
   const repeatingShown = useRef(new Map<string, Item>());
   const kept = inFront
@@ -222,6 +224,7 @@ export function SpaceList({
     rules,
     lines,
     editable,
+    held: live.held,
     under: (lineId) => {
       const listed = listedUnder(lines, lineId);
       if (!listed) return null;
@@ -254,7 +257,9 @@ export function SpaceList({
         return;
       }
       drafts.type(line.id, at.kind === "line" ? markdownOf(line) : line.text);
+      live.typed(line);
     },
+    selected: live.selected,
     leave: (lineId) => {
       drafts.leave(lineId);
       setWaiting((were) => {
@@ -419,6 +424,7 @@ export function SpaceList({
         return false;
       }}
     >
+      <ListOnLane live={live} typing={typing} state={state} sync={sync} editable={editable} />
       <View role="list" aria-label={name}>
         <LineEditor
           typing={typing}
@@ -426,6 +432,8 @@ export function SpaceList({
           handwriting
           looks={looks}
           editable={editable}
+          writers={live.writers}
+          live={live.live}
           folding={folding}
           onFolded={() => setFolding(noIds)}
           foot={

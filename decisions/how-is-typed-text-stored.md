@@ -1,7 +1,7 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764, #770 and #772
+Decided in #10, #30, #51, #334, #523, #764, #769, #770 and #772
 
-**Applies when:** storing, syncing, editing or drawing typed text on a page, or deciding what happens when two people edit the same text.
+**Applies when:** storing, syncing, editing or drawing typed text on a page or in a space's list, or deciding what happens when two people edit the same text.
 
 **Answer:**
 - **Typed text is Notion-style blocks** (paragraphs, headings, lists) stored as Markdown, inside text groups. Each group has its own place and width on the page, and its blocks flow down from its top. A page can hold several groups, which people move, split and join. Text starts top-left with normal margins, like a document. There are no columns, databases or other complex layouts.
@@ -25,20 +25,22 @@ Decided in #10, #30, #51, #334, #523, #764, #770 and #772
 - **Editing:**
   - A device sends a block's text after a one-second pause in typing, and when the person leaves the block, not on every key.
   - Text is read-only while the device is not up to date with the household.
-  - **Locks:** the line someone is writing in, a block or a space's list line, is theirs until they leave it, and nobody else can change it. Locks are per line, so two people can edit different blocks of one group.
-    - They travel on the live lane (`how-do-people-see-who-else-is-on-a-page.md`) and are never stored. A device sends `Lock {line_id}` when the caret comes into a line, again at least every 5 seconds while its person types, and again on entering the page or connecting again; and `Unlock {line_id}` when they leave the line, after sending its text. Neither counts towards the day's limit for positions.
-    - A lock ends 10 seconds after the holder's last `Lock` or saved edit of the line, or when they leave the page, lock another line or lose their connection, so a device that goes away can't keep it. Another device of the same member takes it over.
-    - The household sends `Locks {page_id, lines[]}`, each line with its member, to every device on the page whenever a lock starts or ends there, and to a device that enters where someone is writing. A device never hears of its own member's locks.
-    - The household refuses another member's change to a held line's text, deleting it or its group, or moving it to another group: "Someone else is writing here." Moving it within its group, and moving or widening its group, still work.
+  - **Locks:** the line someone is writing in, a block, a space's list line or a task's title typed in a list or a document, is theirs until they leave it, and nobody else can change it. Locks are per line, so two people can edit different blocks of one group, or different lines of one list.
+    - They travel on the live lane (`how-do-people-see-who-else-is-on-a-page.md`) and are never stored. A device sends `Lock {line_id}` when the caret comes into a line, again at least every 5 seconds while its person types without `Typing`, and again on entering the page or list or connecting again; and `Unlock {line_id}` when they leave the line, after sending its text. Neither counts towards the day's live limit.
+    - A lock ends 10 seconds after the holder's last `Lock`, `Typing` or saved edit of the line, or when they leave the page or list, lock another line or lose their connection, or the line leaves the list, so a device that goes away can't keep it. Another device of the same member takes it over.
+    - The household sends `Locks {page_id | list_space_id, lines[]}`, each line with its member, to every device on the page or in the list whenever a lock starts or ends there, and to a device that enters where someone is writing. A device never hears of its own member's locks.
+    - The household refuses another member's change to a held line: "Someone else is writing here." On a page, to a block's text, deleting it or its group, or moving it to another group; moving it within its group, and moving or widening its group, still work. In a list, to a line's text, turning it into a task, deleting it or moving it under an item; to a task's title, turning it into a line or deleting it, alone or with others, all or none; moving it within the list, ticking it, and its dates and stickers still work.
     - Others see the line washed in the writer's colour, with their chip at its start, and can't change it.
+  - **Live text:** while someone else is on the same page or in the same list, the writer's device sends `Typing {line_id, text, caret}` as its person types or moves the caret, at most 4 a second, the latest last. `text` is the line's whole Markdown, or a task's title, at most 10,000 Unicode code points; `caret` counts the code points before the caret in the line as typed, without its prefix and escapes, with its stars.
+    - The household passes it on as `Typed {member_id, line_id, text, caret}` to the other members' devices there, only from a member who holds the line or can take it, and never stores it. It takes or renews the line's lock, so a device that sends it sends no `Lock` meanwhile. Faster or longer ones are dropped.
+    - Others see the words as typed and the writer's caret in their colour, until the saved text arrives. Saving is unchanged: the text is sent after a second's pause and when the writer leaves the line.
+    - It counts towards the day's live limit; once that's reached, others see the saves only. Alone, a device sends none.
   - A group that grows past the page's bottom is cut off there and marked; people move, narrow or split it.
 - **Drawing:**
   - Text keeps its size on the page, like paper, and people zoom to read it. It ignores the system's text size, which would break identical layout. A screen reader reads each group through an accessibility element over it.
   - Skia lays text out once, in page points, and only scales the drawing to zoom (#3).
   - Text sits on rows as far apart as a notebook page's guides, 18 points, on every page and on blank paper too. Each line takes whole rows, two for a first or second heading and one for anything else, with its baseline on the guide at their foot, and blocks have no space of their own between them. On a page printed with a notebook's guides, new text starts at the left margin and runs to the right one, and a group moved or narrowed lands on the guides' rows and columns, never past the margin. The rows decide layout only: nothing stored changed when they came in, so text already typed moved onto them and ink beside it stayed where it was.
   - Text is drawn in IBM Plex Sans and emoji in Noto Color Emoji, both bundled with the apps (emoji loaded only when a page has some) and under the SIL Open Font License, so emoji lay out the same everywhere. Which fonts is a design choice.
-
-Not built yet: locks on a space's list lines, heard by everyone in the list, #769.
 
 **Why:**
 - Markdown keeps text simple and portable, and blocks make switching a line's type easy.
@@ -50,6 +52,7 @@ Not built yet: locks on a space's list lines, heard by everyone in the list, #76
 - Text is small, so holding all of it lets notes and search work without opening each page.
 - Every message counts against the free plan's daily requests, so typing is sent on a pause.
 - Merging simultaneous edits to the same text is the hard part of collaborative editing; for a household, locks avoid it at almost no cost.
+- Seeing the words as they're typed makes two people writing one list or page feel like paper they both write on. The whole line each time puts right anything a lost message missed, and the lock means nobody else's change needs merging into it.
 - Ten seconds without typing frees a line someone walked away from soon after, and saying so again every 5 seconds keeps it through typing without a pause, which sends no text, for one request at most every 5 seconds.
 
 **Rejected:**
@@ -63,4 +66,5 @@ Not built yet: locks on a space's list lines, heard by everyone in the list, #76
 - Merging concurrent edits (operational transformation or a text CRDT): complex.
 - The edit made last wins on a whole block, for good: it silently loses someone's text.
 - A lock lasting 30 seconds without typing, or until its holder leaves the line: a line left with the caret in it stays locked (#51).
+- A task's title typed in a list saved on a pause without a lock or live text (#769): two people could rename the same task at once, one silently losing.
 - Locks also heard on the week showing a day's page (#51): nobody types on Calendar pages since #770, so no one on a week edits a day's text.

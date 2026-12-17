@@ -16,6 +16,7 @@ import {
   documentRules,
   type WaitingTask,
 } from "./document";
+import type { ListLive } from "./list-live";
 
 /** Typing in the document of a task or an event: its lines, and what the keyboard and the tools
  *  around them do to them, saved as typing pauses or the caret leaves a line. */
@@ -32,6 +33,7 @@ export function useDocumentEditing({
   item,
   state,
   sync,
+  live,
   readOnly,
   waits,
   onOpen,
@@ -41,6 +43,7 @@ export function useDocumentEditing({
   item: Item;
   state: SyncState;
   sync: HouseholdSync;
+  live: ListLive;
   readOnly: boolean;
   waits?: Waits;
   onOpen: (itemId: string) => void;
@@ -115,6 +118,7 @@ export function useDocumentEditing({
     rules,
     lines,
     editable: !readOnly,
+    held: live.held,
     write: (written) => {
       drafts.dropAll();
       write(written);
@@ -122,7 +126,9 @@ export function useDocumentEditing({
     type: (line) => {
       const asMarkdown = state.listLines.has(line.id);
       drafts.type(line.id, asMarkdown ? markdownOf(line) : line.text);
+      live.typed(line);
     },
+    selected: live.selected,
     leave: (lineId) => drafts.leave(lineId),
     tick: (lineId) => {
       if (items.get(lineId)?.kind === ItemKind.TASK) onTick(lineId);

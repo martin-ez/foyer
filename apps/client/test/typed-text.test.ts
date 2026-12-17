@@ -1,6 +1,13 @@
 import type { TextRun } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
-import { readTypedText, typedTextOf, wrapSelection } from "../src/text/typed-text";
+import {
+  codePointsBefore,
+  indexAfterCodePoints,
+  readTypedText,
+  typedTextOf,
+  wordsIndexOf,
+  wrapSelection,
+} from "../src/text/typed-text";
 
 const plain = (text: string): TextRun => ({ text, bold: false, italic: false });
 const bold = (text: string): TextRun => ({ text, bold: true, italic: false });
@@ -70,5 +77,38 @@ describe("wrapSelection", () => {
       text: "Get ****",
       selection: { start: 6, end: 6 },
     });
+  });
+});
+
+describe("wordsIndexOf", () => {
+  it("counts the words before an index, leaving out the stars that style them", () => {
+    const typed = "Get **oat** milk";
+    expect(wordsIndexOf(typed, 0)).toBe(0);
+    expect(wordsIndexOf(typed, 4)).toBe(4);
+    expect(wordsIndexOf(typed, 6)).toBe(4);
+    expect(wordsIndexOf(typed, 9)).toBe(7);
+    expect(wordsIndexOf(typed, 11)).toBe(7);
+    expect(wordsIndexOf(typed, typed.length)).toBe("Get oat milk".length);
+  });
+
+  it("counts stars that don't style anything as words", () => {
+    expect(wordsIndexOf("2 * 3 = 6", 5)).toBe(5);
+    expect(wordsIndexOf("**open", 6)).toBe(6);
+  });
+});
+
+describe("codePointsBefore and indexAfterCodePoints", () => {
+  it("count characters outside the Basic Multilingual Plane once", () => {
+    const text = "Buy 🍞 and 🧀";
+    const cheese = text.indexOf("🧀");
+    expect(codePointsBefore(text, cheese)).toBe(10);
+    expect(indexAfterCodePoints(text, 10)).toBe(cheese);
+    expect(indexAfterCodePoints(text, 11)).toBe(text.length);
+  });
+
+  it("stop at the text's ends", () => {
+    expect(codePointsBefore("milk", -2)).toBe(0);
+    expect(codePointsBefore("milk", 99)).toBe(4);
+    expect(indexAfterCodePoints("milk", 99)).toBe(4);
   });
 });

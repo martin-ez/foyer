@@ -2,18 +2,23 @@ syntax = "proto3";
 
 package foyer.sync.v1;
 
-// The live lane carries, between devices over the sync connection, who is on which page, where
-// they point, in points from the page's top-left corner, and which lines they write in. It's kept
-// with each connection, never stored, so after a restart devices send Enter and Lock again.
+// The live lane carries, over the sync connection, who is on which page and in which space's list,
+// where they point, in page points, and which lines they write in and what they type there. It's
+// kept with each connection, never stored, so after a restart devices send Enter and Lock again.
 
-// This device is now on a page. Sent on opening a page, and again on returning from the background
-// or connecting again. The household answers every device on the page, this one included, with
-// Here. For a page the member can't see, the device is on no page and the household sends nothing.
+// Where this device is now, replacing the last Enter. Sent on opening a page or a list, and again on
+// returning from the background or connecting again. The household answers every device there with
+// Here, this one included. A page or a space the member can't see is left out, and nobody is told.
 message Enter {
+  // The page the device is on, or empty.
   string page_id = 1;
+  // The space whose lines the device shows, in its list or in the document of a task or an event in
+  // it, or empty. Unset by apps from before lists were on the live lane.
+  string list_space_id = 2;
 }
 
-// This device left its page, or went to the background. The others on the page get a new Here.
+// This device left its page and its list, or went to the background. The others there get a new
+// Here.
 message Leave {}
 
 // Where this device is pointing on its page. Sent only while the household says someone else is on
@@ -24,20 +29,23 @@ message Point {
   double y = 2;
 }
 
-// The other members on a page, sent to every device on it whenever someone enters or leaves it. A
-// device the household hasn't heard from for about a minute is taken off its page.
+// The other members on a page or in a space's list, sent to every device there whenever someone
+// enters or leaves it. A device the household hasn't heard from for about a minute is taken off its
+// page and out of its list.
 message Here {
+  // The page, or empty for a list.
   string page_id = 1;
-  // Each other member on the page once, however many of their devices are on it. Never the
-  // device's own member.
+  // Each other member there once, however many of their devices are. Never the device's own member.
   repeated Presence members = 2;
+  // The space whose list this is, or empty for a page.
+  string list_space_id = 3;
 }
 
-// A member on a page.
+// A member on a page or in a list.
 message Presence {
   string member_id = 1;
   // Where they last pointed on the page, from whichever of their devices pointed last. Unset until
-  // they point, and while the day's limit for positions is reached.
+  // they point, while the day's limit for positions is reached, and in a list.
   Position position = 2;
 }
 
@@ -55,18 +63,18 @@ message Pointed {
   double y = 3;
 }
 
-// The day's limit for positions is reached: stop sending Point until midnight UTC, when the free
-// plan's count of daily requests starts again. Sent to every device when it's reached, and to a
-// device that enters a page or points while it is. Enter and Leave keep working.
+// The day's limit for positions and typing is reached: stop sending Point and Typing until midnight
+// UTC, when the free plan's count of daily requests starts again. Sent to every device when it's
+// reached, and to a device that enters, points or types while it is. Everything else keeps working.
 message LiveLimit {}
 
-// This device's person is writing in a line of typed text, so nobody else can change it. Sent when
-// the caret comes into the line, every 5 seconds while they type, and on entering the page or
-// connecting again. Doesn't count towards the day's limit for positions.
+// This device's person is writing in a line, so nobody else can change it. Sent when the caret
+// comes into the line, every 5 seconds while they type and send no Typing, and on entering the page
+// or list or connecting again. Doesn't count towards the day's limit.
 message Lock {
-  // A text block on the device's page, or a day its week page shows; one it doesn't show is
-  // ignored, and one someone else holds isn't taken: the device is sent Locks again. Held for 10
-  // seconds after the last Lock or saved change, until Unlock, leaving, another Lock or closing.
+  // A text block on the device's page, or a list line or a task, for its title, in its list. Held
+  // for 10 seconds after the last Lock, Typing or saved change, until Unlock, leaving, another Lock
+  // or closing. One it doesn't show is ignored, and one someone else holds isn't taken.
   string line_id = 1;
 }
 
@@ -75,18 +83,45 @@ message Unlock {
   string line_id = 1;
 }
 
-// Who is writing in which lines the device's page shows: its own and, on a week, its days'. Sent to
-// every device on the page whenever a lock starts or ends there, and to a device that enters a page
-// where someone is writing.
+// Who is writing in which lines of the device's page, or of its list. Sent to every device there
+// whenever a lock starts or ends there, and to a device that enters where someone is writing.
 message Locks {
+  // The page, or empty for a list.
   string page_id = 1;
   // Each line someone else is writing in, never one the device's own member holds.
   repeated LineLock lines = 2;
+  // The space whose list this is, or empty for a page.
+  string list_space_id = 3;
 }
 
-// A line of typed text a member is writing in. The household refuses others' changes to its text,
-// deleting it or its group, and moving it into another group.
+// A line a member is writing in. The household refuses others' changes to its text, deleting it,
+// turning it into another kind of line, and moving a text block into another group or a list line
+// under an item.
 message LineLock {
   string line_id = 1;
   string member_id = 2;
+}
+
+// What this device's person is typing in a line, sent only while someone else is there, at most 4
+// times a second, and never stored. Takes or renews the lock, as Lock does, and counts towards the
+// day's limit. The household passes it on as Typed, unless someone else holds the line.
+message Typing {
+  // A line the device could lock: a text block on its page, or a list line or a task in its list.
+  string line_id = 1;
+  // The line as it would be saved now: a text block's or list line's Markdown, or a task's title,
+  // at most 10,000 Unicode code points.
+  string text = 2;
+  // Where the caret is, in Unicode code points from the start of the line as typed: its text
+  // without the kind's prefix and escapes, with stars for bold and italic.
+  uint32 caret = 3;
+}
+
+// What another member is typing in a line of the device's page or list, passed on from their
+// Typing. It holds until the next Typed for the line, or the saved line arrives once their lock
+// ends.
+message Typed {
+  string member_id = 1;
+  string line_id = 2;
+  string text = 3;
+  uint32 caret = 4;
 }
