@@ -4,6 +4,7 @@ import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
 import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
 import { newNote, openNotebookOf } from "./notes";
+import { openFoyerAgain } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -200,6 +201,44 @@ test("unfolds a folded heading to show a task typed under it, and reads all done
   }
   await heading.hover();
   await expect(page.getByText("all done", { exact: true })).toBeVisible();
+});
+
+test("folds a heading all done the day before once its list is opened again, never while it shows, and only once", async ({
+  page,
+}) => {
+  const real = new Date();
+  await page.clock.install({
+    time: new Date(real.getFullYear(), real.getMonth(), real.getDate(), 23, 57),
+  });
+  await page.reload();
+  await upToDate(page);
+  await openSpace(page, space);
+  await page.getByRole("list", { name: space }).getByRole("textbox").first().click();
+  await page.keyboard.type("## Spring planting");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Order bulbs");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await page.getByRole("checkbox", { name: "Done: Order bulbs", exact: true }).click();
+  await saved(page);
+  const written = await listLines(page, space);
+
+  await page.clock.fastForward("04:00");
+  await page.clock.runFor(2000);
+  await openFoyerAgain(page);
+  await upToDate(page);
+  await expect.poll(() => listLines(page, space)).toEqual(written);
+
+  await openToday(page);
+  await openSpace(page, space);
+  await expect.poll(() => listLines(page, space)).toEqual(["Spring planting"]);
+  await expect(page.getByText("all done", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Unfold Spring planting", exact: true }).click();
+  await expect.poll(() => listLines(page, space)).toEqual(written);
+
+  await openToday(page);
+  await openSpace(page, space);
+  await expect.poll(() => listLines(page, space)).toEqual(written);
 });
 
 test("ticks a task in its place, and opens it from its line", async ({ page }, testInfo) => {
