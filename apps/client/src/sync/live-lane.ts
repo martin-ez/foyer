@@ -282,7 +282,10 @@ export class LiveLane {
         const { pageId, listSpaceId, members } = message.value;
         if (listSpaceId !== "") {
           if (listSpaceId !== this.#listSpaceId || !this.#isThere()) return true;
-          this.#inList = members.map(({ memberId }) => memberId);
+          this.#inList = sameOrNewList(
+            this.#inList,
+            members.map(({ memberId }) => memberId),
+          );
           this.#showAgain();
           break;
         }
@@ -314,10 +317,10 @@ export class LiveLane {
         const lines = message.value.lines.map(({ lineId, memberId }) => ({ lineId, memberId }));
         if (listSpaceId !== "") {
           if (listSpaceId !== this.#listSpaceId || !this.#isThere()) return true;
-          this.#listHeld = lines;
+          this.#listHeld = sameOrNewList(this.#listHeld, lines);
         } else {
           if (pageId !== this.#pageId || !this.#isThere()) return true;
-          this.#held = lines;
+          this.#held = sameOrNewList(this.#held, lines);
         }
         this.#keepLiveLines();
         break;
@@ -499,6 +502,16 @@ function sameOrNew<Slice extends object>(was: Slice, next: Slice): Slice {
     return a.size === b.size && [...b].every(([lineId, live]) => a.get(lineId) === live);
   });
   return same ? was : next;
+}
+
+function sameOrNewList<List extends readonly (string | HeldLine)[]>(was: List, next: List): List {
+  const same = was.length === next.length && next.every((each, index) => sameIn(each, was[index]));
+  return same ? was : next;
+}
+
+function sameIn(a: string | HeldLine, b: string | HeldLine | undefined): boolean {
+  if (typeof a === "string" || typeof b !== "object") return a === b;
+  return a.lineId === b.lineId && a.memberId === b.memberId;
 }
 
 function sameTyping(a: Typing, b: Typing): boolean {

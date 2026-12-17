@@ -16,7 +16,7 @@ import { colours, families, listLooks, listText, sizes, textStyle } from "../des
 import { pagesOfNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
-import { useCovered, useInFront, useViewSettled } from "../shell/in-front";
+import { useInFront, useViewSettled } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
 import { useToday } from "../shell/today";
@@ -50,7 +50,7 @@ import {
   withWaiting,
   writeList,
 } from "./list-document";
-import { useListLive, useListWriting } from "./list-live";
+import { ListOnLane, useListLive } from "./list-live";
 import { SecondLine } from "./list-row";
 import { currentOccurrence } from "./repeats";
 import { type RowDetail, rowDetails } from "./row-details";
@@ -74,11 +74,10 @@ export function SpaceList({
   const open = useOpenItem();
   const today = useToday();
   const inFront = useInFront();
-  const covered = useCovered();
   const settled = useViewSettled();
   const keyboard = useTouchKeyboard();
   const editable = !archived && state.status === "up-to-date";
-  const live = useListLive(spaceId, inFront && !covered, state, sync);
+  const live = useListLive(spaceId, state, sync);
 
   const repeatingShown = useRef(new Map<string, Item>());
   const kept = inFront
@@ -205,7 +204,6 @@ export function SpaceList({
     },
   };
   const typing = useLineTyping(place);
-  useListWriting(live, typing, state, sync, editable);
 
   const headingsNow = () => {
     const now = sync.getState();
@@ -295,6 +293,7 @@ export function SpaceList({
 
   return (
     <View>
+      <ListOnLane live={live} typing={typing} state={state} sync={sync} editable={editable} />
       <View role="list" aria-label={name}>
         <LineEditor
           typing={typing}

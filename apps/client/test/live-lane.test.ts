@@ -420,6 +420,17 @@ describe("the lines others write in", () => {
     expect(lane.getState().held).toEqual([]);
   });
 
+  it("keeps its page's state the same while the household repeats who is writing where", () => {
+    lane.connected();
+    lane.enter(today);
+    locks(today);
+    const page = lane.getPageState();
+
+    locks(today);
+
+    expect(lane.getPageState()).toBe(page);
+  });
+
   it("ignores the lines of a page it isn't on", () => {
     lane.connected();
     lane.enter(tomorrow);
@@ -555,6 +566,22 @@ describe("the space's list the device is in", () => {
 
     expect(lane.getState().listHeld).toEqual([{ lineId: seeds, memberId: sam }]);
     expect(lane.getState().held).toEqual([]);
+  });
+
+  it("keeps its list's state the same while the household repeats who is there and writing", () => {
+    const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+    lane.connected();
+    lane.enterList(home);
+    inList(home, sam);
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+    const list = lane.getListState();
+
+    inList(home, sam);
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+    expect(lane.getListState()).toBe(list);
+
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: kim }] } });
+    expect(lane.getListState().listHeld).toEqual([{ lineId: seeds, memberId: kim }]);
   });
 
   it("forgets who is in the list when it leaves it, and enters it again after connecting", () => {

@@ -15,7 +15,7 @@ import {
   documentRules,
   type WaitingTask,
 } from "./document";
-import { type ListLive, useListWriting } from "./list-live";
+import type { ListLive } from "./list-live";
 
 /** Typing in the document of a task or an event: its lines, and what the keyboard and the tools
  *  around them do to them, saved as typing pauses or the caret leaves a line. */
@@ -150,7 +150,6 @@ export function useDocumentEditing({
     },
   };
   const typing = useLineTyping(place);
-  useListWriting(live, typing, state, sync, !readOnly && state.status === "up-to-date");
 
   const [first] = useState(() => (startsTyping && !readOnly ? lines.at(-1) : undefined));
   // biome-ignore lint/correctness/useExhaustiveDependencies: the caret waits once, as it opens.

@@ -1,5 +1,6 @@
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCovered, useInFront } from "../shell/in-front";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import type { HeldLine, LiveLine } from "../sync/live-lane";
 import { useLiveList } from "../sync/use-live-page";
@@ -14,8 +15,6 @@ import type { LiveTyping, Writers } from "../text/writer-mark";
  *  to see as they type. */
 export type ListLive = {
   readonly spaceId: string;
-  /** Whether the device shows the lines now, in front. */
-  readonly on: boolean;
   readonly writers: Writers;
   /** The lines someone else is writing in, which nothing here changes meanwhile. */
   readonly held: ReadonlySet<string>;
@@ -32,15 +31,9 @@ export type ListLive = {
 const noneHeld: HeldLine[] = [];
 const nothingLive: ReadonlyMap<string, LiveLine> = new Map();
 
-/** Puts the device in the list of the space `spaceId` on the live lane while it's `on` showing its
- *  lines, and follows who else writes where in it and what they type. */
-export function useListLive(
-  spaceId: string,
-  on: boolean,
-  state: SyncState,
-  sync: HouseholdSync,
-): ListLive {
-  useLiveList(sync.live, spaceId, on);
+/** Follows who else writes where in the list of the space `spaceId` and what they type, once
+ *  `ListOnLane` puts the device in it. */
+export function useListLive(spaceId: string, state: SyncState, sync: HouseholdSync): ListLive {
   const lane = useSyncExternalStore(sync.live.subscribe, sync.live.getListState);
   const inList = lane.listSpaceId === spaceId;
   const heldLines = inList ? lane.listHeld : noneHeld;
@@ -59,7 +52,6 @@ export function useListLive(
 
   return {
     spaceId,
-    on,
     writers,
     held,
     live: (line) => {
@@ -89,10 +81,31 @@ export function useListLive(
   };
 }
 
-/** Keeps the line the caret is in the device's person's while they're in it, as `live` shows
- *  the lines and `editable` lets them change them, and shows the others what's in it and where the
- *  caret is as they come in. */
-export function useListWriting(
+/** Puts the device in the list `live` follows while the view showing its lines is in front and
+ *  uncovered, and keeps the line the caret is in its person's while `editable`. Renders nothing, so
+ *  layers coming over the view re-render only it. */
+export function ListOnLane({
+  live,
+  typing,
+  state,
+  sync,
+  editable,
+}: {
+  live: ListLive;
+  typing: LineTyping;
+  state: SyncState;
+  sync: HouseholdSync;
+  editable: boolean;
+}): null {
+  const inFront = useInFront();
+  const covered = useCovered();
+  const on = inFront && !covered;
+  useLiveList(sync.live, live.spaceId, on);
+  useListWriting(live, typing, state, sync, editable && on);
+  return null;
+}
+
+function useListWriting(
   live: ListLive,
   typing: LineTyping,
   state: SyncState,
@@ -103,7 +116,6 @@ export function useListWriting(
   const caretLineId = typing.caretLineId;
   const writingIn =
     editable &&
-    live.on &&
     caretLineId !== null &&
     spaceOfLine(state, caretLineId) === live.spaceId &&
     !live.held.has(caretLineId)
