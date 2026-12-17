@@ -23,7 +23,7 @@ import { CardsGallery } from "../cards/cards-gallery";
 import { CarriesToSpaces } from "../cards/space-tray";
 import { Button } from "../design/buttons";
 import { clipped, text, textState, useLayout } from "../design/styles";
-import { colours, lines, sizes, spacing } from "../design/tokens";
+import { colours, lines, spacing } from "../design/tokens";
 import { CapturedNote } from "../notebook/captured-note";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { ItemPage, layerLabel } from "../tasks/item-page";
@@ -34,6 +34,7 @@ import {
   CapturePlaceContext,
   type CaptureStarts,
   type CornerHolds,
+  useCaptureCorner,
   useCapturePlace,
   useCaptureStart,
   useCornerHeld,
@@ -293,10 +294,10 @@ function StartedCapture({ starts, onClose }: { starts: CaptureStarts; onClose: (
 }
 
 function CaptureCorner({ corner, capture }: { corner: CornerHolds; capture: CapturePlace }) {
-  const { device } = useLayout();
+  const place = useCaptureCorner();
   if (useCornerHeld(corner)) return null;
   return (
-    <View style={[styles.inCorner, sizes.captureCorner[device]]}>
+    <View style={[styles.inCorner, place]}>
       <CaptureInCorner capture={capture} />
     </View>
   );

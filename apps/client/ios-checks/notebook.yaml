@@ -20,12 +20,18 @@ name: Makes a note by typing after a tap on its paper, draws on it with the mous
 - takeScreenshot: notebook-typing-ipad
 - tapOn: "Done: put the keyboard away"
 - assertVisible: ${output.words}
-- openLink: foyer://dev/pencil?mouse=1
+- runFlow:
+    file: steps/choose-pencil.yaml
+    env:
+      CHOICE: mouse=1
 - swipe:
     start: 30%, 55%
     end: 70%, 60%
     duration: 800
-- openLink: foyer://dev/pencil?mouse=0
+- runFlow:
+    file: steps/choose-pencil.yaml
+    env:
+      CHOICE: mouse=0
 - tapOn: Add page
 - assertVisible: Note, .*, page 2
 - takeScreenshot: notebook-added-page-ipad

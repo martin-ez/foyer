@@ -57,7 +57,10 @@ onFlowComplete:
     start: 60%, 29%
     end: 60%, 41%
     duration: 1500
-- openLink: foyer://dev/pencil?mouse=1
+- runFlow:
+    file: steps/choose-pencil.yaml
+    env:
+      CHOICE: mouse=1
 - swipe:
     start: 58%, 45%
     end: 88%, 46%
@@ -129,7 +132,10 @@ onFlowComplete:
 - tapOn: Delete task
 - tapOn: Delete
 - assertNotVisible: Close ${output.task}
-- openLink: foyer://dev/pencil?mouse=1&tool=eraser
+- runFlow:
+    file: steps/choose-pencil.yaml
+    env:
+      CHOICE: mouse=1&tool=eraser
 - swipe:
     start: 75%, 42%
     end: 75%, 49%

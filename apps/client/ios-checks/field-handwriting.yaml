@@ -9,7 +9,10 @@ name: Turns a stroke written in the capture's line into typed text, and adds it
     file: steps/open-card.yaml
     env:
       CARD: Calendar
-- openLink: foyer://dev/pencil?mouse=1
+- runFlow:
+    file: steps/choose-pencil.yaml
+    env:
+      CHOICE: mouse=1
 - tapOn: Capture
 - swipe:
     from:
