@@ -48,9 +48,9 @@ import { type StepWidths, spreadOf, stepSlop, widthAt } from "./zoom-steps";
  *  at it or closer. */
 export type Spread = "beside" | "spread" | "edge";
 
-/** A view's page, `children`, beside its list on a wide screen, under its bar, which holds the
- *  page's tools, with sheets over the list. It zooms in steps, over the list and then edge to edge.
- *  Otherwise, the title, which then holds the tools, the list and the page stack. */
+/** A view's page, `children`, beside its list on a wide screen, under its bar, with sheets over
+ *  the list. It zooms in steps, over the list and then edge to edge. Otherwise, the title, the list
+ *  and the page stack. */
 export function PageBesideList({
   kind,
   beside = true,
