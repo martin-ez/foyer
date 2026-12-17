@@ -154,7 +154,12 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
             onHolding={setHolding}
           />
         ) : (
-          <SpaceList spaceId={spaceId} name={name} archived={archived} />
+          <SpaceList
+            spaceId={spaceId}
+            name={name}
+            archived={archived}
+            showDone={shownSpace.showDone}
+          />
         )}
       </ScrollView>
     </Printed>

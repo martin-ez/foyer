@@ -6,17 +6,27 @@ import { StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { describe, expect, it } from "vitest";
 import {
+  allDoneHeadings,
+  hiddenDone,
   type ListDocument,
   listDocument,
   listRules,
   newTaskSpots,
   subtaskCounts,
   whatItemsHold,
+  withHidden,
   withWaiting,
   writeList,
 } from "../src/tasks/list-document";
 import type { Line } from "../src/text/lines";
-import { pressReturn, stepIn, type Typing, turnInto } from "../src/text/lines";
+import {
+  deleteLine,
+  moveLines,
+  pressReturn,
+  stepIn,
+  type Typing,
+  turnInto,
+} from "../src/text/lines";
 
 const space = "space";
 
@@ -438,5 +448,98 @@ describe("where a list offers a new task", () => {
   it("offers none under a heading with nothing under it", () => {
     expect(newTaskSpots(lines("heading2", "heading2", "task"))).toEqual(["l2"]);
     expect(newTaskSpots(lines("heading1"))).toEqual([]);
+  });
+});
+
+describe("a list hiding its done tasks", () => {
+  const items = [
+    task("paint", "V"),
+    task("brushes", "V", { parentId: "paint" }),
+    task("tape", "W", { parentId: "paint" }),
+    task("rollers", "X", { parentId: "paint" }),
+    task("shed", "W"),
+    task("roof", "V", { parentId: "shed" }),
+    task("fence", "X"),
+    create(ItemSchema, { id: "plans", kind: ItemKind.NOTE, spaceId: space, position: "Y" }),
+    task("seeds", "V", { parentId: "plans" }),
+  ];
+  const lines = [line("spring", "# Spring", "U"), line("autumn", "# Autumn", "Xa")];
+  const document = listDocument(space, items, lines);
+  const nothing = new Map<string, string>();
+  const shownOf = (hidden: ReadonlySet<string>) =>
+    document.lines.filter(({ id }) => !hidden.has(id));
+
+  it("hides done tasks, and a done task's item only once everything under it hides", () => {
+    const done = new Set(["tape", "shed", "roof", "fence", "plans", "paint"]);
+    expect([...hiddenDone(document, done)].sort()).toEqual(["fence", "roof", "shed", "tape"]);
+  });
+
+  it("never hides a task still to do, a note or a line of text", () => {
+    expect(hiddenDone(document, new Set(["plans", "spring", "seeds"]))).toEqual(new Set(["seeds"]));
+    expect(hiddenDone(document, new Set())).toEqual(new Set());
+  });
+
+  it("changes nothing when what's shown is written as it is", () => {
+    const hidden = new Set(["tape", "fence"]);
+    const typed = withHidden(document, shownOf(hidden), hidden);
+    expect(typed).toEqual(document.lines);
+    expect(writeList(document, typed, nothing).edits).toEqual([]);
+  });
+
+  it("writes only what was typed around hidden tasks", () => {
+    const hidden = new Set(["tape", "fence"]);
+    const typed = shownOf(hidden).map((each) =>
+      each.id === "rollers" ? { ...each, text: "Rollers" } : each,
+    );
+    expect(writeList(document, withHidden(document, typed, hidden), nothing).edits).toEqual([
+      { kind: "retitle", itemId: "rollers", title: "Rollers" },
+    ]);
+  });
+
+  it("steps a task in under the line shown above it, not under a hidden task", () => {
+    const hidden = new Set(["tape"]);
+    const shown = shownOf(hidden);
+    const typing: Typing = { ...typingIn(document, "rollers"), lines: shown };
+    const stepped = stepIn(typing, listRules(document, nothing), 1);
+    const written = writeList(document, withHidden(document, stepped.lines, hidden), nothing);
+    expect(written.edits).toEqual([
+      expect.objectContaining({ kind: "placeItem", itemId: "rollers", parentId: "brushes" }),
+    ]);
+  });
+
+  it("keeps a hidden task under its item as the item moves and steps", () => {
+    const hidden = new Set(["roof"]);
+    const typing: Typing = { ...typingIn(document, "shed"), lines: shownOf(hidden) };
+    const moved = moveLines(typing, -1);
+    const typed = withHidden(document, moved.lines, hidden);
+    expect(drawn(typed).slice(1, 3)).toEqual(["[ ] shed", "  [ ] roof"]);
+    const edits = writeList(document, typed, nothing).edits;
+    expect(edits.map(({ kind }) => kind)).toEqual(["placeItem"]);
+    expect(edits[0]).toEqual(expect.objectContaining({ itemId: "shed", parentId: "" }));
+  });
+
+  it("deletes a hidden task with its item, and keeps one whose neighbours are deleted", () => {
+    const hidden = new Set(["roof", "tape"]);
+    const rules = listRules(document, nothing);
+    const shown: Typing = { ...typingIn(document, "shed"), lines: shownOf(hidden) };
+    const withoutShed = deleteLine(shown, rules, "shed");
+    const withoutBrushes = deleteLine(withoutShed, rules, "brushes");
+    const written = writeList(
+      document,
+      withHidden(document, withoutBrushes.lines, hidden),
+      nothing,
+    );
+    expect(written.edits).toEqual([
+      { kind: "deleteItem", itemId: "brushes" },
+      { kind: "deleteItem", itemId: "roof" },
+      { kind: "deleteItem", itemId: "shed" },
+    ]);
+  });
+
+  it("says a heading is all done while every task in its section is hidden", () => {
+    const spring = ["paint", "brushes", "tape", "rollers", "shed", "roof", "fence"];
+    expect(allDoneHeadings(document.lines, new Set(["seeds"]))).toEqual(new Set(["autumn"]));
+    expect(allDoneHeadings(document.lines, new Set(spring))).toEqual(new Set(["spring"]));
+    expect(allDoneHeadings(document.lines, new Set(["fence"]))).toEqual(new Set());
   });
 });

@@ -17,7 +17,7 @@ import { takesHandwriting } from "../ink/field-handwriting";
 import { pagesOfNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
-import { useInFront, useViewSettled } from "../shell/in-front";
+import { useCovered, useInFront, useViewSettled } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
 import { useToday } from "../shell/today";
@@ -41,6 +41,8 @@ import {
 } from "./heading-folds";
 import { ChangeSheet } from "./item-sheets";
 import {
+  allDoneHeadings,
+  hiddenDone,
   isItemLine,
   type ListWrite,
   listDocument,
@@ -49,6 +51,7 @@ import {
   subtaskCounts,
   type WaitingLine,
   whatItemsHold,
+  withHidden,
   withWaiting,
   writeList,
 } from "./list-document";
@@ -66,16 +69,22 @@ export function SpaceList({
   spaceId,
   name,
   archived,
+  showDone,
 }: {
   spaceId: string;
   name: string;
   archived: boolean;
+  /** Unless it's set, done tasks are left off, counted at the foot with Show to lay them back for
+   *  the visit; a task ticked while the list is looked at folds away once it's left or untouched. */
+  showDone: boolean;
 }) {
   const { state, sync, member } = useHousehold();
   const tick = useTick();
   const open = useOpenItem();
   const today = useToday();
   const inFront = useInFront();
+  const covered = useCovered();
+  const looking = inFront && !covered;
   const settled = useViewSettled();
   const keyboard = useTouchKeyboard();
   const editable = !archived && state.status === "up-to-date";
@@ -85,11 +94,41 @@ export function SpaceList({
     ? tickedSinceShown(repeatingShown.current, state.items, state.completions.values())
     : new Map<string, { item: Item; doneBy: string }>();
   const items = [...state.items.values()].map((item) => kept.get(item.id)?.item ?? item);
+  const finished = whoTicked(state.items, state.completions.values());
   const ticked = new Map([
-    ...whoTicked(state.items, state.completions.values()),
+    ...finished,
     ...[...kept].map(([id, { doneBy }]) => [id, doneBy] as const),
   ]);
   const document = listDocument(spaceId, items, state.listLines.values());
+
+  const hideable = hiddenDone(document, new Set(finished.keys()));
+  const [revealed, setRevealed] = useState(false);
+  const [revealedWith, setRevealedWith] = useState(showDone);
+  if (revealed && (!inFront || revealedWith !== showDone)) setRevealed(false);
+  if (revealedWith !== showDone) setRevealedWith(showDone);
+  const hiding = !showDone && !revealed;
+  const [lingering, setLingering] = useState(noIds);
+  const [folding, setFolding] = useState(noIds);
+  if ((!looking || !hiding) && (lingering.size > 0 || folding.size > 0)) {
+    setLingering(noIds);
+    setFolding(noIds);
+  }
+  const shownBefore = useRef(noIds);
+  const [seen, setSeen] = useState({ hideable, hiding });
+  if (seen.hiding !== hiding || !sameIds(seen.hideable, hideable)) {
+    setSeen({ hideable, hiding });
+    const newly = [...hideable].filter(
+      (id) => shownBefore.current.has(id) && !(seen.hiding && seen.hideable.has(id)),
+    );
+    if (looking && hiding && state.status === "up-to-date" && newly.length > 0) {
+      if (!seen.hiding && folding.size === 0) setFolding(new Set(newly));
+      else setLingering(new Set([...lingering, ...newly]));
+    }
+  }
+  const hidden = hiding
+    ? new Set([...hideable].filter((id) => !lingering.has(id) && !folding.has(id)))
+    : noIds;
+  const allDone = hiding ? allDoneHeadings(document.lines, hidden) : noIds;
   useEffect(() => {
     const repeating = [...document.stored.values()].flatMap((at) =>
       at.kind === "item" && at.item.repeat !== "" ? [at.item] : [],
@@ -107,13 +146,17 @@ export function SpaceList({
   const folds = useSyncExternalStore(onFoldsChanged, () => headingFoldsOf(member.id));
   const [tuck, setTuck] = useState<LineTuck | null>(null);
   const tucks = useRef(0);
-  const whole = withWaiting(document.lines, waiting);
+  const full = withWaiting(document.lines, waiting);
+  const whole = full.filter(({ id }) => !hidden.has(id));
   const folded = tuck?.way === "away" ? without(folds.folded, tuck.under) : folds.folded;
   const foldedList = foldLines(whole, folded);
   const shown = foldedList.shown;
+  useLayoutEffect(() => {
+    shownBefore.current = new Set(shown.map(({ id }) => id));
+  });
   const lines: readonly Line[] =
     shown.length > 0 ? shown : [{ id: firstId, kind: "paragraph", depth: 0, text: "" }];
-  const left = leftToDo(whole, (lineId) => ticked.has(lineId));
+  const left = leftToDo(full, (lineId) => ticked.has(lineId));
   const [asking, setAsking] = useState<ListWrite | null>(null);
   const [changing, setChanging] = useState<string | null>(null);
 
@@ -144,10 +187,11 @@ export function SpaceList({
     setWaiting(written.waiting);
   };
   const write = (next: readonly Line[]) => {
+    touched();
     const all = unfoldLines(next, foldedList, lines);
     const opened = unfoldedBy(all, folded, foldedList);
     if (opened.length > 0) foldHeadings(member.id, { unfold: opened });
-    const written = writeList(document, all, holding);
+    const written = writeList(document, withHidden(document, all, hidden), holding);
     if (written.losing.length > 0) setAsking(written);
     else apply(written);
   };
@@ -162,6 +206,7 @@ export function SpaceList({
     editable,
     write,
     type: (line) => {
+      touched();
       const at = document.stored.get(line.id);
       const same = at && (at.kind === "item") === isItemLine(line.kind);
       if (!at || !same) {
@@ -181,6 +226,7 @@ export function SpaceList({
       ? undefined
       : (lineId) => {
           if (!stored(lineId)) return;
+          touched();
           const was = kept.get(lineId)?.item;
           tick(lineId, !ticked.has(lineId), was ? currentOccurrence(was) : undefined);
         },
@@ -202,6 +248,28 @@ export function SpaceList({
     },
   };
   const typing = useLineTyping(place);
+
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const foldIdle = useRef(() => {});
+  foldIdle.current = () => {
+    if (lingering.size === 0) return;
+    if (folding.size > 0) {
+      touched();
+      return;
+    }
+    const waiting = (id: string) => id === typing.caretLineId && hideable.has(id);
+    setLingering(new Set([...lingering].filter(waiting)));
+    const shutting = [...lingering].filter((id) => !waiting(id) && hideable.has(id));
+    if (shutting.length > 0) setFolding(new Set(shutting));
+  };
+  function touched() {
+    clearTimeout(idle.current);
+    if (lingering.size === 0) return;
+    idle.current = setTimeout(() => foldIdle.current(), lingersForMs);
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a task ticked starts the wait again.
+  useEffect(() => touched(), [lingering]);
+  useEffect(() => () => clearTimeout(idle.current), []);
 
   const headingsNow = () => {
     const now = sync.getState();
@@ -240,7 +308,7 @@ export function SpaceList({
     if (looking || state.status !== "up-to-date") return;
     if (![...left.values()].some(({ open }) => open === 0)) return;
     const days = daysTicked(state.items, state.completions.values());
-    const done = doneBefore(whole, (lineId) => days.get(lineId) ?? null, today);
+    const done = doneBefore(full, (lineId) => days.get(lineId) ?? null, today);
     const due = new Map([...done].filter(([id, day]) => folds.themselves.get(id) !== day));
     if (due.size > 0) foldHeadings(member.id, { fold: [...due.keys()], themselves: due });
   });
@@ -301,7 +369,13 @@ export function SpaceList({
   const changed = changing === null ? undefined : state.items.get(changing);
 
   return (
-    <View style={styles.list}>
+    <View
+      style={styles.list}
+      onStartShouldSetResponderCapture={() => {
+        touched();
+        return false;
+      }}
+    >
       <View role="list" aria-label={name}>
         <LineEditor
           typing={typing}
@@ -309,6 +383,13 @@ export function SpaceList({
           handwriting
           looks={looks}
           editable={editable}
+          folding={folding}
+          onFolded={() => setFolding(noIds)}
+          foot={
+            hidden.size > 0 ? (
+              <HiddenFoot count={hidden.size} onShow={() => setRevealed(true)} />
+            ) : undefined
+          }
           doneBy={(lineId) => {
             const by = ticked.get(lineId);
             if (by === undefined) return null;
@@ -331,7 +412,7 @@ export function SpaceList({
                 title={line.text}
                 folded={isFolded}
                 left={left.get(line.id)}
-                shown={isFolded || near}
+                shown={isFolded || near || allDone.has(line.id)}
                 onFold={() => fold(line.id)}
               />
             );
@@ -390,6 +471,31 @@ export function SpaceList({
     </View>
   );
 }
+
+function HiddenFoot({ count, onShow }: { count: number; onShow: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count === 1 ? "Show the done task" : `Show the ${count} done tasks`}
+      onPress={onShow}
+      style={styles.hidden}
+    >
+      <View style={styles.tick}>
+        <Picture picture="tick" size={sizes.mark.small} colour={colours.outline} />
+      </View>
+      <Text style={styles.hiddenWords}>
+        {count} done, hidden · <Text style={styles.show}>Show</Text>
+      </Text>
+    </Pressable>
+  );
+}
+
+function sameIds(one: ReadonlySet<string>, other: ReadonlySet<string>): boolean {
+  return one.size === other.size && [...one].every((id) => other.has(id));
+}
+
+const lingersForMs = 4_000;
+const noIds: ReadonlySet<string> = new Set();
 
 function without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   if (!ids.has(id)) return ids;
@@ -527,4 +633,14 @@ const styles = StyleSheet.create({
   plus: { paddingLeft: (listText.ring - sizes.mark.small) / 2 },
   subtasks: { flexDirection: "row", alignItems: "center", gap: listText.subtasks.gap },
   newTaskWords: textStyle(listText.newTask.look),
+  hidden: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    paddingTop: listText.hidden.above,
+    paddingBottom: listText.hidden.below,
+  },
+  tick: { width: listText.step, paddingLeft: (listText.ring - sizes.mark.small) / 2 },
+  hiddenWords: textStyle(listText.hidden.look),
+  show: { textDecorationLine: "underline" },
 });

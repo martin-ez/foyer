@@ -27,7 +27,7 @@ Decided in #753 and #772
 - **Bold and italic** apply only to text and headings: on a task's line they're dimmed, and titles stay plain text everywhere.
 - **Done tasks** show in a space's list unless the space hides them, the same for everyone in it (`what-is-a-space-and-who-can-see-it.md`). Lines never hide.
 
-Not built yet: hiding done tasks, #760; a task showing only its items in a space's list, #774.
+Not built yet: a task showing only its items in a space's list, #774.
 
 **Why:**
 - People plan in a list the way they write a page: a heading, a few notes, the tasks under them. One order for lines and items lets dragging, ⌥↑ and ⌥↓, and Tab move either the same way, and moving one changes only its own position.
