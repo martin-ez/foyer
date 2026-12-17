@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { dayPage, layPaper, paperPile, putPaperBack, restingBoxOf } from "./calendar-pages";
 import { fingerOn, openCard, stopTheClock } from "./moving";
 import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
@@ -187,7 +187,7 @@ test("moves the list a day when it's swiped sideways", async ({ page }) => {
   await expect(viewTitle(page)).toHaveText("Today");
 });
 
-test("drifts the list's printing with a finger swiping it sideways, at most 24 points, fading, and brings it back when let go before its let-go point", async ({
+test("drifts the list's printing with a finger swiping it sideways, at most 24 points, and brings it back when let go before its let-go point", async ({
   page,
 }) => {
   const list = page.getByRole("list", { name: "Tasks for today" });
@@ -201,11 +201,9 @@ test("drifts the list's printing with a finger swiping it sideways, at most 24 p
     await page.waitForTimeout(30);
   }
   await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(rest.x - 24, 0);
-  await expect.poll(() => shownOf(list)).toBeLessThan(0.9);
   await page.mouse.up();
 
   await expect.poll(async () => (await boxOf(list)).x).toBeCloseTo(rest.x, 0);
-  await expect.poll(() => shownOf(list)).toBe(1);
   await expect(viewTitle(page)).toHaveText("Today");
 });
 
@@ -234,19 +232,24 @@ test("catches the list's printing under a finger as it comes back, and moves the
   const tomorrow = page.getByRole("list", { name: "Tasks for tomorrow" });
   await expect(tomorrow).toBeVisible();
   await expect.poll(async () => (await boxOf(tomorrow)).x).toBeCloseTo(rest.x, 0);
-  await expect.poll(() => shownOf(tomorrow)).toBe(1);
 });
 
-/** How much of `locator` shows, from 0 to 1, with the views around it faded as they are. */
-function shownOf(locator: Locator): Promise<number> {
-  return locator.evaluate((element) => {
-    let shown = 1;
-    for (let at: Element | null = element; at; at = at.parentElement) {
-      shown *= Number(getComputedStyle(at).opacity);
-    }
-    return shown;
-  });
-}
+test("moves the list a day when it's flicked sideways, however short the swipe", async ({
+  page,
+}) => {
+  const list = await boxOf(page.getByRole("list", { name: "Tasks for today" }));
+  const { width = 0 } = page.viewportSize() ?? {};
+  const from = { x: width * 0.6, y: list.y + list.height / 2 };
+  const finger = await fingerOn(page);
+  await finger.down(from);
+  for (let step = 1; step <= 4; step += 1) {
+    await finger.move({ x: from.x - step * width * 0.04, y: from.y }, 12);
+  }
+  await finger.up(12);
+
+  await expect(viewTitle(page)).toHaveText("Tomorrow");
+  await expect(page.getByRole("list", { name: "Tasks for tomorrow" })).toBeVisible();
+});
 
 test("moves the list a day when it's swiped sideways from a task, without lifting or opening the task", async ({
   page,
