@@ -4,9 +4,9 @@ import type { Curve, Pace } from "./tokens";
  *  between them and carrying on past the ends, as `Animated`'s `interpolate` does. */
 export type Track = { at: readonly number[]; is: readonly number[] };
 
-/** How a view looks as a motion's value changes: how far it's moved, how much it's grown, or grown
- *  in height alone, and how much it shows. Nothing else, so that a move never lays the page out or
- *  paints it again. */
+/** How a view looks as a motion's value changes: how far it's moved, how much it's grown, every way
+ *  or only in height, and how much it shows. Nothing else, so that a move never lays the page out
+ *  or paints it again. */
 export type MovedLook = Partial<
   Record<"translateX" | "translateY" | "scale" | "scaleY" | "opacity", Track>
 >;

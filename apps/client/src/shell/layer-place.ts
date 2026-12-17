@@ -3,32 +3,34 @@ import { layers, pile, sizes } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { Point, Size } from "../page/sheet-camera";
 
-/** Where an item's page opened as a layer lies in front of the view, and where its Close button
- *  is, in the view's points. */
+/** Where an item opened as a layer lies in front of the view, and where its Close button is, in
+ *  the view's points. */
 export type LayerPlace = { page: Box; close: Point };
 
 const steps = 3;
 
 /** Where the layer `depth` layers above the first lies in `view`: on a wide screen as tall as it
- *  allows, in its middle, Close beside its top-right corner; on a phone at its foot, full width,
- *  Close above its corner, or the whole view while `whole`. Each on top steps right and down. */
+ *  allows, in its middle, Close beside it; on a phone at its foot, Close above it, or the whole view
+ *  while `whole` or a `document`. Each on top steps right and down, a document's as wide. */
 export function layerPlace({
   view,
   wide,
   page,
   depth,
   whole = false,
+  document = false,
 }: {
   view: Size;
   wide: boolean;
   page: PageSize;
   depth: number;
   whole?: boolean;
+  document?: boolean;
 }): LayerPlace {
   const ratio = page.height > 0 ? page.width / page.height : 0;
   const stepped = Math.min(Math.max(depth, 0), steps);
   const close = sizes.touchTarget;
-  if (!wide && whole) {
+  if (!wide && (whole || document)) {
     return {
       page: { left: 0, top: 0, width: view.width, height: view.height },
       close: { x: view.width - layers.close.above - close, y: layers.close.above },
@@ -50,10 +52,11 @@ export function layerPlace({
   const tallest = view.height - layers.edge * 2;
   const widest = view.width - (layers.edge + close + layers.close.beside) * 2;
   const first = Math.max(0, Math.min(tallest, ratio > 0 ? widest / ratio : tallest));
-  const height = Math.max(0, first - stepped * layers.step.y);
-  const width = height * ratio;
-  const left = (view.width - first * ratio) / 2 + stepped * layers.step.x;
-  const top = (view.height - first) / 2 + stepped * layers.step.y;
+  const step = document ? layers.documentStep : layers.step;
+  const height = Math.max(0, first - stepped * step.y);
+  const width = (document ? first : height) * ratio;
+  const left = (view.width - first * ratio) / 2 + stepped * step.x;
+  const top = (view.height - first) / 2 + stepped * step.y;
   return {
     page: { left, top, width, height },
     close: { x: left + width + layers.close.beside, y: top },

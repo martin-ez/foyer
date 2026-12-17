@@ -12,6 +12,7 @@ import {
   listDocument,
   listRules,
   newTaskSpots,
+  subtaskCounts,
   whatItemsHold,
   withHidden,
   withWaiting,
@@ -312,6 +313,83 @@ describe("writing a list deeper than its last step", () => {
     expect(writeList(document, typed, nothing).edits).toEqual([
       { kind: "addTask", itemId: added?.id, parentId: "c", position: "W", title: "f" },
     ]);
+  });
+});
+
+describe("making a sublist", () => {
+  const items = [
+    task("bed", "V"),
+    task("measure", "V", { parentId: "bed" }),
+    task("sleepers", "W", { parentId: "bed" }),
+    task("cages", "X"),
+  ];
+  const document = listDocument(space, items, []);
+  const nothing = new Map<string, string>();
+  const rules = listRules(document, nothing);
+
+  it("puts a task stepped in under the task above, after the tasks already under it", () => {
+    const stepped = stepIn(typingIn(document, "cages"), rules, 1);
+    expect(drawn(stepped.lines)).toEqual([
+      "[ ] bed",
+      "  [ ] measure",
+      "  [ ] sleepers",
+      "  [ ] cages",
+    ]);
+    const [edit, ...more] = writeList(document, stepped.lines, nothing).edits;
+    expect(more).toEqual([]);
+    expect(edit).toMatchObject({ kind: "placeItem", itemId: "cages", parentId: "bed" });
+    expect(edit?.kind === "placeItem" && edit.position > "W").toBe(true);
+  });
+
+  it("gives a subtask at the same depth on Return, steps an empty one out, then makes it text", () => {
+    const made = pressReturn(typingIn(document, "sleepers", "sleepers".length), rules);
+    expect(drawn(made.lines).slice(3, 4)).toEqual(["  [ ] "]);
+    const out = pressReturn(made, rules);
+    expect(drawn(out.lines).slice(3, 4)).toEqual(["[ ] "]);
+    const text = pressReturn(out, rules);
+    expect(text.lines[3]).toMatchObject({ kind: "paragraph", depth: 0, text: "" });
+  });
+
+  it("steps a task in no further than the last step", () => {
+    const deep = listDocument(
+      space,
+      [
+        task("a", "V"),
+        task("b", "V", { parentId: "a" }),
+        task("c", "V", { parentId: "b" }),
+        task("d", "V", { parentId: "c" }),
+        task("e", "W", { parentId: "c" }),
+      ],
+      [],
+    );
+    const typing = typingIn(deep, "e");
+    expect(stepIn(typing, listRules(deep, nothing), 1)).toBe(typing);
+  });
+});
+
+describe("counting subtasks", () => {
+  const items = [
+    task("bed", "V"),
+    task("measure", "V", { parentId: "bed" }),
+    task("tape", "V", { parentId: "measure" }),
+    task("sleepers", "W", { parentId: "bed" }),
+    create(ItemSchema, {
+      id: "plans",
+      kind: ItemKind.NOTE,
+      spaceId: space,
+      position: "X",
+      parentId: "bed",
+    }),
+    task("cages", "Y"),
+  ];
+  const document = listDocument(space, items, [line("why", "Before spring", "Z", "bed")]);
+
+  it("counts the tasks right under each item, and those done, leaving out notes and lines", () => {
+    const counts = subtaskCounts(document, (itemId) => itemId === "measure");
+    expect(Object.fromEntries(counts)).toEqual({
+      bed: { done: 1, all: 2 },
+      measure: { done: 0, all: 1 },
+    });
   });
 });
 

@@ -1,11 +1,11 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523 and #764
+Decided in #10, #30, #51, #334, #523, #764 and #772
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page, or deciding what happens when two people edit the same text.
 
 **Answer:**
 - **Typed text is Notion-style blocks** (paragraphs, headings, lists) stored as Markdown, inside text groups. Each group has its own place and width on the page, and its blocks flow down from its top. A page can hold several groups, which people move, split and join. Text starts top-left with normal margins, like a document. There are no columns, databases or other complex layouts.
-- **Where text belongs:** to its page, as ink does. Every page can hold it: note pages, body pages and calendar pages. Everyone who sees a page sees and can change its text; on calendar pages, the whole household. On a week, text typed in a day's column goes on that day's page (`what-is-a-page.md`). Devices hold all the text they can see, as for items, not page by page as for ink. An item's text is deleted with it, and moves with it to another space.
+- **Where text belongs:** to its page, as ink does. Every page can hold it: note pages and calendar pages. Everyone who sees a page sees and can change its text; on calendar pages, the whole household. On a week, text typed in a day's column goes on that day's page (`what-is-a-page.md`). Devices hold all the text they can see, as for items, not page by page as for ink. An item's text is deleted with it, and moves with it to another space.
 - **Text groups,** in `text_groups`, sent as `foyer.text.v1.TextGroup`:
   - `id`: a UUID version 7 made by the device.
   - `page_id`: its page, which it never leaves.

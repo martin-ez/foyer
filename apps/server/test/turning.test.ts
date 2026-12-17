@@ -110,7 +110,7 @@ function resultsOf(results: ChangeResult[]) {
 
 async function newTask(device: Device, spaceId: string, options: { date?: string } = {}) {
   const { date = "" } = options;
-  const task = itemCreate({ spaceId, title: "Dentist", description: "Bring the card", date });
+  const task = itemCreate({ spaceId, title: "Dentist", date });
   expect(resultsOf((await device.push(task)).results)).toEqual([{ committed: true }]);
   await device.updates();
   return { itemId: idOf(task) };
@@ -132,7 +132,9 @@ describe("turning a task into a note", () => {
     const samDevice = await connect(sam);
     const home = await newSharedSpace(alexDevice);
     const { itemId } = await newTask(alexDevice, home, { date: "2026-11-17" });
-    const other = await newTask(alexDevice, home);
+    const plans = itemCreate({ spaceId: home, kind: ItemKind.NOTE, title: "Plans" });
+    await alexDevice.push(plans);
+    const other = { itemId: idOf(plans) };
     const reference = stickerPlace({ pageId: itemPageId(other.itemId), itemId });
     await alexDevice.push(
       itemSetTime(itemId, "19:00"),
@@ -157,7 +159,6 @@ describe("turning a task into a note", () => {
       expect(known.items.get(itemId)).toMatchObject({
         kind: ItemKind.NOTE,
         title: "Dentist",
-        description: "Bring the card",
         date: "",
         time: "",
         repeat: "",
@@ -217,7 +218,6 @@ describe("turning a task into an event", () => {
     expect(fakeGoogle.eventsOf(calendar ?? "")).toEqual([
       expect.objectContaining({
         summary: "Dentist",
-        description: "Bring the card",
         start: { dateTime: "2026-11-20T23:30:00.000Z" },
         end: { dateTime: "2026-11-21T00:30:00.000Z" },
       }),
@@ -271,7 +271,7 @@ describe("turning a task into an event", () => {
     expect(lines.get(idOf(line))).toMatchObject({ spaceId: personal, parentId: itemId });
     const [calendar] = [...fakeGoogle.calendars.keys()];
     expect(fakeGoogle.eventsOf(calendar ?? "")).toEqual([
-      expect.objectContaining({ summary: "Dentist", description: "Bring the card" }),
+      expect.objectContaining({ summary: "Dentist" }),
     ]);
   });
 });

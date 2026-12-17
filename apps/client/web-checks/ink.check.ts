@@ -6,20 +6,10 @@ import { openingCamera, type Point, pointOnPage } from "../src/page/sheet-camera
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { framesSentBy, handwriting, inkDevice, inkPixels, lastInkPulled, line, penOn } from "./ink";
+import { notebookInCorner, notePage, noteWithTask } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
-import {
-  addTask,
-  addUnderOpenTask,
-  boxOf,
-  bundleBuildTimeout,
-  itemPage,
-  lyingStill,
-  openFromList,
-  openSpace,
-  openSpaceOfItsOwn,
-  stickerOf,
-} from "./tasks";
+import { addTask, boxOf, bundleBuildTimeout, openSpaceOfItsOwn, stickerOf } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -29,14 +19,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   page,
 }, testInfo) => {
   const sent = framesSentBy(page);
-  const space = await openSpaceOfItsOwn(page);
-  const party = await addTask(page, `Party ${Date.now()}`);
-  await openFromList(page, party);
-  const cake = `Cake ${Date.now()}`;
-  await addUnderOpenTask(page, party, cake);
-  const sticker = stickerOf(page, cake);
-  await expect(sticker).toBeVisible();
-  const sheet = sheetOf(page, party);
+  const { sticker, sheet } = await noteWithASticker(page);
   const pageId = await lastInkPulled(sent);
   const iPad = await inkDevice(page);
   expect(await inkPixels(page, sheet)).toBe(0);
@@ -61,8 +44,9 @@ test("draws the ink another device writes above the page's stickers, moving with
   await expectOnAnotherDevice.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
   await page.reload();
   await upToDate(page);
-  await openSpace(page, space);
-  await openFromList(page, party);
+  const corner = notebookInCorner(page);
+  await expect(sheet.or(corner).first()).toBeVisible();
+  if (await corner.isVisible()) await corner.click();
   await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
 });
 
@@ -70,14 +54,7 @@ test("lifts a sticker held over the ink written after it, and keeps it there onc
   page,
 }, testInfo) => {
   const sent = framesSentBy(page);
-  await openSpaceOfItsOwn(page);
-  const party = await addTask(page, `Party ${Date.now()}`);
-  await openFromList(page, party);
-  const cake = `Cake ${Date.now()}`;
-  await addUnderOpenTask(page, party, cake);
-  const sticker = stickerOf(page, cake);
-  await expect(sticker).toBeVisible();
-  const sheet = sheetOf(page, party);
+  const { cake, sticker, sheet } = await noteWithASticker(page);
   const pageId = await lastInkPulled(sent);
   const iPad = await inkDevice(page);
   const fromSticker = await middleOnPage(sheet, sticker);
@@ -106,13 +83,8 @@ test(
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     const sent = framesSentBy(page);
-    await openSpaceOfItsOwn(page);
-    const title = await addTask(page);
-    await openFromList(page, title);
-    const under = `Write it up ${Date.now()}`;
-    await addUnderOpenTask(page, title, under);
+    const { sheet } = await noteWithASticker(page);
     await saved(page);
-    const sheet = sheetOf(page, title);
     const pageId = await lastInkPulled(sent);
     const iPad = await inkDevice(page);
 
@@ -134,11 +106,7 @@ test("writes with a pen from its first touch, in the ink chosen at the page's fo
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "phone", "A phone shows ink but doesn't write it.");
-  await openSpaceOfItsOwn(page);
-  const party = await addTask(page, `Party ${Date.now()}`);
-  await openFromList(page, party);
-  const sheet = sheetOf(page, party);
-  await lyingStill(sheet);
+  const { sheet } = await noteWithASticker(page);
   const palette = page.getByRole("toolbar", { name: "Ink" });
   await expect(palette).toBeHidden();
   await saveScreenshot(page, testInfo, "page-before-a-pen");
@@ -189,11 +157,7 @@ test("leaves a pen on a phone's page to move it, with no tools for ink", async (
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "Only a phone doesn't write.");
-  await openSpaceOfItsOwn(page);
-  const party = await addTask(page, `Party ${Date.now()}`);
-  await openFromList(page, party);
-  const sheet = sheetOf(page, party);
-  await lyingStill(sheet);
+  const { sheet } = await noteWithASticker(page);
   const pen = await penOn(page);
 
   await pen.draw(await down(page, sheet, 0.5));
@@ -243,8 +207,12 @@ async function shownOf(page: Page, sheet: Locator) {
   return { x, y, width: right - x, height: bottom - y };
 }
 
-function sheetOf(page: Page, title: string): Locator {
-  return itemPage(page, title);
+async function noteWithASticker(page: Page) {
+  const space = await openSpaceOfItsOwn(page);
+  const cake = await addTask(page, `Cake ${Date.now()}`);
+  const party = `Party ${Date.now()}`;
+  await noteWithTask(page, space, party, cake);
+  return { cake, sticker: stickerOf(page, cake), sheet: notePage(page, party, 1) };
 }
 
 async function middleOnPage(sheet: Locator, of: Locator): Promise<Point> {

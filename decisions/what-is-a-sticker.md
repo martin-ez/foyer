@@ -1,5 +1,5 @@
 # What is a sticker?
-Decided in #10, #17, #29, #52, #72, #80, #82, #130, #316, #333 and #334
+Decided in #10, #17, #29, #52, #72, #80, #82, #130, #316, #333, #334 and #772
 
 **Applies when:** showing an item on a page, storing or syncing stickers, deciding what tapping or ticking one does, or showing a page to someone who cannot see all of it. Where stickers go is in `what-does-a-stickers-position-mean.md`.
 
@@ -23,7 +23,7 @@ Decided in #10, #17, #29, #52, #72, #80, #82, #130, #316, #333 and #334
 - **Changes:**
   - `StickerPlace {sticker_id, page_id, x, y, kind, item_id, occurrence}`, on a created page, with the item's kind and its top-left corner on the page. `occurrence` is required on a day page, and must be its day; it is refused elsewhere. Week and month pages take no stickers, and calendar pages take no note stickers.
   - `StickerMove {sticker_id, x, y, occurrence}`, with its top-left corner still on its page. On a day page `occurrence` is its day, or empty to keep it; it is refused elsewhere. The move made last wins, and brings the sticker to the top.
-  - `StickerRemove {sticker_id}` peels it off, never deleting the item. A task's sticker on its parent's body page stays until the task is deleted, moved to another space or put elsewhere, since that page is its list (`can-items-hold-other-items.md`).
+  - `StickerRemove {sticker_id}` peels it off, never deleting the item. A task's sticker on its parent note's first page stays until the task is deleted, moved to another space or put elsewhere, since that page is where it shows under the note (`can-items-hold-other-items.md`).
 - **Who can do what:** everyone who sees a page sees all its stickers. Only someone who can see a sticker's item can place, move or remove it, so nobody reschedules on a calendar page what they cannot see. Nobody can while the item's space is archived.
 
 **Why:**

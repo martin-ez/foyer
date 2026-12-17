@@ -40,14 +40,12 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   dayInBrowser,
-  detailsOf,
+  documentLine,
   itemGone,
   itemLayer,
-  openDetails,
   openFromList,
   openSpace,
   openSpaceOfItsOwn,
-  stickerOf,
   taskLine,
   taskRow,
 } from "./tasks";
@@ -642,7 +640,7 @@ test("repeats a captured task in a way worded from its day, or a way of its own 
 });
 
 test(
-  "adds a task's details from the smaller line under its title",
+  "adds a task's details from the smaller line under its title, as the first line of its document",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     await open(page);
@@ -667,8 +665,9 @@ test(
     await expect(captureField(page)).toBeFocused();
     await closeCapture(page);
     await openFromList(page, title);
-    await openDetails(page, title);
-    await expect(detailsOf(page, title).getByLabel("Description")).toHaveValue(details);
+    const lines = itemLayer(page, title).getByRole("textbox");
+    await expect(lines.first()).toHaveAccessibleName("Text");
+    await expect(lines.first()).toHaveValue(details);
   },
 );
 
@@ -692,14 +691,15 @@ test("says where the task went, with Undo, and Open, which waits for tasks under
   await captureSheet(page).getByRole("button", { name: "Open" }).click();
 
   await expect(captureSheet(page)).toBeHidden();
-  const under = itemLayer(page, opened).getByRole("textbox", { name: "New task under it" });
-  await expect(under).toBeFocused();
+  const waiting = itemLayer(page, opened).getByRole("textbox", { name: "Task" });
+  await expect(waiting.last()).toBeFocused();
   const step = `Step ${Date.now()}`;
-  await under.fill(step);
-  await under.press("Enter");
-  await expect(stickerOf(page, step)).toBeVisible();
-  await expect(under).toHaveValue("");
-  await expect(under).toBeFocused();
+  await page.keyboard.type(step);
+  await page.keyboard.press("Enter");
+  await expect(await documentLine(page, opened, step)).toBeVisible();
+  await expect(waiting).toHaveCount(2);
+  await expect(waiting.last()).toHaveValue("");
+  await expect(waiting.last()).toBeFocused();
   await saveScreenshot(page, testInfo, "capture-opened");
   await page.getByRole("button", { name: `Close ${opened}`, exact: true }).click();
   await itemGone(page, opened);
@@ -709,7 +709,8 @@ test("says where the task went, with Undo, and Open, which waits for tasks under
   const both = `Added and opened ${Date.now()}`;
   await captureField(page).fill(both);
   await captureField(page).press("ControlOrMeta+Enter");
-  await itemLayer(page, both).getByRole("textbox", { name: "New task under it" }).press("Escape");
+  await expect(itemLayer(page, both).getByRole("textbox", { name: "Task" })).toBeFocused();
+  await page.getByRole("button", { name: `Close ${both}`, exact: true }).click();
   await itemGone(page, both);
   const held = `Held ${Date.now()}`;
   await captureField(page).fill(held);

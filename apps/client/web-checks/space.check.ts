@@ -18,7 +18,7 @@ import {
   addTask,
   bundleBuildTimeout,
   dayInBrowser,
-  itemPage,
+  itemLayer,
   openFromList,
   openSpaceOfItsOwn,
   taskRow,
@@ -101,7 +101,7 @@ test("shows a space's name with whoever sees it, its list and its notebook besid
 
   await putNotebookBack(page);
   await openFromList(page, task);
-  await expect(itemPage(page, task)).toBeVisible();
+  await expect(itemLayer(page, task)).toBeVisible();
   await expect(page.getByRole("button", { name: "Tulips by the gate", exact: true })).toBeHidden();
   await saveScreenshot(page, testInfo, "space-task-open");
 });

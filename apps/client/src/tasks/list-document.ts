@@ -324,6 +324,25 @@ export function allDoneHeadings(lines: readonly Line[], hidden: ReadonlySet<stri
   return allDone;
 }
 
+/** How many tasks are right under each item a space's list holds, and how many of them `done` says
+ *  are done, for each item with any. Lines and other items under it aren't counted. */
+export function subtaskCounts(
+  document: ListDocument,
+  done: (itemId: string) => boolean,
+): Map<string, { done: number; all: number }> {
+  const counts = new Map<string, { done: number; all: number }>();
+  for (const stored of document.stored.values()) {
+    if (stored.kind !== "item" || stored.parentId === "") continue;
+    if (stored.item.kind !== ItemKind.TASK) continue;
+    const count = counts.get(stored.parentId) ?? { done: 0, all: 0 };
+    counts.set(stored.parentId, {
+      done: count.done + (done(stored.item.id) ? 1 : 0),
+      all: count.all + 1,
+    });
+  }
+  return counts;
+}
+
 /** Where the list offers a new task at the foot of a heading's section: after the last line of
  *  each section a heading of its size or bigger ends, and after the list's last line. A heading
  *  with nothing under it has no section, and so no foot. */

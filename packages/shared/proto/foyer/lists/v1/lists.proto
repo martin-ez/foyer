@@ -76,8 +76,8 @@ message ListLineToTask {
 }
 
 // Turns a task into a line with the same id, space, parent, position, creator and creation time, as
-// if deleting it. Refused for a note or an event, or a task with completions, stickers, a date, a
-// description, a page or anything under it. Turning a deleted task has no effect.
+// if deleting it. Refused for a note or an event, or a task with completions, stickers, a date or
+// anything under it. Turning a deleted task has no effect.
 message TaskToListLine {
   // A task the member sees.
   string item_id = 1;
