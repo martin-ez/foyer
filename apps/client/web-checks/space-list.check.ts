@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
@@ -38,6 +38,21 @@ function namesIn(page: Page, list: string) {
 
 function caretField(page: Page) {
   return page.getByRole("textbox").and(page.locator(":focus"));
+}
+
+async function drawnStill(shown: Locator) {
+  let was: Buffer | null = null;
+  await expect
+    .poll(
+      async () => {
+        const now = await shown.screenshot();
+        const still = was?.equals(now) ?? false;
+        was = now;
+        return still;
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
 }
 
 test("opens a new space with the caret in its first line, its hint gone at the first letter", async ({
@@ -114,12 +129,14 @@ test("ticks a task in its place, and opens it from its line", async ({ page }, t
   await page.keyboard.press("Escape");
   await saved(page);
 
-  await page.getByRole("checkbox", { name: "Done: Feed the cat", exact: true }).click();
+  const ticked = page.getByRole("checkbox", { name: "Done: Feed the cat", exact: true });
+  await ticked.click();
 
   await expect
     .poll(() => listLines(page, space))
     .toEqual(["Water the plants", "[x] Feed the cat", "[ ] Take the bins out"]);
   await saved(page);
+  await drawnStill(page.getByRole("listitem").filter({ has: ticked }));
   await saveScreenshot(page, testInfo, "space-list-ticked");
 
   await openFromList(page, "Take the bins out");
