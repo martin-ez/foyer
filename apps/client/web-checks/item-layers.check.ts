@@ -22,6 +22,7 @@ import {
   itemLayer,
   lyingStill,
   openDetails,
+  openFromList,
   openSpaceOfItsOwn,
   stickerOf,
   taskRow,
@@ -37,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 
 async function taskWithOneUnder(page: Page): Promise<{ parent: string; title: string }> {
   const parent = await addTask(page, `Party ${Date.now()}`);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await openDetails(page, parent);
   const title = `Cake ${Date.now()}`;
   await page.getByLabel("New task under it").fill(title);
@@ -74,7 +75,7 @@ test("opens a task from its row as its page in front of the view, with its tools
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
 
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
 
   const layer = itemLayer(page, parent);
   await expect(layer).toBeVisible();
@@ -96,7 +97,7 @@ test("holds a task page's tools in its head, which the text's tools take while t
   page,
 }) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   const layer = itemLayer(page, title);
   const line = layer.getByRole("button", { name: `${title}, No date` });
   await expect(line).toBeVisible();
@@ -113,7 +114,7 @@ test("opens a sticker's task on top of the layer it's on, and closes back to tha
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
 
   await stickerOf(page, title).click();
 
@@ -131,7 +132,7 @@ test("opens a sticker's task on top of the layer it's on, and closes back to tha
 
 test("grows a sticker's page out of the sticker", async ({ page }) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await lyingStill(itemLayer(page, parent));
   const sticker = await boxOf(stickerOf(page, title));
   await page.evaluate((label) => {
@@ -166,7 +167,7 @@ test("keeps the items open in front of a view in its address, so a reload opens 
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await stickerOf(page, title).click();
   await expect(itemLayer(page, title)).toBeVisible();
   await expect.poll(() => openInAddress(page)).toHaveLength(2);
@@ -189,7 +190,7 @@ test("opens again only the items the member sees among those the address names",
   tag: oneViewport,
 }, async ({ page }) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   await expect(itemLayer(page, title)).toBeVisible();
   await expect.poll(() => openInAddress(page)).toHaveLength(1);
   const [opened = ""] = openInAddress(page);
@@ -216,7 +217,7 @@ test("keeps the items the address names while the household can't be reached, an
     socket.close();
   });
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   await expect(itemLayer(page, title)).toBeVisible();
   await expect.poll(() => openInAddress(page)).toHaveLength(1);
   const opened = openInAddress(page);
@@ -237,7 +238,7 @@ test("changes a task's details from its head, and opens them again from its date
   page,
 }, testInfo) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   await openDetails(page, title);
   await saveScreenshot(page, testInfo, "item-details");
 
@@ -261,7 +262,7 @@ test("changes a task's details from its head, and opens them again from its date
 test("moves a task to another space from its head", async ({ page }) => {
   const title = await addTask(page);
   const other = await createSpaceOfItsOwn(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
 
   await itemLayer(page, title)
     .getByRole("button", { name: `In ${space}` })
@@ -278,7 +279,7 @@ test("opens a note's sticker as its space's notebook, at the note's first page, 
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await stickerOf(page, title).click();
   await openDetails(page, title);
   await page.getByRole("button", { name: "Turn into a note" }).click();
@@ -313,7 +314,7 @@ test("hides the view's sheet while an item is open in front of it, and shows it 
   await stickOnNotebookPage(page, freshPage(page), title);
   await takeOffNotebookPage(page, freshPage(page));
 
-  await taskRow(page, title).click();
+  await openFromList(page, title);
 
   await expect(itemLayer(page, title)).toBeVisible();
   await expect(sticking).toBeHidden();
@@ -325,7 +326,7 @@ test("closes a task's page pulled down far enough, and springs back when let go 
   page,
 }) => {
   const title = await addTask(page);
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   const layer = itemLayer(page, title);
   await lyingStill(layer);
   const head = layer.getByRole("button", { name: `${title}, No date` });

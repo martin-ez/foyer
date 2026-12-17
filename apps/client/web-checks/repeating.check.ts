@@ -12,7 +12,6 @@ import {
   openSpaceOfItsOwn,
   openTaskDetails,
   sameMemberOnAnotherDevice,
-  taskRow,
   todayInBrowser,
 } from "./tasks";
 
@@ -217,7 +216,7 @@ test("chooses the days a task repeats on, moving its date to the first of them",
   await expect(page.getByText(`Every month on day ${day}`)).toBeVisible();
   await save.click();
   await closeItem(page, title);
-  await expect(taskRow(page, title)).toContainText(
+  await expect(rowOf(page, title)).toContainText(
     `${await shortDayInBrowser(page, tomorrow)} · every month`,
   );
 });
@@ -228,7 +227,7 @@ test("stops a task repeating, keeping its date", { tag: oneViewport }, async ({ 
   await page.getByRole("radio", { name: "Monthly" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);
-  await expect(taskRow(page, title)).toContainText("Today · every month");
+  await expect(rowOf(page, title)).toContainText("Today · every month");
   await openTaskDetails(page, title);
 
   await page.getByRole("radio", { name: "Never" }).click();
@@ -237,7 +236,7 @@ test("stops a task repeating, keeping its date", { tag: oneViewport }, async ({ 
   await expect(page.getByRole("radio", { name: "Never" })).toBeChecked();
   await expect(page.getByLabel("Date", { exact: true })).toHaveValue(today);
   await closeItem(page, title);
-  await expect(taskRow(page, title)).toContainText("Today");
-  await expect(taskRow(page, title)).not.toContainText("every");
+  await expect(rowOf(page, title)).toContainText("Today");
+  await expect(rowOf(page, title)).not.toContainText("every");
   await saved(page);
 });

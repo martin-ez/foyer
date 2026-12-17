@@ -125,7 +125,53 @@ export async function sameMemberOnAnotherDevice(page: Page, name: string): Promi
 
 /** A task's row in the open view's lists, which opens the task when tapped. */
 export function taskRow(page: Page, title: string): Locator {
-  return page.getByRole("listitem").filter({ hasText: title }).getByRole("button").first();
+  const row = page
+    .getByRole("listitem")
+    .filter({ hasText: title, hasNot: page.getByRole("textbox") })
+    .getByRole("button")
+    .first();
+  return row.or(taskLine(page, title));
+}
+
+/** The line of the task `title` in a space's list, where its title is typed. */
+export function taskLine(page: Page, title: string): Locator {
+  return page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("checkbox", { name: `Done: ${title}`, exact: true }) })
+    .getByRole("textbox", { name: "Task", exact: true });
+}
+
+/** Opens the item `title` from the list in front: from its row, or in a space's list, from the
+ *  button at the end of a task's line once the caret is in it, or by a note's or event's title. */
+export async function openFromList(page: Page, title: string) {
+  const line = taskLine(page, title);
+  if (await line.isVisible()) {
+    await line.click();
+    await page.getByRole("button", { name: `Open ${title}`, exact: true }).click();
+    return;
+  }
+  await taskRow(page, title).click();
+}
+
+/** The lines of the space `space`'s list, in order: a task's title after "[ ] ", or "[x] " once
+ *  it's done, a note's or an event's title, and any other line's words as typed. */
+export async function listLines(page: Page, space: string): Promise<string[]> {
+  const lines: string[] = [];
+  for (const item of await page.getByRole("list", { name: space }).getByRole("listitem").all()) {
+    const words = await wordsOfLine(item);
+    const tick = item.getByRole("checkbox");
+    if ((await tick.count()) === 0) lines.push(words);
+    else lines.push(`${(await tick.first().isChecked()) ? "[x]" : "[ ]"} ${words}`);
+  }
+  return lines;
+}
+
+async function wordsOfLine(line: Locator): Promise<string> {
+  const field = line.getByRole("textbox");
+  if ((await field.count()) > 0) return field.first().inputValue();
+  const title = line.getByRole("button", { name: /^(Note|Event): / });
+  if ((await title.count()) > 0) return (await title.first().textContent()) ?? "";
+  return (await line.textContent()) ?? "";
 }
 
 /** A task's sticker on the open page. */
@@ -154,7 +200,7 @@ export async function openDetails(page: Page, title: string) {
 
 /** Opens the task `title` from its row in the open view's lists, and its details. */
 export async function openTaskDetails(page: Page, title: string) {
-  await taskRow(page, title).click();
+  await openFromList(page, title);
   await openDetails(page, title);
 }
 
@@ -190,8 +236,9 @@ export function itemPage(page: Page, title: string): Locator {
  *  details, and leaves its page in front with the new task's sticker on it. */
 export async function addUnderOpenTask(page: Page, parent: string, title: string) {
   await openDetails(page, parent);
-  await page.getByLabel("New task under it").fill(title);
-  await page.getByRole("button", { name: "Add under it" }).click();
+  const details = detailsOf(page, parent);
+  await details.getByLabel("New task under it").fill(title);
+  await details.getByRole("button", { name: "Add under it" }).click();
   await closeDetails(page, parent);
   await expect(stickerOf(page, title)).toBeVisible();
 }

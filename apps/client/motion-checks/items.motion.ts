@@ -6,7 +6,7 @@ import {
   closeCapture,
   openCapture,
 } from "../web-checks/capture";
-import { closeItem, itemGone, itemLayer, taskRow } from "../web-checks/tasks";
+import { closeItem, itemGone, itemLayer, openFromList, taskLine } from "../web-checks/tasks";
 import { inView, openHousehold, restingMiddleOf, spaces, tap, test } from "./motion";
 
 const task = spaces.House[0];
@@ -16,23 +16,25 @@ test.beforeEach(async ({ page }) => {
   await inView(page, "House");
 });
 
-test("opens a task from its row", async ({ page, measure }) => {
+test("opens a task from its line", async ({ page, measure }) => {
   let at = { x: 0, y: 0 };
-  await measure("opens a task from its row", {
+  await measure("opens a task from its line", {
     prepare: async () => {
       if (await itemLayer(page, task).isVisible()) await closeItem(page, task);
-      at = await restingMiddleOf(page, taskRow(page, task));
+      await taskLine(page, task).click();
+      const open = page.getByRole("button", { name: `Open ${task}`, exact: true });
+      at = await restingMiddleOf(page, open);
     },
     act: () => tap(page, at),
     arrived: () => expect(itemLayer(page, task)).toBeVisible(),
   });
 });
 
-test("closes a task back to its row", async ({ page, measure }) => {
+test("closes a task back to its list", async ({ page, measure }) => {
   let at = { x: 0, y: 0 };
-  await measure("closes a task back to its row", {
+  await measure("closes a task back to its list", {
     prepare: async () => {
-      await taskRow(page, task).click();
+      await openFromList(page, task);
       const close = page.getByRole("button", { name: `Close ${task}`, exact: true });
       at = await restingMiddleOf(page, close);
     },
@@ -70,6 +72,24 @@ test("adds a task with the capture, which lands in its list", async ({ page, mea
       expect(captureSheet(page).getByRole("status")).toContainText(`“${title}” is in House`),
   });
   await closeCapture(page);
+});
+
+test("puts the caret in a new task at the foot of a list", async ({ page, measure }) => {
+  const foot = page
+    .getByRole("list", { name: "Groceries" })
+    .getByRole("button", { name: "New task", exact: true });
+  const caret = page.getByRole("textbox").and(page.locator(":focus"));
+  let at = { x: 0, y: 0 };
+  await inView(page, "Groceries");
+  await measure("puts the caret in a new task at the foot of a list", {
+    prepare: async () => {
+      if ((await caret.count()) > 0) await page.keyboard.press("Escape");
+      await foot.scrollIntoViewIfNeeded();
+      at = await restingMiddleOf(page, foot);
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(caret).toHaveValue(""),
+  });
 });
 
 test("ticks a task in its list", async ({ page, measure }) => {

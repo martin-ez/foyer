@@ -13,6 +13,7 @@ import {
   closeItem,
   detailsOf,
   openDetails,
+  openFromList,
   openSpace,
   openTaskDetails,
   stickerOf,
@@ -151,8 +152,7 @@ test(
     await expect(stickerOf(page, socks)).toBeAttached();
     await closeItem(page, packing);
     await closeItem(page, trip);
-    await page.getByRole("button", { name: `Hide the item in ${trip}` }).click();
-    await taskRow(page, trip).click();
+    await openFromList(page, trip);
     await stickerOf(page, packing).click();
     await openDetails(page, packing);
     await page.getByRole("button", { name: "Turn into an event" }).click();

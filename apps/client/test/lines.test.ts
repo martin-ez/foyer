@@ -73,6 +73,8 @@ function drawn(lines: readonly Line[]): string[] {
     task: "[ ] ",
     bulleted: "- ",
     numbered: "1. ",
+    note: "[note] ",
+    event: "[event] ",
   };
   return lines.map(({ kind, depth, text }) => "  ".repeat(depth) + starts[kind] + text);
 }
@@ -372,6 +374,18 @@ describe("landingDepths", () => {
     expect(landingDepths(lines, rules, "l3", 0)).toEqual({ least: 0, most: 0 });
   });
 
+  it("steps in only under a line the place lets it step in under", () => {
+    const underItems = rulesWith({ nests: (_line, above) => above.kind !== "paragraph" });
+    const lines = sketch("A", "- B", "- C");
+    expect(landingDepths(lines, underItems, "l3", 1)).toEqual({ least: 0, most: 0 });
+    expect(landingDepths(lines, underItems, "l3", 2)).toEqual({ least: 0, most: 1 });
+    const under: Line[] = [
+      ...sketch("A", "  - a"),
+      { id: "l3", kind: "bulleted", depth: 0, text: "C" },
+    ];
+    expect(landingDepths(under, underItems, "l3", 1)).toBeNull();
+  });
+
   it("gives nothing past the ends of the other lines", () => {
     const lines = sketch("A", "B");
     expect(landingDepths(lines, rules, "l1", 2)).toBeNull();
@@ -462,6 +476,50 @@ describe("turnInto", () => {
   it("turns the line it's given, wherever the caret is", () => {
     const typed = turnInto(typingIn(sketch("A", "B"), "l1", 0), rulesWith(), "heading1", "l2");
     expect(drawn(typed.lines)).toEqual(["A", "# B"]);
+  });
+});
+
+describe("a line the place keeps the kind of", () => {
+  const keeping = () => rulesWith({ keeps: (line) => (line.id === "l1" ? "It has a date" : null) });
+
+  it("stays a task when Return is pressed in it empty, with a new line after it", () => {
+    const typed = pressReturn(typingIn(sketch("[ ] "), "l1", 0), keeping());
+    expect(drawn(typed.lines)).toEqual(["[ ] ", "[ ] "]);
+    expect(typed.caret).toEqual({ lineId: "new1", selection: { start: 0, end: 0 } });
+  });
+
+  it("stays a task when Backspace is pressed at its start", () => {
+    const typing = typingIn(sketch("[ ] Seeds"), "l1", 0);
+    expect(backspaceAtStart(typing, keeping())).toBe(typing);
+  });
+
+  it("stays a task when Markdown's start is typed at its beginning", () => {
+    const typed = typeText(typingIn(sketch("[ ] #Seeds"), "l1", 1), keeping(), "# Seeds");
+    expect(drawn(typed.lines)).toEqual(["[ ] # Seeds"]);
+  });
+
+  it("is replaced by a new empty line of text when every line is deleted", () => {
+    const typed = deleteLine(typingIn(sketch("[ ] Seeds"), "l1", 0), keeping(), "l1");
+    expect(typed.lines).toEqual([{ id: "new1", kind: "paragraph", depth: 0, text: "" }]);
+    expect(typed.caret).toEqual({ lineId: "new1", selection: { start: 0, end: 0 } });
+  });
+});
+
+describe("a note or an event among the lines", () => {
+  const rules = rulesWith();
+  const lines: Line[] = [
+    { id: "l1", kind: "note", depth: 0, text: "Garden plans" },
+    { id: "l2", kind: "paragraph", depth: 0, text: "Seeds" },
+  ];
+
+  it("never turns into a typed kind", () => {
+    const typing = typingIn(lines, "l1", 0);
+    expect(turnInto(typing, rules, "heading1")).toBe(typing);
+  });
+
+  it("never takes the line below joined into it by Backspace", () => {
+    const typing = typingIn(lines, "l2", 0);
+    expect(backspaceAtStart(typing, rules)).toBe(typing);
   });
 });
 

@@ -11,6 +11,7 @@ import {
   itemLayer,
   itemPage,
   lyingStill,
+  openFromList,
   openSpaceOfItsOwn,
   openTaskDetails,
   sameMemberOnAnotherDevice,
@@ -33,7 +34,7 @@ async function taskOnABodyPage(page: Page): Promise<{ parent: string; title: str
   await page.getByRole("button", { name: "Add under it" }).click();
   await saved(page);
   await closeItem(page, parent);
-  await taskRow(page, parent).click();
+  await openFromList(page, parent);
   await expect(stickerOf(page, title)).toBeVisible();
   await lyingStill(itemLayer(page, parent));
   return { parent, title };
@@ -42,7 +43,8 @@ async function taskOnABodyPage(page: Page): Promise<{ parent: string; title: str
 test("moves a sticker by dragging it, on this device and another", async ({ page }, testInfo) => {
   const { parent, title } = await taskOnABodyPage(page);
   const other = await sameMemberOnAnotherDevice(page, space);
-  await taskRow(other, parent).click();
+  await openFromList(other, parent);
+  await lyingStill(itemLayer(other, parent));
   const before = await boxOf(stickerOf(other, title));
 
   await drag(page, stickerOf(page, title), { x: 60, y: 0 });

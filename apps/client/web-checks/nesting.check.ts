@@ -8,10 +8,14 @@ import {
   closeItem,
   itemGone,
   itemLayer,
+  listLines,
   openDetails,
+  openFromList,
+  openSpace,
   openSpaceOfItsOwn,
   openTaskDetails,
   stickerOf,
+  taskLine,
   taskRow,
 } from "./tasks";
 
@@ -30,10 +34,9 @@ async function addTaskUnder(page: Page, parent: string, title: string) {
   await closeItem(page, parent);
 }
 
-async function spaceListNames(page: Page) {
-  const list = page.getByRole("list", { name: space });
-  await expect(list).toBeAttached();
-  return list.getByRole("listitem").allTextContents();
+async function openInbox(page: Page) {
+  await openSpace(page, "Inbox");
+  return page.getByRole("list", { name: "Inbox" });
 }
 
 test("puts a task under another and takes it out again, moving its sticker", async ({
@@ -54,7 +57,7 @@ test("puts a task under another and takes it out again, moving its sticker", asy
   await closeItem(page, party);
   await closeItem(page, cake);
   await expect(taskRow(page, cake)).toBeVisible();
-  await taskRow(page, party).click();
+  await openFromList(page, party);
 
   await stickerOf(page, cake).click();
   await openDetails(page, cake);
@@ -64,7 +67,7 @@ test("puts a task under another and takes it out again, moving its sticker", asy
   await closeItem(page, cake);
   await expect(stickerOf(page, cake)).toBeHidden();
   await closeItem(page, party);
-  await expect.poll(() => spaceListNames(page)).toEqual([party, cake]);
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${party}`, `[ ] ${cake}`]);
   await saved(page);
 });
 
@@ -76,26 +79,21 @@ test(
     const cake = `Cake ${Date.now()}`;
     await addTaskUnder(page, party, cake);
 
-    const names = await spaceListNames(page);
-    const at = names.findIndex((name) => name.startsWith(party));
-    expect(names[at + 1]?.startsWith(cake)).toBe(true);
-    await page
-      .getByRole("list", { name: space })
-      .getByRole("button", { name: cake })
-      .scrollIntoViewIfNeeded();
+    await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${party}`, `[ ] ${cake}`]);
+    await taskLine(page, cake).scrollIntoViewIfNeeded();
     await saveScreenshot(page, testInfo, "nested-list");
   },
 );
 
-test("folds the items under a task in a list away, remembers it after a reload, and unfolds them", async ({
+test("folds the items under a task in the Inbox away, remembers it after a reload, and unfolds them", async ({
   page,
 }, testInfo) => {
+  const list = await openInbox(page);
   const party = await addTask(page, `Party ${Date.now()}`);
   const cake = `Cake ${Date.now()}`;
   const balloons = `Balloons ${Date.now()}`;
   await addTaskUnder(page, party, cake);
   await addTaskUnder(page, party, balloons);
-  const list = page.getByRole("list", { name: space });
   await expect(list.getByRole("button", { name: cake })).toBeVisible();
 
   await list.getByRole("button", { name: `Hide the 2 items in ${party}` }).click();
@@ -121,15 +119,15 @@ test("folds the items under a task in a list away, remembers it after a reload, 
 });
 
 test(
-  "unfolds a folded task in its list when a task is added under it or put under it",
+  "unfolds a folded task in the Inbox when a task is added under it or put under it",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
+    const list = await openInbox(page);
     const party = await addTask(page, `Party ${Date.now()}`);
     const balloons = await addTask(page, `Balloons ${Date.now()}`);
     const cake = `Cake ${Date.now()}`;
     const drinks = `Drinks ${Date.now()}`;
     await addTaskUnder(page, party, cake);
-    const list = page.getByRole("list", { name: space });
     await list.getByRole("button", { name: `Hide the item in ${party}` }).click();
     await expect(list.getByRole("button", { name: cake })).toBeHidden();
 
@@ -177,7 +175,7 @@ test(
     await question.getByRole("button", { name: "Only this task" }).click();
 
     await expect(partyBox).toBeChecked();
-    await taskRow(page, party).click();
+    await openFromList(page, party);
     const cakeBox = itemLayer(page, party).getByRole("checkbox", { name: `Done: ${cake}` });
     await expect(cakeBox).not.toBeChecked();
     await closeItem(page, party);
@@ -188,7 +186,7 @@ test(
     await question.getByRole("button", { name: "Tick it too" }).click();
 
     await expect(partyBox).toBeChecked();
-    await taskRow(page, party).click();
+    await openFromList(page, party);
     await expect(cakeBox).toBeChecked();
     await closeItem(page, party);
 
@@ -217,23 +215,21 @@ test("moves the tasks under a deleted task to the top of its space", { tag: oneV
 
   await deleteTaskWithItemsUnder(page, party, `Move them to the top of ${space}`);
 
-  const names = await spaceListNames(page);
-  expect(names.some((name) => name.startsWith(cake))).toBe(true);
-  expect(names.some((name) => name.startsWith(party))).toBe(false);
+  await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${cake}`]);
   await saved(page);
 });
 
-test("moves the tasks under a deleted task up to its own parent, which unfolds in its list", {
+test("moves the tasks under a deleted task up to its own parent, which unfolds in the Inbox", {
   tag: oneViewport,
 }, async ({ page }) => {
+  const list = await openInbox(page);
   const party = await addTask(page, `Party ${Date.now()}`);
   const food = `Food ${Date.now()}`;
   const cake = `Cake ${Date.now()}`;
   await addTaskUnder(page, party, food);
   await addTaskUnder(page, food, cake);
-  const list = page.getByRole("list", { name: space });
   await list.getByRole("button", { name: `Hide the item in ${party}` }).click();
-  await taskRow(page, party).click();
+  await openFromList(page, party);
   await stickerOf(page, food).click();
   await openDetails(page, food);
 
@@ -254,7 +250,7 @@ test("deletes the tasks under a deleted task too", { tag: oneViewport }, async (
 
   await deleteTaskWithItemsUnder(page, party, "Delete them too");
 
-  const names = await spaceListNames(page);
-  expect(names.some((name) => name.startsWith(cake) || name.startsWith(party))).toBe(false);
+  await expect(taskLine(page, party)).toHaveCount(0);
+  await expect(taskLine(page, cake)).toHaveCount(0);
   await saved(page);
 });

@@ -489,6 +489,91 @@ describe("a space's list lines", () => {
     expect(listOf(home.id)).toEqual([]);
     expect(linesOf(home.id)).toEqual(["Seeds to buy"]);
   });
+
+  it("sends a list's lines and tasks changed together as one action, shown before it's committed", () => {
+    const paint = "019a8f4e-5c00-7000-8000-0000000000c3";
+    const brushes = "019a8f4e-5c00-7000-8000-0000000000c4";
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, home),
+        lineRow(3, { id: heading, spaceId: home.id, markdown: "# Spring", position: "U" }),
+        lineRow(4, { id: seeds, spaceId: home.id, markdown: "Seeds to buy", position: "W" }),
+      ],
+      4,
+    );
+
+    sync.editList(home.id, [
+      { kind: "editLine", lineId: heading, markdown: "## Spring" },
+      { kind: "lineToTask", lineId: seeds, title: "Seeds to buy" },
+      { kind: "addTask", itemId: paint, parentId: "", position: "X", title: " Paint " },
+      { kind: "addTask", itemId: brushes, parentId: paint, position: "V", title: "Brushes" },
+      { kind: "placeItem", itemId: seeds, parentId: paint, position: "U" },
+    ]);
+
+    const actions = new Set(
+      household()
+        .lastPush()
+        .changes.map(({ actionId }) => actionId),
+    );
+    expect([...actions]).toEqual([expect.stringMatching(/.+/)]);
+    expect(linesOf(home.id)).toEqual(["## Spring"]);
+    expect(listOf(home.id)).toEqual([paint]);
+    expect(listOf(home.id, paint)).toEqual([seeds, brushes]);
+    expect(sync.getState().items.get(paint)?.title).toBe("Paint");
+  });
+
+  it("moves the lines under a task with it into another space, and deletes them with it", () => {
+    const paint = "019a8f4e-5c00-7000-8000-0000000000c3";
+    const garden = { id: "019a8f4e-5c00-7000-8000-0000000000a3", name: "Garden" };
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, home),
+        spaceRow(3, garden),
+        itemRow(4, { id: paint, spaceId: home.id, title: "Paint", position: "V" }),
+        lineRow(5, { id: seeds, spaceId: home.id, markdown: "Seeds", parentId: paint }),
+      ],
+      5,
+    );
+
+    sync.moveTask(paint, garden.id);
+    expect(sync.getState().listLines.get(seeds)?.spaceId).toBe(garden.id);
+
+    sync.deleteTask(paint);
+    expect(sync.getState().listLines.has(seeds)).toBe(false);
+  });
+
+  it("turns a task with nothing to lose back into a line in its place", () => {
+    const paint = "019a8f4e-5c00-7000-8000-0000000000c3";
+    startUpToDate(
+      [
+        spaceRow(1, inbox),
+        spaceRow(2, home),
+        itemRow(3, { id: paint, spaceId: home.id, title: "Paint", position: "X" }),
+      ],
+      3,
+    );
+
+    sync.editList(home.id, [{ kind: "taskToLine", itemId: paint, markdown: "Paint" }]);
+
+    expect(listOf(home.id)).toEqual([]);
+    expect(sync.getState().listLines.get(paint)).toMatchObject({
+      markdown: "Paint",
+      position: "X",
+      parentId: "",
+    });
+    expect(
+      household()
+        .lastPush()
+        .changes.map(({ change }) => change),
+    ).toEqual([
+      {
+        case: "taskToListLine",
+        value: expect.objectContaining({ itemId: paint, markdown: "Paint" }),
+      },
+    ]);
+  });
 });
 
 describe("Google Calendar", () => {

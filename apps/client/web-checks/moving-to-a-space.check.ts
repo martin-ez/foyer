@@ -15,10 +15,13 @@ import {
   closeItem,
   createSpaceOfItsOwn,
   itemGone,
+  listLines,
+  lyingStill,
+  openApp,
   openDetails,
   openSpace,
-  openSpaceOfItsOwn,
   sameMemberOnAnotherDevice,
+  taskLine,
   taskRow,
   todayInBrowser,
   viewTitle,
@@ -28,8 +31,19 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
 });
 
-function namesIn(page: Page, list: string) {
-  return page.getByRole("list", { name: list }).getByRole("listitem").allTextContents();
+async function inInbox(page: Page, titles: string[]) {
+  const names = await page
+    .getByRole("list", { name: "Inbox" })
+    .getByRole("listitem")
+    .allTextContents();
+  return names.filter((name) => titles.includes(name));
+}
+
+function inDay(page: Page, title: string): Locator {
+  return page
+    .getByRole("list", { name: "Tasks for today" })
+    .getByRole("listitem")
+    .filter({ hasText: title });
 }
 
 function tray(page: Page): Locator {
@@ -56,8 +70,21 @@ async function liftRow(page: Page, title: string) {
   await expect(tray(page)).toBeVisible();
 }
 
+async function liftLine(page: Page, title: string) {
+  await taskLine(page, title).hover();
+  const handle = page.getByRole("button", { name: `Move ${title}, or open its menu` });
+  await lyingStill(handle);
+  const grip = await boxOf(handle);
+  const start = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + 12, { steps: 3 });
+  await expect(tray(page)).toBeVisible();
+}
+
 async function carryOnto(page: Page, title: string, onto: string, screenshotOver?: string) {
-  await liftRow(page, title);
+  if (await taskLine(page, title).isVisible()) await liftLine(page, title);
+  else await liftRow(page, title);
   const card = tray(page).getByRole("img", { name: new RegExp(`^${onto}, `) });
   let shelf = await boxOf(tray(page));
   await page.mouse.move(shelf.x + shelf.width / 2, shelf.y + shelf.height / 2, { steps: 10 });
@@ -79,11 +106,12 @@ async function carryOnto(page: Page, title: string, onto: string, screenshotOver
   await page.mouse.up();
 }
 
-test("moves a task to another space by dropping it on that space's card, and Undo puts it back where it was", async ({
+test("moves a task from the Inbox to a space by dropping it on that space's card, and Undo puts it back where it was", async ({
   page,
 }, testInfo) => {
-  const from = await openSpaceOfItsOwn(page);
+  await openApp(page);
   const to = await createSpaceOfItsOwn(page);
+  await openSpace(page, "Inbox");
   const first = await addTask(page, `Renew the car tax ${Date.now()}`);
   const bulbs = await addTask(page, `Light bulbs ${Date.now()}`);
   const third = await addTask(page, `Book flights ${Date.now()}`);
@@ -92,29 +120,51 @@ test("moves a task to another space by dropping it on that space's card, and Und
 
   await expect(message(page, `${bulbs} is in ${to}`)).toBeVisible();
   await expect(tray(page)).toBeHidden();
-  await expect.poll(() => namesIn(page, from)).toEqual([first, third]);
+  const tasks = [first, bulbs, third];
+  await expect.poll(() => inInbox(page, tasks)).toEqual([first, third]);
   await itemGone(page, bulbs);
   await saveScreenshot(page, testInfo, "moved-to-a-space");
 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
 
-  await expect.poll(() => namesIn(page, from)).toEqual([first, bulbs, third]);
+  await expect.poll(() => inInbox(page, tasks)).toEqual(tasks);
   await saved(page);
 
   await carryOnto(page, bulbs, to);
 
-  await expect.poll(() => namesIn(page, from)).toEqual([first, third]);
+  await expect.poll(() => inInbox(page, tasks)).toEqual([first, third]);
   await saved(page);
   const other = await sameMemberOnAnotherDevice(page, to);
-  await expectOnAnotherDevice.poll(() => namesIn(other, to)).toEqual([bulbs]);
+  await expectOnAnotherDevice.poll(() => listLines(other, to)).toEqual([`[ ] ${bulbs}`]);
   await openSpace(page, to);
-  await expect.poll(() => namesIn(page, to)).toEqual([bulbs]);
+  await expect.poll(() => listLines(page, to)).toEqual([`[ ] ${bulbs}`]);
+});
+
+test("moves a task from a space's list to another space by dropping its line on that space's card", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openApp(page);
+  const to = await createSpaceOfItsOwn(page);
+  const from = await createSpaceOfItsOwn(page);
+  await openSpace(page, from);
+  const first = await addTask(page, `Renew the car tax ${Date.now()}`);
+  const bulbs = await addTask(page, `Light bulbs ${Date.now()}`);
+  await saved(page);
+
+  await carryOnto(page, bulbs, to);
+
+  await expect(message(page, `${bulbs} is in ${to}`)).toBeVisible();
+  await expect.poll(() => listLines(page, from)).toEqual([`[ ] ${first}`]);
+  await saved(page);
+  await openSpace(page, to);
+  await expect.poll(() => listLines(page, to)).toEqual([`[ ] ${bulbs}`]);
 });
 
 test("leaves a task where it was, saying nothing, when it's let go off its list or on the tray beside the cards", async ({
   page,
 }, testInfo) => {
-  const from = await openSpaceOfItsOwn(page);
+  await openApp(page);
+  await openSpace(page, "Inbox");
   const first = await addTask(page, `Renew the car tax ${Date.now()}`);
   const bulbs = await addTask(page, `Light bulbs ${Date.now()}`);
   const third = await addTask(page, `Book flights ${Date.now()}`);
@@ -125,8 +175,9 @@ test("leaves a task where it was, saying nothing, when it's let go off its list 
   await saveScreenshot(page, testInfo, "carried-off-the-list");
   await page.mouse.up();
 
+  const tasks = [first, bulbs, third];
   await expect(tray(page)).toBeHidden();
-  await expect.poll(() => namesIn(page, from)).toEqual([first, bulbs, third]);
+  await expect.poll(() => inInbox(page, tasks)).toEqual(tasks);
   await expect(taskRow(page, bulbs)).toBeVisible();
 
   await liftRow(page, bulbs);
@@ -139,7 +190,7 @@ test("leaves a task where it was, saying nothing, when it's let go off its list 
 
   await expect(tray(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeHidden();
-  await expect.poll(() => namesIn(page, from)).toEqual([first, bulbs, third]);
+  await expect.poll(() => inInbox(page, tasks)).toEqual(tasks);
   await saved(page);
 });
 
@@ -159,12 +210,7 @@ test("moves a task from a day's list to another space, where the list still show
   await carryOnto(page, bins, to);
 
   await expect(message(page, `${bins} is in ${to}`)).toBeVisible();
-  await expect(
-    page
-      .getByRole("list", { name: "Tasks for today" })
-      .getByRole("listitem")
-      .filter({ hasText: bins }),
-  ).toContainText(to);
+  await expect(inDay(page, bins)).toContainText(to);
 });
 
 test("leaves a task in a day's list where it was when it's let go over the list", async ({
@@ -183,26 +229,23 @@ test("leaves a task in a day's list where it was when it's let go over the list"
   await page.mouse.up();
 
   await expect(tray(page)).toBeHidden();
-  await expect(
-    page
-      .getByRole("list", { name: "Tasks for today" })
-      .getByRole("listitem")
-      .filter({ hasText: bins }),
-  ).toContainText(from);
+  await expect(inDay(page, bins)).toContainText(from);
   await liftRow(page, bins);
   await page.mouse.up();
   await expect(tray(page)).toBeHidden();
 });
 
 test(
-  "leaves a task holding an event where it was when it's dropped on the Inbox, which has no Google calendar, and says why",
+  "leaves a task holding an event in its space when it's dropped from a day's list on the Inbox, which has no Google calendar, and says why",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     await signIn(page);
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
     await openSpace(page, "Personal");
-    const party = await addTask(page, `Party ${Date.now()}`);
+    const party = await addDatedTask(page, await todayInBrowser(page), {
+      title: `Party ${Date.now()}`,
+    });
     const dinner = `Dinner ${Date.now()}`;
     await captureEvent(page);
     await page.getByLabel("Title").fill(dinner);
@@ -218,8 +261,7 @@ test(
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
     await closeItem(page, dinner);
     await saved(page);
-    await openSpace(page, "Personal");
-    await expect(viewTitle(page)).toHaveText("Personal");
+    await openToday(page);
 
     await carryOnto(page, party, "Inbox", "carried-over-a-refusing-space");
 
@@ -228,8 +270,6 @@ test(
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeHidden();
     await saveScreenshot(page, testInfo, "refused-by-a-space");
-    await expect
-      .poll(() => namesIn(page, "Personal"))
-      .toEqual(expect.arrayContaining([expect.stringContaining(party)]));
+    await expect(inDay(page, party)).toContainText("Personal");
   },
 );

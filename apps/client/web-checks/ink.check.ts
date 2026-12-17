@@ -15,10 +15,10 @@ import {
   bundleBuildTimeout,
   itemPage,
   lyingStill,
+  openFromList,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -31,7 +31,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   const sent = framesSentBy(page);
   const space = await openSpaceOfItsOwn(page);
   const party = await addTask(page, `Party ${Date.now()}`);
-  await taskRow(page, party).click();
+  await openFromList(page, party);
   const cake = `Cake ${Date.now()}`;
   await addUnderOpenTask(page, party, cake);
   const sticker = stickerOf(page, cake);
@@ -62,7 +62,7 @@ test("draws the ink another device writes above the page's stickers, moving with
   await page.reload();
   await upToDate(page);
   await openSpace(page, space);
-  await taskRow(page, party).click();
+  await openFromList(page, party);
   await expect.poll(() => inkPixels(page, sheet)).toBeGreaterThan(200);
 });
 
@@ -72,7 +72,7 @@ test("lifts a sticker held over the ink written after it, and keeps it there onc
   const sent = framesSentBy(page);
   await openSpaceOfItsOwn(page);
   const party = await addTask(page, `Party ${Date.now()}`);
-  await taskRow(page, party).click();
+  await openFromList(page, party);
   const cake = `Cake ${Date.now()}`;
   await addUnderOpenTask(page, party, cake);
   const sticker = stickerOf(page, cake);
@@ -108,7 +108,7 @@ test(
     const sent = framesSentBy(page);
     await openSpaceOfItsOwn(page);
     const title = await addTask(page);
-    await taskRow(page, title).click();
+    await openFromList(page, title);
     const under = `Write it up ${Date.now()}`;
     await addUnderOpenTask(page, title, under);
     await saved(page);
@@ -136,7 +136,7 @@ test("writes with a pen from its first touch, in the ink chosen at the page's fo
   test.skip(testInfo.project.name === "phone", "A phone shows ink but doesn't write it.");
   await openSpaceOfItsOwn(page);
   const party = await addTask(page, `Party ${Date.now()}`);
-  await taskRow(page, party).click();
+  await openFromList(page, party);
   const sheet = sheetOf(page, party);
   await lyingStill(sheet);
   const palette = page.getByRole("toolbar", { name: "Ink" });
@@ -191,7 +191,7 @@ test("leaves a pen on a phone's page to move it, with no tools for ink", async (
   test.skip(testInfo.project.name !== "phone", "Only a phone doesn't write.");
   await openSpaceOfItsOwn(page);
   const party = await addTask(page, `Party ${Date.now()}`);
-  await taskRow(page, party).click();
+  await openFromList(page, party);
   const sheet = sheetOf(page, party);
   await lyingStill(sheet);
   const pen = await penOn(page);

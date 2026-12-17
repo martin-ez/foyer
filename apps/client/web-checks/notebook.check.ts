@@ -26,11 +26,11 @@ import {
   bundleBuildTimeout,
   createSpaceOfItsOwn,
   openDetails,
+  openFromList,
   openSpace,
   openSpaceOfItsOwn,
   openTaskDetails,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -104,7 +104,7 @@ test(
     await saveScreenshot(page, testInfo, "notebook-note-under-task");
 
     await openSpace(page, space);
-    await taskRow(page, task).click();
+    await openFromList(page, task);
     const onBody = page.getByRole("button", { name: `Note: ${title}` });
     await expect(onBody).toBeVisible();
     await saveScreenshot(page, testInfo, "notebook-note-on-task-page");
@@ -142,7 +142,7 @@ test("shows on a note's sticker the ink another device wrote on the note's first
   await page.reload();
   await upToDate(page);
   await openSpace(page, space);
-  await taskRow(page, task).click();
+  await openFromList(page, task);
   const sticker = page.getByRole("button", { name: `Note: ${title}` });
   await expect(sticker).toBeVisible();
   await expectOnAnotherDevice.poll(() => inkPixels(page, sticker)).toBeGreaterThan(20);

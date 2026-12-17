@@ -218,25 +218,32 @@ export function LiftedMenu({
 export type RowMark = { text: string } | { picture: PictureName };
 
 /** One row of a lifted menu, named by its `title`, after its `mark` and before a `hint`, such as
- *  the Markdown or the keys that do the same. `highlighted` while Return takes it. */
+ *  the Markdown or the keys that do the same. `highlighted` while Return takes it. Dimmed and
+ *  doing nothing while it's `off`, with a line saying why. */
 export function LiftedMenuItem({
   title,
   mark,
   hint,
   highlighted = false,
+  off,
   onPress,
 }: {
   title: string;
   mark: RowMark;
   hint?: string;
   highlighted?: boolean;
+  off?: string;
   onPress: () => void;
 }) {
+  const dimmed = off === undefined ? null : textState.off;
   return (
     <Pressable
       accessibilityRole="menuitem"
       accessibilityLabel={title}
+      accessibilityHint={off}
+      aria-disabled={off !== undefined}
       aria-selected={highlighted}
+      disabled={off !== undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.liftedItem,
@@ -246,15 +253,22 @@ export function LiftedMenuItem({
     >
       <View style={styles.liftedMark}>
         {"text" in mark ? (
-          <Text style={text.tag}>{mark.text}</Text>
+          <Text style={[text.tag, dimmed]}>{mark.text}</Text>
         ) : (
-          <Picture picture={mark.picture} size={sizes.icon.button} colour={colours.strong} />
+          <Picture
+            picture={mark.picture}
+            size={sizes.icon.button}
+            colour={off === undefined ? colours.strong : colours.faint}
+          />
         )}
       </View>
-      <Text style={[text.smallButton, styles.liftedTitle]} numberOfLines={1}>
-        {title}
-      </Text>
-      {hint ? <Text style={text.detail}>{hint}</Text> : null}
+      <View style={styles.liftedTitle}>
+        <Text style={[text.smallButton, dimmed]} numberOfLines={1}>
+          {title}
+        </Text>
+        {off === undefined ? null : <Text style={text.detail}>{off}</Text>}
+      </View>
+      {hint && off === undefined ? <Text style={text.detail}>{hint}</Text> : null}
     </Pressable>
   );
 }
@@ -297,7 +311,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.medium,
   },
   liftedMark: { width: sizes.typing.menu.mark, alignItems: "center" },
-  liftedTitle: { flex: 1 },
+  liftedTitle: { flex: 1, paddingVertical: spacing.extraSmall },
   highlighted: { backgroundColor: colours.picked },
   more: {
     width: sizes.touchTarget,

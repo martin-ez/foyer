@@ -11,10 +11,10 @@ import {
   bundleBuildTimeout,
   closeItem,
   openDetails,
+  openFromList,
   openSpace,
   openSpaceOfItsOwn,
   stickerOf,
-  taskRow,
 } from "./tasks";
 
 test.beforeEach(() => {
@@ -66,7 +66,7 @@ test("draws a task's sticker with its tick, its title and its date under it, tic
   const plumber = `Call the plumber ${Date.now()}`;
   const bins = `Bins out ${Date.now()}`;
   const boiler = `Book the boiler service before the cold weather comes ${Date.now()}`;
-  await taskRow(page, house).click();
+  await openFromList(page, house);
   for (const title of [plumber, bins, boiler]) await addUnderOpenTask(page, house, title);
   await stickerOf(page, plumber).click();
   await openDetails(page, plumber);
@@ -115,7 +115,7 @@ test("draws an event's sticker as a ticket, saying it's all day with its days", 
   await readGoogleNow(page);
   await openSpace(page, "Personal");
   const plan = await addTask(page, `Plan the week ${Date.now()}`);
-  await taskRow(page, plan).click();
+  await openFromList(page, plan);
 
   await choosePageTool(page, "Stick something here");
   await page.getByLabel("Find something to stick here").fill(away);

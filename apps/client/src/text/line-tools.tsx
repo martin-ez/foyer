@@ -73,19 +73,24 @@ export function KindsMenu({
   );
 }
 
-/** The menu of a line, opened by its grip: turn it into another kind, open it if it's a task the
- *  place opens, or delete it with what's under it. */
+/** The menu of a line, opened by its grip: turn it into another kind, dimmed saying why where the
+ *  place keeps its kind, open it if it's a task the place opens, or delete it with what's under
+ *  it. */
 export function LineMenuOf({ typing, lineId }: { typing: LineTyping; lineId: string }) {
   const keep = useKeepFocus();
+  const kept = typing.keeps(lineId);
   return (
     <View {...keep}>
       <LiftedMenu label="This line">
-        <LiftedMenuItem
-          title="Turn into"
-          mark={{ text: "Aa" }}
-          hint="›"
-          onPress={() => typing.openKinds("handle", lineId)}
-        />
+        {typing.turns(lineId) || kept !== null ? (
+          <LiftedMenuItem
+            title="Turn into"
+            mark={{ text: "Aa" }}
+            hint="›"
+            off={kept ?? undefined}
+            onPress={() => typing.openKinds("handle", lineId)}
+          />
+        ) : null}
         {typing.opens(lineId) ? (
           <LiftedMenuItem
             title="Open"
@@ -159,19 +164,22 @@ export function LineHandle({
   );
 }
 
-/** The small strip lifted over selected words: turn the line into another kind, bold and italic. */
+/** The small strip lifted over selected words: turn the line into another kind, while it `turns`,
+ *  bold and italic. */
 export function WordsStrip({
   typing,
+  turns,
   styles: takesStyles,
 }: {
   typing: LineTyping;
+  turns: boolean;
   styles: boolean;
 }) {
   const keep = useKeepFocus();
   return (
     <View {...keep} accessibilityRole="toolbar" aria-label="Selected words" style={styles.words}>
-      <ToolButton label="Turn into" onPress={() => typing.openKinds("words")}>
-        <Text style={text.tag}>Aa ▾</Text>
+      <ToolButton label="Turn into" disabled={!turns} onPress={() => typing.openKinds("words")}>
+        <Text style={[text.tag, turns ? null : textState.off]}>Aa ▾</Text>
       </ToolButton>
       <ToolButton label="Bold" disabled={!takesStyles} onPress={() => typing.toggleStyle("bold")}>
         <Text style={[styles.bold, takesStyles ? null : textState.off]}>B</Text>
