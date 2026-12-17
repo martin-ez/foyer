@@ -298,6 +298,14 @@ export async function hourOnTimeline(page: Page, day: string, minutes: number) {
   return { x: hour.x + hour.width, y: hour.y + hour.height / 2 };
 }
 
+/** Taps an empty spot on a day page's timeline at a whole hour, in its left column, then waits
+ *  out the double tap it could have begun. */
+export async function tapOnTimeline(page: Page, day: string, minutes: number) {
+  const hour = await hourOnTimeline(page, day, minutes);
+  await page.mouse.click(hour.x + tapIntoLeftColumn, hour.y);
+  await page.waitForTimeout(600);
+}
+
 /** Double-taps an empty spot on a day page's timeline at a whole hour, in its left column, a
  *  little right of the page's edge, which sticks a blank sticker there. */
 export async function doubleTapOnTimeline(page: Page, day: string, minutes: number) {

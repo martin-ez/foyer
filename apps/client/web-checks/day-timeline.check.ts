@@ -8,10 +8,12 @@ import {
   openDayInWeek,
   show,
   stickWith,
+  tapOnTimeline,
   toHead,
   toHour,
 } from "./calendar-pages";
 import { openCard } from "./moving";
+import { blankSticker } from "./notes";
 import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -61,6 +63,9 @@ test("sticks a task without a date on a day page's timeline where it's double ta
   const timed = (on: Page, time: string) =>
     dayPage(on, day).getByRole("button", { name: `Task: ${title}, at ${time}` });
 
+  await tapOnTimeline(page, day, 14 * 60);
+  await expect(blankSticker(page)).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
   await doubleTapOnTimeline(page, day, 9 * 60);
   await saveScreenshot(page, testInfo, "day-page-blank-sticker");
   await stickWith(page, title, `${title}, in ${space}`);

@@ -66,6 +66,12 @@ function shown(sections: ReturnType<typeof stickChoices>) {
   ]);
 }
 
+function asked(sections: ReturnType<typeof stickChoices>) {
+  return sections.flatMap(({ choices }) =>
+    choices.flatMap((choice) => (choice.kind === "make" ? [choice.asksTime] : [])),
+  );
+}
+
 describe("what a blank sticker offers", () => {
   it("offers the space's newest items before anything is typed, but not the page's own", () => {
     expect(shown(stickChoices("", on()))).toEqual([
@@ -91,6 +97,10 @@ describe("what a blank sticker offers", () => {
         ["New task “Seed swap”", "New note “Seed swap”", "New event “Seed swap”"],
       ],
     ]);
+  });
+
+  it("asks when a new event happens before making it, but not a new task or note", () => {
+    expect(asked(stickChoices("Seed swap", on({ events: true })))).toEqual([false, false, true]);
   });
 
   it("puts what it makes first for a line typed as a task", () => {
@@ -136,12 +146,6 @@ describe("what a blank sticker offers on a day's page", () => {
       eventSpace: garden,
       ...more,
     };
-  }
-
-  function asked(sections: ReturnType<typeof dayStickChoices>) {
-    return sections.flatMap(({ choices }) =>
-      choices.flatMap((choice) => (choice.kind === "make" ? [choice.asksTime] : [])),
-    );
   }
 
   it("offers the newest open tasks without a date before anything is typed, with their spaces", () => {
