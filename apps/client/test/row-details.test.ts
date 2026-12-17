@@ -111,6 +111,25 @@ describe("rowDetails", () => {
     ]);
   });
 
+  it("says a bill paid by hand is paid by hand, after its date or since when it's overdue", () => {
+    const bill = (date: string) =>
+      create(ItemSchema, {
+        kind: ItemKind.BUDGET,
+        title: "Rent",
+        date,
+        repeat: "FREQ=MONTHLY",
+        repeatFrom: RepeatFrom.SCHEDULE,
+        paidByHand: true,
+      });
+
+    expect(said(bill(today), today)).toEqual([{ text: "by hand" }]);
+    expect(said(bill("2026-12-04"))).toEqual([{ text: "Fri 4 Dec" }, { text: "by hand" }]);
+    expect(said(bill("2026-11-30"), today)).toEqual([
+      { text: "since Mon 30 Nov", overdue: true },
+      { text: "by hand" },
+    ]);
+  });
+
   it("says both days of an event with times over two days", () => {
     expect(said(event({ at: ["2026-12-09T22:00:00Z", "2026-12-10T06:00:00Z"] }))).toEqual([
       { text: "Wed 9 Dec 22:00 – Thu 10 Dec 6:00" },

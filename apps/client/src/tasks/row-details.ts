@@ -1,4 +1,5 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { isBill } from "../budget/bills";
 import { timeOf } from "../calendar/events";
 import { describeTime, localToday } from "../page/calendar-date";
 import { describeRepeatBriefly, repeatOf } from "./repeats";
@@ -7,24 +8,33 @@ import { describeRepeatBriefly, repeatOf } from "./repeats";
 export type RowDetail = { text: string; overdue?: boolean };
 
 /** What an item's second line in a list says, part by part: a task's date, or since when it's
- *  overdue, its time and repeat; an event's days and times. `today` is the device's date. A list
- *  of one `day`, such as Today's, leaves that day's date out, since every item there is on it. */
+ *  overdue, its time and repeat; a bill's date the same way, and "by hand"; an event's days and
+ *  times, all as on the device's `today`. A list of one `day` leaves that day's date out. */
 export function rowDetails(
   item: Item,
   { today, day, locale }: { today: string; day?: string; locale?: string },
 ): RowDetail[] {
   if (item.kind === ItemKind.EVENT) return eventDetails(item, today, day, locale);
+  if (isBill(item)) return [...dateDetails(item, today, day, locale), { text: "by hand" }];
   if (item.kind !== ItemKind.TASK) return [];
-  const details: RowDetail[] = [];
-  const date = item.date === day ? "" : item.date;
-  const overdue = date !== "" && date < today;
-  if (overdue) details.push({ text: `since ${shortDay(date, locale)}`, overdue: true });
-  else if (date === today) details.push({ text: "Today" });
-  else if (date !== "") details.push({ text: shortDay(date, locale) });
+  const details = dateDetails(item, today, day, locale);
+  const overdue = details.some((detail) => detail.overdue);
   if (item.time !== "" && !overdue) details.push({ text: clockOf(item.time, locale) });
   const repeat = describeRepeatBriefly(repeatOf(item));
   if (repeat) details.push({ text: repeat });
   return details;
+}
+
+function dateDetails(
+  item: Item,
+  today: string,
+  day: string | undefined,
+  locale: string | undefined,
+): RowDetail[] {
+  const date = item.date === day ? "" : item.date;
+  if (date === "") return [];
+  if (date < today) return [{ text: `since ${shortDay(date, locale)}`, overdue: true }];
+  return [{ text: date === today ? "Today" : shortDay(date, locale) }];
 }
 
 /** A day as an item's second line says it, such as "Fri 4 Dec", in the device's language unless

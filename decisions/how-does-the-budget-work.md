@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877
+Decided in #876, #877 and #884
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, or the household's currency, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -28,7 +28,8 @@ Decided in #876, #877
   - Its words are its document: lines under it, as for a task (`can-items-hold-other-items.md`). It has no `description`, no time of day and no stickers. It stays at the top of the list, and nothing but lines goes under it.
   - Each field keeps the time and id of the change that set it last, and the change made last wins.
 - **A bill paid by hand is a repeating task.** Anyone who sees it ticks it when it's paid, with `TaskTick`'s occurrence its due date and `next_date` its next one, and can untick it, as `how-do-tasks-work.md` says. A bill paid automatically, and a Budget, can't be ticked.
-  - Showing bills paid by hand on Today and the calendar, and keeping automatic ones off them, is built in #884.
+  - It shows on Today and in the calendar's day lists on its due date, and counts as a task on the week and the month, as a repeating task does, with its amount beside it. There is no second task to keep in step with it. Ticking it changes no amount; it only marks that due date paid.
+  - Bills paid automatically, Income and Budgets never show there.
 - **The monthly amount is never stored.** `monthlyAmount` in `@foyer/shared` works it out from the amount and the rule: what it comes to in a year, divided by 12, rounded half up to a whole minor unit. A week is a 52nd of a year, so a weekly amount comes to 52 ÷ 12 of itself. Twice a month comes 24 times a year. `budgetSums` adds each kind's monthly amounts, and what goes out: every kind but Income. A kind's share of what goes out is its sum divided by that.
 - **A Debt's balance and rate come from statements,** rows of `debt_statements`, as a lender's statement gives them:
   - `id`, made by the device; `item_id`, the Debt; `on`, the day the balance was true, as a plain ISO 8601 date, with that day's payment already taken off; `balance`, what was owed in minor units, from 0 to 10,000,000,000,000; `rate`, the yearly rate from that day on, in hundredths of a percent, from 0 to 100,000, or empty to keep the rate of the statement before; and `set_at` and `set_by`.
