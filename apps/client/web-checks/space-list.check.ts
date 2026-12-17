@@ -4,6 +4,7 @@ import { oneViewport } from "./browser";
 import { openToday } from "./calendar-pages";
 import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
 import { newNote, openNotebookOf } from "./notes";
+import { openFoyerAgain } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved, upToDate } from "./sync-status";
 import {
@@ -69,7 +70,7 @@ test("opens a new space with the caret in its first line, its hint gone at the f
   expect(await listLines(page, space)).toEqual(["Seeds to buy"]);
 });
 
-test("writes a list as one document, its headings, text and tasks typed in place, kept after a reload and on another device, a task counting the subtasks done", async ({
+test("writes a list as one document, its headings, text and tasks typed in place, kept after a reload and on another device", async ({
   page,
 }, testInfo) => {
   await page.keyboard.type("Everything for the garden this year.");
@@ -118,10 +119,126 @@ test("writes a list as one document, its headings, text and tasks typed in place
   await upToDate(page);
   await openSpace(page, space);
   await expect.poll(() => listLines(page, space)).toEqual(written);
+});
 
-  await expect(page.getByLabel("0 of 1 subtasks done", { exact: true })).toBeVisible();
-  await page.getByRole("checkbox", { name: "Done: Measure the east bed" }).click();
-  await expect(page.getByLabel("1 of 1 subtasks done", { exact: true })).toBeVisible();
+test("folds a heading's section away, says what's left to do under it, and keeps the fold after a reload", async ({
+  page,
+}, testInfo) => {
+  await page.keyboard.type("# Jobs before winter");
+  await page.keyboard.press("Enter");
+  for (const task of ["Fix the fence panel", "Book the skip"]) {
+    await page.keyboard.type(task);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("### Tools");
+  await page.keyboard.press("Enter");
+  for (const task of ["Sharpen the shears", "Oil the mower"]) {
+    await page.keyboard.type(task);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("# Ideas");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("Ask next door how deep their pond is.");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  const written = await listLines(page, space);
+  const fold = page.getByRole("button", { name: "Fold Jobs before winter", exact: true });
+  const unfold = page.getByRole("button", { name: "Unfold Jobs before winter", exact: true });
+  await expect(fold).toBeHidden();
+
+  await page.getByRole("textbox", { name: "Heading 1" }).first().hover();
+  await expect(fold).toBeVisible();
+  await expect(page.getByText("4 to do", { exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "heading-fold-pointer");
+  await fold.click();
+
+  await expect
+    .poll(() => listLines(page, space))
+    .toEqual(["Jobs before winter", "Ideas", "Ask next door how deep their pond is."]);
+  await page.mouse.move(0, 0);
+  await expect(unfold).toBeVisible();
+  await expect(page.getByText("4 to do", { exact: true })).toBeVisible();
+  await lyingStill(page.getByRole("list", { name: space }));
+  await saveScreenshot(page, testInfo, "heading-folded");
+
+  await page.reload();
+  await upToDate(page);
+  await openSpace(page, space);
+  await expect
+    .poll(() => listLines(page, space))
+    .toEqual(["Jobs before winter", "Ideas", "Ask next door how deep their pond is."]);
+  await unfold.click();
+  await expect.poll(() => listLines(page, space)).toEqual(written);
+});
+
+test("unfolds a folded heading to show a task typed under it, and reads all done once its tasks are ticked", async ({
+  page,
+}) => {
+  await page.keyboard.type("## Spring planting");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Order bulbs");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  const heading = page.getByRole("textbox", { name: "Heading 2" });
+  await heading.hover();
+  await page.getByRole("button", { name: "Fold Spring planting", exact: true }).click();
+  await expect.poll(() => listLines(page, space)).toEqual(["Spring planting"]);
+
+  await heading.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Tomato cages");
+  await page.keyboard.press("Escape");
+
+  await expect
+    .poll(() => listLines(page, space))
+    .toEqual(["Spring planting", "[ ] Tomato cages", "[ ] Order bulbs"]);
+  await heading.hover();
+  await expect(page.getByText("2 to do", { exact: true })).toBeVisible();
+  for (const task of ["Tomato cages", "Order bulbs"]) {
+    await page.getByRole("checkbox", { name: `Done: ${task}`, exact: true }).click();
+  }
+  await heading.hover();
+  await expect(page.getByText("all done", { exact: true })).toBeVisible();
+});
+
+test("folds a heading all done the day before once its list is opened again, never while it shows, and only once", async ({
+  page,
+}) => {
+  const real = new Date();
+  await page.clock.install({
+    time: new Date(real.getFullYear(), real.getMonth(), real.getDate(), 23, 57),
+  });
+  await page.reload();
+  await upToDate(page);
+  await openSpace(page, space);
+  await page.getByRole("list", { name: space }).getByRole("textbox").first().click();
+  await page.keyboard.type("## Spring planting");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Order bulbs");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await page.getByRole("checkbox", { name: "Done: Order bulbs", exact: true }).click();
+  await saved(page);
+  const written = await listLines(page, space);
+
+  await page.clock.fastForward("04:00");
+  await page.clock.runFor(2000);
+  await openFoyerAgain(page);
+  await upToDate(page);
+  await expect.poll(() => listLines(page, space)).toEqual(written);
+
+  await openToday(page);
+  await openSpace(page, space);
+  await expect.poll(() => listLines(page, space)).toEqual(["Spring planting"]);
+  await expect(page.getByText("all done", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Unfold Spring planting", exact: true }).click();
+  await expect.poll(() => listLines(page, space)).toEqual(written);
+
+  await openToday(page);
+  await openSpace(page, space);
+  await expect.poll(() => listLines(page, space)).toEqual(written);
 });
 
 test("ticks a task in its place, and opens it from its line", async ({ page }, testInfo) => {

@@ -26,9 +26,18 @@ import { feel, reducingMotion, useReduceMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
 import { Picture } from "../design/pictures";
-import { text, useLayout } from "../design/styles";
-import { colours, families, paces, sizes, spacing, lines as strokes } from "../design/tokens";
+import { useLayout } from "../design/styles";
+import {
+  colours,
+  families,
+  paces,
+  sizes,
+  spacing,
+  lines as strokes,
+  travelPace,
+} from "../design/tokens";
 import { KindMark } from "../tasks/list-row";
+import { useTextLines } from "../tasks/text-lines";
 import { RingTick, StrikeThrough, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { fieldWidth, wordsHeight } from "./field-height";
 import { useKeepFocus } from "./keep-focus";
@@ -95,6 +104,18 @@ export type LineLooks = {
   markerColour?: string;
   centredMarkers?: boolean;
   thread?: { width: number; colour: string; threaded(kind: LineKind): boolean };
+  /** The paper under the lines, which a line lays over the lines tucking under it. */
+  paper?: string;
+};
+
+/** Lines going away under the line `under`, `away`, or coming out from under it, `out`, such as a
+ *  heading's section folding or unfolding: those of `lines` right after it. Lines going away stay
+ *  until the editor hears they've gone. Each new tuck has a new serial. */
+export type LineTuck = {
+  readonly under: string;
+  readonly lines: ReadonlySet<string>;
+  readonly way: "away" | "out";
+  readonly serial: number;
 };
 
 type Part = { key: string; fresh: boolean; by: number };
@@ -115,6 +136,14 @@ type Lifting = {
 
 type LaidOut = { height: number; width: number };
 
+type Tucked = {
+  serial: number;
+  way: LineTuck["way"];
+  by: number;
+  fades: boolean;
+  ended?: () => void;
+};
+
 /** The lines a place holds, each typed in its own field in the place's look, a note's or an event's
  *  title opening it, with the tools to type them, but for the lines `writers` gives to others.
  *  `scale` gives how many screen points a line's point is now, `toolScale` how many at rest. */
@@ -127,14 +156,16 @@ export function LineEditor({
   doneBy = notDone,
   below = nothingBelow,
   after = nothingBelow,
-  around = asItIs,
   beside = nothingBeside,
-  folding = noLines,
-  onFolded,
-  foot,
+  around = asItIs,
   listed = false,
   placeholder,
   writers = noWriters,
+  tuck = null,
+  onTucked,
+  folding = noLines,
+  onFolded,
+  foot,
 }: {
   typing: LineTyping;
   looks: LineLooks;
@@ -147,20 +178,24 @@ export function LineEditor({
   below?: (line: Line) => ReactNode;
   /** What follows a line among the others, moving with it. */
   after?: (line: Line) => ReactNode;
+  /** What follows a line's words on their last line, such as a heading's fold, `near` while the
+   *  pointer is over the line or the caret is in it. */
+  beside?: (line: Line, near: boolean) => ReactNode;
   /** What holds a line `shown`, `raised` over the lines around it while its tools are out. */
   around?: (line: Line, shown: ReactNode, raised: boolean) => ReactNode;
-  /** A word or two printed after a line's words, such as "all done" after a heading. */
-  beside?: (line: Line) => string | null;
+  /** Whether each line is an item of the list around the editor, for screen readers. */
+  listed?: boolean;
+  placeholder?: string;
+  writers?: Writers;
+  /** Lines going under a line or coming out from under it, until `onTucked` hears they're done. */
+  tuck?: LineTuck | null;
+  onTucked?: (serial: number) => void;
   /** The lines folding shut, at Travel Out, as the lines after them close up, until `onFolded`
    *  hears they're shut, or with Reduce Motion on only fading. */
   folding?: ReadonlySet<string>;
   onFolded?: () => void;
   /** What follows the lines, closing up with them. */
   foot?: ReactNode;
-  /** Whether each line is an item of the list around the editor, for screen readers. */
-  listed?: boolean;
-  placeholder?: string;
-  writers?: Writers;
 }) {
   const { lines, caretLineId, menu, selecting } = typing;
   const [hovered, setHovered] = useState<string | null>(null);
@@ -168,7 +203,10 @@ export function LineEditor({
   useTypingStrip(typing, editable && typing.focused && caretLineId !== null);
   const markers = markersOf(lines);
   const seen = useRef<ReadonlySet<string> | null>(null);
-  const fresh = seen.current ? lines.filter(({ id }) => !seen.current?.has(id)) : [];
+  const comingOut = tuck?.way === "out" ? tuck.lines : null;
+  const fresh = seen.current
+    ? lines.filter(({ id }) => !seen.current?.has(id) && !comingOut?.has(id))
+    : [];
   const firstFresh = lines.findIndex(({ id }) => fresh.some((line) => line.id === id));
   const key = fresh.map(({ id }) => id).join(" ");
   const by = fresh.reduce((sum, { kind }) => {
@@ -187,6 +225,12 @@ export function LineEditor({
   const { lifted } = lifting;
   const fold = useFold(folding, onFolded);
   const closing = closingsOf(lines, folding, lifting.laidOut, looks);
+  const tucks = tucksOf(tuck, lines, looks, lifting.laidOut, onTucked);
+  const nothingTucks = tuck !== null && ![...tucks.values()].some(({ fades }) => fades);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each tuck ends once.
+  useEffect(() => {
+    if (tuck && nothingTucks) onTucked?.(tuck.serial);
+  }, [tuck?.serial]);
   const shifts = lifted ? shiftsOf(lifted) : noShifts;
   const hidden = lifted ? lifted.lines.slice(lifted.first, lifted.end).map(({ id }) => id) : [];
   const toolsOf = (line: Line): LineTools => ({
@@ -230,7 +274,9 @@ export function LineEditor({
                 done={line.kind === "task" ? doneBy(line.id) : null}
                 below={below(line)}
                 after={after(line)}
-                beside={beside(line)}
+                beside={beside(line, line.id === hovered || line.id === caretLineId)}
+                tucked={tucks.get(line.id) ?? null}
+                over={tuck?.under === line.id}
                 fold={fold.motion}
                 closing={
                   fold.reduce
@@ -338,6 +384,33 @@ const fading = closingLook(0, false, true);
 const noLines: ReadonlySet<string> = new Set();
 
 const noShifts: ReadonlyMap<string, number> = new Map();
+const noTucks: ReadonlyMap<string, Tucked> = new Map();
+
+function tucksOf(
+  tuck: LineTuck | null,
+  lines: readonly Line[],
+  looks: LineLooks,
+  laidOut: ReadonlyMap<string, LaidOut>,
+  onTucked: ((serial: number) => void) | undefined,
+): ReadonlyMap<string, Tucked> {
+  const at = tuck ? lines.findIndex(({ id }) => id === tuck.under) : -1;
+  if (!tuck || at < 0) return noTucks;
+  const { serial, way } = tuck;
+  const tucks = new Map<string, Tucked>();
+  let taken = 0;
+  for (const line of lines.slice(at + 1)) {
+    if (!tuck.lines.has(line.id)) break;
+    const look = looks.of(line.kind);
+    taken += look.above + (laidOut.get(line.id)?.height ?? look.lineHeight + (look.below ?? 0));
+    tucks.set(line.id, { serial, way, by: taken, fades: true });
+  }
+  for (const line of lines.slice(at + 1 + tucks.size)) {
+    tucks.set(line.id, { serial, way, by: taken, fades: false });
+  }
+  const first = tucks.get(lines[at + 1]?.id ?? "");
+  if (first?.fades) first.ended = () => onTucked?.(serial);
+  return tucks;
+}
 
 function markersOf(lines: readonly Line[]): (string | null)[] {
   return listMarkers(
@@ -719,6 +792,8 @@ function EditedLine({
   below,
   after,
   beside,
+  tucked,
+  over,
   fold,
   closing,
   listed,
@@ -740,7 +815,9 @@ function EditedLine({
   done: string | null;
   below: ReactNode;
   after: ReactNode;
-  beside: string | null;
+  beside: ReactNode;
+  tucked: Tucked | null;
+  over: boolean;
   fold: Motion;
   closing: MovedLook;
   listed: boolean;
@@ -838,6 +915,40 @@ function EditedLine({
     }
   }, [partKey]);
 
+  const tuckedNow = useRef(tucked);
+  tuckedNow.current = tucked;
+  const wasTucked = useRef(false);
+  const tuckSerial = tucked?.serial ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each tuck moves the line once.
+  useLayoutEffect(() => {
+    const now = tuckedNow.current;
+    if (!now) {
+      if (wasTucked.current) {
+        moves.parting.set(0);
+        moves.showing.set(1);
+      }
+      wasTucked.current = false;
+      return;
+    }
+    wasTucked.current = true;
+    const reduced = reducingMotion();
+    const pace = travelPace(now.way === "away" ? "out" : "in", reduced);
+    const ended = () => now.ended?.();
+    if (now.way === "away") {
+      if (!reduced) moves.parting.to(-now.by, pace);
+      if (now.fades) moves.showing.to(0, pace, ended);
+      return;
+    }
+    if (!reduced) {
+      moves.parting.set(-now.by);
+      moves.parting.to(0, pace);
+    }
+    if (now.fades) {
+      moves.showing.set(0);
+      moves.showing.to(1, pace, ended);
+    }
+  }, [tuckSerial]);
+
   const shifted = useRef(moving.shift);
   useLayoutEffect(() => {
     const { shift, now } = moving;
@@ -907,14 +1018,18 @@ function EditedLine({
       onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) =>
         moving.onLaidOut({ height: layout.height, width: layout.width })
       }
-      style={[{ marginTop: first ? 0 : look.above }, raised ? styles.raised : null]}
+      style={[{ marginTop: first ? 0 : look.above }, raised || over ? styles.raised : null]}
     >
       <MovedView motion={fold} look={closing} style={styles.folds}>
         <MovedView motion={moves.parting} look={across}>
           <MovedView motion={moves.shift} look={across}>
             <MovedView motion={moves.showing} look={showing}>
               <View
-                style={[{ paddingBottom: look.below ?? 0 }, moving.hidden ? styles.hidden : null]}
+                style={[
+                  { paddingBottom: look.below ?? 0 },
+                  over && looks.paper ? { backgroundColor: looks.paper } : null,
+                  moving.hidden ? styles.hidden : null,
+                ]}
               >
                 <View {...hold} style={raised ? styles.raised : null}>
                   {threads > 0 && looks.thread ? (
@@ -1073,12 +1188,11 @@ function EditedLine({
                         {line.kind === "task" ? (
                           <StrikeThrough text={line.text} look={words} ink={ink} />
                         ) : null}
-                        {beside === null ? null : (
-                          <Text aria-hidden style={[words, styles.beside]}>
-                            <Text style={styles.unseen}>{`${line.text}\u2002`}</Text>
-                            <Text style={text.detail}>{beside}</Text>
-                          </Text>
-                        )}
+                        {beside !== null && line.text !== "" ? (
+                          <BesideWords text={line.text} look={words}>
+                            {beside}
+                          </BesideWords>
+                        ) : null}
                         {below}
                       </MovedView>
                       {line.kind === "task" &&
@@ -1100,6 +1214,36 @@ function EditedLine({
           </MovedView>
         </MovedView>
       </MovedView>
+    </View>
+  );
+}
+
+function BesideWords({
+  text,
+  look,
+  children,
+}: {
+  text: string;
+  look: TextStyle;
+  children: ReactNode;
+}) {
+  const { lines, props } = useTextLines(true, text);
+  const last = lines.at(-1);
+  return (
+    <View style={styles.beside}>
+      <Text {...props} aria-hidden style={[look, styles.unseen]}>
+        {text}
+      </Text>
+      {last ? (
+        <View
+          style={[
+            styles.besideWords,
+            { left: last.x + last.width, top: last.y, height: last.height },
+          ]}
+        >
+          {children}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1198,8 +1342,6 @@ const styles = StyleSheet.create({
   thread: { position: "absolute", top: 0, bottom: 0, transformOrigin: "left top" },
   hidden: { opacity: 0 },
   folds: { transformOrigin: "left top" },
-  beside: { position: "absolute", left: 0, top: 0, right: 0, pointerEvents: "none" },
-  unseen: { color: colours.unseen },
   lifted: { position: "absolute", zIndex: 2, pointerEvents: "none" },
   raised: { zIndex: 1 },
   menu: { marginTop: sizes.typing.handle.gap / 2 },
@@ -1211,5 +1353,13 @@ const styles = StyleSheet.create({
   gone: { position: "absolute", top: 0 },
   ring: { justifyContent: "center" },
   open: { justifyContent: "center", paddingLeft: spacing.small },
+  beside: { position: "absolute", left: 0, top: 0, right: 0, pointerEvents: "box-none" },
+  unseen: { opacity: 0, pointerEvents: "none" },
+  besideWords: {
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "center",
+    pointerEvents: "box-none",
+  },
   input: { padding: 0, margin: 0, borderWidth: 0, outlineStyle: "solid", outlineWidth: 0 },
 });

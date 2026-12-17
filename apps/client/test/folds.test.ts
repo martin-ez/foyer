@@ -149,6 +149,87 @@ describe("folding the items under an item", () => {
   );
 });
 
+describe("folding headings", () => {
+  const jobs = "019a8f4e-5c00-7000-8000-0000000000b1";
+  const tools = "019a8f4e-5c00-7000-8000-0000000000b2";
+  const ideas = "019a8f4e-5c00-7000-8000-0000000000b3";
+
+  async function expectHeadingsKeptFor(memberId: string, folded: string[]): Promise<void> {
+    await vi.waitFor(async () =>
+      expect([...(await launchApp()).headingFoldsOf(memberId).folded].sort()).toEqual(
+        [...folded].sort(),
+      ),
+    );
+  }
+
+  it("folds and unfolds headings, and tells whoever listens each time", async () => {
+    const app = await launchApp();
+    const heard = vi.fn();
+    app.onFoldsChanged(heard);
+
+    app.foldHeadings(alex, { fold: [jobs, tools] });
+    app.foldHeadings(alex, { unfold: [jobs] });
+
+    expect([...app.headingFoldsOf(alex).folded]).toEqual([tools]);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives the same folds, and tells no one, until a fold changes them", async () => {
+    const app = await launchApp();
+    app.foldHeadings(alex, { fold: [jobs] });
+    const before = app.headingFoldsOf(alex);
+    const heard = vi.fn();
+    app.onFoldsChanged(heard);
+
+    app.foldHeadings(alex, { fold: [jobs], unfold: [ideas] });
+
+    expect(app.headingFoldsOf(alex)).toBe(before);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("keeps them apart from folded items", async () => {
+    const app = await launchApp();
+    app.toggleFold(alex, party.id, items);
+    app.foldHeadings(alex, { fold: [jobs] });
+
+    expect([...app.foldedBy(alex)]).toEqual([party.id]);
+    expect([...app.headingFoldsOf(alex).folded]).toEqual([jobs]);
+  });
+
+  it("remembers them, and the headings that folded themselves, for each member", async () => {
+    const app = await launchApp();
+    app.foldHeadings(alex, { fold: [jobs], themselves: new Map([[jobs, "2026-12-16"]]) });
+    await expectHeadingsKeptFor(alex, [jobs]);
+    app.foldHeadings(sam, { fold: [tools] });
+
+    await expectHeadingsKeptFor(sam, [tools]);
+    const kept = (await launchApp()).headingFoldsOf(alex);
+    expect([...kept.folded]).toEqual([jobs]);
+    expect(kept.themselves).toEqual(new Map([[jobs, "2026-12-16"]]));
+  });
+
+  it("forgets headings no longer in lists", async () => {
+    const app = await launchApp();
+    app.foldHeadings(alex, { fold: [jobs, tools], themselves: new Map([[tools, "2026-12-16"]]) });
+
+    app.foldHeadings(alex, { fold: [ideas] }, new Set([jobs, ideas]));
+
+    expect([...app.headingFoldsOf(alex).folded].sort()).toEqual([jobs, ideas].sort());
+    expect(app.headingFoldsOf(alex).themselves.size).toBe(0);
+  });
+
+  it.each(["not JSON", "[1, 2]", '{"folded":"jobs","themselves":{"a":3}}'])(
+    "starts with no heading folded when the device kept %s",
+    async (kept) => {
+      unreadable.value = kept;
+      const folds = (await launchApp()).headingFoldsOf(alex);
+
+      expect([...folds.folded]).toEqual([]);
+      expect(folds.themselves.size).toBe(0);
+    },
+  );
+});
+
 describe("folded items in the browser", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -162,10 +243,11 @@ describe("folded items in the browser", () => {
     });
     const browser = await import("../src/tasks/folded-items.web");
 
-    await browser.keepFoldedItems(alex, [party.id]);
+    await browser.keepFolded("items", alex, [party.id]);
 
-    expect(browser.readFoldedItems(alex)).toEqual([party.id]);
-    expect(browser.readFoldedItems(sam)).toEqual([]);
+    expect(browser.readFolded("items", alex)).toEqual([party.id]);
+    expect(browser.readFolded("headings", alex)).toBeUndefined();
+    expect(browser.readFolded("items", sam)).toBeUndefined();
   });
 
   it("are none when the browser keeps nothing", async () => {
@@ -175,8 +257,8 @@ describe("folded items in the browser", () => {
     vi.stubGlobal("localStorage", { getItem: failing, setItem: failing });
     const browser = await import("../src/tasks/folded-items.web");
 
-    await browser.keepFoldedItems(alex, [party.id]);
+    await browser.keepFolded("items", alex, [party.id]);
 
-    expect(browser.readFoldedItems(alex)).toEqual([]);
+    expect(browser.readFolded("items", alex)).toBeUndefined();
   });
 });

@@ -1,22 +1,23 @@
-function keyOf(memberId: string): string {
-  return `folded-items-${memberId}`;
+import type { FoldedWhat } from "./folded-items";
+
+function keyOf(what: FoldedWhat, memberId: string): string {
+  return `folded-${what}-${memberId}`;
 }
 
-/** The ids of the items whose items under them the member folded away in lists in this browser;
- *  none when it kept nothing it can read, or keeps nothing. */
-export function readFoldedItems(memberId: string): string[] {
+/** What the member folded in lists in this browser, as it was kept; undefined when it kept nothing
+ *  it can read, or keeps nothing. */
+export function readFolded(what: FoldedWhat, memberId: string): unknown {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(keyOf(memberId)) ?? "[]");
-    return Array.isArray(kept) ? kept.filter((id) => typeof id === "string") : [];
+    const kept = localStorage.getItem(keyOf(what, memberId));
+    return kept === null ? undefined : JSON.parse(kept);
   } catch {
-    return [];
+    return undefined;
   }
 }
 
-/** Keeps the ids of the items the member has folded in this browser, in place of those kept
- *  before. */
-export async function keepFoldedItems(memberId: string, itemIds: readonly string[]): Promise<void> {
+/** Keeps what the member has folded in this browser, in place of what was kept before. */
+export async function keepFolded(what: FoldedWhat, memberId: string, kept: unknown): Promise<void> {
   try {
-    localStorage.setItem(keyOf(memberId), JSON.stringify(itemIds));
+    localStorage.setItem(keyOf(what, memberId), JSON.stringify(kept));
   } catch {}
 }

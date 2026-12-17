@@ -59,8 +59,6 @@ export const colours = {
   strip: "rgba(251, 248, 241, 0.92)",
   /** Typed lines picked whole, washed in the Pencil's blue as selected words are. */
   picked: "rgba(34, 85, 170, 0.12)",
-  /** No ink at all: words set only to find where what follows them lies. */
-  unseen: "transparent",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
