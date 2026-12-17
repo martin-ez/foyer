@@ -39,8 +39,6 @@ Decided in #10, #13, #30, #72, #98, #328 and #753
   - `show_done`, true unless someone hid the space's done tasks, with `show_done_at` and `show_done_change_id`.
 - **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}`, `SpaceSetShowDone {space_id, show_done}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour, whether done tasks show and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived`, `colour` and `show_done`.
 
-Not built yet: showing or hiding a space's done tasks in the app, #760.
-
 **Why:**
 - One rule per container is easier to understand and enforce than permissions on each item.
 - In a household of a few people, "shared" means the household. A shared space's audience never changes, so sync never sends a space's history to someone new or takes it back from someone removed.
