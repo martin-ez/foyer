@@ -191,9 +191,11 @@ export class Household extends DurableObject<Env> {
       case "leave":
         this.#live.leave(socket);
         return;
-      case "point":
-        this.#live.point(socket, received.message.value.x, received.message.value.y);
+      case "point": {
+        const { x, y, stickerId } = received.message.value;
+        this.#live.point(socket, x, y, stickerId);
         return;
+      }
       case "lock":
         this.#live.lock(socket, received.message.value.lineId);
         return;

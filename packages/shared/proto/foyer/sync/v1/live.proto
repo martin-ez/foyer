@@ -27,6 +27,10 @@ message Leave {}
 message Point {
   double x = 1;
   double y = 2;
+  // The sticker on the page its person is carrying, or empty. Sent as the sticker lifts, as it
+  // moves, and once more without it where it's let go, so the others see it move with the pointer
+  // from where it was taken. Unset by apps from before stickers were carried live.
+  string sticker_id = 3;
 }
 
 // The other members on a page or in a space's list, sent to every device there whenever someone
@@ -61,6 +65,9 @@ message Pointed {
   string member_id = 1;
   double x = 2;
   double y = 3;
+  // The sticker they're carrying, from their Point, or empty. A sticker that stops being carried
+  // was let go at this position.
+  string sticker_id = 4;
 }
 
 // The day's limit for positions and typing is reached: stop sending Point and Typing until midnight

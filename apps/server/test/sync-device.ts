@@ -211,9 +211,9 @@ export class Device {
     this.send({ case: "leave", value: {} });
   }
 
-  /** Says where the device is pointing on its page. */
-  point(x: number, y: number): void {
-    this.send({ case: "point", value: { x, y } });
+  /** Says where the device is pointing on its page, and the sticker its person carries there. */
+  point(x: number, y: number, stickerId = ""): void {
+    this.send({ case: "point", value: { x, y, stickerId } });
   }
 
   /** Says the device's person is writing in a line of typed text. */

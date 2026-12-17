@@ -17,6 +17,11 @@ export type HeldLine = { lineId: string; memberId: string };
  *  from the start of the line as typed. */
 export type LiveLine = { memberId: string; text: string; caret: number };
 
+/** A sticker someone else on the page is carrying: `by` how far, in the page's points, their
+ *  pointer has moved since they took it, and whether they've let go of it, where it stays a moment
+ *  for its move to arrive. */
+export type Carried = { memberId: string; by: { x: number; y: number }; letGo: boolean };
+
 /** Where a line the device's person writes in is: on the device's page, or in its list. */
 export type LivePlace = "page" | "list";
 
@@ -39,10 +44,15 @@ export type LiveState = {
   listHeld: HeldLine[];
   /** What others are typing in the lines they hold on the page and in the list, by line. */
   liveLines: ReadonlyMap<string, LiveLine>;
+  /** The stickers on the page others are carrying, by sticker. */
+  carried: ReadonlyMap<string, Carried>;
 };
 
 /** What the live lane says of the device's page: what a page shows. */
-export type PageOnLane = Pick<LiveState, "pageId" | "here" | "limited" | "held" | "liveLines">;
+export type PageOnLane = Pick<
+  LiveState,
+  "pageId" | "here" | "limited" | "held" | "liveLines" | "carried"
+>;
 
 /** What the live lane says of the device's list: what a list, or a document in it, shows. */
 export type ListOnLane = Pick<
@@ -53,15 +63,23 @@ export type ListOnLane = Pick<
 /** The shortest time between two positions the device sends, and between two typings. */
 export const pointInterval = 1000 / pointsPerSecond;
 
+/** How long a sticker someone let go of stays where they let it go, for its move to arrive,
+ *  before it goes back to its place. */
+export const letGoWait = 1000;
+
 type DeviceMessageInit = MessageInitShape<typeof DeviceMessageSchema>["message"];
 
 type Typing = { lineId: string; text: string; caret: number };
 
+type Pointing = { x: number; y: number; stickerId: string };
+
 const noLiveLines: ReadonlyMap<string, LiveLine> = new Map();
 
-/** Tells the household where the device is, where it points, which line its person writes in and
- *  what they type there, the last two only while someone else is there, and keeps what the household
- *  says of who else is there, where they write and what they type. */
+const noneCarried: ReadonlyMap<string, Carried> = new Map();
+
+/** Tells the household where the device is, where it points and what it carries, which line its
+ *  person writes in and what they type, all but the first only while someone else is there, and
+ *  keeps what the household says of who else is there and what they carry, write and type. */
 export class LiveLane {
   readonly #send: (message: DeviceMessageInit) => void;
   readonly #listeners = new Set<() => void>();
@@ -79,8 +97,14 @@ export class LiveLane {
   #lockedAt = Number.NEGATIVE_INFINITY;
   #limitLiftsAt = 0;
   #lastPointAt = Number.NEGATIVE_INFINITY;
-  #waiting: { x: number; y: number } | null = null;
+  #lastPointCarried = "";
+  #waiting: Pointing[] = [];
   #pointTimer: ReturnType<typeof setTimeout> | undefined;
+  #pointer: { x: number; y: number } | null = null;
+  #carrying: string | null = null;
+  readonly #carriers = new Map<string, { stickerId: string; from: { x: number; y: number } }>();
+  #carried: ReadonlyMap<string, Carried> = noneCarried;
+  readonly #letGoTimers = new Map<string, ReturnType<typeof setTimeout>>();
   #lastTypingAt = Number.NEGATIVE_INFINITY;
   #lastTyping: Typing | null = null;
   #shown: Typing | null = null;
@@ -121,6 +145,8 @@ export class LiveLane {
   enter(pageId: string): void {
     if (pageId === this.#pageId) return;
     this.#pageId = pageId;
+    this.#pointer = null;
+    this.#carrying = null;
     this.#stopWritingIn("page");
     this.#forgetPage();
     this.#sendPlace();
@@ -131,6 +157,8 @@ export class LiveLane {
   leave(pageId: string): void {
     if (pageId !== this.#pageId) return;
     this.#pageId = null;
+    this.#pointer = null;
+    this.#carrying = null;
     this.#stopWritingIn("page");
     this.#forgetPage();
     this.#sendPlace();
@@ -236,22 +264,27 @@ export class LiveLane {
   }
 
   /** Says where the device is pointing on its page, in points from its top-left corner, when
-   *  someone else is there. A position that comes sooner than `pointInterval` after the last one
-   *  sent waits until then, replaced by any that come after it. */
+   *  someone else is there and its person carries no sticker. A position that comes sooner
+   *  than `pointInterval` after the last one sent waits until then, replaced by any after it. */
   point(x: number, y: number): void {
-    if (!this.#canPoint()) return;
-    const wait = this.#lastPointAt + pointInterval - Date.now();
-    if (wait <= 0) {
-      this.#sendPoint(x, y);
-      return;
-    }
-    this.#waiting = { x, y };
-    this.#pointTimer ??= setTimeout(() => {
-      this.#pointTimer = undefined;
-      const waiting = this.#waiting;
-      this.#waiting = null;
-      if (waiting && this.#canPoint()) this.#sendPoint(waiting.x, waiting.y);
-    }, wait);
+    if (this.#carrying !== null) return;
+    this.#pointer = { x, y };
+    this.#queuePoint({ x, y, stickerId: "" });
+  }
+
+  /** Says the device's person is carrying a sticker on its page, pointing at `at`, as `point` does,
+   *  except that where they take it and where they let it go are never replaced by a later one. */
+  carry(stickerId: string, at: { x: number; y: number }): void {
+    this.#carrying = stickerId;
+    this.#pointer = { x: at.x, y: at.y };
+    this.#queuePoint({ x: at.x, y: at.y, stickerId });
+  }
+
+  /** Says the device's person let go of the sticker they carried, where they last pointed. */
+  letGo(): void {
+    if (this.#carrying === null) return;
+    this.#carrying = null;
+    if (this.#pointer) this.#queuePoint({ ...this.#pointer, stickerId: "" });
   }
 
   /** Enters the device's page and list again once its connection is open, with the line its
@@ -294,20 +327,25 @@ export class LiveLane {
           memberId,
           position: position && !this.#isLimited() ? { x: position.x, y: position.y } : null,
         }));
+        for (const memberId of [...this.#carriers.keys()]) {
+          if (!this.#here.some((each) => each.memberId === memberId)) this.#letGo(memberId);
+        }
         this.#showAgain();
         break;
       }
       case "pointed": {
-        const { memberId, x, y } = message.value;
+        const { memberId, x, y, stickerId } = message.value;
         this.#limitLiftsAt = 0;
         this.#here = this.#here.map((each) =>
           each.memberId === memberId ? { memberId, position: { x, y } } : each,
         );
+        this.#carriedBy(memberId, { x, y }, stickerId);
         break;
       }
       case "liveLimit":
         this.#limitLiftsAt = liveLimitLiftsAt(Date.now());
-        this.#waiting = null;
+        this.#dropWaitingPoints();
+        for (const memberId of [...this.#carriers.keys()]) this.#letGo(memberId);
         this.#dropWaitingTyping();
         this.#here = this.#here.map(({ memberId }) => ({ memberId, position: null }));
         this.#liftLimitLater();
@@ -406,9 +444,87 @@ export class LiveLane {
     if (writing !== null && this.#isAt(writing.place)) this.#lock(writing.lineId);
   }
 
-  #sendPoint(x: number, y: number): void {
+  #queuePoint(point: Pointing): void {
+    if (!this.#canPoint()) return;
+    const last = this.#waiting.at(-1);
+    const beforeLast = this.#waiting.at(-2)?.stickerId ?? this.#lastPointCarried;
+    if (last && last.stickerId === point.stickerId && beforeLast === point.stickerId) {
+      this.#waiting[this.#waiting.length - 1] = point;
+      return;
+    }
+    const wait = this.#lastPointAt + pointInterval - Date.now();
+    if (!last && wait <= 0) {
+      this.#sendPoint(point);
+      return;
+    }
+    this.#waiting.push(point);
+    this.#pointTimer ??= setTimeout(() => this.#sendWaitingPoint(), Math.max(0, wait));
+  }
+
+  #sendWaitingPoint(): void {
+    this.#pointTimer = undefined;
+    const next = this.#waiting.shift();
+    if (!next || !this.#canPoint()) {
+      this.#dropWaitingPoints();
+      return;
+    }
+    this.#sendPoint(next);
+    if (this.#waiting.length > 0) {
+      this.#pointTimer = setTimeout(() => this.#sendWaitingPoint(), pointInterval);
+    }
+  }
+
+  #sendPoint({ x, y, stickerId }: Pointing): void {
     this.#lastPointAt = Date.now();
-    this.#send({ case: "point", value: { x, y } });
+    this.#lastPointCarried = stickerId;
+    this.#send({ case: "point", value: stickerId === "" ? { x, y } : { x, y, stickerId } });
+  }
+
+  #dropWaitingPoints(): void {
+    this.#waiting = [];
+    clearTimeout(this.#pointTimer);
+    this.#pointTimer = undefined;
+  }
+
+  #carriedBy(memberId: string, at: { x: number; y: number }, stickerId: string): void {
+    const carrier = this.#carriers.get(memberId);
+    if (carrier && carrier.stickerId !== stickerId) this.#letGo(memberId, at);
+    if (stickerId === "") return;
+    const from = carrier?.stickerId === stickerId ? carrier.from : at;
+    this.#carriers.set(memberId, { stickerId, from });
+    this.#setCarried(stickerId, {
+      memberId,
+      by: { x: at.x - from.x, y: at.y - from.y },
+      letGo: false,
+    });
+  }
+
+  #letGo(memberId: string, at?: { x: number; y: number }): void {
+    const carrier = this.#carriers.get(memberId);
+    if (!carrier) return;
+    this.#carriers.delete(memberId);
+    const { stickerId, from } = carrier;
+    const carried = this.#carried.get(stickerId);
+    if (carried?.memberId !== memberId) return;
+    const by = at ? { x: at.x - from.x, y: at.y - from.y } : carried.by;
+    this.#setCarried(stickerId, { memberId, by, letGo: true });
+    this.#letGoTimers.set(
+      stickerId,
+      setTimeout(() => {
+        this.#letGoTimers.delete(stickerId);
+        this.#setCarried(stickerId, null);
+        this.#changed();
+      }, letGoWait),
+    );
+  }
+
+  #setCarried(stickerId: string, carried: Carried | null): void {
+    clearTimeout(this.#letGoTimers.get(stickerId));
+    this.#letGoTimers.delete(stickerId);
+    const next = new Map(this.#carried);
+    if (carried) next.set(stickerId, carried);
+    else next.delete(stickerId);
+    this.#carried = next.size === 0 ? noneCarried : next;
   }
 
   #sendTyping(typing: Typing): void {
@@ -427,9 +543,12 @@ export class LiveLane {
   #forgetPage(): void {
     this.#here = [];
     this.#held = [];
-    this.#waiting = null;
-    clearTimeout(this.#pointTimer);
-    this.#pointTimer = undefined;
+    this.#dropWaitingPoints();
+    this.#lastPointCarried = "";
+    this.#carriers.clear();
+    for (const timer of this.#letGoTimers.values()) clearTimeout(timer);
+    this.#letGoTimers.clear();
+    this.#carried = noneCarried;
     this.#keepLiveLines();
   }
 
@@ -469,12 +588,13 @@ export class LiveLane {
       inList: this.#inList,
       listHeld: this.#listHeld,
       liveLines: this.#liveLines,
+      carried: this.#carried,
     };
   }
 }
 
-function pageSliceOf({ pageId, here, limited, held, liveLines }: LiveState): PageOnLane {
-  return { pageId, here, limited, held, liveLines: liveIn(liveLines, held) };
+function pageSliceOf({ pageId, here, limited, held, liveLines, carried }: LiveState): PageOnLane {
+  return { pageId, here, limited, held, liveLines: liveIn(liveLines, held), carried };
 }
 
 function listSliceOf(state: LiveState): ListOnLane {

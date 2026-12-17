@@ -1,5 +1,5 @@
 import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { lockSilence, pointsPerSecond, textBlockLimit } from "@foyer/shared";
+import { isId, lockSilence, pointsPerSecond, textBlockLimit } from "@foyer/shared";
 import { HouseholdMessageSchema } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { utcDay } from "./days";
 
@@ -209,10 +209,10 @@ export class LiveLane {
     this.#scheduleLockCheck(now);
   }
 
-  /** Passes where a device points on its page on to the other members' devices there, unless it
-   *  comes faster than `pointsPerSecond` or the day's limit is reached, which every device is told
-   *  of. Every position counts towards the limit. */
-  point(socket: WebSocket, x: number, y: number): void {
+  /** Passes where a device points on its page, and any sticker its person carries, on to the other
+   *  members' devices there, unless it comes faster than `pointsPerSecond` or past the day's limit,
+   *  which every device is told of. Every position counts towards the limit. */
+  point(socket: WebSocket, x: number, y: number, stickerId = ""): void {
     const now = Date.now();
     const device = this.#device(socket);
     if (!device) return;
@@ -238,9 +238,10 @@ export class LiveLane {
     }
     if (page && allowed) {
       const memberId = device.attachment.memberId;
+      const carried = isId(stickerId) ? stickerId : "";
       for (const other of this.#at({ kind: "page", id: page.id }, now)) {
         if (other.attachment.memberId === memberId) continue;
-        send(other.socket, { case: "pointed", value: { memberId, x, y } });
+        send(other.socket, { case: "pointed", value: { memberId, x, y, stickerId: carried } });
       }
     }
     if (used === dailyPointLimit) this.#tellLimit();

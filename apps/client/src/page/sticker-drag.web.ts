@@ -35,6 +35,7 @@ export function useStickerDrag(
       x: number;
       y: number;
       corner: Point;
+      grab: Point;
       waited: boolean;
       lifted: boolean;
       timer: ReturnType<typeof setTimeout> | null;
@@ -66,7 +67,7 @@ export function useStickerDrag(
           return;
         }
       }
-      latest.current.lifted?.();
+      latest.current.lifted?.(held.grab);
     };
     const pinched = (event: PointerEvent) => {
       if (!held || isHeld(event)) return;
@@ -120,6 +121,7 @@ export function useStickerDrag(
         x: event.clientX,
         y: event.clientY,
         corner: { x: left, y: top },
+        grab: { x: (event.clientX - left) / scale(), y: (event.clientY - top) / scale() },
         waited: waits,
         lifted: false,
         timer: waits ? setTimeout(lift, holdToLift) : null,

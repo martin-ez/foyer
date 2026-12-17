@@ -94,8 +94,8 @@ function describeHere({ pageId, members }: Here) {
   };
 }
 
-function describePointed({ memberId, x, y }: Pointed) {
-  return { memberId, x, y };
+function describePointed({ memberId, x, y, stickerId }: Pointed) {
+  return stickerId === "" ? { memberId, x, y } : { memberId, x, y, stickerId };
 }
 
 function fakeClock(now = Date.now()) {
@@ -352,6 +352,25 @@ describe("where people point", () => {
     });
     expect(await samsPhone.all("pointed")).toEqual([]);
     expect(await samsTablet.all("pointed")).toEqual([]);
+  });
+
+  it("passes on the sticker someone carries, and leaves out one that isn't an id", async () => {
+    const [alexs, sams] = await onPage(today, alex, sam);
+    const sticker = "019a8f4e-5c00-7000-8000-0000000000aa";
+
+    sams.point(1, 2, sticker);
+    expect(describePointed(await alexs.next("pointed"))).toEqual({
+      memberId: sams.memberId,
+      x: 1,
+      y: 2,
+      stickerId: sticker,
+    });
+    sams.point(3, 4, "not a sticker");
+    expect(describePointed(await alexs.next("pointed"))).toEqual({
+      memberId: sams.memberId,
+      x: 3,
+      y: 4,
+    });
   });
 
   it("tells someone who enters where the others last pointed, from their latest device", async () => {

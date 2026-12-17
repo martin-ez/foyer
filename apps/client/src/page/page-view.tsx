@@ -430,6 +430,11 @@ function ShownPage({
         onTick={tickSticker}
         levelOf={(sticker) => levelOf(`sticker ${sticker.id}`)}
         top={stacking.top}
+        carried={live.pageId === pageId ? live.carried : undefined}
+        onCarry={(stickerId, at) => {
+          if (at === null) sync.live.letGo();
+          else if (on) sync.live.carry(stickerId, at);
+        }}
       />
       {blank.blank}
       <PresenceMarkers markers={markers} level={stacking.top + 1} />

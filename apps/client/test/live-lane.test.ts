@@ -1,12 +1,13 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { HouseholdMessageSchema } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LiveLane, pointInterval } from "../src/sync/live-lane";
+import { LiveLane, letGoWait, pointInterval } from "../src/sync/live-lane";
 
 const today = "day:2026-11-17";
 const tomorrow = "day:2026-11-18";
 const sam = "019a8f4e-5c00-7000-8000-000000000002";
 const kim = "019a8f4e-5c00-7000-8000-000000000003";
+const sticker = "019a8f4e-5c00-7000-8000-0000000000aa";
 
 type Sent = { case: string | undefined; value?: unknown };
 
@@ -29,8 +30,8 @@ function here(pageId: string, ...members: { memberId: string; x?: number; y?: nu
   });
 }
 
-function pointed(memberId: string, x: number, y: number) {
-  say({ case: "pointed", value: { memberId, x, y } });
+function pointed(memberId: string, x: number, y: number, stickerId = "") {
+  say({ case: "pointed", value: { memberId, x, y, stickerId } });
 }
 
 function sentSince() {
@@ -239,6 +240,149 @@ describe("where the device points", () => {
     vi.advanceTimersByTime(pointInterval);
 
     expect(sentSince()).toEqual([["enter", { pageId: tomorrow }]]);
+  });
+});
+
+describe("the sticker the device's person carries", () => {
+  it("sends where it's taken, as it moves, and where it's let go, each kept while it waits", () => {
+    sharingPage();
+    lane.point(1, 1);
+
+    lane.carry(sticker, { x: 2, y: 2 });
+    lane.carry(sticker, { x: 3, y: 3 });
+    lane.carry(sticker, { x: 4, y: 4 });
+    lane.letGo();
+    lane.point(5, 5);
+    lane.point(6, 6);
+    vi.advanceTimersByTime(4 * pointInterval);
+
+    expect(sentSince()).toEqual([
+      ["point", { x: 1, y: 1 }],
+      ["point", { x: 2, y: 2, stickerId: sticker }],
+      ["point", { x: 4, y: 4, stickerId: sticker }],
+      ["point", { x: 4, y: 4 }],
+      ["point", { x: 6, y: 6 }],
+    ]);
+  });
+
+  it("takes where the sticker is carried over where the page says the device points", () => {
+    sharingPage();
+
+    lane.carry(sticker, { x: 2, y: 2 });
+    lane.point(9, 9);
+    vi.advanceTimersByTime(pointInterval);
+    lane.letGo();
+
+    expect(sentSince()).toEqual([
+      ["point", { x: 2, y: 2, stickerId: sticker }],
+      ["point", { x: 2, y: 2 }],
+    ]);
+  });
+
+  it("sends nothing while nobody else is on the page", () => {
+    lane.connected();
+    lane.enter(today);
+    sentSince();
+
+    lane.point(1, 1);
+    lane.carry(sticker, { x: 2, y: 2 });
+    lane.letGo();
+    vi.advanceTimersByTime(pointInterval);
+
+    expect(sentSince()).toEqual([]);
+  });
+
+  it("forgets the sticker once the device leaves the page", () => {
+    sharingPage();
+    lane.carry(sticker, { x: 2, y: 2 });
+    sentSince();
+
+    lane.enter(tomorrow);
+    here(tomorrow, { memberId: sam });
+    vi.advanceTimersByTime(pointInterval);
+    lane.point(1, 1);
+
+    expect(sentSince()).toEqual([
+      ["enter", { pageId: tomorrow }],
+      ["point", { x: 1, y: 1 }],
+    ]);
+  });
+});
+
+describe("the stickers others carry", () => {
+  it("follows a sticker from where its carrier took it", () => {
+    sharingPage();
+
+    pointed(sam, 10, 10, sticker);
+    expect(lane.getPageState().carried).toEqual(
+      new Map([[sticker, { memberId: sam, by: { x: 0, y: 0 }, letGo: false }]]),
+    );
+
+    pointed(sam, 15, 30, sticker);
+    expect(lane.getPageState().carried).toEqual(
+      new Map([[sticker, { memberId: sam, by: { x: 5, y: 20 }, letGo: false }]]),
+    );
+  });
+
+  it("keeps a sticker where it was let go for a moment, then forgets it", () => {
+    sharingPage();
+    pointed(sam, 10, 10, sticker);
+
+    pointed(sam, 20, 40);
+    expect(lane.getPageState().carried).toEqual(
+      new Map([[sticker, { memberId: sam, by: { x: 10, y: 30 }, letGo: true }]]),
+    );
+
+    vi.advanceTimersByTime(letGoWait);
+    expect(lane.getPageState().carried).toEqual(new Map());
+  });
+
+  it("lets go of a sticker whose carrier leaves, or once the day's limit is reached", () => {
+    for (const away of [
+      () => here(today, { memberId: kim }),
+      () => say({ case: "liveLimit", value: {} }),
+    ]) {
+      lane = new LiveLane(() => {});
+      sharingPage();
+      pointed(sam, 10, 10, sticker);
+      pointed(sam, 12, 14, sticker);
+
+      away();
+
+      expect(lane.getPageState().carried).toEqual(
+        new Map([[sticker, { memberId: sam, by: { x: 2, y: 4 }, letGo: true }]]),
+      );
+    }
+  });
+
+  it("gives a sticker to whoever took it last", () => {
+    lane.connected();
+    lane.enter(today);
+    here(today, { memberId: sam }, { memberId: kim });
+    pointed(kim, 0, 0, sticker);
+
+    pointed(sam, 10, 10, sticker);
+    pointed(kim, 5, 5);
+
+    expect(lane.getPageState().carried).toEqual(
+      new Map([[sticker, { memberId: sam, by: { x: 0, y: 0 }, letGo: false }]]),
+    );
+  });
+
+  it("forgets them when it leaves, goes to the background or loses its connection", () => {
+    for (const away of [
+      () => lane.leave(today),
+      () => lane.setActive(false),
+      () => lane.disconnected(),
+    ]) {
+      lane = new LiveLane(() => {});
+      sharingPage();
+      pointed(sam, 10, 10, sticker);
+
+      away();
+
+      expect(lane.getPageState().carried).toEqual(new Map());
+    }
   });
 });
 

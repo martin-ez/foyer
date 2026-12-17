@@ -296,12 +296,14 @@ const inbox = [
 let household = "";
 
 /** Signs in to the household the motion checks share in this project's run, filling it first, the
- *  first time, with spaces of tasks, House's dated a day apart from three days ago to three ahead. */
-export async function openHousehold(page: Page) {
+ *  first time, with spaces of tasks, House's dated a day apart from three days ago to three ahead.
+ *  Signs in as `email`, another of the checks' members, once it's filled. */
+export async function openHousehold(page: Page, email = member) {
   const first = household === "";
+  if (first && email !== member) throw new Error("The household is filled by its first member");
   if (first) household = `motion-${test.info().project.name}-${Date.now()}`;
   await page.goto(
-    `${motionChecksBackend}/auth/dev?email=${encodeURIComponent(member)}&household=${household}`,
+    `${motionChecksBackend}/auth/dev?email=${encodeURIComponent(email)}&household=${household}`,
   );
   if (first) await fill(page);
   await upToDateAmongTheCards(page);
@@ -343,7 +345,8 @@ async function fill(page: Page) {
   }
 }
 
-async function captureTasks(page: Page, titles: readonly string[]) {
+/** Adds the tasks `titles` to the view in front with the capture, as the household is filled. */
+export async function captureTasks(page: Page, titles: readonly string[]) {
   await openCapture(page);
   for (const title of titles) {
     await captureField(page).fill(title);
