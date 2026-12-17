@@ -1,0 +1,19 @@
+# Sticks the item titled TITLE, a KIND such as task or note, on the open notebook page, which has no
+# tools around it: a tap on its paper puts the caret there, / then Stick something opens Stick on
+# this page, which searches for the end of its title.
+appId: io.github.martin-ez.foyer
+---
+- tapOn:
+    label: Tap the page's paper, low down, where nothing is
+    point: 50%, 70%
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: /stick
+- tapOn: Stick something
+- tapOn: Find something to stick here
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: ${TITLE.slice(-6)}
+- tapOn: Stick ${KIND} “${TITLE}”

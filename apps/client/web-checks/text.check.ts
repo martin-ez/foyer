@@ -13,7 +13,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openDayInWeek } from "./calendar-pages";
 import { fingerOn, onPhone, openCard } from "./moving";
-import { chooseGuides, expectOnFreshPage, freshPage, openNotebookOf } from "./notes";
+import { chooseGuides, expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
 import { choosePageTool, pageToolsMenu } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
@@ -72,6 +72,12 @@ async function addTextAt(page: Page, sheet: Locator, across: number, down: numbe
 
 function textGroupNamed(page: Page, text: string | RegExp): Locator {
   return page.getByRole("button", { name: text, exact: typeof text === "string" });
+}
+
+async function finishWithEscape(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await saved(page);
 }
 
 async function done(page: Page) {
@@ -415,17 +421,13 @@ test("sets text typed on a note's page on its guides: across the page, narrowed 
   const square = notebookPrint.guides.apart;
   const onGuide = (value: number) => Math.abs(value - Math.round(value));
 
-  await choosePageTool(page, "Add text");
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
-  const paper = await boxOf(sheet);
-  await page.mouse.click(paper.x + paper.width * 0.6, paper.y + paper.height * 0.3);
-  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await tapThePaper(page, sheet, { x: 0.6, y: 0.3 });
   await page.keyboard.type("# Seed swap");
   await page.keyboard.press("Enter");
   await page.keyboard.type("At the church hall, from 10 till 12");
   await page.keyboard.press("Enter");
   await page.keyboard.type("- tomato seeds, the cherry ones");
-  await done(page);
+  await finishWithEscape(page);
   const swap = textGroupNamed(page, /^Seed swap/);
   const typed = await boxOf(swap);
   const scale = typed.height / (4 * square);
@@ -433,8 +435,6 @@ test("sets text typed on a note's page on its guides: across the page, narrowed 
 
   await chooseGuides(page, "Lined");
 
-  await choosePageTool(page, "Add text");
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
   const above = await boxOf(swap);
   await page.mouse.click(
     above.x + above.width * 0.2,
@@ -443,7 +443,7 @@ test("sets text typed on a note's page on its guides: across the page, narrowed 
   await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
   await page.keyboard.type("Bring envelopes");
   await saveScreenshot(page, testInfo, "text-on-guides-typing");
-  await done(page);
+  await finishWithEscape(page);
   const below = await boxOf(textGroupNamed(page, "Bring envelopes"));
   const first = await boxOf(swap);
   expect(below.x).toBeCloseTo(first.x, 0);
@@ -454,7 +454,7 @@ test("sets text typed on a note's page on its guides: across the page, narrowed 
   await swap.click();
   await drag(page, page.getByLabel("Width of the text"), { x: -typed.width / 2, y: 0 });
   await saveScreenshot(page, testInfo, "text-on-guides-narrowed");
-  await done(page);
+  await finishWithEscape(page);
   await expect.poll(async () => (await boxOf(swap)).width).toBeLessThan(typed.width * 0.6);
   const narrowed = await boxOf(swap);
   expect(onGuide(narrowed.width / (square * scale))).toBeLessThan(0.05);

@@ -1,0 +1,23 @@
+# How is a notebook page written on?
+Decided in #762
+
+**Applies when:** changing what a finger, a mouse, a pen or a keyboard does on a notebook page, or putting controls on or around one.
+
+**Answer:**
+- **No toolbar:** what touches the page decides what it does. The page's bar holds only where the page is, ‹ ›, Add page and ⋯.
+- **A finger never draws ink.** A tap on the paper puts the caret at the margin of the guide row it falls on, and nothing is made until something is typed. A tap elsewhere finishes what was typed and puts the caret there. A tap on a sticker opens it, a swipe turns the page and a pinch zooms.
+- **A double tap sticks something** on the page. Not built yet: #763.
+- **Holding a sticker or typed text lifts it,** so a swipe that starts on one still turns the page. Not built yet: #803.
+- **A mouse** clicks for the caret, as a finger taps, and never draws either. Over a line of typed text, its margin handle shows. Not built yet for text that isn't being typed in: #804.
+- **A keyboard** types where the caret is, with the same typing tools as a list's lines. Escape finishes.
+- **Only the Apple Pencil, or a pen on the web, writes ink** (`which-tools-does-a-pen-offer-and-when-do-they-show.md`). Phones only type and stick, and show everyone's ink.
+- **Ink already written with a finger stays.**
+
+**Why:**
+- A tap that could mean ink or the caret needs a mode to tell them apart, and a mode needs a toolbar. With a finger that never draws, a tap always means the caret and a double tap a sticker, so a page needs no tools, and a control shows only where someone is working.
+- Typing tools and gestures that are the same on a page and in a list are learned once and built once.
+- A pen already writes on the web with its own palette, so a mouse has no need to draw.
+
+**Rejected:**
+- A finger or a mouse drawing ink, with the tool chosen in the page's bar: a toolbar on every page, and a tap that means something different with each tool.
+- Add text in the page's bar, then a tap where the text goes: two steps for what a page is most often used for.

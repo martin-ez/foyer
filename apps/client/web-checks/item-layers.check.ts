@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { notePage } from "./notes";
+import { notePage, tapThePaper } from "./notes";
 import { choosePageTool } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { offline, saved, upToDate } from "./sync-status";
@@ -268,7 +268,7 @@ test("moves a task to another space from its head", async ({ page }) => {
   await saved(page);
 });
 
-test("opens a note's sticker as its space's notebook, at the note's first page, with its tools inside it", async ({
+test("opens a note's sticker as its space's notebook, at the note's first page, which takes typing from a tap on its paper, with no tools around it", async ({
   page,
 }, testInfo) => {
   const { parent, title } = await taskWithOneUnder(page);
@@ -287,7 +287,11 @@ test("opens a note's sticker as its space's notebook, at the note's first page, 
 
   await expect(notebook).toBeVisible();
   await expect(notePage(page, title, 1)).toBeVisible();
-  await expect.poll(() => toolsLieInside(notebook)).toBe(true);
+  await expect(
+    notebook.getByRole("button", { name: /^(Add text|Stick something here|This page: .+)$/ }),
+  ).toHaveCount(0);
+  await tapThePaper(page, notePage(page, title, 1), { x: 0.4, y: 0.6 });
+  await expect(notebook.getByRole("textbox", { name: "Text" })).toBeFocused();
   await saveScreenshot(page, testInfo, "notebook-layer");
 });
 

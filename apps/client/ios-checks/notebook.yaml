@@ -1,5 +1,5 @@
 appId: io.github.martin-ez.foyer
-name: Makes a note, draws on it with the mouse, adds a page and deletes it
+name: Makes a note by typing after a tap on its paper, draws on it with the mouse, adds a page and deletes it
 ---
 - runFlow: steps/open-and-sign-in.yaml
 - runFlow:
@@ -9,6 +9,17 @@ name: Makes a note, draws on it with the mouse, adds a page and deletes it
 - tapOn: Give the notebook the whole width
 - tapOn: New note
 - assertVisible: Note, .*, page 1
+- tapOn:
+    label: Tap the fresh page's paper, under its head, where the caret waits at the margin
+    point: 50%, 45%
+- evalScript: ${output.words = 'Seed swap ' + Date.now().toString(36)}
+- runFlow:
+    file: steps/type.yaml
+    env:
+      TEXT: ${output.words}
+- takeScreenshot: notebook-typing-ipad
+- tapOn: "Done: put the keyboard away"
+- assertVisible: ${output.words}
 - openLink: foyer://dev/pencil?mouse=1
 - swipe:
     start: 30%, 55%

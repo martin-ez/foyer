@@ -9,11 +9,12 @@ import {
   newNote,
   notePage,
   openNotebookOf,
+  tapThePaper,
 } from "./notes";
 import { dayTitleInBrowser, describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
-import { boxOf, bundleBuildTimeout, openApp, openSpaceOfItsOwn } from "./tasks";
+import { boxOf, bundleBuildTimeout, lyingStill, openApp, openSpaceOfItsOwn } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -143,7 +144,7 @@ test("lays a notebook's page beside its space's list under a bar that says where
   await expect(notebookBar.getByText("Page 2 of 3", { exact: true })).toBeVisible();
 });
 
-test("holds a note page's tools in its bar beside the list, on an iPad held upright too, where its text's tools take the whole bar while text is placed, and in the title row once it has the whole width", async ({
+test("puts no tools in a note page's bar beside the list, on an iPad held upright too, nor while text is typed on it, nor in the title row once it has the whole width", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "phone", "Phones lay the notebook over the list.");
@@ -156,34 +157,44 @@ test("holds a note page's tools in its bar beside the list, on an iPad held upri
   await bringBack.click();
 
   const notebookBar = bar(page, "The notebook");
-  const tools = ["Add text", "Stick something here", "Next page"];
-  for (const name of tools) {
-    await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
-  }
+  const kept = ["Previous page", "Next page", "Give the notebook the whole width"];
+  const expectOnlyKept = async () => {
+    for (const name of kept) {
+      await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    await expect(notebookBar.getByRole("button")).toHaveCount(kept.length);
+  };
+  await expectOnlyKept();
   const held = page.viewportSize();
   await page.setViewportSize({ width: 834, height: 1194 });
-  for (const name of tools) {
-    await expect(notebookBar.getByRole("button", { name, exact: true })).toBeVisible();
-  }
+  await expectOnlyKept();
   await saveScreenshot(page, testInfo, "page-bar-notebook-upright");
   if (held) await page.setViewportSize(held);
 
-  await notebookBar.getByRole("button", { name: "Add text" }).click();
-  await expect(notebookBar.getByText("Tap the page where the text goes.")).toBeVisible();
-  await expect(notebookBar.getByRole("button", { name: "Next page" })).toHaveCount(0);
-  await saveScreenshot(page, testInfo, "page-bar-notebook-placing-text");
-  await notebookBar.getByRole("button", { name: "Cancel" }).click();
-  await expect(notebookBar.getByRole("button", { name: "Next page" })).toBeVisible();
+  const sheet = notePage(page, title, 1);
+  await lyingStill(notebookBar);
+  const barAt = await boxOf(notebookBar);
+  await tapThePaper(page, sheet, { x: 0.4, y: 0.6 });
+  await page.keyboard.type("Seed trays");
+  await expectOnlyKept();
+  expect(await boxOf(notebookBar)).toEqual(barAt);
+  await saveScreenshot(page, testInfo, "page-bar-notebook-typing");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Seed trays", exact: true })).toBeVisible();
 
   await notebookBar.getByRole("button", { name: "Give the notebook the whole width" }).click();
   await expect(notebookBar).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add text" })).toBeVisible();
-  await page.getByRole("button", { name: "Add text" }).click();
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add page", exact: true })).toBeHidden();
-  await saveScreenshot(page, testInfo, "page-bar-notebook-whole-width-placing-text");
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Add page", exact: true })).toBeVisible();
+  const addPage = page.getByRole("button", { name: "Add page", exact: true });
+  await expect(addPage).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Add text|Stick something here)$/ })).toHaveCount(
+    0,
+  );
+  await tapThePaper(page, sheet, { x: 0.4, y: 0.7 });
+  await expect(addPage).toBeVisible();
+  await saveScreenshot(page, testInfo, "page-bar-notebook-whole-width-typing");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+  await saved(page);
 });
 
 test("zooms a day's page in steps with two fingers: across the width once past its let-go point, then edge to edge, and back a step at a time", async ({

@@ -19,7 +19,7 @@ name: Sticks a task on a note's page and the note on the task's body page, opens
 - tapOn: New note
 - assertVisible: Note, .*, page 1
 - runFlow:
-    file: steps/stick-here.yaml
+    file: steps/stick-on-paper.yaml
     env:
       KIND: task
       TITLE: ${output.task}

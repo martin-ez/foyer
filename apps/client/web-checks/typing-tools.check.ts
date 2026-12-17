@@ -1,9 +1,8 @@
 import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
 import { onPhone } from "./moving";
-import { expectOnFreshPage, freshPage, openNotebookOf } from "./notes";
-import { choosePageTool } from "./pages";
+import { expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
+import { bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
 import { showTouchKeyboard } from "./touch-keyboard";
 
 test.beforeEach(() => {
@@ -15,11 +14,7 @@ async function typeOnFreshPage(page: Page) {
   await openNotebookOf(page, space);
   await page.getByRole("button", { name: "New note" }).click();
   await expectOnFreshPage(page);
-  await choosePageTool(page, "Add text");
-  await expect(page.getByText("Tap the page where the text goes.")).toBeVisible();
-  const box = await boxOf(freshPage(page));
-  await page.mouse.click(box.x + box.width * 0.15, box.y + box.height * 0.3);
-  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await tapThePaper(page, freshPage(page), { x: 0.15, y: 0.3 });
 }
 
 function kindsMenu(page: Page, name = "Turn into"): Locator {
