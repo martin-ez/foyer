@@ -36,6 +36,7 @@ import {
   travelPace,
 } from "../design/tokens";
 import { FieldHandwriting } from "../ink/field-handwriting";
+import { inertOnWeb } from "../shell/inert";
 import { BesideWords } from "../tasks/beside-words";
 import { KindMark } from "../tasks/list-row";
 import { OpenBeside } from "../tasks/open-button";
@@ -904,18 +905,24 @@ function EditedLine({
   const typed = isTyped(line.kind);
   const marked = line.kind === "task" || !typed || marker !== null;
   const start = line.depth * looks.step + (marked ? looks.marker : 0);
+  const asking =
+    line.kind === "task" && tools.menu?.kind === "kinds" && tools.menu.from === "slash";
   const threads = looks.thread?.threaded(line.kind) ? line.depth : 0;
   const swiping = useRef<Swiping | null>(null);
   const depth = useRef(line.depth);
   depth.current = line.depth;
-  const was = useRef({ start, size: look.size, marked, marker, depth: line.depth });
+  const was = useRef({ start, size: look.size, marked, marker, depth: line.depth, asking });
 
   const followFinger = (now: Swiping) =>
     moves.along.set(now.across / scale() - (depth.current - now.from) * looks.step);
 
   useLayoutEffect(() => {
     const before = was.current;
-    was.current = { start, size: look.size, marked, marker, depth: line.depth };
+    was.current = { start, size: look.size, marked, marker, depth: line.depth, asking };
+    if (before.asking !== asking) {
+      if (reducingMotion()) moves.marking.set(asking ? 0 : 1);
+      else moves.marking.to(asking ? 0 : 1, paces.fade);
+    }
     if (threads > 0 && line.depth > before.depth && !reducingMotion()) {
       moves.threading.set(0);
       moves.threading.to(1, paces.touch);
@@ -1160,13 +1167,19 @@ function EditedLine({
                           style={{ width: looks.marker }}
                         >
                           {line.kind === "task" ? (
-                            <TaskRing
-                              title={line.text}
-                              size={looks.ring}
-                              height={lineHeight}
-                              ink={ink}
-                              onTick={() => typing.tick(line.id)}
-                            />
+                            <View
+                              {...inertOnWeb(asking)}
+                              aria-hidden={asking}
+                              pointerEvents={asking ? "none" : "auto"}
+                            >
+                              <TaskRing
+                                title={line.text}
+                                size={looks.ring}
+                                height={lineHeight}
+                                ink={ink}
+                                onTick={() => typing.tick(line.id)}
+                              />
+                            </View>
                           ) : !typed ? (
                             <View style={[styles.ring, { height: lineHeight }]}>
                               <KindMark

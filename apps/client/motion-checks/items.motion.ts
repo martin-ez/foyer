@@ -131,6 +131,29 @@ test("puts the caret in a new task at the foot of a list", async ({ page, measur
   });
 });
 
+test("lifts the / menu over a new task in a list, fading its ring", async ({ page, measure }) => {
+  const foot = page
+    .getByRole("list", { name: "Groceries" })
+    .getByRole("button", { name: "New task", exact: true });
+  const caret = page.getByRole("textbox").and(page.locator(":focus"));
+  const menu = page.getByRole("menu", { name: "Turn into", exact: true });
+  await inView(page, "Groceries");
+  await measure("lifts the / menu over a new task", {
+    prepare: async () => {
+      if (await menu.isVisible()) await page.keyboard.press("Backspace");
+      await expect(menu).toBeHidden();
+      if ((await caret.count()) === 0) {
+        await foot.scrollIntoViewIfNeeded();
+        await tap(page, await restingMiddleOf(page, foot));
+      }
+      await expect(caret).toHaveValue("");
+      await untilStill(page);
+    },
+    act: () => page.keyboard.type("/"),
+    arrived: () => expect(menu).toBeVisible(),
+  });
+});
+
 test("ticks a task in its list", async ({ page, measure }) => {
   const groceries = [...spaces.Groceries];
   let title = "";

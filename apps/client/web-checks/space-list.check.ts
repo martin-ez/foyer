@@ -351,6 +351,62 @@ test("opens a task to write in it with ⌘Return from an empty line under it, le
   await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${fence}`]);
 });
 
+test(
+  "holds a / typed on a new task line, with no ring, until a kind is chosen or more is typed, leaving nothing once it's left",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const bins = "Take the bins out";
+    const thread = "/r/gardening thread";
+    const kinds = page.getByRole("menu", { name: "Turn into", exact: true });
+    const under = page.getByRole("menu", { name: "Under a task", exact: true });
+    const newLineAfter = async (title: string) => {
+      await clickWords(taskLine(page, title));
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+    };
+    await page.keyboard.type(`[ ] ${bins}`);
+    await page.keyboard.press("Enter");
+
+    await page.keyboard.type("/");
+    await expect(kinds).toBeVisible();
+    await expect(caretField(page)).toHaveValue("/");
+    await expect(page.getByRole("checkbox", { name: "Done: /", exact: true })).toHaveCount(0);
+    await saveScreenshot(page, testInfo, "space-list-slash-on-a-new-task");
+    await page.keyboard.press("Tab");
+    await expect(under).toBeVisible();
+    await expect(caretField(page)).toHaveValue("/");
+    await saved(page);
+
+    await page.keyboard.press("Escape");
+    await expect(under).toBeHidden();
+    await expect(caretField(page)).toHaveValue("/");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => listLines(page, space)).toEqual([`[ ] ${bins}`]);
+
+    await newLineAfter(bins);
+    await page.keyboard.type("/");
+    await page.keyboard.press("Escape");
+    await expect(kinds).toBeHidden();
+    await page.keyboard.type(thread.slice(1));
+    await expect(caretField(page)).toHaveValue(thread);
+    await page.keyboard.press("Escape");
+
+    await newLineAfter(thread);
+    await page.keyboard.type("/he");
+    await page.keyboard.press("Enter");
+    await expect(kinds).toBeHidden();
+    await expect(caretField(page)).toHaveValue("");
+    await page.keyboard.type("Later");
+    await page.keyboard.press("Escape");
+    await saved(page);
+
+    const written = [`[ ] ${bins}`, `[ ] ${thread}`, "Later"];
+    await expect.poll(() => listLines(page, space)).toEqual(written);
+    const other = await sameMemberOnAnotherDevice(page, space);
+    await expectOnAnotherDevice.poll(() => listLines(other, space)).toEqual(written);
+  },
+);
+
 test("offers only a task under a note in its list, its text going on the note's pages", async ({
   page,
 }) => {
