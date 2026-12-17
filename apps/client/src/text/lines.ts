@@ -262,6 +262,81 @@ export function moveLines(typing: Typing, by: 1 | -1): Typing {
   return { ...typing, lines: rest };
 }
 
+/** The lines that lifting the line `lineId` lifts: it and the lines under it, from `first` to just
+ *  before `end`, or null for a line that isn't there. */
+export function liftedWith(
+  lines: readonly Line[],
+  lineId: string,
+): { first: number; end: number } | null {
+  const first = lines.findIndex(({ id }) => id === lineId);
+  return first < 0 ? null : { first, end: underEnd(lines, { first, last: first }) };
+}
+
+/** How far in, from `least` to `most` steps, the line `lineId` lifted with what's under it can land
+ *  before the `to`th of the other lines: never taking the line below under it, nor past under the
+ *  line above, nor its lines past their kinds' steps. Null where it can't land at all. */
+export function landingDepths(
+  lines: readonly Line[],
+  rules: LineRules,
+  lineId: string,
+  to: number,
+): { least: number; most: number } | null {
+  const lifted = liftedWith(lines, lineId);
+  const head = lifted && lines[lifted.first];
+  if (!lifted || !head) return null;
+  const rest = [...lines.slice(0, lifted.first), ...lines.slice(lifted.end)];
+  if (to < 0 || to > rest.length) return null;
+  const above = rest[to - 1];
+  const below = rest[to];
+  let least = below?.depth ?? 0;
+  let most = above ? above.depth + 1 : 0;
+  for (const line of lines.slice(lifted.first, lifted.end)) {
+    const fromHead = line.depth - head.depth;
+    least = Math.max(least, -fromHead);
+    most = Math.min(most, rules.deepest(line.kind) - fromHead);
+  }
+  return least <= most ? { least, most } : null;
+}
+
+/** The lines once the line `lineId`, lifted with what's under it, lands in the gap before the
+ *  `to`th of the other lines, or after them all, `depth` steps in, the lines under it keeping their
+ *  steps under it. Null where it can't land so, as `landingDepths` says. */
+export function landLines(
+  lines: readonly Line[],
+  rules: LineRules,
+  lineId: string,
+  to: number,
+  depth: number,
+): readonly Line[] | null {
+  const depths = landingDepths(lines, rules, lineId, to);
+  const lifted = liftedWith(lines, lineId);
+  const head = lifted && lines[lifted.first];
+  if (!depths || !lifted || !head || depth < depths.least || depth > depths.most) return null;
+  const by = depth - head.depth;
+  const moved = lines
+    .slice(lifted.first, lifted.end)
+    .map((line) => (by === 0 ? line : { ...line, depth: line.depth + by }));
+  if (!moved.every((line) => rules.fits(line))) return null;
+  const rest = [...lines.slice(0, lifted.first), ...lines.slice(lifted.end)];
+  rest.splice(to, 0, ...moved);
+  return rest;
+}
+
+/** The line `lineId` lifted out of the lines, with what's under it, stepped out so that it starts
+ *  at the left edge, and the lines left behind, or null for a line that isn't there. */
+export function liftOut(
+  lines: readonly Line[],
+  lineId: string,
+): { lifted: readonly Line[]; left: readonly Line[] } | null {
+  const range = liftedWith(lines, lineId);
+  const head = range && lines[range.first];
+  if (!range || !head) return null;
+  const lifted = lines
+    .slice(range.first, range.end)
+    .map((line) => (head.depth === 0 ? line : { ...line, depth: line.depth - head.depth }));
+  return { lifted, left: [...lines.slice(0, range.first), ...lines.slice(range.end)] };
+}
+
 /** ⇧↑ or ⇧↓: picks the caret's line whole, then each press picks one more line that way. */
 export function pickLines(typing: Typing, by: 1 | -1): Typing {
   if (!typing.picked) {

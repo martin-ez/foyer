@@ -581,6 +581,10 @@ export const depth = {
 /** How something lifted is held: raised, turned and a little larger. */
 export const liftedHold = { raise: 8, turn: -3, scale: 1.04 } as const;
 
+/** How a typed line lifted off the others is held, with the lines under it: raised as a sticker
+ *  is, but turned and grown less, so its words stay easy to read. */
+export const liftedLine = { raise: 8, turn: -1.5, scale: 1.02 } as const;
+
 /** How a menu or a strip lifts out of where it's called, such as the / menu under the caret: from
  *  a little smaller, and `rise` points nearer to it. */
 export const liftedMenu = { scale: 0.96, rise: 4 } as const;

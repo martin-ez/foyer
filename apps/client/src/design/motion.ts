@@ -142,18 +142,23 @@ export type Lift = {
   )[];
 };
 
-/** How something lies at rest, before it's lifted and once it has landed. */
+/** How something lies at rest, before it's lifted and once it has landed, and how it's held. */
 export type AtRest = {
   /** Its shadow: none, as ink printed on paper, or as a sticker stuck on it. */
   rest?: "printed" | "stuck";
   /** How far it's turned, in degrees. */
   turn?: number;
+  /** How it's held once lifted: as `liftedHold`, unless it says otherwise. */
+  hold?: { raise: number; turn: number; scale: number };
 };
 
 /** How something lifts into the hand while `held`: it rises, turns and grows at Touch as its shadow
  *  drops away, and lands at Settle, its shadow tightening last, or with Reduce Motion on changes
  *  only its shadow. Gives how it lies while it's lifted or landing, and null once it has landed. */
-export function useLift(held: boolean, { rest = "stuck", turn = 0 }: AtRest = {}): Lift | null {
+export function useLift(
+  held: boolean,
+  { rest = "stuck", turn = 0, hold = liftedHold }: AtRest = {},
+): Lift | null {
   const reduce = useReduceMotion();
   const [lift] = useState(() => new Animated.Value(held ? 1 : 0));
   const [active, setActive] = useState(held);
@@ -175,14 +180,14 @@ export function useLift(held: boolean, { rest = "stuck", turn = 0 }: AtRest = {}
   return {
     boxShadow: boxShadowOf,
     transform: [
-      { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -liftedHold.raise] }) },
+      { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -hold.raise] }) },
       {
         rotate: lift.interpolate({
           inputRange: [0, 1],
-          outputRange: [`${turn}deg`, `${liftedHold.turn}deg`],
+          outputRange: [`${turn}deg`, `${hold.turn}deg`],
         }),
       },
-      { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, liftedHold.scale] }) },
+      { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, hold.scale] }) },
     ],
   };
 }
