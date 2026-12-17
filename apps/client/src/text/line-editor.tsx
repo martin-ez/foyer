@@ -30,7 +30,8 @@ import { useLayout } from "../design/styles";
 import { colours, families, paces, sizes, spacing, lines as strokes } from "../design/tokens";
 import { KindMark } from "../tasks/list-row";
 import { RingTick, StrikeThrough, type TickInk, useTickInk } from "../tasks/tick-ink";
-import { wordsHeight } from "./field-height";
+import { fieldWidth, wordsHeight } from "./field-height";
+import { useKeepFocus } from "./keep-focus";
 import {
   type LaidOutLine,
   type LineLanding,
@@ -656,8 +657,16 @@ function EditedLine({
     if (measured !== null) setHeight(measured);
   };
   const hinted = placeholder !== undefined && line.text === "";
+  const added = useRef(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: new words or a hint are measured again.
-  useLayoutEffect(measureWords, [line.text, hinted]);
+  useLayoutEffect(() => {
+    if (added.current) {
+      added.current = false;
+      laidWidth.current = fieldWidth(input.current) ?? 0;
+      if (!hinted) return;
+    }
+    measureWords();
+  }, [line.text, hinted]);
   const [moves] = useState(() => ({
     along: new Motion(0),
     parting: new Motion(0),
@@ -942,15 +951,11 @@ function EditedLine({
                     line.id === typing.caretLineId &&
                     line.text.trim() !== "" &&
                     typing.opens(line.id) ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Open ${line.text}`}
-                        hitSlop={(sizes.touchTarget - sizes.mark.small) / 2}
-                        onPress={() => typing.open(line.id)}
-                        style={[styles.open, { height: lineHeight }]}
-                      >
-                        <Picture picture="next" size={sizes.mark.small} colour={colours.faint} />
-                      </Pressable>
+                      <OpenArrow
+                        title={line.text}
+                        height={lineHeight}
+                        onOpen={() => typing.open(line.id)}
+                      />
                     ) : null}
                   </MovedView>
                 </View>
@@ -988,6 +993,31 @@ function TaskRing({
     >
       {({ pressed }) => <RingTick size={size} line={strokes.stroke} ink={ink} pressed={pressed} />}
     </Pressable>
+  );
+}
+
+function OpenArrow({
+  title,
+  height,
+  onOpen,
+}: {
+  title: string;
+  height: number;
+  onOpen: () => void;
+}) {
+  const keep = useKeepFocus();
+  return (
+    <View {...keep}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${title}`}
+        hitSlop={(sizes.touchTarget - sizes.mark.small) / 2}
+        onPress={onOpen}
+        style={[styles.open, { height }]}
+      >
+        <Picture picture="next" size={sizes.mark.small} colour={colours.faint} />
+      </Pressable>
+    </View>
   );
 }
 

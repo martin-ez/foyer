@@ -155,6 +155,7 @@ export function SpaceList({
       if (!stored(lineId)) return;
       drafts.flush();
       typing.stop();
+      Keyboard.dismiss();
       open(lineId);
     },
     date: (lineId) => {

@@ -8,3 +8,9 @@ export function wordsHeight(field: unknown): number | null {
   field.style.height = was;
   return height;
 }
+
+/** How wide a field is now, in points, as the browser measured its words' height at when it was
+ *  added, so that they're measured again only once it's laid out wider or narrower. */
+export function fieldWidth(field: unknown): number | null {
+  return field instanceof HTMLTextAreaElement ? field.offsetWidth : null;
+}
