@@ -10,7 +10,10 @@ name: Keeps every stroke when each starts before the Pencil's view lets go of th
     env:
       CARD: Calendar
 - openLink: foyer://dev/delay-handoff?ms=1500
-- openLink: foyer://dev/pencil?mouse=1
+- runFlow:
+    file: steps/choose-pencil.yaml
+    env:
+      CHOICE: mouse=1
 - copyTextFrom:
     id: scene
 - evalScript: ${output.before = JSON.parse(maestro.copiedText).strokes.map(s => s.id)}
@@ -36,7 +39,10 @@ name: Keeps every stroke when each starts before the Pencil's view lets go of th
 - evalScript: ${output.drawn = JSON.parse(maestro.copiedText).strokes.map(s => s.id).filter(id => !output.before.includes(id))}
 - assertTrue: ${output.drawn.length == 3}
 - takeScreenshot: quick-strokes-ipad
-- openLink: foyer://dev/pencil?tool=eraser
+- runFlow:
+    file: steps/choose-pencil.yaml
+    env:
+      CHOICE: tool=eraser
 - swipe:
     start: 57%, 23%
     end: 88%, 23%

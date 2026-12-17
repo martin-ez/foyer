@@ -25,10 +25,10 @@ Development builds follow `foyer://dev/` links where the app is, without opening
 
 - `- openLink: foyer://dev/zoom?scale=4&x=300&y=420` zooms the open page so one of its points takes four screen points, with its point (300, 420) in the middle. Add `&animated=1` to animate it as iOS does after a pinch, and `&fingers=1` to zoom it as two fingers do, letting go once it rests, so a page that zooms in steps settles at one, as people leave it (`zoom-steps.yaml`).
 - `- openLink: foyer://dev/add-strokes?fixture=<name>` adds a stroke fixture to the open page.
-- `- openLink: foyer://dev/pencil?mouse=1&tool=eraser` turns Draw with the mouse on, or off with `mouse=0`, and chooses a tool in the Pencil's palette: `pen`, `monoline` for the even line, or `eraser`. Add `&ink=blue` to choose the pen's ink: `black`, `blue` or `red`.
+- `- openLink: foyer://dev/pencil?mouse=1&tool=eraser` turns Draw with the mouse on, or off with `mouse=0`, and chooses a tool in the Pencil's palette: `pen`, `monoline` for the even line, or `eraser`. Add `&ink=blue` to choose the pen's ink: `black`, `blue` or `red`. The page has the choice a moment after Maestro opens the link, so flows open it through `steps/choose-pencil.yaml`, with the link's query as `CHOICE`, which waits for the element `pencil` to show it before the next swipe.
 - `- openLink: foyer://dev/delay-handoff?ms=1500` delays telling the Pencil's view that Skia drew each stroke. Maestro can't start a stroke as soon after the last as quick handwriting does, so a flow that needs one to start before the view lets go of the last uses it and draws strokes longer than that (`quick-strokes.yaml`).
 - `- openLink: foyer://dev/cards` lays every card, and a card in each state, over the open view, to compare with the boards.
-- The element `scene` holds what's on the open page as JSON, read with `copyTextFrom` and then `assertTrue` on `JSON.parse(maestro.copiedText)`. The element `page-rest` holds where the page last came to rest: the part shown in its points (`x`, `y`, `width` and `height`), the `zoom`, and the page's size as `page`.
+- The element `scene` holds what's on the open page as JSON, read with `copyTextFrom` and then `assertTrue` on `JSON.parse(maestro.copiedText)`. The element `pencil` says what the Pencil does, as `tool=eraser ink=black mouse=1`. The element `page-rest` holds where the page last came to rest: the part shown in its points (`x`, `y`, `width` and `height`), the `zoom`, and the page's size as `page`.
 
 ## Offline
 

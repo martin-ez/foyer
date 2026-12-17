@@ -6,6 +6,17 @@ public class FoyerInkModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FoyerInk")
 
+    Events("onPaletteMoved")
+
+    OnCreate {
+      let module = WeakModule(self)
+      DispatchQueue.main.async {
+        PencilTools.shared.paletteMoved = { lying in
+          module.value?.sendEvent("onPaletteMoved", Self.body(of: lying))
+        }
+      }
+    }
+
     Constant("isSimulator") { () -> Bool in
       #if targetEnvironment(simulator)
         return true
@@ -83,5 +94,23 @@ public class FoyerInkModule: Module {
         view.focusField()
       }
     }
+  }
+
+  private static func body(of lying: PencilTools.PaletteLying?) -> [String: Any?] {
+    guard let lying else { return ["shown": false] }
+    return [
+      "shown": true,
+      "x": lying.frame.minX, "y": lying.frame.minY,
+      "width": lying.frame.width, "height": lying.frame.height,
+      "windowWidth": lying.window.width, "windowHeight": lying.window.height,
+    ]
+  }
+}
+
+private final class WeakModule: @unchecked Sendable {
+  weak var value: FoyerInkModule?
+
+  init(_ value: FoyerInkModule) {
+    self.value = value
   }
 }

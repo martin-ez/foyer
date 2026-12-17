@@ -21,8 +21,23 @@ final class PencilTools: NSObject, PKToolPickerObserver {
   private let views = NSHashTable<PencilView>.weakObjects()
   private var mouseItem: UIBarButtonItem?
   private var mouseDraws = false
+  private weak var paletteView: UIView?
+  private var lying: PaletteLying?
+  private var following: Timer?
 
   private static let autosaveName = "foyer-pencil-tools"
+  private static let paletteIdentifier = "Drawing-Palette"
+
+  /// Where the palette lies in its window, in the window's points, and how big the window is: read
+  /// from the palette's own view, as PencilKit's `frameObscured(in:)` is null while it can move.
+  struct PaletteLying: Equatable {
+    var frame: CGRect
+    var window: CGSize
+  }
+
+  /// Hears where the palette lies each time that changes, and nil once it hides. iPadOS says
+  /// nothing as someone moves the palette, so it's looked at a few times a second while it shows.
+  var paletteMoved: ((PaletteLying?) -> Void)?
 
   /// The palette, made the first time a view asks, with the pen in each of `inks` and the even
   /// line in the first, `width` wide as PencilKit measures it. The view hears what's chosen in it
@@ -104,6 +119,53 @@ final class PencilTools: NSObject, PKToolPickerObserver {
   func toolPickerSelectedToolItemDidChange(_ toolPicker: PKToolPicker) {
     guard let chosen = chosen(in: toolPicker) else { return }
     tell(chosen)
+  }
+
+  func toolPickerVisibilityDidChange(_ toolPicker: PKToolPicker) {
+    following?.invalidate()
+    following = nil
+    if toolPicker.isVisible {
+      let timer = Timer(timeInterval: 0.25, repeats: true) { _ in
+        MainActor.assumeIsolated { PencilTools.shared.measurePalette() }
+      }
+      RunLoop.main.add(timer, forMode: .common)
+      following = timer
+    }
+    measurePalette()
+  }
+
+  private func measurePalette() {
+    let now = picker?.isVisible == true ? paletteLying() : nil
+    guard now != lying else { return }
+    lying = now
+    paletteMoved?(now)
+  }
+
+  private func paletteLying() -> PaletteLying? {
+    let found = paletteView?.window == nil ? findPaletteOutsideOurWindows() : paletteView
+    guard let view = found, let window = view.window, !view.isHidden, view.alpha > 0 else {
+      return nil
+    }
+    paletteView = view
+    let frame = view.convert(view.bounds, to: window).intersection(window.bounds).integral
+    if frame.isNull || frame.isEmpty { return nil }
+    return PaletteLying(frame: frame, window: window.bounds.size)
+  }
+
+  private func findPaletteOutsideOurWindows() -> UIView? {
+    let ours = Set(views.allObjects.compactMap { $0.window.map(ObjectIdentifier.init) })
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap(\.windows)
+      .filter { !ours.contains(ObjectIdentifier($0)) }
+    for window in windows {
+      var looking: [UIView] = [window]
+      while let view = looking.popLast() {
+        if view.accessibilityIdentifier == Self.paletteIdentifier { return view }
+        looking.append(contentsOf: view.subviews)
+      }
+    }
+    return nil
   }
 
   private func chosen(in picker: PKToolPicker) -> Chosen? {
