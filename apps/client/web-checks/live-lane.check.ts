@@ -12,10 +12,20 @@ import { type Camera, type Desk, fittedCamera, pointOnPage } from "../src/page/s
 import { expectOnAnotherDevice } from "./another-device";
 import { dayPage, describeDayOfMonth, openDayInMonth, restingBoxOf } from "./calendar-pages";
 import { openCard } from "./moving";
+import { expectOnFreshPage, freshPage, openNotebookOf, typeOn } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { addTask, closeItem, itemLayer, openFromList, openTaskDetails, taskRow } from "./tasks";
+import {
+  addTask,
+  closeItem,
+  createSpace,
+  itemLayer,
+  openFromList,
+  openSpace,
+  openTaskDetails,
+  taskRow,
+} from "./tasks";
 
 const bundleBuildTimeout = 120_000;
 
@@ -166,6 +176,112 @@ test("leaves the view's page while an item is open in front of it, and comes bac
   await alex.page.context().close();
 });
 
+test("shows what someone else types in a shared space's list as they type, and keeps their line theirs", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 90_000);
+  const baseURL = testInfo.project.use.baseURL;
+  const space = `Garden ${Date.now()}`;
+  const alex = await openAs(browser, baseURL, member);
+  await createSpace(alex.page, space, "shared");
+  await openSpace(alex.page, space);
+  await alex.page.keyboard.type("Seeds");
+  await alex.page.keyboard.press("Escape");
+  await saved(alex.page);
+  await expect.poll(() => lastHereInList(alex)).toBe(0);
+
+  const sam = await openAs(browser, baseURL, housemate);
+  await openSpace(sam.page, space);
+  await expectOnAnotherDevice.poll(() => lastHereInList(alex)).toBe(1);
+  await expect.poll(() => lastHereInList(sam)).toBe(1);
+  expect(kinds(alex.sent)).not.toContain("typing");
+
+  const samsLine = firstLineOf(sam.page, space);
+  const alexsLine = firstLineOf(alex.page, space);
+  await samsLine.click();
+  await sam.page.keyboard.press("End");
+  await sam.page.keyboard.type(" and bulbs", { delay: 60 });
+
+  await expectOnAnotherDevice(alexsLine).toHaveValue("Seeds and bulbs");
+  await saveScreenshot(alex.page, testInfo, "list-typing-live");
+  expect(lastTyped(alex)).toEqual({ text: "Seeds and bulbs", caret: "Seeds and bulbs".length });
+  await expect(writerOf(alex.page, housemate)).toBeVisible();
+  await expect(alexsLine).not.toBeEditable();
+  await expect(writerOf(sam.page, member)).toHaveCount(0);
+
+  await sam.page.keyboard.press("Home");
+  await expectOnAnotherDevice.poll(() => lastTyped(alex)?.caret).toBe(0);
+
+  await sam.page.keyboard.press("Escape");
+  await saved(sam.page);
+  await expectOnAnotherDevice(writerOf(alex.page, housemate)).toHaveCount(0);
+  await expect(alexsLine).toBeEditable();
+  await expect(alexsLine).toHaveValue("Seeds and bulbs");
+
+  await alexsLine.click();
+  await alex.page.keyboard.press("End");
+  await alex.page.keyboard.type(", soon");
+  await expectOnAnotherDevice(samsLine).toHaveValue("Seeds and bulbs, soon");
+  await expect(samsLine).not.toBeEditable();
+  await saveScreenshot(sam.page, testInfo, "list-typing-live-other-way");
+  await alex.page.keyboard.press("Escape");
+  await saved(alex.page);
+
+  await sam.page.context().close();
+  await expectOnAnotherDevice.poll(() => lastHereInList(alex)).toBe(0);
+  const typedAlone = kinds(alex.sent).length;
+  await alexsLine.click();
+  await alex.page.keyboard.type(" alone");
+  await alex.page.keyboard.press("Escape");
+  await saved(alex.page);
+  expect(kinds(alex.sent).slice(typedAlone)).not.toContain("typing");
+
+  await alex.page.context().close();
+});
+
+test("shows what someone else types on a notebook page as they type", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 90_000);
+  const baseURL = testInfo.project.use.baseURL;
+  const space = `Garden ${Date.now()}`;
+  const alex = await openAs(browser, baseURL, member);
+  await createSpace(alex.page, space, "shared");
+  await openNotebookOf(alex.page, space);
+  await alex.page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(alex.page);
+  await typeOn(alex.page, freshPage(alex.page), "Seed trays");
+  await openCard(alex.page, "Calendar");
+  await openNotebookOf(alex.page, space);
+
+  const sam = await openAs(browser, baseURL, housemate);
+  await openNotebookOf(sam.page, space);
+  const trays = sam.page.getByRole("button", { name: "Seed trays", exact: true });
+  await expect(trays).toBeVisible();
+  await expectOnAnotherDevice.poll(() => lastHere(alex)?.members).toBe(1);
+
+  await trays.click();
+  await sam.page.keyboard.press("End");
+  await sam.page.keyboard.type(" and pots", { delay: 60 });
+
+  await expectOnAnotherDevice(
+    alex.page.getByRole("button", { name: "Seed trays and pots", exact: true }),
+  ).toBeVisible();
+  expect(lastTyped(alex)).toEqual({ text: "Seed trays and pots", caret: 19 });
+  await expect(writerOf(alex.page, housemate)).toBeVisible();
+  await saveScreenshot(alex.page, testInfo, "page-typing-live");
+
+  await sam.page.keyboard.press("Escape");
+  await saved(sam.page);
+  await expectOnAnotherDevice(writerOf(alex.page, housemate)).toHaveCount(0);
+  await expect(
+    alex.page.getByRole("button", { name: "Seed trays and pots", exact: true }),
+  ).toBeVisible();
+
+  await sam.page.context().close();
+  await alex.page.context().close();
+});
+
 async function openDayNoOtherCheckOpens(device: Member, day = dayNoOtherCheckOpens) {
   const name = await openDayInMonth(device.page, day.months, day.dayOfMonth);
   await expect(dayPage(device.page, name)).toBeVisible();
@@ -221,10 +337,32 @@ function lastPlace({ sent }: Member) {
 }
 
 function lastHere({ received }: Member) {
-  const here = received.findLast(({ case: kind }) => kind === "here");
+  const here = received.findLast(
+    (message) => message.case === "here" && message.value.listSpaceId === "",
+  );
   return here?.case === "here"
     ? { pageId: here.value.pageId, members: here.value.members.length }
     : null;
+}
+
+function lastHereInList({ received }: Member) {
+  const here = received.findLast(
+    (message) => message.case === "here" && message.value.listSpaceId !== "",
+  );
+  return here?.case === "here" ? here.value.members.length : null;
+}
+
+function lastTyped({ received }: Member) {
+  const typed = received.findLast(({ case: kind }) => kind === "typed");
+  return typed?.case === "typed" ? { text: typed.value.text, caret: typed.value.caret } : null;
+}
+
+function firstLineOf(page: Page, space: string) {
+  return page.getByRole("list", { name: space }).getByRole("textbox").first();
+}
+
+function writerOf(page: Page, email: string) {
+  return page.getByLabel(`${email.split("@")[0]} is writing here`);
 }
 
 function markerOf(page: Page, email: string) {

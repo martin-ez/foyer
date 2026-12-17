@@ -447,6 +447,267 @@ describe("the lines others write in", () => {
   });
 });
 
+describe("the space's list the device is in", () => {
+  const home = "019a8f4e-5c00-7000-8000-0000000000c1";
+  const garden = "019a8f4e-5c00-7000-8000-0000000000c2";
+
+  function inList(spaceId: string, ...members: string[]) {
+    say({
+      case: "here",
+      value: { listSpaceId: spaceId, members: members.map((memberId) => ({ memberId })) },
+    });
+  }
+
+  it("enters its list and its page in one message, and leaves both once", () => {
+    lane.connected();
+
+    lane.enterList(home);
+    lane.enter(today);
+    lane.enterList(garden);
+    lane.leaveList(home);
+    lane.leave(today);
+    lane.leaveList(garden);
+
+    expect(sentSince()).toEqual([
+      ["enter", { pageId: "", listSpaceId: home }],
+      ["enter", { pageId: today, listSpaceId: home }],
+      ["enter", { pageId: today, listSpaceId: garden }],
+      ["enter", { pageId: "", listSpaceId: garden }],
+      ["leave", {}],
+    ]);
+  });
+
+  it("stays in a list while another view still shows it", () => {
+    lane.connected();
+    lane.enterList(home);
+    lane.enterList(home);
+    sentSince();
+
+    lane.leaveList(home);
+    expect(sentSince()).toEqual([]);
+    lane.leaveList(home);
+    expect(sentSince()).toEqual([["leave", {}]]);
+  });
+
+  it("goes back to the list another view shows once the one it moved to closes", () => {
+    lane.connected();
+    lane.enterList(home);
+    lane.enterList(garden);
+    sentSince();
+
+    lane.leaveList(garden);
+
+    expect(sentSince()).toEqual([["enter", { pageId: "", listSpaceId: home }]]);
+  });
+
+  it("keeps its list's state the same while only its page changes", () => {
+    lane.connected();
+    lane.enter(today);
+    lane.enterList(home);
+    inList(home, sam);
+    const list = lane.getListState();
+    const page = lane.getPageState();
+
+    here(today, { memberId: kim });
+
+    expect(lane.getPageState()).not.toBe(page);
+    expect(lane.getListState()).toBe(list);
+  });
+
+  it("keeps who else is in its list apart from who is on its page", () => {
+    lane.connected();
+    lane.enter(today);
+    lane.enterList(home);
+
+    inList(home, sam);
+    here(today, { memberId: kim });
+    inList(garden, kim);
+
+    expect(lane.getState()).toMatchObject({
+      inList: [sam],
+      here: [{ memberId: kim, position: null }],
+      listSpaceId: home,
+    });
+  });
+
+  it("keeps who is writing in which line of its list apart from its page's", () => {
+    const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+    lane.connected();
+    lane.enter(today);
+    lane.enterList(home);
+
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+
+    expect(lane.getState().listHeld).toEqual([{ lineId: seeds, memberId: sam }]);
+    expect(lane.getState().held).toEqual([]);
+  });
+
+  it("forgets who is in the list when it leaves it, and enters it again after connecting", () => {
+    lane.connected();
+    lane.enterList(home);
+    inList(home, sam);
+
+    lane.leaveList(home);
+    expect(lane.getState().inList).toEqual([]);
+    lane.enterList(home);
+    lane.disconnected();
+    lane.connected();
+
+    expect(sentSince().at(-1)).toEqual(["enter", { pageId: "", listSpaceId: home }]);
+  });
+
+  it("locks the list's lines its person writes in, and leaves them behind with the list", () => {
+    const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+    lane.connected();
+    lane.enterList(home);
+    lane.enter(today);
+    sentSince();
+
+    lane.write(seeds, "list");
+    lane.leave(today);
+    expect(sentSince()).toEqual([
+      ["lock", { lineId: seeds }],
+      ["enter", { pageId: "", listSpaceId: home }],
+    ]);
+
+    lane.enterList(garden);
+    lane.write(null);
+    expect(sentSince()).toEqual([["enter", { pageId: "", listSpaceId: garden }]]);
+  });
+});
+
+describe("what the device's person types", () => {
+  const home = "019a8f4e-5c00-7000-8000-0000000000c1";
+  const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+
+  function writingWithSomeone() {
+    lane.connected();
+    lane.enterList(home);
+    say({ case: "here", value: { listSpaceId: home, members: [{ memberId: sam }] } });
+    lane.write(seeds, "list");
+    sentSince();
+  }
+
+  it("sends what's typed and where the caret is only while someone else is in the list", () => {
+    lane.connected();
+    lane.enterList(home);
+    lane.write(seeds, "list");
+    sentSince();
+
+    lane.showTyping(seeds, "Seeds", 5);
+    expect(sentSince()).toEqual([]);
+
+    say({ case: "here", value: { listSpaceId: home, members: [{ memberId: sam }] } });
+    expect(sentSince()).toEqual([["typing", { lineId: seeds, text: "Seeds", caret: 5 }]]);
+  });
+
+  it("sends at most 4 a second, the latest last, and nothing that didn't change", () => {
+    writingWithSomeone();
+
+    lane.showTyping(seeds, "S", 1);
+    lane.showTyping(seeds, "Se", 2);
+    lane.showTyping(seeds, "See", 3);
+    expect(sentSince()).toEqual([["typing", { lineId: seeds, text: "S", caret: 1 }]]);
+
+    vi.advanceTimersByTime(pointInterval);
+    lane.showTyping(seeds, "See", 3);
+    vi.advanceTimersByTime(pointInterval);
+    expect(sentSince()).toEqual([["typing", { lineId: seeds, text: "See", caret: 3 }]]);
+  });
+
+  it("sends a caret that moves without typing", () => {
+    writingWithSomeone();
+    lane.showTyping(seeds, "Seeds", 5);
+    vi.advanceTimersByTime(pointInterval);
+    sentSince();
+
+    lane.showTyping(seeds, "Seeds", 2);
+
+    expect(sentSince()).toEqual([["typing", { lineId: seeds, text: "Seeds", caret: 2 }]]);
+  });
+
+  it("sends nothing for a line its person isn't writing in, nor once they leave it", () => {
+    writingWithSomeone();
+    lane.showTyping(seeds, "S", 1);
+    lane.showTyping(seeds, "Se", 2);
+
+    lane.write(null);
+    lane.showTyping(seeds, "See", 3);
+    vi.advanceTimersByTime(pointInterval);
+
+    expect(sentSince()).toEqual([
+      ["typing", { lineId: seeds, text: "S", caret: 1 }],
+      ["unlock", { lineId: seeds }],
+    ]);
+  });
+
+  it("sends nothing once the day's limit is reached, and locks the line as its person types", () => {
+    writingWithSomeone();
+    say({ case: "liveLimit", value: {} });
+
+    lane.showTyping(seeds, "Seeds", 5);
+    vi.advanceTimersByTime(5000);
+    lane.typed(seeds, "list");
+
+    expect(sentSince()).toEqual([["lock", { lineId: seeds }]]);
+  });
+
+  it("takes sending what's typed as saying the line is still theirs", () => {
+    writingWithSomeone();
+    vi.advanceTimersByTime(4000);
+    lane.showTyping(seeds, "Seeds", 5);
+    sentSince();
+
+    vi.advanceTimersByTime(4000);
+    lane.typed(seeds, "list");
+
+    expect(sentSince()).toEqual([]);
+  });
+});
+
+describe("what others type", () => {
+  const home = "019a8f4e-5c00-7000-8000-0000000000c1";
+  const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+
+  function heldBy(memberId: string | null) {
+    const lines = memberId === null ? [] : [{ lineId: seeds, memberId }];
+    say({ case: "locks", value: { listSpaceId: home, lines } });
+  }
+
+  function typed(memberId: string, text: string, caret: number) {
+    say({ case: "typed", value: { memberId, lineId: seeds, text, caret } });
+  }
+
+  beforeEach(() => {
+    lane.connected();
+    lane.enterList(home);
+  });
+
+  it("keeps the latest each writer typed in a line they hold", () => {
+    heldBy(sam);
+
+    typed(sam, "Se", 2);
+    typed(sam, "Seeds", 5);
+
+    expect(lane.getState().liveLines.get(seeds)).toEqual({
+      memberId: sam,
+      text: "Seeds",
+      caret: 5,
+    });
+  });
+
+  it("forgets it once the writer no longer holds the line, or the device leaves the list", () => {
+    heldBy(sam);
+    typed(sam, "Seeds", 5);
+    heldBy(kim);
+    expect(lane.getState().liveLines.size).toBe(0);
+
+    typed(kim, "Bulbs", 5);
+    lane.leaveList(home);
+    expect(lane.getState().liveLines.size).toBe(0);
+  });
+});
+
 describe("messages", () => {
   it("keeps only the live lane's messages", () => {
     expect(say({ case: "welcome", value: { seq: 1n } })).toBe(false);

@@ -36,6 +36,7 @@ import {
   createListLine,
   deleteListLine,
   editListLine,
+  listLinesTouchedBy,
   moveListLine,
   turnListLineIntoTask,
   turnTaskIntoListLine,
@@ -61,7 +62,8 @@ import {
  *  with no effect would have changed, which only the device that pushed them receives. */
 export type PushOutcome = { results: ChangeResult[]; changed: RowKey[]; unchanged: RowKey[] };
 
-/** Who is writing in a line of typed text, by its id: a member, or null when nobody is. */
+/** Who is writing in a line, by its id: a text block, a list line or a task's title. A member, or
+ *  null when nobody is. */
 export type WriterOf = (lineId: string) => string | null;
 
 /** Applies a member's changes in order, each action's all or none, remembering each by its id so
@@ -113,6 +115,7 @@ function applyTogether(
   memberId: string,
   changes: Change[],
   now: number,
+  writerOf: WriterOf,
 ): Applied[] | null {
   const ids = changes.map(({ changeId }) => changeId);
   if (changes.length < 2 || new Set(ids).size !== ids.length || !ids.every(isId)) return null;
@@ -124,7 +127,10 @@ function applyTogether(
   const deleted = made.flatMap(({ change }) =>
     change.case === "itemDelete" ? [change.value.itemId] : [],
   );
-  if (deleted.length === changes.length) return deleteItemsTogether(sql, memberId, deleted);
+  const othersWriting = deleted.some((id) => ![null, memberId].includes(writerOf(id)));
+  if (deleted.length === changes.length && !othersWriting) {
+    return deleteItemsTogether(sql, memberId, deleted);
+  }
   const ticks = made.flatMap(({ setter, change }) =>
     change.case === "taskTick" ? [{ setter, tick: change.value }] : [],
   );
@@ -170,7 +176,7 @@ function applyAction(
       const before = rememberedOutcomes(storage.sql, changes);
       const together =
         problem === null && before.size === 0
-          ? applyTogether(storage.sql, memberId, changes, now)
+          ? applyTogether(storage.sql, memberId, changes, now, writerOf)
           : null;
       const committed: [string, Applied][] = [];
       const outcomes = changes.map((change, index) => {
@@ -259,7 +265,11 @@ function apply(
   const setter = setterOf(change, now);
   if (!setter) return { refused: "A change must say when it was made." };
   if (touchesArchivedSpace(sql, memberId, change.change)) return { refused: spaceIsArchived };
-  const writers = blocksTouchedBy(sql, change.change).map(writerOf);
+  const touched = [
+    ...blocksTouchedBy(sql, change.change),
+    ...listLinesTouchedBy(sql, change.change),
+  ];
+  const writers = touched.map(writerOf);
   if (writers.some((writer) => writer !== null && writer !== memberId)) {
     return { refused: someoneIsWriting };
   }

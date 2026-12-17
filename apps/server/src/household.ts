@@ -2,6 +2,7 @@ import { DurableObject, env } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { itemTitleProblem, newId, signedOutCloseCode, strokeFixtureOf } from "@foyer/shared";
 import {
+  type Change,
   type DeviceMessage,
   DeviceMessageSchema,
   HouseholdMessageSchema,
@@ -23,8 +24,8 @@ import {
 import { applyPush } from "./changes";
 import { theHouseholdName } from "./households";
 import { pullInk, strokesToRecord } from "./ink";
-import { moveDescriptionsIntoDocuments } from "./lists";
-import { type LiveConnection, LiveLane, newLiveConnection } from "./live";
+import { moveDescriptionsIntoDocuments, spaceOfLine } from "./lists";
+import { type LiveConnection, LiveLane, type LivePlace, newLiveConnection } from "./live";
 import {
   finishLoading,
   type Loading,
@@ -107,8 +108,11 @@ export class Household extends DurableObject<Env> {
     const wake = (at: number) => this.#alarm.at(at);
     this.#live = new LiveLane(
       ctx,
-      (memberId, pageId) => canSeePage(ctx.storage.sql, memberId, pageId),
-      (lineId) => pageOfBlock(ctx.storage.sql, lineId),
+      (memberId, { kind, id }) =>
+        kind === "page"
+          ? canSeePage(ctx.storage.sql, memberId, id)
+          : canSee(ctx.storage.sql, memberId, id),
+      (lineId) => placeOfLine(ctx.storage.sql, lineId),
       wake,
     );
     this.#calendars = new Calendars(
@@ -182,7 +186,7 @@ export class Household extends DurableObject<Env> {
         this.#push(socket, connection.memberId, received.message.value);
         return;
       case "enter":
-        this.#live.enter(socket, received.message.value.pageId);
+        this.#live.enter(socket, received.message.value.pageId, received.message.value.listSpaceId);
         return;
       case "leave":
         this.#live.leave(socket);
@@ -196,6 +200,11 @@ export class Household extends DurableObject<Env> {
       case "unlock":
         this.#live.unlock(socket, received.message.value.lineId);
         return;
+      case "typing": {
+        const { lineId, text, caret } = received.message.value;
+        this.#live.typing(socket, lineId, text, caret);
+        return;
+      }
     }
   }
 
@@ -229,11 +238,10 @@ export class Household extends DurableObject<Env> {
     const { results, changed, unchanged } = applyPush(this.ctx.storage, memberId, push, now, (id) =>
       this.#live.writerOf(id),
     );
-    const saved = push.changes.flatMap(({ change }, index) =>
-      change.case === "textBlockEdit" && results[index]?.result.case === "seq"
-        ? [change.value.blockId]
-        : [],
-    );
+    const saved = push.changes.flatMap(({ change }, index) => {
+      const lineId = savedLineOf(change);
+      return lineId !== null && results[index]?.result.case === "seq" ? [lineId] : [];
+    });
     if (saved.length > 0) this.#live.saved(sender, saved);
     this.#sendUpdates(readRows(sql, changed));
     if (changed.length > 0) this.#live.checkSight();
@@ -718,4 +726,28 @@ function closeIfOpen(socket: WebSocket, code: number, reason: string): void {
   try {
     socket.close(code, reason);
   } catch {}
+}
+
+/** Where a line is: a text block on its page, or a list line or a task in its space's list. */
+function placeOfLine(sql: SqlStorage, lineId: string): LivePlace | null {
+  const pageId = pageOfBlock(sql, lineId);
+  if (pageId !== null) return { kind: "page", id: pageId };
+  const spaceId = spaceOfLine(sql, lineId);
+  return spaceId === null ? null : { kind: "list", id: spaceId };
+}
+
+/** The line whose text a change saves, which keeps its writer's lock, or null. */
+function savedLineOf(change: Change["change"]): string | null {
+  switch (change.case) {
+    case "textBlockEdit":
+      return change.value.blockId;
+    case "listLineEdit":
+    case "listLineToTask":
+      return change.value.lineId;
+    case "itemSetTitle":
+    case "taskToListLine":
+      return change.value.itemId;
+    default:
+      return null;
+  }
 }

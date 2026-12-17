@@ -19,6 +19,7 @@ import { NotebookLayer } from "../notebook/notebook-layer";
 import { pagesOfNote, spokenNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
+import { useCovered, useInFront } from "../shell/in-front";
 import {
   type LayerHandle,
   type Opened,
@@ -36,6 +37,7 @@ import type { Line, LineKind } from "../text/lines";
 import { useDocumentEditing } from "./document-editing";
 import { headLine } from "./item-head";
 import { ChangeSheet, type Changing } from "./item-sheets";
+import { useListLive } from "./list-live";
 import { SecondLine } from "./list-row";
 import { rowDetails } from "./row-details";
 import { whoTicked } from "./task-lists";
@@ -62,6 +64,8 @@ export function ItemDocument({
 
 function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
   const { state, sync } = useHousehold();
+  const inFront = useInFront();
+  const covered = useCovered();
   const open = useOpenItem();
   const close = useCloseLayer();
   const below = useLayerBelow();
@@ -83,10 +87,12 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
     if (by === undefined) return null;
     return by === "" ? colours.black : memberColour(by, state.members);
   };
+  const live = useListLive(item.spaceId, inFront && !covered, state, sync);
   const editing = useDocumentEditing({
     item,
     state,
     sync,
+    live,
     readOnly: archived,
     startsTyping: justAdded,
     onOpen: (itemId) => open(itemId),
@@ -158,6 +164,8 @@ function Document({ item, justAdded }: { item: Item; justAdded: boolean }) {
             typing={editing.typing}
             looks={documentLooks}
             editable={editing.editable}
+            writers={live.writers}
+            live={live.live}
             doneBy={inkOf}
             below={underLine}
             placeholder={

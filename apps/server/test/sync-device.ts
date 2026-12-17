@@ -196,7 +196,17 @@ export class Device {
     this.send({ case: "enter", value: { pageId } });
   }
 
-  /** Says the device left its page. */
+  /** Says the device is now in a space's list, and on a page beside it, if `pageId` names one. */
+  enterList(listSpaceId: string, pageId = ""): void {
+    this.send({ case: "enter", value: { pageId, listSpaceId } });
+  }
+
+  /** Says what the device's person is typing in a line, and where their caret is. */
+  typing(lineId: string, text: string, caret = text.length): void {
+    this.send({ case: "typing", value: { lineId, text, caret } });
+  }
+
+  /** Says the device left its page and its list. */
   leave(): void {
     this.send({ case: "leave", value: {} });
   }

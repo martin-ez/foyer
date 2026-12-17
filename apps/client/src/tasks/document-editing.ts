@@ -15,6 +15,7 @@ import {
   documentRules,
   type WaitingTask,
 } from "./document";
+import { type ListLive, useListWriting } from "./list-live";
 
 /** Typing in the document of a task or an event: its lines, and what the keyboard and the tools
  *  around them do to them, saved as typing pauses or the caret leaves a line. */
@@ -24,13 +25,15 @@ export type DocumentEditing = {
   editable: boolean;
 };
 
-/** Types in the document of `item` unless `readOnly`, an empty task's starting with a task line.
- *  `onOpen`, `onTick` and `onDate` open, tick and date the items under it. With `startsTyping`, the
- *  caret waits at its end, in a new task line after a task's lines. */
+/** Types in the document of `item` unless `readOnly`, an empty task's starting with a task line,
+ *  but in the lines others write in, as `live` says. `onOpen`, `onTick` and `onDate` open, tick and
+ *  date the items under it. With `startsTyping`, the caret waits at its end, in a new task line
+ *  after a task's lines. */
 export function useDocumentEditing({
   item,
   state,
   sync,
+  live,
   readOnly,
   startsTyping = false,
   onOpen,
@@ -40,6 +43,7 @@ export function useDocumentEditing({
   item: Item;
   state: SyncState;
   sync: HouseholdSync;
+  live: ListLive;
   readOnly: boolean;
   startsTyping?: boolean;
   onOpen: (itemId: string) => void;
@@ -115,6 +119,7 @@ export function useDocumentEditing({
     rules,
     lines,
     editable: !readOnly,
+    held: live.held,
     write: (written) => {
       drafts.dropAll();
       write(written);
@@ -122,7 +127,9 @@ export function useDocumentEditing({
     type: (line) => {
       const asMarkdown = state.listLines.has(line.id);
       drafts.type(line.id, asMarkdown ? markdownOf(line) : line.text);
+      live.typed(line);
     },
+    selected: live.selected,
     leave: (lineId) => drafts.leave(lineId),
     tick: (lineId) => {
       if (items.get(lineId)?.kind === ItemKind.TASK) onTick(lineId);
@@ -144,6 +151,7 @@ export function useDocumentEditing({
     },
   };
   const typing = useLineTyping(place);
+  useListWriting(live, typing, state, sync, !readOnly && state.status === "up-to-date");
 
   const [first] = useState(() => (startsTyping && !readOnly ? lines.at(-1) : undefined));
   // biome-ignore lint/correctness/useExhaustiveDependencies: the caret waits once, as it opens.

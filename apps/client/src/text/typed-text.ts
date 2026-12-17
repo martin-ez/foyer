@@ -4,6 +4,58 @@ import { mergeRuns, type TextRun } from "@foyer/shared";
  *  last characters, style it; any other stars are kept as typed. */
 export function readTypedText(typed: string): TextRun[] {
   const tokens = tokensOf(typed);
+  const { pairs, closing } = pairsOf(typed, tokens);
+  const runs: TextRun[] = [];
+  let bold = 0;
+  let italic = 0;
+  tokens.forEach((token, index) => {
+    const marker = pairs.has(index) ? 1 : closing.has(index) ? -1 : 0;
+    if (marker === 0) {
+      const text = token.stars > 0 ? "*".repeat(token.stars) : token.text;
+      runs.push({ text, bold: bold > 0, italic: italic > 0 });
+      return;
+    }
+    if (token.stars >= 2) bold += marker;
+    if (token.stars !== 2) italic += marker;
+  });
+  return mergeRuns(runs);
+}
+
+/** Where `index` in typed text falls in the words it reads as, without the stars that style them,
+ *  as `readTypedText` reads them. */
+export function wordsIndexOf(typed: string, index: number): number {
+  const tokens = tokensOf(typed);
+  const { pairs, closing } = pairsOf(typed, tokens);
+  let words = 0;
+  tokens.forEach((token, at) => {
+    const length = token.stars > 0 ? token.stars : token.text.length;
+    const styles = pairs.has(at) || closing.has(at);
+    if (!styles) words += Math.max(0, Math.min(length, index - token.from));
+  });
+  return words;
+}
+
+/** How many Unicode code points come before `index` in a text, counted in UTF-16 code units. */
+export function codePointsBefore(text: string, index: number): number {
+  return [...text.slice(0, Math.max(0, index))].length;
+}
+
+/** Where, in UTF-16 code units, a text's first `codePoints` Unicode code points end, or its end. */
+export function indexAfterCodePoints(text: string, codePoints: number): number {
+  let index = 0;
+  let counted = 0;
+  for (const character of text) {
+    if (counted >= codePoints) break;
+    index += character.length;
+    counted += 1;
+  }
+  return index;
+}
+
+function pairsOf(
+  typed: string,
+  tokens: readonly Token[],
+): { pairs: Map<number, number>; closing: Set<number> } {
   const opened: number[] = [];
   const pairs = new Map<number, number>();
   tokens.forEach((token, index) => {
@@ -22,22 +74,7 @@ export function readTypedText(typed: string): TextRun[] {
     }
     if (canOpen) opened.push(index);
   });
-
-  const closing = new Set(pairs.values());
-  const runs: TextRun[] = [];
-  let bold = 0;
-  let italic = 0;
-  tokens.forEach((token, index) => {
-    const marker = pairs.has(index) ? 1 : closing.has(index) ? -1 : 0;
-    if (marker === 0) {
-      const text = token.stars > 0 ? "*".repeat(token.stars) : token.text;
-      runs.push({ text, bold: bold > 0, italic: italic > 0 });
-      return;
-    }
-    if (token.stars >= 2) bold += marker;
-    if (token.stars !== 2) italic += marker;
-  });
-  return mergeRuns(runs);
+  return { pairs, closing: new Set(pairs.values()) };
 }
 
 /** How runs read as typed, with each style's stars around it. */

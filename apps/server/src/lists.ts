@@ -15,6 +15,7 @@ import type {
   ListLineToTask,
   TaskToListLine,
 } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
+import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { type Applied, isLater, type Setter } from "./changes";
 import { findItem, idWasUsed, insertItem, itemFor, sees } from "./items";
 import { nextSeq, type RowKey } from "./rows";
@@ -409,4 +410,44 @@ function textLineOf(text: string): string {
     });
   const whole = write(text);
   return listLineProblem(whole) === null ? whole : write(Array.from(text).slice(0, 5_000).join(""));
+}
+
+/** The space whose list shows a line or a task's title, by its id, or null for neither. */
+export function spaceOfLine(sql: SqlStorage, lineId: string): string | null {
+  const [row] = sql
+    .exec<{ space_id: string }>(
+      `SELECT space_id FROM list_lines WHERE id = ?
+       UNION ALL SELECT space_id FROM items WHERE id = ?`,
+      lineId,
+      lineId,
+    )
+    .toArray();
+  return row?.space_id ?? null;
+}
+
+/** The lines of a list, and the tasks whose titles, a change would change or take away while
+ *  someone else may be writing there: a line's text, turning it, deleting it or moving it under
+ *  another item, and a task's title, turning it or deleting it. */
+export function listLinesTouchedBy(sql: SqlStorage, change: Change["change"]): string[] {
+  switch (change.case) {
+    case "listLineEdit":
+    case "listLineDelete":
+    case "listLineToTask":
+      return [change.value.lineId];
+    case "listLineMove": {
+      const [line] = sql
+        .exec<{ parent_id: string | null }>(
+          "SELECT parent_id FROM list_lines WHERE id = ?",
+          change.value.lineId,
+        )
+        .toArray();
+      return line && (line.parent_id ?? "") !== change.value.parentId ? [change.value.lineId] : [];
+    }
+    case "itemSetTitle":
+    case "itemDelete":
+    case "taskToListLine":
+      return [change.value.itemId];
+    default:
+      return [];
+  }
 }
