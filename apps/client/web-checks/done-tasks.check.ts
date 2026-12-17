@@ -199,3 +199,81 @@ test("keeps hidden tasks in their places as lines are written around them, hidde
       "[ ] Water the seedlings",
     ]);
 });
+
+test("keeps a task unticked before it folds, folds the ticked ones as the list is left, and shows them all again from the menu", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await page.keyboard.type("[ ] Order bulbs");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Build the raised bed");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Tomato cages");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await hideDoneTasks(page);
+  await closeMenu(page);
+
+  await tick(page, "Order bulbs").click();
+  await expect(tick(page, "Order bulbs")).toBeChecked();
+  await tick(page, "Order bulbs").click();
+  await tick(page, "Tomato cages").click();
+  await expect(page.getByRole("button", { name: "Show the done task" })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect
+    .poll(() => listLines(page, space))
+    .toEqual(["[ ] Order bulbs", "[ ] Build the raised bed"]);
+
+  await tick(page, "Build the raised bed").click();
+  await openToday(page);
+  await openSpace(page, space);
+  await expect(foot(page, 2)).toBeVisible();
+  await expect.poll(() => listLines(page, space)).toEqual(["[ ] Order bulbs"]);
+
+  await spaceMenu(page).click();
+  await showDone(page).click();
+  await expect(showDone(page)).toBeChecked();
+  await closeMenu(page);
+  await expect
+    .poll(() => listLines(page, space))
+    .toEqual(["[ ] Order bulbs", "[x] Build the raised bed", "[x] Tomato cages"]);
+  await expect(page.getByRole("button", { name: /^Show the/ })).toBeHidden();
+});
+
+test("keeps a task ticked on another device while the caret is in its line, and folds it once the caret leaves", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await page.keyboard.type("[ ] Order bulbs");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Tomato cages");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await hideDoneTasks(page);
+  await closeMenu(page);
+  const other = await sameMemberOnAnotherDevice(page, space);
+  await taskLine(page, "Tomato cages").click();
+  await page.keyboard.press("End");
+
+  await tick(other, "Tomato cages").click();
+  await expect(tick(page, "Tomato cages")).toBeChecked();
+  await page.waitForTimeout(6_000);
+  await expect(tick(page, "Tomato cages")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Show the/ })).toBeHidden();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Show the done task" })).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect.poll(() => listLines(page, space)).toEqual(["[ ] Order bulbs"]);
+});
+
+test("offers to show a personal space's done tasks without saying it's for everyone", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const personal = `Seeds ${randomUUID().slice(0, 8)}`;
+  await createSpace(page, personal, "personal");
+  await openSpace(page, personal);
+  await spaceMenu(page).click();
+  await expect(showDone(page)).toBeChecked();
+  await expect(page.getByText(/for everyone in it/)).toBeHidden();
+});
