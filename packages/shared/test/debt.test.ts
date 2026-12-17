@@ -28,16 +28,18 @@ describe("workOutDebt", () => {
     const later = { ...card, date: "2027-03-22" };
     const worked = workOutDebt(later, [statement("2026-10-22", 8_400_00, 1990)], today);
 
-    // November 22nd: 8,400.00 + 139.30 - 250.00.
-    expect(worked?.balance).toBe(8_289_30);
+    expect(worked?.balance).toBe(8_400_00 + 139_30 - 250_00);
     expect(worked?.thisMonth).toEqual({ payment: 250_00, interest: 137_46 });
   });
 
   it("counts the interest left from the day on, and none once paid off", () => {
     const small = statement("2026-12-01", 600_00, 1200);
     const worked = workOutDebt(card, [small], today);
-    // 600.00 + 6.00 - 250.00, 356.00 + 3.56 - 250.00, then the last 109.56 + 1.10.
-    expect(worked?.payoff).toEqual({ kind: "paid-off", month: "2027-02", interest: 10_66 });
+    expect(worked?.payoff).toEqual({
+      kind: "paid-off",
+      month: "2027-02",
+      interest: 6_00 + 3_56 + 1_10,
+    });
 
     const after = workOutDebt(card, [small], "2027-03-10");
     expect(after).toEqual({
@@ -105,9 +107,8 @@ describe("workOutDebt", () => {
     const short = { ...card, amount: 120_00 };
     const worked = workOutDebt(short, [statement("2026-11-01", 8_400_00, 1990)], today);
 
-    // November 22nd added 139.30 and took off only 120.00.
     expect(worked).toEqual({
-      balance: 8_419_30,
+      balance: 8_400_00 + 139_30 - 120_00,
       thisMonth: { payment: 120_00, interest: 139_62 },
       payoff: { kind: "never", payment: 120_00, interest: 139_62 },
     });
@@ -125,7 +126,6 @@ describe("workOutDebt", () => {
     const quarterly = { amount: 750_00, repeat: "FREQ=MONTHLY;INTERVAL=3", date: "2027-01-22" };
     const owed = [statement("2026-12-01", 5_200_00, 1200)];
 
-    // A week's interest is a 52nd of a year's: 5,200.00 × 12% ÷ 52 on December 7th, then 3 more.
     expect(workOutDebt(weekly, owed, "2026-12-01")?.thisMonth).toEqual({
       payment: 4 * 60_00,
       interest: 12_00 + 11_89 + 11_78 + 11_67,
@@ -137,10 +137,30 @@ describe("workOutDebt", () => {
     expect(workOutDebt(quarterly, owed, "2027-02-01")?.thisMonth).toBeNull();
   });
 
+  it("counts the payments a rule had before the due date, however often it comes", () => {
+    const owed = [statement("2026-01-01", 1_200_00, 0)];
+    const yearly = { amount: 500_00, repeat: "FREQ=YEARLY", date: "2027-03-01" };
+    const twice = { amount: 100_00, repeat: "FREQ=MONTHLY;BYMONTHDAY=1,15", date: "2027-01-01" };
+    const lastFriday = { amount: 100_00, repeat: "FREQ=MONTHLY;BYDAY=-1FR", date: "2027-01-29" };
+
+    expect(workOutDebt(yearly, owed, today)?.balance).toBe(1_200_00 - 500_00);
+    expect(workOutDebt(twice, owed, today)?.balance).toBe(0);
+    expect(workOutDebt(twice, owed, today)?.payoff).toMatchObject({ month: "2026-07" });
+    expect(workOutDebt(lastFriday, owed, today)?.balance).toBe(1_200_00 - 11 * 100_00);
+  });
+
   it("works out nothing without a statement on or before the day, or a rate", () => {
     expect(workOutDebt(card, [], today)).toBeNull();
     expect(workOutDebt(card, [statement("2026-12-20", 8_400_00, 1990)], today)).toBeNull();
     expect(workOutDebt(card, [statement("2026-12-01", 8_400_00)], today)).toBeNull();
+  });
+
+  it("works out nothing for a rule or due date it can't count", () => {
+    const owed = [statement("2026-12-01", 8_400_00, 1990)];
+
+    expect(workOutDebt({ ...card, repeat: "FREQ=DAILY" }, owed, today)).toBeNull();
+    expect(workOutDebt({ ...card, repeat: "" }, owed, today)).toBeNull();
+    expect(workOutDebt({ ...card, date: "" }, owed, today)).toBeNull();
   });
 });
 

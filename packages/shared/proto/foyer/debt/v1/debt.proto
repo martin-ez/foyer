@@ -4,11 +4,9 @@ package foyer.debt.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// What a Debt was on a day, as a statement from the lender gives it: its balance, and the yearly
-// rate from that day on. Devices work out the rest from the latest statement on or before the day
-// they work it out for, and the Debt's payments due after it, ticked or not. Every statement is
-// kept: one set on a day that has one already comes after it. A Debt has none until one is set.
-// Statements belong to their item's space, so they reach the same members and go with the item.
+// A Debt's balance on a day, and its yearly rate from then, as a lender's statement gives them.
+// Every one is kept, and devices work a Debt out from its latest on or before a day. Statements
+// belong to their item's space, so they reach the same members and go with the item.
 message DebtStatement {
   // A UUID version 7, made by the device that set it.
   string id = 1;

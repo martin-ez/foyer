@@ -54,12 +54,9 @@ export type DebtPayoff =
   | { kind: "never"; payment: number; interest: number }
   | { kind: "not-within"; years: number };
 
-/** Works out a Debt on `today`, from the latest of its statements on or before that day and the
- *  payments due after the statement's day, on its rule's dates through its due date, ticked or not.
- *  Each payment adds the interest for the time it covers, at a twelfth of the yearly rate a month,
- *  rounded half up to a minor unit, then takes off the amount, or what's left on the last. Null
- *  when no statement is on or before the day, none of them gives a rate, or the Debt's rule or due
- *  date can't be counted. */
+/** Works out a Debt on `today` from its latest statement then and the payments due since, ticked or
+ *  not, each adding the interest it covers at a twelfth of the yearly rate a month. Null without
+ *  such a statement, a rate, or a rule and due date it can count. */
 export function workOutDebt(
   debt: { amount: number | bigint; repeat: string; date: string },
   statements: Iterable<DebtStatementOn>,
@@ -124,8 +121,6 @@ function numbers({ payment, interest, due }: { payment: bigint; interest: bigint
   return due ? { payment: Number(payment), interest: Number(interest) } : null;
 }
 
-/** The dates after `after` that a rule falls on, oldest first, counted from `anchor` both ways:
- *  the dates it fell on before `anchor` too, as if it had always come. */
 function* dueDatesAfter(rule: RepeatRule, anchor: string, after: string): Generator<string> {
   const { aligned, start } = startOnOrBefore(rule, anchor, after);
   for (let last = after; ; ) {
@@ -136,9 +131,6 @@ function* dueDatesAfter(rule: RepeatRule, anchor: string, after: string): Genera
   }
 }
 
-/** A day the rule falls on, or the first day of a month or year it falls in, on or before `day`,
- *  that it counts from as it counts from `anchor`, with the rule made to say what `anchor` gave it,
- *  such as its day of the month. */
 function startOnOrBefore(
   rule: RepeatRule,
   anchor: string,
