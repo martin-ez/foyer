@@ -3,7 +3,7 @@ export type DevLink = "add-strokes" | "cards" | "delay-handoff" | "pencil" | "si
 
 type Handler = (params: URLSearchParams) => void;
 
-const handlers = new Map<DevLink, Handler>();
+const handlers = new Map<DevLink, readonly Handler[]>();
 const waiting = new Map<DevLink, URLSearchParams>();
 const links: readonly string[] = [
   "add-strokes",
@@ -22,20 +22,24 @@ export function followDevLink(address: string): boolean {
   const link = /^\/*dev\/([a-z-]+)\/?$/.exec(path)?.[1];
   if (!link || !links.includes(link)) return false;
   const params = new URLSearchParams(query);
-  const handler = handlers.get(link as DevLink);
+  const handler = handlers.get(link as DevLink)?.at(-1);
   if (handler) handler(params);
   else waiting.set(link as DevLink, params);
   return true;
 }
 
 /** Handles a development link until the returned function is called, starting with one that came
- *  before. */
+ *  before. While several handle the same link, such as the Pencil's on a page and on one opened in
+ *  front of it, the last does, then the one before once it stops. */
 export function handleDevLink(link: DevLink, handler: Handler): () => void {
-  handlers.set(link, handler);
+  handlers.set(link, [...(handlers.get(link) ?? []), handler]);
   const params = waiting.get(link);
   waiting.delete(link);
   if (params) handler(params);
   return () => {
-    if (handlers.get(link) === handler) handlers.delete(link);
+    handlers.set(
+      link,
+      (handlers.get(link) ?? []).filter((each) => each !== handler),
+    );
   };
 }

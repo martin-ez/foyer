@@ -32,6 +32,7 @@ import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
 import { useCovered, useInFront } from "./in-front";
 import { useKeyboardHeight } from "./keyboard-height";
+import { usePaletteHeight } from "./palette-height";
 import { useHoldsReload } from "./reload-holds";
 import { pulledAway, type SheetPlace, type SheetWidth, sheetPlace } from "./sheet-place";
 
@@ -270,7 +271,7 @@ export function SheetLayer() {
   const { sheets } = useSyncExternalStore(store.subscribe, store.snapshot);
   const layout = useLayout();
   const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardHeight();
+  const keyboard = Math.max(useKeyboardHeight(), usePaletteHeight());
   const layerRef = useRef<HostInstance>(null);
   const [layer, setLayer] = useState<Size>({ width: 0, height: 0 });
   const overList = sheets.some((shown) => shown.inView && !shown.away && !shown.leaving);

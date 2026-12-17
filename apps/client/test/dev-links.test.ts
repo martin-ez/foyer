@@ -74,6 +74,21 @@ describe("followDevLink", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it("hands a link to what handles it last, and to what handled it before once that stops", () => {
+    const page = vi.fn();
+    const stopPage = handleDevLink("pencil", page);
+    const inFront = vi.fn();
+    const stopInFront = handleDevLink("pencil", inFront);
+
+    followDevLink("foyer://dev/pencil?tool=pen");
+    stopInFront();
+    followDevLink("foyer://dev/pencil?tool=eraser");
+    stopPage();
+
+    expect(inFront.mock.calls.map(([params]) => params.get("tool"))).toEqual(["pen"]);
+    expect(page.mock.calls.map(([params]) => params.get("tool"))).toEqual(["eraser"]);
+  });
+
   it("stops handing links over once handling stops", () => {
     const handler = vi.fn();
     handleDevLink("add-strokes", handler)();

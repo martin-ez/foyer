@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
 import { unseen } from "../design/styles";
 import { writtenOn } from "../ink/ink-from";
+import { inkColours, type PencilChoice, usePencilChoice } from "../ink/pencil-choice";
 import { handleDevLink } from "../shell/dev-links";
 import { useHousehold } from "../shell/household";
 import { setTestHooks } from "../shell/test-hooks";
@@ -12,9 +13,9 @@ import { pageIdOf } from "./open-page";
 import type { PageInBox } from "./page-in-box";
 import { sceneOf } from "./scene";
 
-/** Lets checks read the open page and add stroke fixtures to it, as the Pencil writes them: as
- *  `window.foyerTest` on the web, and through `foyer://dev/add-strokes?fixture=<name>` and the
- *  element `scene` on the iPad. Load it only behind `__DEV__`, so production leaves it out. */
+/** Lets checks read the open page and what the Pencil does, and add stroke fixtures as it writes
+ *  them: as `window.foyerTest` on the web, and through `foyer://dev/add-strokes?fixture=<name>` and
+ *  the elements `scene` and `pencil` on the iPad. Load it only behind `__DEV__`. */
 export function SceneHooks({
   page,
   inBoxes = noBoxes,
@@ -29,6 +30,7 @@ export function SceneHooks({
     () => (shownAsText ? sceneOf(page, { pages, items, stickers, strokes }) : null),
     [shownAsText, page, pages, items, stickers, strokes],
   );
+  const [pencil] = usePencilChoice();
   const shown = useRef(page);
   shown.current = page;
   const pageId = pageIdOf(page);
@@ -61,14 +63,25 @@ export function SceneHooks({
 
   if (!scene) return null;
   return (
-    <Text testID="scene" numberOfLines={1} style={styles.scene}>
-      {JSON.stringify(scene)}
-    </Text>
+    <>
+      <Text testID="scene" numberOfLines={1} style={styles.scene}>
+        {JSON.stringify(scene)}
+      </Text>
+      <Text testID="pencil" numberOfLines={1} style={styles.pencil}>
+        {pencilChosen(pencil)}
+      </Text>
+    </>
   );
+}
+
+function pencilChosen({ tool, colour, mouseDraws }: PencilChoice): string {
+  const ink = inkColours.find((each) => each.colour === colour)?.name.toLowerCase() ?? colour;
+  return `tool=${tool} ink=${ink} mouse=${mouseDraws ? 1 : 0}`;
 }
 
 const noBoxes: readonly PageInBox[] = [];
 
 const styles = StyleSheet.create({
   scene: { ...unseen, position: "absolute", left: 0, right: 0, bottom: 0, height: 2 },
+  pencil: { ...unseen, position: "absolute", left: 0, right: 0, bottom: 2, height: 2 },
 });
