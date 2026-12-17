@@ -13,6 +13,7 @@ import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { LandsHere } from "../capture/landings";
 import { Picture, ShareRing } from "../design/pictures";
 import { colours, families, listLooks, listText, sizes, textStyle } from "../design/tokens";
+import { takesHandwriting } from "../ink/field-handwriting";
 import { pagesOfNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
@@ -22,6 +23,7 @@ import { Question } from "../shell/question";
 import { useToday } from "../shell/today";
 import { useTouchKeyboard } from "../shell/touch-keyboard";
 import { BlockDrafts } from "../text/block-drafts";
+import { wordsOf } from "../text/lifted-look";
 import { blockKindOf, lineOf, markdownOf } from "../text/line-blocks";
 import { LineEditor, type LineLook, type LineLooks, type LineTuck } from "../text/line-editor";
 import { type LinePlace, useLineTyping } from "../text/line-typing";
@@ -58,6 +60,7 @@ import { currentOccurrence } from "./repeats";
 import { type RowDetail, rowDetails } from "./row-details";
 import { tickedSinceShown, whoTicked } from "./task-lists";
 import { useTick } from "./ticking";
+import { useTaskWords, WrittenTask } from "./written-task";
 
 /** A space's list, named `name`, as one document read and typed in place: text, headings, tasks,
  *  and notes and events that open when tapped. Typing waits until the device is up to date, and an
@@ -318,10 +321,21 @@ export function SpaceList({
   });
 
   const spots = keyboard > 0 || !editable ? [] : newTaskSpots(shown);
-  const addTask = (after: string) => {
+  const addTask = (after: string | null) => {
     const line: Line = { id: newId(), kind: "task", depth: 0, text: "" };
     setWaiting((were) => [...were, { line, after }]);
     typing.caretAt(line.id, { start: 0, end: 0 });
+  };
+  const writeTask = (after: string | null, words: string, typingIn: boolean) => {
+    if (!editable) return;
+    if (words === "") {
+      if (typingIn) addTask(after);
+      return;
+    }
+    const task: Line = { id: newId(), kind: "task", depth: 0, text: words };
+    if (!rules.fits(task)) return;
+    write(withWaiting(shown.length > 0 ? typing.lines : [], [{ line: task, after }]));
+    if (typingIn) typing.caretAt(task.id, { start: words.length, end: words.length });
   };
   const counts = subtaskCounts(document, (itemId) => ticked.has(itemId));
   const below = (line: Line): ReactNode => {
@@ -356,6 +370,7 @@ export function SpaceList({
 
   return (
     <View
+      style={styles.list}
       onStartShouldSetResponderCapture={() => {
         touched();
         return false;
@@ -365,6 +380,7 @@ export function SpaceList({
         <LineEditor
           typing={typing}
           listed
+          handwriting
           looks={looks}
           editable={editable}
           folding={folding}
@@ -381,7 +397,12 @@ export function SpaceList({
           }}
           below={below}
           after={(line) =>
-            spots.includes(line.id) ? <NewTask onPress={() => addTask(line.id)} /> : null
+            spots.includes(line.id) ? (
+              <NewTask
+                onAdd={() => addTask(line.id)}
+                onWritten={(words, typingIn) => writeTask(line.id, words, typingIn)}
+              />
+            ) : null
           }
           beside={(line, near) => {
             if (!isHeading(line.kind)) return null;
@@ -411,6 +432,12 @@ export function SpaceList({
           placeholder="Write a task, a note to the household, or # for a heading."
         />
       </View>
+      {takesHandwriting ? (
+        <WrittenBelow
+          writable={editable}
+          onWritten={(words, typingIn) => writeTask(shown.at(-1)?.id ?? null, words, typingIn)}
+        />
+      ) : null}
       {asking ? (
         <Question
           question={
@@ -497,13 +524,65 @@ function subtasksSaid({ done, all }: { done: number; all: number }): string {
   return `${done} of ${all} subtasks done`;
 }
 
-function NewTask({ onPress }: { onPress: () => void }) {
+function NewTask({
+  onAdd,
+  onWritten,
+}: {
+  onAdd: () => void;
+  onWritten: (words: string, typing: boolean) => void;
+}) {
+  const writing = useTaskWords({ onWritten, onTap: onAdd });
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.newTask}>
-      <View style={styles.plus}>
-        <Picture picture="add" size={sizes.mark.small} colour={colours.outline} />
-      </View>
-      <Text style={styles.newTaskWords}>New task</Text>
+    <Pressable
+      accessibilityRole="button"
+      onPressIn={() => writing.touched()}
+      onPress={() => writing.tapped()}
+      style={styles.newTask}
+    >
+      <WrittenTask
+        writing={writing}
+        writable
+        look={itemWords}
+        ring={listText.ring}
+        column={listText.step}
+        height={itemLook.lineHeight}
+        mark={
+          <View style={styles.plus}>
+            <Picture picture="add" size={sizes.mark.small} colour={colours.outline} />
+          </View>
+        }
+      >
+        <Text style={styles.newTaskWords}>New task</Text>
+      </WrittenTask>
+    </Pressable>
+  );
+}
+
+function WrittenBelow({
+  writable,
+  onWritten,
+}: {
+  writable: boolean;
+  onWritten: (words: string, typing: boolean) => void;
+}) {
+  const writing = useTaskWords({ onWritten });
+  return (
+    <Pressable
+      accessible={false}
+      aria-hidden
+      onPressIn={() => writing.touched()}
+      onPress={() => writing.tapped()}
+      style={styles.below}
+    >
+      <WrittenTask
+        writing={writing}
+        writable={writable}
+        look={itemWords}
+        ring={listText.ring}
+        column={listText.step}
+        height={itemLook.lineHeight}
+        fills
+      />
     </Pressable>
   );
 }
@@ -537,14 +616,21 @@ const looks: LineLooks = {
   paper: colours.surface,
 };
 
+const itemLook = lookOf("task");
+const itemWords = wordsOf(itemLook, looks, false);
+
 const styles = StyleSheet.create({
+  list: { flexGrow: 1 },
   newTask: {
-    flexDirection: "row",
-    alignItems: "center",
     paddingTop: listText.newTask.above,
     paddingBottom: listText.newTask.below,
   },
-  plus: { width: listText.step, paddingLeft: (listText.ring - sizes.mark.small) / 2 },
+  below: {
+    flexGrow: 1,
+    minHeight: 2 * sizes.touchTarget,
+    paddingTop: listLooks.item.above,
+  },
+  plus: { paddingLeft: (listText.ring - sizes.mark.small) / 2 },
   subtasks: { flexDirection: "row", alignItems: "center", gap: listText.subtasks.gap },
   newTaskWords: textStyle(listText.newTask.look),
   hidden: {

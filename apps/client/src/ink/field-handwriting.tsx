@@ -8,6 +8,7 @@ import {
   type TextLayoutEvent,
   type TextStyle,
   View,
+  type ViewStyle,
 } from "react-native";
 import {
   type FieldStroke,
@@ -36,20 +37,33 @@ export type FieldHandwritingProps = {
   /** Whether words typed in the field are spaced apart. */
   spaced: boolean;
   multiline: boolean;
+  /** How far a multiline field's text lies inside it, above and below: `spacing.small` unless
+   *  given. */
+  inset?: number;
   /** How the field's text looks. */
   textStyle: StyleProp<TextStyle>;
   /** Hears whether the Pencil is writing or its words are still turning into type. */
-  onInk: (inked: boolean) => void;
+  onInk?: (inked: boolean) => void;
+  /** Hears whether words that couldn't be read wait as ink. */
+  onUnread?: (unread: boolean) => void;
+  /** What a tap of the Pencil does: unless given, it puts the caret in the field, as a finger's
+   *  does. */
+  onPencilTap?: () => void;
+  /** Lays out the view holding the field and the Pencil's ink over it. */
+  style?: StyleProp<ViewStyle>;
   /** The field's text input. */
   children: ReactNode;
 };
 
+/** Whether the Pencil's handwriting turns into typed text in fields: on an iPad that reads it. */
+export const takesHandwriting = readsHandwriting;
+
 /** Turns the Pencil's handwriting over a field's text input, its `children`, into typed text, on
- *  an iPad that reads handwriting. Elsewhere, and on a field that can't be changed, the field takes
+ *  an iPad that reads handwriting, while the field can be changed. Elsewhere, the field takes
  *  handwriting as iOS does. */
 export function FieldHandwriting(props: FieldHandwritingProps) {
-  if (!readsHandwriting || !props.onChangeText) return props.children;
-  return <Handwriting {...props} onChangeText={props.onChangeText} />;
+  if (!readsHandwriting) return props.children;
+  return <Handwriting {...props} />;
 }
 
 type Point = { x: number; y: number };
@@ -63,10 +77,14 @@ function Handwriting({
   onChangeText,
   spaced,
   multiline,
+  inset,
   textStyle,
   onInk,
+  onUnread,
+  onPencilTap,
+  style,
   children,
-}: FieldHandwritingProps & { onChangeText: (text: string) => void }) {
+}: FieldHandwritingProps) {
   const view = useRef<HandwritingViewHandle>(null);
   const [choice] = usePencilChoice();
   const reduceMotion = useReduceMotion();
@@ -93,8 +111,17 @@ function Handwriting({
     if (cleared) dropAll();
   });
 
+  const writable = onChangeText !== undefined;
+  const heard = useRef({ onInk, onUnread });
+  heard.current = { onInk, onUnread };
   const inked = writing || opened || reading > 0 || settling.length > 0;
-  useEffect(() => onInk(inked), [inked, onInk]);
+  useEffect(() => heard.current.onInk?.(inked), [inked]);
+  const waiting = unread.length > 0;
+  useEffect(() => heard.current.onUnread?.(waiting), [waiting]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what's written goes once the field can't take it.
+  useEffect(() => {
+    if (!writable) dropAll();
+  }, [writable]);
   useEffect(
     () => () => {
       if (rest.current) clearTimeout(rest.current);
@@ -150,7 +177,7 @@ function Handwriting({
     committed.current.add(key);
     const text = typeAfter(typed.current, typedWord, spaced);
     typed.current = text;
-    onChangeText(text);
+    onChangeText?.(text);
     setSettling((words) =>
       words.map((each) => (each.key === key ? { ...each, typed: true } : each)),
     );
@@ -173,7 +200,7 @@ function Handwriting({
     setOpened(false);
     if (word) view.current?.remove([...word.strokeIds]);
     takeUnread();
-    setSettling([]);
+    setSettling((words) => (words.length === 0 ? words : []));
   }
 
   const wrote = ({ nativeEvent: stroke }: { nativeEvent: FieldStroke }) => {
@@ -186,7 +213,8 @@ function Handwriting({
     };
     if (!open.current && isTap(written)) {
       view.current?.remove([stroke.id]);
-      view.current?.focusField();
+      if (onPencilTap) onPencilTap();
+      else view.current?.focusField();
       tapped();
       return;
     }
@@ -221,67 +249,76 @@ function Handwriting({
     <View
       collapsable={false}
       hitSlop={{ top: reach }}
+      style={style}
       onLayout={({ nativeEvent }: LayoutChangeEvent) => setHeight(nativeEvent.layout.height)}
     >
       {children}
-      <View
-        style={[styles.measuring, multiline ? styles.measuringLines : styles.measuringLine]}
-        aria-hidden
-      >
-        <Text
-          style={[textStyle, styles.hidden]}
-          numberOfLines={multiline ? undefined : 1}
-          onLayout={({ nativeEvent }) => {
-            probed.current.top = nativeEvent.layout.y;
-          }}
-          onTextLayout={measured}
-        >
-          {probe}
-        </Text>
-        <Text
-          style={[textStyle, styles.hidden, styles.marker]}
-          numberOfLines={1}
-          onTextLayout={({ nativeEvent }) => {
-            probed.current.marker = nativeEvent.lines[0]?.width ?? 0;
-          }}
-        >
-          {probeLetter}
-        </Text>
-      </View>
-      {unread.map((word) => (
-        <View
-          key={word.strokeIds[0]}
-          style={[
-            styles.notRead,
-            {
-              left: word.left,
-              width: word.right - word.left,
-              top: Math.max(word.bottom, height) + spacing.extraSmall,
-            },
-          ]}
-        />
-      ))}
-      <HandwritingView
-        ref={view}
-        style={styles.pencil}
-        colour={inkColours[0].colour}
-        size={defaultInkSize}
-        mouseDraws={choice.mouseDraws}
-        onStroke={wrote}
-        onWriting={pencil}
-        onTap={tapped}
-      />
-      {settling.map((each) => (
-        <SettlingWord
-          key={each.key}
-          word={each.word}
-          from={each.from}
-          to={each.to}
-          textStyle={textStyle}
-          reduceMotion={reduceMotion}
-          onSettled={() => settled(each.key, each.word)}
-        />
-      ))}
+      {writable ? (
+        <>
+          <View
+            style={[
+              styles.measuring,
+              multiline ? styles.measuringLines : styles.measuringLine,
+              multiline && inset !== undefined ? { paddingVertical: inset } : null,
+            ]}
+            aria-hidden
+          >
+            <Text
+              style={[textStyle, styles.hidden]}
+              numberOfLines={multiline ? undefined : 1}
+              onLayout={({ nativeEvent }) => {
+                probed.current.top = nativeEvent.layout.y;
+              }}
+              onTextLayout={measured}
+            >
+              {probe}
+            </Text>
+            <Text
+              style={[textStyle, styles.hidden, styles.marker]}
+              numberOfLines={1}
+              onTextLayout={({ nativeEvent }) => {
+                probed.current.marker = nativeEvent.lines[0]?.width ?? 0;
+              }}
+            >
+              {probeLetter}
+            </Text>
+          </View>
+          {unread.map((word) => (
+            <View
+              key={word.strokeIds[0]}
+              style={[
+                styles.notRead,
+                {
+                  left: word.left,
+                  width: word.right - word.left,
+                  top: Math.max(word.bottom, height) + spacing.extraSmall,
+                },
+              ]}
+            />
+          ))}
+          <HandwritingView
+            ref={view}
+            style={styles.pencil}
+            colour={inkColours[0].colour}
+            size={defaultInkSize}
+            mouseDraws={choice.mouseDraws}
+            onStroke={wrote}
+            onWriting={pencil}
+            onTap={tapped}
+          />
+          {settling.map((each) => (
+            <SettlingWord
+              key={each.key}
+              word={each.word}
+              from={each.from}
+              to={each.to}
+              textStyle={textStyle}
+              reduceMotion={reduceMotion}
+              onSettled={() => settled(each.key, each.word)}
+            />
+          ))}
+        </>
+      ) : null}
     </View>
   );
 }
