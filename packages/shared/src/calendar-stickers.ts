@@ -96,6 +96,37 @@ export function dropOnDayPage(
   return { time: inHead(timeline, y) ? null : timeAtHeight(timeline, y) };
 }
 
+/** What dropping a calendar sticker in `box` on a day's or a week's page means: the day it lands
+ *  on, a day page's own or the week's column nearest its middle, and the time its top edge falls
+ *  at on that day's timeline, or null in its head, as `dropOnDayPage` says. Null on a month's
+ *  page, whose stickers stay where they are, and on a page that isn't a calendar page. */
+export function dropOnCalendar(
+  pageId: string,
+  page: PageSize,
+  box: Box,
+): { date: string; time: number | null } | null {
+  const calendar = calendarPageOf(pageId);
+  if (calendar?.kind === "day") {
+    const dropped = dropOnDayPage(pageId, page, box.y);
+    return dropped && { date: calendar.date, ...dropped };
+  }
+  if (calendar?.kind !== "week") return null;
+  const middle = box.x + box.width / 2;
+  const away = ({ box: column }: { box: Box }) =>
+    Math.max(column.x - middle, middle - (column.x + column.width), 0);
+  const days = calendarLayout(pageId, page)?.days ?? [];
+  const nearest = days.reduce<(typeof days)[number] | null>(
+    (best, day) => (best === null || away(day) < away(best) ? day : best),
+    null,
+  );
+  if (!nearest) return null;
+  const timeline = dayTimeline(a4Portrait);
+  return {
+    date: nearest.date,
+    time: inHead(timeline, box.y) ? null : timeAtHeight(timeline, box.y),
+  };
+}
+
 /** A sticker on a calendar page, as placing calendar stickers needs it. `occurrence` is the day
  *  it's on, and `height` how far down an event's runs on a day page's timeline, or 0 for the
  *  kind's own height. */

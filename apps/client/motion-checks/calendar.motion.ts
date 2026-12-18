@@ -1,12 +1,32 @@
 import { expect, type Page } from "@playwright/test";
-import { backToToday, layPaper, paperPile, show } from "../web-checks/calendar-pages";
+import {
+  backToToday,
+  columnInView,
+  dayLabel,
+  describeWeekday,
+  layPaper,
+  paperPile,
+  show,
+  weekdayDateInBrowser,
+} from "../web-checks/calendar-pages";
 import { penOn } from "../web-checks/ink";
 import { fingerOn, onPhone } from "../web-checks/moving";
 import { describeDayInBrowser } from "../web-checks/pages";
-import { boxOf, viewTitle } from "../web-checks/tasks";
 import {
+  boxOf,
+  closeItem,
+  drag,
+  openDetails,
+  openFromList,
+  pickTaskWhen,
+  stickerOf,
+  viewTitle,
+} from "../web-checks/tasks";
+import {
+  captureTasks,
   inView,
   openHousehold,
+  restingBoxOf,
   restingMiddleOf,
   sizeOf,
   slide,
@@ -217,6 +237,49 @@ test("makes room for the pen as it lifts near the edge of the day's page, zoomed
     },
     act: () => pen.draw(stroke),
     arrived: () => expect.poll(async () => (await tenAm(page)).x).toBeLessThan(before - width / 4),
+  });
+});
+
+test("glides a week's sticker back to its place when it's put back rather than moved to another day", async ({
+  page,
+  measure,
+}) => {
+  const title = "Put the bins out";
+  await inView(page, "House");
+  await captureTasks(page, [title]);
+  await untilStill(page);
+  await openFromList(page, title);
+  await untilStill(page);
+  await openDetails(page, title);
+  await untilStill(page);
+  await pickTaskWhen(page, await weekdayDateInBrowser(page, 1, 1), "09:00");
+  await page.getByRole("button", { name: "Save" }).click();
+  await untilStill(page);
+  await closeItem(page, title);
+  await inView(page, "Calendar");
+  await showOnly(page, "Week");
+  await page.getByRole("button", { name: "Next week", exact: true }).click();
+  const tuesday = await describeWeekday(page, 1, 1);
+  const wednesday = await describeWeekday(page, 1, 2);
+  await columnInView(page, tuesday);
+  const sticker = stickerOf(page, title);
+  const question = page.getByRole("dialog", { name: new RegExp(`^Move “${title}” to `) });
+  let from = 0;
+  let at = { x: 0, y: 0 };
+  await measure("glides a week's sticker back to its place", {
+    prepare: async () => {
+      from = (await restingBoxOf(page, sticker)).x;
+      const across =
+        (await restingBoxOf(page, dayLabel(page, wednesday))).x -
+        (await restingBoxOf(page, dayLabel(page, tuesday))).x;
+      await drag(page, sticker, { x: across, y: 0 });
+      at = await restingMiddleOf(page, question.getByRole("button", { name: "Put it back" }));
+    },
+    act: () => tap(page, at),
+    arrived: async () => {
+      await expect(question).toBeHidden();
+      await expect.poll(async () => Math.abs((await boxOf(sticker)).x - from)).toBeLessThan(1);
+    },
   });
 });
 

@@ -11,7 +11,16 @@ import { sizes } from "../src/design/tokens";
 import { type Camera, type Desk, fittedCamera, pointOnPage } from "../src/page/sheet-camera";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { dayPage, describeDayOfMonth, openDayInMonth, restingBoxOf } from "./calendar-pages";
+import {
+  dayLabel,
+  dayPage,
+  describeDayOfMonth,
+  describeWeekday,
+  openDayInMonth,
+  openWeek,
+  restingBoxOf,
+  weekdayDateInBrowser,
+} from "./calendar-pages";
 import { openCard } from "./moving";
 import { expectOnFreshPage, freshPage, openNotebookOf, typeOn } from "./notes";
 import { saveScreenshot } from "./screenshot";
@@ -53,6 +62,8 @@ const dayNoOtherCheckOpens = { months: 12, dayOfMonth: 15 };
 const dayOnlyTheLayersCheckDates = { months: 12, dayOfMonth: 20 };
 
 const dayOnlyCarryingUses = { months: 12, dayOfMonth: 10 };
+
+const weekOnlyCarryingUses = 30;
 
 test("shows who else is on the page and where they point, through the household", async ({
   browser,
@@ -392,6 +403,66 @@ test(
         return Math.abs(box.y - before.y) < 1;
       })
       .toBe(true);
+  },
+);
+
+test(
+  "carries a sticker someone else drags across a week's days, holds it there while they're asked, and settles it on the day they move it to",
+  { tag: oneViewport },
+  async ({ browser }, testInfo) => {
+    test.setTimeout(bundleBuildTimeout + 90_000);
+    const baseURL = testInfo.project.use.baseURL;
+    const space = `Hallway ${Date.now()}`;
+    const alex = await openAs(browser, baseURL, member);
+    await createSpace(alex.page, space, "shared");
+    await openSpace(alex.page, space);
+    const weeks = weekOnlyCarryingUses;
+    const date = await weekdayDateInBrowser(alex.page, weeks, 1);
+    const title = await addDatedTask(alex.page, date, {
+      title: `Bins out ${Date.now()}`,
+      time: "10:00",
+    });
+    await openCard(alex.page, "Calendar");
+    await openWeek(alex.page, weeks);
+    const sam = await openAs(browser, baseURL, housemate);
+    await openWeek(sam.page, weeks);
+    const pageId = `week:${await weekdayDateInBrowser(alex.page, weeks, 0)}`;
+    await expectOnAnotherDevice.poll(() => lastHere(alex)).toEqual({ pageId, members: 1 });
+    await expect.poll(() => lastHere(sam)).toEqual({ pageId, members: 1 });
+
+    const tuesday = dayLabel(sam.page, await describeWeekday(sam.page, weeks, 1));
+    const wednesday = dayLabel(sam.page, await describeWeekday(sam.page, weeks, 2));
+    const across =
+      (await restingBoxOf(sam.page, wednesday)).x - (await restingBoxOf(sam.page, tuesday)).x;
+    const alexsSticker = stickerOf(alex.page, title);
+    const resting = await restingBoxOf(alex.page, alexsSticker);
+    const taken = await restingBoxOf(sam.page, stickerOf(sam.page, title));
+    const grab = middleOf(taken);
+    await sam.page.mouse.move(grab.x, grab.y);
+    await sam.page.mouse.down();
+    await sam.page.mouse.move(grab.x + across, grab.y, { steps: 12 });
+    await sam.page.mouse.up();
+    const question = sam.page.getByRole("dialog", { name: new RegExp(`^Move “${title}” to `) });
+    await expect(question).toBeVisible();
+    await expectOnAnotherDevice
+      .poll(async () => (await boxOf(alexsSticker)).x - resting.x)
+      .toBeGreaterThan(across / 2);
+    expect(sam.sent.findLast(({ case: kind }) => kind === "point")?.value).toMatchObject({
+      stickerId: expect.stringMatching(/./),
+    });
+    await saveScreenshot(alex.page, testInfo, "week-sticker-held-for-someone-else");
+
+    await question.getByRole("button", { name: "Move it" }).click();
+    await saved(sam.page);
+    await expectOnAnotherDevice
+      .poll(async () => {
+        const box = await restingBoxOf(alex.page, alexsSticker);
+        return Math.abs(box.x - (resting.x + across)) < 1 && Math.abs(box.y - resting.y) < 1;
+      })
+      .toBe(true);
+
+    await sam.page.context().close();
+    await alex.page.context().close();
   },
 );
 

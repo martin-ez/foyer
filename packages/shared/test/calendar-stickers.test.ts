@@ -7,6 +7,7 @@ import {
   dayAt,
   daysShowing,
   dayTimeline,
+  dropOnCalendar,
   dropOnDayPage,
   heightOfTime,
   itemStickerSize,
@@ -162,6 +163,45 @@ describe("tapOnCalendar and dropOnDayPage", () => {
     expect(dropOnDayPage(day, a4Portrait, 92)).toEqual({ time: null });
     expect(dropOnDayPage(day, a4Portrait, 130)).toEqual({ time: 7 * 60 });
     expect(dropOnDayPage(month, monthPageSize("2026-12"), 92)).toBeNull();
+  });
+});
+
+describe("dropOnCalendar", () => {
+  const size = { width: calendarStickerSize.width, height: calendarStickerSize.height };
+
+  it("keeps a sticker dropped on a day page on its day, at the time its top edge falls at", () => {
+    expect(dropOnCalendar(day, a4Portrait, { x: 400, y: at(10 * 60), ...size })).toEqual({
+      date: "2026-12-02",
+      time: 10 * 60,
+    });
+  });
+
+  it("puts a sticker dropped on a week on the day whose column holds its middle", () => {
+    const thursday = 3 * 280;
+
+    expect(
+      dropOnCalendar(week, weekPageSize, { x: thursday + 20, y: at(10 * 60), ...size }),
+    ).toEqual({ date: "2026-12-03", time: 10 * 60 });
+    expect(dropOnCalendar(week, weekPageSize, { x: thursday + 20, y: 60, ...size })).toEqual({
+      date: "2026-12-03",
+      time: null,
+    });
+  });
+
+  it("puts a sticker whose middle is between a week's columns on the nearest", () => {
+    const friday = 4 * 280;
+    const justBefore = friday - 3 - size.width / 2;
+
+    expect(dropOnCalendar(week, weekPageSize, { x: justBefore, y: at(9 * 60), ...size })).toEqual({
+      date: "2026-12-04",
+      time: 9 * 60,
+    });
+  });
+
+  it("leaves a month's stickers where they are", () => {
+    expect(
+      dropOnCalendar(month, monthPageSize("2026-12"), { x: 2 * 248, y: 70, ...size }),
+    ).toBeNull();
   });
 });
 

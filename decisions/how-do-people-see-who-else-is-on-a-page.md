@@ -30,7 +30,6 @@ Decided in #15, #38, #51, #58, #341 and #769
 - **Daily limit:** every position and every `Typing` a device sends counts. At 33,333, a third of the free plan's 100,000 daily requests, the household stops passing them on and leaves positions out of `Here` until midnight UTC, and devices stop sending them. `Enter`, `Leave` and locks keep working. Only the day's count is stored, so the limit holds while the household sleeps.
 
 Not built yet: following the hovering Pencil, #126.
-Not built yet: carrying a sticker on a week, which #436 builds.
 
 **Why:**
 - Presence is the first taste of Foyer's multiplayer feel, before live sticker drags (#38) and live strokes (#43), so it shows where people are, not only that they are there.
