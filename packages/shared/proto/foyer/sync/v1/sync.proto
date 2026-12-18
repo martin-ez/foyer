@@ -109,6 +109,7 @@ message Change {
     foyer.budget.v1.DraftDiscard draft_discard = 54;
     foyer.budget.v1.DraftApply draft_apply = 55;
     foyer.budget.v1.DraftFromVersion draft_from_version = 56;
+    foyer.budget.v1.DraftUndoStatement draft_undo_statement = 57;
   }
   // A UUID version 7 the device makes, shared by the changes it makes for one action, such as
   // putting a task under another. The household applies an action all or none: if one change is

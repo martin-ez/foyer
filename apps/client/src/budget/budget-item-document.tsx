@@ -3,6 +3,7 @@ import {
   budgetKindName,
   budgetKindNamed,
   budgetKinds,
+  type DebtStatementOn,
   newId,
   parseRepeat,
 } from "@foyer/shared";
@@ -31,6 +32,7 @@ import {
 } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { useCloseLayer, useLayerHandle } from "../shell/layers";
+import { Question } from "../shell/question";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
@@ -48,6 +50,7 @@ import { itemLineRules, itemLines, writeItemLines } from "./budget-document";
 import type { BudgetEditor } from "./budget-editing";
 import {
   amountAsTyped,
+  askDeleting,
   type BudgetField,
   type BudgetItemFields,
   type BudgetRow,
@@ -57,6 +60,7 @@ import {
   describeDue,
   howOftenChoices,
   howOftenOf,
+  lastStatement,
   latestRate,
   latestStatement,
   nextDue,
@@ -93,6 +97,7 @@ export function BudgetItemDocument({ item }: { item: Item }) {
   const pull = usePullAtTop(handle, atTop);
   const [changing, setChanging] = useState<Changing | null>(null);
   const [cardHeight, setCardHeight] = useState(0);
+  const [deleting, setDeleting] = useState<DebtStatementOn | null>(null);
   const { budget } = state;
   const shown = drafted ?? budget;
   const kind = budgetKindName(item.budgetKind);
@@ -109,6 +114,8 @@ export function BudgetItemDocument({ item }: { item: Item }) {
   );
   if (!kind || !editor) return null;
   const removed = mark === "removed";
+  const last = lastStatement(statements);
+  const deletable = last && editor.deletesStatement(last.id) ? last : null;
 
   const fields: BudgetItemFields = {
     kind,
@@ -337,6 +344,14 @@ export function BudgetItemDocument({ item }: { item: Item }) {
                     statements={statements}
                     editor={editor}
                     onClose={done}
+                    onDelete={
+                      deletable
+                        ? () => {
+                            done();
+                            setDeleting(deletable);
+                          }
+                        : null
+                    }
                   />
                 </Lifted>,
               )}
@@ -372,6 +387,19 @@ export function BudgetItemDocument({ item }: { item: Item }) {
               date,
               twice ? { frequency: "monthly", interval: 1, on: twiceAMonth(date) } : undefined,
             );
+          }}
+        />
+      ) : null}
+      {deleting ? (
+        <Question
+          {...askDeleting(statements, deleting, currency, today, drafted?.draft.name ?? null)}
+          keep={{ title: "Cancel", onPress: () => setDeleting(null) }}
+          go={{
+            title: "Delete",
+            onPress: () => {
+              setDeleting(null);
+              editor.deleteStatement(item.id, deleting.id);
+            },
           }}
         />
       ) : null}
@@ -723,6 +751,7 @@ function StatementCard({
   statements,
   editor,
   onClose,
+  onDelete,
 }: {
   onHeight: (height: number) => void;
   item: Item;
@@ -732,6 +761,7 @@ function StatementCard({
   statements: ReturnType<typeof statementsOf>;
   editor: BudgetEditor;
   onClose: () => void;
+  onDelete: (() => void) | null;
 }) {
   const owed = balanceOn(fields, statements, today);
   const rate = latestRate(statements, today);
@@ -817,6 +847,12 @@ function StatementCard({
         />
       ) : null}
       <View style={styles.buttons}>
+        {onDelete ? (
+          <>
+            <Button title="Delete last statement" small look="quiet" onPress={onDelete} />
+            <View style={styles.fill} />
+          </>
+        ) : null}
         <Button title="Cancel" small onPress={onClose} />
         <Button title="Set it" small look="ink" onPress={set} />
       </View>

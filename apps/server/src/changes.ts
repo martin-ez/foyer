@@ -26,6 +26,7 @@ import {
   draftFromVersion,
   renameDraft,
   undoDraftChange,
+  undoDraftStatement,
 } from "./budget-drafts";
 import { dayPagesHolding, itemsOfRows, settleCalendarStickers } from "./calendar-stickers";
 import { tickTask, tickTasksTogether, untickTask } from "./completions";
@@ -369,6 +370,8 @@ function applyChange(
       return changeDraft(sql, setter, change.change.value);
     case "draftUndoChange":
       return undoDraftChange(sql, change.change.value);
+    case "draftUndoStatement":
+      return undoDraftStatement(sql, change.change.value);
     case "draftDiscard":
       return discardDraft(sql, change.change.value);
     case "draftApply":

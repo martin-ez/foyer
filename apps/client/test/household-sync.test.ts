@@ -639,6 +639,21 @@ describe("catching up", () => {
       ]);
     });
 
+    it("deletes a statement, so the Budget no longer keeps it", () => {
+      startWithDebt();
+      sync.setDebtStatement(card, { on: "2026-12-01", balance: 840_000n, rate: 1990 });
+      const [set] = sync.getState().budget?.debtStatements.keys() ?? [];
+      if (!set) throw new Error("No statement");
+
+      sync.deleteDebtStatement(set);
+
+      expect(household().lastPush().changes[0]?.change).toEqual({
+        case: "debtDeleteStatement",
+        value: expect.objectContaining({ statementId: set }),
+      });
+      expect([...(sync.getState().budget?.debtStatements.values() ?? [])]).toEqual([]);
+    });
+
     it("keeps the rate before when a statement gives none", () => {
       startWithDebt();
 
@@ -978,6 +993,34 @@ describe("catching up", () => {
         { case: "draftUndoChange", value: { draftId, targetId: rent } },
       ]);
       expect(changesOf(draftId)).toMatchObject([{ targetId: card }]);
+    });
+
+    it("takes back only the statement a draft sets, and a change that sets nothing else", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+      const statement = { on: "2026-12-01", balance: 1n };
+      sync.changeDraft(
+        draftId,
+        [{ ...edit(card, {}), fields: { case: "item", value: { amount: 1n, statement } } }],
+        "changing “Credit card”",
+      );
+      const other = sync.createDraft("Leaner");
+      sync.changeDraft(
+        other,
+        [{ ...edit(card, {}), fields: { case: "item", value: { statement } } }],
+        "setting the balance of “Credit card”",
+      );
+
+      sync.undoDraftStatement(draftId, card);
+      sync.undoDraftStatement(other, card);
+
+      expect(sent()).toMatchObject([
+        { case: "draftUndoStatement", value: { draftId: other, itemId: card } },
+      ]);
+      const [kept] = changesOf(draftId);
+      expect(kept?.fields).toMatchObject({ case: "item", value: { amount: 1n } });
+      expect(kept?.fields.case === "item" && kept.fields.value.statement).toBeUndefined();
+      expect(changesOf(other)).toEqual([]);
     });
 
     it("makes a draft the plan: its items added, changed and taken out, at once, and closes it", () => {

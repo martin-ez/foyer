@@ -211,6 +211,34 @@ export function latestStatement(
   return sorted.findLast(({ on }) => on <= today) ?? sorted[0];
 }
 
+/** The statement that counts furthest ahead: the latest by its day, even one after today, of those
+ *  on the same day the one set last. */
+export function lastStatement(statements: readonly DebtStatementOn[]): DebtStatementOn | undefined {
+  return [...statements].sort(bySetting).at(-1);
+}
+
+/** What deleting the statement `deleting` of `statements` asks first: which it is, and what the
+ *  balance then comes from, as it comes out of the draft `draft` when one is open. */
+export function askDeleting(
+  statements: readonly DebtStatementOn[],
+  deleting: DebtStatementOn,
+  currency: string,
+  today: string,
+  draft: string | null,
+  locale?: string,
+): { question: string; detail: string } {
+  const said = ({ balance, on }: DebtStatementOn) =>
+    `${describeAmount(balance, currency, locale)} on ${describeDue(on, today, locale)}`;
+  const before = lastStatement(statements.filter(({ id }) => id !== deleting.id));
+  const then = before
+    ? `The balance then comes from the statement of ${said(before)}.`
+    : "The balance and yearly rate then read Not set.";
+  return {
+    question: `Delete the statement of ${said(deleting)}?`,
+    detail: draft ? `It comes out of “${draft}”. ${then}` : then,
+  };
+}
+
 /** The yearly rate that counts on `today`, in hundredths of a percent: the latest given on or
  *  before it, or else the earliest given after it. */
 export function latestRate(

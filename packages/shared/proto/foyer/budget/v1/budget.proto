@@ -171,6 +171,15 @@ message DraftUndoChange {
   string target_id = 2;
 }
 
+// Takes back the statement an open draft sets for a Debt, keeping its other changes to it: an edit
+// left setting nothing goes, and an added item stays added. No effect when the draft sets none or
+// was thrown away; refused once the draft is the plan.
+message DraftUndoStatement {
+  string draft_id = 1;
+  // The budget item the draft sets a statement for.
+  string item_id = 2;
+}
+
 // Throws an open draft away, deleting it and its changes and changing nothing in the plan.
 // Refused for a draft that was made the plan. Throwing it away again has no effect.
 message DraftDiscard {

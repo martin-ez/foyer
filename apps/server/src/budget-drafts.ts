@@ -33,6 +33,7 @@ import {
   type DraftFromVersion,
   type DraftRename,
   type DraftUndoChange,
+  type DraftUndoStatement,
 } from "@foyer/shared/gen/foyer/budget/v1/budget_pb";
 import { DebtSetStatementSchema } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import {
@@ -226,6 +227,31 @@ export function undoDraftChange(sql: SqlStorage, change: DraftUndoChange): Appli
   if (!existing) return noEffect(sql, []);
   const seq = nextSeq(sql);
   return { seq, changed: takeBack(sql, change.draftId, existing, seq), unchanged: [] };
+}
+
+/** Takes back the statement an open draft sets for a Debt, keeping the rest of what it does to the
+ *  item, and the whole change when that leaves an edit setting nothing. Taking back a statement it
+ *  doesn't set, or in a draft thrown away, has no effect. */
+export function undoDraftStatement(sql: SqlStorage, change: DraftUndoStatement): Applied {
+  const found = openDraftFor(sql, change.draftId);
+  if (!("draft" in found)) return found.applied;
+  const existing = changeRowFor(sql, change.draftId, change.itemId);
+  if (existing?.target !== "item") return noEffect(sql, []);
+  const { statement, ...fields } = JSON.parse(existing.fields) as StoredItemFields;
+  if (!statement) return noEffect(sql, [changeKey(existing.id)]);
+  const seq = nextSeq(sql);
+  if (existing.change === "edit" && Object.keys(fields).length === 0) {
+    return { seq, changed: takeBack(sql, change.draftId, existing, seq), unchanged: [] };
+  }
+  const { statement: _, ...set } = JSON.parse(existing.fields_set) as FieldsSet;
+  sql.exec(
+    "UPDATE budget_draft_changes SET fields = ?, fields_set = ?, seq = ? WHERE id = ?",
+    JSON.stringify(fields),
+    JSON.stringify(set),
+    seq,
+    existing.id,
+  );
+  return { seq, changed: [changeKey(existing.id)], unchanged: [] };
 }
 
 /** Throws an open draft away, deleting it and its changes, leaving tombstones for every member.

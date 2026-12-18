@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901 and #959
+Decided in #876, #877, #878, #884, #890, #901, #957 and #959
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -81,6 +81,7 @@ Decided in #876, #877, #878, #884, #890, #901 and #959
   - `DebtDeleteStatement {statement_id}`, whoever set it.
   - `DraftCreate {draft_id, name}`, `DraftRename {draft_id, name}`, `DraftDiscard {draft_id}` and `DraftApply {draft_id}`.
   - `DraftChange {draft_id, target_id, target, change, fields}`, merging into what the draft already does to that item or line, and `DraftUndoChange {draft_id, target_id}`, which takes it back.
+  - `DraftUndoStatement {draft_id, item_id}`, which takes back only the statement a draft sets for a Debt and keeps the rest of what it does to the item. An edit left setting nothing is taken back whole, and an item the draft adds stays added. A draft never deletes the plan's statements: they record what a lender said.
   - `DraftFromVersion {draft_id, version_id, name, on}`, with `on` the device's today.
 - Devices receive budget items as `Item` with `budget_kind`, `amount` and `paid_by_hand`, lines as `ListLine` with `budget_kind`, statements as `DebtStatement`, drafts as `BudgetDraft` and `BudgetDraftChange`, earlier plans as `BudgetVersion`, and the Budget space as `Space` with `currency`.
 
@@ -93,6 +94,7 @@ Decided in #876, #877, #878, #884, #890, #901 and #959
 - Fixed kinds keep every household's plan in the same shape, and headings inside a kind let a household group its own items.
 - A lender's statement is how a household knows what it owes. Working the rest out from the payments the budget already plans keeps the balance current without tracking payments, which Foyer doesn't do, and an automatic payment is never ticked.
 - Keeping every statement lets drafts and earlier plans be worked out as they stood on their day.
+- A statement set by mistake has to be taken back: setting another only outweighs it, and one dated after today by mistake takes over again on its day. In a draft, taking back only the statement keeps the draft's other changes to the same Debt.
 - A household plans changes together and over days, such as a move or a new job, while the bills keep being paid. A draft that holds only its changes stays right as the plan moves under it, and keeping the plan unchanged until it's made the plan keeps Today and the calendar true meanwhile.
 - Keeping every earlier plan, and putting one back through a draft, lets the household undo a change to the plan as deliberately as it made it.
 - Interest at a twelfth of the yearly rate a month is simple enough to follow by hand, and the item's document says it's "worked out monthly".

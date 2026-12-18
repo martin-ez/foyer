@@ -372,6 +372,7 @@ export function draftChange(
       | "draftRename"
       | "draftChange"
       | "draftUndoChange"
+      | "draftUndoStatement"
       | "draftDiscard"
       | "draftApply"
       | "draftFromVersion";
