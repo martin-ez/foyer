@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772 and #876
+Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876 and #959
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -29,7 +29,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772 and #876
   - **A new space** takes the first colour that no space its creator sees uses, archived ones left out; once all eight are used, the least used, the earliest on a tie. The device sends it in `SpaceCreate`'s `colour`, so a space made offline has it at once. The household stores an empty or unknown colour as the one it works out the same way. The "Personal" space made on joining gets its colour the same way.
   - **Changing it:** whoever can rename a space, and any member for the Budget space. The household refuses names outside the palette, the Inbox (always grey), and archived spaces. Restoring keeps the colour.
   - The Budget space starts ochre, and counts like any space when a new space's colour is worked out.
-- **Done tasks:** each space shows its done tasks in its list, or hides them, the same for everyone who sees it, shown by default. Whoever can recolour a space can change it. The household refuses it on the Inbox, whose done tasks always show, and on archived spaces. Restoring keeps it. Text, headings, notes and events never hide (`what-does-a-spaces-list-hold.md`).
+- **Done tasks:** each space shows its done tasks in its list, or hides them, the same for everyone who sees it, shown by default. Whoever can recolour a space can change it. The household refuses it on the Inbox, whose done tasks always show, on the Budget space, whose bills are never done in its list (`how-does-the-budget-work.md`), and on archived spaces. Restoring keeps it. Text, headings, notes and events never hide (`what-does-a-spaces-list-hold.md`).
 - **Storage:** the `spaces` table holds:
   - `id`: a UUID version 7, made by the creating device, or by the server for the Inbox and "Personal" space it makes on joining;
   - `kind`: `inbox`, `personal`, `shared` or `budget`;

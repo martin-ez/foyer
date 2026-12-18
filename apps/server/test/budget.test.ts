@@ -155,7 +155,7 @@ describe("the Budget space", () => {
     ]);
   });
 
-  it("can't be renamed or archived", async () => {
+  it("can't be renamed, archived or have its done bills hidden", async () => {
     const device = await connect(alex);
     const budget = await spaceOf(device, SpaceKind.BUDGET);
 
@@ -163,22 +163,29 @@ describe("the Budget space", () => {
       device,
       spaceRename(budget, "Money"),
       spaceSetArchived(budget, true),
+      spaceSetShowDone(budget, false),
     );
 
     expect(results).toEqual([
       { refused: "The Budget space's name can't be changed." },
       { refused: "The Budget space can't be archived." },
+      { refused: "The Budget has no done bills to hide." },
     ]);
+    expect(await budgetOf(device)).toMatchObject({
+      name: "Budget",
+      archived: false,
+      showDone: true,
+    });
   });
 
-  it("lets any member change its colour and hide its done bills, for everyone", async () => {
+  it("lets any member change its colour, for everyone", async () => {
     const alexDevice = await connect(alex);
     const samDevice = await connect(sam);
     const budget = await spaceOf(alexDevice, SpaceKind.BUDGET);
 
-    await alexDevice.push(spaceSetColour(budget, "teal"), spaceSetShowDone(budget, false));
+    await alexDevice.push(spaceSetColour(budget, "teal"));
 
-    expect(await budgetOf(samDevice)).toMatchObject({ colour: "teal", showDone: false });
+    expect(await budgetOf(samDevice)).toMatchObject({ colour: "teal" });
   });
 
   it("counts as a name other spaces can't take", async () => {
