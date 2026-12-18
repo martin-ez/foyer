@@ -390,7 +390,7 @@ function Opened({
       <MovedView
         motion={motions.grow}
         look={shows}
-        style={[styles.close, { top: insets.top + spacing.medium, right: place.closeRight }]}
+        style={[styles.close, { top: place.closeTop, right: place.closeRight }]}
       >
         <RoundButton label="Put the picture back" picture="close" look="paper" onPress={onClose} />
       </MovedView>
@@ -433,6 +433,7 @@ function placeOpened(
     mat,
     box: { x, y, width: shown.width, height: shown.height },
     words: { x: x - mat, y: y + shown.height + mat + gap, width: shown.width + 2 * mat },
+    closeTop: Math.max(insetTop, spacing.small) + spacing.medium,
     closeRight: wide ? spacing.extraLarge : spacing.medium,
   };
 }

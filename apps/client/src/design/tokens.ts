@@ -419,8 +419,14 @@ export const textLooks = {
   /** What a picture's sticker says while it waits to be sent. */
   waiting: { family: "printed", weight: "regular", size: 9.5, colour: "label", lineHeight: 1.25 },
   /** A picture's caption under it, opened large, and the line saying where it's stuck. */
-  openedCaption: { family: "typed", weight: "medium", size: 15, colour: "black" },
-  openedWhere: { family: "printed", weight: "regular", size: 12, colour: "label" },
+  openedCaption: { family: "typed", weight: "medium", size: 15, colour: "black", lineHeight: 1.25 },
+  openedWhere: {
+    family: "printed",
+    weight: "regular",
+    size: 12,
+    colour: "label",
+    lineHeight: 1.25,
+  },
 } as const satisfies Record<string, TextLook>;
 
 /** What calendar pages print, in the page's own points, in a day's head and a month's square, and
