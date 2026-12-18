@@ -9,16 +9,15 @@ import { useInFront } from "../shell/in-front";
 import { clearOfPile } from "../shell/pile-places";
 import { currentOccurrence } from "../tasks/repeats";
 import { TaskList } from "../tasks/task-list";
-import { dayList, listedItems, tickedSinceShown, whoTicked } from "../tasks/task-lists";
+import { dayList, daySpaces, listedItems, tickedSinceShown, whoTicked } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
 import { tickedTheLast } from "./all-done";
 import { AllDoneNote, useAllDone } from "./all-done-note";
 import { todayTitle } from "./today-title";
 
-/** The open tasks of `day`, from every space that isn't archived, as Today lists them, under
- *  `before`, clear of the pile of papers at its foot on a phone. A task ticked while its view is in
- *  front stays, crossed out, until another view or day is shown. A task held can be carried to
- *  another space's card. */
+/** The open tasks and bills of `day`, as Today lists them, under `before`, clear of the pile of
+ *  papers at its foot on a phone. One ticked while its view is in front stays, crossed out, until
+ *  another view or day is shown. A task held can be carried to another space's card. */
 export function DayTasks({
   day,
   today,
@@ -38,6 +37,7 @@ export function DayTasks({
   const [holding, setHolding] = useState(false);
   const shown = useRef({ day, tasks: new Map<string, Item>(), open: new Set<string>() });
   const items = listedItems(state);
+  const spaces = daySpaces(state);
   const ticked = whoTicked(state.items, state.completions.values());
   const kept =
     inFront && shown.current.day === day
@@ -50,7 +50,7 @@ export function DayTasks({
   const tasks = dayList(
     day,
     today,
-    state.spaces,
+    spaces,
     items.map((item) => kept.get(item.id)?.item ?? item),
     new Set([...ticked.keys()].filter((id) => !kept.has(id))),
   );
@@ -94,7 +94,7 @@ export function DayTasks({
         headingShown={false}
         tasks={tasks.map((item) => ({ item, depth: 0 }))}
         empty={`No tasks ${named.when}.`}
-        spaces={state.spaces}
+        spaces={spaces}
         day={day}
         ticked={crossedOut}
         members={state.members}

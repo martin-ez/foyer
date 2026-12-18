@@ -19,7 +19,7 @@ import { InkSnapshots } from "./ink-snapshots";
 import type { Bound, Ruling } from "./page-drawing";
 import { usePageFitting } from "./page-fit";
 import { usePageMap } from "./page-map";
-import { PageScale, SheetRoom, SheetScale } from "./page-scale";
+import { PageScale, SheetRoom, SheetScale, ShownPart } from "./page-scale";
 import { swipeAfterPoints } from "./page-turn";
 import { LeafComingBack, TurningLeaf, UnderTheLeaf, usePageTurning } from "./page-turning";
 import {
@@ -57,7 +57,7 @@ import {
 } from "./sheet-camera";
 import type { DrawnLayer } from "./stacking";
 import { tapSlop } from "./sticker-drag";
-import { tapTaken } from "./taken-taps";
+import { pointerTaken, tapTaken } from "./taken-taps";
 import { useWriting, type Writing, WritingContext } from "./writing";
 
 /** A page on the desk, drawn by Skia, fitted as its layout asks. Pinching, or ctrl or ⌘ and
@@ -500,6 +500,10 @@ export function PageSheet({
   shown.current = camera;
   const makeRoom = useRef<(lifted: Point) => void>(() => {});
   const scale = useCallback(() => shown.current.scale || 1, []);
+  const shownNow = useCallback(
+    () => (shown.current.scale > 0 ? shownPart(shown.current, shownDesk.current) : null),
+    [],
+  );
   const onThePage = (at: Point, then?: (onPage: Point) => void) => {
     const onPage = pointOnPage(camera, at);
     const { width, height } = page.current;
@@ -576,7 +580,9 @@ export function PageSheet({
         <Canvas style={styles.fill}>{deskDrawing}</Canvas>
         <View style={[styles.above, onCamera]}>
           <PageScale value={scale}>
-            <SheetScale value={camera.scale || 1}>{children}</SheetScale>
+            <ShownPart value={shownNow}>
+              <SheetScale value={camera.scale || 1}>{children}</SheetScale>
+            </ShownPart>
           </PageScale>
           {camera.scale > 0
             ? layers.map(({ level, drawn, live }) => (
@@ -1088,6 +1094,10 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         gestures.point(at(event));
         const before = pointersOnScreen.get(event.pointerId);
         if (!before) return;
+        if (pointerTaken(event.pointerId)) {
+          leftPage(event);
+          return;
+        }
         if (pulled(event)) return;
         const now = onScreen(event);
         const other = [...pointersOnScreen].find(([id]) => id !== event.pointerId)?.[1];
@@ -1116,6 +1126,10 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
     [
       "pointerup",
       (event: PointerEvent) => {
+        if (pointerTaken(event.pointerId)) {
+          if (pointersOnScreen.has(event.pointerId)) leftPage(event);
+          return;
+        }
         const lifted = pointersOnScreen.delete(event.pointerId);
         if (pointersOnScreen.size === 0) {
           const velocity = lifted ? touch.glidesAt(event.timeStamp) : null;

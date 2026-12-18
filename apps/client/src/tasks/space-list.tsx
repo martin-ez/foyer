@@ -260,6 +260,12 @@ export function SpaceList({
       live.typed(line);
     },
     selected: live.selected,
+    behind: (line) => {
+      if (drafts.waits(line.id)) return false;
+      const at = document.stored.get(line.id);
+      if (at?.kind === "line") return at.line.markdown !== markdownOf(line);
+      return at?.kind === "item" && at.item.title !== line.text.trim();
+    },
     leave: (lineId) => {
       drafts.leave(lineId);
       setWaiting((were) => {

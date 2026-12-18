@@ -19,6 +19,7 @@ import { blockKindOf, markdownOf } from "../text/line-blocks";
 import { LineEditor, type LineLook, type LineLooks } from "../text/line-editor";
 import { type LinePlace, useLineTyping } from "../text/line-typing";
 import type { Line, LineKind } from "../text/lines";
+import { describeAmount } from "./bills";
 import {
   type BudgetSection,
   type BudgetWrite,
@@ -27,7 +28,7 @@ import {
   writeBudgetSection,
 } from "./budget-document";
 import { KindSwatch } from "./kind-swatch";
-import { formatMoney, formatShare } from "./money";
+import { formatShare } from "./share";
 
 /** The Budget space's list: each kind under its heading with its monthly sum and share of what goes
  *  out, then its own headings and items, each item with its monthly amount. Once the device is up
@@ -129,6 +130,12 @@ function KindSection({
       }
       drafts.type(line.id, at.kind === "line" ? markdownOf(line) : line.text);
     },
+    behind: (line) => {
+      if (drafts.waits(line.id)) return false;
+      const at = section.stored.get(line.id);
+      if (at?.kind === "line") return at.line.markdown !== markdownOf(line);
+      return at?.kind === "item" && at.item.title !== line.text.trim();
+    },
     leave: (lineId) => {
       drafts.leave(lineId);
       setWaiting((were) => {
@@ -147,7 +154,9 @@ function KindSection({
   const name = kindNames[section.kind];
   const amountOf = (line: Line): string | null => {
     const monthly = section.monthly.get(line.id);
-    return line.kind === "budget" && monthly !== undefined ? formatMoney(monthly, currency) : null;
+    return line.kind === "budget" && monthly !== undefined
+      ? describeAmount(monthly, currency)
+      : null;
   };
 
   return (
@@ -220,7 +229,7 @@ function KindHeading({
   const said =
     sum === null
       ? null
-      : [`${formatMoney(sum, currency)} a month`, ...(share ? [share] : [])].join(" · ");
+      : [`${describeAmount(sum, currency)} a month`, ...(share ? [share] : [])].join(" · ");
   return (
     <View
       style={[styles.kind, { paddingTop: first ? budgetText.kind.first : budgetText.kind.above }]}

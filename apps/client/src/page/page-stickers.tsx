@@ -6,7 +6,7 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { feel, moveAt, useLift, useReduceMotion } from "../design/motion";
 import { Scribble } from "../design/pictures";
 import { clipped, notchShade, stuck, text } from "../design/styles";
-import { colours, lines, radii, sizes } from "../design/tokens";
+import { colours, lines, peeling, radii, sizes } from "../design/tokens";
 import { NoteInSmall } from "../notebook/note-in-small";
 import { titleOf } from "../notebook/notes";
 import { useGrowFrom, useOpenFrom } from "../shell/layers";
@@ -16,11 +16,13 @@ import { SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
 import { RingTick, StruckTitle, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { describeSticker, stickerClock } from "./describe-sticker";
-import { usePageScale } from "./page-scale";
+import { usePageScale, useShownPart } from "./page-scale";
+import { type OffPage, offThePage } from "./peeling";
 import { glidePace } from "./presence-markers";
 import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
 import { keepOnPage, stickerSize, ticksUnderStickers } from "./sticker-layout";
+import { useStickerPeel } from "./sticker-peel";
 
 type Shape = "label" | "ticket" | "slip";
 
@@ -52,6 +54,9 @@ export function PageStickers({
   top = 1,
   carried = noneCarried,
   onCarry = () => {},
+  offPage = () => "stays on",
+  onPeeled = () => {},
+  onSprungBack = () => {},
 }: {
   pageId: string;
   stickers: readonly Sticker[];
@@ -84,6 +89,12 @@ export function PageStickers({
   /** Called with a sticker and where it's carried from, in the page's points, as it's taken to be
    *  moved and as it moves, and with null for where once it's let go. */
   onCarry?: (stickerId: string, at: Point | null) => void;
+  /** What letting go of a sticker off the page does: by default it stays on, within the page. */
+  offPage?: (sticker: Sticker) => OffPage;
+  /** Called once a sticker that peels has peeled away, let go off the page, to take it off. */
+  onPeeled?: (sticker: Sticker) => void;
+  /** Called as a sticker that springs back goes back to its place, let go off the page. */
+  onSprungBack?: (sticker: Sticker) => void;
 }) {
   const calendar = calendarPageOf(pageId);
   const oneLine = calendar !== null;
@@ -127,6 +138,9 @@ export function PageStickers({
         carried={carried.get(sticker.id)}
         upAndDown={upAndDown}
         onCarry={(at) => onCarry(sticker.id, at)}
+        offPage={offPage(sticker)}
+        onPeeled={() => onPeeled(sticker)}
+        onSprungBack={() => onSprungBack(sticker)}
       />
     );
   });
@@ -155,6 +169,9 @@ function StickerView({
   carried,
   upAndDown,
   onCarry,
+  offPage,
+  onPeeled,
+  onSprungBack,
 }: {
   sticker: Sticker;
   item: Item | undefined;
@@ -176,6 +193,9 @@ function StickerView({
   carried: Carried | undefined;
   upAndDown: boolean;
   onCarry: (at: Point | null) => void;
+  offPage: OffPage;
+  onPeeled: () => void;
+  onSprungBack: () => void;
 }) {
   const [dragged, setDragged] = useState<Point | null>(null);
   const [pressed, setPressed] = useState(false);
@@ -185,9 +205,26 @@ function StickerView({
   const growFrom = useGrowFrom();
   const openFromHere = useOpenFrom(key);
   const scale = usePageScale();
+  const shownPart = useShownPart();
+  const peel = useStickerPeel();
+  const [off, setOff] = useState(false);
+  const leaves = offPage !== "stays on" && !fixed && !pinned;
   const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
   const grabbed = useRef<Point | null>(null);
+  const isOff = (by: Point) => {
+    const grab = grabbed.current;
+    if (!leaves || !grab) return false;
+    const finger = { x: place.x + grab.x + by.x, y: place.y + grab.y + by.y };
+    return offThePage(finger, page, shownPart(), peeling.edge / scale());
+  };
+  const showOff = (now: boolean) => {
+    if (now === off) return;
+    setOff(now);
+    if (offPage !== "peels") return;
+    if (now) feel("cross");
+    peel.off(now);
+  };
   const carryTo = (by: Point) => {
     const grab = grabbed.current;
     if (!grab) return;
@@ -199,9 +236,19 @@ function StickerView({
   };
   const drop = () => {
     setDragged(null);
+    setOff(false);
     setPressed(false);
     if (grabbed.current) onCarry(null);
     grabbed.current = null;
+  };
+  const peelAway = () => {
+    if (grabbed.current) onCarry(null);
+    grabbed.current = null;
+    feel("land");
+    peel.away(() => {
+      onPeeled();
+      drop();
+    });
   };
   const letGoOnLeaving = useRef(onCarry);
   letGoOnLeaving.current = onCarry;
@@ -231,11 +278,20 @@ function StickerView({
           setPressed(false);
           return;
         }
+        showOff(isOff(by));
         setDragged(by);
         carryTo(by);
       },
       dropped: (by) => {
-        if (!fixed && !pinned) onMove(to(by));
+        if (leaves && isOff(by)) {
+          if (offPage === "peels") {
+            setDragged(by);
+            peelAway();
+            return;
+          }
+          peel.home(by);
+          onSprungBack();
+        } else if (!fixed && !pinned) onMove(to(by));
         carryTo(by);
         drop();
       },
@@ -251,7 +307,11 @@ function StickerView({
     item !== undefined,
     "once held",
   );
-  const at = dragged ? to(dragged) : carriedBy.base;
+  const at = dragged
+    ? off
+      ? { x: place.x + dragged.x, y: place.y + dragged.y }
+      : to(dragged)
+    : carriedBy.base;
   const shape = shapes[sticker.kind];
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
@@ -267,7 +327,8 @@ function StickerView({
     turn: slip ? sizes.sticker.slip.turn : 0,
   });
   const liftOrTurn = shape === undefined ? [] : (lift?.transform ?? (slip ? slipTurn : []));
-
+  const moved = carriedBy.moved ?? peel.look.moved;
+  const peels = offPage === "peels" && leaves && item !== undefined;
   return (
     <>
       <Animated.View
@@ -276,13 +337,20 @@ function StickerView({
         accessibilityRole="button"
         accessibilityLabel={said}
         accessibilityState={{ disabled: item === undefined }}
+        accessibilityActions={peels ? takeOffActions : undefined}
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === takeOff && peels) peelAway();
+        }}
         style={[
           styles.sticker,
           { left: at.x, top: at.y, zIndex, ...drawn },
           shape === undefined ? styles.outline : styles[shape],
           shape === undefined ? null : (lift ?? stuck),
           slip && !lift ? styles.slipTurned : null,
-          carriedBy.moved ? { transform: [...carriedBy.moved, ...liftOrTurn] } : null,
+          moved || peel.look.shrunk.length > 0
+            ? { transform: [...(moved ?? []), ...liftOrTurn, ...peel.look.shrunk] }
+            : null,
+          peel.look.opacity ? { opacity: peel.look.opacity } : null,
         ]}
       >
         {shape === "ticket" ? (
@@ -521,6 +589,9 @@ function TickTarget({
 }
 
 const slipTurn = [{ rotate: `${sizes.sticker.slip.turn}deg` }];
+
+const takeOff = "takeOff";
+const takeOffActions = [{ name: takeOff, label: "Take off this page" }];
 
 const styles = StyleSheet.create({
   sticker: { position: "absolute", pointerEvents: "auto" },

@@ -2,7 +2,6 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
@@ -10,13 +9,13 @@ import { titleOf } from "../notebook/notes";
 import { useHousehold } from "../shell/household";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { useToday } from "../shell/today";
-import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
+import type { SyncState } from "../sync/household-sync";
 import { KindMark, SecondLine } from "../tasks/list-row";
 import { rowDetails } from "../tasks/row-details";
-import { referencesOn, stickable } from "./references";
+import { stickable } from "./references";
 
 /** A sheet to find a task, event or note the member sees and stick it on a free page as a
- *  reference, and to take off the references on the page, which never changes their items. */
+ *  reference, which never changes the item. */
 export function StickOnPage({
   pageId,
   itemId,
@@ -30,7 +29,6 @@ export function StickOnPage({
   const [search, setSearch] = useState("");
   const spaceId = state.items.get(itemId)?.spaceId ?? sync.freshNoteOf(itemId)?.spaceId;
   const matches = stickable(search, { pageId, itemId }, state);
-  const references = referencesOn(pageId, state.stickers.values(), state.items);
   const today = useToday();
   const elsewhere = (item: Item) => (item.spaceId === spaceId ? undefined : spaceOf(state, item));
 
@@ -65,22 +63,6 @@ export function StickOnPage({
         ) : search.trim() !== "" ? (
           <Text style={text.detail}>Nothing else to stick matches “{search.trim()}”.</Text>
         ) : null}
-        <Text style={text.label}>
-          {references.length === 0 ? "Nothing is stuck on this page." : "Stuck on this page"}
-        </Text>
-        <View accessibilityRole="list" accessibilityLabel="Stuck on this page">
-          {references.map(({ sticker, item }) => (
-            <View key={sticker.id} role="listitem" style={styles.item}>
-              <ItemLines item={item} space={elsewhere(item)} today={today} />
-              <Button
-                title="Take off"
-                accessibilityLabel={`Take off “${titleOf(item)}”`}
-                disabled={archivedSpaceOf(state, item) !== undefined}
-                onPress={() => sync.takeOffPage(sticker.id)}
-              />
-            </View>
-          ))}
-        </View>
       </SheetBody>
     </Sheet>
   );

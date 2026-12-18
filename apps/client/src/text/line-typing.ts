@@ -1,5 +1,5 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { LinePoint } from "./lifted-lines";
 import { choicesFor, type LineChoice, type LineExtra, nextKind, slashQuery } from "./line-choices";
 import type { LineKey } from "./line-keys";
@@ -47,6 +47,9 @@ export type LinePlace = {
   type(line: Line): void;
   /** Saves what's typed in a line now, as the caret leaves it. */
   leave(lineId: string): void;
+  /** Whether the line `line`, as typed, is behind what's stored, as once another device changed it:
+   *  nothing typed in it waits to be sent, yet saving it would change what's stored. */
+  behind(line: Line): boolean;
   /** Hears where the caret is, as it moves or its line is typed in. Neither this nor `type` hears
    *  what's typed after a / while its menu of kinds is open, nor the / itself: that waits for a
    *  choice, the menu's closing or the caret leaving the line. */
@@ -314,6 +317,24 @@ export function useLineTyping(place: LinePlace): LineTyping {
     write(back.lines);
     show(back);
   };
+  const seen = useRef<{ lineId: string; text: string } | null>(null);
+  useLayoutEffect(() => {
+    const stored = typed && place.lines.find(({ id }) => id === typed.lineId);
+    if (!typed || !stored) return;
+    const was = seen.current;
+    seen.current = { lineId: stored.id, text: stored.text };
+    if (was?.lineId !== stored.id || was.text === stored.text || typed.text === stored.text) return;
+    if (slash?.held && slash.lineId === stored.id) return;
+    if (!place.behind({ ...stored, text: typed.text })) return;
+    const { start, end } = selection.current;
+    const kept = {
+      start: Math.min(start, stored.text.length),
+      end: Math.min(end, stored.text.length),
+    };
+    setTyped({ lineId: stored.id, text: stored.text });
+    keepSelection(kept);
+    if (focused) requestFocus({ lineId: stored.id, selection: kept });
+  });
   const now = typingNow();
   const extras = place.extras ?? noExtras;
   const underOf = (lineId: string) => place.under?.(lineId) ?? null;

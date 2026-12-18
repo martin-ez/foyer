@@ -1,12 +1,13 @@
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { addToBudget } from "./budget";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, listLines } from "./tasks";
+import { bundleBuildTimeout, clickWords, listLines, openApp } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -23,6 +24,14 @@ function line(page: Page, kindName: string, words: string) {
     .getByRole("listitem")
     .filter({ has: page.getByRole("textbox") })
     .filter({ hasText: words });
+}
+
+function field(page: Page, kindName: string, lineKind: string) {
+  return kind(page, kindName).getByRole("textbox", { name: lineKind, exact: true }).first();
+}
+
+function caretOf(shown: Locator) {
+  return shown.evaluate((node) => (node as HTMLTextAreaElement).selectionStart);
 }
 
 test("opens the Budget from its card, with each kind's items, what they come to in a month and their share of what goes out", async ({
@@ -106,4 +115,58 @@ test("changes the Budget's colour from its menu, which offers nothing else", {
   await menu.click();
   await page.getByRole("menuitem", { name: "Change colour" }).click();
   await expect(colours.getByRole("radio", { name: "Plum" })).toBeChecked();
+});
+
+test("shows another device's change to the line the caret is in, the caret where it was or at the end", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await addToBudget(page, [{ kind: BudgetKind.EXPENSE, title: "Phone", cents: 8500n }]);
+  await openCard(page, "Budget");
+  await line(page, "Expenses", "Phone").hover();
+  await page.getByRole("button", { name: "Add a line below Phone", exact: true }).click();
+  await page.keyboard.type("Housing costs");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expect.poll(() => listLines(page, "Expenses")).toEqual(["Phone", "Housing costs"]);
+  const other = await page.context().newPage();
+  await openApp(other);
+  await openCard(other, "Budget");
+
+  const mine = field(page, "Expenses", "Budget item");
+  await clickWords(mine);
+  await expect.poll(() => caretOf(mine)).toBe(0);
+  await field(other, "Expenses", "Budget item").click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" plan");
+  await other.keyboard.press("Escape");
+  await saved(other);
+
+  await expectOnAnotherDevice(mine).toHaveValue("Phone plan");
+  await expect(mine).toBeFocused();
+  expect(await caretOf(mine)).toBe(0);
+  await page.keyboard.type("Cell ");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expectOnAnotherDevice(field(other, "Expenses", "Budget item")).toHaveValue(
+    "Cell Phone plan",
+  );
+
+  const heading = field(page, "Expenses", "Heading 2");
+  await heading.click();
+  await page.keyboard.press("End");
+  await field(other, "Expenses", "Heading 2").click();
+  await other.keyboard.press("End");
+  for (const _ of " costs") await other.keyboard.press("Backspace");
+  await other.keyboard.press("Escape");
+  await saved(other);
+
+  await expectOnAnotherDevice(heading).toHaveValue("Housing");
+  await expect(heading).toBeFocused();
+  expect(await caretOf(heading)).toBe("Housing".length);
+  await page.keyboard.type(" and bills");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expectOnAnotherDevice(field(other, "Expenses", "Heading 2")).toHaveValue(
+    "Housing and bills",
+  );
 });

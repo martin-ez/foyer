@@ -134,6 +134,14 @@ export function useDocumentEditing({
       live.typed(line);
     },
     selected: live.selected,
+    behind: (line) => {
+      if (drafts.waits(line.id)) return false;
+      if (line.id === descriptionLineId(item.id)) return item.description !== line.text;
+      const stored = listLines.get(line.id);
+      if (stored) return stored.markdown !== markdownOf(line);
+      const task = items.get(line.id);
+      return task?.kind === ItemKind.TASK && task.title !== line.text.trim();
+    },
     leave: (lineId) => drafts.leave(lineId),
     tick: (lineId) => {
       if (items.get(lineId)?.kind === ItemKind.TASK) onTick(lineId);

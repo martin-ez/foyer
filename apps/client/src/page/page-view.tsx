@@ -10,6 +10,7 @@ import type { MovedLook } from "../design/moved-look";
 import { spacing } from "../design/tokens";
 import { useFollowInk, usePageInk } from "../ink/page-ink";
 import { PagePencil } from "../ink/page-pencil";
+import { titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useCovered, useInFront } from "../shell/in-front";
@@ -48,7 +49,7 @@ import { PaperCorner } from "./paper-corner";
 import { PageTaps } from "./paper-corner-state";
 import { markersOn } from "./presence";
 import { PresenceMarkers } from "./presence-markers";
-import { referencesOn } from "./references";
+import { offFreePage } from "./references";
 import type { Point } from "./sheet-camera";
 import { type Drawn, holdsInk, StackedDrawing, sameDrawn } from "./stacked-drawing";
 import { type DrawnLayer, type Stacking, stackOnPage } from "./stacking";
@@ -188,7 +189,6 @@ function ShownPage({
   const takesText = page.kind === "item";
   const sticking = useRef<PageSticking | null>(null);
   const latestEditing = useRef<TextEditing | null>(null);
-  const takesOff = blanks && referencesOn(pageId, state.stickers.values(), state.items).length > 0;
   const extras = useMemo((): readonly LineExtra[] => {
     if (!sticks) return [];
     const stickSomething: LineExtra = {
@@ -206,13 +206,8 @@ function ShownPage({
         sticking.current.stickFrom(taken.corner, { words, makeFirst: true, putBack });
       },
     };
-    const takeOff: LineExtra = {
-      name: "Take a sticker off",
-      picture: "close",
-      act: () => setStickingOn(pageId),
-    };
-    return takesOff ? [stickSomething, takeOff] : [stickSomething];
-  }, [sticks, blanks, takesOff, pageId]);
+    return [stickSomething];
+  }, [sticks, blanks, pageId]);
   const tasks = useMemo(
     (): TaskLines | undefined =>
       blanks
@@ -349,6 +344,25 @@ function ShownPage({
     const dropped = dropOnDayPage(pageId, size, to.y);
     if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
   };
+  const peeled = (sticker: Sticker) => {
+    const item = state.items.get(sticker.itemId);
+    if (!item) return;
+    const { itemId, x, y } = sticker;
+    sync.takeOffPage(sticker.id);
+    offer({
+      message: `${titleOf(item)} is off this page`,
+      undo: () => {
+        const { stickers } = sync.getState();
+        if (stickersOn(pageId, stickers.values()).some((each) => each.itemId === itemId)) return;
+        sync.stickOnPage(pageId, itemId, { x, y });
+      },
+    });
+  };
+  const sprungBack = (sticker: Sticker) => {
+    const item = state.items.get(sticker.itemId);
+    if (item)
+      offer({ message: `${titleOf(item)} is under this note. Take it out from its details.` });
+  };
   const tickSticker = (sticker: Sticker, done: boolean) => {
     const item = state.items.get(sticker.itemId);
     const onDay = item?.repeat && sticker.occurrence !== "" ? sticker.occurrence : undefined;
@@ -435,6 +449,11 @@ function ShownPage({
           if (at === null) sync.live.letGo();
           else if (on) sync.live.carry(stickerId, at);
         }}
+        offPage={
+          blanks ? (sticker) => offFreePage(pageId, state.items.get(sticker.itemId)) : undefined
+        }
+        onPeeled={peeled}
+        onSprungBack={sprungBack}
       />
       {blank.blank}
       <PresenceMarkers markers={markers} level={stacking.top + 1} />

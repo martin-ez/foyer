@@ -4,7 +4,7 @@ import { holdToLift } from "../design/tokens";
 import { usePageScale } from "./page-scale";
 import type { Point } from "./sheet-camera";
 import type { FingerLifts, StickerGestures } from "./sticker-drag";
-import { takeTap } from "./taken-taps";
+import { giveBackPointer, takePointer, takeTap } from "./taken-taps";
 
 export type { FingerLifts, StickerGestures } from "./sticker-drag";
 
@@ -48,6 +48,7 @@ export function useStickerDrag(
     const letGo = () => {
       if (!held) return;
       if (held.timer) clearTimeout(held.timer);
+      giveBackPointer(held.pointerId);
       if (element.hasPointerCapture(held.pointerId)) element.releasePointerCapture(held.pointerId);
       for (const [type, listener, options] of following) {
         document.removeEventListener(type, listener as EventListener, options);
@@ -66,6 +67,7 @@ export function useStickerDrag(
           latest.current.cancelled();
           return;
         }
+        takePointer(held.pointerId);
       }
       latest.current.lifted?.(held.grab);
     };

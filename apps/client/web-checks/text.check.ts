@@ -56,6 +56,10 @@ function textGroupNamed(page: Page, text: string | RegExp): Locator {
   return page.getByRole("button", { name: text, exact: typeof text === "string" });
 }
 
+function caretOf(field: Locator) {
+  return field.evaluate((node) => (node as HTMLTextAreaElement).selectionStart);
+}
+
 async function finishWithEscape(page: Page) {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("textbox")).toHaveCount(0);
@@ -141,6 +145,36 @@ test("keeps the line someone else is writing in as theirs, and shows who it is",
   await finishWithEscape(theirs);
   await expect(textGroupNamed(page, "Shopping\nBread and milk")).toBeVisible();
   await other.close();
+});
+
+test("shows another device's change to the line the caret is in, once what was typed there is saved", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const { space, sheet } = await openFreshNotePage(page);
+  await tapThePaper(page, sheet, { x: 0.15, y: 0.2 });
+  await page.keyboard.type("Shopping");
+  await finishWithEscape(page);
+  const other = await page.context().newPage();
+  await openApp(other);
+  await openNotebookOf(other, space);
+
+  await textGroupNamed(page, "Shopping").click();
+  const mine = page.getByRole("textbox", { name: "Text" });
+  await page.keyboard.press("End");
+  await page.keyboard.type(" list");
+  await saved(page);
+  await expectOnAnotherDevice(textGroupNamed(other, "Shopping list")).toBeVisible();
+  await textGroupNamed(other, "Shopping list").click();
+  await other.keyboard.press("End");
+  for (const _ of " list") await other.keyboard.press("Backspace");
+  await finishWithEscape(other);
+
+  await expectOnAnotherDevice(mine).toHaveValue("Shopping");
+  await expect(mine).toBeFocused();
+  expect(await caretOf(mine)).toBe("Shopping".length);
+  await page.keyboard.type(" and market");
+  await finishWithEscape(page);
+  await expectOnAnotherDevice(textGroupNamed(other, "Shopping and market")).toBeVisible();
 });
 
 test("nests, moves, picks and undoes lines with the keys, and stops at Escape", async ({

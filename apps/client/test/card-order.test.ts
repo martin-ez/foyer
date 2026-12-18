@@ -70,11 +70,14 @@ describe("cardPlaces", () => {
 });
 
 describe("byCardOrder", () => {
-  it("sorts the Inbox first, then the shared spaces, then personal ones, each as they were made", () => {
-    const sorted = [garden, christmas, work, home, inbox].sort(byCardOrder);
+  it("sorts the Inbox first, then the Budget space, the shared spaces, then personal ones, each as they were made", () => {
+    const budget = space("019a8f4e-5c00-7000-8000-0000000000a5", SpaceKind.BUDGET, "Budget");
+
+    const sorted = [garden, christmas, budget, work, home, inbox].sort(byCardOrder);
 
     expect(sorted.map(({ id }) => id)).toEqual([
       inbox.id,
+      budget.id,
       home.id,
       christmas.id,
       work.id,
