@@ -33,10 +33,9 @@ import {
 import { KindSwatch } from "./kind-swatch";
 import { formatShare } from "./share";
 
-/** The Budget space's list, as `document` lays it out: each kind under its heading with its monthly
- *  sum and share of what goes out, then its headings and items with their monthly amounts. Once up
- *  to date, names and headings are typed in place, lines move within their kind, and an item opens
- *  as its document. Tapping the heading of a kind of money going out opens it with `onOpenKind`. */
+/** The Budget space's list, as `document` lays it out: each kind's heading, sum and share, then its
+ *  headings and items. Lines are typed in place and move within their kind, items open as their
+ *  documents, and a heading of money going out opens its kind with `onOpenKind`. */
 export function BudgetList({
   budget,
   document,
@@ -259,7 +258,6 @@ function KindHeading({
     styles.kind,
     { paddingTop: first ? budgetText.kind.first : budgetText.kind.above },
   ];
-  // The breakdown's cuts and lines open a kind for the keyboard and screen readers.
   return onOpen ? (
     <Pressable accessible={false} focusable={false} onPress={onOpen} style={style}>
       {words}

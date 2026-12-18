@@ -700,11 +700,9 @@ export const budgetText = {
     apart: 8,
     above: 10,
     below: 16,
-    /** The strip: as tall as `height` says on a phone and on a wide screen, and on a wide screen
-     *  over an opened kind and for it; its cuts `gap` apart and at least `least` wide, shaded
-     *  `apart`, `strong` and `light` in turn or `faded` over an opened kind, in an outline of the
-     *  same; what's left as bare paper in a dashed outline; and the cut opened `ringed` around it,
-     *  drawn out in dashes to its own strip below. */
+    /** The strip: as tall as `height` says by screen and step, its cuts `gap` apart and at least
+     *  `least` wide, shaded `apart`, `strong` and `light` in turn or `faded` over an opened kind;
+     *  bare paper in a dashed outline; and an opened cut `ringed`, drawn out in dashes below it. */
     strip: {
       height: { phone: 50, wide: 64, over: 44, opened: 72 },
       gap: 3,

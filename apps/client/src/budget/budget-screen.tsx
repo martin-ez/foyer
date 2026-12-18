@@ -3,8 +3,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   type HostInstance,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -28,10 +26,9 @@ import { budgetColumn, handleRoom } from "./budget-column";
 import { budgetDocument } from "./budget-document";
 import { BudgetList } from "./budget-list";
 
-/** The Budget space's view: its title row, the monthly breakdown and its list. On a phone the
- *  breakdown lies above the list and scrolls with it; a wide screen keeps the list in a column and
- *  the breakdown beside it, where it stays put. Until the household has said which space is its
- *  budget, it says it's waiting. */
+/** The Budget space's view: its title row, the monthly breakdown and its list, the breakdown above
+ *  the list on a phone and beside it on a wide screen. Until the household has said which space is
+ *  its budget, it says it's waiting. */
 export function BudgetScreen() {
   return (
     <ViewPlaceContext value={budgetPlace}>
@@ -50,7 +47,6 @@ function BudgetView() {
   const [titleHeight, setTitleHeight] = useState(0);
   const column = useRef<HostInstance>(null);
   const scroller = useRef<ScrollViewInstance>(null);
-  const scrolled = useRef(0);
   useSheetsOverList(column, wide);
   const { budget } = state;
   const gutter = Math.max(margin, handleRoom);
@@ -64,14 +60,10 @@ function BudgetView() {
   const openKind = useCallback(
     (kind: BudgetKindName) => {
       steps.openKind(kind);
-      if (wide || scrolled.current === 0) return;
-      scroller.current?.scrollTo({ y: 0, animated: !reducingMotion() });
+      if (!wide) scroller.current?.scrollTo({ y: 0, animated: !reducingMotion() });
     },
     [steps, wide],
   );
-  const followScroll = useCallback(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrolled.current = nativeEvent.contentOffset.y;
-  }, []);
 
   const title = (
     <TitleRow
@@ -88,8 +80,6 @@ function BudgetView() {
     <Printed>
       <ScrollView
         ref={scroller}
-        onScroll={wide ? undefined : followScroll}
-        scrollEventThrottle={wide ? undefined : scrollFollowed}
         contentContainerStyle={[
           styles.list,
           wide ? null : styles.narrow,
@@ -159,13 +149,7 @@ function BudgetView() {
 
 const clearOfCapture = sizes.captureCorner.phone.bottom + sizes.capture.phone + spacing.medium;
 
-/** The room the wide breakdown's column leaves either side of it, for the ring around an opened
- *  cut at the strip's edge. */
 const ringRoom = budgetText.breakdown.strip.ringed.around + budgetText.breakdown.strip.ringed.width;
-
-/** How often, in milliseconds, a phone's list tells where it's scrolled to, which says whether the
- *  breakdown above it is out of sight. */
-const scrollFollowed = 100;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

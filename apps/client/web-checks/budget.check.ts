@@ -75,7 +75,6 @@ function backTo(page: Page, name: string) {
   return breakdown(page).getByRole("button", { name: `Back to ${name}`, exact: true });
 }
 
-/** Waits until the breakdown has stopped redrawing. */
 async function breakdownStill(page: Page) {
   const moving = () =>
     breakdown(page).evaluate((shown) =>
@@ -149,10 +148,18 @@ test("breaks the month down by kind, opens a kind into its headings and a headin
   await expect(expenses).toBeVisible();
 
   await page.getByRole("heading", { name: "Debt", exact: true }).click();
-  await expect(backTo(page, "all the money going out")).toBeVisible();
+  await expect(backTo(page, "all the money going out")).toBeInViewport();
   await expect(
     breakdown(page).getByLabel("Car loan, $380 a month, 60%", { exact: true }),
   ).toBeVisible();
+
+  if (!onPhone(page)) {
+    const { width } = (await breakdown(page).boundingBox()) ?? { width: 0 };
+    const monthsExpensesCut = { x: width * 0.2, y: 20 };
+    await breakdown(page).click({ position: monthsExpensesCut });
+    await expect(breakdown(page).getByText("Expenses · $3,325 · 58%")).toBeVisible();
+    await expect(backTo(page, "all the money going out")).toBeVisible();
+  }
 });
 
 test("renames an item, adds a heading with the + beside a line and deletes a line from its menu, kept after a reload", {

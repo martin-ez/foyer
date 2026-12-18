@@ -31,8 +31,7 @@ function backToTheMonth(page: Page) {
   });
 }
 
-/** Waits until the breakdown shows the month or Expenses, as it does once the budget is in. */
-async function shown(page: Page) {
+async function untilBreakdownShown(page: Page) {
   await expect(expenses(page).or(backToTheMonth(page))).toBeVisible();
 }
 
@@ -40,7 +39,7 @@ test("opens a kind in the Budget's breakdown", async ({ page, measure }) => {
   let at = { x: 0, y: 0 };
   await measure("opens a kind in the Budget's breakdown", {
     prepare: async () => {
-      await shown(page);
+      await untilBreakdownShown(page);
       if (await backToTheMonth(page).isVisible()) await backToTheMonth(page).click();
       at = await restingMiddleOf(page, expenses(page));
     },
@@ -53,7 +52,7 @@ test("goes back to the month in the Budget's breakdown", async ({ page, measure 
   let at = { x: 0, y: 0 };
   await measure("goes back to the month in the Budget's breakdown", {
     prepare: async () => {
-      await shown(page);
+      await untilBreakdownShown(page);
       if (await expenses(page).isVisible()) await expenses(page).click();
       at = await restingMiddleOf(page, backToTheMonth(page));
     },

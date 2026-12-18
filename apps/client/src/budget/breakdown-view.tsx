@@ -40,12 +40,9 @@ import { formatShare } from "./share";
 const look = budgetText.breakdown;
 const strip = look.strip;
 
-/** The Budget's monthly breakdown: a strip that stands for the month's income, cut into the kinds of
- *  money going out, with what's left as bare paper. Tapping a kind's cut opens it, and the strip
- *  redraws as that kind, cut into its headings and the items under none, a heading opening the same
- *  way. On a phone it's the strip alone, an opened kind named above it. On a wide screen a line
- *  under the strip gives each cut's sum and share, and an opened kind keeps the strip it came from
- *  above, drawn out to its own. */
+/** The Budget's monthly breakdown: a strip of the month's income cut into the kinds of money going
+ *  out, which opens a kind, then a heading, as a strip of its own. A wide screen adds a line per
+ *  cut and keeps the strip an opened step came from above it. */
 export const Breakdown = memo(function Breakdown({
   document,
   currency,
@@ -190,11 +187,8 @@ export const Breakdown = memo(function Breakdown({
   );
 });
 
-/** The step the breakdown shows, and the redraw from the step before, while it moves. */
 type Shown = { step: BreakdownStep | null; redraw: Redraw | null };
 
-/** A redraw from the steps that were open, `from`: `in` to a part of what's open now, or `out` to
- *  what held what was open. */
 type Redraw = { way: "in" | "out"; from: readonly BreakdownLevel[] };
 
 function redrawBetween(
@@ -215,8 +209,6 @@ function stepOf(levels: readonly Pick<BreakdownLevel, "id">[]): BreakdownStep | 
   };
 }
 
-/** Where the strips lie down the breakdown, with what's open: the strip of what's open, and on a
- *  wide screen the strip it came from, above it. */
 function layoutOf(opened: boolean, wide: boolean): { main: Lying; above: Lying | null } {
   const { height } = strip;
   if (!wide) {
@@ -233,13 +225,8 @@ function layoutOf(opened: boolean, wide: boolean): { main: Lying; above: Lying |
 
 type Lying = { top: number; height: number };
 
-/** How far the dashes that draw an opened kind out reach, from just under its cut to just over the
- *  row that names it. */
 const drawnOutReach = strip.drawnOut.height + look.apart;
 
-/** How each part of the breakdown moves while it redraws: what's open now, and the strip it came
- *  from under it on a phone, growing out of its cut, or the strip it closed shrinking back into
- *  its cut over it, and the rest fading in. Still, they lie where they're laid out. */
 function movesOf(
   redraw: Redraw | null,
   levels: readonly BreakdownLevel[],
@@ -298,7 +285,6 @@ const fadingIn: MovedLook = { ...atRest, opacity: { at: [0, 1], is: [0, 1] } };
 const fadingOut: MovedLook = { ...atRest, opacity: fadeOut };
 const growingIn: Track = { at: [0, 0.25, 1], is: [0, 1, 1] };
 
-/** A view laid out at `to` that starts the move at `from`. */
 function grown(from: Box, to: Box, opacity: Track): MovedLook {
   return {
     translateX: { at: [0, 1], is: [middle(from).x - middle(to).x, 0] },
@@ -309,7 +295,6 @@ function grown(from: Box, to: Box, opacity: Track): MovedLook {
   };
 }
 
-/** A view laid out at `from` that ends the move at `to`. */
 function flown(from: Box, to: Box, opacity: Track): MovedLook {
   return {
     translateX: { at: [0, 1], is: [0, middle(to).x - middle(from).x] },
@@ -324,7 +309,6 @@ function middle(box: Box) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Where each part's cut lies across a strip of `level` `width` points wide, by the part's id. */
 function cutsOf(level: BreakdownLevel, width: number): Map<string, { x: number; width: number }> {
   const { cuts } = stripCuts(
     level.parts.map(({ amount }) => amount),
@@ -341,10 +325,6 @@ function cutsOf(level: BreakdownLevel, width: number): Map<string, { x: number; 
   );
 }
 
-/** A strip of `level`, its cuts shaded in their kinds' colours, lighter and darker in turn when
- *  they're all one kind's, `faded` but for the cut `ringed`, with what's left after them as bare
- *  paper. A cut that opens opens with `onOpen`. Screen readers hear each cut unless it's not
- *  `spoken`, where the lines beside it say the same. */
 const Strip = memo(function Strip({
   level,
   width,
@@ -446,8 +426,6 @@ const Strip = memo(function Strip({
   );
 });
 
-/** One cut of a strip: pencil shading in a kind's colour, as strong as `tone` says, in an outline of
- *  the same. */
 function Cut({
   kind,
   seed,
@@ -479,8 +457,6 @@ function Cut({
   );
 }
 
-/** The row over an opened step: the back mark, and the step's name; on a wide screen, with what it
- *  comes to in a month and its share of what it's part of. */
 function BackRow({
   level,
   parent,
@@ -512,8 +488,6 @@ function BackRow({
   );
 }
 
-/** A line for each part of `level`: its kind's shading in small, its name, under a heading's how
- *  many items it holds, what it comes to in a month and its share, and a chevron where it opens. */
 function Lines({
   level,
   currency,

@@ -81,9 +81,6 @@ function monthLevel(document: BudgetDocument): BreakdownLevel {
   };
 }
 
-/** A kind's section, or a heading within it, as the breakdown groups it: its headings, each
- *  holding everything under it up to the next heading as high or higher, and its items under no
- *  heading, with what each comes to in a month. */
 type Group = {
   readonly id: string;
   readonly name: string;
@@ -202,8 +199,6 @@ export function stripCuts(
     : { cuts: boxes, bare: null };
 }
 
-/** `room` shared among `lengths` by their size, none less than `least`: those that would be are
- *  given `least`, and the rest share what's left. */
 function shared(lengths: readonly number[], room: number, least: number): number[] {
   const fixed = new Set<number>();
   for (;;) {
