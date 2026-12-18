@@ -7,6 +7,11 @@ const inbox = create(SpaceSchema, {
   id: "019a8f4e-5c00-7000-8000-0000000000a0",
   kind: SpaceKind.INBOX,
 });
+const budget = create(SpaceSchema, {
+  id: "019a8f4e-5c00-7000-8000-0000000000b0",
+  kind: SpaceKind.BUDGET,
+  name: "Budget",
+});
 const home = create(SpaceSchema, {
   id: "019a8f4e-5c00-7000-8000-0000000000a1",
   kind: SpaceKind.SHARED,
@@ -18,10 +23,11 @@ describe("placeHref and placeAt", () => {
     const places = [
       { kind: "calendar" },
       { kind: "inbox" },
+      { kind: "budget" },
       { kind: "space", spaceId: home.id },
     ] as const;
 
-    expect(places.map(placeHref)).toEqual(["/calendar", "/inbox", `/spaces/${home.id}`]);
+    expect(places.map(placeHref)).toEqual(["/calendar", "/inbox", "/budget", `/spaces/${home.id}`]);
     for (const place of places) expect(placeAt(placeHref(place))).toEqual(place);
   });
 
@@ -33,7 +39,15 @@ describe("placeHref and placeAt", () => {
   });
 
   it("finds no place at an address that shows none", () => {
-    for (const pathname of ["/", "/today", "/tasks", "/overview", "/spaces", "/calendar/more"]) {
+    for (const pathname of [
+      "/",
+      "/today",
+      "/tasks",
+      "/overview",
+      "/spaces",
+      "/calendar/more",
+      "/budget/more",
+    ]) {
       expect(placeAt(pathname)).toBeNull();
     }
     expect(placeAt(`/spaces/${home.id}/more`)).toBeNull();
@@ -41,8 +55,9 @@ describe("placeHref and placeAt", () => {
 });
 
 describe("placeOfSpace", () => {
-  it("opens the Inbox's own card for the Inbox, and a space's for any other", () => {
+  it("opens the Inbox's and the Budget's own cards for them, and a space's for any other", () => {
     expect(placeOfSpace(inbox.id, [inbox, home])).toEqual({ kind: "inbox" });
+    expect(placeOfSpace(budget.id, [inbox, budget, home])).toEqual({ kind: "budget" });
     expect(placeOfSpace(home.id, [inbox, home])).toEqual({ kind: "space", spaceId: home.id });
   });
 

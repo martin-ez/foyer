@@ -72,6 +72,7 @@ function drawn(lines: readonly Line[]): string[] {
     heading2: "## ",
     heading3: "### ",
     task: "[ ] ",
+    budget: "[budget] ",
     bulleted: "- ",
     numbered: "1. ",
     note: "[note] ",
@@ -492,6 +493,12 @@ describe("toggleStyle", () => {
 
   it("leaves a task's title plain", () => {
     const typing = typingIn(sketch("[ ] Buy milk"), "l1", 0, 3);
+    expect(toggleStyle(typing, rules, "bold")).toBe(typing);
+  });
+
+  it("leaves a budget item's name plain", () => {
+    const item: Line = { id: "rent", kind: "budget", depth: 0, text: "Rent" };
+    const typing = typingIn([item], "rent", 0, 4);
     expect(toggleStyle(typing, rules, "bold")).toBe(typing);
   });
 });

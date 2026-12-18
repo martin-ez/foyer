@@ -105,7 +105,9 @@ export function blockChanges(
 /** The kind of text block a line of `kind` is written as: its own, or text for a task, a note or an
  *  event, which a text block can't be. */
 export function blockKindOf(kind: LineKind): TextBlockKind {
-  return kind === "task" || kind === "note" || kind === "event" ? "paragraph" : kind;
+  return kind === "task" || kind === "budget" || kind === "note" || kind === "event"
+    ? "paragraph"
+    : kind;
 }
 
 /** The most of `blocks` that already stand in a rising order, as `orderOf` gives each, keeping

@@ -94,6 +94,7 @@ export function AppShell() {
       <TabList style={styles.hidden}>
         <TabTrigger name="calendar" href="/calendar" />
         <TabTrigger name="inbox" href="/inbox" />
+        <TabTrigger name="budget" href="/budget" />
         <TabTrigger name="spaces" href="/spaces/[spaceId]" />
       </TabList>
       {moving ? (

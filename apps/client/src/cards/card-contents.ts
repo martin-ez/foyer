@@ -9,9 +9,13 @@ import { addDays, daysIn, describeMonth, localToday, monthOf } from "../page/cal
 import { whoSees } from "../spaces/who-sees";
 import { doneTasks, spaceTree } from "../tasks/task-lists";
 
-/** A place in Foyer that has a card: the Calendar, the member's Inbox, or a space, the Budget
- *  space included. */
-export type Place = { kind: "calendar" } | { kind: "inbox" } | { kind: "space"; spaceId: string };
+/** A place in Foyer that has a card: the Calendar, the member's Inbox, the household's Budget
+ *  space, or another space. */
+export type Place =
+  | { kind: "calendar" }
+  | { kind: "inbox" }
+  | { kind: "budget" }
+  | { kind: "space"; spaceId: string };
 
 /** An item a card lists: a task, beside its box, or a note. */
 export type CardItem = { id: string; title: string; kind: "task" | "note" };
@@ -56,7 +60,7 @@ export type CardSource = {
 };
 
 /** What the card of `place` shows on `today`, from the spaces that aren't archived, or null for a
- *  space the member doesn't see or that's archived. */
+ *  space the member doesn't see or that's archived, and for the Budget space until it arrives. */
 export function cardContents(
   place: Place,
   source: CardSource,
@@ -80,11 +84,11 @@ export function cardContents(
         items: waiting,
       };
     }
+    case "budget": {
+      const space = source.budget;
+      return space ? { kind: "budget", space, seenBy: whoSees(space, source.members) } : null;
+    }
     case "space": {
-      const { budget } = source;
-      if (budget && place.spaceId === budget.id) {
-        return { kind: "budget", space: budget, seenBy: whoSees(budget, source.members) };
-      }
       const space = source.spaces.find(({ id }) => id === place.spaceId);
       if (!space || space.kind === SpaceKind.INBOX) return null;
       const inSpace = items.filter(({ spaceId }) => spaceId === space.id);

@@ -396,10 +396,11 @@ describe("catching up", () => {
     expect(names()).toEqual(["Inbox", "Personal", "Shared", "Later shared"]);
   });
 
-  it("keeps the Budget space out of the spaces, and its lines and debts' statements out of the state, but keeps its items and their ticks, for its bills", () => {
+  it("keeps the Budget space and its lines apart from every other space's, its items and their ticks with the others too, for its bills, and leaves out its debts' statements", () => {
     const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
     const rent = "019a8f4e-5c00-7000-8000-0000000000d1";
     const card = "019a8f4e-5c00-7000-8000-0000000000d2";
+    const housing = "019a8f4e-5c00-7000-8000-0000000000d4";
     const value = { id: rent, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Rent" };
     const debt = { id: card, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Credit card" };
     startUpToDate(
@@ -407,7 +408,7 @@ describe("catching up", () => {
         spaceRow(1, inbox),
         spaceRow(2, { ...budget, kind: SpaceKind.BUDGET, colour: "ochre" }),
         { seq: 3n, row: { case: "item", value } },
-        lineRow(4, { id: newId(), spaceId: budget.id, markdown: "Home" }),
+        lineRow(4, { id: housing, spaceId: budget.id, markdown: "## Housing" }),
         completionRow(5, { id: newId(), itemId: rent, doneBy: me, occurrence: "2026-12-01" }),
         { seq: 6n, row: { case: "item", value: debt } },
         debtStatementRow(7, { id: newId(), itemId: card, on: "2026-12-01", balance: 840000n }),
@@ -418,10 +419,43 @@ describe("catching up", () => {
     const state = sync.getState();
     const { spaces, archivedSpaces, budget: kept, items, listLines, completions } = state;
     expect([...spaces, ...archivedSpaces].map(({ name }) => name)).toEqual([""]);
-    expect(kept).toMatchObject({ id: budget.id, name: "Budget" });
+    expect(kept?.space).toMatchObject({ id: budget.id, name: "Budget" });
+    expect([...(kept?.items.keys() ?? [])]).toEqual([rent, card]);
+    expect([...(kept?.listLines.keys() ?? [])]).toEqual([housing]);
     expect([...items.keys()]).toEqual([rent, card]);
     expect([listLines.size, state.debtStatements.size]).toEqual([0, 0]);
     expect([...completions.values()].map(({ itemId }) => itemId)).toEqual([rent]);
+  });
+
+  it("sends a heading typed in the Budget space's list with its section, and shows it at once", () => {
+    const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
+    const kids = "019a8f4e-5c00-7000-8000-0000000000d3";
+    startUpToDate(
+      [spaceRow(1, inbox), spaceRow(2, { ...budget, kind: SpaceKind.BUDGET, colour: "ochre" })],
+      2,
+    );
+
+    sync.editList(budget.id, [
+      {
+        kind: "addLine",
+        lineId: kids,
+        parentId: "",
+        position: "V",
+        markdown: "## Kids",
+        budgetKind: BudgetKind.EXPENSE,
+      },
+    ]);
+
+    const [change] = household().lastPush().changes;
+    expect(change?.change).toMatchObject({
+      case: "listLineCreate",
+      value: { lineId: kids, markdown: "## Kids", budgetKind: BudgetKind.EXPENSE },
+    });
+    expect(sync.getState().budget?.listLines.get(kids)).toMatchObject({
+      markdown: "## Kids",
+      budgetKind: BudgetKind.EXPENSE,
+    });
+    expect(sync.getState().listLines.size).toBe(0);
   });
 
   it("keeps the newer of two versions of a row, whichever arrives first", () => {

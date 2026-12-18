@@ -31,7 +31,8 @@ export function Card({
 }) {
   const { member, state: household } = useHousehold();
   const { device } = useLayout();
-  const { members, spaces, items, completions, budget } = household;
+  const { members, spaces, items, completions } = household;
+  const budget = household.budget?.space ?? null;
   const today = useToday();
   const spaceId = place.kind === "space" ? place.spaceId : "";
   const contents = useMemo(

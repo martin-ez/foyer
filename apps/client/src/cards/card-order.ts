@@ -5,7 +5,7 @@ import type { Place } from "./card-contents";
 /** The spaces that have a card or could: those `spaces` lists, and the household's Budget space
  *  once it has arrived. */
 export function spacesWithCards({ spaces, budget }: Pick<SyncState, "spaces" | "budget">): Space[] {
-  return budget ? [...spaces, budget] : [...spaces];
+  return budget ? [...spaces, budget.space] : [...spaces];
 }
 
 /** Every card, in the row's order: the Calendar, the Inbox, the Budget, then the shared spaces,
@@ -19,7 +19,10 @@ export function cardPlaces(memberId: string, spaces: readonly Space[]): Place[] 
   return [
     { kind: "calendar" },
     { kind: "inbox" },
-    ...ofTheirOwn.map(({ id }): Place => ({ kind: "space", spaceId: id })),
+    ...ofTheirOwn.map(
+      ({ id, kind }): Place =>
+        kind === SpaceKind.BUDGET ? { kind: "budget" } : { kind: "space", spaceId: id },
+    ),
   ];
 }
 
@@ -46,17 +49,22 @@ function kindOrder(kind: SpaceKind): number {
   }
 }
 
-/** A card's name, as the names under the row show it: Calendar, Inbox, or the space's. */
+/** A card's name, as the names under the row show it: Calendar, Inbox, Budget, or the space's. */
 export function placeName(place: Place, spaces: readonly Space[]): string {
   switch (place.kind) {
     case "calendar":
       return "Calendar";
     case "inbox":
       return "Inbox";
+    case "budget":
+      return budgetName;
     case "space":
       return spaces.find(({ id }) => id === place.spaceId)?.name ?? "";
   }
 }
+
+/** The Budget space's name, which never changes. */
+export const budgetName = "Budget";
 
 /** Whether `a` and `b` are the same place. */
 export function samePlace(a: Place, b: Place): boolean {

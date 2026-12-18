@@ -60,7 +60,7 @@ describe("cardPlaces", () => {
       expect(places).toEqual([
         { kind: "calendar" },
         { kind: "inbox" },
-        { kind: "space", spaceId: budget.id },
+        { kind: "budget" },
         { kind: "space", spaceId: home.id },
       ]);
     }
@@ -80,7 +80,13 @@ describe("cardPlaces", () => {
 
 describe("spacesWithCards", () => {
   it("adds the Budget space to the listed spaces once it has arrived", () => {
-    expect(spacesWithCards({ spaces: [inbox, home], budget })).toEqual([inbox, home, budget]);
+    const ledger = { space: budget, items: new Map(), listLines: new Map() };
+
+    expect(spacesWithCards({ spaces: [inbox, home], budget: ledger })).toEqual([
+      inbox,
+      home,
+      budget,
+    ]);
     expect(spacesWithCards({ spaces: [inbox, home], budget: null })).toEqual([inbox, home]);
   });
 });
@@ -108,9 +114,10 @@ describe("placeName", () => {
       [
         { kind: "calendar" } as const,
         { kind: "inbox" } as const,
+        { kind: "budget" } as const,
         { kind: "space", spaceId: home.id } as const,
       ].map((place) => placeName(place, spaces)),
-    ).toEqual(["Calendar", "Inbox", "Home"]);
+    ).toEqual(["Calendar", "Inbox", "Budget", "Home"]);
   });
 });
 
@@ -121,5 +128,11 @@ describe("samePlace", () => {
     expect(samePlace({ kind: "space", spaceId: "a" }, { kind: "space", spaceId: "a" })).toBe(true);
     expect(samePlace({ kind: "space", spaceId: "a" }, { kind: "space", spaceId: "b" })).toBe(false);
     expect(samePlace({ kind: "inbox" }, { kind: "space", spaceId: "a" })).toBe(false);
+  });
+
+  it("tells the Budget apart from every space, its own included", () => {
+    expect(samePlace({ kind: "budget" }, { kind: "budget" })).toBe(true);
+    expect(samePlace({ kind: "budget" }, { kind: "inbox" })).toBe(false);
+    expect(samePlace({ kind: "budget" }, { kind: "space", spaceId: budget.id })).toBe(false);
   });
 });

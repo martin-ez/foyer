@@ -68,8 +68,9 @@ describe("needsReconnecting", () => {
 });
 
 describe("describeSpaceCalendar", () => {
-  it("says nothing of the Inbox, which never has a calendar", () => {
+  it("says nothing of the Inbox or the Budget, which never have a calendar", () => {
     expect(describeSpaceCalendar(space(SpaceKind.INBOX), me, members)).toBeNull();
+    expect(describeSpaceCalendar(space(SpaceKind.BUDGET), me, members)).toBeNull();
   });
 
   it("says whose Google account holds a calendar", () => {

@@ -38,9 +38,9 @@ export function SpaceChips({
   );
 }
 
-/** A space's menu, at the end of its title row, to rename it, change its colour, show or hide its
- *  done tasks or archive it, for everyone in a shared space as its heading says, saying under its
- *  items where the space's Google calendar stands for the member `memberId`. The Inbox has none. */
+/** A space's menu at the end of its title row: rename it, change its colour, show its done tasks
+ *  or archive it, saying who it's for and where its Google calendar stands for `memberId`. The
+ *  Budget space's only changes its colour, and the Inbox has none. */
 export function SpaceMenu({
   space,
   memberId,
@@ -58,34 +58,42 @@ export function SpaceMenu({
   const [menu, setMenu] = useState<"closed" | "open" | "renaming" | "colouring">("closed");
   if (space.kind === SpaceKind.INBOX) return null;
   const close = () => setMenu("closed");
+  const budget = space.kind === SpaceKind.BUDGET;
+  const everyone = space.kind === SpaceKind.SHARED || budget;
 
   return (
     <TitleMenu
-      label="This space: rename, change its colour, show its done tasks or archive"
+      label={
+        budget
+          ? "This space: change its colour"
+          : "This space: rename, change its colour, show its done tasks or archive"
+      }
       open={menu !== "closed"}
       onToggle={() => setMenu(menu === "closed" ? "open" : "closed")}
     >
       {menu === "open" ? (
         <MenuItems
-          heading={
-            space.kind === SpaceKind.SHARED ? `${space.name} · for everyone in it` : undefined
-          }
+          heading={everyone ? `${space.name} · for everyone in it` : undefined}
           note={describeSpaceCalendar(space, memberId, members) ?? undefined}
         >
-          <MenuItem title="Rename" onPress={() => setMenu("renaming")} />
+          {budget ? null : <MenuItem title="Rename" onPress={() => setMenu("renaming")} />}
           <MenuItem title="Change colour" onPress={() => setMenu("colouring")} />
-          <MenuSwitch
-            title="Show done tasks"
-            on={space.showDone}
-            onPress={() => sync.setSpaceShowDone(space.id, !space.showDone)}
-          />
-          <MenuItem
-            title="Archive"
-            onPress={() => {
-              close();
-              sync.archiveSpace(space.id);
-            }}
-          />
+          {budget ? null : (
+            <>
+              <MenuSwitch
+                title="Show done tasks"
+                on={space.showDone}
+                onPress={() => sync.setSpaceShowDone(space.id, !space.showDone)}
+              />
+              <MenuItem
+                title="Archive"
+                onPress={() => {
+                  close();
+                  sync.archiveSpace(space.id);
+                }}
+              />
+            </>
+          )}
         </MenuItems>
       ) : menu === "renaming" ? (
         <MenuPanel>

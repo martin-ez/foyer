@@ -1,7 +1,8 @@
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 
 /** The members who see a space, among the household's `members`: every one for a shared space and
- *  the Budget space, its owner for a personal one, and nobody else's but its owner's for the Inbox. */
+ *  the Budget space, its owner for a personal one, and nobody else's but its owner's for the
+ *  Inbox. */
 export function whoSees<M extends { id: string }>(
   space: Pick<Space, "kind" | "ownerId">,
   members: readonly M[],

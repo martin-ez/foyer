@@ -1,0 +1,223 @@
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import {
+  BudgetKind,
+  type Item,
+  ItemKind,
+  ItemSchema,
+} from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type ListLine, ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
+import { describe, expect, it } from "vitest";
+import {
+  type BudgetSection,
+  budgetDocument,
+  budgetRules,
+  writeBudgetSection,
+} from "../src/budget/budget-document";
+import type { Line } from "../src/text/lines";
+
+const space = "budget";
+
+function bill(id: string, position: string, more: MessageInitShape<typeof ItemSchema> = {}): Item {
+  return create(ItemSchema, {
+    id,
+    kind: ItemKind.BUDGET,
+    spaceId: space,
+    title: id,
+    position,
+    budgetKind: BudgetKind.EXPENSE,
+    amount: 1000n,
+    repeat: "FREQ=MONTHLY",
+    date: "2026-12-01",
+    ...more,
+  });
+}
+
+function heading(
+  id: string,
+  position: string,
+  markdown: string,
+  budgetKind = BudgetKind.EXPENSE,
+): ListLine {
+  return create(ListLineSchema, {
+    id,
+    spaceId: space,
+    parentId: "",
+    position,
+    markdown,
+    budgetKind,
+  });
+}
+
+function sectionOf(items: Item[], lines: ListLine[], kind: string): BudgetSection {
+  const section = budgetDocument(items, lines).sections.find((each) => each.kind === kind);
+  if (!section) throw new Error(`No ${kind} section`);
+  return section;
+}
+
+const drawn = (lines: readonly Line[]) =>
+  lines.map(({ kind, text }) => (kind === "budget" ? text : `${kind}: ${text}`));
+
+describe("budgetDocument", () => {
+  it("has a section for every kind, in their order, even with nothing in it", () => {
+    const { sections } = budgetDocument([], []);
+    expect(sections.map(({ kind }) => kind)).toEqual([
+      "income",
+      "expense",
+      "debt",
+      "subscription",
+      "budget",
+    ]);
+    expect(sections.every(({ lines, sum }) => lines.length === 0 && sum === 0)).toBe(true);
+  });
+
+  it("lists each kind's headings and items in the list's order, under their kind", () => {
+    const items = [
+      bill("Rent", "c"),
+      bill("Phone", "a"),
+      bill("Pay", "a", { budgetKind: BudgetKind.INCOME }),
+    ];
+    const lines = [heading("housing", "b", "## Housing"), heading("kids", "d", "### Kids")];
+    const { sections } = budgetDocument(items, lines);
+    expect(drawn(sections[0]?.lines ?? [])).toEqual(["Pay"]);
+    expect(drawn(sections[1]?.lines ?? [])).toEqual([
+      "Phone",
+      "heading2: Housing",
+      "Rent",
+      "heading3: Kids",
+    ]);
+  });
+
+  it("shows what each item comes to in a month, and sums each kind and what goes out", () => {
+    const items = [
+      bill("Pay", "a", { budgetKind: BudgetKind.INCOME, amount: 400000n }),
+      bill("Rent", "a", { amount: 200000n }),
+      bill("Insurance", "b", { amount: 120000n, repeat: "FREQ=YEARLY" }),
+      bill("Loan", "a", { budgetKind: BudgetKind.DEBT, amount: 30000n }),
+    ];
+    const document = budgetDocument(items, []);
+    const expenses = document.sections[1];
+    expect(expenses?.monthly.get("Rent")).toBe(200000);
+    expect(expenses?.monthly.get("Insurance")).toBe(10000);
+    expect(expenses?.sum).toBe(210000);
+    expect(document.sections[0]?.sum).toBe(400000);
+    expect(document.out).toBe(240000);
+  });
+
+  it("leaves out lines under an item, which are its document's", () => {
+    const under = create(ListLineSchema, {
+      id: "note",
+      spaceId: space,
+      parentId: "Rent",
+      position: "a",
+      markdown: "Due on the first",
+    });
+    expect(drawn(sectionOf([bill("Rent", "a")], [under], "expense").lines)).toEqual(["Rent"]);
+  });
+});
+
+describe("writeBudgetSection", () => {
+  const items = [bill("Phone", "a"), bill("Rent", "c")];
+  const lines = [heading("housing", "b", "## Housing")];
+  const section = sectionOf(items, lines, "expense");
+
+  it("sends nothing when nothing changed", () => {
+    expect(writeBudgetSection(section, section.lines)).toEqual({
+      edits: [],
+      waiting: [],
+      losing: [],
+    });
+  });
+
+  it("renames an item and rewrites a heading as typed", () => {
+    const typed = section.lines.map((line) =>
+      line.id === "Phone"
+        ? { ...line, text: "Phone plan" }
+        : line.id === "housing"
+          ? { ...line, kind: "heading3" as const, text: "Home" }
+          : line,
+    );
+    expect(writeBudgetSection(section, typed).edits).toEqual([
+      { kind: "retitle", itemId: "Phone", title: "Phone plan" },
+      { kind: "editLine", lineId: "housing", markdown: "### Home" },
+    ]);
+  });
+
+  it("keeps an item's name while it's typed empty", () => {
+    const typed = section.lines.map((line) =>
+      line.id === "Phone" ? { ...line, text: " " } : line,
+    );
+    expect(writeBudgetSection(section, typed).edits).toEqual([]);
+  });
+
+  it("adds a heading typed in the section in its kind, between the lines around it", () => {
+    const typed: Line[] = [
+      ...section.lines.slice(0, 1),
+      { id: "car", kind: "heading2", depth: 0, text: "Car" },
+      ...section.lines.slice(1),
+    ];
+    const [edit, ...rest] = writeBudgetSection(section, typed).edits;
+    expect(rest).toEqual([]);
+    expect(edit).toMatchObject({
+      kind: "addLine",
+      lineId: "car",
+      parentId: "",
+      markdown: "## Car",
+      budgetKind: BudgetKind.EXPENSE,
+    });
+    const position = edit?.kind === "addLine" ? edit.position : "";
+    expect(position > "a" && position < "b").toBe(true);
+  });
+
+  it("leaves a new heading with nothing typed in it waiting after the line before it", () => {
+    const empty: Line = { id: "new", kind: "heading2", depth: 0, text: "" };
+    const typed = [...section.lines.slice(0, 1), empty, ...section.lines.slice(1)];
+    const write = writeBudgetSection(section, typed);
+    expect(write.edits).toEqual([]);
+    expect(write.waiting).toEqual([{ line: empty, after: "Phone" }]);
+  });
+
+  it("moves a line within its kind, keeping the others where they are", () => {
+    const [phone, housing, rent] = section.lines;
+    if (!phone || !housing || !rent) throw new Error("Missing lines");
+    const [edit, ...rest] = writeBudgetSection(section, [housing, rent, phone]).edits;
+    expect(rest).toEqual([]);
+    expect(edit).toMatchObject({ kind: "placeItem", itemId: "Phone", parentId: "" });
+    expect(edit?.kind === "placeItem" && edit.position > "c").toBe(true);
+  });
+
+  it("deletes what's gone, and says which items it loses", () => {
+    const write = writeBudgetSection(
+      section,
+      section.lines.filter(({ id }) => id !== "Rent" && id !== "housing"),
+    );
+    expect(write.edits).toEqual([
+      { kind: "deleteLine", lineId: "housing" },
+      { kind: "deleteItem", itemId: "Rent" },
+    ]);
+    expect(write.losing.map(({ id }) => id)).toEqual(["Rent"]);
+  });
+});
+
+describe("budgetRules", () => {
+  const item: Line = { id: "Rent", kind: "budget", depth: 0, text: "Rent" };
+  const title: Line = { id: "housing", kind: "heading2", depth: 0, text: "Housing" };
+
+  it("turns headings into each other but never an item into a heading", () => {
+    expect(budgetRules.kinds).toEqual(["heading2", "heading3"]);
+    expect(budgetRules.kindsAt?.(item)).toEqual([]);
+    expect(budgetRules.kindsAt?.(title)).toBeNull();
+  });
+
+  it("makes a heading after any line, and nests nothing", () => {
+    expect(budgetRules.after("budget")).toBe("heading2");
+    expect(budgetRules.after("heading3")).toBe("heading2");
+    expect(budgetRules.deepest("budget")).toBe(0);
+    expect(budgetRules.deepest("heading2")).toBe(0);
+  });
+
+  it("takes an item's name on one line, as long as a title may be", () => {
+    expect(budgetRules.fits(item)).toBe(true);
+    expect(budgetRules.fits({ ...item, text: "Rent\nand more" })).toBe(false);
+    expect(budgetRules.fits({ ...item, text: "x".repeat(10_000) })).toBe(false);
+  });
+});

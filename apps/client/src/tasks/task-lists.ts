@@ -194,7 +194,7 @@ export function openTasksUnder(
 export function listedItems(state: {
   items: ReadonlyMap<string, Item>;
   spaces: readonly { id: string }[];
-  budget?: { id: string } | null;
+  budget?: { space: { id: string } } | null;
 }): Item[] {
   const listed = new Set(daySpaces(state).map(({ id }) => id));
   return [...state.items.values()].filter(({ spaceId }) => listed.has(spaceId));
@@ -202,8 +202,8 @@ export function listedItems(state: {
 
 /** The spaces a day's list draws from: those that aren't archived, and the Budget space, for its
  *  bills paid by hand, once it has arrived. */
-export function daySpaces<S>(state: { spaces: readonly S[]; budget?: S | null }): S[] {
-  return state.budget ? [...state.spaces, state.budget] : [...state.spaces];
+export function daySpaces<S>(state: { spaces: readonly S[]; budget?: { space: S } | null }): S[] {
+  return state.budget ? [...state.spaces, state.budget.space] : [...state.spaces];
 }
 
 /** The open tasks dated `today`, an ISO 8601 date, or earlier: overdue first, then those with a

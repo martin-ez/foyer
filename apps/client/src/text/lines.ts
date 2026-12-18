@@ -1,9 +1,9 @@
 import type { TextBlockKind } from "@foyer/shared";
 import { type Selection, wrapSelection } from "./typed-text";
 
-/** What a line is: one of a text block's kinds, or a task, typed; or a note or an event, shown
- *  among the lines by its title but never typed in. */
-export type LineKind = TextBlockKind | "task" | "note" | "event";
+/** What a line is: one of a text block's kinds, a task or a budget item, typed; or a note or an
+ *  event, shown among the lines by its title but never typed in. */
+export type LineKind = TextBlockKind | "task" | "budget" | "note" | "event";
 
 /** A typed line: its kind, how many steps it's stepped in, and its text as typed, with stars
  *  around words for bold and italic. */
@@ -63,9 +63,9 @@ export function isHeading(kind: LineKind): boolean {
 }
 
 /** Whether bold and italic apply to a line of this kind: text, headings and list items, but not a
- *  task, whose title stays plain, nor a note or an event, which aren't typed. */
+ *  task or a budget item, whose titles stay plain, nor a note or an event, which aren't typed. */
 export function takesStyles(kind: LineKind): boolean {
-  return kind !== "task" && isTyped(kind);
+  return kind !== "task" && kind !== "budget" && isTyped(kind);
 }
 
 /** Whether a line of this kind is typed in: anything but a note or an event. */

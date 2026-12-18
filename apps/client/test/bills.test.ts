@@ -51,6 +51,10 @@ describe("describeAmount", () => {
     expect(describeAmount(1500n, "JPY", "en-US")).toBe("¥1,500");
   });
 
+  it("writes an amount as the place's people write money", () => {
+    expect(describeAmount(123456n, "EUR", "de-DE")).toBe("1.234,56\u00a0€");
+  });
+
   it("says a hundredth of the amount with no symbol until the household has a currency", () => {
     expect(describeAmount(12000n, "", "en-US")).toBe("120");
     expect(describeAmount(1250n, "", "en-US")).toBe("12.50");

@@ -32,9 +32,7 @@ function EveryCard({ onClose }: { onClose: () => void }) {
   const places: { key: string; place: Place }[] = [
     { key: "calendar", place: { kind: "calendar" } },
     { key: "inbox", place: { kind: "inbox" } },
-    ...(state.budget
-      ? [{ key: "budget", place: { kind: "space", spaceId: state.budget.id } as const }]
-      : []),
+    ...(state.budget ? [{ key: "budget", place: { kind: "budget" } as const }] : []),
     ...spaces.map(({ id }) => ({ key: id, place: { kind: "space", spaceId: id } as const })),
   ];
   const faceState = (key: string): CardState => (lifted === key ? "lifted" : "front");

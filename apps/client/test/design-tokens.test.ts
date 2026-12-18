@@ -10,6 +10,7 @@ import {
   layoutFor,
   memberColours,
   notebookPrint,
+  seeThrough,
   shaded,
   sheetEdges,
   textLooks,
@@ -17,6 +18,13 @@ import {
   travelPace,
   turnedPages,
 } from "../src/design/tokens";
+
+describe("seeThrough", () => {
+  it("lays a share of a colour over what's under it", () => {
+    expect(seeThrough("#C46A3F", 0.55)).toBe("rgba(196, 106, 63, 0.55)");
+    expect(seeThrough("#2f7a78", 1)).toBe("rgba(47, 122, 120, 1)");
+  });
+});
 
 describe("travelPace", () => {
   it("brings a page or view in coming to rest, and takes it away quicker, gone at speed", () => {

@@ -86,10 +86,12 @@ function source({
   items = [],
   completions = [],
   spaces = [inbox, garden, home],
+  budget = null,
 }: {
   items?: Item[];
   completions?: Completion[];
   spaces?: Space[];
+  budget?: Space | null;
 }): CardSource {
   return {
     memberId: alex.id,
@@ -273,13 +275,14 @@ describe("a space's card", () => {
 
 describe("the Budget's card", () => {
   it("shows the chips of everyone in the household", () => {
-    const card = contentsOf(
-      "budget",
-      cardContents({ kind: "space", spaceId: budget.id }, source({}), today),
-    );
+    const card = contentsOf("budget", cardContents({ kind: "budget" }, source({ budget }), today));
 
     expect(card.space).toBe(budget);
     expect(card.seenBy.map(({ name }) => name)).toEqual(["Alex", "Sam"]);
+  });
+
+  it("has no card until the household has said which space is its budget", () => {
+    expect(cardContents({ kind: "budget" }, source({}), today)).toBeNull();
   });
 });
 
@@ -298,7 +301,7 @@ describe("cardLabel", () => {
   });
 
   it("names the Budget's card by its name alone", () => {
-    const contents = cardContents({ kind: "space", spaceId: budget.id }, source({}), today);
+    const contents = cardContents({ kind: "budget" }, source({ budget }), today);
 
     expect(contents && cardLabel(contents, "en-US")).toBe("Budget");
   });

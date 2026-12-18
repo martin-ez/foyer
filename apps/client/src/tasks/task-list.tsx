@@ -91,7 +91,7 @@ export function TaskList({
   const today = useToday();
   const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
   const amountOf = (item: Item) =>
-    isBill(item) ? describeAmount(item.amount, state.budget?.currency ?? "") : undefined;
+    isBill(item) ? describeAmount(item.amount, state.budget?.space.currency ?? "") : undefined;
   const tickedIn = (itemId: string) => {
     const by = ticked.get(itemId);
     if (by === undefined) return null;

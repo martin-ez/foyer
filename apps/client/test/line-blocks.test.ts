@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockChanges,
+  blockKindOf,
   lineOf,
   markdownOf,
   notebookLineRules,
@@ -13,6 +14,16 @@ const line = (id: string, text: string, kind: Line["kind"] = "paragraph", depth 
   kind,
   depth,
   text,
+});
+
+describe("blockKindOf", () => {
+  it("keeps a typed kind, and stores a task's, a budget item's, a note's or an event's line as a paragraph", () => {
+    expect(blockKindOf("heading2")).toBe("heading2");
+    expect(blockKindOf("bulleted")).toBe("bulleted");
+    for (const kind of ["task", "budget", "note", "event"] as const) {
+      expect(blockKindOf(kind)).toBe("paragraph");
+    }
+  });
 });
 
 describe("lineOf and markdownOf", () => {

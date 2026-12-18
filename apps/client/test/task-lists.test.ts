@@ -110,7 +110,9 @@ describe("listedItems", () => {
   it("gives the Budget space's items too, once it has arrived", () => {
     const items = new Map([task("a", inbox.id), bill("b", "2026-11-17")].map((i) => [i.id, i]));
 
-    expect(listedItems({ items, spaces: [inbox], budget }).map(({ id }) => id)).toEqual(["a", "b"]);
+    expect(
+      listedItems({ items, spaces: [inbox], budget: { space: budget } }).map(({ id }) => id),
+    ).toEqual(["a", "b"]);
     expect(listedItems({ items, spaces: [inbox], budget: null }).map(({ id }) => id)).toEqual([
       "a",
     ]);
@@ -130,7 +132,11 @@ describe("tickable", () => {
 
 describe("daySpaces", () => {
   it("gives the spaces that aren't archived, then the Budget space once it has arrived", () => {
-    expect(daySpaces({ spaces: [inbox, home], budget })).toEqual([inbox, home, budget]);
+    expect(daySpaces({ spaces: [inbox, home], budget: { space: budget } })).toEqual([
+      inbox,
+      home,
+      budget,
+    ]);
     expect(daySpaces({ spaces: [inbox, home], budget: null })).toEqual([inbox, home]);
   });
 });
