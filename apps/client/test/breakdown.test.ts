@@ -1,4 +1,5 @@
 import { create } from "@bufbuild/protobuf";
+import { DebtStatementSchema } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import {
   BudgetKind,
   type Item,
@@ -124,6 +125,30 @@ describe("breakdownLevels", () => {
     expect(housing?.parts[0]?.items).toBe(1);
   });
 
+  it("leaves out a Debt paid off before the month, counting it as no item under its heading", () => {
+    const loans = [
+      { ...item("Car loan", "c", DEBT, 630), date: "2026-11-22" },
+      { ...item("Student loan", "d", DEBT, 200), date: "2026-11-22" },
+    ];
+    const paidOff = create(DebtStatementSchema, {
+      id: "paid",
+      itemId: "Car loan",
+      on: "2026-10-30",
+      balance: 0n,
+      rate: 0,
+    });
+    const withLoans = budgetDocument(
+      [...items.filter(({ budgetKind }) => budgetKind !== DEBT), ...loans],
+      [...lines, heading("loans", "b", "## Loans", DEBT)],
+      { on: "2026-12-17", statements: [paidOff] },
+    );
+    const [month, debt] = breakdownLevels(withLoans, { kind: "debt", headings: [] });
+    expect(named(month ?? { parts: [] })[1]).toEqual(["Debt", 200]);
+    expect(debt?.parts.map(({ name, amount, items }) => [name, amount / 100, items])).toEqual([
+      ["Loans", 200, 1],
+    ]);
+  });
+
   it("leaves out headings with nothing under them, and stops at a step that's gone", () => {
     const withEmpty = budgetDocument(items, [...lines, heading("empty", "j", "## Later", EXPENSE)]);
     const levels = breakdownLevels(withEmpty, { kind: "expense", headings: ["empty"] });
@@ -157,7 +182,7 @@ describe("breakdownLevels", () => {
         item("Gym", "a5", EXPENSE, 50),
       ],
       lines,
-      new Set(["Phone"]),
+      { takenOut: new Set(["Phone"]) },
     );
 
     const [month, expenses] = breakdownLevels(drafted, { kind: "expense", headings: [] }, document);

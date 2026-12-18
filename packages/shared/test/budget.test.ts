@@ -79,6 +79,16 @@ describe("budgetSums", () => {
     });
   });
 
+  it("counts a Debt paid off before the month as nothing", () => {
+    const sums = budgetSums([
+      { budgetKind: "income", amount: 4_000_00, repeat: "FREQ=MONTHLY" },
+      { budgetKind: "debt", amount: 250_00, repeat: "FREQ=MONTHLY", paidOff: true },
+      { budgetKind: "debt", amount: 120_00, repeat: "FREQ=MONTHLY", paidOff: false },
+      { budgetKind: "expense", amount: 900_00, repeat: "FREQ=MONTHLY" },
+    ]);
+    expect(sums).toMatchObject({ debt: 120_00, out: 1_020_00 });
+  });
+
   it("is nothing for an empty budget", () => {
     expect(budgetSums([])).toEqual({
       income: 0,

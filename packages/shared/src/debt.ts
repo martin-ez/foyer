@@ -111,6 +111,17 @@ export function workOutDebt(
   return { balance: Number(owedToday), thisMonth: numbers(thisMonth), payoff };
 }
 
+/** Whether a Debt was paid off before the month of `day`: its last payment, as `workOutDebt` works
+ *  it out on `day`, came in an earlier month. False when nothing can be worked out yet. */
+export function paidOffBefore(
+  debt: { amount: number | bigint; repeat: string; date: string },
+  statements: Iterable<DebtStatementOn>,
+  day: string,
+): boolean {
+  const payoff = workOutDebt(debt, statements, day)?.payoff;
+  return payoff?.kind === "paid-off" && payoff.month < monthOf(day);
+}
+
 function bySetting(a: DebtStatementOn, b: DebtStatementOn): number {
   if (a.on !== b.on) return a.on < b.on ? -1 : 1;
   if (a.setAt !== b.setAt) return a.setAt - b.setAt;

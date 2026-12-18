@@ -1,4 +1,6 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { type DebtStatement, DebtStatementSchema } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import {
   BudgetKind,
   type Item,
@@ -36,6 +38,17 @@ function bill(id: string, position: string, more: MessageInitShape<typeof ItemSc
   });
 }
 
+function statement(itemId: string, on: string, balance: bigint, rate?: number): DebtStatement {
+  return create(DebtStatementSchema, {
+    id: `${itemId} ${on}`,
+    itemId,
+    on,
+    balance,
+    rate,
+    setAt: timestampFromMs(0),
+  });
+}
+
 function heading(
   id: string,
   position: string,
@@ -65,7 +78,7 @@ describe("budgetDocument", () => {
   it("keeps the items a draft takes out in their places, counting them in no sum", () => {
     const items = [bill("Rent", "a", { amount: 200_000n }), bill("Phone", "b", { amount: 8_500n })];
 
-    const document = budgetDocument(items, [], new Set(["Phone"]));
+    const document = budgetDocument(items, [], { takenOut: new Set(["Phone"]) });
 
     const expenses = document.sections.find(({ kind }) => kind === "expense");
     expect(drawn(expenses?.lines ?? [])).toEqual(["Rent", "Phone"]);
@@ -74,6 +87,47 @@ describe("budgetDocument", () => {
     expect(expenses?.monthly.get("Phone")).toBe(8_500);
     expect(document.out).toBe(200_000);
   });
+  describe("a Debt paid off", () => {
+    const loan = bill("Loan", "a", {
+      budgetKind: BudgetKind.DEBT,
+      amount: 25_000n,
+      repeat: "FREQ=MONTHLY;BYMONTHDAY=22",
+      date: "2026-12-22",
+    });
+    const items = [bill("Pay", "a", { budgetKind: BudgetKind.INCOME, amount: 400_000n }), loan];
+    const owed = [statement("Loan", "2026-11-01", 40_000n, 0)];
+    const debtOf = (document: { sections: readonly BudgetSection[] }) =>
+      document.sections.find(({ kind }) => kind === "debt");
+
+    it("counts as nothing, and is marked paid off, in a month after its last payment's", () => {
+      const document = budgetDocument(items, [], { on: "2027-01-05", statements: owed });
+      expect(debtOf(document)?.sum).toBe(0);
+      expect(debtOf(document)?.monthly.get("Loan")).toBe(0);
+      expect(debtOf(document)?.paidOff).toEqual(new Set(["Loan"]));
+      expect(drawn(debtOf(document)?.lines ?? [])).toEqual(["Loan"]);
+      expect(document.out).toBe(0);
+    });
+
+    it("still counts in the month of its last payment", () => {
+      const document = budgetDocument(items, [], { on: "2026-12-17", statements: owed });
+      expect(debtOf(document)?.sum).toBe(25_000);
+      expect(debtOf(document)?.paidOff).toEqual(new Set());
+      expect(document.out).toBe(25_000);
+    });
+
+    it("still counts when it's never paid off, or nothing can be worked out", () => {
+      const slow = [statement("Loan", "2026-11-01", 10_000_000n, 19_90)];
+      expect(budgetDocument(items, [], { on: "2040-01-05", statements: slow }).out).toBe(25_000);
+      expect(budgetDocument(items, [], { on: "2027-01-05", statements: [] }).out).toBe(25_000);
+      expect(budgetDocument(items, [], { statements: owed }).out).toBe(25_000);
+    });
+
+    it("counts by the statements of the Debt they're for", () => {
+      const other = [statement("Car", "2026-11-01", 40_000n, 0)];
+      expect(budgetDocument(items, [], { on: "2027-01-05", statements: other }).out).toBe(25_000);
+    });
+  });
+
   it("has a section for every kind, in their order, even with nothing in it", () => {
     const { sections } = budgetDocument([], []);
     expect(sections.map(({ kind }) => kind)).toEqual([

@@ -19,6 +19,7 @@ import { ViewPlaceContext } from "../shell/in-front";
 import { Printed } from "../shell/printed";
 import { useSheetsOverList } from "../shell/sheets";
 import { TitleRow } from "../shell/title-row";
+import { useToday } from "../shell/today";
 import { SpaceChips } from "../spaces/space-tools";
 import { BreakdownSteps } from "./breakdown-steps";
 import { Breakdown } from "./breakdown-view";
@@ -56,18 +57,28 @@ function BudgetView() {
   const steps = useMemo(() => new BreakdownSteps(), []);
   const items = budget?.items;
   const listLines = budget?.listLines;
+  const statements = budget?.debtStatements;
+  const today = useToday();
   const plan = useMemo(
-    () => budgetDocument(items?.values() ?? [], listLines?.values() ?? []),
-    [items, listLines],
+    () =>
+      budgetDocument(items?.values() ?? [], listLines?.values() ?? [], {
+        on: today,
+        statements: statements?.values() ?? [],
+      }),
+    [items, listLines, statements, today],
   );
   const drafted = useDrafted();
   const editor = useBudgetEditor(drafted);
   const document = useMemo(
     () =>
       drafted
-        ? budgetDocument(drafted.items.values(), drafted.listLines.values(), takenOutOf(drafted))
+        ? budgetDocument(drafted.items.values(), drafted.listLines.values(), {
+            on: today,
+            statements: drafted.debtStatements.values(),
+            takenOut: takenOutOf(drafted),
+          })
         : plan,
-    [drafted, plan],
+    [drafted, plan, today],
   );
   const openKind = useCallback(
     (kind: BudgetKindName) => {

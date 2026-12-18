@@ -95,15 +95,23 @@ export function monthlyAmount(amount: number | bigint, repeat: string): number |
 
 /** What each kind of budget item comes to in a month, and what all the money going out comes to:
  *  everything but Income. A kind's share of what goes out is its sum divided by `out`. Items whose
- *  rule can't be counted count as nothing. */
+ *  rule can't be counted, and Debts paid off before the month, count as nothing. */
 export type BudgetSums = Record<BudgetKindName, number> & { out: number };
 
+/** A budget item as `budgetSums` counts it: `paidOff` when it's a Debt paid off before the month,
+ *  as `paidOffBefore` says. */
+export type CountedBudgetItem = {
+  budgetKind: BudgetKindName;
+  amount: number | bigint;
+  repeat: string;
+  paidOff?: boolean;
+};
+
 /** Adds up what budget items come to in a month, by kind, as `BudgetSums` describes. */
-export function budgetSums(
-  items: Iterable<{ budgetKind: BudgetKindName; amount: number | bigint; repeat: string }>,
-): BudgetSums {
+export function budgetSums(items: Iterable<CountedBudgetItem>): BudgetSums {
   const sums: BudgetSums = { income: 0, expense: 0, debt: 0, subscription: 0, budget: 0, out: 0 };
-  for (const { budgetKind, amount, repeat } of items) {
+  for (const { budgetKind, amount, repeat, paidOff } of items) {
+    if (budgetKind === "debt" && paidOff) continue;
     const monthly = monthlyAmount(amount, repeat) ?? 0;
     sums[budgetKind] += monthly;
     if (budgetKind !== "income") sums.out += monthly;

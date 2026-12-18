@@ -5,18 +5,22 @@ import {
   budgetKinds,
   budgetSums,
   byPosition,
+  type CountedBudgetItem,
   itemTitleLimit,
   listLineProblem,
   monthlyAmount,
   newId,
   orderBetween,
+  paidOffBefore,
 } from "@foyer/shared";
+import type { DebtStatement } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import type { ListEdit } from "../sync/household-sync";
 import type { WaitingLine } from "../tasks/list-document";
 import { indentLimit, lineOf, longestRising, markdownOf } from "../text/line-blocks";
 import { isHeading, type Line, type LineKind, type LineRules } from "../text/lines";
+import { statementsOf } from "./budget-item";
 
 /** What each kind of budget item is called, as its heading prints it. */
 export const kindNames: Readonly<Record<BudgetKindName, string>> = {
@@ -34,8 +38,8 @@ export type StoredBudgetLine =
   | { readonly kind: "item"; readonly item: Item };
 
 /** One kind's section of the Budget space's list: its own headings and its items, as lines in list
- *  order, what each is stored as, what each item comes to in a month, and their sum, leaving out
- *  the items `takenOut` holds. */
+ *  order, what each is stored as, what each item counts for in the month, nothing for the Debts
+ *  `paidOff` holds, and their sum, leaving out the items `takenOut` holds. */
 export type BudgetSection = {
   readonly kind: BudgetKindName;
   readonly lines: readonly Line[];
@@ -43,30 +47,53 @@ export type BudgetSection = {
   readonly monthly: ReadonlyMap<string, number>;
   readonly sum: number;
   readonly takenOut: ReadonlySet<string>;
+  readonly paidOff: ReadonlySet<string>;
 };
 
 /** The Budget space's list as one document: a section for each kind, in the kinds' order, whether
  *  it holds anything or not, and what all the money going out comes to in a month. */
 export type BudgetDocument = { readonly sections: readonly BudgetSection[]; readonly out: number };
 
-/** The Budget space's list, from its budget items and the lines of its list, those in `takenOut`
- *  kept in their places but counted in no sum. The lines under an item are its document's, and an
- *  item or a line of a kind the device doesn't know shows nowhere. */
+/** How a Budget document counts its month: the day its sums are for, today or a plan's own day,
+ *  with the Debts' statements then, which say which Debts were paid off before its month, and the
+ *  items a draft takes out. Without a day, no Debt is paid off. */
+export type BudgetCounting = {
+  readonly on?: string;
+  readonly statements?: Iterable<DebtStatement>;
+  readonly takenOut?: ReadonlySet<string>;
+};
+
+/** The Budget space's list, from its budget items and lines, counted as `counting` says: what it
+ *  leaves out of the sums stays in its place. Lines under an item are its document's, and an item
+ *  or a line of a kind the device doesn't know shows nowhere. */
 export function budgetDocument(
   items: Iterable<Item>,
   listLines: Iterable<ListLine>,
-  takenOut: ReadonlySet<string> = nothingTakenOut,
+  counting: BudgetCounting = {},
 ): BudgetDocument {
+  const { on, takenOut = nothingTakenOut } = counting;
+  const statements = [...(counting.statements ?? [])];
   const entries = new Map<BudgetKindName, { id: string; position: string; at: StoredBudgetLine }[]>(
     budgetKinds.map((kind) => [kind, []]),
   );
-  const counted: { budgetKind: BudgetKindName; amount: bigint; repeat: string }[] = [];
+  const paidOff = new Set<string>();
+  const counted: CountedBudgetItem[] = [];
   for (const item of items) {
     const kind = budgetKindName(item.budgetKind);
     if (!kind) continue;
     entries.get(kind)?.push({ id: item.id, position: item.position, at: { kind: "item", item } });
+    const isPaidOff =
+      kind === "debt" &&
+      on !== undefined &&
+      paidOffBefore(item, statementsOf(item.id, statements), on);
+    if (isPaidOff) paidOff.add(item.id);
     if (!takenOut.has(item.id)) {
-      counted.push({ budgetKind: kind, amount: item.amount, repeat: item.repeat });
+      counted.push({
+        budgetKind: kind,
+        amount: item.amount,
+        repeat: item.repeat,
+        paidOff: isPaidOff,
+      });
     }
   }
   for (const line of listLines) {
@@ -81,15 +108,18 @@ export function budgetDocument(
     for (const { at } of inOrder) {
       if (at.kind !== "item") continue;
       const amount = monthlyAmount(at.item.amount, at.item.repeat);
-      if (amount !== null) monthly.set(at.item.id, amount);
+      if (amount !== null) monthly.set(at.item.id, paidOff.has(at.item.id) ? 0 : amount);
     }
+    const among = (ids: ReadonlySet<string>) =>
+      new Set(inOrder.flatMap(({ id }) => (ids.has(id) ? [id] : [])));
     return {
       kind,
       lines: inOrder.map(({ at }) => lineOfStored(at)),
       stored: new Map(inOrder.map(({ id, at }) => [id, at])),
       monthly,
       sum: sums[kind],
-      takenOut: new Set(inOrder.flatMap(({ id }) => (takenOut.has(id) ? [id] : []))),
+      takenOut: among(takenOut),
+      paidOff: among(paidOff),
     };
   });
   return { sections, out: sums.out };

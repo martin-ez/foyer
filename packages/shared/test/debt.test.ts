@@ -2,6 +2,7 @@ import {
   type DebtStatementOn,
   debtBalanceProblem,
   debtRateProblem,
+  paidOffBefore,
   workOutDebt,
 } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
@@ -161,6 +162,34 @@ describe("workOutDebt", () => {
     expect(workOutDebt({ ...card, repeat: "FREQ=DAILY" }, owed, today)).toBeNull();
     expect(workOutDebt({ ...card, repeat: "" }, owed, today)).toBeNull();
     expect(workOutDebt({ ...card, date: "" }, owed, today)).toBeNull();
+  });
+});
+
+describe("paidOffBefore", () => {
+  const owed = [statement("2026-11-01", 400_00, 0)];
+
+  it("is paid off before a month that comes after its last payment's", () => {
+    expect(workOutDebt(card, owed, "2027-01-05")?.payoff).toMatchObject({ month: "2026-12" });
+    expect(paidOffBefore(card, owed, "2027-01-05")).toBe(true);
+    expect(paidOffBefore(card, [statement("2026-11-30", 0, 1990)], today)).toBe(true);
+  });
+
+  it("isn't paid off before the month of its last payment, or one before it", () => {
+    expect(paidOffBefore(card, owed, "2026-12-31")).toBe(false);
+    expect(paidOffBefore(card, owed, "2026-12-01")).toBe(false);
+    expect(paidOffBefore(card, owed, "2026-11-10")).toBe(false);
+  });
+
+  it("isn't paid off when its payments never cover the interest", () => {
+    const slow = { ...card, amount: 100_00 };
+    expect(paidOffBefore(slow, [statement("2026-11-01", 10_000_00, 1990)], "2040-01-01")).toBe(
+      false,
+    );
+  });
+
+  it("isn't paid off before anything can be worked out", () => {
+    expect(paidOffBefore(card, [], "2027-01-05")).toBe(false);
+    expect(paidOffBefore(card, [statement("2026-11-01", 0)], "2027-01-05")).toBe(false);
   });
 });
 

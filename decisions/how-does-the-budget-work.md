@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878 and #884
+Decided in #876, #877, #878, #884 and #901
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -30,7 +30,10 @@ Decided in #876, #877, #878 and #884
 - **A bill paid by hand is a repeating task.** Anyone who sees it ticks it when it's paid, with `TaskTick`'s occurrence its due date and `next_date` its next one, and can untick it, as `how-do-tasks-work.md` says. A bill paid automatically, and a Budget, can't be ticked.
   - It shows on Today and in the calendar's day lists on its due date, and counts as a task on the week and the month, as a repeating task does, with its amount beside it. There is no second task to keep in step with it. Ticking it changes no amount; it only marks that due date paid.
   - Bills paid automatically, Income and Budgets never show there.
+  - A Debt paid by hand keeps coming due there once it's paid off, with its amount, until someone deletes it or makes it paid automatically.
 - **The monthly amount is never stored.** `monthlyAmount` in `@foyer/shared` works it out from the amount and the rule: what it comes to in a year, divided by 12, rounded half up to a whole minor unit. A week is a 52nd of a year, so a weekly amount comes to 52 ÷ 12 of itself. Twice a month comes 24 times a year. `budgetSums` adds each kind's monthly amounts, and what goes out: every kind but Income. A kind's share of what goes out is its sum divided by that.
+  - A Debt paid off before the month counts as nothing: `paidOffBefore` says so when its last payment, as `workOutDebt` works it out, is due in an earlier month than the day the sums are for. That day is today for the plan and a draft, and the day it was made the plan for an earlier plan. A Debt nothing can be worked out for counts as it comes.
+  - Its line in the list reads Paid off in its amount's place, and its document reads Paid off.
 - **A Debt's balance and rate come from statements,** rows of `debt_statements`, as a lender's statement gives them:
   - `id`, made by the device; `item_id`, the Debt; `on`, the day the balance was true, as a plain ISO 8601 date, with that day's payment already taken off; `balance`, what was owed in minor units, from 0 to 10,000,000,000,000; `rate`, the yearly rate from that day on, in hundredths of a percent, from 0 to 100,000, or empty to keep the rate of the statement before; and `set_at` and `set_by`.
   - Every statement is kept, and none is ever changed: statements are only added and deleted, so none conflicts. Of two on the same day, the one set later counts, then the one with the larger id.
@@ -90,6 +93,7 @@ Decided in #876, #877, #878 and #884
 - A household plans changes together and over days, such as a move or a new job, while the bills keep being paid. A draft that holds only its changes stays right as the plan moves under it, and keeping the plan unchanged until it's made the plan keeps Today and the calendar true meanwhile.
 - Keeping every earlier plan, and putting one back through a draft, lets the household undo a change to the plan as deliberately as it made it.
 - Interest at a twelfth of the yearly rate a month is simple enough to follow by hand, and the item's document says it's "worked out monthly".
+- A paid-off Debt takes nothing from the month, so counting it would overstate what goes out. Today and the calendar show bills as the household set them up, without working out what a Debt owes, so one paid by hand stays there until someone changes it.
 
 **Rejected:**
 - Tracking spending, accounts or actual amounts: the owner wants a plan, not a ledger.
@@ -105,3 +109,4 @@ Decided in #876, #877, #878 and #884
 - Throwing away a draft whose plan changed under it: the owner wants it kept, laid over the current plan.
 - Keeping only some earlier plans: the owner wants every one kept.
 - Requiring a statement when a Debt is made: the owner wants its balance set now or later, from its document.
+- Leaving a paid-off Debt paid by hand off Today and the calendar after its last payment: the owner wants it to keep coming due until someone deletes it or makes it paid automatically.

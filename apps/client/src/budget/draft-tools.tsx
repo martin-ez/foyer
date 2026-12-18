@@ -77,7 +77,7 @@ export function BudgetMenu({
               <MenuItem
                 key={draft.id}
                 title={draft.name}
-                detail={describeDraft(budget, draft, members, currency)}
+                detail={describeDraft(budget, draft, members, currency, today)}
                 marked={draft.id === drafted?.draft.id ? "open" : undefined}
                 onPress={() => {
                   openDraft.set(draft.id);
@@ -157,6 +157,7 @@ export function DraftBar({
   const [menu, setMenu] = useState<"closed" | "open" | "renaming">("closed");
   const [asking, setAsking] = useState<"plan" | "throw" | null>(null);
   const { wide } = useLayout();
+  const today = useToday();
   const { draft } = drafted;
   const currency = budget.space.currency;
   const others = openDrafts(budget.drafts.values()).filter(({ id }) => id !== draft.id);
@@ -221,7 +222,7 @@ export function DraftBar({
                   <MenuItem
                     key={other.id}
                     title={other.name}
-                    detail={describeDraft(budget, other, members, currency)}
+                    detail={describeDraft(budget, other, members, currency, today)}
                     onPress={() => {
                       openDraft.set(other.id);
                       close();
@@ -334,13 +335,14 @@ function describeDraft(
   draft: BudgetDraft,
   members: readonly Member[],
   currency: string,
+  today: string,
 ): string {
   const drafted = layDraft(budget, draft, budget.draftChanges.values());
-  const out = budgetDocument(
-    drafted.items.values(),
-    drafted.listLines.values(),
-    takenOutOf(drafted),
-  ).out;
+  const out = budgetDocument(drafted.items.values(), drafted.listLines.values(), {
+    on: today,
+    statements: drafted.debtStatements.values(),
+    takenOut: takenOutOf(drafted),
+  }).out;
   return [
     `by ${madeBy(draft, members)}`,
     describeChanges(drafted.changes),
@@ -354,10 +356,13 @@ function describePlan(
   currency: string,
   today: string,
 ): string {
-  const out = version.plan ? budgetDocument(version.plan.items, version.plan.lines).out : 0;
-  const made = version.madeAt
-    ? describeDue(localToday(new Date(timestampMs(version.madeAt))), today)
-    : null;
+  const madeOn = version.madeAt ? localToday(new Date(timestampMs(version.madeAt))) : null;
+  const plan = version.plan;
+  const out = plan
+    ? budgetDocument(plan.items, plan.lines, { on: madeOn ?? today, statements: plan.statements })
+        .out
+    : 0;
+  const made = madeOn ? describeDue(madeOn, today) : null;
   return [
     ...(made ? [made] : []),
     `made the plan by ${madeBy(version, members)}`,

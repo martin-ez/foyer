@@ -168,7 +168,7 @@ function groupsOf(section: BudgetSection): Group {
     const amount = section.monthly.get(line.id) ?? 0;
     const out = section.takenOut.has(line.id);
     open.at(-1)?.loose.push({ id: line.id, name: line.text.trim(), amount, out });
-    if (out) continue;
+    if (out || section.paidOff.has(line.id)) continue;
     for (const group of open) {
       group.amount += amount;
       group.items += 1;

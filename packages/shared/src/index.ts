@@ -9,6 +9,7 @@ export {
   budgetRepeatProblem,
   budgetRule,
   budgetSums,
+  type CountedBudgetItem,
   canBePaidByHand,
   hasDueDate,
   monthlyAmount,
@@ -82,6 +83,7 @@ export {
   debtHorizonYears,
   debtRateLimit,
   debtRateProblem,
+  paidOffBefore,
   workOutDebt,
 } from "./debt";
 export {
