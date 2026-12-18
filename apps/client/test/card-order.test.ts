@@ -129,4 +129,10 @@ describe("samePlace", () => {
     expect(samePlace({ kind: "space", spaceId: "a" }, { kind: "space", spaceId: "b" })).toBe(false);
     expect(samePlace({ kind: "inbox" }, { kind: "space", spaceId: "a" })).toBe(false);
   });
+
+  it("tells the Budget apart from every space, its own included", () => {
+    expect(samePlace({ kind: "budget" }, { kind: "budget" })).toBe(true);
+    expect(samePlace({ kind: "budget" }, { kind: "inbox" })).toBe(false);
+    expect(samePlace({ kind: "budget" }, { kind: "space", spaceId: budget.id })).toBe(false);
+  });
 });
