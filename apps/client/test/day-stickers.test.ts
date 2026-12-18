@@ -58,6 +58,18 @@ function task(id: string, on: string): Item {
   return create(ItemSchema, { id, kind: ItemKind.TASK, title: "Bins", date: on });
 }
 
+function bill(id: string, on: string, paidByHand = true): Item {
+  const repeat = "FREQ=MONTHLY";
+  return create(ItemSchema, {
+    id,
+    kind: ItemKind.BUDGET,
+    title: "Rent",
+    date: on,
+    repeat,
+    paidByHand,
+  });
+}
+
 describe("drawnOnPage", () => {
   it("draws an event it sees from its start to its end by this device's clock, wherever it was put", () => {
     const dentist = event("dentist", at(date, 9), at(date, 11));
@@ -204,6 +216,18 @@ describe("countOnDay", () => {
     ];
 
     expect(countOnDay(date, items, stickers)).toEqual({ tasks: 3, events: 1 });
+  });
+
+  it("counts a bill paid by hand due on a day as a task, and leaves out one paid automatically", () => {
+    const items = [bill("rent", date), bill("water", date, false), bill("phone", "2026-11-19")];
+
+    expect(countOnDay(date, items, [])).toEqual({ tasks: 1, events: 0 });
+    expect(countsByDay(items, [])).toEqual(
+      new Map([
+        [date, { tasks: 1, events: 0 }],
+        ["2026-11-19", { tasks: 1, events: 0 }],
+      ]),
+    );
   });
 });
 

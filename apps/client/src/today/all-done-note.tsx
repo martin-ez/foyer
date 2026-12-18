@@ -14,7 +14,7 @@ import { moveAt } from "../design/motion";
 import { paces } from "../design/tokens";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
-import { dayList, doneTasks, listedItems } from "../tasks/task-lists";
+import { dayList, daySpaces, doneTasks, listedItems } from "../tasks/task-lists";
 
 /** "all done today" under Today's list, as `AllDoneProvider` keeps it. */
 export type AllDone = {
@@ -38,7 +38,7 @@ export function AllDoneProvider({ children }: { children: ReactNode }) {
     dayList(
       today,
       today,
-      state.spaces,
+      daySpaces(state),
       listedItems(state),
       doneTasks(state.items, state.completions.values()),
     ).length > 0;

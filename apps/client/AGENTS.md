@@ -41,8 +41,8 @@ Run `pnpm check` before declaring any task done.
 - `src/cards/`: the cards, the row of all the cards and the account menu.
 - `src/calendar/` and `src/today/`: the Calendar, its events, and the day's list of tasks.
 - `src/spaces/`, `src/notebook/` and `src/tasks/`: spaces, their notebooks and notes, lists and items.
-- `src/budget/`: the Budget space and its money.
 - `src/capture/`: the capture sheet.
+- `src/budget/`: the Budget space's items and their amounts.
 - `src/page/`, `src/ink/` and `src/text/`: drawing pages, with their stickers, the Pencil's ink and typed text.
 - `src/sync/`: the connection to the household and what each device keeps.
 - `src/session/`, `src/people/`, `src/usage/` and `src/backend/`: signing in, members, Usage and the backend's status.

@@ -31,28 +31,17 @@ export function Card({
 }) {
   const { member, state: household } = useHousehold();
   const { device } = useLayout();
-  const { members, spaces, items, completions, budget, budgetItems } = household;
+  const { members, spaces, items, completions, budget } = household;
   const today = useToday();
   const spaceId = place.kind === "space" ? place.spaceId : "";
   const contents = useMemo(
     () =>
       cardContents(
         place.kind === "space" ? { kind: "space", spaceId } : { kind: place.kind },
-        { memberId: member.id, members, spaces, items, completions, budget, budgetItems },
+        { memberId: member.id, members, spaces, items, completions, budget },
         today,
       ),
-    [
-      place.kind,
-      spaceId,
-      member.id,
-      members,
-      spaces,
-      items,
-      completions,
-      budget,
-      budgetItems,
-      today,
-    ],
+    [place.kind, spaceId, member.id, members, spaces, items, completions, budget, today],
   );
   if (!contents) return null;
   const inTray = state === "tray" || state === "risen";

@@ -65,7 +65,6 @@ export type CardSource = {
   items: ReadonlyMap<string, Item>;
   completions: ReadonlyMap<string, Completion>;
   budget: Space | null;
-  budgetItems: ReadonlyMap<string, Item>;
 };
 
 /** What the card of `place` shows on `today`, from the spaces that aren't archived, or null for a
@@ -148,10 +147,10 @@ export function budgetFoot(
 
 function budgetCard(
   space: Space,
-  source: Pick<CardSource, "members" | "budgetItems">,
+  source: Pick<CardSource, "members" | "items">,
   today: string,
 ): CardContents {
-  const items = [...source.budgetItems.values()].filter(({ spaceId }) => spaceId === space.id);
+  const items = [...source.items.values()].filter(({ spaceId }) => spaceId === space.id);
   const counted = items.flatMap(({ budgetKind, amount, repeat }) => {
     const kind = budgetKindName(budgetKind);
     return kind ? [{ budgetKind: kind, amount, repeat }] : [];

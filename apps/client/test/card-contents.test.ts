@@ -112,12 +112,10 @@ function source({
   items = [],
   completions = [],
   spaces = [inbox, garden, home],
-  budgetItems = [],
 }: {
   items?: Item[];
   completions?: Completion[];
   spaces?: Space[];
-  budgetItems?: Item[];
 }): CardSource {
   return {
     memberId: alex.id,
@@ -126,7 +124,6 @@ function source({
     items: new Map(items.map((item) => [item.id, item])),
     completions: new Map(completions.map((completion) => [completion.id, completion])),
     budget,
-    budgetItems: new Map(budgetItems.map((item) => [item.id, item])),
   };
 }
 
@@ -318,9 +315,11 @@ describe("the Budget's card", () => {
   ];
 
   it("shows everyone's chips, what goes out each month, and the bill paid by hand due first", () => {
+    const items = [...plan, task("a", home.id)];
+
     const card = contentsOf(
       "budget",
-      cardContents({ kind: "space", spaceId: budget.id }, source({ budgetItems: plan }), today),
+      cardContents({ kind: "space", spaceId: budget.id }, source({ items }), today),
     );
 
     expect(card.space).toBe(budget);
@@ -334,11 +333,7 @@ describe("the Budget's card", () => {
 
     const card = contentsOf(
       "budget",
-      cardContents(
-        { kind: "space", spaceId: budget.id },
-        source({ budgetItems: automatic }),
-        today,
-      ),
+      cardContents({ kind: "space", spaceId: budget.id }, source({ items: automatic }), today),
     );
 
     expect(card.nextBill).toBeNull();
@@ -347,7 +342,7 @@ describe("the Budget's card", () => {
   it("says what goes out in whole units, and the next bill's day, with its month outside this one", () => {
     const card = contentsOf(
       "budget",
-      cardContents({ kind: "space", spaceId: budget.id }, source({ budgetItems: plan }), today),
+      cardContents({ kind: "space", spaceId: budget.id }, source({ items: plan }), today),
     );
     const nextMonth = { ...card, nextBill: { title: "Rent", date: "2027-01-04" } };
 
@@ -379,10 +374,10 @@ describe("cardLabel", () => {
       date: "2026-12-20",
       paidByHand: true,
     });
-    const shown = (budgetItems: Item[]) => {
+    const shown = (items: Item[]) => {
       const contents = cardContents(
         { kind: "space", spaceId: budget.id },
-        source({ budgetItems }),
+        source({ items }),
         today,
       );
       return contents && cardLabel(contents, "en-US");

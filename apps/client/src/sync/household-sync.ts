@@ -174,10 +174,9 @@ export type SyncState = {
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
   /** The household's Budget space, or null until it arrives. Lists and pickers don't show it, and
-   *  its items, lines, ticks and statements are left out of the rest of the state. */
+   *  its lines and its debts' statements are left out of the state. Its items and their ticks are
+   *  kept with the others, for the bills paid by hand that Today and the calendar show. */
   budget: Space | null;
-  /** The Budget space's items, by id, which only the Budget's own views and card show. */
-  budgetItems: ReadonlyMap<string, Item>;
   /** The archived spaces the member sees, in the same order. Their items, pages and stickers are
    *  kept, read-only, until they're restored. */
   archivedSpaces: Space[];
@@ -192,7 +191,7 @@ export type SyncState = {
   /** The completions of the tasks the member sees, by id: one each time a task was ticked. */
   completions: ReadonlyMap<string, Completion>;
   /** The statements of the Debts in the Budget space, by id, which say what each owed on a day.
-   *  Left out with the Budget space's items. */
+   *  Left out, with the Budget space's lines, until a view shows them. */
   debtStatements: ReadonlyMap<string, DebtStatement>;
   /** The lines of text in the lists of the spaces the member sees, between their items, by id. */
   listLines: ReadonlyMap<string, ListLine>;
@@ -1119,7 +1118,8 @@ export class HouseholdSync {
   }
 
   /** Ticks a task, which adds a completion unless it's already done. A repeating task's tick is
-   *  for its current occurrence, and moves it to its next date from today. */
+   *  for its current occurrence, and moves it to its next date from today. A bill paid by hand
+   *  ticks as a repeating task does. */
   tickTask(itemId: string): void {
     this.tickTasks([itemId]);
   }
@@ -2802,13 +2802,7 @@ export class HouseholdSync {
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
-    const { budget, budgetItems } = leaveOutBudget(
-      spaces,
-      items,
-      listLines,
-      completions,
-      debtStatements,
-    );
+    const budget = leaveOutBudget(spaces, items, listLines, debtStatements);
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -2820,7 +2814,6 @@ export class HouseholdSync {
         .sort((a, b) => a.id.localeCompare(b.id)),
       spaces: inOrder.filter(({ archived }) => !archived),
       budget,
-      budgetItems,
       archivedSpaces: inOrder.filter(({ archived }) => archived),
       pages,
       items,
@@ -3029,34 +3022,24 @@ const kindOrder: Record<SpaceKind, number> = {
 
 function leaveOutBudget(
   spaces: Map<string, Space>,
-  items: Map<string, Item>,
+  items: ReadonlyMap<string, Item>,
   listLines: Map<string, ListLine>,
-  completions: Map<string, Completion>,
   debtStatements: Map<string, DebtStatement>,
-): { budget: Space | null; budgetItems: Map<string, Item> } {
+): Space | null {
   let budget: Space | null = null;
   const budgets = new Set<string>();
-  const budgetItems = new Map<string, Item>();
   for (const [id, space] of spaces) {
     if (space.kind !== SpaceKind.BUDGET) continue;
     budget = space;
     budgets.add(id);
     spaces.delete(id);
   }
-  if (budgets.size === 0) return { budget, budgetItems };
-  for (const [id, item] of items) {
-    if (!budgets.has(item.spaceId)) continue;
-    budgetItems.set(id, item);
-    items.delete(id);
-  }
   for (const [id, line] of listLines) if (budgets.has(line.spaceId)) listLines.delete(id);
-  for (const [id, completion] of completions) {
-    if (budgetItems.has(completion.itemId)) completions.delete(id);
-  }
   for (const [id, statement] of debtStatements) {
-    if (budgetItems.has(statement.itemId)) debtStatements.delete(id);
+    const item = items.get(statement.itemId);
+    if (item && budgets.has(item.spaceId)) debtStatements.delete(id);
   }
-  return { budget, budgetItems };
+  return budget;
 }
 
 function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {

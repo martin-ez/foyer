@@ -1,5 +1,5 @@
 # How do tasks work?
-Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610, #753, #760 and #876
+Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610, #753, #760, #876 and #884
 
 **Applies when:** ticking, repeating, listing or ordering tasks, or building Today. Capture is in `how-does-capture-work.md`; turning a task into a note or an event is in `what-is-an-item.md`.
 
@@ -24,7 +24,7 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
   - `ItemSetRepeat {item_id, repeat, repeat_from}` sets the rule and `repeat_from` together, or stops repeating when empty.
   - On a repeating task, `TaskTick`'s occurrence is the task's date. The household records the completion and sets the date to `next_date` at the tick's time, so it settles with other date changes. `TaskUntick` removes the completion, and puts the date back to the occurrence if the tick moved it and nothing has changed it since.
   - Its stickers are in `what-does-a-stickers-position-mean.md`.
-- **Bills paid by hand** tick, untick and repeat as repeating tasks do; a budget item paid automatically can't be ticked (`how-does-the-budget-work.md`).
+- **Bills paid by hand** tick, untick and repeat as repeating tasks do, and show on Today and the calendar's days as they do; a budget item paid automatically can't be ticked, and shows on neither (`how-does-the-budget-work.md`).
 
 **Why:**
 - Finished work staying in its list is satisfying, and visible progress is part of designing Foyer like a game whose goal is an organised household.
