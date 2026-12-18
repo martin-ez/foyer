@@ -403,9 +403,6 @@ const wordsShow: MovedLook = { opacity: { at: [0, 0.6, 1], is: [0, 0, 1] } };
 const pulledDown: MovedLook = { translateY: along };
 const pulledVeil: MovedLook = { opacity: { at: [0, sizes.touchTarget * 8], is: [1, 0.4] } };
 
-/** Where a picture opened large lies in a window `window` big: as large as fits between the
- *  window's sides and the room for its ✕ above and below it, with its words under it, in the
- *  middle of the window. */
 function placeOpened(
   opened: OpenedPicture,
   window: Size,

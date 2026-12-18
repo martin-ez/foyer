@@ -1,7 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { doubleTapThePaper, stickList } from "./notes";
 
-/** A photo of a few canes in a garden bed, larger than the household keeps, as a JPEG. */
 async function gardenPhoto(page: Page): Promise<Buffer> {
   const url = await page.evaluate(() => {
     const canvas = document.createElement("canvas");

@@ -106,7 +106,6 @@ class KeptPictures implements UnsentPictures {
   };
 }
 
-/** Uploads that wait until the test answers each. */
 class Uploads {
   readonly asked: { picture: HeldPicture; answer: (uploaded: Uploaded) => void }[] = [];
   readonly upload = (picture: HeldPicture) =>

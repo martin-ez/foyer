@@ -500,9 +500,7 @@ export class HouseholdSync {
 
   /** `today` gives the device's date, by default from its clock. `unsent` keeps unsent changes
    *  between launches, sent first once started, and `store` what the household sends, which the
-   *  device starts from and catches up from. `keptSpaces` shows spaces until it has caught up.
-   *  `upload` sends the files of the pictures stuck on pages, which `unsentPictures` keeps until
-   *  sent, and `keptPictures` keeps the files of those on the pages the device keeps. */
+   *  device starts from and catches up from. `keptSpaces` shows spaces until it has caught up. */
   constructor(options: {
     memberId: string;
     connect: Connect;
@@ -512,8 +510,11 @@ export class HouseholdSync {
     unsent?: UnsentChanges;
     store?: HouseholdStore;
     keptSpaces?: KeptSpaces;
+    /** Sends the files of the pictures stuck on pages, before their stickers. */
     upload?: Upload;
+    /** Keeps the files of the pictures stuck on pages until they're sent. */
     unsentPictures?: UnsentPictures;
+    /** Keeps the files of the pictures on the pages the device keeps. */
     keptPictures?: KeptPictures;
   }) {
     this.#memberId = options.memberId;
@@ -938,10 +939,9 @@ export class HouseholdSync {
     this.#make(`taking ${title} off a page`, { case: "stickerRemove", value: { stickerId } });
   }
 
-  /** Sticks a picture on a note's page with a caption, its top-left corner at `at`, kept on the
-   *  page, making the page if nothing is on it yet. The device keeps its files and shows it until
-   *  it has sent them and then the sticker: if the household refuses them, the sticker goes and
-   *  `problems` says so. Returns the sticker's id. */
+  /** Sticks a picture with a caption on a note's page, its top-left corner at `at`, and returns its
+   *  sticker's id. The device keeps its files until it has sent them, then the sticker: if the
+   *  household refuses them, the sticker goes and `problems` says so. */
   stickPicture(pageId: string, at: Point, picked: PickedPicture, caption: string): string {
     const picture = { ...picked, imageId: newId(), pageId };
     this.#holdPicture(picture);
@@ -980,8 +980,6 @@ export class HouseholdSync {
     this.#imageSizes.set(picture.imageId, { width: picture.width, height: picture.height });
   }
 
-  /** The changes held back until a picture's files are sent: the placing of a sticker whose
-   *  picture `waits`, with the rest of its action, and every later change to that sticker. */
   #heldFor(waits: (imageId: string) => boolean): Set<Pending> {
     const stickers = new Set<string>();
     const actions = new Set<string>();
@@ -1063,8 +1061,6 @@ export class HouseholdSync {
     this.#problems.push(`Couldn't save ${stickingPicture}: ${reason}`);
   }
 
-  /** Forgets the files kept of the pictures no unsent change places any more: sent, kept in memory
-   *  for the device to show, or refused. */
   #settlePictures(): void {
     const placing = new Set(
       this.#pending.flatMap(({ change: { change } }) =>

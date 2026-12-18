@@ -24,7 +24,6 @@ export const imageService: ServiceImpl<typeof ImageService> = {
   },
 };
 
-/** How long browsers and devices keep a picture's file: for good, since it never changes. */
 const keptForGood = "private, max-age=31536000, immutable";
 
 /** Answers a request for one of a picture's files, with the session's cookie or bearer token, as

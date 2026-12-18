@@ -35,8 +35,7 @@ type PageRow = {
 
 /** Places a sticker for an item on a page, where the member sees both and its corner is on it: a
  *  day's page takes those on its day, a week's or a month's none, and a free page any item. Only
- *  one stays on the item's parent's first page, as `keepOnePlace` says. A picture's sticker goes on
- *  a note's page, as `placePicture` says. */
+ *  one stays on the item's parent's first page, as `keepOnePlace` says; a picture's on a note's. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,
@@ -99,9 +98,6 @@ export function placeSticker(
   return { seq, changed: [key, ...peeled], unchanged: [] };
 }
 
-/** Places a picture's sticker on a note's page the member sees, showing an image uploaded for that
- *  page that no other sticker shows, with its caption trimmed. It takes the picture's size from its
- *  file. */
 function placePicture(
   sql: SqlStorage,
   memberId: string,

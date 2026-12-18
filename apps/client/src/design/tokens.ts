@@ -216,10 +216,9 @@ export const sizes = {
     /** A note's slip, turned `turn` degrees: its first page in small, `inset` in and `page` tall,
      *  its title `gap` under it, and that page's ink drawn `ink` points wider so it still shows. */
     slip: { inset: 5, page: 60, gap: 4, turn: -2, ink: 0.5 },
-    /** A picture's sticker, turned `turn` degrees: `width` wide, its photo `inset` in, and `gap`
-     *  under it a `line` for its caption, `foot` above its edge. While it waits to be sent, its photo
-     *  shows `waiting` of itself, over a `ring` as wide as a dashed ring, `ringGap` before its
-     *  words. */
+    /** A picture's sticker, turned `turn` degrees, with `imageSticker`'s sizes. While it waits
+     *  to be sent, its photo shows `waiting` of itself, and its words follow a dashed `ring` by
+     *  `ringGap`. */
     picture: { ...imageSticker, turn: -1.5, waiting: 0.92, ring: 8, ringGap: 4 },
   },
   /** A picture opened large, on a phone and on a wider screen: the paper `mat` around it, and its

@@ -17,7 +17,6 @@ const imageClient = createClient(
   }),
 );
 
-/** How long sending a picture's files may take before it's tried again. */
 const uploadTimeout = 120_000;
 
 /** Sends a picture's files to the household, in binary: refused when the household won't keep them,

@@ -2,15 +2,13 @@ syntax = "proto3";
 
 package foyer.image.v1;
 
-// Keeps the files of pictures stuck on notes' pages. The files never go through sync: a device
-// uploads them here, then pushes the picture's sticker, and fetches them from plain web addresses,
-// `GET /images/<image_id>/thumbnail` and `GET /images/<image_id>/picture`, which answer 404 for an
-// image that doesn't exist or whose page the member can't see.
+// Keeps the files of pictures on notes' pages, outside sync: uploaded before their stickers are
+// pushed, and fetched from `GET /images/<image_id>/thumbnail` and `.../picture`, which answer 404
+// for an image that doesn't exist or whose page the member can't see.
 service ImageService {
-  // Keeps a picture and its thumbnail for a note's page the member sees, for a sticker to show.
-  // Send it as binary Protocol Buffers. Fails as an invalid argument, with the reason, for files
-  // the household refuses, and as resource exhausted once pictures would take more than they may.
-  // Sending the same image again has no effect, so a device can retry.
+  // Keeps a picture and its thumbnail, sent in binary, for a note's page the member sees. Fails
+  // as an invalid argument, with the reason, for files it refuses, and as resource exhausted once
+  // pictures would take more than they may. Sending the same image again has no effect.
   rpc Upload(UploadRequest) returns (UploadResponse);
 }
 

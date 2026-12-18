@@ -44,7 +44,6 @@ async function connect(email: string) {
   return { memberId, token, device };
 }
 
-/** A file that starts as a JPEG of this size does, padded to `bytes`. */
 function jpegOf(width: number, height: number, bytes = 64): Uint8Array {
   const head = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00];
   const frame = [0xff, 0xc0, 0x00, 0x11, 8, height >> 8, height & 0xff, width >> 8, width & 0xff];

@@ -11,8 +11,8 @@ export const imageFileLimits = {
 /** Which of a picture's files: the picture itself, or its thumbnail. */
 export type ImageFileKind = keyof typeof imageFileLimits;
 
-/** The most the household's pictures may take in all, in bytes, leaving the rest of the free
- *  plan's storage for ink and everything else. */
+/** The most the household's pictures may take in all, in bytes, leaving the rest of its storage
+ *  for ink and everything else. */
 export const imagesStorageLimit = 1_500_000_000;
 
 /** The most characters a picture's caption can have, counted as Unicode code points. */
@@ -43,8 +43,8 @@ export function imageFileAt(path: string): { imageId: string; kind: ImageFileKin
   return match?.[1] && match[2] ? { imageId: match[1], kind: match[2] as ImageFileKind } : null;
 }
 
-/** A picture's sticker, as the boards draw it, in points: always this wide, with the picture inset
- *  by `inset` on its paper, `gap` above its caption's line and `foot` under it. */
+/** A picture's sticker, in points: always this wide, with the picture inset by `inset` on its
+ *  paper, `gap` above its caption's line and `foot` under it. */
 export const imageSticker = { width: 144, inset: 6, gap: 5, line: 13.75, foot: 8 } as const;
 
 /** The shapes a picture's sticker shows it in, as its height over its width: from a wide 4:3 to a

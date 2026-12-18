@@ -4,10 +4,9 @@ package foyer.sticker.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// A link to a task, event or note, stuck on a page, at a size its kind sets in the apps, or a
-// picture on a note's page, linked to no item. Everyone who sees the page sees it, with an item's
-// contents hidden from those who can't see the item. Things on a page stack by when they were
-// placed or last moved, with equal times settled by id.
+// A link to a task, event or note, at a size its kind sets in the apps, or a picture on a note's
+// page, linked to no item. Everyone who sees the page sees it, an item's contents hidden from those
+// who can't see the item. Things on a page stack by when placed or last moved, ties settled by id.
 message Sticker {
   // A UUID version 7, made by the device that placed the sticker, or by the household when it
   // placed the sticker itself.
@@ -64,8 +63,7 @@ enum StickerKind {
 
 // Places a sticker of its item's kind on a page, where the member sees both. A note's first page
 // takes the items under it, and a day's page the tasks with a time and the events on its day. Week
-// and month pages take none. A picture's sticker goes only on a note's page, for an image uploaded
-// for that page that no other sticker shows.
+// and month pages take none, and a picture's sticker goes only on a note's page.
 message StickerPlace {
   // A new UUID version 7, made by the device.
   string sticker_id = 1;
@@ -80,7 +78,8 @@ message StickerPlace {
   // The day it shows its item on, as in Sticker: required on a calendar page, and refused on any
   // other.
   string occurrence = 7;
-  // The image a picture's sticker shows. Empty for any other kind.
+  // The image a picture's sticker shows, uploaded for its page and shown by no other sticker. Empty
+  // for any other kind.
   string image_id = 8;
   // The words under a picture, trimmed, at most 500 Unicode code points, or empty for none. Empty for
   // any other kind.

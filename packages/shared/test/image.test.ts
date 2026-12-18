@@ -14,7 +14,6 @@ import {
 } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
-/** The start of a JPEG file: its start, an APP0 segment, and a baseline frame of this size. */
 function jpegOf(width: number, height: number, frame = 0xc0): Uint8Array {
   const app0 = [0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 1, 1, 0, 0, 1, 0, 1, 0, 0];
   const sof = [frame, 0x00, 0x11, 8, height >> 8, height & 0xff, width >> 8, width & 0xff, 3];

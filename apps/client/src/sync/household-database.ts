@@ -84,10 +84,9 @@ const nothingKept: KeptHousehold = {
   generation: "",
 };
 
-/** A device's copy of its member's household in SQLite, with the ink and the pictures' files of the
- *  pages it keeps, when each was last opened, and unsent changes and pictures. Writes are kept in
- *  order, in one transaction for each turn of the event loop, and all or none. If the database
- *  can't be opened, nothing is kept. */
+/** A device's copy of its member's household in SQLite, with the ink and pictures of the pages it
+ *  keeps, when each was last opened, and unsent changes and pictures. Writes are kept in order, in
+ *  one transaction for each turn of the event loop, all or none; nothing, if it can't be opened. */
 export class HouseholdDatabase implements HouseholdStore {
   /** The member's changes the household hasn't saved yet, which a rebuild keeps. */
   readonly unsent: UnsentChanges;

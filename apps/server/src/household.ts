@@ -236,10 +236,9 @@ export class Household extends DurableObject<Env> {
     this.#live.closed(socket);
   }
 
-  /** Takes silent devices off their pages and ends locks nobody types in, keeps the spaces' Google
-   *  calendars and their events in step with Google, copies the household to R2 when a copy is due,
-   *  and deletes pictures no sticker has shown for a while. Does nothing while a copy is being
-   *  loaded. */
+  /** Takes silent devices off their pages, ends locks nobody types in, keeps Google calendars in
+   *  step, copies the household to R2 when a copy is due and deletes pictures no sticker shows.
+   *  Does nothing while a copy is being loaded. */
   override alarm(): Promise<void> {
     return this.#alarm.run(async () => {
       if (this.#restoring()) return;

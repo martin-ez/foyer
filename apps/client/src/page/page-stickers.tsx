@@ -41,10 +41,9 @@ const turns: Partial<Record<Shape, number>> = {
 
 type Look = (typeof sizes.sticker)["twoLines" | "oneLine"];
 
-/** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. One
- *  whose item the member sees can be dragged, tapped to grow its item's layer out of it, and ticked
- *  if a task whose checkbox shows; one they can't see is drawn scribbled over, and stays put. A
- *  picture's can be dragged and tapped to open it. */
+/** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. A
+ *  picture's or one whose item the member sees can be dragged, tapped to open, and ticked if a task
+ *  whose checkbox shows; one whose item they can't see is drawn scribbled over, and stays put. */
 export function PageStickers({
   pageId,
   stickers,
