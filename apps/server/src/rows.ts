@@ -1,6 +1,14 @@
-import { create } from "@bufbuild/protobuf";
+import { create, fromBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { type BudgetKindName, budgetKindNamed } from "@foyer/shared";
+import {
+  BudgetDraftChangeKind,
+  BudgetDraftChangeSchema,
+  BudgetDraftSchema,
+  BudgetDraftTarget,
+  BudgetPlanSchema,
+  BudgetVersionSchema,
+} from "@foyer/shared/gen/foyer/budget/v1/budget_pb";
 import {
   GoogleConnectionSchema,
   GoogleConnectionState,
@@ -23,6 +31,12 @@ import { StickerKind, StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/s
 import { type Row, RowKind, RowSchema } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { TextBlockSchema, TextGroupSchema } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import {
+  draftItemOf,
+  draftLineOf,
+  type StoredItemFields,
+  type StoredLineFields,
+} from "./draft-fields";
 
 /** Which row devices hold: its kind and its id. */
 export type RowKey = {
@@ -40,7 +54,10 @@ export type RowKey = {
     | "other_calendar"
     | "other_event"
     | "list_line"
-    | "debt_statement";
+    | "debt_statement"
+    | "budget_draft"
+    | "budget_draft_change"
+    | "budget_version";
   id: string;
 };
 
@@ -74,6 +91,7 @@ const pulledTables = [
   ["items", "stickers", "completions", "tombstones", "hidden_rows"],
   ["text_groups", "text_blocks", "list_lines", "debt_statements"],
   ["other_calendars", "other_events"],
+  ["budget_drafts", "budget_draft_changes", "budget_versions"],
 ];
 
 /** The rows a member can see that changed after a cursor, oldest change first. The limit counts
@@ -238,6 +256,12 @@ function readCurrentRows(
         `${selectDebtStatements} WHERE debt_statements.id IN ${inJson}`,
         debtStatementRow,
       );
+    case "budget_draft":
+      return readAs(`${selectBudgetDrafts} WHERE id IN ${inJson}`, budgetDraftRow);
+    case "budget_draft_change":
+      return readAs(`${selectBudgetDraftChanges} WHERE id IN ${inJson}`, budgetDraftChangeRow);
+    case "budget_version":
+      return readAs(`${selectBudgetVersions} WHERE id IN ${inJson}`, budgetVersionRow);
   }
 }
 
@@ -385,6 +409,35 @@ type DebtStatementRow = {
   owner_id: string | null;
 };
 
+type BudgetDraftRow = {
+  id: string;
+  name: string;
+  made_by: string;
+  made_at: number;
+  closed_at: number | null;
+  seq: number;
+};
+
+type BudgetDraftChangeRow = {
+  id: string;
+  draft_id: string;
+  target: "item" | "line";
+  target_id: string;
+  change: "add" | "edit" | "remove";
+  fields: string;
+  seq: number;
+};
+
+type BudgetVersionRow = {
+  id: string;
+  draft_id: string;
+  draft_name: string;
+  made_by: string;
+  made_at: number;
+  plan: ArrayBuffer;
+  seq: number;
+};
+
 type TextGroupRow = {
   id: string;
   page_id: string;
@@ -507,6 +560,18 @@ const debtStatementColumns = `debt_statements.id, debt_statements.item_id, debt_
 const selectDebtStatements = `SELECT ${debtStatementColumns}, spaces.owner_id FROM debt_statements
   JOIN items ON items.id = debt_statements.item_id JOIN spaces ON spaces.id = items.space_id`;
 
+const budgetDraftColumns = "id, name, made_by, made_at, closed_at, seq";
+
+const selectBudgetDrafts = `SELECT ${budgetDraftColumns} FROM budget_drafts`;
+
+const budgetDraftChangeColumns = "id, draft_id, target, target_id, change, fields, seq";
+
+const selectBudgetDraftChanges = `SELECT ${budgetDraftChangeColumns} FROM budget_draft_changes`;
+
+const budgetVersionColumns = "id, draft_id, draft_name, made_by, made_at, plan, seq";
+
+const selectBudgetVersions = `SELECT ${budgetVersionColumns} FROM budget_versions`;
+
 const textGroupsWithOwner = `text_groups JOIN pages ON pages.id = text_groups.page_id
   ${joinPageSpace} WHERE (pages.kind != 'item' OR page_items.id IS NOT NULL)`;
 
@@ -603,6 +668,9 @@ const rowKinds = {
   other_event: RowKind.OTHER_EVENT,
   list_line: RowKind.LIST_LINE,
   debt_statement: RowKind.DEBT_STATEMENT,
+  budget_draft: RowKind.BUDGET_DRAFT,
+  budget_draft_change: RowKind.BUDGET_DRAFT_CHANGE,
+  budget_version: RowKind.BUDGET_VERSION,
 } as const;
 
 const googleConnectionStates = {
@@ -657,6 +725,16 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     (statement) => statement.item_id,
     seenAmong(seenItemsAmong),
   ).map(debtStatementRow);
+  const budgetDrafts = changedIn<BudgetDraftRow>("budget_drafts", budgetDraftColumns).map(
+    budgetDraftRow,
+  );
+  const budgetDraftChanges = changedIn<BudgetDraftChangeRow>(
+    "budget_draft_changes",
+    budgetDraftChangeColumns,
+  ).map(budgetDraftChangeRow);
+  const budgetVersions = changedIn<BudgetVersionRow>("budget_versions", budgetVersionColumns).map(
+    budgetVersionRow,
+  );
   const googleConnections = readAll<GoogleConnectionRow>(
     sql,
     `${selectGoogleConnections} WHERE seq > ? AND seq <= ? AND member_id = ?`,
@@ -712,6 +790,9 @@ function rowsBetween(sql: SqlStorage, memberId: string, after: number, upTo: num
     ...stickers,
     ...completions,
     ...debtStatements,
+    ...budgetDrafts,
+    ...budgetDraftChanges,
+    ...budgetVersions,
     ...googleConnections,
     ...textGroups,
     ...textBlocks,
@@ -901,6 +982,64 @@ function debtStatementRow(statement: DebtStatementRow): VisibleRow {
       row: { case: "debtStatement", value },
     }),
     visibleTo: statement.owner_id,
+  };
+}
+
+function budgetDraftRow(draft: BudgetDraftRow): VisibleRow {
+  const value = create(BudgetDraftSchema, {
+    id: draft.id,
+    name: draft.name,
+    madeBy: draft.made_by,
+    madeAt: timestampFromMs(draft.made_at),
+    ...(draft.closed_at === null ? {} : { closedAt: timestampFromMs(draft.closed_at) }),
+  });
+  return {
+    row: create(RowSchema, { seq: BigInt(draft.seq), row: { case: "budgetDraft", value } }),
+    visibleTo: null,
+  };
+}
+
+const draftTargets = { item: BudgetDraftTarget.ITEM, line: BudgetDraftTarget.LINE } as const;
+
+const draftChangeKinds = {
+  add: BudgetDraftChangeKind.ADD,
+  edit: BudgetDraftChangeKind.EDIT,
+  remove: BudgetDraftChangeKind.REMOVE,
+} as const;
+
+function budgetDraftChangeRow(change: BudgetDraftChangeRow): VisibleRow {
+  const stored: unknown = JSON.parse(change.fields);
+  const value = create(BudgetDraftChangeSchema, {
+    id: change.id,
+    draftId: change.draft_id,
+    targetId: change.target_id,
+    target: draftTargets[change.target],
+    change: draftChangeKinds[change.change],
+    fields:
+      change.change === "remove"
+        ? { case: undefined }
+        : change.target === "item"
+          ? { case: "item", value: draftItemOf(stored as StoredItemFields) }
+          : { case: "line", value: draftLineOf(stored as StoredLineFields) },
+  });
+  return {
+    row: create(RowSchema, { seq: BigInt(change.seq), row: { case: "budgetDraftChange", value } }),
+    visibleTo: null,
+  };
+}
+
+function budgetVersionRow(version: BudgetVersionRow): VisibleRow {
+  const value = create(BudgetVersionSchema, {
+    id: version.id,
+    draftId: version.draft_id,
+    draftName: version.draft_name,
+    madeBy: version.made_by,
+    madeAt: timestampFromMs(version.made_at),
+    plan: fromBinary(BudgetPlanSchema, new Uint8Array(version.plan)),
+  });
+  return {
+    row: create(RowSchema, { seq: BigInt(version.seq), row: { case: "budgetVersion", value } }),
+    visibleTo: null,
   };
 }
 

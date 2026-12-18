@@ -1,7 +1,7 @@
 # How does the budget work?
-Decided in #876, #877 and #884
+Decided in #876, #877, #878 and #884
 
-**Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, or the household's currency, or working out what a budget item comes to in a month or what a Debt owes.
+**Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
 **Answer:**
 - **Foyer plans the household's money; it doesn't track spending.** It stores what is expected to come in and go out, never what was actually spent, and no accounts. A bill whose amount changes keeps one estimate.
@@ -50,6 +50,17 @@ Decided in #876, #877 and #884
   - The household's own headings are lines at the top of the Budget space's list (`what-does-a-spaces-list-hold.md`). Each says the section it's in with `budget_kind`, which the household requires on a line at the top of the Budget space's list and refuses on every other line. Own headings carry no sum.
   - A line in the Budget space keeps its parent: lines at the top stay in their section's place, and lines under a budget item stay in its document. A line there never turns into a task.
   - Showing the list is built in #879.
+- **Drafts: the household tries changes to the plan without changing it.**
+  - A draft is a row of `budget_drafts`: `id`, made by the device; `name`, trimmed, never blank and at most 100 characters; `made_by` and `made_at`; and `closed_at`, set when it's made the plan. Several can be open at once, and every member sees and changes each of them.
+  - It holds only its changes, never a copy of the plan: one row of `budget_draft_changes` for each item or line it adds, changes or removes, with `target` (`item` or `line`), `target_id`, `change` (`add`, `edit` or `remove`) and only the fields it sets. Each field keeps the time and id of the change that set it last, and the change made last wins. An added item or line takes `target_id` as its id when the draft is made the plan.
+  - Devices lay a draft over the plan as it is now, so a draft whose plan changed under it is kept. Where the plan changed a field the draft changes too, the draft's value shows with the plan's struck through beside it. A change to an item or line deleted since is dropped, and the draft says so.
+  - The plan, Today and the calendar don't change until a draft is made the plan. Then its changes are applied together as the changes they stand for, as if a member made them, and the draft is closed, keeping its changes. If one of them is refused, nothing is applied and the draft stays open. Other open drafts stay open over the new plan.
+  - A draft thrown away is deleted with its changes, and changes nothing.
+- **Every earlier plan is kept,** as a row of `budget_versions`: the plan as it was just before a draft was made the plan, with `draft_id`, `draft_name`, `made_by` and `made_at`. `plan` holds its budget items, its lines and each Debt's latest statement, with the one before that gives a rate when the latest keeps the rate before. Putting one back opens a new draft of the differences:
+  - What the plan no longer has is added again, with new ids; what it has that the earlier plan didn't is removed; and what both have but differs is changed.
+  - A Debt's statements record what a lender said, so they're put back only with a Debt added again.
+  - Due dates move on as bills are paid, so a due date differs only if the earlier plan's, moved on by its rule to the device's today, isn't the plan's now.
+- Showing drafts and earlier plans is built in #885.
 - **The household's currency:** one, an ISO 4217 code in `household.currency`, with no setting and no way to change it.
   - The household takes it, once, from the languages the browser or app asks for (`Accept-Language`), at the first sign-in or sync connection whose languages name a region with a currency of its own. A language without a region, such as `fr`, counts as the region it's most used in. A household that already existed takes it as soon as a member's browser connects.
   - Devices receive it as the Budget space's `currency`, empty until it's taken. It gives everyone the same symbol and the number of digits in a minor unit.
@@ -63,7 +74,10 @@ Decided in #876, #877 and #884
   - `ListLineCreate`'s `budget_kind`, as above.
   - `DebtSetStatement {statement_id, item_id, on, balance, rate}`, with `rate` left out to keep the one before. A device changing only the rate from a day sends the balance it works out for that day.
   - `DebtDeleteStatement {statement_id}`, whoever set it.
-- Devices receive budget items as `Item` with `budget_kind`, `amount` and `paid_by_hand`, lines as `ListLine` with `budget_kind`, statements as `DebtStatement`, and the Budget space as `Space` with `currency`.
+  - `DraftCreate {draft_id, name}`, `DraftRename {draft_id, name}`, `DraftDiscard {draft_id}` and `DraftApply {draft_id}`.
+  - `DraftChange {draft_id, target_id, target, change, fields}`, merging into what the draft already does to that item or line, and `DraftUndoChange {draft_id, target_id}`, which takes it back.
+  - `DraftFromVersion {draft_id, version_id, name, on}`, with `on` the device's today.
+- Devices receive budget items as `Item` with `budget_kind`, `amount` and `paid_by_hand`, lines as `ListLine` with `budget_kind`, statements as `DebtStatement`, drafts as `BudgetDraft` and `BudgetDraftChange`, earlier plans as `BudgetVersion`, and the Budget space as `Space` with `currency`.
 
 **Why:**
 - The household wants to see where its money is meant to go each month, not keep accounts; tracking what was spent is a different, heavier job.
@@ -74,6 +88,8 @@ Decided in #876, #877 and #884
 - Fixed kinds keep every household's plan in the same shape, and headings inside a kind let a household group its own items.
 - A lender's statement is how a household knows what it owes. Working the rest out from the payments the budget already plans keeps the balance current without tracking payments, which Foyer doesn't do, and an automatic payment is never ticked.
 - Keeping every statement lets drafts and earlier plans be worked out as they stood on their day.
+- A household plans changes together and over days, such as a move or a new job, while the bills keep being paid. A draft that holds only its changes stays right as the plan moves under it, and keeping the plan unchanged until it's made the plan keeps Today and the calendar true meanwhile.
+- Keeping every earlier plan, and putting one back through a draft, lets the household undo a change to the plan as deliberately as it made it.
 - Interest at a twelfth of the yearly rate a month is simple enough to follow by hand, and the item's document says it's "worked out monthly".
 
 **Rejected:**
@@ -86,4 +102,7 @@ Decided in #876, #877 and #884
 - A `description` field: an item's words live in its document, as a task's do since #772.
 - Counting only ticked payments: Foyer plans and doesn't track, and automatic payments are never ticked.
 - Keeping only a Debt's latest statement: drafts and earlier plans need the balance as it stood on their day.
+- A draft as a copy of the whole plan: it would go stale as soon as the plan changed under it.
+- Throwing away a draft whose plan changed under it: the owner wants it kept, laid over the current plan.
+- Keeping only some earlier plans: the owner wants every one kept.
 - Requiring a statement when a Debt is made: the owner wants its balance set now or later, from its document.

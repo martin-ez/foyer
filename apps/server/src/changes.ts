@@ -18,6 +18,16 @@ import {
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { spaceIsArchived, touchesArchivedSpace } from "./archived";
 import { setItemAmount, setItemBudgetKind, setItemPaidByHand } from "./budget";
+import {
+  applyDraft,
+  changeDraft,
+  createDraft,
+  discardDraft,
+  draftFromVersion,
+  itemsInDraftsApplied,
+  renameDraft,
+  undoDraftChange,
+} from "./budget-drafts";
 import { dayPagesHolding, itemsOfRows, settleCalendarStickers } from "./calendar-stickers";
 import { tickTask, tickTasksTogether, untickTask } from "./completions";
 import { deleteDebtStatement, setDebtStatement } from "./debts";
@@ -79,7 +89,9 @@ export function applyPush(
   writerOf: WriterOf = nobodyWriting,
 ): PushOutcome {
   const outcome: PushOutcome = { results: [], changed: [], unchanged: [] };
-  const dayPages = dayPagesHolding(storage.sql, ...namedIn(push.changes));
+  const [items, stickers] = namedIn(push.changes);
+  const drafted = itemsInDraftsApplied(storage.sql, push.changes);
+  const dayPages = dayPagesHolding(storage.sql, [...items, ...drafted], stickers);
   for (const action of actionsOf(push.changes)) {
     const outcomes = applyAction(storage, memberId, action, now, writerOf);
     for (const [index, change] of action.entries()) {
@@ -352,6 +364,20 @@ function applyChange(
       return setDebtStatement(sql, memberId, setter, change.change.value);
     case "debtDeleteStatement":
       return deleteDebtStatement(sql, memberId, change.change.value);
+    case "draftCreate":
+      return createDraft(sql, memberId, setter, change.change.value);
+    case "draftRename":
+      return renameDraft(sql, setter, change.change.value);
+    case "draftChange":
+      return changeDraft(sql, setter, change.change.value);
+    case "draftUndoChange":
+      return undoDraftChange(sql, change.change.value);
+    case "draftDiscard":
+      return discardDraft(sql, change.change.value);
+    case "draftApply":
+      return applyDraft(sql, memberId, setter, change.change.value, now);
+    case "draftFromVersion":
+      return draftFromVersion(sql, memberId, setter, change.change.value);
     case "eventSetTime":
       return setEventTime(sql, memberId, setter, change.change.value);
     case "itemSetTime": {

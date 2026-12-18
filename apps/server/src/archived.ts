@@ -61,6 +61,13 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case undefined:
     case "spaceCreate":
     case "spaceSetArchived":
+    case "draftCreate":
+    case "draftRename":
+    case "draftChange":
+    case "draftUndoChange":
+    case "draftDiscard":
+    case "draftApply":
+    case "draftFromVersion":
       return [];
     case "spaceRename":
     case "spaceSetColour":
