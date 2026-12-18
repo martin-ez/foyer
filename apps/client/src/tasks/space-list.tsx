@@ -59,6 +59,7 @@ import {
 } from "./list-document";
 import { ListOnLane, useListLive } from "./list-live";
 import { SecondLine } from "./list-row";
+import { ListSections } from "./list-sections";
 import { currentOccurrence } from "./repeats";
 import { type RowDetail, rowDetails } from "./row-details";
 import { tickedSinceShown, whoTicked } from "./task-lists";
@@ -66,8 +67,9 @@ import { useTick } from "./ticking";
 import { useTaskWords, WrittenTask } from "./written-task";
 
 /** A space's list, named `name`, as one document read and typed in place: text, headings, tasks,
- *  and notes and events that open when tapped. Typing waits until the device is up to date, and an
- *  `archived` space never changes. Ticks keep their place, and the capture's tasks land on it. */
+ *  and notes and events that open when tapped, then the space's notes and events to look up.
+ *  Typing waits until the device is up to date, and an `archived` space never changes. Ticks keep
+ *  their place, and the capture's tasks land on it. */
 export function SpaceList({
   spaceId,
   name,
@@ -496,6 +498,7 @@ export function SpaceList({
           onWritten={(words, typingIn) => writeTask(shown.at(-1)?.id ?? null, words, typingIn)}
         />
       ) : null}
+      <ListSections spaceId={spaceId} />
       {asking ? (
         <Question
           question={

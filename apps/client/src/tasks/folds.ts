@@ -43,8 +43,8 @@ function keep(memberId: string, folded: ReadonlySet<string>): void {
   for (const listener of listeners) listener();
 }
 
-/** Calls `listener` whenever a fold changes which items or headings are folded, until the function
- *  it returns is called. */
+/** Calls `listener` whenever a fold changes which items, headings or sections are folded, until the
+ *  function it returns is called. */
 export function onFoldsChanged(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -121,4 +121,36 @@ function headingFoldsIn(kept: unknown): HeadingFolds {
 
 function idsIn(kept: unknown): string[] {
   return Array.isArray(kept) ? kept.filter((id) => typeof id === "string") : [];
+}
+
+/** A section a space's list ends with: its notes, or its events. */
+export type ListSection = "notes" | "events";
+
+/** The name a space's section goes by among those a member opened. */
+export function sectionKey(spaceId: string, section: ListSection): string {
+  return `${spaceId}/${section}`;
+}
+
+let sectionsHeld: { memberId: string; open: ReadonlySet<string> } | null = null;
+
+/** The sections at the end of spaces' lists that the member opened on this device, by
+ *  `sectionKey`, read from what the device kept the first time they're asked for: every other one
+ *  is folded. It's the same set until one opens or folds. */
+export function openSectionsOf(memberId: string): ReadonlySet<string> {
+  if (sectionsHeld?.memberId !== memberId) {
+    sectionsHeld = { memberId, open: new Set(idsIn(readFolded("sections", memberId))) };
+  }
+  return sectionsHeld.open;
+}
+
+/** Opens a space's section, or folds it, and keeps which sections are open on this device. */
+export function openSection(memberId: string, key: string, open: boolean): void {
+  const was = openSectionsOf(memberId);
+  if (was.has(key) === open) return;
+  const now = new Set(was);
+  if (open) now.add(key);
+  else now.delete(key);
+  sectionsHeld = { memberId, open: now };
+  void keepFolded("sections", memberId, [...now]);
+  for (const listener of listeners) listener();
 }
