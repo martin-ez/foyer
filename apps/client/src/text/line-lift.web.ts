@@ -5,9 +5,8 @@ import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
 import { type LiftedBy, type LineLift, liftSlop } from "./line-lifting";
 
 /** Lets a finger or a mouse lift a line by holding it still, or a pointer by its grip as soon as it
- *  moves, even off the grip. Until then, a touch scrolls or swipes, a mouse selects, and the grip
- *  is tapped as usual; once a line is let go, the click that follows does nothing, and a finger
- *  that lifted it doesn't put the caret in it, which would bring up the keyboard. */
+ *  moves, even off the grip. Until then, a touch scrolls or swipes, a mouse selects and the grip is
+ *  tapped; letting go of a lifted line neither clicks it nor, by a finger, puts the caret in it. */
 export function useLineLift(
   lift: LineLift,
   enabled: boolean,
