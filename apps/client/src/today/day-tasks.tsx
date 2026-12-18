@@ -1,9 +1,10 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { useLayout } from "../design/styles";
 import { sizes, spacing } from "../design/tokens";
 import { memberColour } from "../people/members";
+import { DragScrollView } from "../shell/drag-scroll";
 import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
 import { clearOfPile } from "../shell/pile-places";
@@ -77,7 +78,7 @@ export function DayTasks({
   const named = todayTitle(day, today);
 
   return (
-    <ScrollView
+    <DragScrollView
       style={styles.fill}
       scrollEnabled={!holding}
       contentContainerStyle={[
@@ -106,7 +107,7 @@ export function DayTasks({
       {day === today ? (
         <AllDoneNote written={allDone.written} colour={memberColour(member.id, state.members)} />
       ) : null}
-    </ScrollView>
+    </DragScrollView>
   );
 }
 

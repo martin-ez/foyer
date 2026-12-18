@@ -6,8 +6,8 @@ import { titleOf } from "../notebook/notes";
 import { stickersOn } from "./sticker-layout";
 
 /** What a blank sticker can become: an item the member sees, with its space when it's another
- *  than the page's, or a new task, note or event titled with the sticker's words, which asks when
- *  it happens first if `asksTime`. */
+ *  than the page's, a new task, note or event titled with the sticker's words, which asks when it
+ *  happens first if `asksTime`, or an image picked on the device, captioned with its words. */
 export type StickChoice =
   | { readonly kind: "item"; readonly item: Item; readonly space?: Space }
   | {
@@ -15,10 +15,18 @@ export type StickChoice =
       readonly makes: "task" | "note" | "event";
       readonly title: string;
       readonly asksTime: boolean;
-    };
+    }
+  | { readonly kind: "image" };
 
-/** Choices under a heading, such as the page's space's name. */
-export type StickSection = { readonly heading: string; readonly choices: readonly StickChoice[] };
+/** A choice that sticks an item, one there is or a new one. */
+export type ItemChoice = Exclude<StickChoice, { kind: "image" }>;
+
+/** Choices under a heading, such as the page's space's name, or under a line across the list when
+ *  it has none. */
+export type StickSection = {
+  readonly heading: string | null;
+  readonly choices: readonly StickChoice[];
+};
 
 /** Where a blank sticker lies, and what the household holds that it could become. */
 export type StickingOn = {
@@ -87,6 +95,12 @@ export function stickChoices(
     ...section("Other spaces", elsewhere),
   ];
   return makeFirst ? [...made, ...found] : [...found, ...made];
+}
+
+/** The choices of `sections`, and last, under a line, an image picked on the device, which a note's
+ *  page always offers. */
+export function withImage(sections: readonly StickSection[]): readonly StickSection[] {
+  return [...sections, { heading: null, choices: [{ kind: "image" }] }];
 }
 
 /** Where a blank sticker on a day's page lies, and what it can become there. */

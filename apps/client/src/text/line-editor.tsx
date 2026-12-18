@@ -36,12 +36,14 @@ import {
   travelPace,
 } from "../design/tokens";
 import { FieldHandwriting } from "../ink/field-handwriting";
+import { type ScrollingDrag, useDragScroll } from "../shell/drag-scroll";
 import { inertOnWeb } from "../shell/inert";
 import { BesideWords } from "../tasks/beside-words";
 import { KindMark } from "../tasks/list-row";
 import { OpenBeside } from "../tasks/open-button";
 import { RingTick, StrikeThrough, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { fieldWidth, wordsHeight } from "./field-height";
+import { FocusKeptFromLift } from "./lift-focus";
 import {
   type LaidOutLine,
   type LineLanding,
@@ -58,7 +60,7 @@ import type { LineLift, WindowPoint } from "./line-lifting";
 import { useLineSwipe } from "./line-swipe";
 import { InScreenPoints, KindsMenu, LineHandle, LineMenuOf, WordsStrip } from "./line-tools";
 import type { LineMenu, LineTyping } from "./line-typing";
-import { isTyped, type Line, type LineKind, liftedWith, takesStyles } from "./lines";
+import { isTyped, type Line, type LineKind, liftedWith, strikes, takesStyles } from "./lines";
 import { listMarkers } from "./text-groups";
 import { useTypingStrip } from "./typing-strip";
 import { type LiveTyping, noWriters, WriterCaret, WriterMark, type Writers } from "./writer-mark";
@@ -157,6 +159,7 @@ export function LineEditor({
   scale = unscaled,
   toolScale = 1,
   doneBy = notDone,
+  inkOf = ownInk,
   more = holdsNoMore,
   below = nothingBelow,
   after = nothingBelow,
@@ -178,8 +181,12 @@ export function LineEditor({
   editable: boolean;
   scale?: () => number;
   toolScale?: number;
-  /** Whoever ticked the task `lineId`, whose ink strikes it, or null while it isn't done. */
+  /** Whoever ticked the task `lineId`, whose ink strikes it, or the ink striking out a budget item
+   *  `lineId`, or null while it isn't done or struck out. */
   doneBy?: (lineId: string) => string | null;
+  /** The ink the words of `lineId` are written in, where it isn't the looks' own, such as the
+   *  Pencil's blue of what a draft adds, or null for the looks' own. */
+  inkOf?: (lineId: string) => string | null;
   /** Whether opening the task `lineId` shows more than the lines here do, such as its document's
    *  text, which keeps its open button shown, rather than only near it. */
   more?: (lineId: string) => boolean;
@@ -309,7 +316,8 @@ export function LineEditor({
                 writer={writer}
                 writers={writers}
                 scale={scale}
-                done={line.kind === "task" ? doneBy(line.id) : null}
+                done={strikes(line) ? doneBy(line.id) : null}
+                wordsInk={inkOf(line.id)}
                 below={below(line)}
                 after={after(line)}
                 beside={besideOf(shown, line.id === hovered || line.id === caretLineId)}
@@ -503,6 +511,7 @@ function useLineLifting(
   doneBy: (lineId: string) => string | null,
 ): LineLifting {
   const carry = useCarrying();
+  const dragScroll = useDragScroll();
   const [lifted, setLifted] = useState<Lifting | null>(null);
   const live = useRef<Lifting | null>(null);
   const serial = useRef(0);
@@ -510,8 +519,10 @@ function useLineLifting(
   const [laidOut] = useState(() => new Map<string, LaidOut>());
   const [views] = useState(() => new Map<string, HostInstance>());
   const [at] = useState(() => ({ x: new Motion(0), y: new Motion(0) }));
-  const latest = useRef({ typing, looks, scale, doneBy, carry });
-  latest.current = { typing, looks, scale, doneBy, carry };
+  const scrolling = useRef<{ drag: ScrollingDrag; lineId: string; at: WindowPoint } | null>(null);
+  const latest = useRef({ typing, looks, scale, doneBy, carry, dragScroll });
+  latest.current = { typing, looks, scale, doneBy, carry, dragScroll };
+  useEffect(() => () => scrolling.current?.drag.end(), []);
 
   const show = (next: Lifting | null) => {
     live.current = next;
@@ -524,9 +535,11 @@ function useLineLifting(
     at.x.set(0);
     at.y.set(0);
   };
+  const scrolledBy = () => scrolling.current?.drag.scrolled() ?? 0;
   const byOf = (now: Lifting, point: WindowPoint): LinePoint => {
     const points = latest.current.scale() || 1;
-    return { x: (point.x - now.from.x) / points, y: (point.y - now.from.y) / points };
+    const y = point.y - now.from.y + scrolledBy();
+    return { x: (point.x - now.from.x) / points, y: y / points };
   };
   const cornerOf = (now: Lifting, by: LinePoint): LinePoint => ({
     x: by.x,
@@ -640,6 +653,12 @@ function useLineLifting(
       at.y.set(0);
       feel("lift");
       show(now);
+      scrolling.current?.drag.end();
+      const drag = latest.current.dragScroll?.start(() => {
+        const was = scrolling.current;
+        if (was) liftOf(was.lineId).dragged(was.at);
+      });
+      scrolling.current = drag ? { drag, lineId, at: point } : null;
       if (!item || !tray) return;
       const points = latest.current.scale() || 1;
       const indent = (current.lines[range.first]?.depth ?? 0) * shown.step * points;
@@ -671,6 +690,11 @@ function useLineLifting(
         at.x.set(by.x);
         at.y.set(by.y);
       }
+      if (scrolling.current?.lineId === lineId) {
+        scrolling.current.at = point;
+        const tray = latest.current.carry;
+        scrolling.current.drag.follow(point, now.carried ? tray?.top() : null);
+      }
       const land = landingAt(now, point);
       if (sameLanding(land, now.landing)) return;
       if (typeof land === "object" && typeof now.landing === "object") {
@@ -681,6 +705,7 @@ function useLineLifting(
     dropped: (point) => {
       const now = heldNow(lineId);
       if (!now) return;
+      scrolling.current?.drag.end();
       const by = byOf(now, point);
       const land = sameAsLifted(now) ? landingAt(now, point) : homeOf(now);
       const { carry: tray, typing: current } = latest.current;
@@ -690,7 +715,7 @@ function useLineLifting(
         const points = latest.current.scale() || 1;
         const went = tray.drop(point, {
           x: now.from.x + lands.x * points,
-          y: now.from.y + lands.y * points,
+          y: now.from.y + lands.y * points - scrolledBy(),
         });
         if (went === "list" && typeof land === "object") {
           current.land(now.lineId, land.to, land.depth);
@@ -704,6 +729,7 @@ function useLineLifting(
     cancelled: () => {
       const now = heldNow(lineId);
       if (!now) return;
+      scrolling.current?.drag.end();
       const { carry: tray } = latest.current;
       if (now.carried && tray) {
         tray.cancel();
@@ -725,6 +751,8 @@ function useLineLifting(
 }
 
 const gripTapsLetGoForMs = 300;
+
+const focusGivenBackAfterLetGoMs = Platform.OS === "web" ? 0 : 500;
 
 function sameLanding(one: LineLanding, other: LineLanding): boolean {
   if (typeof one === "string" || typeof other === "string") return one === other;
@@ -796,11 +824,12 @@ function byMouse(event: PointerEvent): boolean {
 }
 
 function openFromHandle(menu: LineMenu): boolean {
-  return menu.kind === "line" || menu.from === "handle";
+  return menu.kind === "line" || menu.from === "handle" || menu.from === "add";
 }
 
 const unscaled = () => 1;
 const notDone = () => null;
+const ownInk = () => null;
 const holdsNoMore = () => false;
 const nothingBelow = () => null;
 const nothingBeside = () => null;
@@ -831,6 +860,7 @@ function EditedLine({
   writers,
   scale,
   done,
+  wordsInk,
   below,
   after,
   beside,
@@ -857,6 +887,7 @@ function EditedLine({
   writers: Writers;
   scale: () => number;
   done: string | null;
+  wordsInk: string | null;
   below: ReactNode;
   after: ReactNode;
   beside: (words: TextStyle) => ReactNode;
@@ -1047,11 +1078,27 @@ function EditedLine({
     },
     editable && !moving.hidden,
   );
-  const hold = useLineLift(moving.lift, editable, "hold");
-  const grip = useLineLift(moving.lift, editable, "grip");
+  const [kept] = useState(() => new FocusKeptFromLift(focusGivenBackAfterLetGoMs));
+  const lift: LineLift = {
+    ...moving.lift,
+    lifted: (at) => {
+      kept.lifted(line.id, typing.focused ? typing.caret() : null);
+      moving.lift.lifted(at);
+    },
+    dropped: (at) => {
+      kept.letGo(Date.now());
+      moving.lift.dropped(at);
+    },
+    cancelled: () => {
+      kept.letGo(Date.now());
+      moving.lift.cancelled();
+    },
+  };
+  const hold = useLineLift(lift, editable, "hold");
+  const grip = useLineLift(lift, editable, "grip");
 
   const lineHeight = look.lineHeight;
-  const words = wordsOf(look, looks, done !== null);
+  const words = wordsOf(look, looks, done !== null, wordsInk);
   const markerLook: TextStyle = {
     ...words,
     color: looks.markerColour ?? words.color,
@@ -1061,7 +1108,8 @@ function EditedLine({
   };
   const { menu } = tools;
   const kinds = menu?.kind === "kinds" ? menu : null;
-  const fromHandle = menu !== null && (menu.kind === "line" || menu.from === "handle");
+  const fromHandle = menu !== null && openFromHandle(menu);
+  const adding = menu?.kind === "kinds" && menu.from === "add";
   const raised = isRaised(tools);
   return (
     <View
@@ -1110,8 +1158,9 @@ function EditedLine({
                         shown={tools.handle}
                         words={line.text}
                         open={menu?.kind === "line"}
+                        adding={adding}
                         grip={grip}
-                        onAdd={() => typing.addBelow(line.id)}
+                        onAdd={() => (adding ? typing.closeMenu() : typing.add(line.id))}
                         onGrip={() => {
                           if (moving.gripTapped()) return;
                           if (menu?.kind === "line") typing.closeMenu();
@@ -1225,7 +1274,12 @@ function EditedLine({
                               placeholderTextColor={colours.outline}
                               accessibilityLabel={lineKindNames[line.kind]}
                               onChangeText={(text) => typing.change(line.id, text)}
-                              onFocus={() => typing.focus(line.id)}
+                              onFocus={() => {
+                                const goes = kept.focused(Date.now());
+                                if (goes === "stays") typing.focus(line.id);
+                                else if (goes) typing.caretAt(goes.lineId, goes.selection);
+                                else input.current?.blur();
+                              }}
                               onBlur={() => typing.leave(line.id)}
                               onSelectionChange={({ nativeEvent }) =>
                                 typing.select(line.id, nativeEvent.selection)
@@ -1257,7 +1311,7 @@ function EditedLine({
                             />
                           </Handwritten>
                         ) : null}
-                        {line.kind === "task" ? (
+                        {strikes(line) ? (
                           <StrikeThrough text={line.text} look={words} ink={ink} />
                         ) : null}
                         {writer !== null && liveCaret !== null ? (

@@ -41,7 +41,10 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
      WHERE debt_statements.id = ?`,
   );
   const ofSticker = of(
-    "SELECT items.space_id FROM stickers JOIN items ON items.id = stickers.item_id WHERE stickers.id = ?",
+    `SELECT coalesce(items.space_id, spaces.id) FROM stickers
+     LEFT JOIN items ON items.id = stickers.item_id
+     JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
+     WHERE stickers.id = ?`,
   );
   const ofPage = of(`SELECT spaces.id FROM pages ${joinPageSpace} WHERE pages.id = ?`);
   const ofGroup = of(

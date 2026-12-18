@@ -66,6 +66,7 @@ Build views from the building blocks below, never from React Native's own or fro
 - **Fields:** `Field` from `src/design/field.tsx` wherever people type, except on a page, never a bare `TextInput`.
 - **Motion:** a move that runs on its own, such as a slide, a fade or paper growing, goes through `Motion` and `MovedView` from `src/design/motion-value.tsx`, and a finger moves one with `Motion.set`. `moveAt`, `letGo` and `useLift` from `src/design/motion.ts` are for what `Motion` can't do yet, such as springs. Never `Animated.timing`, `Animated.spring` or `Easing`.
 - **Dragging paper** along one line: `PaperDrag` from `src/design/paper-drag.ts`, never a drag of your own.
+- **A list whose rows or lines are dragged** scrolls in a `DragScrollView` from `src/shell/drag-scroll.tsx`, never a bare `ScrollView`, so that it scrolls under a row held at its edges, and a drag in it follows `useDragScroll()`.
 - **Pictures:** drawn with views in `src/design/pictures.tsx`, by their marks on the boards' 24-point grid, never image files.
 - **Menus:** `src/design/menu.tsx`. **A view's title row:** `TitleRow` from `src/shell/title-row.tsx`.
 - **Sheets:** `Sheet` from `src/shell/sheets.tsx`. **Questions**, always asked before something changes: `Question` from `src/shell/question.tsx`. **Undo** and short messages: `useOfferUndo()` from `src/shell/undo-message.tsx`.

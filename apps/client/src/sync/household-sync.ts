@@ -3,11 +3,13 @@ import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   afterPlan,
   type Box,
+  budgetDraftNameProblem,
   budgetKindName,
   budgetRule,
   byPosition,
   calendarPageOf,
   canBePaidByHand,
+  changesBackTo,
   type DayClock,
   type DayShowing,
   dayPageId,
@@ -20,11 +22,14 @@ import {
   freeSpaceName,
   guidesNamed,
   hasDueDate,
+  imageStickerSize,
   isId,
   isSpaceColour,
   itemPageId,
   itemTitleProblem,
+  latestStatements,
   layOutDayPage,
+  limitImageCaption,
   minutesOf,
   monthPageSize,
   nameClashProblem,
@@ -53,10 +58,17 @@ import {
   weekPageSize,
   writeBlockMarkdown,
 } from "@foyer/shared";
-import type {
-  BudgetDraft,
-  BudgetDraftChange,
-  BudgetVersion,
+import {
+  type BudgetDraft,
+  type BudgetDraftChange,
+  BudgetDraftChangeKind,
+  BudgetDraftChangeSchema,
+  BudgetDraftSchema,
+  BudgetDraftTarget,
+  BudgetPlanSchema,
+  type BudgetVersion,
+  type DraftChange,
+  type DraftChangeSchema,
 } from "@foyer/shared/gen/foyer/budget/v1/budget_pb";
 import type {
   GoogleConnection,
@@ -104,6 +116,7 @@ import {
   type TextGroup,
   TextGroupSchema,
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { layDraft } from "../budget/drafts";
 import { boundsOf } from "../ink/stroke-outline";
 import { guidesBefore, notebookPages, pagesOfNote, titleOf } from "../notebook/notes";
 import { localToday, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
@@ -134,6 +147,20 @@ export type AddedTask = {
   time?: number | null;
   words?: string;
   repeat?: { rule: RepeatRule | null; from: RepeatFrom };
+};
+
+/** A budget item as the capture adds it: its kind, amount in minor units, how often it comes, its
+ *  due date, empty for a Budget, and whether it's paid by hand. `words` start its document,
+ *  `position` places it among its kind's lines, and a Debt's `statement` sets its balance. */
+export type AddedBudgetItem = {
+  budgetKind: BudgetKind;
+  amount: bigint;
+  repeat: RepeatRule;
+  date: string;
+  paidByHand: boolean;
+  words?: string;
+  position?: string;
+  statement?: { on: string; balance: bigint; rate?: number };
 };
 
 /** Where an item lies: its space, the item it's under, or empty at the top of its space, and its
@@ -172,13 +199,23 @@ export type ListEdit =
 import { LiveLane } from "./live-lane";
 
 /** The household's Budget space, its budget items, the lines of its list and its Debts'
- *  statements, each by id. */
+ *  statements, its drafts, open and made the plan, with their changes, and its earlier plans, each
+ *  by id. */
 export type BudgetState = {
   space: Space;
   items: ReadonlyMap<string, Item>;
   listLines: ReadonlyMap<string, ListLine>;
   debtStatements: ReadonlyMap<string, DebtStatement>;
+  drafts: ReadonlyMap<string, BudgetDraft>;
+  draftChanges: ReadonlyMap<string, BudgetDraftChange>;
+  versions: ReadonlyMap<string, BudgetVersion>;
 };
+
+/** What a draft does to one item or line, as `DraftChange` says, for any draft. */
+export type DraftChangeInit = Omit<
+  MessageInitShape<typeof DraftChangeSchema>,
+  "draftId" | "$typeName"
+>;
 
 /** Where the device stands with the household. It stops connecting once `signed-out`, when the
  *  session has ended, and once `another-member`, when its connection carries another member's
@@ -238,6 +275,10 @@ export type SyncState = {
   otherCalendars: ReadonlyMap<string, OtherCalendar>;
   /** The events of those calendars, by id, painted on the member's Calendar and never changed. */
   otherEvents: ReadonlyMap<string, OtherEvent>;
+  /** The files of the pictures the member stuck on pages from this device since it launched, and
+   *  of those stuck before that it hasn't sent yet, by image id. Only this device shows a picture
+   *  that's still waiting to be sent. */
+  picturesHere: ReadonlyMap<string, PictureHere>;
   /** How many changes the household hasn't saved yet. */
   unsaved: number;
   /** A sentence for each change the household refused, which the device undid. */
@@ -342,6 +383,45 @@ export type HouseholdStore = {
   startOver(generation: string): void;
 };
 
+/** A picture picked on the device, shrunk into the two JPEGs the household keeps of it, with its
+ *  shape in pixels. */
+export type PickedPicture = {
+  picture: Uint8Array;
+  thumbnail: Uint8Array;
+  width: number;
+  height: number;
+};
+
+/** A picture's files that the device holds for a page until the household has them. */
+export type HeldPicture = PickedPicture & { imageId: string; pageId: string };
+
+/** A picture's files on the device, with whether they still wait to be sent. */
+export type PictureHere = HeldPicture & { waiting: boolean };
+
+/** Where a device keeps the files of the pictures it hasn't sent between launches, if anywhere. */
+export type UnsentPictures = {
+  /** The pictures kept. */
+  load(): Promise<HeldPicture[]>;
+  /** Keeps a picture's files. */
+  keep(picture: HeldPicture): void;
+  /** Forgets pictures the household has, or refused. */
+  forget(imageIds: string[]): void;
+};
+
+/** What sending a picture's files came to: sent, not sent, as when the connection dropped, which
+ *  is tried again, or refused, with the household's reason. */
+export type Uploaded = "sent" | "not-sent" | { refused: string };
+
+/** Sends a picture's files to the household. */
+export type Upload = (picture: HeldPicture) => Promise<Uploaded>;
+
+/** Where the iPad keeps the files of the pictures on the pages it keeps. */
+export type KeptPictures = {
+  /** Keeps the files of these pictures, by image id with the page each is on, fetching those it
+   *  lacks while `connected`, and forgets the rest. */
+  keepOnly(pictures: ReadonlyMap<string, string>, connected: boolean): void;
+};
+
 type Pending = { change: Change; describe: string; pushId?: string };
 
 function itemPagesMadeBy(changes: readonly Change[]): string[] {
@@ -349,6 +429,8 @@ function itemPagesMadeBy(changes: readonly Change[]): string[] {
     change.case === "itemCreate" ? [itemPageId(change.value.itemId)] : [],
   );
 }
+
+const stickingPicture = "sticking a picture on a page";
 
 function nextPush(unsent: Pending[]): Pending[] {
   const actionAt = (index: number) => unsent[index]?.change.actionId || undefined;
@@ -428,6 +510,16 @@ export class HouseholdSync {
   readonly #deleted = new Map<string, bigint>();
   readonly #freshNotes = new Map<string, { spaceId: string }>();
   readonly #freshGuides = new Map<string, PageGuides>();
+  readonly #unsentPictures: UnsentPictures | undefined;
+  readonly #upload: Upload | undefined;
+  readonly #keptPictures: KeptPictures | undefined;
+  #keptPicturesOf = "";
+  readonly #picturesHere = new Map<string, PictureHere>();
+  readonly #uploaded = new Set<string>();
+  #uploading: string | null = null;
+  #uploadAttempts = 0;
+  #uploadTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #imageSizes = new Map<string, PageSize>();
   #pending: Pending[] = [];
   #problems: string[] = [];
   #cursor = 0n;
@@ -453,6 +545,12 @@ export class HouseholdSync {
     unsent?: UnsentChanges;
     store?: HouseholdStore;
     keptSpaces?: KeptSpaces;
+    /** Sends the files of the pictures stuck on pages, before their stickers. */
+    upload?: Upload;
+    /** Keeps the files of the pictures stuck on pages until they're sent. */
+    unsentPictures?: UnsentPictures;
+    /** Keeps the files of the pictures on the pages the device keeps. */
+    keptPictures?: KeptPictures;
   }) {
     this.#memberId = options.memberId;
     this.#connect = options.connect;
@@ -461,7 +559,11 @@ export class HouseholdSync {
     this.#unsent = options.unsent;
     this.#store = options.store;
     this.#keptSpaces = options.keptSpaces;
-    this.#restored = options.unsent || options.store || options.keptSpaces ? "not-yet" : "done";
+    this.#upload = options.upload;
+    this.#unsentPictures = options.unsentPictures;
+    this.#keptPictures = options.keptPictures;
+    const keeps = options.unsent || options.store || options.keptSpaces || options.unsentPictures;
+    this.#restored = keeps ? "not-yet" : "done";
     this.#state = this.#currentState();
   }
 
@@ -485,10 +587,13 @@ export class HouseholdSync {
     const unsent = this.#unsent?.load().catch(() => []) ?? Promise.resolve([]);
     const kept = this.#store?.load().catch(() => null) ?? Promise.resolve(null);
     const spaces = this.#keptSpaces?.load().catch(() => []) ?? Promise.resolve([]);
-    Promise.all([unsent, kept, spaces]).then(([changes, household, before]) => {
+    const pictures = this.#unsentPictures?.load().catch(() => []) ?? Promise.resolve([]);
+    Promise.all([unsent, kept, spaces, pictures]).then(([changes, household, before, held]) => {
       if (household) this.#restoreHousehold(household);
       if (!this.#caughtUp) this.#spacesBefore = new Map(before.map((space) => [space.id, space]));
+      for (const picture of held) this.#holdPicture(picture);
       this.#restoreUnsent(changes);
+      this.#settlePictures();
       this.#restored = "done";
       if (this.#store && !this.#stopped && !this.#connection) this.#open();
       this.#pushUnsent();
@@ -527,6 +632,7 @@ export class HouseholdSync {
   stop(): void {
     this.#stopped = true;
     clearTimeout(this.#reconnectTimer);
+    clearTimeout(this.#uploadTimer);
     this.#drop();
     if (this.#status !== "signed-out" && this.#status !== "another-member") {
       this.#status = "offline";
@@ -627,10 +733,6 @@ export class HouseholdSync {
    *  space's list, each with the same `more`, as `addTask` adds one. Returns their ids. */
   addTasks(spaceId: string, titles: readonly string[], more?: AddedTask): string[] {
     const date = more?.date ?? "";
-    const words = (more?.words ?? "")
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line !== "");
     const time = more?.time ?? null;
     const rule = date !== "" ? (more?.repeat?.rule ?? null) : null;
     const calendar = date !== "" ? this.#calendarPlanner() : null;
@@ -642,14 +744,7 @@ export class HouseholdSync {
         case: "itemCreate",
         value: { itemId, kind: ItemKind.TASK, spaceId, title: title.trim(), date },
       };
-      let position: string | null = null;
-      const lines = words.map((text): ChangeInit => {
-        position = orderBetween(position, null);
-        const runs = [{ text, bold: false, italic: false }];
-        const markdown = writeBlockMarkdown({ kind: "paragraph", indent: 0, runs });
-        const value = { lineId: newId(), spaceId, parentId: itemId, position, markdown };
-        return { case: "listLineCreate", value };
-      });
+      const lines = wordLines(spaceId, itemId, more?.words ?? "");
       const timed: ChangeInit[] =
         date !== "" && time !== null
           ? [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }]
@@ -864,8 +959,163 @@ export class HouseholdSync {
   takeOffPage(stickerId: string): void {
     const sticker = this.#state.stickers.get(stickerId);
     const item = sticker && this.#state.items.get(sticker.itemId);
-    const title = item ? titleOf(item) : "an item";
-    this.#make(`taking “${title}” off a page`, { case: "stickerRemove", value: { stickerId } });
+    const title = item ? `“${titleOf(item)}”` : sticker?.imageId ? "a picture" : "an item";
+    this.#make(`taking ${title} off a page`, { case: "stickerRemove", value: { stickerId } });
+  }
+
+  /** Sticks a picture with a caption on a note's page, its top-left corner at `at`, and returns its
+   *  sticker's id. The device keeps its files until it has sent them, then the sticker: if the
+   *  household refuses them, the sticker goes and `problems` says so. */
+  stickPicture(pageId: string, at: Point, picked: PickedPicture, caption: string): string {
+    const picture = { ...picked, imageId: newId(), pageId };
+    this.#holdPicture(picture);
+    this.#unsentPictures?.keep(picture);
+    const creating = this.#creatingPage(pageId);
+    if (creating.length > 0) this.#make(stickingPicture, ...creating);
+    return this.stickPictureAgain(pageId, at, { imageId: picture.imageId, caption });
+  }
+
+  /** Sticks a picture that was on a page back on it, with its caption, as a new sticker whose
+   *  top-left corner is at `at`, such as to undo taking it off. Returns the sticker's id. */
+  stickPictureAgain(
+    pageId: string,
+    at: Point,
+    { imageId, caption }: { imageId: string; caption: string },
+  ): string {
+    const stickerId = newId();
+    const written = limitImageCaption(caption.trim()).trim();
+    const waiting = this.#picturesHere.get(imageId)?.waiting ?? false;
+    const shape = this.#imageSizes.get(imageId) ?? { width: 0, height: 0 };
+    const size = imageStickerSize(shape, waiting || written !== "");
+    const page = this.#state.pages.get(pageId) ?? pageSizeFor("item");
+    const kind = StickerKind.IMAGE;
+    const spot = keepOnPage(at, size, page);
+    this.#make(stickingPicture, {
+      case: "stickerPlace",
+      value: { stickerId, pageId, ...spot, kind, imageId, caption: written },
+    });
+    return stickerId;
+  }
+
+  #holdPicture(picture: HeldPicture): void {
+    if (!this.#picturesHere.has(picture.imageId)) {
+      this.#picturesHere.set(picture.imageId, { ...picture, waiting: true });
+    }
+    this.#imageSizes.set(picture.imageId, { width: picture.width, height: picture.height });
+  }
+
+  #heldFor(waits: (imageId: string) => boolean): Set<Pending> {
+    const stickers = new Set<string>();
+    const actions = new Set<string>();
+    for (const { change } of this.#pending) {
+      const { change: made, actionId } = change;
+      const holds =
+        (made.case === "stickerPlace" && made.value.imageId !== "" && waits(made.value.imageId)) ||
+        ((made.case === "stickerMove" || made.case === "stickerRemove") &&
+          stickers.has(made.value.stickerId));
+      if (!holds) continue;
+      stickers.add(made.value.stickerId);
+      if (actionId !== "") actions.add(actionId);
+    }
+    if (stickers.size === 0) return new Set();
+    return new Set(
+      this.#pending.filter(({ change: { change: made, actionId } }) => {
+        if (actions.has(actionId)) return true;
+        const sticker =
+          made.case === "stickerPlace" ||
+          made.case === "stickerMove" ||
+          made.case === "stickerRemove"
+            ? made.value.stickerId
+            : "";
+        return stickers.has(sticker);
+      }),
+    );
+  }
+
+  #waitsToUpload(imageId: string): boolean {
+    return this.#picturesHere.get(imageId)?.waiting === true && !this.#uploaded.has(imageId);
+  }
+
+  #sendPictures(): void {
+    if (!this.#upload || this.#uploading !== null || !this.#connected()) return;
+    if (this.#restored !== "done") return;
+    const creating = new Set(
+      this.#pending.flatMap(({ change: { change } }) =>
+        change.case === "pageCreate" ? [change.value.pageId] : [],
+      ),
+    );
+    const next = [...this.#picturesHere.values()].find(
+      ({ imageId, pageId }) => this.#waitsToUpload(imageId) && !creating.has(pageId),
+    );
+    if (!next) return;
+    clearTimeout(this.#uploadTimer);
+    this.#uploading = next.imageId;
+    const { waiting: _, ...picture } = next;
+    this.#upload(picture).then(
+      (uploaded) => this.#uploadedPicture(next.imageId, uploaded),
+      () => this.#uploadedPicture(next.imageId, "not-sent"),
+    );
+  }
+
+  #uploadedPicture(imageId: string, uploaded: Uploaded): void {
+    this.#uploading = null;
+    if (uploaded === "sent") {
+      this.#uploadAttempts = 0;
+      this.#uploaded.add(imageId);
+      this.#pushUnsent();
+    } else if (uploaded === "not-sent") {
+      if (this.#stopped) return;
+      const delay = Math.min(1000 * 2 ** this.#uploadAttempts, longestReconnectDelay);
+      this.#uploadAttempts += 1;
+      this.#uploadTimer = setTimeout(() => this.#sendPictures(), delay);
+      return;
+    } else {
+      this.#dropPicture(imageId, uploaded.refused);
+      this.#sendPictures();
+    }
+    this.#changed();
+  }
+
+  #dropPicture(imageId: string, reason: string): void {
+    const dropped = this.#heldFor((waiting) => waiting === imageId);
+    this.#pending = this.#pending.filter((pending) => !dropped.has(pending));
+    this.#unsent?.forget([...dropped].map(({ change }) => change.changeId));
+    this.#picturesHere.delete(imageId);
+    this.#unsentPictures?.forget([imageId]);
+    this.#problems.push(`Couldn't save ${stickingPicture}: ${reason}`);
+  }
+
+  #settlePictures(): void {
+    const placing = new Set(
+      this.#pending.flatMap(({ change: { change } }) =>
+        change.case === "stickerPlace" && change.value.imageId !== "" ? [change.value.imageId] : [],
+      ),
+    );
+    const settled: string[] = [];
+    for (const [imageId, picture] of this.#picturesHere) {
+      if (!picture.waiting || placing.has(imageId)) continue;
+      settled.push(imageId);
+      if (this.#uploaded.has(imageId))
+        this.#picturesHere.set(imageId, { ...picture, waiting: false });
+      else this.#picturesHere.delete(imageId);
+    }
+    if (settled.length > 0) this.#unsentPictures?.forget(settled);
+  }
+
+  #keepPictures(): void {
+    if (!this.#keptPictures || this.#restored !== "done") return;
+    const wanted = new Map<string, string>();
+    for (const { sticker } of this.#stickers.values()) {
+      if (sticker.imageId !== "" && this.#keptPages.has(sticker.pageId)) {
+        wanted.set(sticker.imageId, sticker.pageId);
+      }
+    }
+    const connected = this.#connected();
+    const each = [...wanted].map(([imageId, pageId]) => `${imageId} ${pageId}`).sort();
+    const of = `${connected} ${each.join()}`;
+    if (of === this.#keptPicturesOf) return;
+    this.#keptPicturesOf = of;
+    this.#keptPictures.keepOnly(wanted, connected);
   }
 
   /** Moves a note, with everything under it, to the end of another space's list, taking it out of
@@ -1012,6 +1262,106 @@ export class HouseholdSync {
     const title = this.#state.items.get(itemId)?.title ?? "a debt";
     const value = { statementId: newId(), itemId, on, balance, rate };
     this.#make(`setting “${title}”'s balance`, { case: "debtSetStatement", value });
+  }
+
+  /** Adds a budget item, its title trimmed, to the Budget space `spaceId` as one action: at the
+   *  end of its kind, or at `position` among its kind's lines, with any `words` starting its
+   *  document, and for a Debt the balance of a `statement`. Returns the item's id. */
+  addBudgetItem(spaceId: string, title: string, added: AddedBudgetItem): string {
+    const itemId = newId();
+    const { budgetKind, amount, repeat, date, paidByHand, words = "", position, statement } = added;
+    const kind = budgetKindName(budgetKind);
+    const value = {
+      itemId,
+      kind: ItemKind.BUDGET,
+      spaceId,
+      title: title.trim(),
+      budgetKind,
+      amount,
+      repeat: kind === "budget" ? budgetRule : formatRepeat(repeat),
+      date: kind !== null && hasDueDate(kind) ? date : "",
+      paidByHand: kind !== null && canBePaidByHand(kind) && paidByHand,
+    };
+    const placed: ChangeInit[] = position
+      ? [{ case: "itemSetPosition", value: { itemId, position } }]
+      : [];
+    const balance: ChangeInit[] =
+      statement && kind === "debt"
+        ? [{ case: "debtSetStatement", value: { statementId: newId(), itemId, ...statement } }]
+        : [];
+    this.#make(
+      `adding “${value.title}”`,
+      { case: "itemCreate", value },
+      ...placed,
+      ...wordLines(spaceId, itemId, words),
+      ...balance,
+    );
+    return itemId;
+  }
+
+  /** Why a draft of the Budget space can't be called `name`, or null if it can. */
+  draftNameProblem(name: string): string | null {
+    return budgetDraftNameProblem(name.trim());
+  }
+
+  /** Opens a new draft of the Budget space called `name`, with no changes yet, and returns its id. */
+  createDraft(name: string): string {
+    const draftId = newId();
+    const value = { draftId, name: name.trim() };
+    this.#make(`starting the draft “${value.name}”`, { case: "draftCreate", value });
+    return draftId;
+  }
+
+  /** Renames an open draft of the Budget space. */
+  renameDraft(draftId: string, name: string): void {
+    const value = { draftId, name: name.trim() };
+    this.#make(`renaming the draft “${this.#draftName(draftId)}”`, { case: "draftRename", value });
+  }
+
+  /** Throws an open draft away, with its changes, changing nothing in the plan. */
+  discardDraft(draftId: string): void {
+    const value = { draftId };
+    this.#make(`throwing away “${this.#draftName(draftId)}”`, { case: "draftDiscard", value });
+  }
+
+  /** Makes an open draft the plan, closing it and keeping the plan before as an earlier plan. */
+  applyDraft(draftId: string): void {
+    const value = { draftId };
+    this.#make(`making “${this.#draftName(draftId)}” the plan`, { case: "draftApply", value });
+  }
+
+  /** Makes `changes` to items and lines in an open draft, as one action described by `describe`. */
+  changeDraft(draftId: string, changes: readonly DraftChangeInit[], describe: string): void {
+    if (changes.length === 0) return;
+    this.#make(
+      describe,
+      ...changes.map((change) => ({
+        case: "draftChange" as const,
+        value: { ...change, draftId },
+      })),
+    );
+  }
+
+  /** Takes back what an open draft does to the item or line `targetId`. */
+  undoDraftChange(draftId: string, targetId: string): void {
+    const value = { draftId, targetId };
+    this.#make(`taking back a change in “${this.#draftName(draftId)}”`, {
+      case: "draftUndoChange",
+      value,
+    });
+  }
+
+  /** Opens a new draft called `name` that puts the earlier plan `versionId` back, as of today, and
+   *  returns its id. */
+  draftFromVersion(versionId: string, name: string): string {
+    const draftId = newId();
+    const value = { draftId, versionId, name: name.trim(), on: this.#today() };
+    this.#make(`opening “${value.name}”`, { case: "draftFromVersion", value });
+    return draftId;
+  }
+
+  #draftName(draftId: string): string {
+    return this.#state.budget?.drafts.get(draftId)?.name ?? "a draft";
   }
 
   /** Moves a task, with everything under it, to the end of another space's list, taking it out of
@@ -2299,9 +2649,11 @@ export class HouseholdSync {
           if (actionId !== "") reported.add(actionId);
           this.#problems.push(`Couldn't save ${pending.describe}: ${result.value.reason}`);
         }
+        this.#settlePictures();
         break;
       }
     }
+    this.#sendPictures();
     this.#changed();
   }
 
@@ -2394,9 +2746,12 @@ export class HouseholdSync {
         case "item":
           this.#items.set(key.id, { seq, item: row.value });
           break;
-        case "sticker":
+        case "sticker": {
           this.#stickers.set(key.id, { seq, sticker: row.value });
+          const { imageId, imageWidth: width, imageHeight: height } = row.value;
+          if (imageId !== "" && width > 0) this.#imageSizes.set(imageId, { width, height });
           break;
+        }
         case "completion":
           this.#completions.set(key.id, { seq, completion: row.value });
           break;
@@ -2462,8 +2817,10 @@ export class HouseholdSync {
   #pushUnsent(): void {
     if (this.#status !== "catching-up" && this.#status !== "up-to-date") return;
     if (this.#restored !== "done") return;
+    const held = this.#heldFor((imageId) => this.#waitsToUpload(imageId));
+    this.#sendPictures();
     for (;;) {
-      const unsent = nextPush(this.#pending.filter(({ pushId }) => !pushId));
+      const unsent = nextPush(this.#pending.filter((each) => !each.pushId && !held.has(each)));
       if (unsent.length === 0) return;
       const pushId = newId();
       for (const pending of unsent) pending.pushId = pushId;
@@ -2511,6 +2868,7 @@ export class HouseholdSync {
 
   #changed(): void {
     this.#keepSpaces();
+    this.#keepPictures();
     this.#state = this.#currentState();
     for (const listener of this.#listeners) listener();
   }
@@ -2539,6 +2897,12 @@ export class HouseholdSync {
     const textBlocks = new Map([...this.#textBlocks].map(([id, { block }]) => [id, block]));
     const strokes = new Map([...this.#strokes].map(([id, { stroke }]) => [id, stroke]));
     const listLines = new Map([...this.#listLines].map(([id, { line }]) => [id, line]));
+    const drafts = new Map([...this.#budgetDrafts].map(([id, { draft }]) => [id, draft]));
+    const draftChanges = new Map(
+      [...this.#budgetDraftChanges].map(([id, { change }]) => [id, change]),
+    );
+    const versions = new Map([...this.#budgetVersions].map(([id, { version }]) => [id, version]));
+    const drafting = { spaces, items, listLines, debtStatements, drafts, draftChanges, versions };
     const atEnd = (spaceId: string, parentId: string, except: string) =>
       positionAtEnd(
         [...items.values(), ...listLines.values()]
@@ -2629,7 +2993,21 @@ export class HouseholdSync {
           if (!items.has(itemId)) {
             const { startsOn, endsOn, startsAt, endsAt } = change.change.value;
             const time = { startsOn, endsOn, startsAt, endsAt };
-            const item = { id: itemId, kind, spaceId, title, description, date, ...time };
+            const { budgetKind, amount, paidByHand, repeat } = change.change.value;
+            const budgeted =
+              kind === ItemKind.BUDGET
+                ? { budgetKind, amount, paidByHand, repeat, repeatFrom: RepeatFromKind.SCHEDULE }
+                : {};
+            const item = {
+              id: itemId,
+              kind,
+              spaceId,
+              title,
+              description,
+              date,
+              ...time,
+              ...budgeted,
+            };
             const created = { createdBy: this.#memberId, createdAt: at };
             const position = atEnd(spaceId, "", itemId);
             items.set(itemId, create(ItemSchema, { ...item, ...created, position }));
@@ -2637,9 +3015,17 @@ export class HouseholdSync {
           break;
         }
         case "stickerPlace": {
-          const { stickerId, pageId, x, y, kind, itemId, occurrence } = change.change.value;
+          const { stickerId, pageId, x, y, kind, itemId, occurrence, imageId, caption } =
+            change.change.value;
           if (!stickers.has(stickerId) && !this.#deleted.has(`sticker ${stickerId}`)) {
-            const sticker = { id: stickerId, pageId, x, y, kind, itemId, occurrence };
+            const shape = this.#imageSizes.get(imageId);
+            const image = {
+              imageId,
+              caption,
+              imageWidth: shape?.width,
+              imageHeight: shape?.height,
+            };
+            const sticker = { id: stickerId, pageId, x, y, kind, itemId, occurrence, ...image };
             const placed = { placedAt: at, placedBy: this.#memberId };
             stickers.set(stickerId, create(StickerSchema, { ...sticker, ...placed }));
           }
@@ -2948,13 +3334,26 @@ export class HouseholdSync {
         case "strokeErase":
           for (const id of change.change.value.strokeIds) strokes.delete(id);
           break;
+        case "draftCreate":
+        case "draftRename":
+        case "draftChange":
+        case "draftUndoChange":
+        case "draftDiscard":
+        case "draftApply":
+        case "draftFromVersion":
+          applyToDrafts(drafting, change, this.#memberId);
+          break;
       }
       for (const pageId of writtenOn) {
         const page = pages.get(pageId);
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
-    const budget = takeOutBudget(spaces, items, listLines, debtStatements);
+    const budget = takeOutBudget(spaces, items, listLines, debtStatements, {
+      drafts,
+      draftChanges,
+      versions,
+    });
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -2982,6 +3381,7 @@ export class HouseholdSync {
         [...this.#otherCalendars].map(([id, { calendar }]) => [id, calendar]),
       ),
       otherEvents: new Map([...this.#otherEvents].map(([id, { event }]) => [id, event])),
+      picturesHere: new Map(this.#picturesHere),
       unsaved: this.#pending.length,
       problems: [...this.#problems],
     };
@@ -3183,6 +3583,7 @@ function takeOutBudget(
   items: ReadonlyMap<string, Item>,
   listLines: Map<string, ListLine>,
   debtStatements: Map<string, DebtStatement>,
+  drafting: Pick<BudgetState, "drafts" | "draftChanges" | "versions">,
 ): BudgetState | null {
   let space: Space | null = null;
   const budgets = new Set<string>();
@@ -3208,8 +3609,205 @@ function takeOutBudget(
     debtStatements.delete(id);
   }
   return space
-    ? { space, items: budgetItems, listLines: budgetLines, debtStatements: statements }
+    ? { space, items: budgetItems, listLines: budgetLines, debtStatements: statements, ...drafting }
     : null;
+}
+
+function wordLines(spaceId: string, itemId: string, words: string): ChangeInit[] {
+  let position: string | null = null;
+  return words
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .map((text): ChangeInit => {
+      position = orderBetween(position, null);
+      const runs = [{ text, bold: false, italic: false }];
+      const markdown = writeBlockMarkdown({ kind: "paragraph", indent: 0, runs });
+      const value = { lineId: newId(), spaceId, parentId: itemId, position, markdown };
+      return { case: "listLineCreate", value };
+    });
+}
+
+type Drafting = {
+  spaces: ReadonlyMap<string, Space>;
+  items: Map<string, Item>;
+  listLines: Map<string, ListLine>;
+  debtStatements: Map<string, DebtStatement>;
+  drafts: Map<string, BudgetDraft>;
+  draftChanges: Map<string, BudgetDraftChange>;
+  versions: ReadonlyMap<string, BudgetVersion>;
+};
+
+function applyToDrafts(drafting: Drafting, made: Change, memberId: string): void {
+  const { drafts, draftChanges } = drafting;
+  const { at, change } = made;
+  const open = (draftId: string) => {
+    const draft = drafts.get(draftId);
+    return draft && !draft.closedAt ? draft : null;
+  };
+  switch (change.case) {
+    case "draftCreate": {
+      const { draftId, name } = change.value;
+      if (drafts.has(draftId)) return;
+      drafts.set(
+        draftId,
+        create(BudgetDraftSchema, { id: draftId, name, madeBy: memberId, madeAt: at }),
+      );
+      return;
+    }
+    case "draftRename": {
+      const draft = open(change.value.draftId);
+      if (draft) drafts.set(draft.id, { ...draft, name: change.value.name });
+      return;
+    }
+    case "draftDiscard": {
+      const draft = open(change.value.draftId);
+      if (!draft) return;
+      drafts.delete(draft.id);
+      for (const [id, each] of draftChanges) if (each.draftId === draft.id) draftChanges.delete(id);
+      return;
+    }
+    case "draftUndoChange": {
+      const { draftId, targetId } = change.value;
+      if (open(draftId)) takeBackChange(draftChanges, draftId, targetId);
+      return;
+    }
+    case "draftChange": {
+      const { draftId, targetId, target, change: kind, fields } = change.value;
+      if (!open(draftId)) return;
+      const existing = changeTo(draftChanges, draftId, targetId);
+      if (kind === BudgetDraftChangeKind.REMOVE) {
+        if (existing?.change === BudgetDraftChangeKind.ADD) {
+          takeBackChange(draftChanges, draftId, targetId);
+          return;
+        }
+        const id = existing?.id ?? `unsaved ${made.changeId}`;
+        draftChanges.set(
+          id,
+          create(BudgetDraftChangeSchema, { id, draftId, targetId, target, change: kind }),
+        );
+        return;
+      }
+      if (existing?.change === BudgetDraftChangeKind.REMOVE) return;
+      if (!existing) {
+        const id = `unsaved ${made.changeId}`;
+        draftChanges.set(
+          id,
+          create(BudgetDraftChangeSchema, { id, draftId, targetId, target, change: kind, fields }),
+        );
+        return;
+      }
+      draftChanges.set(existing.id, { ...existing, fields: mergedFields(existing.fields, fields) });
+      return;
+    }
+    case "draftApply": {
+      const draft = open(change.value.draftId);
+      const space = [...drafting.spaces.values()].find(({ kind }) => kind === SpaceKind.BUDGET);
+      if (!draft || !space) return;
+      const plan = budgetPlanNow(drafting, space);
+      const drafted = layDraft(plan, draft, draftChanges.values());
+      for (const [id, mark] of drafted.marks) {
+        const item = drafted.items.get(id);
+        const line = drafted.listLines.get(id);
+        if (mark === "removed" && plan.items.has(id)) {
+          drafting.items.delete(id);
+          for (const [lineId, under] of drafting.listLines) {
+            if (under.parentId === id) drafting.listLines.delete(lineId);
+          }
+        } else if (mark === "removed") drafting.listLines.delete(id);
+        else if (item) drafting.items.set(id, item);
+        else if (line) drafting.listLines.set(id, line);
+      }
+      for (const [id, statement] of drafted.debtStatements) {
+        if (plan.debtStatements.has(id) || !drafting.items.has(statement.itemId)) continue;
+        drafting.debtStatements.set(id, { ...statement, setAt: at, setBy: memberId });
+      }
+      drafts.set(draft.id, { ...draft, closedAt: at });
+      return;
+    }
+    case "draftFromVersion": {
+      const { draftId, versionId, name, on } = change.value;
+      const version = drafts.has(draftId) ? undefined : drafting.versions.get(versionId);
+      const space = [...drafting.spaces.values()].find(({ kind }) => kind === SpaceKind.BUDGET);
+      if (!version?.plan || !space) return;
+      drafts.set(
+        draftId,
+        create(BudgetDraftSchema, { id: draftId, name, madeBy: memberId, madeAt: at }),
+      );
+      const now = budgetPlanNow(drafting, space);
+      const plan = create(BudgetPlanSchema, {
+        items: [...now.items.values()],
+        lines: [...now.listLines.values()],
+        statements: latestStatements(now.debtStatements.values()),
+      });
+      changesBackTo(plan, version.plan, on, newId).forEach((each, index) => {
+        const id = `unsaved ${made.changeId} ${index}`;
+        draftChanges.set(id, { ...each, id, draftId });
+      });
+      return;
+    }
+  }
+}
+
+function budgetPlanNow(drafting: Drafting, space: Space) {
+  const items = new Map([...drafting.items].filter(([, item]) => item.spaceId === space.id));
+  const listLines = new Map(
+    [...drafting.listLines].filter(([, line]) => line.spaceId === space.id),
+  );
+  const debtStatements = new Map(
+    [...drafting.debtStatements].filter(([, statement]) => items.has(statement.itemId)),
+  );
+  return { space, items, listLines, debtStatements };
+}
+
+function changeTo(
+  changes: ReadonlyMap<string, BudgetDraftChange>,
+  draftId: string,
+  targetId: string,
+): BudgetDraftChange | undefined {
+  for (const change of changes.values()) {
+    if (change.draftId === draftId && change.targetId === targetId) return change;
+  }
+  return undefined;
+}
+
+function takeBackChange(
+  changes: Map<string, BudgetDraftChange>,
+  draftId: string,
+  targetId: string,
+): void {
+  const taken = changeTo(changes, draftId, targetId);
+  if (!taken) return;
+  changes.delete(taken.id);
+  if (taken.target !== BudgetDraftTarget.ITEM || taken.change !== BudgetDraftChangeKind.ADD) return;
+  for (const [id, change] of changes) {
+    const under =
+      change.draftId === draftId &&
+      change.change === BudgetDraftChangeKind.ADD &&
+      change.fields.case === "line" &&
+      change.fields.value.parentId === targetId;
+    if (under) changes.delete(id);
+  }
+}
+
+function mergedFields(
+  was: BudgetDraftChange["fields"],
+  made: DraftChange["fields"],
+): BudgetDraftChange["fields"] {
+  if (made.case === "item" && was.case === "item") {
+    const value = { ...was.value };
+    for (const [field, set] of Object.entries(made.value)) {
+      if (field !== "$typeName" && set !== undefined) Object.assign(value, { [field]: set });
+    }
+    return { case: "item", value };
+  }
+  if (made.case === "line" && was.case === "line") {
+    const value = { ...was.value };
+    if (made.value.markdown !== undefined) value.markdown = made.value.markdown;
+    if (made.value.position !== undefined) value.position = made.value.position;
+    return { case: "line", value };
+  }
+  return was;
 }
 
 function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {

@@ -6,8 +6,8 @@ import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
 /** What a picture shows: a plus, crosses, a chevron, back, arrows, dots, a calendar's spans,
- *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, the capture's
- *  pictures, a document's lines, and while typing, a line stepped out or in and a line's grip. */
+ *  corners, ticks, a task's ring, an event's ticket, a note's page and tools, the capture's
+ *  pictures, a document's lines, a line's tools and grip, an image, and a bill's balance. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -45,7 +45,10 @@ export type PictureName =
   | "repeat"
   | "outdent"
   | "indent"
-  | "grip";
+  | "grip"
+  | "automatic"
+  | "balance"
+  | "image";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number]; stroke?: number }
@@ -72,6 +75,7 @@ const marks = {
   ruled: 1.3,
   fine: 1.1,
   share: 3.2,
+  image: 1.8,
 };
 const shareRadius = 9.2;
 
@@ -342,6 +346,32 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { dot: [14.5, 12, 1.4] },
       { dot: [9.5, 17, 1.4] },
       { dot: [14.5, 17, 1.4] },
+    ],
+  },
+  automatic: {
+    stroke: marks.outline,
+    marks: Array.from({ length: 10 }, (_, dash) =>
+      arc(12, 12, 9, dash * 36 + 9, dash * 36 + 27),
+    ).flat(),
+  },
+  balance: {
+    stroke: marks.outline,
+    marks: [
+      { line: [3.6, 18, 20.4, 18] },
+      { line: [6, 18, 6, 10.8] },
+      { line: [12, 18, 12, 7.2] },
+      { line: [18, 18, 18, 13.2] },
+    ],
+  },
+  image: {
+    stroke: marks.image,
+    marks: [
+      { box: [3, 5, 18, 14, 1.5] },
+      { line: [4, 17, 9.5, 11.5] },
+      { line: [9.5, 11.5, 13, 15] },
+      { line: [13, 15, 15.5, 12.5] },
+      { line: [15.5, 12.5, 20, 17] },
+      { box: [14.4, 7.4, 3.2, 3.2, 1.6] },
     ],
   },
   month: {

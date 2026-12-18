@@ -39,7 +39,8 @@ export function limitItemDescription(description: string): string {
   return limitText(description, itemDescriptionLimit);
 }
 
-function limitText(text: string, limit: number): string {
+/** The start of `text`, cut to at most `limit` characters, counted as code points. */
+export function limitText(text: string, limit: number): string {
   const points = Array.from(text);
   return points.length > limit ? points.slice(0, limit).join("") : text;
 }

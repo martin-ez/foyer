@@ -1,6 +1,12 @@
 import { DurableObject, env } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { itemTitleProblem, newId, signedOutCloseCode, strokeFixtureOf } from "@foyer/shared";
+import {
+  type ImageFileKind,
+  itemTitleProblem,
+  newId,
+  signedOutCloseCode,
+  strokeFixtureOf,
+} from "@foyer/shared";
 import {
   type Change,
   type DeviceMessage,
@@ -24,6 +30,7 @@ import {
 import { applyPush } from "./changes";
 import { takeCurrency } from "./currency";
 import { theHouseholdName } from "./households";
+import { Images, type ImageUpload, imageFile, keepImage, type Uploaded } from "./images";
 import { pullInk, strokesToRecord } from "./ink";
 import { moveDescriptionsIntoDocuments, spaceOfLine } from "./lists";
 import { type LiveConnection, LiveLane, type LivePlace, newLiveConnection } from "./live";
@@ -98,6 +105,7 @@ export class Household extends DurableObject<Env> {
   readonly #live: LiveLane;
   readonly #calendars: Calendars;
   readonly #backups: Backups;
+  readonly #images: Images;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
@@ -124,7 +132,11 @@ export class Household extends DurableObject<Env> {
       () => ctx.getWebSockets().length > 0,
     );
     this.#backups = new Backups(ctx.storage, (bindings as { BACKUPS?: R2Bucket }).BACKUPS, wake);
-    if (!this.#restoring()) this.#backups.schedule();
+    this.#images = new Images(ctx.storage, wake);
+    if (!this.#restoring()) {
+      this.#backups.schedule();
+      this.#images.schedule();
+    }
   }
 
   /** Opens a sync connection for the session the Worker checked, unless a copy is loading, takes
@@ -224,14 +236,15 @@ export class Household extends DurableObject<Env> {
     this.#live.closed(socket);
   }
 
-  /** Takes silent devices off their pages and ends locks nobody types in, keeps the spaces' Google
-   *  calendars and their events in step with Google, and copies the household to R2 when a copy is
-   *  due. Does nothing while a copy is being loaded. */
+  /** Takes silent devices off their pages, ends locks nobody types in, keeps Google calendars in
+   *  step, copies the household to R2 when a copy is due and deletes pictures no sticker shows.
+   *  Does nothing while a copy is being loaded. */
   override alarm(): Promise<void> {
     return this.#alarm.run(async () => {
       if (this.#restoring()) return;
       this.#live.checkForSilence();
       this.#live.checkLocks();
+      this.#images.work(Date.now());
       await this.#calendars.work();
       await this.#backups.work();
     });
@@ -560,6 +573,21 @@ export class Household extends DurableObject<Env> {
     return "captured";
   }
 
+  /** Keeps a picture and its thumbnail that a member uploads for a note's page, as `keepImage`
+   *  says. */
+  uploadImage(memberId: string, upload: ImageUpload): Uploaded {
+    this.#refuseWhileRestoring();
+    const uploaded = keepImage(this.ctx.storage.sql, memberId, upload, Date.now());
+    if (uploaded === "uploaded") this.#images.schedule();
+    return uploaded;
+  }
+
+  /** One of a picture's files, for a member who sees its page, or null. */
+  imageFile(memberId: string, imageId: string, kind: ImageFileKind): Uint8Array | null {
+    this.#refuseWhileRestoring();
+    return imageFile(this.ctx.storage.sql, memberId, imageId, kind);
+  }
+
   /** Rolls the household back to how it was at a moment in the last 30 days, the next time it
    *  starts, which `restart` makes it do now. Returns why it can't instead. */
   async rollBackTo(at: number): Promise<{ problem: string } | null> {
@@ -634,6 +662,7 @@ export class Household extends DurableObject<Env> {
     this.#calendars.soon();
     this.#calendars.readSoon();
     this.#backups.schedule();
+    this.#images.schedule();
     return { loaded: loading.chunks, chunks: loading.chunks, done: true };
   }
 

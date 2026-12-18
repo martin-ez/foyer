@@ -1,10 +1,11 @@
-import { dropOnDayPage, type PageSize, textBlockProblem } from "@foyer/shared";
-import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
+import { type Box, dropOnDayPage, type PageSize, textBlockProblem } from "@foyer/shared";
+import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
+import { spaceName } from "../capture/capture-start";
 import { MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
 import { spacing } from "../design/tokens";
@@ -34,6 +35,7 @@ import type { LaidOutGroup, ShownGroup } from "../text/text-layout";
 import { useGuidesReprint } from "./guides-reprint";
 import { notebookRuling } from "./notebook-ruling";
 import { describePage, type OpenPage, pageIdOf, sizeOf } from "./open-page";
+import { useOpenedSticker, useOpenPicture } from "./opened-picture";
 import type { Bound, Ruling } from "./page-drawing";
 import { boxesShownOn, type PageInBox } from "./page-in-box";
 import { PageSheet } from "./page-sheet";
@@ -54,7 +56,7 @@ import type { Point } from "./sheet-camera";
 import { type Drawn, holdsInk, StackedDrawing, sameDrawn } from "./stacked-drawing";
 import { type DrawnLayer, type Stacking, stackOnPage } from "./stacking";
 import { StickOnPage } from "./stick-on-page";
-import { stickersOn } from "./sticker-layout";
+import { sizeOfSticker, stickersOn } from "./sticker-layout";
 import { type ThingOnPage, thingsOnPage } from "./things-on-page";
 
 const SceneHooks: typeof import("./scene-hooks").SceneHooks | null = __DEV__
@@ -248,6 +250,8 @@ function ShownPage({
   }, [asked, editable]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
   const offer = useOfferUndo();
+  const openPicture = useOpenPicture();
+  const openedSticker = useOpenedSticker();
   const tapPage = (at: Point) => {
     taps.tapped(at);
     if (blank.open) {
@@ -281,6 +285,12 @@ function ShownPage({
     [pageId, state.stickers, borrowed],
   );
   const movingId = moving?.groupId ?? null;
+  const picturesHere = state.picturesHere;
+  const waiting = useMemo(
+    () => (sticker: Sticker) =>
+      sticker.kind === StickerKind.IMAGE && picturesHere.get(sticker.imageId)?.waiting === true,
+    [picturesHere],
+  );
   const stacking = useMemo(
     () =>
       stackOnPage(
@@ -289,12 +299,13 @@ function ShownPage({
           stickers,
           placeOf: (sticker) => drawn(sticker).at,
           reachOf: (sticker) => drawn(sticker).reach,
+          sizeOf: (sticker) => sizeOfSticker(sticker, pageId, waiting(sticker)),
           strokes: ink.shown,
           strokesFrom: ink.shownFrom,
           text: text.filter(({ group }) => group.id !== editing.groupId && group.id !== movingId),
         }),
       ),
-    [pageId, stickers, drawn, ink.shown, ink.shownFrom, text, editing.groupId, movingId],
+    [pageId, stickers, drawn, waiting, ink.shown, ink.shownFrom, text, editing.groupId, movingId],
   );
   const runs = useKeptLayers(stacking, size);
   const noteRules = useNoteStickingRules({
@@ -326,13 +337,26 @@ function ShownPage({
   }, [movedText, moving, pageId, size, stacking.top]);
   const layers = useMemo(() => (lifted ? [...runs, lifted] : runs), [runs, lifted]);
   const levelOf = (key: string) => stacking.levelOf.get(key) ?? 0;
-  const select = (stickerId: string) => {
+  const select = (stickerId: string, from: Box) => {
     if (blank.open) {
       blank.drop();
       return;
     }
-    const itemId = state.stickers.get(stickerId)?.itemId;
-    if (itemId !== undefined) onOpenItem?.(itemId);
+    const sticker = state.stickers.get(stickerId);
+    if (sticker?.kind !== StickerKind.IMAGE) {
+      if (sticker) onOpenItem?.(sticker.itemId);
+      return;
+    }
+    const space = state.spaces.find(({ id }) => id === spaceId);
+    const where = describePage(page, state);
+    openPicture({
+      stickerId,
+      imageId: sticker.imageId,
+      pixels: { width: sticker.imageWidth, height: sticker.imageHeight },
+      caption: sticker.caption,
+      where: space ? `${spaceName(space)} · ${where}` : where,
+      from,
+    });
   };
   const move = (stickerId: string, to: Point) => {
     const sticker = state.stickers.get(stickerId);
@@ -345,6 +369,20 @@ function ShownPage({
     if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
   };
   const peeled = (sticker: Sticker) => {
+    if (sticker.kind === StickerKind.IMAGE) {
+      const { imageId, caption, x, y } = sticker;
+      sync.takeOffPage(sticker.id);
+      offer({
+        message: `${caption === "" ? "The picture" : caption} is off this page`,
+        undo: () => {
+          const { stickers } = sync.getState();
+          if (stickersOn(pageId, stickers.values()).some((each) => each.imageId === imageId))
+            return;
+          sync.stickPictureAgain(pageId, { x, y }, { imageId, caption });
+        },
+      });
+      return;
+    }
     const item = state.items.get(sticker.itemId);
     if (!item) return;
     const { itemId, x, y } = sticker;
@@ -427,11 +465,14 @@ function ShownPage({
         pageId={pageId}
         stickers={stickers}
         items={state.items}
+        waiting={waiting}
+        isOpened={(sticker) => sticker.id === openedSticker}
         tickedBy={(sticker) => {
           const by = stickerTickedBy(sticker, state.items.get(sticker.itemId), completions);
           return by === null ? null : memberColour(by, state.members);
         }}
         isFixed={(sticker) => {
+          if (sticker.kind === StickerKind.IMAGE) return archived;
           const item = state.items.get(sticker.itemId);
           return item !== undefined && archivedSpaceOf(state, item) !== undefined;
         }}
@@ -450,7 +491,12 @@ function ShownPage({
           else if (on) sync.live.carry(stickerId, at);
         }}
         offPage={
-          blanks ? (sticker) => offFreePage(pageId, state.items.get(sticker.itemId)) : undefined
+          blanks
+            ? (sticker) =>
+                sticker.kind === StickerKind.IMAGE
+                  ? "peels"
+                  : offFreePage(pageId, state.items.get(sticker.itemId))
+            : undefined
         }
         onPeeled={peeled}
         onSprungBack={sprungBack}

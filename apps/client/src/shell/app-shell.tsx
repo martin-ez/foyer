@@ -26,6 +26,7 @@ import { clipped, text, textState, useLayout } from "../design/styles";
 import { colours, lines, spacing } from "../design/tokens";
 import { CapturedNote } from "../notebook/captured-note";
 import { NotebookLayer } from "../notebook/notebook-layer";
+import { OpenedPictureLayer } from "../page/opened-picture";
 import { holdsDocument } from "../tasks/document";
 import { ItemDocument, layerLabel } from "../tasks/item-document";
 import { TypingStripLayer, TypingStrips, TypingStripsContext } from "../text/typing-strip";
@@ -33,6 +34,7 @@ import {
   CaptureInCorner,
   type CapturePlace,
   CapturePlaceContext,
+  type CaptureStart,
   type CaptureStarts,
   type CornerHolds,
   useCaptureCorner,
@@ -62,7 +64,7 @@ import { ViewBoundary } from "./view-boundary";
 export function AppShell() {
   const insets = useSafeAreaInsets();
   const inFront = placeAt(usePathname()) ?? { kind: "calendar" };
-  const { corner, starts, ...capture } = useCapturePlace();
+  const { corner, starts, openedFrom, ...capture } = useCapturePlace();
   const { wide } = useLayout();
   const { member, state } = useHousehold();
   const cards = useCardsMove(inFront);
@@ -146,7 +148,11 @@ export function AppShell() {
                             <OffersUndo>
                               <CarriesToSpaces>
                                 {capture.shown ? (
-                                  <StartedCapture starts={starts} onClose={capture.toggle} />
+                                  <StartedCapture
+                                    starts={starts}
+                                    openedFrom={openedFrom}
+                                    onClose={capture.toggle}
+                                  />
                                 ) : null}
                                 <Problems />
                                 <WhyConnectingFailed />
@@ -203,6 +209,7 @@ export function AppShell() {
           <TypingStripLayer strips={strips} />
         </TypingStripsContext>
         <SheetLayer />
+        <OpenedPictureLayer />
       </CaptureLandings>
     </Tabs>
   );
@@ -300,8 +307,17 @@ const styles = StyleSheet.create({
   problem: { ...text.detail, ...textState.alert },
 });
 
-function StartedCapture({ starts, onClose }: { starts: CaptureStarts; onClose: () => void }) {
-  return <CaptureSheet start={useCaptureStart(starts)} onClose={onClose} />;
+function StartedCapture({
+  starts,
+  openedFrom,
+  onClose,
+}: {
+  starts: CaptureStarts;
+  openedFrom: CaptureStart | null;
+  onClose: () => void;
+}) {
+  const start = useCaptureStart(starts);
+  return <CaptureSheet start={openedFrom ?? start} onClose={onClose} />;
 }
 
 function CaptureCorner({ corner, capture }: { corner: CornerHolds; capture: CapturePlace }) {

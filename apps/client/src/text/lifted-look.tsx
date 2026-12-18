@@ -14,15 +14,21 @@ import {
 import { KindMark } from "../tasks/list-row";
 import { RingTick, useTickInk } from "../tasks/tick-ink";
 import type { LineLook, LineLooks } from "./line-editor";
-import { isTyped, type Line } from "./lines";
+import { isTyped, type Line, strikes } from "./lines";
 
-/** How a line's words are set as `look`, in the place's `looks`, greyed once it's `done`. */
-export function wordsOf(look: LineLook, looks: LineLooks, done: boolean): TextStyle {
+/** How a line's words are set as `look`, in the place's `looks`, greyed once it's `done`, and
+ *  written in `ink` when it isn't the looks' own. */
+export function wordsOf(
+  look: LineLook,
+  looks: LineLooks,
+  done: boolean,
+  ink: string | null = null,
+): TextStyle {
   return {
     fontSize: look.size,
     lineHeight: look.lineHeight,
     fontFamily: look.family ?? looks.family,
-    color: done ? textState.done.color : (look.colour ?? looks.colour),
+    color: done ? textState.done.color : (ink ?? look.colour ?? looks.colour),
     fontWeight: look.weight ?? (look.bold ? weights.bold : weights.regular),
     letterSpacing: look.letterSpacing,
     textTransform: look.capitals ? "uppercase" : undefined,
@@ -54,7 +60,7 @@ export function LiftedWords({
           marker={markers[index] ?? null}
           looks={looks}
           stepped={line.depth - from}
-          done={line.kind === "task" ? doneBy(line.id) : null}
+          done={strikes(line) ? doneBy(line.id) : null}
         />
       ))}
     </View>

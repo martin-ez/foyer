@@ -1,11 +1,14 @@
 import { fromBinary, toBinary } from "@bufbuild/protobuf";
+import type { ImageFileKind } from "@foyer/shared";
 import { type Row, RowSchema } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import type {
+  HeldPicture,
   HouseholdStore,
   KeptChange,
   KeptHousehold,
   KeptRow,
   UnsentChanges,
+  UnsentPictures,
 } from "./household-sync";
 
 /** A value bound to a statement's `?`. */
@@ -25,9 +28,9 @@ export type SqlDatabase = {
 
 /** The layout of the copy of the household's data. A database made with another layout is rebuilt
  *  from the household, keeping only the tables in `keptAcrossLayouts`. */
-export const copyLayout = 2;
+export const copyLayout = 3;
 
-const keptAcrossLayouts = ["unsent_changes", "opened_pages"];
+const keptAcrossLayouts = ["unsent_changes", "opened_pages", "unsent_pictures"];
 
 const keptTables = `
   CREATE TABLE IF NOT EXISTS unsent_changes (
@@ -39,7 +42,15 @@ const keptTables = `
   CREATE TABLE IF NOT EXISTS opened_pages (
     page_id TEXT PRIMARY KEY,
     opened_at INTEGER NOT NULL
-  ) WITHOUT ROWID;`;
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS unsent_pictures (
+    image_id TEXT PRIMARY KEY,
+    page_id TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    picture BLOB NOT NULL,
+    thumbnail BLOB NOT NULL
+  );`;
 
 const copyTables = `
   CREATE TABLE household_rows (
@@ -54,7 +65,15 @@ const copyTables = `
     page_id TEXT PRIMARY KEY,
     cursor INTEGER NOT NULL
   ) WITHOUT ROWID;
-  CREATE TABLE generation (generation TEXT NOT NULL);`;
+  CREATE TABLE generation (generation TEXT NOT NULL);
+  CREATE TABLE picture_files (
+    image_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    page_id TEXT NOT NULL,
+    file BLOB NOT NULL,
+    PRIMARY KEY (image_id, kind)
+  );
+  CREATE INDEX picture_files_by_page ON picture_files (page_id);`;
 
 type Write = { source: string; values: BindValue[] };
 
@@ -65,12 +84,15 @@ const nothingKept: KeptHousehold = {
   generation: "",
 };
 
-/** A device's copy of its member's household in SQLite, with the ink of the pages it keeps, when
- *  each was last opened, and unsent changes. Writes are kept in order, in one transaction for each
- *  turn of the event loop, and all or none. If the database can't be opened, nothing is kept. */
+/** A device's copy of its member's household in SQLite, with the ink and pictures of the pages it
+ *  keeps, when each was last opened, and unsent changes and pictures. Writes are kept in order, in
+ *  one transaction for each turn of the event loop, all or none; nothing, if it can't be opened. */
 export class HouseholdDatabase implements HouseholdStore {
   /** The member's changes the household hasn't saved yet, which a rebuild keeps. */
   readonly unsent: UnsentChanges;
+  /** The files of the pictures the member stuck that the household doesn't have yet, which a
+   *  rebuild keeps. */
+  readonly unsentPictures: UnsentPictures;
 
   readonly #database: Promise<SqlDatabase | null>;
   readonly #remove: () => Promise<void>;
@@ -119,6 +141,90 @@ export class HouseholdDatabase implements HouseholdStore {
         }
       },
     };
+    this.unsentPictures = {
+      load: () =>
+        this.#read([], async (database) => {
+          const kept = await database.getAllAsync<{
+            image_id: string;
+            page_id: string;
+            width: number;
+            height: number;
+            picture: Uint8Array;
+            thumbnail: Uint8Array;
+          }>(
+            "SELECT image_id, page_id, width, height, picture, thumbnail FROM unsent_pictures",
+            [],
+          );
+          return kept.map(
+            ({ image_id, page_id, ...files }): HeldPicture => ({
+              imageId: image_id,
+              pageId: page_id,
+              ...files,
+            }),
+          );
+        }),
+      keep: ({ imageId, pageId, width, height, picture, thumbnail }: HeldPicture) => {
+        this.#write(
+          `INSERT OR IGNORE INTO unsent_pictures (image_id, page_id, width, height, picture, thumbnail)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          imageId,
+          pageId,
+          width,
+          height,
+          picture,
+          thumbnail,
+        );
+      },
+      forget: (imageIds: string[]) => {
+        for (const imageId of imageIds) {
+          this.#write("DELETE FROM unsent_pictures WHERE image_id = ?", imageId);
+        }
+      },
+    };
+  }
+
+  /** A file of a picture on a page the device keeps, or null when it isn't kept. */
+  pictureFile(imageId: string, kind: ImageFileKind): Promise<Uint8Array | null> {
+    return this.#read(null, async (database) => {
+      const [kept] = await database.getAllAsync<{ file: Uint8Array }>(
+        "SELECT file FROM picture_files WHERE image_id = ? AND kind = ?",
+        [imageId, kind],
+      );
+      return kept?.file ?? null;
+    });
+  }
+
+  /** The files kept of pictures, by image id, with their kinds. */
+  keptPictureFiles(): Promise<Map<string, Set<ImageFileKind>>> {
+    return this.#read(new Map(), async (database) => {
+      const kept = await database.getAllAsync<{ image_id: string; kind: ImageFileKind }>(
+        "SELECT image_id, kind FROM picture_files",
+        [],
+      );
+      const files = new Map<string, Set<ImageFileKind>>();
+      for (const { image_id, kind } of kept) {
+        files.set(image_id, (files.get(image_id) ?? new Set()).add(kind));
+      }
+      return files;
+    });
+  }
+
+  /** Keeps a file of a picture on a page the device keeps, until the page isn't kept any more. */
+  keepPictureFile(imageId: string, kind: ImageFileKind, pageId: string, file: Uint8Array): void {
+    this.#write(
+      "INSERT OR REPLACE INTO picture_files (image_id, kind, page_id, file) VALUES (?, ?, ?, ?)",
+      imageId,
+      kind,
+      pageId,
+      file,
+    );
+  }
+
+  /** Forgets the files of pictures. */
+  forgetPictureFiles(imageIds: readonly string[]): void {
+    for (const imageId of imageIds) {
+      this.#write("DELETE FROM picture_files WHERE image_id = ?", imageId);
+    }
   }
 
   /** Resolves once the database is closed, after it was forgotten or kept only its unsent changes,
@@ -197,6 +303,7 @@ export class HouseholdDatabase implements HouseholdStore {
       this.#write("DELETE FROM household_rows WHERE page_id = ?", pageId);
       this.#write("DELETE FROM cursors WHERE page_id = ?", pageId);
       this.#write("DELETE FROM opened_pages WHERE page_id = ?", pageId);
+      this.#write("DELETE FROM picture_files WHERE page_id = ?", pageId);
     }
   }
 
@@ -218,11 +325,12 @@ export class HouseholdDatabase implements HouseholdStore {
   }
 
   /** Stops keeping anything, and once what's being written is written, empties the copy and when
-   *  pages were opened, keeping only the unsent changes, for the next database opened on the same
-   *  file to read. Resolves once it's closed. */
+   *  pages were opened, keeping only the unsent changes and pictures, for the next database opened
+   *  on the same file to read. Resolves once it's closed. */
   keepOnlyUnsent(): Promise<void> {
     if (!this.#closed) {
-      for (const table of ["household_rows", "cursors", "opened_pages", "generation"]) {
+      const copy = ["household_rows", "cursors", "opened_pages", "generation", "picture_files"];
+      for (const table of copy) {
         this.#write(`DELETE FROM ${table}`);
       }
     }

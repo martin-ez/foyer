@@ -34,7 +34,7 @@ export function Field({
   /** Leaves out the line, where what's around it shows where to write, as in the capture. */
   plain?: boolean;
   /** The kind of text written in it. */
-  look?: "entry" | "capture" | "note";
+  look?: "entry" | "capture" | "note" | "amount";
   problem?: string | null;
   style?: StyleProp<ViewStyle>;
 }) {

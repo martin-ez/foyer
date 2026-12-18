@@ -1,9 +1,10 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BudgetItemDocument } from "../budget/budget-item-document";
+import { useDrafted } from "../budget/use-open-draft";
 import { Button, PictureButton } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text, useLayout } from "../design/styles";
@@ -11,6 +12,7 @@ import { colours, documents, sizes, spacing, textStyle } from "../design/tokens"
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { pagesOfNote, spokenNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
+import { DragScrollView } from "../shell/drag-scroll";
 import { useHousehold } from "../shell/household";
 import {
   type LayerHandle,
@@ -41,11 +43,12 @@ import { useTick } from "./ticking";
 
 /** A task or an event opened as its document, in a layer: its head, each part tapped to change it,
  *  over its lines, typed as a space's list is, waiting for typing where it `waits`. A task turned
- *  into a note shows its notebook, and a budget item its own document. */
+ *  into a note shows its notebook, and a budget item its own document, as the draft open has it. */
 export function ItemDocument({ itemId, waits }: { itemId: string; waits?: Waits }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
-  const item = state.items.get(itemId);
+  const drafted = useDrafted();
+  const item = drafted?.items.get(itemId) ?? state.items.get(itemId);
   if (!item) return <Gone onClose={close} />;
   if (item.kind === ItemKind.NOTE) return <NotebookLayer spaceId={item.spaceId} noteId={item.id} />;
   if (item.kind === ItemKind.BUDGET) return <BudgetItemDocument item={item} />;
@@ -146,7 +149,7 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
         onClose={close}
       />
       <View style={styles.fill} {...(phone ? pull : null)}>
-        <ScrollView
+        <DragScrollView
           style={[styles.fill, { marginHorizontal: -across }]}
           contentContainerStyle={[
             styles.lines,
@@ -174,7 +177,7 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
               item.kind === ItemKind.TASK ? "A subtask, or a few words on it" : "A few words on it"
             }
           />
-        </ScrollView>
+        </DragScrollView>
       </View>
       {changing && changed ? (
         <ChangeSheet

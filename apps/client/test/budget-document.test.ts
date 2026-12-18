@@ -13,6 +13,7 @@ import {
   budgetRules,
   itemLineRules,
   itemLines,
+  positionAfter,
   writeBudgetSection,
   writeItemLines,
 } from "../src/budget/budget-document";
@@ -61,6 +62,18 @@ const drawn = (lines: readonly Line[]) =>
   lines.map(({ kind, text }) => (kind === "budget" ? text : `${kind}: ${text}`));
 
 describe("budgetDocument", () => {
+  it("keeps the items a draft takes out in their places, counting them in no sum", () => {
+    const items = [bill("Rent", "a", { amount: 200_000n }), bill("Phone", "b", { amount: 8_500n })];
+
+    const document = budgetDocument(items, [], new Set(["Phone"]));
+
+    const expenses = document.sections.find(({ kind }) => kind === "expense");
+    expect(drawn(expenses?.lines ?? [])).toEqual(["Rent", "Phone"]);
+    expect(expenses?.sum).toBe(200_000);
+    expect(expenses?.takenOut).toEqual(new Set(["Phone"]));
+    expect(expenses?.monthly.get("Phone")).toBe(8_500);
+    expect(document.out).toBe(200_000);
+  });
   it("has a section for every kind, in their order, even with nothing in it", () => {
     const { sections } = budgetDocument([], []);
     expect(sections.map(({ kind }) => kind)).toEqual([
@@ -297,5 +310,28 @@ describe("a budget item's description", () => {
     expect(itemLineRules.after("bulleted")).toBe("bulleted");
     expect(itemLineRules.deepest("bulleted")).toBeGreaterThan(0);
     expect(itemLineRules.deepest("paragraph")).toBe(0);
+  });
+});
+
+describe("positionAfter", () => {
+  const section = sectionOf(
+    [bill("Phone", "a"), bill("Rent", "c")],
+    [heading("housing", "b", "## Housing")],
+    "expense",
+  );
+
+  it("places an item between a line and the next", () => {
+    const position = positionAfter(section, "Phone") ?? "";
+    expect(position > "a" && position < "b").toBe(true);
+    const underHeading = positionAfter(section, "housing") ?? "";
+    expect(underHeading > "b" && underHeading < "c").toBe(true);
+  });
+
+  it("places an item after the last line at the end", () => {
+    expect((positionAfter(section, "Rent") ?? "") > "c").toBe(true);
+  });
+
+  it("places nothing after a line that isn't stored in the section", () => {
+    expect(positionAfter(section, "gone")).toBeNull();
   });
 });

@@ -85,6 +85,9 @@ describe("spacesWithCards", () => {
       items: new Map(),
       listLines: new Map(),
       debtStatements: new Map(),
+      drafts: new Map(),
+      draftChanges: new Map(),
+      versions: new Map(),
     };
 
     expect(spacesWithCards({ spaces: [inbox, home], budget: ledger })).toEqual([

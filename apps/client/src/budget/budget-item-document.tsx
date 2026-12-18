@@ -7,6 +7,7 @@ import {
   parseRepeat,
 } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,7 +34,7 @@ import { useCloseLayer, useLayerHandle } from "../shell/layers";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
-import type { BudgetState, HouseholdSync } from "../sync/household-sync";
+import type { HouseholdSync } from "../sync/household-sync";
 import { documentLooks } from "../tasks/document-looks";
 import { type WaitingLine, withWaiting } from "../tasks/list-document";
 import { usePullAtTop } from "../tasks/pull-at-top";
@@ -43,6 +44,7 @@ import { LineEditor } from "../text/line-editor";
 import { type LinePlace, useLineTyping } from "../text/line-typing";
 import type { Line } from "../text/lines";
 import { itemLineRules, itemLines, writeItemLines } from "./budget-document";
+import type { BudgetEditor } from "./budget-editing";
 import {
   amountAsTyped,
   type BudgetField,
@@ -64,17 +66,23 @@ import {
   statementsOf,
   twiceAMonth,
 } from "./budget-item";
+import { DraftedFigure } from "./drafted-figure";
+import type { DraftMark } from "./drafts";
 import { KindSwatch } from "./kind-swatch";
+import { budgetNow } from "./open-draft";
+import { useBudgetEditor, useDrafted } from "./use-open-draft";
 
 type Changing =
   | { readonly what: "amount" | "balance" | "rate" | "repeat" | "paid" | "kind" }
   | { readonly what: "date" | "statement" };
 
-/** A budget item opened as its document, in a layer: its name and kind, which is changed there, its
- *  description, typed as a task's is, then what was entered, each line changed in place where it's
- *  tapped, and for a Debt its balance and rate and what Foyer works out from them. */
+/** A budget item opened as its document, in a layer: its name and kind, its description, then each
+ *  field, changed in place, and for a Debt what Foyer works out. With a draft open, it's the item as
+ *  the draft has it, marked against the plan, and changes go to the draft. */
 export function BudgetItemDocument({ item }: { item: Item }) {
   const { state, sync } = useHousehold();
+  const drafted = useDrafted();
+  const editor = useBudgetEditor(drafted);
   const close = useCloseLayer();
   const handle = useLayerHandle();
   const today = useToday();
@@ -85,13 +93,21 @@ export function BudgetItemDocument({ item }: { item: Item }) {
   const [changing, setChanging] = useState<Changing | null>(null);
   const [cardHeight, setCardHeight] = useState(0);
   const { budget } = state;
+  const shown = drafted ?? budget;
   const kind = budgetKindName(item.budgetKind);
   const currency = budget?.space.currency ?? "";
   const statements = useMemo(
-    () => statementsOf(item.id, budget?.debtStatements.values() ?? []),
-    [item.id, budget?.debtStatements],
+    () => statementsOf(item.id, shown?.debtStatements.values() ?? []),
+    [item.id, shown?.debtStatements],
   );
-  if (!kind) return null;
+  const mark = drafted?.marks.get(item.id) ?? null;
+  const planned = mark === "changed" ? drafted?.plan.items.get(item.id) : undefined;
+  const planStatements = useMemo(
+    () => statementsOf(item.id, drafted?.plan.debtStatements.values() ?? []),
+    [item.id, drafted?.plan.debtStatements],
+  );
+  if (!kind || !editor) return null;
+  const removed = mark === "removed";
 
   const fields: BudgetItemFields = {
     kind,
@@ -102,6 +118,31 @@ export function BudgetItemDocument({ item }: { item: Item }) {
   };
   const payment = paymentRows(fields, currency, today);
   const debt = kind === "debt" ? debtRows(fields, statements, currency, today) : null;
+  const plannedKind = planned ? budgetKindName(planned.budgetKind) : null;
+  const planFields: BudgetItemFields | null =
+    planned && plannedKind
+      ? {
+          kind: plannedKind,
+          amount: planned.amount,
+          repeat: planned.repeat,
+          date: planned.date,
+          paidByHand: planned.paidByHand,
+        }
+      : null;
+  const planValues = new Map<string, string>();
+  if (planFields) {
+    const planDebt =
+      plannedKind === "debt" ? debtRows(planFields, planStatements, currency, today) : null;
+    const rows = [
+      paymentRows(planFields, currency, today),
+      ...(planDebt ? [planDebt.balance] : []),
+    ];
+    for (const row of rows.flatMap((section) => section.rows)) planValues.set(row.label, row.value);
+  }
+  const wasOf = (row: BudgetRow) => {
+    const was = planValues.get(row.label);
+    return was === undefined || was === row.value ? null : was;
+  };
   const phone = !wide;
   const across = phone ? documents.phone.across : documents.inset.across;
   const tapped = (then: () => void) => () => {
@@ -124,26 +165,32 @@ export function BudgetItemDocument({ item }: { item: Item }) {
       lifted={lifted}
       raised={raises(section)}
     >
-      {section.rows.map((row) => (
-        <RowOf
-          key={row.label}
-          row={row}
-          item={item}
-          currency={currency}
-          changing={changing}
-          today={today}
-          statements={statements}
-          sync={sync}
-          onTap={(field) =>
-            field === "rate" && statements.length === 0
-              ? setChanging({ what: "statement" })
-              : field === "date"
-                ? setChanging({ what: "date" })
-                : toggle(field)
-          }
-          onDone={done}
-        />
-      ))}
+      {section.rows.map((row) =>
+        removed ? (
+          <PrintedRow key={row.label} row={row} chevron={false} />
+        ) : (
+          <RowOf
+            key={row.label}
+            row={row}
+            was={wasOf(row)}
+            added={mark === "added"}
+            item={item}
+            currency={currency}
+            changing={changing}
+            today={today}
+            statements={statements}
+            editor={editor}
+            onTap={(field) =>
+              field === "rate" && statements.length === 0
+                ? setChanging({ what: "statement" })
+                : field === "date"
+                  ? setChanging({ what: "date" })
+                  : toggle(field)
+            }
+            onDone={done}
+          />
+        ),
+      )}
     </Section>
   );
   const raises = (section: BudgetRows) =>
@@ -169,7 +216,18 @@ export function BudgetItemDocument({ item }: { item: Item }) {
       >
         <View style={styles.titleRow}>
           <View style={styles.titles}>
-            <Text role="heading" aria-level={1} style={[titleLook, phone ? phoneTitle : null]}>
+            <Text
+              role="heading"
+              aria-level={1}
+              style={[
+                titleLook,
+                phone ? phoneTitle : null,
+                removed ? styles.takenOut : null,
+                mark === "added" || (planned && planned.title !== item.title)
+                  ? styles.drafted
+                  : null,
+              ]}
+            >
               {item.title}
             </Text>
             <View style={styles.secondLine}>
@@ -178,6 +236,7 @@ export function BudgetItemDocument({ item }: { item: Item }) {
                 accessibilityLabel={`${kindName(kind)}, in Budget`}
                 accessibilityHint="Asks what kind of item it is"
                 aria-expanded={changing?.what === "kind"}
+                disabled={removed}
                 onPress={tapped(() => toggle("kind"))}
                 style={styles.kind}
               >
@@ -201,7 +260,7 @@ export function BudgetItemDocument({ item }: { item: Item }) {
                   done();
                   if (chosen === kind) return;
                   const dated = chosen !== "budget" && kind === "budget";
-                  sync.setBudgetKind(item.id, budgetKindNamed(chosen), dated ? today : "");
+                  editor.setKind(item.id, budgetKindNamed(chosen), dated ? today : "");
                 }}
               />
             </Lifted>
@@ -233,12 +292,20 @@ export function BudgetItemDocument({ item }: { item: Item }) {
               style={StyleSheet.absoluteFill}
             />
           ) : null}
-          {budget ? (
+          {drafted ? (
+            <DraftNote
+              name={drafted.draft.name}
+              mark={mark}
+              onKeep={() => sync.undoDraftChange(drafted.draft.id, item.id)}
+            />
+          ) : null}
+          {shown ? (
             <Description
               item={item}
-              budget={budget}
+              listLines={shown.listLines}
               sync={sync}
-              editable={state.status === "up-to-date"}
+              editor={editor}
+              editable={state.status === "up-to-date" && !removed}
             />
           ) : null}
           {rowsOf(payment)}
@@ -246,12 +313,14 @@ export function BudgetItemDocument({ item }: { item: Item }) {
             <>
               {rowsOf(
                 debt.balance,
-                <Button
-                  title="Set from a statement"
-                  small
-                  aria-expanded={changing?.what === "statement"}
-                  onPress={tapped(() => toggle("statement"))}
-                />,
+                removed ? null : (
+                  <Button
+                    title="Set from a statement"
+                    small
+                    aria-expanded={changing?.what === "statement"}
+                    onPress={tapped(() => toggle("statement"))}
+                  />
+                ),
                 <Lifted
                   shown={changing?.what === "statement"}
                   from="below"
@@ -264,7 +333,7 @@ export function BudgetItemDocument({ item }: { item: Item }) {
                     currency={currency}
                     today={today}
                     statements={statements}
-                    sync={sync}
+                    editor={editor}
                     onClose={done}
                   />
                 </Lifted>,
@@ -296,7 +365,7 @@ export function BudgetItemDocument({ item }: { item: Item }) {
             if (date === item.date) return;
             const rule = parseRepeat(item.repeat);
             const twice = rule?.frequency === "monthly" && rule.on && "days" in rule.on;
-            sync.setBudgetDate(
+            editor.setDate(
               item.id,
               date,
               twice ? { frequency: "monthly", interval: 1, on: twiceAMonth(date) } : undefined,
@@ -349,22 +418,26 @@ function Section({
 
 function RowOf({
   row,
+  was,
+  added,
   item,
   currency,
   changing,
   today,
   statements,
-  sync,
+  editor,
   onTap,
   onDone,
 }: {
   row: BudgetRow;
+  was: string | null;
+  added: boolean;
   item: Item;
   currency: string;
   changing: Changing | null;
   today: string;
   statements: ReturnType<typeof statementsOf>;
-  sync: HouseholdSync;
+  editor: BudgetEditor;
   onTap: (field: BudgetField) => void;
   onDone: () => void;
 }) {
@@ -392,17 +465,17 @@ function RowOf({
           if (field === "amount") {
             const parsed = parseAmount(text, currency);
             if ("problem" in parsed) return parsed.problem;
-            if (parsed.amount !== item.amount) sync.setAmount(item.id, parsed.amount);
+            if (parsed.amount !== item.amount) editor.setAmount(item.id, parsed.amount);
           } else if (field === "balance") {
             const parsed = parseAmount(text, currency, { zero: true });
             if ("problem" in parsed) return parsed.problem;
             if (!latest || latest.balance !== parsed.amount || latest.on !== today) {
-              sync.setDebtStatement(item.id, { on: today, balance: parsed.amount });
+              editor.setStatement(item.id, { on: today, balance: parsed.amount });
             }
           } else {
             const parsed = parseRate(text);
             if ("problem" in parsed) return parsed.problem;
-            if (parsed.rate !== rate) sync.setDebtStatement(item.id, rateFrom(parsed.rate));
+            if (parsed.rate !== rate) editor.setStatement(item.id, rateFrom(parsed.rate));
           }
           onDone();
           return null;
@@ -423,13 +496,13 @@ function RowOf({
     <View style={open ? styles.raised : null}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${row.label}: ${row.value}`}
+        accessibilityLabel={`${row.label}: ${row.value}${was === null ? "" : `, ${was} in the plan`}`}
         accessibilityHint={hintOf(field)}
         aria-expanded={field === "repeat" || field === "paid" ? open : undefined}
         onPress={() => onTap(field)}
         style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
       >
-        <RowWords row={row} />
+        <RowWords row={row} was={was} added={added} />
         <Picture picture="next" size={budgetText.document.chevron} colour={colours.outline} />
       </Pressable>
       {field === "repeat" ? (
@@ -445,7 +518,7 @@ function RowOf({
                   highlighted={chosen}
                   onPress={() => {
                     onDone();
-                    if (!chosen) sync.setBudgetRepeat(item.id, choice.rule(item.date || today));
+                    if (!chosen) editor.setRepeat(item.id, choice.rule(item.date || today));
                   }}
                 />
               );
@@ -466,7 +539,7 @@ function RowOf({
                   highlighted={chosen}
                   onPress={() => {
                     onDone();
-                    if (!chosen) sync.setPaidByHand(item.id, byHand);
+                    if (!chosen) editor.setPaidByHand(item.id, byHand);
                   }}
                 />
               );
@@ -502,13 +575,49 @@ function PrintedRow({ row, chevron }: { row: BudgetRow; chevron: boolean }) {
   );
 }
 
-function RowWords({ row, worked = false }: { row: BudgetRow; worked?: boolean }) {
+function RowWords({
+  row,
+  worked = false,
+  was = null,
+  added = false,
+}: {
+  row: BudgetRow;
+  worked?: boolean;
+  was?: string | null;
+  added?: boolean;
+}) {
   const look = row.unset ? unsetLook : worked ? workedLook : valueLook;
   return (
     <>
       <Text style={labelLook}>{row.label}</Text>
-      <Text style={[styles.value, look, row.alert ? styles.alert : null]}>{row.value}</Text>
+      <Text style={[styles.value, look, row.alert ? styles.alert : null]}>
+        <DraftedFigure figure={row.value} was={was} added={added && !row.unset} />
+      </Text>
     </>
+  );
+}
+
+function DraftNote({
+  name,
+  mark,
+  onKeep,
+}: {
+  name: string;
+  mark: DraftMark | null;
+  onKeep: () => void;
+}) {
+  const said =
+    mark === "removed"
+      ? `“${name}” takes it out of the plan.`
+      : mark === "added"
+        ? `“${name}” adds it to the plan.`
+        : `Changes here go to the draft “${name}”.`;
+  return (
+    <View style={styles.draftNote}>
+      <Picture picture="pen" size={budgetText.draft.bar.pen} colour={budgetText.draft.ink} />
+      <Text style={[text.message, styles.draftSaid]}>{said}</Text>
+      {mark === "removed" ? <Button title="Keep it" small onPress={onKeep} /> : null}
+    </View>
   );
 }
 
@@ -610,7 +719,7 @@ function StatementCard({
   currency,
   today,
   statements,
-  sync,
+  editor,
   onClose,
 }: {
   onHeight: (height: number) => void;
@@ -619,7 +728,7 @@ function StatementCard({
   currency: string;
   today: string;
   statements: ReturnType<typeof statementsOf>;
-  sync: HouseholdSync;
+  editor: BudgetEditor;
   onClose: () => void;
 }) {
   const owed = balanceOn(fields, statements, today);
@@ -638,7 +747,7 @@ function StatementCard({
     };
     setProblems(found);
     if ("problem" in parsedBalance || (parsedRate && "problem" in parsedRate)) return;
-    sync.setDebtStatement(item.id, {
+    editor.setStatement(item.id, {
       on,
       balance: parsedBalance.amount,
       ...(parsedRate ? { rate: parsedRate.rate } : {}),
@@ -715,20 +824,20 @@ function StatementCard({
 
 function Description({
   item,
-  budget,
+  listLines,
   sync,
+  editor,
   editable,
 }: {
   item: Item;
-  budget: BudgetState;
+  listLines: ReadonlyMap<string, ListLine>;
   sync: HouseholdSync;
+  editor: BudgetEditor;
   editable: boolean;
 }) {
-  const spaceId = budget.space.id;
-  const stored = useMemo(
-    () => itemLines(item.id, budget.listLines.values()),
-    [item.id, budget.listLines],
-  );
+  const latest = useRef(editor);
+  latest.current = editor;
+  const stored = useMemo(() => itemLines(item.id, listLines.values()), [item.id, listLines]);
   const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
   const [blank] = useState<Line>(() => ({ id: newId(), kind: "paragraph", depth: 0, text: "" }));
   const shown = withWaiting(stored, waiting);
@@ -736,19 +845,19 @@ function Description({
   const drafts = useMemo(
     () =>
       new BlockDrafts((lineId, typed) => {
-        const line = sync.getState().budget?.listLines.get(lineId);
+        const line = budgetNow(sync.getState().budget, latest.current)?.listLines.get(lineId);
         if (line && line.markdown !== typed) {
-          sync.editList(spaceId, [{ kind: "editLine", lineId, markdown: typed }]);
+          latest.current.editList([{ kind: "editLine", lineId, markdown: typed }]);
         }
       }),
-    [sync, spaceId],
+    [sync],
   );
   useEffect(() => () => drafts.flush(), [drafts]);
   const write = (next: readonly Line[]) => {
     drafts.dropAll();
-    const now = sync.getState().budget?.listLines ?? budget.listLines;
+    const now = budgetNow(sync.getState().budget, editor)?.listLines ?? listLines;
     const written = writeItemLines(item.id, now.values(), next);
-    sync.editList(spaceId, written.edits);
+    editor.editList(written.edits);
     setWaiting(written.waiting);
   };
   const place: LinePlace = {
@@ -757,7 +866,7 @@ function Description({
     editable,
     write,
     type: (line) => {
-      if (!budget.listLines.has(line.id)) {
+      if (!listLines.has(line.id)) {
         write(lines.map((each) => (each.id === line.id ? line : each)));
         return;
       }
@@ -765,7 +874,7 @@ function Description({
     },
     behind: (line) => {
       if (drafts.waits(line.id)) return false;
-      const was = budget.listLines.get(line.id);
+      const was = listLines.get(line.id);
       return was !== undefined && was.markdown !== markdownOf(line);
     },
     leave: (lineId) => {
@@ -811,6 +920,20 @@ const unsetLook = textStyle(look.unset);
 const cardTitle = textStyle(look.statement.title);
 
 const styles = StyleSheet.create({
+  takenOut: {
+    color: budgetText.draft.out,
+    textDecorationLine: "line-through",
+    textDecorationColor: budgetText.draft.ink,
+  },
+  drafted: { color: budgetText.draft.ink },
+  draftNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.small,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.medium,
+  },
+  draftSaid: { flex: 1 },
   fill: { flex: 1 },
   head: { paddingBottom: documents.below },
   raised: { zIndex: 1 },

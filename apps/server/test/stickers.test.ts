@@ -165,7 +165,7 @@ describe("placing stickers", () => {
     [
       "of no kind",
       { kind: StickerKind.UNSPECIFIED },
-      "A sticker must be a task's, an event's or a note's.",
+      "A sticker must be a task's, an event's, a note's or a picture's.",
     ],
     [
       "of another kind than its item",
