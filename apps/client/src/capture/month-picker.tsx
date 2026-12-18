@@ -354,7 +354,7 @@ function MonthDays({
                   date={day}
                   picked={day === picked}
                   past={day < today}
-                  before={day < earliest}
+                  beforeEarliest={day < earliest}
                   today={day === today}
                   counts={counts.get(day)}
                   onPick={() => onPick(day)}
@@ -372,7 +372,7 @@ function Day({
   date,
   picked,
   past,
-  before,
+  beforeEarliest,
   today,
   counts,
   onPick,
@@ -380,8 +380,7 @@ function Day({
   date: string;
   picked: boolean;
   past: boolean;
-  /** Before the earliest day that can be picked. */
-  before: boolean;
+  beforeEarliest: boolean;
   today: boolean;
   counts?: { tasks: number; events: number };
   onPick: () => void;
@@ -393,7 +392,7 @@ function Day({
       accessibilityRole="radio"
       aria-checked={picked}
       accessibilityLabel={[describeDay(date), ...said].join(", ")}
-      disabled={before}
+      disabled={beforeEarliest}
       onPress={onPick}
       style={styles.day}
     >
@@ -404,7 +403,7 @@ function Day({
       <Text
         style={[
           text.pickerDay,
-          past || before ? textState.past : null,
+          past || beforeEarliest ? textState.past : null,
           today ? textState.alert : null,
           picked ? textState.reversed : null,
         ]}

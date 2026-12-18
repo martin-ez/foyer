@@ -37,8 +37,6 @@ export async function shownOnMonth(page: Page, within: Locator, date: string): P
   return within.getByRole("radio", { name: new RegExp(`^${escaped(day)}`) });
 }
 
-/** What the month calls `date`: its day, as in "Tuesday, December 15, 2026", its month, as in
- *  "December 2026", and its year. */
 function namesOf(page: Page, date: string) {
   return page.evaluate((date) => {
     const [year = 0, month = 1, day = 1] = date.split("-").map(Number);

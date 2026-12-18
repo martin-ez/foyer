@@ -185,7 +185,7 @@ export function eventEndingAt(draft: EventTimeDraft, time: string): EventTimeDra
     !isTimeOfDay(time) ||
     !isTimeOfDay(draft.startTime) ||
     !isIsoDate(draft.startsOn) ||
-    lastsDays(draft)
+    lastsMoreThanOvernight(draft)
   ) {
     return { ...draft, endTime: time };
   }
@@ -203,9 +203,7 @@ export function eventEndingOn(draft: EventTimeDraft, date: string): EventTimeDra
   return { ...draft, endsOn: date < draft.startsOn ? draft.startsOn : date };
 }
 
-/** Whether an event goes on past the day after its first, or into that day past the time it
- *  started, more than an evening running past midnight does. */
-function lastsDays({ startsOn, endsOn, startTime, endTime }: EventTimeDraft): boolean {
+function lastsMoreThanOvernight({ startsOn, endsOn, startTime, endTime }: EventTimeDraft): boolean {
   if (!isIsoDate(endsOn)) return false;
   const days = daysBetween(startsOn, endsOn);
   if (days !== 1) return days > 1;
