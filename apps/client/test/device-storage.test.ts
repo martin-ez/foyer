@@ -21,6 +21,8 @@ vi.mock("expo-secure-store", () => ({
   },
 }));
 
+vi.mock("../src/sync/fetch-picture-file", () => ({ fetchPictureFile: async () => null }));
+
 vi.mock("expo-sqlite", () => ({
   openDatabaseAsync: async (name: string) => {
     const database = openNodeSqlite(join(files.folder, name));

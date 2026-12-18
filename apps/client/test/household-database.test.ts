@@ -249,3 +249,53 @@ describe("the household's copy on the iPad", () => {
     expect(await database.unsent.load()).toEqual([]);
   });
 });
+
+describe("pictures on the iPad", () => {
+  const imageId = "019a8f4e-5c00-7000-8000-0000000000e1";
+  const picture = {
+    imageId,
+    pageId: day,
+    width: 1600,
+    height: 1200,
+    picture: new Uint8Array([0xff, 0xd8, 1]),
+    thumbnail: new Uint8Array([0xff, 0xd8, 2]),
+  };
+
+  it("keeps unsent pictures until they're forgotten, through a rebuild and keeping only what's unsent", async () => {
+    const database = launch();
+    database.unsentPictures.keep(picture);
+    database.unsentPictures.keep({ ...picture, imageId: "b" });
+    database.unsentPictures.forget(["b"]);
+    await database.keepOnlyUnsent();
+    const earlier = openNodeSqlite(file);
+    opened.push(earlier);
+    earlier.raw.exec(`PRAGMA user_version = ${copyLayout + 1};`);
+    earlier.raw.close();
+
+    expect(await launch().unsentPictures.load()).toEqual([picture]);
+  });
+
+  it("keeps a page's pictures' files until the page isn't kept, nor kept only for what's unsent", async () => {
+    const database = launch();
+    database.keepPictureFile(imageId, "thumbnail", day, picture.thumbnail);
+    database.keepPictureFile(imageId, "picture", day, picture.picture);
+    database.keepPictureFile("b", "thumbnail", nextDay, picture.thumbnail);
+
+    expect(await database.pictureFile(imageId, "picture")).toEqual(picture.picture);
+    expect(await database.keptPictureFiles()).toEqual(
+      new Map([
+        [imageId, new Set(["thumbnail", "picture"])],
+        ["b", new Set(["thumbnail"])],
+      ]),
+    );
+
+    database.forgetPages([day]);
+    expect(await database.pictureFile(imageId, "picture")).toBeNull();
+    database.forgetPictureFiles(["b"]);
+    expect(await database.keptPictureFiles()).toEqual(new Map());
+
+    database.keepPictureFile(imageId, "thumbnail", day, picture.thumbnail);
+    await database.keepOnlyUnsent();
+    expect(await launch().keptPictureFiles()).toEqual(new Map());
+  });
+});
