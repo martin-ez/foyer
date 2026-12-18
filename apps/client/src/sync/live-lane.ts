@@ -287,6 +287,15 @@ export class LiveLane {
     if (this.#pointer) this.#queuePoint({ ...this.#pointer, stickerId: "" });
   }
 
+  /** Enters the device's page again once the household has been sent what makes it, one of
+   *  `pageIds`, with the line its person writes in there: until then the household leaves the
+   *  device off it, as a notebook's fresh page before its note is made. */
+  pagesMade(pageIds: readonly string[]): void {
+    if (this.#pageId === null || !pageIds.includes(this.#pageId) || !this.#isAt("page")) return;
+    this.#sendPlace();
+    if (this.#writing?.place === "page") this.#lock(this.#writing.lineId);
+  }
+
   /** Enters the device's page and list again once its connection is open, with the line its
    *  person is writing in. */
   connected(): void {

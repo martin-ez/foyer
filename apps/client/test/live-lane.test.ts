@@ -131,6 +131,23 @@ describe("which page the device is on", () => {
     expect(sentSince()).toEqual([["enter", { pageId: today }]]);
   });
 
+  it("enters its page again once what makes it is sent, while it's there", () => {
+    lane.enter(today);
+    lane.pagesMade([today]);
+    lane.connected();
+    sentSince();
+
+    lane.pagesMade([tomorrow]);
+    lane.pagesMade([tomorrow, today]);
+    lane.setActive(false);
+    lane.pagesMade([today]);
+
+    expect(sentSince()).toEqual([
+      ["enter", { pageId: today }],
+      ["leave", {}],
+    ]);
+  });
+
   it("sends nothing when it isn't on a page", () => {
     lane.connected();
 
@@ -565,6 +582,19 @@ describe("the line the device's person writes in", () => {
     lane.write(shopping);
     expect(sentSince()).toEqual([]);
     lane.connected();
+
+    expect(sentSince()).toEqual([
+      ["enter", { pageId: today }],
+      ["lock", { lineId: shopping }],
+    ]);
+  });
+
+  it("locks the line its person is in on its page again once what makes the page is sent", () => {
+    onPage();
+    lane.write(shopping);
+    sentSince();
+
+    lane.pagesMade([today]);
 
     expect(sentSince()).toEqual([
       ["enter", { pageId: today }],

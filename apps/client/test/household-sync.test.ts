@@ -2023,6 +2023,38 @@ describe("the live lane", () => {
     expect(household().entered()).toEqual(["day:2026-11-17"]);
   });
 
+  it("enters a fresh page again once its note is sent, which the household puts it on", () => {
+    startUpToDate();
+    const noteId = newId();
+    const pageId = itemPageId(noteId);
+    sync.startFreshNote({ noteId, spaceId: home.id });
+    sync.live.enter(pageId);
+
+    sync.addText(pageId, { x: 40, y: 40 }, 300, "Seeds to swap");
+    sync.addText(pageId, { x: 40, y: 200 }, 300, "Bulbs");
+
+    expect(household().entered()).toEqual([pageId, pageId]);
+    const sent = household().received.map(({ message }) => message.case);
+    expect(sent.lastIndexOf("enter")).toBe(sent.indexOf("push") + 1);
+  });
+
+  it("enters a fresh page made while offline once its note is sent on connecting", () => {
+    startUpToDate();
+    const noteId = newId();
+    const pageId = itemPageId(noteId);
+    sync.startFreshNote({ noteId, spaceId: home.id });
+    sync.live.enter(pageId);
+    household().closeWith(1006);
+    sync.addText(pageId, { x: 40, y: 40 }, 300, "Seeds to swap");
+
+    vi.advanceTimersByTime(1000);
+    household().welcome(2);
+
+    expect(household().entered()).toEqual([pageId]);
+    const sent = household().received.map(({ message }) => message.case);
+    expect(sent.indexOf("enter")).toBeGreaterThan(sent.indexOf("push"));
+  });
+
   it("keeps who else is on the page, and forgets them once the connection closes", () => {
     sync.live.enter("day:2026-11-17");
     startUpToDate();
