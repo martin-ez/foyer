@@ -35,6 +35,8 @@ export type BreakdownLevel = {
   readonly amount: number;
   readonly whole: number;
   readonly shareOf: number;
+  /** What comes in a month, which the month's cuts can run past, or null for a kind or a heading. */
+  readonly comesIn: number | null;
   readonly parts: readonly BreakdownPart[];
   readonly drafted: Drafted;
 };
@@ -119,6 +121,7 @@ function monthLevel(document: BudgetDocument): BreakdownLevel {
     amount: document.out,
     whole: Math.max(income, document.out),
     shareOf: document.out,
+    comesIn: income,
     parts,
     drafted: same,
   };
@@ -208,6 +211,7 @@ function levelOf(id: string, name: string, kind: BudgetKindName, group: Group): 
     amount: group.amount,
     whole: group.amount,
     shareOf: group.amount,
+    comesIn: null,
     parts,
     drafted: same,
   };
@@ -252,6 +256,28 @@ export function stripCuts(
   return left > 0
     ? { cuts: boxes.slice(0, -1), bare: boxes.at(-1) ?? null }
     : { cuts: boxes, bare: null };
+}
+
+/** Where a strip's `cuts`, cut from `amounts` in turn, run past `edge`, such as the income: from as
+ *  far along the cuts as `edge` is along the amounts to the last cut's end, or null when the
+ *  amounts come to no more than `edge`. */
+export function pastEdge(
+  amounts: readonly number[],
+  cuts: StripCuts["cuts"],
+  edge: number,
+): { readonly x: number; readonly width: number } | null {
+  const end = cuts.at(-1);
+  if (!end) return null;
+  let before = 0;
+  for (const [index, amount] of amounts.entries()) {
+    const cut = cuts[index];
+    if (cut && amount > 0 && before + amount > edge) {
+      const x = cut.x + (Math.max(0, edge - before) / amount) * cut.width;
+      return { x, width: end.x + end.width - x };
+    }
+    before += amount;
+  }
+  return null;
 }
 
 function shared(lengths: readonly number[], room: number, least: number): number[] {
