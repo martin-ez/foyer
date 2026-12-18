@@ -69,7 +69,8 @@ import {
 import { DraftedFigure } from "./drafted-figure";
 import type { DraftMark } from "./drafts";
 import { KindSwatch } from "./kind-swatch";
-import { budgetNow, useBudgetEditor, useDrafted } from "./open-draft";
+import { budgetNow } from "./open-draft";
+import { useBudgetEditor, useDrafted } from "./use-open-draft";
 
 type Changing =
   | { readonly what: "amount" | "balance" | "rate" | "repeat" | "paid" | "kind" }

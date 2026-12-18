@@ -24,6 +24,7 @@ import {
   earlierPlans,
   layDraft,
   openDrafts,
+  takenOutOf,
 } from "./drafts";
 import { openDraft } from "./open-draft";
 
@@ -365,15 +366,6 @@ function describePlan(
     `made the plan by ${madeBy(version, members)}`,
     `${describeAmount(out, currency)} out`,
   ].join(" · ");
-}
-
-/** The items `drafted` takes out, which it shows but doesn't count. */
-export function takenOutOf(drafted: DraftedBudget): ReadonlySet<string> {
-  return new Set(
-    [...drafted.marks].flatMap(([id, mark]) =>
-      mark === "removed" && drafted.items.has(id) ? [id] : [],
-    ),
-  );
 }
 
 const styles = StyleSheet.create({

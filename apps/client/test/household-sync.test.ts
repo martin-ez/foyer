@@ -715,6 +715,16 @@ describe("catching up", () => {
       expect(changesOf(draftId)).toEqual([]);
     });
 
+    it("sends nothing for a draft change that changes nothing", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+      const pushed = household().pushes().length;
+
+      sync.changeDraft(draftId, [], "changing the list");
+
+      expect(household().pushes()).toHaveLength(pushed);
+    });
+
     it("says why a draft can't have a name", () => {
       startWithBills();
 

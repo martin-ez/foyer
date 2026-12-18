@@ -25,12 +25,12 @@ import { Breakdown } from "./breakdown-view";
 import { budgetColumn, handleRoom } from "./budget-column";
 import { budgetDocument } from "./budget-document";
 import { BudgetList } from "./budget-list";
-import { BudgetMenu, DraftBar, takenOutOf } from "./draft-tools";
-import { useBudgetEditor, useDrafted } from "./open-draft";
+import { BudgetMenu, DraftBar } from "./draft-tools";
+import { takenOutOf } from "./drafts";
+import { useBudgetEditor, useDrafted } from "./use-open-draft";
 
-/** The Budget space's view: its title row, the monthly breakdown and its list, the breakdown above
- *  the list on a phone and beside it on a wide screen, and while a draft is open on the device, its
- *  bar under the title row, with the list and the breakdown showing the draft laid over the plan.
+/** The Budget space's view: its title row, the monthly breakdown and its list, above it on a phone
+ *  and beside it on a wide screen, with the bar of a draft open on the device under the title row.
  *  Until the household has said which space is its budget, it says it's waiting. */
 export function BudgetScreen() {
   return (

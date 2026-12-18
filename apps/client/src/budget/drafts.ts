@@ -101,6 +101,15 @@ export function layDraft(
   return { ...plan, items, listLines, debtStatements, draft, plan, marks, changes: count, dropped };
 }
 
+/** The items `drafted` takes out, which it shows but doesn't count. */
+export function takenOutOf(drafted: DraftedBudget): ReadonlySet<string> {
+  return new Set(
+    [...drafted.marks].flatMap(([id, mark]) =>
+      mark === "removed" && drafted.items.has(id) ? [id] : [],
+    ),
+  );
+}
+
 /** The drafts still open, the oldest first. */
 export function openDrafts(drafts: Iterable<BudgetDraft>): BudgetDraft[] {
   return [...drafts].filter(({ closedAt }) => !closedAt).sort(byMade);

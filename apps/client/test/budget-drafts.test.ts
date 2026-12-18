@@ -19,7 +19,7 @@ import {
 import { type ListLine, ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describe, expect, it, vi } from "vitest";
-import { draftEditor, draftListChanges } from "../src/budget/budget-editing";
+import { draftEditor, draftListChanges, planEditor } from "../src/budget/budget-editing";
 import {
   type BudgetPlanNow,
   beforeDraft,
@@ -27,7 +27,10 @@ import {
   earlierPlans,
   layDraft,
   openDrafts,
+  takenOutOf,
 } from "../src/budget/drafts";
+import { budgetNow, draftedOf, openDraft } from "../src/budget/open-draft";
+import type { BudgetState } from "../src/sync/household-sync";
 
 const space = create(SpaceSchema, { id: "budget", name: "Budget", kind: SpaceKind.BUDGET });
 
@@ -233,6 +236,20 @@ describe("layDraft", () => {
     expect([...drafted.items.keys()]).toEqual(["Rent"]);
   });
 
+  it("changes the words and places of the plan's lines the draft edits", () => {
+    const plan = planOf([], [heading("Housing", "## Housing")]);
+
+    const drafted = layDraft(plan, draft(), [
+      change("Housing", {
+        target: BudgetDraftTarget.LINE,
+        fields: { case: "line", value: { markdown: "## Home", position: "z" } },
+      }),
+    ]);
+
+    expect(drafted.listLines.get("Housing")).toMatchObject({ markdown: "## Home", position: "z" });
+    expect(drafted.marks.get("Housing")).toBe("changed");
+  });
+
   it("leaves out other drafts' changes", () => {
     const plan = planOf([bill("Rent")]);
 
@@ -242,6 +259,20 @@ describe("layDraft", () => {
 
     expect(drafted.marks.size).toBe(0);
     expect(drafted.changes).toBe(0);
+  });
+});
+
+describe("takenOutOf", () => {
+  it("gives the items the draft takes out, but not the lines", () => {
+    const plan = planOf([bill("Rent"), bill("Phone")], [heading("Housing", "## Housing")]);
+
+    const drafted = layDraft(plan, draft(), [
+      change("Phone", { change: BudgetDraftChangeKind.REMOVE }),
+      change("Rent", itemFields({ case: "item", value: { amount: 1n } })),
+      change("Housing", { target: BudgetDraftTarget.LINE, change: BudgetDraftChangeKind.REMOVE }),
+    ]);
+
+    expect(takenOutOf(drafted)).toEqual(new Set(["Phone"]));
   });
 });
 
@@ -414,11 +445,118 @@ describe("draftEditor", () => {
     ]);
   });
 
+  it("sets who pays an item, how often it comes and its kind in the draft, its date with them when given", () => {
+    const sync = { changeDraft: vi.fn() };
+    const editor = draftEditor(sync, drafted);
+    const weekly = { frequency: "weekly" as const, interval: 1, days: [] };
+
+    editor.setPaidByHand("Rent", false);
+    editor.setRepeat("Rent", weekly);
+    editor.setRepeat("Rent", weekly, "2026-12-08");
+    editor.setKind("Rent", BudgetKind.SUBSCRIPTION, "");
+    editor.setKind("Rent", BudgetKind.DEBT, "2026-12-20");
+
+    const fields = sync.changeDraft.mock.calls.map(([, [made]]) => made.fields.value);
+    expect(fields).toEqual([
+      { paidByHand: false },
+      { repeat: "FREQ=WEEKLY" },
+      { repeat: "FREQ=WEEKLY", date: "2026-12-08" },
+      { budgetKind: BudgetKind.SUBSCRIPTION },
+      { budgetKind: BudgetKind.DEBT, date: "2026-12-20" },
+    ]);
+  });
+
+  it("makes typing in the list one action in the draft", () => {
+    const sync = { changeDraft: vi.fn() };
+
+    draftEditor(sync, drafted).editList([{ kind: "retitle", itemId: "Rent", title: "Home" }]);
+
+    expect(sync.changeDraft).toHaveBeenCalledWith(
+      "Cheaper",
+      [
+        expect.objectContaining({
+          targetId: "Rent",
+          fields: { case: "item", value: { title: "Home" } },
+        }),
+      ],
+      "changing the list in “Cheaper”",
+    );
+  });
+
   it("changes nothing in an item the draft takes out", () => {
     const sync = { changeDraft: vi.fn() };
 
     draftEditor(sync, drafted).setAmount("Phone", 10n);
 
     expect(sync.changeDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe("openDraft", () => {
+  it("tells whoever listens when the device opens a draft or goes back to the plan, once each", () => {
+    const heard: (string | null)[] = [];
+    const stop = openDraft.subscribe(() => heard.push(openDraft.get()));
+
+    openDraft.set("Cheaper");
+    openDraft.set("Cheaper");
+    openDraft.set(null);
+    stop();
+    openDraft.set("Later");
+    openDraft.set(null);
+
+    expect(heard).toEqual(["Cheaper", null]);
+  });
+});
+
+describe("the draft open on the device", () => {
+  const plan = planOf([bill("Rent")]);
+  const budgetWith = (...drafts: BudgetDraft[]): BudgetState => ({
+    ...plan,
+    drafts: new Map(drafts.map((each) => [each.id, each])),
+    draftChanges: new Map([
+      ["remove", change("Rent", { draftId: "Cheaper", change: BudgetDraftChangeKind.REMOVE })],
+    ]),
+    versions: new Map(),
+  });
+  const cheaper = draft("Cheaper");
+  const madeThePlan = draft("Cheaper", { closedAt: timestampFromMs(0) });
+
+  it("is laid over the plan while it's open", () => {
+    const drafted = draftedOf(budgetWith(cheaper), "Cheaper");
+
+    expect(drafted?.draft.name).toBe("Cheaper");
+    expect(drafted?.marks.get("Rent")).toBe("removed");
+  });
+
+  it("is none once it's made the plan or thrown away, or while none is open", () => {
+    expect(draftedOf(budgetWith(madeThePlan), "Cheaper")).toBeNull();
+    expect(draftedOf(budgetWith(), "Cheaper")).toBeNull();
+    expect(draftedOf(budgetWith(cheaper), null)).toBeNull();
+    expect(draftedOf(null, "Cheaper")).toBeNull();
+  });
+
+  it("gives what an editor changes: the plan, or the draft as it is now", () => {
+    const budget = budgetWith(cheaper);
+    const sync = { changeDraft: vi.fn() };
+    const drafted = draftedOf(budget, "Cheaper");
+    if (!drafted) throw new Error("No draft");
+    const planSync = {
+      editList: vi.fn(),
+      setAmount: vi.fn(),
+      setPaidByHand: vi.fn(),
+      setBudgetRepeat: vi.fn(),
+      setBudgetDate: vi.fn(),
+      setBudgetKind: vi.fn(),
+      setDebtStatement: vi.fn(),
+    };
+
+    const since: BudgetState = {
+      ...budget,
+      items: new Map([["Rent", bill("Rent", { amount: 1500n })]]),
+    };
+
+    expect(budgetNow(since, planEditor(planSync, space.id))).toBe(since);
+    expect(budgetNow(since, draftEditor(sync, drafted))?.items.get("Rent")?.amount).toBe(1500n);
+    expect(budgetNow(budgetWith(madeThePlan), draftEditor(sync, drafted))).toBeNull();
   });
 });
