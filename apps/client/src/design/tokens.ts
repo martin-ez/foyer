@@ -661,6 +661,39 @@ export const budgetText = {
     above: 10,
     below: 10,
   },
+  /** A budget item's document: each section `above` the one before, its printed `name` over a
+   *  rule `below` it, then its lines at least `row` tall over rules, each a printed `label` of its
+   *  own width before the `value` typed in it, `gap` apart, or what's `worked` out, with a
+   *  `chevron` after a line that's changed by tapping it. */
+  document: {
+    above: 26,
+    name: {
+      family: "printed",
+      weight: "semiBold",
+      size: 12,
+      colour: "label",
+      lineHeight: 1.3,
+      letterSpacing: 0.08,
+      capitals: true,
+    },
+    nameRow: 24,
+    below: 4,
+    row: 42,
+    gap: 12,
+    label: {
+      width: 108,
+      look: { family: "printed", weight: "regular", size: 14.5, colour: "label", lineHeight: 1.3 },
+    },
+    value: { family: "typed", weight: "regular", size: 15.5, colour: "black", lineHeight: 1.3 },
+    worked: { family: "typed", weight: "regular", size: 15.5, colour: "strong", lineHeight: 1.3 },
+    unset: { family: "typed", weight: "regular", size: 15.5, colour: "faint", lineHeight: 1.3 },
+    chevron: 12,
+    /** The card lifted out of Set from a statement, as wide as the document allows on a phone. */
+    statement: {
+      width: 420,
+      title: { family: "typed", weight: "semiBold", size: 15, colour: "strong" },
+    },
+  },
 } as const satisfies {
   kind: { name: TextLook; sum: TextLook; [key: string]: unknown };
   nothing: { look: TextLook; above: number; below: number };

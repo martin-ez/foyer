@@ -8,7 +8,14 @@ import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, clickWords, listLines, openApp, todayInBrowser } from "./tasks";
+import {
+  bundleBuildTimeout,
+  clickWords,
+  itemLayer,
+  listLines,
+  openApp,
+  todayInBrowser,
+} from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -186,4 +193,40 @@ test("shows a bill paid by hand on Today on its due date, with its amount in the
   const tasks = page.getByRole("list", { name: "Tasks for today" });
   await expect(tasks.getByRole("listitem").filter({ hasText: "Rent" })).toContainText("$2,100");
   await expect(tasks.getByRole("listitem").filter({ hasText: "Water" })).toHaveCount(0);
+});
+
+test("opens a debt from the Budget as its document, sets it from a statement and keeps its description, after a reload", async ({
+  page,
+}, testInfo) => {
+  await addToBudget(page, [{ kind: BudgetKind.DEBT, title: "Card", cents: 25000n }]);
+  await openCard(page, "Budget");
+  await clickWords(line(page, "Debt", "Card"));
+  await page.getByRole("button", { name: "Open Card", exact: true }).click();
+
+  const card = itemLayer(page, "Card");
+  await expect(card.getByRole("button", { name: "Debt, in Budget", exact: true })).toBeVisible();
+  await expect(card.getByLabel("Amount: $250", { exact: true })).toBeVisible();
+  await expect(
+    card.getByText("Set a balance and a yearly rate to work these out.", { exact: true }),
+  ).toBeVisible();
+
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  const statement = card.getByRole("group", { name: "From a statement", exact: true });
+  await statement.getByRole("textbox", { name: "Balance", exact: true }).fill("8,400");
+  await statement.getByRole("textbox", { name: "Yearly rate", exact: true }).fill("19.9");
+  await statement.getByRole("button", { name: "Set it", exact: true }).click();
+  await expect(statement).toBeHidden();
+  await expect(card.getByLabel("Balance today: $8,400", { exact: true })).toBeVisible();
+  await expect(card.getByLabel(/^Paid off: /)).toBeVisible();
+
+  await card.getByRole("textbox").first().click();
+  await page.keyboard.type("Ends in 4242");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await saveScreenshot(page, testInfo, "budget-item");
+
+  await page.reload();
+  await upToDate(page);
+  await expect(card.getByLabel("Balance today: $8,400", { exact: true })).toBeVisible();
+  await expect(card.getByRole("textbox").first()).toHaveValue("Ends in 4242");
 });

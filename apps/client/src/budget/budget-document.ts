@@ -15,8 +15,8 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import type { ListEdit } from "../sync/household-sync";
 import type { WaitingLine } from "../tasks/list-document";
-import { lineOf, longestRising, markdownOf } from "../text/line-blocks";
-import type { Line, LineKind, LineRules } from "../text/lines";
+import { indentLimit, lineOf, longestRising, markdownOf } from "../text/line-blocks";
+import { isHeading, type Line, type LineKind, type LineRules } from "../text/lines";
 
 /** What a line of the Budget space's list is stored as: one of the household's own headings, or a
  *  budget item. */
@@ -166,6 +166,83 @@ export function writeBudgetSection(section: BudgetSection, lines: readonly Line[
         : { kind: "deleteLine", lineId: stored.line.id },
   );
   return { edits: [...adds, ...changes, ...places, ...deletes], waiting, losing };
+}
+
+/** The lines of a budget item's document, its description, in their order. */
+export function itemLines(itemId: string, listLines: Iterable<ListLine>): Line[] {
+  return [...listLines]
+    .filter(({ parentId }) => parentId === itemId)
+    .sort(byPosition)
+    .map((line) => lineOf({ id: line.id, markdown: line.markdown }));
+}
+
+const textKinds: readonly LineKind[] = [
+  "paragraph",
+  "heading1",
+  "heading2",
+  "heading3",
+  "bulleted",
+  "numbered",
+];
+
+/** How a budget item's description takes typed lines: text, headings and lists stepping in, as a
+ *  task's document does, but never a task, since nothing but lines goes under a budget item. */
+export const itemLineRules: LineRules = {
+  kinds: textKinds,
+  deepest: (kind) => (kind === "bulleted" || kind === "numbered" ? indentLimit : 0),
+  after: (kind) => (isHeading(kind) ? "paragraph" : kind),
+  fits: (line) => line.kind !== "task" && listLineProblem(markdownOf(line)) === null,
+  newId,
+};
+
+/** The edits that make the lines under the budget item `itemId`, stored as `stored`, into `lines`
+ *  as typed: changed ones edited, positions kept where the order allows, and what's gone deleted.
+ *  A new line with nothing typed in it waits. */
+export function writeItemLines(
+  itemId: string,
+  stored: Iterable<ListLine>,
+  lines: readonly Line[],
+): { edits: ListEdit[]; waiting: WaitingLine[] } {
+  const known = new Map(
+    [...stored].filter(({ parentId }) => parentId === itemId).map((line) => [line.id, line]),
+  );
+  const waits = (line: Line) => !known.has(line.id) && line.text.trim() === "";
+  const kept = lines.filter((line) => !waits(line));
+  const waiting = lines.flatMap((line, index): WaitingLine[] =>
+    waits(line) ? [{ line, after: lines[index - 1]?.id ?? null }] : [],
+  );
+  const positionOf = (id: string) => known.get(id)?.position ?? "";
+  const staying = new Set(
+    longestRising(
+      kept.filter(({ id }) => known.has(id)),
+      ({ id }) => positionOf(id),
+    ),
+  );
+  const edits: ListEdit[] = [];
+  let before: string | null = null;
+  kept.forEach((line, index) => {
+    let position = staying.has(line) ? positionOf(line.id) : null;
+    if (position === null) {
+      const next = kept.slice(index + 1).find((later) => staying.has(later));
+      position = orderBetween(before, next ? positionOf(next.id) : null);
+    }
+    before = position;
+    const markdown = markdownOf(line);
+    const was = known.get(line.id);
+    if (!was) {
+      edits.push({ kind: "addLine", lineId: line.id, parentId: itemId, position, markdown });
+      return;
+    }
+    if (was.markdown !== markdown) edits.push({ kind: "editLine", lineId: line.id, markdown });
+    if (was.position !== position) {
+      edits.push({ kind: "moveLine", lineId: line.id, parentId: itemId, position });
+    }
+  });
+  const shown = new Set(lines.map(({ id }) => id));
+  for (const id of known.keys()) {
+    if (!shown.has(id)) edits.push({ kind: "deleteLine", lineId: id });
+  }
+  return { edits, waiting };
 }
 
 function lineOfStored(stored: StoredBudgetLine): Line {

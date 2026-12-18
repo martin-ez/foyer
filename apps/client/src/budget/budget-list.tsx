@@ -11,6 +11,7 @@ import {
   textStyle,
 } from "../design/tokens";
 import { useHousehold } from "../shell/household";
+import { useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
 import type { BudgetState } from "../sync/household-sync";
 import { type WaitingLine, withWaiting } from "../tasks/list-document";
@@ -32,7 +33,8 @@ import { formatShare } from "./share";
 
 /** The Budget space's list: each kind under its heading with its monthly sum and share of what goes
  *  out, then its own headings and items, each item with its monthly amount. Once the device is up
- *  to date, names and headings are typed in place, and lines move within their kind. */
+ *  to date, names and headings are typed in place, and lines move within their kind. An item opens
+ *  as its document. */
 export function BudgetList({ budget }: { budget: BudgetState }) {
   const { state } = useHousehold();
   const { items, listLines, space } = budget;
@@ -83,6 +85,7 @@ function KindSection({
   first: boolean;
 }) {
   const { sync } = useHousehold();
+  const openItem = useOpenItem();
   const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
   const [asking, setAsking] = useState<BudgetWrite | null>(null);
   const drafts = useMemo(
@@ -143,7 +146,13 @@ function KindSection({
         return still.length === were.length ? were : still;
       });
     },
-    opens: () => false,
+    opens: (lineId) => section.stored.get(lineId)?.kind === "item",
+    open: (lineId) => {
+      drafts.flush();
+      typing.stop();
+      Keyboard.dismiss();
+      openItem(lineId);
+    },
     finish: () => {
       drafts.flush();
       typing.stop();

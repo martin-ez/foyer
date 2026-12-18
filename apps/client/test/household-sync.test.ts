@@ -396,11 +396,12 @@ describe("catching up", () => {
     expect(names()).toEqual(["Inbox", "Personal", "Shared", "Later shared"]);
   });
 
-  it("keeps the Budget space and its lines apart from every other space's, its items and their ticks with the others too, for its bills, and leaves out its debts' statements", () => {
+  it("keeps the Budget space, its lines and its debts' statements apart from every other space's, and its items and their ticks with the others too, for its bills", () => {
     const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
     const rent = "019a8f4e-5c00-7000-8000-0000000000d1";
     const card = "019a8f4e-5c00-7000-8000-0000000000d2";
     const housing = "019a8f4e-5c00-7000-8000-0000000000d4";
+    const statement = "019a8f4e-5c00-7000-8000-0000000000e1";
     const value = { id: rent, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Rent" };
     const debt = { id: card, spaceId: budget.id, kind: ItemKind.BUDGET, title: "Credit card" };
     startUpToDate(
@@ -411,7 +412,7 @@ describe("catching up", () => {
         lineRow(4, { id: housing, spaceId: budget.id, markdown: "## Housing" }),
         completionRow(5, { id: newId(), itemId: rent, doneBy: me, occurrence: "2026-12-01" }),
         { seq: 6n, row: { case: "item", value: debt } },
-        debtStatementRow(7, { id: newId(), itemId: card, on: "2026-12-01", balance: 840000n }),
+        debtStatementRow(7, { id: statement, itemId: card, on: "2026-12-01", balance: 840000n }),
       ],
       7,
     );
@@ -422,6 +423,7 @@ describe("catching up", () => {
     expect(kept?.space).toMatchObject({ id: budget.id, name: "Budget" });
     expect([...(kept?.items.keys() ?? [])]).toEqual([rent, card]);
     expect([...(kept?.listLines.keys() ?? [])]).toEqual([housing]);
+    expect([...(kept?.debtStatements.keys() ?? [])]).toEqual([statement]);
     expect([...items.keys()]).toEqual([rent, card]);
     expect([listLines.size, state.debtStatements.size]).toEqual([0, 0]);
     expect([...completions.values()].map(({ itemId }) => itemId)).toEqual([rent]);
@@ -456,6 +458,130 @@ describe("catching up", () => {
       budgetKind: BudgetKind.EXPENSE,
     });
     expect(sync.getState().listLines.size).toBe(0);
+  });
+
+  describe("a budget item's document", () => {
+    const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
+    const card = "019a8f4e-5c00-7000-8000-0000000000d2";
+    const debt = {
+      id: card,
+      spaceId: budget.id,
+      kind: ItemKind.BUDGET,
+      title: "Credit card",
+      budgetKind: BudgetKind.DEBT,
+      amount: 25_000n,
+      repeat: "FREQ=MONTHLY",
+      repeatFrom: RepeatFrom.SCHEDULE,
+      date: "2026-12-22",
+      paidByHand: true,
+    };
+    const startWithDebt = () =>
+      startUpToDate(
+        [
+          spaceRow(1, inbox),
+          spaceRow(2, { ...budget, kind: SpaceKind.BUDGET, colour: "ochre" }),
+          { seq: 3n, row: { case: "item", value: debt } },
+        ],
+        3,
+      );
+    const shown = () => sync.getState().items.get(card);
+
+    it("changes an item's amount and who pays it, and shows each at once", () => {
+      startWithDebt();
+
+      sync.setAmount(card, 30_000n);
+      sync.setPaidByHand(card, false);
+
+      const sent = household()
+        .pushes()
+        .flatMap(({ changes }) => changes.map(({ change }) => change));
+      expect(sent).toMatchObject([
+        { case: "itemSetAmount", value: { itemId: card, amount: 30_000n } },
+        { case: "itemSetPaidByHand", value: { itemId: card, paidByHand: false } },
+      ]);
+      expect(shown()).toMatchObject({ amount: 30_000n, paidByHand: false });
+    });
+
+    it("changes how often an item comes, from its own dates, and when it's next due with it", () => {
+      startWithDebt();
+
+      sync.setBudgetDate(card, "2026-12-07", {
+        frequency: "monthly",
+        interval: 1,
+        on: { days: [7, 22] },
+      });
+
+      expect(
+        household()
+          .lastPush()
+          .changes.map(({ change }) => change.case),
+      ).toEqual(["itemSetDate", "itemSetRepeat"]);
+      expect(shown()).toMatchObject({
+        date: "2026-12-07",
+        repeat: "FREQ=MONTHLY;BYMONTHDAY=7,22",
+        repeatFrom: RepeatFrom.SCHEDULE,
+      });
+    });
+
+    it("turns an item into a Budget, which comes monthly with no due date and isn't paid by hand", () => {
+      startWithDebt();
+      sync.setBudgetRepeat(card, { frequency: "weekly", interval: 2, days: [] });
+
+      sync.setBudgetKind(card, BudgetKind.BUDGET);
+
+      expect(household().lastPush().changes[0]?.change).toMatchObject({
+        case: "itemSetBudgetKind",
+        value: { itemId: card, budgetKind: BudgetKind.BUDGET, date: "" },
+      });
+      expect(shown()).toMatchObject({
+        budgetKind: BudgetKind.BUDGET,
+        date: "",
+        repeat: "FREQ=MONTHLY",
+        paidByHand: false,
+      });
+    });
+
+    it("turns a Budget into another kind, due on the day it's given", () => {
+      startWithDebt();
+      sync.setBudgetKind(card, BudgetKind.BUDGET);
+
+      sync.setBudgetKind(card, BudgetKind.EXPENSE, "2026-12-18");
+
+      expect(shown()).toMatchObject({ budgetKind: BudgetKind.EXPENSE, date: "2026-12-18" });
+    });
+
+    it("sets a debt's balance and rate from a statement, and keeps it with the Budget at once", () => {
+      startWithDebt();
+
+      sync.setDebtStatement(card, { on: "2026-12-01", balance: 840_000n, rate: 1990 });
+
+      const [change] = household().lastPush().changes;
+      expect(change?.change).toMatchObject({
+        case: "debtSetStatement",
+        value: { itemId: card, on: "2026-12-01", balance: 840_000n, rate: 1990 },
+      });
+      const kept = [...(sync.getState().budget?.debtStatements.values() ?? [])];
+      expect(kept).toEqual([
+        expect.objectContaining({
+          itemId: card,
+          on: "2026-12-01",
+          balance: 840_000n,
+          rate: 1990,
+          setBy: me,
+        }),
+      ]);
+    });
+
+    it("keeps the rate before when a statement gives none", () => {
+      startWithDebt();
+
+      sync.setDebtStatement(card, { on: "2026-12-18", balance: 820_000n });
+
+      const [change] = household().lastPush().changes;
+      expect(change?.change.case === "debtSetStatement" && change.change.value.rate).toBe(
+        undefined,
+      );
+    });
   });
 
   it("keeps the newer of two versions of a row, whichever arrives first", () => {

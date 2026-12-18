@@ -11,7 +11,10 @@ import {
   type BudgetSection,
   budgetDocument,
   budgetRules,
+  itemLineRules,
+  itemLines,
   writeBudgetSection,
+  writeItemLines,
 } from "../src/budget/budget-document";
 import type { Line } from "../src/text/lines";
 
@@ -219,5 +222,80 @@ describe("budgetRules", () => {
     expect(budgetRules.fits(item)).toBe(true);
     expect(budgetRules.fits({ ...item, text: "Rent\nand more" })).toBe(false);
     expect(budgetRules.fits({ ...item, text: "x".repeat(10_000) })).toBe(false);
+  });
+});
+
+describe("a budget item's description", () => {
+  const under = (id: string, position: string, markdown: string, parentId = "Rent"): ListLine =>
+    create(ListLineSchema, { id, spaceId: space, parentId, position, markdown });
+  const stored = [
+    under("why", "b", "Due on the first"),
+    under("who", "a", "## Landlord"),
+    under("elsewhere", "a", "Not this one", "Card"),
+    heading("housing", "a", "## Housing"),
+  ];
+
+  it("reads the lines under the item, in their order", () => {
+    expect(itemLines("Rent", stored)).toEqual([
+      { id: "who", kind: "heading2", depth: 0, text: "Landlord" },
+      { id: "why", kind: "paragraph", depth: 0, text: "Due on the first" },
+    ]);
+    expect(itemLines("Water", stored)).toEqual([]);
+  });
+
+  it("changes nothing when nothing was typed", () => {
+    expect(writeItemLines("Rent", stored, itemLines("Rent", stored))).toEqual({
+      edits: [],
+      waiting: [],
+    });
+  });
+
+  it("adds, edits and deletes lines under the item only", () => {
+    const write = writeItemLines("Rent", stored, [
+      { id: "who", kind: "heading2", depth: 0, text: "Landlord, Ana" },
+      { id: "new", kind: "bulleted", depth: 0, text: "Pay by transfer" },
+    ]);
+    expect(write.waiting).toEqual([]);
+    expect(write.edits).toEqual([
+      { kind: "editLine", lineId: "who", markdown: "## Landlord, Ana" },
+      {
+        kind: "addLine",
+        lineId: "new",
+        parentId: "Rent",
+        position: expect.any(String),
+        markdown: "- Pay by transfer",
+      },
+      { kind: "deleteLine", lineId: "why" },
+    ]);
+    const added = write.edits[1];
+    expect(added?.kind === "addLine" && added.position > "a").toBe(true);
+  });
+
+  it("moves only the lines whose order changed", () => {
+    const [who, why] = itemLines("Rent", stored);
+    if (!who || !why) throw new Error("No lines");
+    const { edits } = writeItemLines("Rent", stored, [why, who]);
+    expect(edits).toHaveLength(1);
+    expect(edits[0]).toMatchObject({ kind: "moveLine", parentId: "Rent" });
+  });
+
+  it("keeps a new line with nothing typed in it waiting, after the line before it", () => {
+    const blank: Line = { id: "blank", kind: "paragraph", depth: 0, text: " " };
+    const { edits, waiting } = writeItemLines("Rent", stored, [
+      ...itemLines("Rent", stored),
+      blank,
+    ]);
+    expect(edits).toEqual([]);
+    expect(waiting).toEqual([{ line: blank, after: "why" }]);
+  });
+
+  it("takes text, headings and lists, but never a task", () => {
+    expect(itemLineRules.kinds).not.toContain("task");
+    expect(itemLineRules.fits({ id: "a", kind: "task", depth: 0, text: "Call" })).toBe(false);
+    expect(itemLineRules.fits({ id: "a", kind: "paragraph", depth: 0, text: "Call" })).toBe(true);
+    expect(itemLineRules.after("heading2")).toBe("paragraph");
+    expect(itemLineRules.after("bulleted")).toBe("bulleted");
+    expect(itemLineRules.deepest("bulleted")).toBeGreaterThan(0);
+    expect(itemLineRules.deepest("paragraph")).toBe(0);
   });
 });
