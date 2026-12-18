@@ -468,6 +468,13 @@ describe("a budget draft", () => {
     expect(await pushed(alexDevice, undo(card))).toEqual({
       refused: "This draft is already the plan, and changes no more.",
     });
+    const thrown = await newDraft(alexDevice, "Thrown away");
+    await pushed(alexDevice, draftChange({ case: "draftDiscard", value: { draftId: thrown } }));
+    const undoThrown = draftChange({
+      case: "draftUndoStatement",
+      value: { draftId: thrown, itemId: card },
+    });
+    expect(await pushed(alexDevice, undoThrown)).toEqual({ committed: true });
   });
 
   it("is thrown away with its changes, changing nothing, but not once it's the plan", async () => {

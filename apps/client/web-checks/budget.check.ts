@@ -647,6 +647,12 @@ test("deletes a debt's last statement, asking first, so its balance comes from t
   await statement.getByRole("button", { name: "Delete last statement", exact: true }).click();
   await expect(statement).toBeHidden();
   const asking = page.getByRole("dialog", { name: /^Delete the statement of \$8,400 on / });
+  await asking.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(asking).toBeHidden();
+  await expect(card.getByLabel(/^Balance: \$8,400 on /)).toBeVisible();
+
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  await statement.getByRole("button", { name: "Delete last statement", exact: true }).click();
   await expect(asking).toContainText("The balance then comes from the statement of $9,000 on");
   await saveScreenshot(page, testInfo, "budget-statement-delete-asking");
   await asking.getByRole("button", { name: "Delete", exact: true }).click();
