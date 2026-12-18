@@ -6,9 +6,9 @@ import { type BudgetDocument, type BudgetSection, kindNames } from "./budget-doc
  *  kind, each within the one before. */
 export type BreakdownStep = { readonly kind: BudgetKindName; readonly headings: readonly string[] };
 
-/** One cut of a strip, and its line beside it: a kind, a heading with how many items are under it,
- *  or an item under no heading, with what it comes to in a month. Kinds and headings open. Laid
- *  over by a draft, it says what the draft does to it, and what the plan has where that differs. */
+/** A line of a step, and its strip's cut: a kind, a heading with how many items are under it, or
+ *  an item under no heading, with what it comes to in a month. Kinds and headings open. Laid over
+ *  by a draft, it says what the draft does to it, and what the plan has where that differs. */
 export type BreakdownPart = {
   readonly id: string;
   readonly name: string;
@@ -28,8 +28,29 @@ export type Drafted =
   | { readonly is: "added" | "removed" | "same" }
   | { readonly is: "changed"; readonly was: number };
 
-/** One step of the breakdown: what it breaks down, the parts its strip is cut into, in the list's
- *  order, the whole its width stands for, and the whole each part's share is of. The month's strip
+/** A cut of a strip: the part it's for, as long as `amount`, cut in dashes when it's what a draft
+ *  takes `out`. */
+export type StripPart = {
+  readonly part: BreakdownPart;
+  readonly amount: number;
+  readonly out: boolean;
+};
+
+/** The cuts of `level`'s strip, in its parts' order: a part with something in it, as long as what it
+ *  comes to, and what a draft takes out, or takes to nothing, as long as what the plan has. A part
+ *  with nothing in it has no cut. */
+export function stripParts(level: BreakdownLevel): StripPart[] {
+  return level.parts.flatMap((part): StripPart[] => {
+    const { drafted } = part;
+    const toNothing = part.amount === 0 && drafted.is === "changed";
+    const amount = toNothing ? drafted.was : part.amount;
+    if (amount <= 0) return [];
+    return [{ part, amount, out: toNothing || drafted.is === "removed" }];
+  });
+}
+
+/** One step of the breakdown: what it breaks down, the parts it lists, in the list's order, the
+ *  whole its strip's width stands for, and the whole each part's share is of. The month's strip
  *  stands for its income, or what goes out when that's more, and shares are of what goes out. */
 export type BreakdownLevel = {
   readonly id: string;
@@ -281,14 +302,14 @@ export function stripCuts(
 }
 
 /** Where a strip's `cuts`, cut from `amounts` in turn, run past `edge`, such as the income: from as
- *  far along the cuts as `edge` is along the amounts to the last cut's end, or null when the
- *  amounts come to no more than `edge`. */
+ *  far along the cuts as `edge` is along the amounts to the end of the last cut with something in
+ *  it, or null when the amounts come to no more than `edge`. */
 export function pastEdge(
   amounts: readonly number[],
   cuts: StripCuts["cuts"],
   edge: number,
 ): { readonly x: number; readonly width: number } | null {
-  const end = cuts.at(-1);
+  const end = cuts[amounts.findLastIndex((amount) => amount > 0)];
   if (!end) return null;
   let before = 0;
   for (const [index, amount] of amounts.entries()) {

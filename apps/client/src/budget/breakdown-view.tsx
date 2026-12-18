@@ -41,6 +41,7 @@ import {
   type Drafted,
   pastEdge,
   stripCuts,
+  stripParts,
 } from "./breakdown";
 import type { BreakdownSteps } from "./breakdown-steps";
 import type { BudgetDocument } from "./budget-document";
@@ -326,15 +327,16 @@ function middle(box: Box) {
 }
 
 function cutsOf(level: BreakdownLevel, width: number): Map<string, { x: number; width: number }> {
+  const parts = stripParts(level);
   const { cuts } = stripCuts(
-    level.parts.map(({ amount }) => amount),
+    parts.map(({ amount }) => amount),
     level.whole,
     width,
     strip.gap,
     strip.least,
   );
   return new Map(
-    level.parts.flatMap((part, index) => {
+    parts.flatMap(({ part }, index) => {
       const cut = cuts[index];
       return cut ? [[part.id, cut] as const] : [];
     }),
@@ -362,24 +364,30 @@ const Strip = memo(function Strip({
   spokenOverIncome?: boolean;
   onOpen: ((part: BreakdownPart) => void) | null;
 }) {
-  const amounts = level.parts.map(({ amount }) => amount);
-  const { cuts, bare } = stripCuts(amounts, level.whole, width, strip.gap, strip.least);
-  const over = level.comesIn === null ? null : pastEdge(amounts, cuts, level.comesIn);
+  const parts = stripParts(level);
+  const { cuts, bare } = stripCuts(
+    parts.map(({ amount }) => amount),
+    level.whole,
+    width,
+    strip.gap,
+    strip.least,
+  );
+  const goingOut = parts.map(({ amount, out }) => (out ? 0 : amount));
+  const over = level.comesIn === null ? null : pastEdge(goingOut, cuts, level.comesIn);
   const oneKind = level.kind !== null;
   return (
     <View style={[styles.strip, { width, height }]}>
       <View style={styles.cuts} aria-hidden={!spoken}>
-        {level.parts.map((part, index) => {
+        {parts.map(({ part, out }, index) => {
           const cut = cuts[index];
           if (!cut) return null;
-          const tone =
-            part.drafted.is === "removed"
-              ? "out"
-              : faded && part.id !== ringed
-                ? "faded"
-                : oneKind && index % 2
-                  ? "light"
-                  : "strong";
+          const tone = out
+            ? "out"
+            : faded && part.id !== ringed
+              ? "faded"
+              : oneKind && index % 2
+                ? "light"
+                : "strong";
           const said = spoken ? spokenPart(part, level, currency) : undefined;
           const shading = (
             <Cut
@@ -431,7 +439,7 @@ const Strip = memo(function Strip({
         />
       ) : null}
       {ringed !== undefined
-        ? level.parts.map((part, index) => {
+        ? parts.map(({ part }, index) => {
             const cut = cuts[index];
             if (part.id !== ringed || !cut) return null;
             const around = strip.ringed.around;
@@ -578,6 +586,7 @@ function Lines({
   currency: string;
   onOpen: (part: BreakdownPart) => void;
 }) {
+  const cutOut = new Set(stripParts(level).flatMap(({ part, out }) => (out ? [part.id] : [])));
   return (
     <View style={styles.lines} role="list" aria-label={`${level.name}, broken down`}>
       {level.parts.map((part) => {
@@ -586,7 +595,7 @@ function Lines({
         const share = out ? null : formatShare(part.amount, level.shareOf);
         const words: ReactNode = (
           <>
-            <KindSwatch kind={part.kind} out={out} />
+            <KindSwatch kind={part.kind} out={cutOut.has(part.id)} />
             <View style={styles.lineName}>
               {out ? (
                 <TakenOutName name={part.name} look={takenOutLook} />
