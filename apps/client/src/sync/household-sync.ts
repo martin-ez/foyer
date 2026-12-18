@@ -56,7 +56,6 @@ import {
   takesCalendarStickers,
   timeOfDay,
   weekPageSize,
-  writeBlockMarkdown,
 } from "@foyer/shared";
 import {
   type BudgetDraft,
@@ -127,6 +126,7 @@ import {
   documentChanges,
   documentEntries,
   type WaitingTask,
+  wordsAsLines,
 } from "../tasks/document";
 import { currentOccurrence, firstDateOf, repeatFromKind, tickOf } from "../tasks/repeats";
 import { itemsUnder } from "../tasks/task-lists";
@@ -3614,18 +3614,12 @@ function takeOutBudget(
 }
 
 function wordLines(spaceId: string, itemId: string, words: string): ChangeInit[] {
-  let position: string | null = null;
-  return words
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .map((text): ChangeInit => {
-      position = orderBetween(position, null);
-      const runs = [{ text, bold: false, italic: false }];
-      const markdown = writeBlockMarkdown({ kind: "paragraph", indent: 0, runs });
-      const value = { lineId: newId(), spaceId, parentId: itemId, position, markdown };
-      return { case: "listLineCreate", value };
-    });
+  return wordsAsLines(words).map(
+    ({ lineId, position, markdown }): ChangeInit => ({
+      case: "listLineCreate",
+      value: { lineId, spaceId, parentId: itemId, position, markdown },
+    }),
+  );
 }
 
 type Drafting = {

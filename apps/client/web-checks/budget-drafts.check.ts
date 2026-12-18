@@ -2,6 +2,7 @@ import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
 import { addToBudget } from "./budget";
+import { captureButton, captureSheet } from "./capture";
 import { onPhone, openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -233,4 +234,57 @@ test("says when a draft's change was dropped because its item was deleted from t
   await expect(bar).toContainText("0 changes");
   await expect(bar).toContainText("1 change dropped: its item was deleted from the plan");
   await expect(bar.getByRole("button", { name: "Make this the plan" })).toBeDisabled();
+});
+
+test("captures into the draft open in the Budget space, which Undo takes back and making the draft the plan adds", async ({
+  page,
+}, testInfo) => {
+  await addToBudget(page, [{ kind: BudgetKind.EXPENSE, title: "Rent", cents: 210_000n }]);
+  await openCard(page, "Budget");
+  await startDraft(page, "Moving");
+  const bar = draftBar(page, "Moving");
+
+  await captureButton(page, false).click();
+  const sheet = captureSheet(page);
+  const name = sheet.getByRole("textbox", { name: "Name" });
+  const said = sheet.getByRole("status").first();
+  await expect(name).toBeFocused();
+  await name.fill("Internet");
+  await name.press("Enter");
+  await page.keyboard.type("45");
+  await page.keyboard.press("Enter");
+  await expect(said).toHaveText("“Internet” is in Expenses in “Moving”");
+  await expect.poll(() => listLines(page, "Expenses")).toEqual(["Rent", "Internet"]);
+  await expect(bar).toContainText("1 change");
+  await sheet.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => listLines(page, "Expenses")).toEqual(["Rent"]);
+  await expect(bar).toContainText("0 changes");
+
+  await name.fill("Water");
+  await name.press("Enter");
+  await page.keyboard.type("30");
+  await sheet.getByRole("button", { name: "Details", exact: true }).click();
+  await sheet.getByRole("textbox", { name: "Details" }).fill("Paid with the rent");
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(said).toHaveText("“Water” is in Expenses in “Moving”");
+  await saveScreenshot(page, testInfo, "budget-draft-capture");
+  await name.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect.poll(() => listLines(page, "Expenses")).toEqual(["Rent", "Water"]);
+  await expect(bar).toContainText("1 change");
+  await saved(page);
+  await saveScreenshot(page, testInfo, "budget-draft-captured");
+
+  await draftMenu(page).click();
+  await page.getByRole("menuitem", { name: /^Back to the plan, / }).click();
+  await expect.poll(() => listLines(page, "Expenses")).toEqual(["Rent"]);
+  await budgetMenu(page).click();
+  await page.getByRole("menuitem", { name: /^Moving, / }).click();
+  await bar.getByRole("button", { name: "Make this the plan", exact: true }).click();
+  const asking = page.getByRole("dialog", { name: "Change 1 item in the plan?" });
+  await asking.getByRole("button", { name: "Make it the plan", exact: true }).click();
+  await expect(bar).toBeHidden();
+  await expect.poll(() => listLines(page, "Expenses")).toEqual(["Rent", "Water"]);
+  const water = await openItem(page, "Expenses", "Water");
+  await expect(water.getByText("Paid with the rent")).toBeVisible();
 });

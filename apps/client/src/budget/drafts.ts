@@ -31,9 +31,9 @@ export type BudgetPlanNow = {
 /** What a draft does to an item or a line: adds it, changes some of its fields, or takes it out. */
 export type DraftMark = "added" | "changed" | "removed";
 
-/** A draft laid over the plan as it is now: the items, lines and statements as it would make them,
- *  the items it takes out kept in place; what it does to each it touches; and how many of its
- *  changes apply, and how many were dropped since their item or line left the plan. */
+/** A draft laid over the plan as it is now: its items, lines and statements, those it takes out
+ *  kept in place; what it does to each it touches; how many of its changes apply, a line added
+ *  under an added item counting with it; and how many dropped as their item or line left. */
 export type DraftedBudget = BudgetPlanNow & {
   readonly draft: BudgetDraft;
   readonly plan: BudgetPlanNow;
@@ -56,6 +56,11 @@ export function layDraft(
   let count = 0;
   let dropped = 0;
   const own = [...changes].filter(({ draftId }) => draftId === draft.id);
+  const addedItems = new Set(
+    own.flatMap(({ target, change, targetId }) =>
+      target === BudgetDraftTarget.ITEM && change === BudgetDraftChangeKind.ADD ? [targetId] : [],
+    ),
+  );
   for (const change of own) {
     const { targetId } = change;
     const added = change.change === BudgetDraftChangeKind.ADD;
@@ -67,7 +72,9 @@ export function layDraft(
       dropped += 1;
       continue;
     }
-    count += 1;
+    const withItsItem =
+      added && change.fields.case === "line" && addedItems.has(change.fields.value.parentId);
+    if (!withItsItem) count += 1;
     if (change.change === BudgetDraftChangeKind.REMOVE) {
       marks.set(targetId, "removed");
       if (change.target === BudgetDraftTarget.LINE) listLines.delete(targetId);
