@@ -495,6 +495,12 @@ describe("toggleStyle", () => {
     const typing = typingIn(sketch("[ ] Buy milk"), "l1", 0, 3);
     expect(toggleStyle(typing, rules, "bold")).toBe(typing);
   });
+
+  it("leaves a budget item's name plain", () => {
+    const item: Line = { id: "rent", kind: "budget", depth: 0, text: "Rent" };
+    const typing = typingIn([item], "rent", 0, 4);
+    expect(toggleStyle(typing, rules, "bold")).toBe(typing);
+  });
 });
 
 describe("turnInto", () => {

@@ -74,7 +74,7 @@ function BudgetView() {
   if (!wide) {
     return (
       <View style={styles.fill}>
-        {title}
+        <View style={styles.above}>{title}</View>
         {list}
       </View>
     );
@@ -86,7 +86,7 @@ function BudgetView() {
   return (
     <View style={styles.fill} onLayout={measure}>
       <View ref={column} style={[styles.column, box]}>
-        <View style={{ paddingLeft: gutter - margin }}>{title}</View>
+        <View style={[styles.above, { paddingLeft: gutter - margin }]}>{title}</View>
         {list}
         <CaptureAtFoot inset={margin} />
       </View>
@@ -94,12 +94,11 @@ function BudgetView() {
   );
 }
 
-/** How far the list reaches below its last row on a phone, so that it scrolls clear of the capture
- *  button in the corner. */
 const clearOfCapture = sizes.captureCorner.phone.bottom + sizes.capture.phone + spacing.medium;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  above: { zIndex: 1 },
   column: { position: "absolute", top: 0, bottom: 0 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
   line: text.message,

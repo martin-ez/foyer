@@ -151,7 +151,7 @@ function KindSection({
   };
 
   return (
-    <View>
+    <View style={typing.menu ? styles.raised : null}>
       <KindHeading
         kind={section.kind}
         sum={section.monthly.size > 0 ? section.sum : null}
@@ -203,8 +203,6 @@ function KindSection({
   );
 }
 
-/** A kind's heading: its shading in small, its name, and, once it holds items, what they come to
- *  in a month and their share of what goes out, which Income has none of. */
 function KindHeading({
   kind,
   sum,
@@ -238,8 +236,6 @@ function KindHeading({
   );
 }
 
-/** A line of the list over its rule, raised over the lines around it while its tools are out, with
- *  an item's monthly `amount` on the right, level with its name's last line. */
 function Row({
   amount,
   raised,

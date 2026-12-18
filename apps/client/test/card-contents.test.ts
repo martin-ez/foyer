@@ -280,9 +280,9 @@ describe("the Budget's card", () => {
     expect(cardContents({ kind: "budget" }, source({}), today)).toBeNull();
   });
 
-  it("is named Budget", () => {
+  it("is named Budget, shared with everyone", () => {
     const card = cardContents({ kind: "budget" }, source({ budget }), today);
-    expect(card && cardLabel(card, "en-GB")).toBe("Budget");
+    expect(card && cardLabel(card, "en-GB")).toBe("Budget, shared");
   });
 });
 

@@ -113,7 +113,7 @@ export function cardLabel(contents: CardContents, locale?: string): string {
     case "inbox":
       return `Inbox, ${contents.waiting} to sort`;
     case "budget":
-      return "Budget";
+      return "Budget, shared";
     case "space":
       return `${contents.space.name}, ${contents.open} open, ${count(contents.notes, "note", "notes")}`;
   }

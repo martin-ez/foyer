@@ -10,6 +10,10 @@ describe("whoSees", () => {
     expect(whoSees({ kind: SpaceKind.SHARED, ownerId: "" }, [alex, sam])).toEqual([alex, sam]);
   });
 
+  it("is every member for the household's Budget", () => {
+    expect(whoSees({ kind: SpaceKind.BUDGET, ownerId: "" }, [alex, sam])).toEqual([alex, sam]);
+  });
+
   it("is the owner alone for a personal space and for the Inbox", () => {
     expect(whoSees({ kind: SpaceKind.PERSONAL, ownerId: "b" }, [alex, sam])).toEqual([sam]);
     expect(whoSees({ kind: SpaceKind.INBOX, ownerId: "a" }, [alex, sam])).toEqual([alex]);
