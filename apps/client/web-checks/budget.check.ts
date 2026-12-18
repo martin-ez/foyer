@@ -1,4 +1,11 @@
+import { fromBinary } from "@bufbuild/protobuf";
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import {
+  type DeviceMessage,
+  DeviceMessageSchema,
+  type HouseholdMessage,
+  HouseholdMessageSchema,
+} from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
@@ -6,7 +13,7 @@ import { addBelow, addToBudget, householdMonth } from "./budget";
 import { openToday } from "./calendar-pages";
 import { onPhone, openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
-import { signIn } from "./sign-in";
+import { housemate, member, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
   bundleBuildTimeout,
@@ -276,6 +283,181 @@ test("shows another device's change to the line the caret is in, the caret where
   await expectOnAnotherDevice(field(other, "Expenses", "Heading 2")).toHaveValue(
     "Housing and bills",
   );
+});
+
+type Lane = { sent: DeviceMessage["message"][]; received: HouseholdMessage["message"][] };
+
+function followLane(page: Page): Lane {
+  const lane: Lane = { sent: [], received: [] };
+  page.on("websocket", (socket) => {
+    socket.on("framesent", ({ payload }) => {
+      if (typeof payload !== "string") {
+        lane.sent.push(fromBinary(DeviceMessageSchema, payload).message);
+      }
+    });
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string") {
+        lane.received.push(fromBinary(HouseholdMessageSchema, payload).message);
+      }
+    });
+  });
+  return lane;
+}
+
+function othersInList({ received }: Lane) {
+  const here = received.findLast(
+    (message) => message.case === "here" && message.value.listSpaceId !== "",
+  );
+  return here?.case === "here" ? here.value.members.length : null;
+}
+
+function locksSince({ sent }: Lane, from: number) {
+  return sent.slice(from).filter(({ case: kind }) => kind === "lock").length;
+}
+
+function typedTexts({ received }: Lane) {
+  return received.flatMap((message) => (message.case === "typed" ? [message.value.text] : []));
+}
+
+function writerOf(page: Page, email: string) {
+  return page.getByLabel(`${email.split("@")[0]} is writing here`);
+}
+
+async function openItem(page: Page, kindName: string, title: string): Promise<Locator> {
+  await clickWords(line(page, kindName, title));
+  await page.getByRole("button", { name: `Open ${title}`, exact: true }).click();
+  const layer = itemLayer(page, title);
+  await expect(layer).toBeVisible();
+  return layer;
+}
+
+test("shows what someone else types in the Budget's list and an item's document on the plan, and keeps their line theirs, but nothing typed in a draft", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 180_000);
+  await addToBudget(page, [
+    { kind: BudgetKind.INCOME, title: "Pay", cents: 400800n },
+    { kind: BudgetKind.EXPENSE, title: "Phone", cents: 8500n },
+  ]);
+  await openCard(page, "Budget");
+  const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+  const other = await context.newPage();
+  const lane = followLane(other);
+  await signIn(other, housemate);
+  await upToDate(other);
+  await openCard(other, "Budget");
+  await expectOnAnotherDevice.poll(() => othersInList(lane)).toBe(1);
+
+  const mine = field(page, "Expenses", "Budget item");
+  const theirs = field(other, "Expenses", "Budget item");
+  await theirs.click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" plan", { delay: 60 });
+  await expectOnAnotherDevice(mine).toHaveValue("Phone plan");
+  await expect(writerOf(page, housemate)).toBeVisible();
+  await expect(mine).not.toBeEditable();
+  await saveScreenshot(page, testInfo, "budget-typing-live");
+  await other.keyboard.press("Escape");
+  await saved(other);
+  await expectOnAnotherDevice(writerOf(page, housemate)).toHaveCount(0);
+  await expect(mine).toBeEditable();
+
+  const myPay = field(page, "Income", "Budget item");
+  await theirs.click();
+  await expectOnAnotherDevice(mine).not.toBeEditable();
+  await field(other, "Income", "Budget item").click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" day", { delay: 60 });
+  await expectOnAnotherDevice(myPay).toHaveValue("Pay day");
+  await expect(myPay).not.toBeEditable();
+  await expect(writerOf(page, housemate)).toHaveCount(1);
+  await expect(mine).toBeEditable();
+  await other.keyboard.press("Escape");
+  await saved(other);
+  await expectOnAnotherDevice(myPay).toBeEditable();
+
+  await openItem(other, "Income", "Pay day");
+  const closing = lane.sent.length;
+  await closeItem(other, "Pay day");
+  await field(other, "Income", "Budget item").click();
+  await expect.poll(() => locksSince(lane, closing)).toBeGreaterThan(0);
+  expect(locksSince(lane, closing)).toBe(1);
+  await expectOnAnotherDevice(myPay).not.toBeEditable();
+  await expect(mine).toBeEditable();
+  await other.keyboard.press("Escape");
+  await saved(other);
+
+  const myItem = await openItem(page, "Expenses", "Phone plan");
+  await myItem.getByRole("textbox").first().click();
+  await page.keyboard.type("Ends in");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  const theirItem = await openItem(other, "Expenses", "Phone plan");
+  const theirWords = theirItem.getByRole("textbox").first();
+  await expectOnAnotherDevice(theirWords).toHaveValue("Ends in");
+  await theirWords.click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" 4242", { delay: 60 });
+  const myWords = myItem.getByRole("textbox").first();
+  await expectOnAnotherDevice(myWords).toHaveValue("Ends in 4242");
+  await expect(writerOf(page, housemate)).toBeVisible();
+  await expect(myWords).not.toBeEditable();
+  await other.keyboard.press("Escape");
+  await saved(other);
+  await expectOnAnotherDevice(myWords).toBeEditable();
+  await closeItem(other, "Phone plan");
+  await closeItem(page, "Phone plan");
+
+  await other
+    .getByRole("button", {
+      name: "The Budget space: its colour, drafts and earlier plans",
+      exact: true,
+    })
+    .click();
+  await other.getByRole("menuitem", { name: "+ Try changes, a new draft, named" }).click();
+  await other.getByRole("textbox", { name: "The new draft's name", exact: true }).fill("Cheaper");
+  await other.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(other.getByRole("region", { name: "Draft: Cheaper", exact: true })).toBeVisible();
+  const inDraft = lane.sent.length;
+  await theirs.click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" deal", { delay: 60 });
+  await other.keyboard.press("Escape");
+  await saved(other);
+  await expect(theirs).toHaveValue("Phone plan deal");
+  await clickWords(line(other, "Expenses", "Phone plan deal"));
+  await other.getByRole("button", { name: "Open Phone plan deal", exact: true }).click();
+  const draftedItem = other
+    .getByRole("dialog")
+    .filter({ has: other.getByRole("heading", { name: "Phone plan deal", exact: true }) });
+  await draftedItem.getByRole("textbox").first().click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(", old card", { delay: 60 });
+  await other.keyboard.press("Escape");
+  await saved(other);
+  await draftedItem.getByRole("button", { name: "Close Phone plan deal", exact: true }).click();
+  await expect(draftedItem).toBeHidden();
+  const lockedOrTyped = lane.sent
+    .slice(inDraft)
+    .filter(({ case: kind }) => kind === "lock" || kind === "typing");
+  expect(lockedOrTyped).toEqual([]);
+  await expect(mine).toHaveValue("Phone plan");
+  await expect(writerOf(page, housemate)).toHaveCount(0);
+  await expect(mine).toBeEditable();
+
+  await mine.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" line", { delay: 60 });
+  await expectOnAnotherDevice.poll(() => typedTexts(lane)).toContain("Phone plan line");
+  await expect(writerOf(other, member)).toHaveCount(0);
+  await expect(theirs).toHaveValue("Phone plan deal");
+  await expect(theirs).toBeEditable();
+  await saveScreenshot(other, testInfo, "budget-draft-typing-alone");
+  await page.keyboard.press("Escape");
+  await saved(page);
+
+  await context.close();
 });
 
 test("shows a bill paid by hand on Today on its due date, with its amount in the household's currency", {

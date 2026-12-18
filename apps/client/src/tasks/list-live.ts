@@ -1,4 +1,5 @@
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useCovered, useInFront } from "../shell/in-front";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
@@ -10,11 +11,14 @@ import type { Caret, Line } from "../text/lines";
 import { codePointsBefore, indexAfterCodePoints } from "../text/typed-text";
 import type { LiveTyping, Writers } from "../text/writer-mark";
 
-/** A space's list, or the document of a task or an event in it, on the live lane: who else writes
- *  in which of its lines and what they type there, and what this device's person types, for them
- *  to see as they type. */
+/** A space's list, or the document of a task, an event or a budget item in it, on the live lane:
+ *  who else writes in which of its lines and what they type there, and what this device's person
+ *  types, for them to see as they type. */
 export type ListLive = {
   readonly spaceId: string;
+  /** Whether typing here is shared as it happens: not while it changes a budget draft, whose
+   *  changes others see once they're saved. */
+  readonly shared: boolean;
   readonly writers: Writers;
   /** The lines someone else is writing in, which nothing here changes meanwhile. */
   readonly held: ReadonlySet<string>;
@@ -32,10 +36,16 @@ const noneHeld: HeldLine[] = [];
 const nothingLive: ReadonlyMap<string, LiveLine> = new Map();
 
 /** Follows who else writes where in the list of the space `spaceId` and what they type, once
- *  `ListOnLane` puts the device in it. */
-export function useListLive(spaceId: string, state: SyncState, sync: HouseholdSync): ListLive {
+ *  `ListOnLane` puts the device in it, unless typing there isn't `shared`: then it shows nobody's
+ *  and shares none. */
+export function useListLive(
+  spaceId: string,
+  state: SyncState,
+  sync: HouseholdSync,
+  shared = true,
+): ListLive {
   const lane = useSyncExternalStore(sync.live.subscribe, sync.live.getListState);
-  const inList = lane.listSpaceId === spaceId;
+  const inList = shared && lane.listSpaceId === spaceId;
   const heldLines = inList ? lane.listHeld : noneHeld;
   const liveLines = inList ? lane.liveLines : nothingLive;
   const writers = useMemo<Writers>(
@@ -48,31 +58,33 @@ export function useListLive(spaceId: string, state: SyncState, sync: HouseholdSy
   const held = useMemo(() => new Set(writers.byLine.keys()), [writers]);
   const last = useRef<Line | null>(null);
   const lines = useRef<readonly Line[]>([]);
-  const { listLines } = state;
 
   return {
     spaceId,
+    shared,
     writers,
     held,
     live: (line) => {
       const typed = liveLines.get(line.id);
       if (!typed || typed.memberId !== writers.byLine.get(line.id)) return null;
-      const shown = listLines.has(line.id)
+      const shown = listLineOf(state, line.id)
         ? lineOf({ id: line.id, markdown: typed.text })
         : { ...line, text: typed.text };
       return { line: shown, caret: indexAfterCodePoints(shown.text, typed.caret) };
     },
     typed: (line) => {
       last.current = line;
-      if (spaceOfLine(sync.getState(), line.id) === spaceId) sync.live.typed(line.id, "list");
+      if (shared && spaceOfLine(sync.getState(), line.id) === spaceId) {
+        sync.live.typed(line.id, "list");
+      }
     },
     selected: ({ lineId, selection }) => {
       const line =
         last.current?.id === lineId ? last.current : lines.current.find(({ id }) => id === lineId);
       const now = sync.getState();
-      if (!line || spaceOfLine(now, lineId) !== spaceId) return;
+      if (!shared || !line || spaceOfLine(now, lineId) !== spaceId) return;
       last.current = line;
-      const text = now.listLines.has(lineId) ? markdownOf(line) : line.text;
+      const text = listLineOf(now, lineId) ? markdownOf(line) : line.text;
       sync.live.showTyping(lineId, text, codePointsBefore(line.text, selection.end));
     },
     follow: (typed) => {
@@ -82,8 +94,8 @@ export function useListLive(spaceId: string, state: SyncState, sync: HouseholdSy
 }
 
 /** Puts the device in the list `live` follows while the view showing its lines is in front and
- *  uncovered, and keeps the line the caret is in its person's while `editable`. Renders nothing, so
- *  layers coming over the view re-render only it. */
+ *  uncovered, and keeps the line the caret is in its person's while `editable` and typing there is
+ *  shared. Renders nothing, so layers coming over the view re-render only it. */
 export function ListOnLane({
   live,
   typing,
@@ -101,7 +113,7 @@ export function ListOnLane({
   const covered = useCovered();
   const on = inFront && !covered;
   useLiveList(sync.live, live.spaceId, on);
-  useListWriting(live, typing, state, sync, editable && on);
+  useListWriting(live, typing, state, sync, editable && on && live.shared);
   return null;
 }
 
@@ -133,8 +145,12 @@ function useListWriting(
 }
 
 function spaceOfLine(state: SyncState, lineId: string): string | null {
-  const line = state.listLines.get(lineId);
+  const line = listLineOf(state, lineId);
   if (line) return line.spaceId;
-  const item = state.items.get(lineId);
-  return item?.kind === ItemKind.TASK ? item.spaceId : null;
+  const item = state.items.get(lineId) ?? state.budget?.items.get(lineId);
+  return item?.kind === ItemKind.TASK || item?.kind === ItemKind.BUDGET ? item.spaceId : null;
+}
+
+function listLineOf(state: SyncState, lineId: string): ListLine | undefined {
+  return state.listLines.get(lineId) ?? state.budget?.listLines.get(lineId);
 }
