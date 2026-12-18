@@ -7,7 +7,8 @@ import { colours, lines, radii } from "./tokens";
 
 /** What a picture shows: a plus, crosses, a chevron, back, arrows, dots, a calendar's spans,
  *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, the capture's
- *  pictures, a document's lines, and while typing, a line stepped out or in and a line's grip. */
+ *  pictures, a document's lines, while typing, a line stepped out or in and a line's grip, and a
+ *  bill paid automatically and a debt's balance. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -45,7 +46,9 @@ export type PictureName =
   | "repeat"
   | "outdent"
   | "indent"
-  | "grip";
+  | "grip"
+  | "automatic"
+  | "balance";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number]; stroke?: number }
@@ -342,6 +345,21 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { dot: [14.5, 12, 1.4] },
       { dot: [9.5, 17, 1.4] },
       { dot: [14.5, 17, 1.4] },
+    ],
+  },
+  automatic: {
+    stroke: marks.outline,
+    marks: Array.from({ length: 10 }, (_, dash) =>
+      arc(12, 12, 9, dash * 36 + 9, dash * 36 + 27),
+    ).flat(),
+  },
+  balance: {
+    stroke: marks.outline,
+    marks: [
+      { line: [3.6, 18, 20.4, 18] },
+      { line: [6, 18, 6, 10.8] },
+      { line: [12, 18, 12, 7.2] },
+      { line: [18, 18, 18, 13.2] },
     ],
   },
   month: {

@@ -234,6 +234,10 @@ export const sizes = {
    *  `turn` degrees as it's lifted, with a tick beside the one chosen. */
   captureSheet: {
     kind: { width: 34, height: 40, overhang: 6, chevron: 12 },
+    /** A budget item's kind, a square of its shading where the kind's picture is. */
+    swatch: 18,
+    /** The box a budget item's amount is typed in, at the line's end: at least `least` wide. */
+    amount: { least: 64, height: 34 },
     send: 40,
     chip: 30,
     menu: { width: 180, tick: 14, turn: -1 },
@@ -349,6 +353,8 @@ export const textLooks = {
   entry: { family: "typed", weight: "regular", size: 16, colour: "black" },
   /** What people write in the capture's line, larger than an entry so nothing competes with it. */
   capture: { family: "typed", weight: "regular", size: 18, colour: "black" },
+  /** An amount typed in the capture's box at the end of its line. */
+  amount: { family: "typed", weight: "regular", size: 17, colour: "black" },
   /** Questions, messages, and the names of choices and tools. */
   message: { family: "printed", weight: "regular", size: 14, colour: "strong" },
   /** The words on a button, set as what people type. */
@@ -498,6 +504,8 @@ export const radii = {
   message: 8,
   /** The corners of the capture's sheet, a slip of sticker paper lifted over the view. */
   capture: 6,
+  /** The corners of the box a budget item's amount is typed in, in the capture. */
+  amount: 6,
   /** The corners of a small menu lifted out of what opens it, such as the capture's kinds, and of
    *  what opens it while it's open. */
   menu: 8,

@@ -296,8 +296,35 @@ export function describeHowOften(repeat: string, date: string, locale?: string):
   }
 }
 
-function comesMonthly(rule: RepeatRule): boolean {
+/** Whether a rule comes once every month, so what it comes to in a month is its amount. */
+export function comesMonthly(rule: RepeatRule): boolean {
   return rule.frequency === "monthly" && rule.interval === 1 && !(rule.on && "days" in rule.on);
+}
+
+/** When a budget item due on `date` comes by `rule`, as the capture says it beside how often:
+ *  "on Mondays", "on the 1st and the 15th", "on the 20th" or "on December 20". */
+export function howOftenOn(rule: RepeatRule, date: string, locale?: string): string {
+  switch (rule.frequency) {
+    case "daily":
+      return "";
+    case "weekly":
+      return `on ${weekdayName(rule.days[0] ?? weekdayOn(date), locale)}s`;
+    case "monthly": {
+      const on: MonthlyOn = rule.on ?? { day: dayNumber(date) };
+      if ("days" in on) return `on ${dayOfMonth(on.days[0])} and ${dayOfMonth(on.days[1])}`;
+      if ("day" in on) return `on ${dayOfMonth(on.day)}`;
+      const places = ["", "first", "second", "third", "fourth", "fifth"];
+      const place = on.nth === -1 ? "last" : (places[on.nth] ?? `${on.nth}th`);
+      return `on the ${place} ${weekdayName(on.weekday, locale)}`;
+    }
+    case "yearly": {
+      const { month, day } = rule.on ?? { month: monthNumber(date), day: dayNumber(date) };
+      const said = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(
+        new Date(2001, month - 1, day),
+      );
+      return `on ${said}`;
+    }
+  }
 }
 
 /** A due day as a budget item's document says it, such as "Tue 22 Dec", with its year when it

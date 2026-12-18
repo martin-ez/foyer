@@ -26,6 +26,7 @@ import {
   type BudgetWrite,
   budgetDocument,
   budgetRules,
+  kindNames,
   writeBudgetSection,
 } from "./budget-document";
 import { KindSwatch } from "./kind-swatch";
@@ -58,15 +59,6 @@ export function BudgetList({ budget }: { budget: BudgetState }) {
     </View>
   );
 }
-
-/** What each kind of budget item is called, as its heading prints it. */
-export const kindNames: Readonly<Record<BudgetKindName, string>> = {
-  income: "Income",
-  expense: "Expenses",
-  debt: "Debt",
-  subscription: "Subscriptions",
-  budget: "Budgets",
-};
 
 function KindSection({
   section,

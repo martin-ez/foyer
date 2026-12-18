@@ -1,7 +1,7 @@
 import { limitItemDescription, limitItemTitle, newId } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   type HostInstance,
@@ -22,7 +22,7 @@ import { Field } from "../design/field";
 import { moveAt, reducingMotion } from "../design/motion";
 import { Picture, type PictureName } from "../design/pictures";
 import { text, textState, unseen, useLayout } from "../design/styles";
-import { boxShadow, colours, depth, lines, paces, radii, sizes, spacing } from "../design/tokens";
+import { colours, lines, paces, radii, sizes, spacing } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import type { CaptureStart } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
@@ -32,6 +32,8 @@ import { Sheet } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
 import { describeRepeat } from "../tasks/repeats";
+import { BudgetCapture } from "./budget-capture";
+import { FadeIn, type KindChoice, KindsMenu, withCommand } from "./capture-parts";
 import {
   addedSeveralTo,
   addedTo,
@@ -57,7 +59,13 @@ const kinds: Record<CaptureKind, { title: string; picture: PictureName; writes: 
   note: { title: "Note", picture: "note", writes: "Capture a note" },
   event: { title: "Event", picture: "ticket", writes: "Capture an event" },
 };
-const kindsInOrder: CaptureKind[] = ["task", "note", "event"];
+const kindChoices: readonly KindChoice<CaptureKind>[] = (["task", "note", "event"] as const).map(
+  (kind) => ({
+    kind,
+    title: kinds[kind].title,
+    mark: <Picture picture={kinds[kind].picture} size={sizes.icon.small} colour={colours.strong} />,
+  }),
+);
 
 type OnTheLine = Exclude<CaptureKind, "note">;
 
@@ -75,8 +83,17 @@ const sent = sizes.captureSheet.sent;
 
 /** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
  *  Return, or held, as ⌘Return, to add and open. Chips say where it goes and when; once added, a
- *  line says where it went, with Open. Picking Note opens the note's own page, titled with it. */
+ *  line says where it went, with Open. Picking Note opens the note's own page, titled with it. In
+ *  the Budget space, it adds budget items instead. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
+  const { budget } = useHousehold().state;
+  if (budget && start.spaceId === budget.space.id) {
+    return <BudgetCapture start={start} budget={budget} onClose={onClose} />;
+  }
+  return <TaskCapture start={start} onClose={onClose} />;
+}
+
+function TaskCapture({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { state, sync } = useHousehold();
   const openCapturedNote = useOpenCapturedNote();
   const growFrom = useGrowFrom();
@@ -391,7 +408,8 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
       above={
         opened === "kinds" ? (
           <KindsMenu
-            kind={kind}
+            kinds={kindChoices}
+            chosen={kind}
             onChoose={(chosen) => {
               setOpened(null);
               if (chosen === "note") {
@@ -628,59 +646,6 @@ function measure(
   );
 }
 
-function withCommand(key: object): boolean {
-  return ("metaKey" in key && key.metaKey === true) || ("ctrlKey" in key && key.ctrlKey === true);
-}
-
-function KindsMenu({
-  kind,
-  onChoose,
-}: {
-  kind: CaptureKind;
-  onChoose: (kind: CaptureKind) => void;
-}) {
-  return (
-    <View style={styles.menu} accessibilityRole="radiogroup" accessibilityLabel="Kind">
-      {kindsInOrder.map((each) => {
-        const { title, picture } = kinds[each];
-        const chosen = each === kind;
-        return (
-          <Pressable
-            key={each}
-            accessibilityRole="radio"
-            aria-checked={chosen}
-            accessibilityLabel={title}
-            onPress={() => onChoose(each)}
-            style={({ pressed }) => [styles.menuItem, pressed ? styles.menuPressed : null]}
-          >
-            <Picture picture={picture} size={sizes.icon.small} colour={colours.strong} />
-            <Text style={[text.entry, styles.menuTitle, chosen ? textState.chosen : null]}>
-              {title}
-            </Text>
-            {chosen ? (
-              <Picture
-                picture="chosen"
-                size={sizes.captureSheet.menu.tick}
-                colour={colours.strong}
-              />
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function FadeIn({ children }: { children: ReactNode }) {
-  const [opacity] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const fading = moveAt(opacity, 1, paces.touch, useNativeDriver);
-    fading.start();
-    return () => fading.stop();
-  }, [opacity]);
-  return <Animated.View style={{ opacity }}>{children}</Animated.View>;
-}
-
 const kindInset = sizes.captureSheet.kind.width - sizes.captureSheet.kind.overhang + spacing.small;
 
 const styles = StyleSheet.create({
@@ -726,23 +691,4 @@ const styles = StyleSheet.create({
     borderTopWidth: lines.hairline,
   },
   said: { flex: 1, minWidth: 0 },
-  menu: {
-    width: sizes.captureSheet.menu.width,
-    marginLeft: spacing.extraSmall,
-    marginBottom: spacing.small,
-    paddingVertical: spacing.extraSmall,
-    backgroundColor: colours.sticker,
-    borderRadius: radii.menu,
-    boxShadow: boxShadow(depth.lifted),
-    transform: [{ rotate: `${sizes.captureSheet.menu.turn}deg` }],
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.medium,
-    height: sizes.touchTarget,
-    paddingHorizontal: spacing.medium,
-  },
-  menuPressed: { backgroundColor: colours.shade },
-  menuTitle: { flex: 1 },
 });

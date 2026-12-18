@@ -611,6 +611,118 @@ describe("catching up", () => {
     });
   });
 
+  describe("adding a budget item with the capture", () => {
+    const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
+    const startWithBudget = () =>
+      startUpToDate(
+        [spaceRow(1, inbox), spaceRow(2, { ...budget, kind: SpaceKind.BUDGET, colour: "ochre" })],
+        2,
+      );
+    const sent = () =>
+      household()
+        .lastPush()
+        .changes.map(({ change }) => change);
+    const weekly: RepeatRule = { frequency: "weekly", interval: 1, days: [] };
+
+    it("adds an expense with its amount, how often it comes, when it's next due and who pays it, shown in the Budget at once", () => {
+      startWithBudget();
+
+      const itemId = sync.addBudgetItem(budget.id, " Groceries ", {
+        budgetKind: BudgetKind.EXPENSE,
+        amount: 15_000n,
+        repeat: weekly,
+        date: "2026-12-21",
+        paidByHand: true,
+      });
+
+      expect(sent()).toMatchObject([
+        {
+          case: "itemCreate",
+          value: {
+            itemId,
+            kind: ItemKind.BUDGET,
+            spaceId: budget.id,
+            title: "Groceries",
+            budgetKind: BudgetKind.EXPENSE,
+            amount: 15_000n,
+            repeat: "FREQ=WEEKLY",
+            date: "2026-12-21",
+            paidByHand: true,
+          },
+        },
+      ]);
+      expect(sync.getState().budget?.items.get(itemId)).toMatchObject({
+        title: "Groceries",
+        budgetKind: BudgetKind.EXPENSE,
+        amount: 15_000n,
+        repeat: "FREQ=WEEKLY",
+        repeatFrom: RepeatFrom.SCHEDULE,
+        date: "2026-12-21",
+        paidByHand: true,
+      });
+    });
+
+    it("adds a Budget monthly with no due date, and Income paid automatically, whatever they're given", () => {
+      startWithBudget();
+
+      const limit = sync.addBudgetItem(budget.id, "Eating out", {
+        budgetKind: BudgetKind.BUDGET,
+        amount: 20_000n,
+        repeat: weekly,
+        date: "2026-12-21",
+        paidByHand: true,
+      });
+      const pay = sync.addBudgetItem(budget.id, "Pay", {
+        budgetKind: BudgetKind.INCOME,
+        amount: 400_000n,
+        repeat: { frequency: "monthly", interval: 1, on: null },
+        date: "2026-12-28",
+        paidByHand: true,
+      });
+
+      const { items } = sync.getState();
+      expect(items.get(limit)).toMatchObject({
+        repeat: "FREQ=MONTHLY",
+        date: "",
+        paidByHand: false,
+      });
+      expect(items.get(pay)).toMatchObject({ date: "2026-12-28", paidByHand: false });
+    });
+
+    it("adds a debt with its balance, an item among its kind's lines and its words in one action", () => {
+      startWithBudget();
+
+      const itemId = sync.addBudgetItem(budget.id, "Car loan", {
+        budgetKind: BudgetKind.DEBT,
+        amount: 38_000n,
+        repeat: { frequency: "monthly", interval: 1, on: null },
+        date: "2027-01-05",
+        paidByHand: false,
+        words: "From the joint account\n\n Ends in 2029 ",
+        position: "Vk",
+        statement: { on: "2026-12-18", balance: 1_200_000n, rate: 690 },
+      });
+
+      const changes = household().lastPush().changes;
+      expect(new Set(changes.map(({ actionId }) => actionId)).size).toBe(1);
+      expect(changes.map(({ change }) => change)).toMatchObject([
+        { case: "itemCreate", value: { itemId } },
+        { case: "itemSetPosition", value: { itemId, position: "Vk" } },
+        { case: "listLineCreate", value: { parentId: itemId, markdown: "From the joint account" } },
+        { case: "listLineCreate", value: { parentId: itemId, markdown: "Ends in 2029" } },
+        {
+          case: "debtSetStatement",
+          value: { itemId, on: "2026-12-18", balance: 1_200_000n, rate: 690 },
+        },
+      ]);
+      const state = sync.getState().budget;
+      expect(state?.items.get(itemId)?.position).toBe("Vk");
+      expect([...(state?.debtStatements.values() ?? [])]).toEqual([
+        expect.objectContaining({ itemId, balance: 1_200_000n, rate: 690 }),
+      ]);
+    });
+  });
+
   it("keeps the newer of two versions of a row, whichever arrives first", () => {
     sync.start();
     household().welcome(9);

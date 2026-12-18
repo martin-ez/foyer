@@ -18,6 +18,15 @@ import type { WaitingLine } from "../tasks/list-document";
 import { indentLimit, lineOf, longestRising, markdownOf } from "../text/line-blocks";
 import { isHeading, type Line, type LineKind, type LineRules } from "../text/lines";
 
+/** What each kind of budget item is called, as its heading in the Budget space's list prints it. */
+export const kindNames: Readonly<Record<BudgetKindName, string>> = {
+  income: "Income",
+  expense: "Expenses",
+  debt: "Debt",
+  subscription: "Subscriptions",
+  budget: "Budgets",
+};
+
 /** What a line of the Budget space's list is stored as: one of the household's own headings, or a
  *  budget item. */
 export type StoredBudgetLine =
@@ -95,6 +104,19 @@ export const budgetRules: LineRules = {
   newId,
   nests: () => false,
 };
+
+/** Where an item lands right after the line `lineId` of `section`, among the lines stored there:
+ *  between it and the next, or after it at the end. Null when the line isn't stored in the section,
+ *  as once it's gone, for the item to land at the end of its kind. */
+export function positionAfter(section: BudgetSection, lineId: string): string | null {
+  if (!section.stored.has(lineId)) return null;
+  const at = section.lines.findIndex(({ id }) => id === lineId);
+  const next = section.lines.slice(at + 1).find(({ id }) => section.stored.has(id));
+  return orderBetween(
+    storedPosition(section, lineId),
+    next ? storedPosition(section, next.id) : null,
+  );
+}
 
 /** What writing a section's lines does: the edits that store them, the new headings left waiting
  *  until something is typed in them, and the items the edits delete. */
