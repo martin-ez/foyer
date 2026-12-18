@@ -18,6 +18,15 @@ import type { WaitingLine } from "../tasks/list-document";
 import { indentLimit, lineOf, longestRising, markdownOf } from "../text/line-blocks";
 import { isHeading, type Line, type LineKind, type LineRules } from "../text/lines";
 
+/** What each kind of budget item is called, as its heading prints it. */
+export const kindNames: Readonly<Record<BudgetKindName, string>> = {
+  income: "Income",
+  expense: "Expenses",
+  debt: "Debt",
+  subscription: "Subscriptions",
+  budget: "Budgets",
+};
+
 /** What a line of the Budget space's list is stored as: one of the household's own headings, or a
  *  budget item. */
 export type StoredBudgetLine =

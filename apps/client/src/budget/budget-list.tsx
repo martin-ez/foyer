@@ -1,6 +1,6 @@
 import type { BudgetKindName } from "@foyer/shared";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Keyboard, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   budgetText,
   colours,
@@ -21,26 +21,33 @@ import { LineEditor, type LineLook, type LineLooks } from "../text/line-editor";
 import { type LinePlace, useLineTyping } from "../text/line-typing";
 import type { Line, LineKind } from "../text/lines";
 import { describeAmount } from "./bills";
+import { kindsOut } from "./breakdown";
 import {
+  type BudgetDocument,
   type BudgetSection,
   type BudgetWrite,
-  budgetDocument,
   budgetRules,
+  kindNames,
   writeBudgetSection,
 } from "./budget-document";
 import { KindSwatch } from "./kind-swatch";
 import { formatShare } from "./share";
 
-/** The Budget space's list: each kind under its heading with its monthly sum and share of what goes
- *  out, then its headings and items with their monthly amounts. Once up to date, names and headings
- *  are typed in place, lines move within their kind, and an item opens as its document. */
-export function BudgetList({ budget }: { budget: BudgetState }) {
+/** The Budget space's list, as `document` lays it out: each kind under its heading with its monthly
+ *  sum and share of what goes out, then its headings and items with their monthly amounts. Once up
+ *  to date, names and headings are typed in place, lines move within their kind, and an item opens
+ *  as its document. Tapping the heading of a kind of money going out opens it with `onOpenKind`. */
+export function BudgetList({
+  budget,
+  document,
+  onOpenKind,
+}: {
+  budget: BudgetState;
+  document: BudgetDocument;
+  onOpenKind: (kind: BudgetKindName) => void;
+}) {
   const { state } = useHousehold();
-  const { items, listLines, space } = budget;
-  const document = useMemo(
-    () => budgetDocument(items.values(), listLines.values()),
-    [items, listLines],
-  );
+  const { space } = budget;
   const editable = state.status === "up-to-date";
   return (
     <View style={styles.list}>
@@ -53,20 +60,12 @@ export function BudgetList({ budget }: { budget: BudgetState }) {
           spaceId={space.id}
           editable={editable}
           first={index === 0}
+          onOpenKind={onOpenKind}
         />
       ))}
     </View>
   );
 }
-
-/** What each kind of budget item is called, as its heading prints it. */
-export const kindNames: Readonly<Record<BudgetKindName, string>> = {
-  income: "Income",
-  expense: "Expenses",
-  debt: "Debt",
-  subscription: "Subscriptions",
-  budget: "Budgets",
-};
 
 function KindSection({
   section,
@@ -75,6 +74,7 @@ function KindSection({
   spaceId,
   editable,
   first,
+  onOpenKind,
 }: {
   section: BudgetSection;
   out: number;
@@ -82,6 +82,7 @@ function KindSection({
   spaceId: string;
   editable: boolean;
   first: boolean;
+  onOpenKind: (kind: BudgetKindName) => void;
 }) {
   const { sync } = useHousehold();
   const openItem = useOpenItem();
@@ -175,6 +176,9 @@ function KindSection({
         out={out}
         currency={currency}
         first={first}
+        onOpen={
+          kindsOut.includes(section.kind) && section.sum > 0 ? () => onOpenKind(section.kind) : null
+        }
       />
       {lines.length === 0 ? (
         <Text style={styles.nothing}>Nothing yet</Text>
@@ -226,22 +230,22 @@ function KindHeading({
   out,
   currency,
   first,
+  onOpen,
 }: {
   kind: BudgetKindName;
   sum: number | null;
   out: number;
   currency: string;
   first: boolean;
+  onOpen: (() => void) | null;
 }) {
   const share = kind === "income" || sum === null ? null : formatShare(sum, out);
   const said =
     sum === null
       ? null
       : [`${describeAmount(sum, currency)} a month`, ...(share ? [share] : [])].join(" · ");
-  return (
-    <View
-      style={[styles.kind, { paddingTop: first ? budgetText.kind.first : budgetText.kind.above }]}
-    >
+  const words = (
+    <>
       <View style={styles.swatch}>
         <KindSwatch kind={kind} />
       </View>
@@ -249,7 +253,19 @@ function KindHeading({
         {kindNames[kind]}
       </Text>
       {said ? <Text style={styles.sum}>{said}</Text> : null}
-    </View>
+    </>
+  );
+  const style = [
+    styles.kind,
+    { paddingTop: first ? budgetText.kind.first : budgetText.kind.above },
+  ];
+  // The breakdown's cuts and lines open a kind for the keyboard and screen readers.
+  return onOpen ? (
+    <Pressable accessible={false} focusable={false} onPress={onOpen} style={style}>
+      {words}
+    </Pressable>
+  ) : (
+    <View style={style}>{words}</View>
   );
 }
 
