@@ -6,7 +6,7 @@ import { boxShadow, cards, cardTextStyle, colours, lines, radii } from "../desig
 import { describeMonth } from "../page/calendar-date";
 import { initialOf, memberColour } from "../people/members";
 import { boundCornerColour, spaceCoverColour } from "../spaces/space-colours";
-import { budgetFoot, type CardContents, type CardItem } from "./card-contents";
+import type { CardContents, CardItem } from "./card-contents";
 
 type Members = readonly { id: string; name: string }[];
 
@@ -242,7 +242,6 @@ function BudgetFace({
   at: Measure;
   scale: number;
 }) {
-  const { out, bill } = budgetFoot(contents);
   return (
     <Cover
       space={contents.space}
@@ -251,7 +250,7 @@ function BudgetFace({
       at={at}
       scale={scale}
       bound
-      foot={[out, ...(bill ? [`${bill.title} · ${bill.day}`] : [])]}
+      foot={[]}
     />
   );
 }

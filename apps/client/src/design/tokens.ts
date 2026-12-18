@@ -1090,8 +1090,7 @@ export const cards = {
       capitals: true,
       least: 9,
     },
-    /** How many tasks are open and how many notes a space holds, or what goes out of the Budget
-     *  each month and its next bill. */
+    /** How many tasks are open and how many notes a space holds. */
     counts: {
       family: "printed",
       weight: "regular",
