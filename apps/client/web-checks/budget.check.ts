@@ -3,11 +3,12 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { addToBudget } from "./budget";
+import { openToday } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, clickWords, listLines, openApp } from "./tasks";
+import { bundleBuildTimeout, clickWords, listLines, openApp, todayInBrowser } from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -169,4 +170,20 @@ test("shows another device's change to the line the caret is in, the caret where
   await expectOnAnotherDevice(field(other, "Expenses", "Heading 2")).toHaveValue(
     "Housing and bills",
   );
+});
+
+test("shows a bill paid by hand on Today on its due date, with its amount in the household's currency", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const today = await todayInBrowser(page);
+  await addToBudget(page, [
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210000n, date: today, paidByHand: true },
+    { kind: BudgetKind.EXPENSE, title: "Water", cents: 3000n, date: today },
+  ]);
+
+  await openToday(page);
+
+  const tasks = page.getByRole("list", { name: "Tasks for today" });
+  await expect(tasks.getByRole("listitem").filter({ hasText: "Rent" })).toContainText("$2,100");
+  await expect(tasks.getByRole("listitem").filter({ hasText: "Water" })).toHaveCount(0);
 });

@@ -20,8 +20,15 @@ declare global {
   var budgetDevice: BudgetSocket | undefined;
 }
 
-/** A budget item to add: what it is, its name, and what it comes to each month, in cents. */
-export type BudgetLine = { kind: BudgetKind; title: string; cents: bigint };
+/** A budget item to add: what it is, its name, and what it comes to each month, in cents, due on
+ *  `date`, or the first of December 2026, and paid by hand or not. */
+export type BudgetLine = {
+  kind: BudgetKind;
+  title: string;
+  cents: bigint;
+  date?: string;
+  paidByHand?: boolean;
+};
 
 const waiting = { timeout: 60_000 };
 
@@ -47,7 +54,8 @@ export async function addToBudget(page: Page, lines: readonly BudgetLine[]): Pro
   try {
     const spaceId = await budgetSpaceId(page);
     const last = new Map<BudgetKind, string>();
-    const changes = lines.flatMap(({ kind, title, cents }): ChangeInit[] => {
+    const changes = lines.flatMap((line): ChangeInit[] => {
+      const { kind, title, cents, date = "2026-12-01", paidByHand = false } = line;
       const itemId = newId();
       const position = orderBetween(last.get(kind) ?? null, null);
       last.set(kind, position);
@@ -55,7 +63,7 @@ export async function addToBudget(page: Page, lines: readonly BudgetLine[]): Pro
       return [
         {
           case: "itemCreate",
-          value: { ...item, amount: cents, repeat: "FREQ=MONTHLY", date: "2026-12-01" },
+          value: { ...item, amount: cents, repeat: "FREQ=MONTHLY", date, paidByHand },
         },
         { case: "itemSetPosition", value: { itemId, position } },
       ];
