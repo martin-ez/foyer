@@ -765,12 +765,17 @@ export const budgetText = {
       row: 38,
       gap: 10,
       name: { family: "typed", weight: "regular", size: 15, colour: "black", lineHeight: 1.3 },
-      count: { family: "printed", weight: "light", size: 12.5, colour: "label", lineHeight: 1.2 },
-      countGap: 1,
       amount: { family: "typed", weight: "regular", size: 14.5, colour: "black", lineHeight: 1.3 },
       share: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1.3 },
       shareWidth: 40,
       chevron: 14,
+      /** A heading's items, listed under its line in its name's column: `apart` above and below
+       *  each, and the last `after` the line's rule. */
+      under: {
+        item: { family: "typed", weight: "regular", size: 13.5, colour: "strong", lineHeight: 1.3 },
+        apart: 3,
+        after: 6,
+      },
     },
     back: {
       row: 32,

@@ -91,22 +91,40 @@ describe("breakdownLevels", () => {
     expect(month?.parts.map(({ opens }) => opens)).toEqual([true, false, false, false]);
   });
 
-  it("opens a kind into its headings, with how many items each holds, then its items under no heading", () => {
+  it("opens a kind in the list's order: its items under no heading, then its headings, with how many items each holds", () => {
     const [, expenses] = breakdownLevels(document, { kind: "expense", headings: [] });
     expect(expenses?.name).toBe("Expenses");
     expect(expenses?.whole).toBe(332_500);
     expect(expenses?.comesIn).toBeNull();
     expect(named(expenses ?? { parts: [] })).toEqual([
+      ["Phone", 85],
       ["Housing", 2250],
       ["Kids", 900],
       ["Car", 90],
-      ["Phone", 85],
     ]);
     expect(expenses?.parts.map(({ items, opens }) => [items, opens])).toEqual([
+      [null, false],
       [3, true],
       [1, true],
       [1, true],
-      [null, false],
+    ]);
+  });
+
+  it("gives each heading its items, in the list's order, and an item or a kind none", () => {
+    const [month, expenses] = breakdownLevels(document, { kind: "expense", headings: [] });
+    expect(month?.parts.every(({ under }) => under.length === 0)).toBe(true);
+    expect(expenses?.parts.map(({ name, under }) => [name, named({ parts: under })])).toEqual([
+      ["Phone", []],
+      [
+        "Housing",
+        [
+          ["Rent", 2100],
+          ["Electricity", 120],
+          ["Water", 30],
+        ],
+      ],
+      ["Kids", [["Childcare", 900]]],
+      ["Car", [["Car insurance", 90]]],
     ]);
   });
 
@@ -119,13 +137,19 @@ describe("breakdownLevels", () => {
       kind: "expense",
       headings: ["housing"],
     });
-    expect(named(expenses ?? { parts: [] })[0]).toEqual(["Housing", 2250]);
-    expect(named(housing ?? { parts: [] })).toEqual([
-      ["Water and power", 30],
+    const housingPart = expenses?.parts.find(({ id }) => id === "housing");
+    expect(named({ parts: housingPart ? [housingPart] : [] })).toEqual([["Housing", 2250]]);
+    expect(named({ parts: housingPart?.under ?? [] })).toEqual([
       ["Rent", 2100],
       ["Electricity", 120],
+      ["Water", 30],
     ]);
-    expect(housing?.parts[0]?.items).toBe(1);
+    expect(named(housing ?? { parts: [] })).toEqual([
+      ["Rent", 2100],
+      ["Electricity", 120],
+      ["Water and power", 30],
+    ]);
+    expect(housing?.parts[2]?.items).toBe(1);
   });
 
   it("leaves out a Debt paid off before the month, counting it as no item under its heading", () => {
@@ -195,11 +219,37 @@ describe("breakdownLevels", () => {
     expect(month?.parts[1]?.drafted).toEqual({ is: "same" });
     expect(expenses?.amount).toBe(359_000);
     expect(expenses?.parts.map(({ name, drafted }) => [name, drafted])).toEqual([
+      ["Phone", { is: "removed" }],
+      ["Gym", { is: "added" }],
       ["Housing", { is: "changed", was: 225_000 }],
       ["Kids", { is: "same" }],
       ["Car", { is: "same" }],
-      ["Phone", { is: "removed" }],
-      ["Gym", { is: "added" }],
+    ]);
+    expect(expenses?.parts[2]?.under.map(({ name, drafted }) => [name, drafted])).toEqual([
+      ["Rent", { is: "changed", was: 210_000 }],
+      ["Electricity", { is: "same" }],
+      ["Water", { is: "same" }],
+    ]);
+  });
+
+  it("marks a heading's items by what the draft does to them, wherever the plan had them in the kind", () => {
+    const drafted = budgetDocument(
+      [
+        ...items.map((each) => (each.id === "Phone" ? { ...each, position: "ca" } : each)),
+        item("Gas", "cb", EXPENSE, 40),
+      ],
+      lines,
+      { takenOut: new Set(["Water"]) },
+    );
+
+    const [, expenses] = breakdownLevels(drafted, { kind: "expense", headings: [] }, document);
+
+    expect(expenses?.parts[0]?.under.map(({ name, drafted }) => [name, drafted])).toEqual([
+      ["Rent", { is: "same" }],
+      ["Phone", { is: "same" }],
+      ["Gas", { is: "added" }],
+      ["Electricity", { is: "same" }],
+      ["Water", { is: "removed" }],
     ]);
   });
 });
