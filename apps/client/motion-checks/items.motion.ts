@@ -353,6 +353,7 @@ test("scrolls a long list by itself under a task held at its foot, above the spa
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(allCardsHeading(page)).toBeHidden();
   await inView(page, space);
+  await page.getByRole("list", { name: space }).getByRole("textbox").first().click();
   await page.keyboard.type(`[ ] ${boxes[0]}`);
   for (const title of boxes.slice(1)) {
     await page.keyboard.press("Enter");
