@@ -21,6 +21,9 @@ vi.mock("expo-secure-store", () => ({
   },
 }));
 
+vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+vi.mock("expo/fetch", () => ({ fetch: async () => new Response(null, { status: 404 }) }));
+
 vi.mock("expo-sqlite", () => ({
   openDatabaseAsync: async (name: string) => {
     const database = openNodeSqlite(join(files.folder, name));

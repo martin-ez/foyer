@@ -1,4 +1,4 @@
-import { calendarPageOf, type PageSize } from "@foyer/shared";
+import { type Box, calendarPageOf, type PageSize } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -18,29 +18,38 @@ import { RingTick, StruckTitle, type TickInk, useTickInk } from "../tasks/tick-i
 import { describeSticker, stickerClock } from "./describe-sticker";
 import { usePageScale, useShownPart } from "./page-scale";
 import { type OffPage, offThePage } from "./peeling";
+import { PictureFace } from "./picture-sticker";
 import { glidePace } from "./presence-markers";
 import type { Point } from "./sheet-camera";
 import { useStickerDrag } from "./sticker-drag";
-import { keepOnPage, stickerSize, ticksUnderStickers } from "./sticker-layout";
+import { keepOnPage, sizeOfSticker, ticksUnderStickers } from "./sticker-layout";
 import { useStickerPeel } from "./sticker-peel";
 
-type Shape = "label" | "ticket" | "slip";
+type Shape = "label" | "ticket" | "slip" | "picture";
 
 const shapes: Partial<Record<StickerKind, Shape>> = {
   [StickerKind.TASK]: "label",
   [StickerKind.EVENT]: "ticket",
   [StickerKind.NOTE]: "slip",
+  [StickerKind.IMAGE]: "picture",
+};
+
+const turns: Partial<Record<Shape, number>> = {
+  slip: sizes.sticker.slip.turn,
+  picture: sizes.sticker.picture.turn,
 };
 
 type Look = (typeof sizes.sticker)["twoLines" | "oneLine"];
 
-/** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. One
- *  whose item the member sees can be dragged, tapped to grow its item's layer out of it, and ticked
- *  if a task whose checkbox shows; one they can't see is drawn scribbled over, and stays put. */
+/** The stickers on a page, stacked bottom first, in its own points, for a `PageSheet` to hold. A
+ *  picture's or one whose item the member sees can be dragged, tapped to open, and ticked if a task
+ *  whose checkbox shows; one whose item they can't see is drawn scribbled over, and stays put. */
 export function PageStickers({
   pageId,
   stickers,
   items,
+  waiting = () => false,
+  isOpened = () => false,
   tickedBy,
   isFixed = () => false,
   isPinned = () => false,
@@ -61,6 +70,10 @@ export function PageStickers({
   pageId: string;
   stickers: readonly Sticker[];
   items: ReadonlyMap<string, Item>;
+  /** Whether a picture's sticker waits to be sent, which only this device shows. */
+  waiting?: (sticker: Sticker) => boolean;
+  /** Whether a picture's sticker is opened large, which shows it off the page meanwhile. */
+  isOpened?: (sticker: Sticker) => boolean;
   /** The colour of whoever ticked the task a sticker shows, on its day on a calendar page, or null
    *  while it's open. */
   tickedBy: (sticker: Sticker) => string | null;
@@ -74,8 +87,8 @@ export function PageStickers({
   /** How far down the page from its top an event's sticker runs, to its end, in points, or null
    *  for its kind's own height, which it's never drawn shorter than. */
   reachOf?: (sticker: Sticker) => number | null;
-  /** Called when a sticker is tapped. */
-  onSelect: (stickerId: string) => void;
+  /** Called when a sticker is tapped, with where its paper lies in the window. */
+  onSelect: (stickerId: string, from: Box) => void;
   /** Called when a sticker is let go somewhere else, with its new top-left corner. */
   onMove: (stickerId: string, to: Point) => void;
   /** Called when a task's tick is tapped, with whether its task should now be done. */
@@ -96,6 +109,7 @@ export function PageStickers({
   /** Called as a sticker that springs back goes back to its place, let go off the page. */
   onSprungBack?: (sticker: Sticker) => void;
 }) {
+  const [stuckBefore] = useState(() => new Set(stickers.map(({ id }) => id)));
   const calendar = calendarPageOf(pageId);
   const oneLine = calendar !== null;
   const upAndDown = calendar?.kind === "day";
@@ -106,7 +120,7 @@ export function PageStickers({
           id: sticker.id,
           kind: sticker.kind,
           at: placeOf(sticker),
-          size: stickerSize(sticker.kind, pageId),
+          size: sizeOfSticker(sticker, pageId, waiting(sticker)),
           reach: reachOf(sticker),
           level: levelOf(sticker),
         })),
@@ -120,17 +134,20 @@ export function PageStickers({
         key={sticker.id}
         sticker={sticker}
         item={items.get(sticker.itemId)}
+        waiting={waiting(sticker)}
+        lands={waiting(sticker) && !stuckBefore.has(sticker.id)}
+        opened={isOpened(sticker)}
         ticked={ticked}
         fixed={isFixed(sticker)}
         pinned={isPinned(sticker)}
         tickable={!under?.has(sticker.id)}
-        size={stickerSize(sticker.kind, pageId)}
+        size={sizeOfSticker(sticker, pageId, waiting(sticker))}
         oneLine={oneLine}
         today={today}
         page={page}
         place={placeOf(sticker)}
         reach={reachOf(sticker)}
-        onSelect={() => onSelect(sticker.id)}
+        onSelect={(from) => onSelect(sticker.id, from)}
         onMove={(to) => onMove(sticker.id, to)}
         onTick={() => onTick(sticker, ticked === null)}
         level={levelOf(sticker)}
@@ -151,6 +168,9 @@ const noneCarried: ReadonlyMap<string, Carried> = new Map();
 function StickerView({
   sticker,
   item,
+  waiting,
+  lands,
+  opened,
   ticked,
   fixed,
   pinned,
@@ -175,6 +195,9 @@ function StickerView({
 }: {
   sticker: Sticker;
   item: Item | undefined;
+  waiting: boolean;
+  lands: boolean;
+  opened: boolean;
   ticked: string | null;
   fixed: boolean;
   pinned: boolean;
@@ -185,7 +208,7 @@ function StickerView({
   page: PageSize;
   place: Point;
   reach: number | null;
-  onSelect: () => void;
+  onSelect: (from: Box) => void;
   onMove: (to: Point) => void;
   onTick: () => void;
   level: number;
@@ -208,6 +231,9 @@ function StickerView({
   const shownPart = useShownPart();
   const peel = useStickerPeel();
   const [off, setOff] = useState(false);
+  const shape = shapes[sticker.kind];
+  const picture = shape === "picture";
+  const shows = item !== undefined || picture;
   const leaves = offPage !== "stays on" && !fixed && !pinned;
   const drawn = { width: size.width, height: Math.max(reach ?? 0, size.height) };
   const to = (by: Point) => keepOnPage({ x: place.x + by.x, y: place.y + by.y }, size, page);
@@ -299,12 +325,12 @@ function StickerView({
         drop();
         const shown = scale();
         const box = { width: drawn.width * shown, height: drawn.height * shown };
-        growFrom({ box: { left: corner.x, top: corner.y, ...box }, key });
-        onSelect();
+        if (!picture) growFrom({ box: { left: corner.x, top: corner.y, ...box }, key });
+        onSelect({ x: corner.x, y: corner.y, ...box });
       },
       cancelled: drop,
     },
-    item !== undefined,
+    shows,
     "once held",
   );
   const at = dragged
@@ -312,23 +338,24 @@ function StickerView({
       ? { x: place.x + dragged.x, y: place.y + dragged.y }
       : to(dragged)
     : carriedBy.base;
-  const shape = shapes[sticker.kind];
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
   const ticks = task && item !== undefined && tickable;
   const said = [
     describeSticker(sticker, item),
+    ...(picture && waiting ? ["waiting to send"] : []),
     ...(task && item && !tickable && ticked !== null ? ["done"] : []),
     ...(fixed && item ? ["archived"] : []),
   ].join(", ");
   const zIndex = dragged || carriedBy.moved ? top : level;
-  const slip = shape === "slip";
+  const turn = shape === undefined ? undefined : turns[shape];
   const lift = useLift(dragged !== null || pressed || openFromHere || carriedBy.lifted, {
-    turn: slip ? sizes.sticker.slip.turn : 0,
+    turn: turn ?? 0,
   });
-  const liftOrTurn = shape === undefined ? [] : (lift?.transform ?? (slip ? slipTurn : []));
+  const turned = turn === undefined ? [] : [{ rotate: `${turn}deg` }];
+  const liftOrTurn = shape === undefined ? [] : (lift?.transform ?? turned);
   const moved = carriedBy.moved ?? peel.look.moved;
-  const peels = offPage === "peels" && leaves && item !== undefined;
+  const peels = offPage === "peels" && leaves && shows;
   return (
     <>
       <Animated.View
@@ -336,7 +363,7 @@ function StickerView({
         accessible
         accessibilityRole="button"
         accessibilityLabel={said}
-        accessibilityState={{ disabled: item === undefined }}
+        accessibilityState={{ disabled: !shows }}
         accessibilityActions={peels ? takeOffActions : undefined}
         onAccessibilityAction={({ nativeEvent }) => {
           if (nativeEvent.actionName === takeOff && peels) peelAway();
@@ -346,18 +373,20 @@ function StickerView({
           { left: at.x, top: at.y, zIndex, ...drawn },
           shape === undefined ? styles.outline : styles[shape],
           shape === undefined ? null : (lift ?? stuck),
-          slip && !lift ? styles.slipTurned : null,
+          turn !== undefined && !lift ? { transform: turned } : null,
           moved || peel.look.shrunk.length > 0
             ? { transform: [...(moved ?? []), ...liftOrTurn, ...peel.look.shrunk] }
             : null,
           peel.look.opacity ? { opacity: peel.look.opacity } : null,
+          opened ? styles.opened : null,
         ]}
       >
         {shape === "ticket" ? (
           <TicketCut size={drawn} notch={look.notch} middle={size.height / 2} />
         ) : null}
         {shape === "slip" && item ? <SlipContents item={item} size={size} /> : null}
-        {shape && shape !== "slip" && item ? (
+        {picture ? <PictureFace sticker={sticker} waiting={waiting} lands={lands} /> : null}
+        {(shape === "label" || shape === "ticket") && item ? (
           <Contents
             shape={shape}
             item={item}
@@ -369,7 +398,7 @@ function StickerView({
             today={today}
           />
         ) : null}
-        {shape && !item ? (
+        {shape && !shows ? (
           <Scribble width={drawn.width} height={drawn.height} colour={colours.faint} />
         ) : null}
       </Animated.View>
@@ -588,8 +617,6 @@ function TickTarget({
   );
 }
 
-const slipTurn = [{ rotate: `${sizes.sticker.slip.turn}deg` }];
-
 const takeOff = "takeOff";
 const takeOffActions = [{ name: takeOff, label: "Take off this page" }];
 
@@ -598,7 +625,8 @@ const styles = StyleSheet.create({
   label: { backgroundColor: colours.sticker, borderRadius: radii.round },
   ticket: { borderRadius: radii.sticker },
   slip: { backgroundColor: colours.sticker, borderRadius: radii.paper },
-  slipTurned: { transform: slipTurn },
+  picture: { backgroundColor: colours.sticker, borderRadius: radii.paper },
+  opened: { opacity: 0 },
   slipContents: {
     position: "absolute",
     left: 0,

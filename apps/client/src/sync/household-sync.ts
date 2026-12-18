@@ -22,12 +22,14 @@ import {
   freeSpaceName,
   guidesNamed,
   hasDueDate,
+  imageStickerSize,
   isId,
   isSpaceColour,
   itemPageId,
   itemTitleProblem,
   latestStatements,
   layOutDayPage,
+  limitImageCaption,
   minutesOf,
   monthPageSize,
   nameClashProblem,
@@ -259,6 +261,10 @@ export type SyncState = {
   otherCalendars: ReadonlyMap<string, OtherCalendar>;
   /** The events of those calendars, by id, painted on the member's Calendar and never changed. */
   otherEvents: ReadonlyMap<string, OtherEvent>;
+  /** The files of the pictures the member stuck on pages from this device since it launched, and
+   *  of those stuck before that it hasn't sent yet, by image id. Only this device shows a picture
+   *  that's still waiting to be sent. */
+  picturesHere: ReadonlyMap<string, PictureHere>;
   /** How many changes the household hasn't saved yet. */
   unsaved: number;
   /** A sentence for each change the household refused, which the device undid. */
@@ -363,6 +369,45 @@ export type HouseholdStore = {
   startOver(generation: string): void;
 };
 
+/** A picture picked on the device, shrunk into the two JPEGs the household keeps of it, with its
+ *  shape in pixels. */
+export type PickedPicture = {
+  picture: Uint8Array;
+  thumbnail: Uint8Array;
+  width: number;
+  height: number;
+};
+
+/** A picture's files that the device holds for a page until the household has them. */
+export type HeldPicture = PickedPicture & { imageId: string; pageId: string };
+
+/** A picture's files on the device, with whether they still wait to be sent. */
+export type PictureHere = HeldPicture & { waiting: boolean };
+
+/** Where a device keeps the files of the pictures it hasn't sent between launches, if anywhere. */
+export type UnsentPictures = {
+  /** The pictures kept. */
+  load(): Promise<HeldPicture[]>;
+  /** Keeps a picture's files. */
+  keep(picture: HeldPicture): void;
+  /** Forgets pictures the household has, or refused. */
+  forget(imageIds: string[]): void;
+};
+
+/** What sending a picture's files came to: sent, not sent, as when the connection dropped, which
+ *  is tried again, or refused, with the household's reason. */
+export type Uploaded = "sent" | "not-sent" | { refused: string };
+
+/** Sends a picture's files to the household. */
+export type Upload = (picture: HeldPicture) => Promise<Uploaded>;
+
+/** Where the iPad keeps the files of the pictures on the pages it keeps. */
+export type KeptPictures = {
+  /** Keeps the files of these pictures, by image id with the page each is on, fetching those it
+   *  lacks while `connected`, and forgets the rest. */
+  keepOnly(pictures: ReadonlyMap<string, string>, connected: boolean): void;
+};
+
 type Pending = { change: Change; describe: string; pushId?: string };
 
 function itemPagesMadeBy(changes: readonly Change[]): string[] {
@@ -370,6 +415,8 @@ function itemPagesMadeBy(changes: readonly Change[]): string[] {
     change.case === "itemCreate" ? [itemPageId(change.value.itemId)] : [],
   );
 }
+
+const stickingPicture = "sticking a picture on a page";
 
 function nextPush(unsent: Pending[]): Pending[] {
   const actionAt = (index: number) => unsent[index]?.change.actionId || undefined;
@@ -449,6 +496,16 @@ export class HouseholdSync {
   readonly #deleted = new Map<string, bigint>();
   readonly #freshNotes = new Map<string, { spaceId: string }>();
   readonly #freshGuides = new Map<string, PageGuides>();
+  readonly #unsentPictures: UnsentPictures | undefined;
+  readonly #upload: Upload | undefined;
+  readonly #keptPictures: KeptPictures | undefined;
+  #keptPicturesOf = "";
+  readonly #picturesHere = new Map<string, PictureHere>();
+  readonly #uploaded = new Set<string>();
+  #uploading: string | null = null;
+  #uploadAttempts = 0;
+  #uploadTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #imageSizes = new Map<string, PageSize>();
   #pending: Pending[] = [];
   #problems: string[] = [];
   #cursor = 0n;
@@ -474,6 +531,12 @@ export class HouseholdSync {
     unsent?: UnsentChanges;
     store?: HouseholdStore;
     keptSpaces?: KeptSpaces;
+    /** Sends the files of the pictures stuck on pages, before their stickers. */
+    upload?: Upload;
+    /** Keeps the files of the pictures stuck on pages until they're sent. */
+    unsentPictures?: UnsentPictures;
+    /** Keeps the files of the pictures on the pages the device keeps. */
+    keptPictures?: KeptPictures;
   }) {
     this.#memberId = options.memberId;
     this.#connect = options.connect;
@@ -482,7 +545,11 @@ export class HouseholdSync {
     this.#unsent = options.unsent;
     this.#store = options.store;
     this.#keptSpaces = options.keptSpaces;
-    this.#restored = options.unsent || options.store || options.keptSpaces ? "not-yet" : "done";
+    this.#upload = options.upload;
+    this.#unsentPictures = options.unsentPictures;
+    this.#keptPictures = options.keptPictures;
+    const keeps = options.unsent || options.store || options.keptSpaces || options.unsentPictures;
+    this.#restored = keeps ? "not-yet" : "done";
     this.#state = this.#currentState();
   }
 
@@ -506,10 +573,13 @@ export class HouseholdSync {
     const unsent = this.#unsent?.load().catch(() => []) ?? Promise.resolve([]);
     const kept = this.#store?.load().catch(() => null) ?? Promise.resolve(null);
     const spaces = this.#keptSpaces?.load().catch(() => []) ?? Promise.resolve([]);
-    Promise.all([unsent, kept, spaces]).then(([changes, household, before]) => {
+    const pictures = this.#unsentPictures?.load().catch(() => []) ?? Promise.resolve([]);
+    Promise.all([unsent, kept, spaces, pictures]).then(([changes, household, before, held]) => {
       if (household) this.#restoreHousehold(household);
       if (!this.#caughtUp) this.#spacesBefore = new Map(before.map((space) => [space.id, space]));
+      for (const picture of held) this.#holdPicture(picture);
       this.#restoreUnsent(changes);
+      this.#settlePictures();
       this.#restored = "done";
       if (this.#store && !this.#stopped && !this.#connection) this.#open();
       this.#pushUnsent();
@@ -548,6 +618,7 @@ export class HouseholdSync {
   stop(): void {
     this.#stopped = true;
     clearTimeout(this.#reconnectTimer);
+    clearTimeout(this.#uploadTimer);
     this.#drop();
     if (this.#status !== "signed-out" && this.#status !== "another-member") {
       this.#status = "offline";
@@ -885,8 +956,163 @@ export class HouseholdSync {
   takeOffPage(stickerId: string): void {
     const sticker = this.#state.stickers.get(stickerId);
     const item = sticker && this.#state.items.get(sticker.itemId);
-    const title = item ? titleOf(item) : "an item";
-    this.#make(`taking “${title}” off a page`, { case: "stickerRemove", value: { stickerId } });
+    const title = item ? `“${titleOf(item)}”` : sticker?.imageId ? "a picture" : "an item";
+    this.#make(`taking ${title} off a page`, { case: "stickerRemove", value: { stickerId } });
+  }
+
+  /** Sticks a picture with a caption on a note's page, its top-left corner at `at`, and returns its
+   *  sticker's id. The device keeps its files until it has sent them, then the sticker: if the
+   *  household refuses them, the sticker goes and `problems` says so. */
+  stickPicture(pageId: string, at: Point, picked: PickedPicture, caption: string): string {
+    const picture = { ...picked, imageId: newId(), pageId };
+    this.#holdPicture(picture);
+    this.#unsentPictures?.keep(picture);
+    const creating = this.#creatingPage(pageId);
+    if (creating.length > 0) this.#make(stickingPicture, ...creating);
+    return this.stickPictureAgain(pageId, at, { imageId: picture.imageId, caption });
+  }
+
+  /** Sticks a picture that was on a page back on it, with its caption, as a new sticker whose
+   *  top-left corner is at `at`, such as to undo taking it off. Returns the sticker's id. */
+  stickPictureAgain(
+    pageId: string,
+    at: Point,
+    { imageId, caption }: { imageId: string; caption: string },
+  ): string {
+    const stickerId = newId();
+    const written = limitImageCaption(caption.trim()).trim();
+    const waiting = this.#picturesHere.get(imageId)?.waiting ?? false;
+    const shape = this.#imageSizes.get(imageId) ?? { width: 0, height: 0 };
+    const size = imageStickerSize(shape, waiting || written !== "");
+    const page = this.#state.pages.get(pageId) ?? pageSizeFor("item");
+    const kind = StickerKind.IMAGE;
+    const spot = keepOnPage(at, size, page);
+    this.#make(stickingPicture, {
+      case: "stickerPlace",
+      value: { stickerId, pageId, ...spot, kind, imageId, caption: written },
+    });
+    return stickerId;
+  }
+
+  #holdPicture(picture: HeldPicture): void {
+    if (!this.#picturesHere.has(picture.imageId)) {
+      this.#picturesHere.set(picture.imageId, { ...picture, waiting: true });
+    }
+    this.#imageSizes.set(picture.imageId, { width: picture.width, height: picture.height });
+  }
+
+  #heldFor(waits: (imageId: string) => boolean): Set<Pending> {
+    const stickers = new Set<string>();
+    const actions = new Set<string>();
+    for (const { change } of this.#pending) {
+      const { change: made, actionId } = change;
+      const holds =
+        (made.case === "stickerPlace" && made.value.imageId !== "" && waits(made.value.imageId)) ||
+        ((made.case === "stickerMove" || made.case === "stickerRemove") &&
+          stickers.has(made.value.stickerId));
+      if (!holds) continue;
+      stickers.add(made.value.stickerId);
+      if (actionId !== "") actions.add(actionId);
+    }
+    if (stickers.size === 0) return new Set();
+    return new Set(
+      this.#pending.filter(({ change: { change: made, actionId } }) => {
+        if (actions.has(actionId)) return true;
+        const sticker =
+          made.case === "stickerPlace" ||
+          made.case === "stickerMove" ||
+          made.case === "stickerRemove"
+            ? made.value.stickerId
+            : "";
+        return stickers.has(sticker);
+      }),
+    );
+  }
+
+  #waitsToUpload(imageId: string): boolean {
+    return this.#picturesHere.get(imageId)?.waiting === true && !this.#uploaded.has(imageId);
+  }
+
+  #sendPictures(): void {
+    if (!this.#upload || this.#uploading !== null || !this.#connected()) return;
+    if (this.#restored !== "done") return;
+    const creating = new Set(
+      this.#pending.flatMap(({ change: { change } }) =>
+        change.case === "pageCreate" ? [change.value.pageId] : [],
+      ),
+    );
+    const next = [...this.#picturesHere.values()].find(
+      ({ imageId, pageId }) => this.#waitsToUpload(imageId) && !creating.has(pageId),
+    );
+    if (!next) return;
+    clearTimeout(this.#uploadTimer);
+    this.#uploading = next.imageId;
+    const { waiting: _, ...picture } = next;
+    this.#upload(picture).then(
+      (uploaded) => this.#uploadedPicture(next.imageId, uploaded),
+      () => this.#uploadedPicture(next.imageId, "not-sent"),
+    );
+  }
+
+  #uploadedPicture(imageId: string, uploaded: Uploaded): void {
+    this.#uploading = null;
+    if (uploaded === "sent") {
+      this.#uploadAttempts = 0;
+      this.#uploaded.add(imageId);
+      this.#pushUnsent();
+    } else if (uploaded === "not-sent") {
+      if (this.#stopped) return;
+      const delay = Math.min(1000 * 2 ** this.#uploadAttempts, longestReconnectDelay);
+      this.#uploadAttempts += 1;
+      this.#uploadTimer = setTimeout(() => this.#sendPictures(), delay);
+      return;
+    } else {
+      this.#dropPicture(imageId, uploaded.refused);
+      this.#sendPictures();
+    }
+    this.#changed();
+  }
+
+  #dropPicture(imageId: string, reason: string): void {
+    const dropped = this.#heldFor((waiting) => waiting === imageId);
+    this.#pending = this.#pending.filter((pending) => !dropped.has(pending));
+    this.#unsent?.forget([...dropped].map(({ change }) => change.changeId));
+    this.#picturesHere.delete(imageId);
+    this.#unsentPictures?.forget([imageId]);
+    this.#problems.push(`Couldn't save ${stickingPicture}: ${reason}`);
+  }
+
+  #settlePictures(): void {
+    const placing = new Set(
+      this.#pending.flatMap(({ change: { change } }) =>
+        change.case === "stickerPlace" && change.value.imageId !== "" ? [change.value.imageId] : [],
+      ),
+    );
+    const settled: string[] = [];
+    for (const [imageId, picture] of this.#picturesHere) {
+      if (!picture.waiting || placing.has(imageId)) continue;
+      settled.push(imageId);
+      if (this.#uploaded.has(imageId))
+        this.#picturesHere.set(imageId, { ...picture, waiting: false });
+      else this.#picturesHere.delete(imageId);
+    }
+    if (settled.length > 0) this.#unsentPictures?.forget(settled);
+  }
+
+  #keepPictures(): void {
+    if (!this.#keptPictures || this.#restored !== "done") return;
+    const wanted = new Map<string, string>();
+    for (const { sticker } of this.#stickers.values()) {
+      if (sticker.imageId !== "" && this.#keptPages.has(sticker.pageId)) {
+        wanted.set(sticker.imageId, sticker.pageId);
+      }
+    }
+    const connected = this.#connected();
+    const each = [...wanted].map(([imageId, pageId]) => `${imageId} ${pageId}`).sort();
+    const of = `${connected} ${each.join()}`;
+    if (of === this.#keptPicturesOf) return;
+    this.#keptPicturesOf = of;
+    this.#keptPictures.keepOnly(wanted, connected);
   }
 
   /** Moves a note, with everything under it, to the end of another space's list, taking it out of
@@ -2385,9 +2611,11 @@ export class HouseholdSync {
           if (actionId !== "") reported.add(actionId);
           this.#problems.push(`Couldn't save ${pending.describe}: ${result.value.reason}`);
         }
+        this.#settlePictures();
         break;
       }
     }
+    this.#sendPictures();
     this.#changed();
   }
 
@@ -2480,9 +2708,12 @@ export class HouseholdSync {
         case "item":
           this.#items.set(key.id, { seq, item: row.value });
           break;
-        case "sticker":
+        case "sticker": {
           this.#stickers.set(key.id, { seq, sticker: row.value });
+          const { imageId, imageWidth: width, imageHeight: height } = row.value;
+          if (imageId !== "" && width > 0) this.#imageSizes.set(imageId, { width, height });
           break;
+        }
         case "completion":
           this.#completions.set(key.id, { seq, completion: row.value });
           break;
@@ -2548,8 +2779,10 @@ export class HouseholdSync {
   #pushUnsent(): void {
     if (this.#status !== "catching-up" && this.#status !== "up-to-date") return;
     if (this.#restored !== "done") return;
+    const held = this.#heldFor((imageId) => this.#waitsToUpload(imageId));
+    this.#sendPictures();
     for (;;) {
-      const unsent = nextPush(this.#pending.filter(({ pushId }) => !pushId));
+      const unsent = nextPush(this.#pending.filter((each) => !each.pushId && !held.has(each)));
       if (unsent.length === 0) return;
       const pushId = newId();
       for (const pending of unsent) pending.pushId = pushId;
@@ -2597,6 +2830,7 @@ export class HouseholdSync {
 
   #changed(): void {
     this.#keepSpaces();
+    this.#keepPictures();
     this.#state = this.#currentState();
     for (const listener of this.#listeners) listener();
   }
@@ -2729,9 +2963,17 @@ export class HouseholdSync {
           break;
         }
         case "stickerPlace": {
-          const { stickerId, pageId, x, y, kind, itemId, occurrence } = change.change.value;
+          const { stickerId, pageId, x, y, kind, itemId, occurrence, imageId, caption } =
+            change.change.value;
           if (!stickers.has(stickerId) && !this.#deleted.has(`sticker ${stickerId}`)) {
-            const sticker = { id: stickerId, pageId, x, y, kind, itemId, occurrence };
+            const shape = this.#imageSizes.get(imageId);
+            const image = {
+              imageId,
+              caption,
+              imageWidth: shape?.width,
+              imageHeight: shape?.height,
+            };
+            const sticker = { id: stickerId, pageId, x, y, kind, itemId, occurrence, ...image };
             const placed = { placedAt: at, placedBy: this.#memberId };
             stickers.set(stickerId, create(StickerSchema, { ...sticker, ...placed }));
           }
@@ -3087,6 +3329,7 @@ export class HouseholdSync {
         [...this.#otherCalendars].map(([id, { calendar }]) => [id, calendar]),
       ),
       otherEvents: new Map([...this.#otherEvents].map(([id, { event }]) => [id, event])),
+      picturesHere: new Map(this.#picturesHere),
       unsaved: this.#pending.length,
       problems: [...this.#problems],
     };

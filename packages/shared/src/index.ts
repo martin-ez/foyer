@@ -94,6 +94,23 @@ export {
 } from "./event";
 export { isId, newId } from "./id";
 export {
+  fittedImageSize,
+  type ImageFileKind,
+  imageCaptionLimit,
+  imageCaptionProblem,
+  imageFileAt,
+  imageFileLimits,
+  imageFilePath,
+  imageOnSticker,
+  imageShapes,
+  imageSticker,
+  imageStickerSize,
+  imagesStorageLimit,
+  isSameShape,
+  jpegSize,
+  limitImageCaption,
+} from "./image";
+export {
   decodeSamples,
   encodeSamples,
   type StrokeSamples,

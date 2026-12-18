@@ -835,6 +835,50 @@ export const householdMigrations: readonly Migration[] = [
     seq INTEGER NOT NULL
   );
   CREATE INDEX budget_versions_by_seq ON budget_versions (seq)`,
+  `PRAGMA defer_foreign_keys = on;
+  CREATE TABLE old_stickers AS SELECT * FROM stickers;
+  DROP TABLE stickers;
+  CREATE TABLE stickers (
+    id TEXT PRIMARY KEY,
+    page_id TEXT NOT NULL REFERENCES pages (id),
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('task', 'event', 'note', 'image')),
+    item_id TEXT REFERENCES items (id),
+    placed_at INTEGER NOT NULL,
+    placed_change_id TEXT NOT NULL,
+    placed_by TEXT NOT NULL REFERENCES members (id),
+    seq INTEGER NOT NULL,
+    occurrence TEXT,
+    height REAL NOT NULL DEFAULT 0,
+    image_id TEXT,
+    caption TEXT NOT NULL DEFAULT '',
+    image_width INTEGER NOT NULL DEFAULT 0,
+    image_height INTEGER NOT NULL DEFAULT 0,
+    CHECK ((item_id IS NULL) = (kind = 'image')),
+    CHECK ((image_id IS NULL) = (kind != 'image'))
+  );
+  INSERT INTO stickers (id, page_id, x, y, kind, item_id, placed_at, placed_change_id, placed_by,
+    seq, occurrence, height)
+  SELECT id, page_id, x, y, kind, item_id, placed_at, placed_change_id, placed_by, seq,
+    occurrence, height
+  FROM old_stickers;
+  DROP TABLE old_stickers;
+  CREATE INDEX stickers_by_seq ON stickers (seq);
+  CREATE INDEX stickers_by_page ON stickers (page_id, occurrence);
+  CREATE INDEX stickers_by_item ON stickers (item_id);
+  CREATE UNIQUE INDEX one_sticker_per_image ON stickers (image_id) WHERE image_id IS NOT NULL;
+  CREATE TABLE image_files (
+    id TEXT PRIMARY KEY,
+    page_id TEXT NOT NULL,
+    uploaded_by TEXT NOT NULL REFERENCES members (id),
+    uploaded_at INTEGER NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    picture BLOB NOT NULL,
+    thumbnail BLOB NOT NULL,
+    unshown_since INTEGER
+  )`,
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration

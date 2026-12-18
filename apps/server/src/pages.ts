@@ -1,5 +1,6 @@
 import {
   guidesNamed,
+  imageStickerSize,
   isId,
   isIsoDate,
   isIsoMonth,
@@ -266,14 +267,28 @@ export function markWrittenOn(
     .map(({ id }): RowKey => ({ kind: "page", id }));
 }
 
-/** The stickers on a page, as placing the next one needs them. */
+/** The stickers on a page, as placing the next one needs them: a picture's with the height its
+ *  shape and caption give it. */
 export function stickersOnPage(sql: SqlStorage, pageId: string): StickerOnPage[] {
   return sql
-    .exec<{ y: number; kind: StickerKindName }>(
-      "SELECT y, kind FROM stickers WHERE page_id = ?",
-      pageId,
-    )
-    .toArray();
+    .exec<{
+      y: number;
+      kind: StickerKindName | "image";
+      caption: string;
+      image_width: number;
+      image_height: number;
+    }>("SELECT y, kind, caption, image_width, image_height FROM stickers WHERE page_id = ?", pageId)
+    .toArray()
+    .map(({ y, kind, caption, image_width, image_height }) =>
+      kind === "image"
+        ? {
+            y,
+            kind: null,
+            height: imageStickerSize({ width: image_width, height: image_height }, caption !== "")
+              .height,
+          }
+        : { y, kind },
+    );
 }
 
 /** Whether a member can see a page, from its id, even before it's made: every member sees calendar

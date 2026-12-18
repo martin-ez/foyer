@@ -3,6 +3,7 @@ import { textHeightOf } from "../text/laid-out-text";
 import { connectToHousehold } from "./connect";
 import { deviceStorageOf } from "./device-storage";
 import { HouseholdSync } from "./household-sync";
+import { uploadPicture } from "./upload-picture";
 
 /** Keeps this device in sync with the household while the component is shown, for the signed-in
  *  member. Calls `onSignedOut` when the household says the session has ended, and
@@ -18,6 +19,7 @@ export function useHouseholdSync(
         memberId,
         connect: connectToHousehold,
         textHeight: textHeightOf,
+        upload: uploadPicture,
         ...deviceStorageOf(memberId),
       }),
     [memberId],

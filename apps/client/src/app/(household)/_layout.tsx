@@ -1,4 +1,5 @@
 import { GoogleCalendarProvider } from "../../calendar/google-calendar-views";
+import { OpenedPicturesProvider } from "../../page/opened-picture";
 import { CheckingSession, SessionUnreachable, SignIn } from "../../session/session-screens";
 import { useSession } from "../../session/use-session";
 import { AppShell } from "../../shell/app-shell";
@@ -38,11 +39,13 @@ export default function HouseholdLayout() {
         >
           <GoogleCalendarProvider>
             <SheetsProvider>
-              <TickingProvider>
-                <AllDoneProvider>
-                  <AppShell />
-                </AllDoneProvider>
-              </TickingProvider>
+              <OpenedPicturesProvider>
+                <TickingProvider>
+                  <AllDoneProvider>
+                    <AppShell />
+                  </AllDoneProvider>
+                </TickingProvider>
+              </OpenedPicturesProvider>
             </SheetsProvider>
           </GoogleCalendarProvider>
         </HouseholdProvider>

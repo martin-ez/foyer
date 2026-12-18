@@ -1,5 +1,6 @@
 import {
   type BudgetKindName,
+  imageSticker,
   noteHeadRoom,
   type SpaceColour,
   type TextBlockKind,
@@ -64,6 +65,10 @@ export const colours = {
   strip: "rgba(251, 248, 241, 0.92)",
   /** Typed lines picked whole, washed in the Pencil's blue as selected words are. */
   picked: "rgba(34, 85, 170, 0.12)",
+  /** The fine edge just inside a photo, where it meets the paper around it. */
+  photoEdge: "rgba(60, 48, 30, 0.1)",
+  /** The desk drawn over everything behind a picture opened large, letting a little through. */
+  deskOver: "rgba(236, 230, 218, 0.9)",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
@@ -211,7 +216,14 @@ export const sizes = {
     /** A note's slip, turned `turn` degrees: its first page in small, `inset` in and `page` tall,
      *  its title `gap` under it, and that page's ink drawn `ink` points wider so it still shows. */
     slip: { inset: 5, page: 60, gap: 4, turn: -2, ink: 0.5 },
+    /** A picture's sticker, turned `turn` degrees, with `imageSticker`'s sizes. While it waits
+     *  to be sent, its photo shows `waiting` of itself, and its words follow a dashed `ring` by
+     *  `ringGap`. */
+    picture: { ...imageSticker, turn: -1.5, waiting: 0.92, ring: 8, ringGap: 4 },
   },
+  /** A picture opened large, on a phone and on a wider screen: the paper `mat` around it, and its
+   *  caption `gap` under it, with the line saying where it's stuck `captionGap` under that. */
+  openedPicture: { mat: { phone: 6, wide: 10.6 }, gap: 12, captionGap: 2 },
   /** A space's tab beside its name: its width and height, and the space between it and the name. */
   spaceTab: { width: 7, height: 10, gap: 6 },
   /** A row in a list: its round tick's width, and how far each level of items under an item is
@@ -401,6 +413,19 @@ export const textLooks = {
   pickerWeekday: { family: "printed", weight: "regular", size: 11, colour: "label" },
   /** The names of the papers under a page's switcher of papers. */
   paperName: { family: "printed", weight: "regular", size: 11, colour: "label" },
+  /** What people wrote under a picture on its sticker. */
+  caption: { family: "typed", weight: "regular", size: 11, colour: "black", lineHeight: 1.25 },
+  /** What a picture's sticker says while it waits to be sent. */
+  waiting: { family: "printed", weight: "regular", size: 9.5, colour: "label", lineHeight: 1.25 },
+  /** A picture's caption under it, opened large, and the line saying where it's stuck. */
+  openedCaption: { family: "typed", weight: "medium", size: 15, colour: "black", lineHeight: 1.25 },
+  openedWhere: {
+    family: "printed",
+    weight: "regular",
+    size: 12,
+    colour: "label",
+    lineHeight: 1.25,
+  },
 } as const satisfies Record<string, TextLook>;
 
 /** What calendar pages print, in the page's own points, in a day's head and a month's square, and

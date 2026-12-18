@@ -1,16 +1,27 @@
 import * as SecureStore from "expo-secure-store";
 import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
+import { fetchPictureFile } from "./fetch-picture-file";
 import { HouseholdDatabase } from "./household-database";
-import type { HouseholdStore, KeptSpaces, UnsentChanges } from "./household-sync";
+import type {
+  HouseholdStore,
+  KeptPictures,
+  KeptSpaces,
+  UnsentChanges,
+  UnsentPictures,
+} from "./household-sync";
+import { PictureFiles } from "./picture-files";
 
 /** What a device keeps of its member's household between launches. */
 export type DeviceStorage = {
   unsent?: UnsentChanges;
   store?: HouseholdStore;
   keptSpaces?: KeptSpaces;
+  unsentPictures?: UnsentPictures;
+  keptPictures?: KeptPictures;
 };
 
 const databases = new Map<string, HouseholdDatabase>();
+const pictureFiles = new WeakMap<HouseholdDatabase, PictureFiles>();
 
 const endedSessionOfEarlierVersions = "unsent-changes-of-ended-session";
 const householdCopyOf = "household-copy-of";
@@ -32,10 +43,23 @@ function databaseOf(memberId: string): HouseholdDatabase {
 }
 
 /** On the iPad, a SQLite database of the member's own: a copy of what the household sends, the ink
- *  of the pages it keeps, and the member's unsent changes. */
+ *  and the pictures of the pages it keeps, and the member's unsent changes and pictures. */
 export function deviceStorageOf(memberId: string): DeviceStorage {
   const database = databaseOf(memberId);
-  return { unsent: database.unsent, store: database };
+  return {
+    unsent: database.unsent,
+    store: database,
+    unsentPictures: database.unsentPictures,
+    keptPictures: pictureFilesOf(memberId),
+  };
+}
+
+/** The files of the pictures the iPad keeps for the member, which pages show. */
+export function pictureFilesOf(memberId: string): PictureFiles {
+  const database = databaseOf(memberId);
+  const kept = pictureFiles.get(database) ?? new PictureFiles(database, fetchPictureFile);
+  pictureFiles.set(database, kept);
+  return kept;
 }
 
 /** Deletes everything the iPad keeps for the member, as when they sign out. */
