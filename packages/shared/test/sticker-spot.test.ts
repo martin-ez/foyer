@@ -163,14 +163,16 @@ describe("stickerSpotOnPage", () => {
     ]);
   });
 
-  it("steps right of the furthest sticker at the lowest spot, whatever order they come in", () => {
+  it("steps past each sticker at the lowest spot it would cover in turn, whatever order they come in", () => {
+    const further = pageMargin + 2 * fullPageStep + itemStickerSize.width - 10;
     const stickers = [
+      { x: further, y: lastThatFits, kind: "task" as const },
       { x: pageMargin + fullPageStep, y: lastThatFits, kind: "task" as const },
       { x: pageMargin, y: lastThatFits, kind: "task" as const },
     ];
 
     expect(stickerSpotOnPage(a4Portrait, stickers, "task", full)).toEqual({
-      x: pageMargin + 2 * fullPageStep,
+      x: further + fullPageStep,
       y: lastThatFits,
     });
   });
