@@ -45,8 +45,8 @@ export type CardContents =
        *  order they were made. */
       items: CardItem[];
     }
-  | { kind: "budget"; space: Space; seenBy: Member[] }
-  | { kind: "space"; space: Space; seenBy: Member[]; open: number; notes: number };
+  | { kind: "space"; space: Space; seenBy: Member[]; open: number; notes: number }
+  | { kind: "budget"; space: Space; seenBy: Member[] };
 
 /** What the cards are worked out from: the signed-in member and what the device knows of their
  *  household. */
@@ -54,10 +54,9 @@ export type CardSource = {
   memberId: string;
   members: readonly Member[];
   spaces: readonly Space[];
-  /** The household's Budget space, once it has arrived. */
-  budget?: Space | null;
   items: ReadonlyMap<string, Item>;
   completions: ReadonlyMap<string, Completion>;
+  budget: Space | null;
 };
 
 /** What the card of `place` shows on `today`, from the spaces that aren't archived, or null for a
@@ -104,18 +103,18 @@ export function cardContents(
   }
 }
 
-/** What screen readers say for a card, such as "Calendar, December 2026" or "Home, 7 open, 9
- *  notes". */
+/** What screen readers say for a card, such as "Calendar, December 2026", "Home, 7 open, 9 notes"
+ *  or "Budget". */
 export function cardLabel(contents: CardContents, locale?: string): string {
   switch (contents.kind) {
     case "calendar":
       return `Calendar, ${describeMonth(contents.month, locale)}`;
     case "inbox":
       return `Inbox, ${contents.waiting} to sort`;
-    case "budget":
-      return "Budget, shared";
     case "space":
       return `${contents.space.name}, ${contents.open} open, ${count(contents.notes, "note", "notes")}`;
+    case "budget":
+      return contents.space.name;
   }
 }
 

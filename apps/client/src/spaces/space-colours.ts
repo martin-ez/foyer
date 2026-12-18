@@ -17,3 +17,8 @@ export const colourChoices: readonly { colour: SpaceColour; name: string }[] = p
 export function spaceCoverColour(colour: string): string {
   return shaded(spaceTabColour(colour), cards.space.shade);
 }
+
+/** The colour of the bound corners on the Budget's card: its cover's, a good deal darker. */
+export function boundCornerColour(colour: string): string {
+  return shaded(spaceCoverColour(colour), cards.budget.corners.shade);
+}

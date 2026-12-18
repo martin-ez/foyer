@@ -359,6 +359,28 @@ export function debtDeleteStatement(statementId: string, made: Made = {}): Chang
   return { ...madeNow(made), change: { case: "debtDeleteStatement", value: { statementId } } };
 }
 
+/** Opens a new draft of the Budget space, made by the device now unless `made` says otherwise. */
+export function draftCreate(name: string, made: Made = {}): ChangeInit {
+  return { ...madeNow(made), change: { case: "draftCreate", value: { draftId: newId(), name } } };
+}
+
+/** Makes any other change to the Budget space's drafts, made by the device now unless `made` says
+ *  otherwise. */
+export function draftChange(
+  change: Exclude<ChangeInit["change"], undefined> & {
+    case:
+      | "draftRename"
+      | "draftChange"
+      | "draftUndoChange"
+      | "draftDiscard"
+      | "draftApply"
+      | "draftFromVersion";
+  },
+  made: Made = {},
+): ChangeInit {
+  return { ...madeNow(made), change };
+}
+
 /** Changes how much a budget item comes to, made by the device now unless `made` says otherwise. */
 export function itemSetAmount(itemId: string, amount: bigint, made: Made = {}): ChangeInit {
   return { ...madeNow(made), change: { case: "itemSetAmount", value: { itemId, amount } } };
@@ -548,6 +570,14 @@ export function idOf({ change }: ChangeInit): string {
     case "debtSetStatement":
     case "debtDeleteStatement":
       return change.value.statementId ?? "";
+    case "draftCreate":
+    case "draftRename":
+    case "draftChange":
+    case "draftUndoChange":
+    case "draftDiscard":
+    case "draftApply":
+    case "draftFromVersion":
+      return change.value.draftId ?? "";
     case "stickerPlace":
     case "stickerMove":
     case "stickerRemove":

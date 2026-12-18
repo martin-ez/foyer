@@ -85,7 +85,7 @@ export function backToTheCards(page: Page): Locator {
 /** The card named `name` among all the cards: Calendar, Inbox or a space's name. */
 export function card(page: Page, name: string): Locator {
   return page.getByRole("button", {
-    name: new RegExp(`^${escaped(`${name}, `)}`),
+    name: new RegExp(`^${escaped(name)}(, |$)`),
   });
 }
 

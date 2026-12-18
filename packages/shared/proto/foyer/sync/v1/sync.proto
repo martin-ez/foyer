@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package foyer.sync.v1;
 
+import "foyer/budget/v1/budget.proto";
 import "foyer/calendar/v1/calendar.proto";
 import "foyer/debt/v1/debt.proto";
 import "foyer/event/v1/event.proto";
@@ -101,6 +102,13 @@ message Change {
     foyer.item.v1.ItemSetPaidByHand item_set_paid_by_hand = 47;
     foyer.debt.v1.DebtSetStatement debt_set_statement = 48;
     foyer.debt.v1.DebtDeleteStatement debt_delete_statement = 49;
+    foyer.budget.v1.DraftCreate draft_create = 50;
+    foyer.budget.v1.DraftRename draft_rename = 51;
+    foyer.budget.v1.DraftChange draft_change = 52;
+    foyer.budget.v1.DraftUndoChange draft_undo_change = 53;
+    foyer.budget.v1.DraftDiscard draft_discard = 54;
+    foyer.budget.v1.DraftApply draft_apply = 55;
+    foyer.budget.v1.DraftFromVersion draft_from_version = 56;
   }
   // A UUID version 7 the device makes, shared by the changes it makes for one action, such as
   // putting a task under another. The household applies an action all or none: if one change is
@@ -212,6 +220,9 @@ message Row {
     foyer.calendar.v1.OtherEvent other_event = 14;
     foyer.lists.v1.ListLine list_line = 15;
     foyer.debt.v1.DebtStatement debt_statement = 16;
+    foyer.budget.v1.BudgetDraft budget_draft = 17;
+    foyer.budget.v1.BudgetDraftChange budget_draft_change = 18;
+    foyer.budget.v1.BudgetVersion budget_version = 19;
   }
 }
 
@@ -238,4 +249,7 @@ enum RowKind {
   ROW_KIND_OTHER_EVENT = 12;
   ROW_KIND_LIST_LINE = 13;
   ROW_KIND_DEBT_STATEMENT = 14;
+  ROW_KIND_BUDGET_DRAFT = 15;
+  ROW_KIND_BUDGET_DRAFT_CHANGE = 16;
+  ROW_KIND_BUDGET_VERSION = 17;
 }
