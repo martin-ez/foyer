@@ -70,10 +70,9 @@ type Changing =
   | { readonly what: "amount" | "balance" | "rate" | "repeat" | "paid" | "kind" }
   | { readonly what: "date" | "statement" };
 
-/** A budget item opened as its document, in a layer: its name with its kind, which is changed from
- *  there, and the Budget space; its description, typed as a task's document is; then what was
- *  entered, each line changed in place where it's tapped; and for a Debt, its balance and rate and
- *  what Foyer works out from them. */
+/** A budget item opened as its document, in a layer: its name and kind, which is changed there, its
+ *  description, typed as a task's is, then what was entered, each line changed in place where it's
+ *  tapped, and for a Debt its balance and rate and what Foyer works out from them. */
 export function BudgetItemDocument({ item }: { item: Item }) {
   const { state, sync } = useHousehold();
   const close = useCloseLayer();
@@ -321,9 +320,6 @@ function kindName(kind: BudgetKindName): string {
   return kindNames[kind];
 }
 
-/** A section of the document: its printed name, with what goes `beside` it and what's `lifted`
- *  out from under it, over its lines. `raised` over the sections after it while something lifts
- *  out of it or one of its lines. */
 function Section({
   name,
   beside,
@@ -351,8 +347,6 @@ function Section({
   );
 }
 
-/** A line of a section: what it says, tapped to change it in place where it `changes` something,
- *  or a field to type it in while it's being changed. */
 function RowOf({
   row,
   item,
@@ -499,7 +493,6 @@ function hintOf(field: BudgetField): string {
   }
 }
 
-/** A line that's only read: its label and its value, in red when it's an alert. */
 function PrintedRow({ row, chevron }: { row: BudgetRow; chevron: boolean }) {
   return (
     <View style={styles.row} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
@@ -519,8 +512,6 @@ function RowWords({ row, worked = false }: { row: BudgetRow; worked?: boolean })
   );
 }
 
-/** A line being changed: its label and a field holding what it says as typed, saved at Return or
- *  as the field is left, unless `onSave` gives a reason it can't be, which shows under it. */
 function TypedRow({
   label,
   typed,
@@ -589,7 +580,6 @@ function KindMenu({
 
 const noCounts = new Map<string, { tasks: number; events: number }>();
 
-/** A sheet holding a month to pick when the item is next due from. */
 function DueSheet({
   item,
   due,
@@ -613,8 +603,6 @@ function DueSheet({
   );
 }
 
-/** A card that sets a Debt's balance, the day it was true and its yearly rate at once, as a
- *  lender's statement gives them, replacing what was there from that day. */
 function StatementCard({
   onHeight,
   item,
@@ -725,8 +713,6 @@ function StatementCard({
   );
 }
 
-/** The budget item's description: the lines under it, typed in place as a task's document's are,
- *  saved as typing pauses or the caret leaves a line. */
 function Description({
   item,
   budget,

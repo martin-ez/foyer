@@ -18,6 +18,7 @@ import {
   parseAmount,
   parseRate,
   paymentRows,
+  rateAsTyped,
   statementsOf,
   twiceAMonth,
 } from "../src/budget/budget-item";
@@ -316,5 +317,11 @@ describe("rates", () => {
     expect(describeRate(1990, locale)).toBe("19.9%");
     expect(describeRate(2499, locale)).toBe("24.99%");
     expect(describeRate(0, locale)).toBe("0%");
+  });
+
+  it("writes a rate back as it would be typed", () => {
+    expect(rateAsTyped(1990)).toBe("19.9");
+    expect(rateAsTyped(2499)).toBe("24.99");
+    expect(rateAsTyped(0)).toBe("0");
   });
 });

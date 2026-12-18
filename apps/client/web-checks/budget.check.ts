@@ -11,6 +11,7 @@ import { saved, upToDate } from "./sync-status";
 import {
   bundleBuildTimeout,
   clickWords,
+  closeItem,
   itemLayer,
   listLines,
   openApp,
@@ -195,13 +196,20 @@ test("shows a bill paid by hand on Today on its due date, with its amount in the
   await expect(tasks.getByRole("listitem").filter({ hasText: "Water" })).toHaveCount(0);
 });
 
+async function openFromBudget(page: Page, kindName: string, title: string): Promise<Locator> {
+  await openCard(page, "Budget");
+  await clickWords(line(page, kindName, title));
+  await page.getByRole("button", { name: `Open ${title}`, exact: true }).click();
+  const layer = itemLayer(page, title);
+  await expect(layer).toBeVisible();
+  return layer;
+}
+
 test("opens a debt from the Budget as its document, sets it from a statement and keeps its description, after a reload", async ({
   page,
 }, testInfo) => {
   await addToBudget(page, [{ kind: BudgetKind.DEBT, title: "Card", cents: 25000n }]);
-  await openCard(page, "Budget");
-  await clickWords(line(page, "Debt", "Card"));
-  await page.getByRole("button", { name: "Open Card", exact: true }).click();
+  await openFromBudget(page, "Debt", "Card");
 
   const card = itemLayer(page, "Card");
   await expect(card.getByRole("button", { name: "Debt, in Budget", exact: true })).toBeVisible();
@@ -229,4 +237,92 @@ test("opens a debt from the Budget as its document, sets it from a statement and
   await upToDate(page);
   await expect(card.getByLabel("Balance today: $8,400", { exact: true })).toBeVisible();
   await expect(card.getByRole("textbox").first()).toHaveValue("Ends in 4242");
+
+  await closeItem(page, "Card");
+});
+
+test("changes a debt's balance and rate in place, and leaves them as they were when a statement is cancelled", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await addToBudget(page, [{ kind: BudgetKind.DEBT, title: "Card", cents: 25000n }]);
+  const card = await openFromBudget(page, "Debt", "Card");
+
+  await card.getByRole("button", { name: "Yearly rate: Not set", exact: true }).click();
+  const first = card.getByRole("group", { name: "From a statement", exact: true });
+  await first.getByRole("textbox", { name: "Balance", exact: true }).fill("8400");
+  await first.getByRole("textbox", { name: "Yearly rate", exact: true }).fill("19.9");
+  await first.getByRole("button", { name: /^On / }).click();
+  await first.getByRole("radio", { name: /^\w+, \w+ 1, \d{4}/ }).click();
+  await expect(first.getByRole("button", { name: /^On \w+, \w+ 1$/ })).toBeVisible();
+  await first.getByRole("button", { name: "Set it", exact: true }).click();
+  await expect(card.getByLabel("Yearly rate: 19.9%", { exact: true })).toBeVisible();
+  await expect(card.getByLabel(/^Balance: \$8,400 on \w+, \w+ 1$/)).toBeVisible();
+
+  await card.getByRole("button", { name: /^Balance: \$8,400 on / }).click();
+  const balance = card.getByRole("textbox", { name: "Balance", exact: true });
+  await balance.fill("8,000");
+  await balance.press("Enter");
+  await expect(card.getByLabel(/^Balance: \$8,000 on /)).toBeVisible();
+
+  await card.getByRole("button", { name: "Yearly rate: 19.9%", exact: true }).click();
+  const typedRate = card.getByRole("textbox", { name: "Yearly rate", exact: true });
+  await typedRate.fill("21.9");
+  await typedRate.press("Enter");
+  await expect(card.getByLabel("Yearly rate: 21.9%", { exact: true })).toBeVisible();
+
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  const statement = card.getByRole("group", { name: "From a statement", exact: true });
+  await statement.getByRole("textbox", { name: "Balance", exact: true }).fill("100");
+  await statement.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(statement).toBeHidden();
+  await expect(card.getByLabel("Balance today: $8,000", { exact: true })).toBeVisible();
+  await expect(card.getByLabel("Yearly rate: 21.9%", { exact: true })).toBeVisible();
+});
+
+test("changes a budget item's amount, who pays it, when it's next due, how often it comes and its kind from its document, kept after a reload", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await addToBudget(page, [{ kind: BudgetKind.EXPENSE, title: "Rent", cents: 210000n }]);
+  const rent = await openFromBudget(page, "Expenses", "Rent");
+
+  await rent.getByRole("button", { name: "Amount: $2,100", exact: true }).click();
+  const amount = rent.getByRole("textbox", { name: "Amount", exact: true });
+  await amount.fill("2,150");
+  await amount.press("Enter");
+  await expect(rent.getByLabel("Amount: $2,150", { exact: true })).toBeVisible();
+
+  await rent.getByRole("button", { name: "Paid: Automatically", exact: true }).click();
+  await page.getByRole("menuitem", { name: "By hand" }).click();
+  await expect(rent.getByLabel("Paid: By hand", { exact: true })).toBeVisible();
+
+  await rent.getByRole("button", { name: /^Next due: / }).click();
+  const due = page.getByRole("dialog", { name: "When “Rent” is next due" });
+  await due.getByRole("radio", { name: /^\w+, \w+ 15, \d{4}/ }).click();
+  await expect(due).toBeHidden();
+  await expect(rent.getByLabel(/^Next due: \w+, \w+ 15/)).toBeVisible();
+
+  await rent.getByRole("button", { name: /^How often: / }).click();
+  await page.getByRole("menuitem", { name: "Every 3 months" }).click();
+  await expect(
+    rent.getByLabel("How often: Every 3 months, on the 15th", { exact: true }),
+  ).toBeVisible();
+  await expect(rent.getByLabel(/^In a month: \$716/)).toBeVisible();
+
+  await rent.getByRole("button", { name: "Expense, in Budget", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Subscription" }).click();
+  await expect(
+    rent.getByRole("button", { name: "Subscription, in Budget", exact: true }),
+  ).toBeVisible();
+
+  await saved(page);
+  await page.reload();
+  await upToDate(page);
+  await expect(
+    rent.getByRole("button", { name: "Subscription, in Budget", exact: true }),
+  ).toBeVisible();
+  await expect(rent.getByLabel("Amount: $2,150", { exact: true })).toBeVisible();
+  await expect(rent.getByLabel("Paid: By hand", { exact: true })).toBeVisible();
+  await expect(
+    rent.getByLabel("How often: Every 3 months, on the 15th", { exact: true }),
+  ).toBeVisible();
 });

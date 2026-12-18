@@ -502,6 +502,33 @@ describe("catching up", () => {
       expect(shown()).toMatchObject({ amount: 30_000n, paidByHand: false });
     });
 
+    it("changes how often an item comes, on its schedule, and when it's next due with it", () => {
+      startWithDebt();
+
+      sync.setBudgetRepeat(card, { frequency: "weekly", interval: 2, days: [] }, "2026-12-15");
+
+      expect(
+        household()
+          .lastPush()
+          .changes.map(({ change }) => change),
+      ).toMatchObject([
+        { case: "itemSetDate", value: { itemId: card, date: "2026-12-15" } },
+        {
+          case: "itemSetRepeat",
+          value: {
+            itemId: card,
+            repeat: "FREQ=WEEKLY;INTERVAL=2",
+            repeatFrom: RepeatFrom.SCHEDULE,
+          },
+        },
+      ]);
+      expect(shown()).toMatchObject({
+        date: "2026-12-15",
+        repeat: "FREQ=WEEKLY;INTERVAL=2",
+        repeatFrom: RepeatFrom.SCHEDULE,
+      });
+    });
+
     it("changes how often an item comes, from its own dates, and when it's next due with it", () => {
       startWithDebt();
 

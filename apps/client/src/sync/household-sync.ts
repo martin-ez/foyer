@@ -200,10 +200,9 @@ export type SyncState = {
   /** The spaces the member sees that aren't archived, which every list and picker shows: their
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
-  /** The household's Budget space with its items, the lines of its list and its Debts'
-   *  statements, or null until it arrives. `spaces`, `listLines` and `debtStatements` leave it
-   *  out. Its items and their ticks are also kept with the others, for the bills that Today and the
-   *  calendar show. */
+  /** The household's Budget space with its items, list lines and Debts' statements, or null until
+   *  it arrives. `spaces`, `listLines` and `debtStatements` leave it out. Its items and their ticks
+   *  are also kept with the others, for the bills that Today and the calendar show. */
   budget: BudgetState | null;
   /** The archived spaces the member sees, in the same order. Their items, pages and stickers are
    *  kept, read-only, until they're restored. */

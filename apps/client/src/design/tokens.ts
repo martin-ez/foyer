@@ -661,10 +661,9 @@ export const budgetText = {
     above: 10,
     below: 10,
   },
-  /** A budget item's document: each section `above` the one before, its printed `name` over a
-   *  rule `below` it, then its lines at least `row` tall over rules, each a printed `label` of its
-   *  own width before the `value` typed in it, `gap` apart, or what's `worked` out, with a
-   *  `chevron` after a line that's changed by tapping it. */
+  /** A budget item's document: each section `above` the one before, its `name` over a rule `below`
+   *  it, then lines at least `row` tall, each a `label` `gap` before its typed `value` or what's
+   *  `worked` out, with a `chevron` after a line changed by tapping it. */
   document: {
     above: 26,
     name: {

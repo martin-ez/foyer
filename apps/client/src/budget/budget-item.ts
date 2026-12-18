@@ -251,7 +251,7 @@ export function howOftenOf(repeat: string): string | null {
 }
 
 /** The two days of the month a bill due on `date` comes on twice a month: that day and the one two
- *  weeks from it, such as the 1st and the 15th, or the month's last day when that's past the 28th. */
+ *  weeks from it, such as the 1st and the 15th, or the month's last day once past the 28th. */
 export function twiceAMonth(date: string): { days: readonly [number, number] } {
   const day = Number(date.slice(8, 10)) || 1;
   const first = day <= 14 ? day : day - 14;
@@ -296,7 +296,6 @@ export function describeHowOften(repeat: string, date: string, locale?: string):
   }
 }
 
-/** Whether a rule comes once a month, so what it comes to in a month is its amount. */
 function comesMonthly(rule: RepeatRule): boolean {
   return rule.frequency === "monthly" && rule.interval === 1 && !(rule.on && "days" in rule.on);
 }
@@ -313,8 +312,7 @@ export function describeDue(date: string, today: string, locale?: string): strin
   }).format(new Date(Number(date.slice(0, 4)), monthNumber(date) - 1, dayNumber(date)));
 }
 
-/** A month as a Debt's document says it, such as "Feb 2031". */
-export function describeMonthShort(month: string, locale?: string): string {
+function describeMonthShort(month: string, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { month: "short", year: "numeric" }).format(
     new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1),
   );
@@ -376,8 +374,7 @@ export function parseRate(typed: string): { rate: number } | { problem: string }
   return problem ? { problem } : { rate };
 }
 
-/** How many digits a currency's minor unit has, such as 2 for cents, or 2 without a currency. */
-export function currencyDigits(currency: string): number {
+function currencyDigits(currency: string): number {
   if (currency === "") return 2;
   try {
     return (

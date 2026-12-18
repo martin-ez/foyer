@@ -32,9 +32,8 @@ import { KindSwatch } from "./kind-swatch";
 import { formatShare } from "./share";
 
 /** The Budget space's list: each kind under its heading with its monthly sum and share of what goes
- *  out, then its own headings and items, each item with its monthly amount. Once the device is up
- *  to date, names and headings are typed in place, and lines move within their kind. An item opens
- *  as its document. */
+ *  out, then its headings and items with their monthly amounts. Once up to date, names and headings
+ *  are typed in place, lines move within their kind, and an item opens as its document. */
 export function BudgetList({ budget }: { budget: BudgetState }) {
   const { state } = useHousehold();
   const { items, listLines, space } = budget;
