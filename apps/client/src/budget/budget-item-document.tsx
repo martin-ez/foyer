@@ -34,9 +34,10 @@ import { useCloseLayer, useLayerHandle } from "../shell/layers";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
-import type { HouseholdSync } from "../sync/household-sync";
+import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { documentLooks } from "../tasks/document-looks";
 import { type WaitingLine, withWaiting } from "../tasks/list-document";
+import { ListOnLane, useListLive } from "../tasks/list-live";
 import { usePullAtTop } from "../tasks/pull-at-top";
 import { BlockDrafts } from "../text/block-drafts";
 import { markdownOf } from "../text/line-blocks";
@@ -303,6 +304,7 @@ export function BudgetItemDocument({ item }: { item: Item }) {
             <Description
               item={item}
               listLines={shown.listLines}
+              state={state}
               sync={sync}
               editor={editor}
               editable={state.status === "up-to-date" && !removed}
@@ -825,16 +827,19 @@ function StatementCard({
 function Description({
   item,
   listLines,
+  state,
   sync,
   editor,
   editable,
 }: {
   item: Item;
   listLines: ReadonlyMap<string, ListLine>;
+  state: SyncState;
   sync: HouseholdSync;
   editor: BudgetEditor;
   editable: boolean;
 }) {
+  const live = useListLive(item.spaceId, state, sync, editor.drafted === null);
   const latest = useRef(editor);
   latest.current = editor;
   const stored = useMemo(() => itemLines(item.id, listLines.values()), [item.id, listLines]);
@@ -864,6 +869,7 @@ function Description({
     rules: itemLineRules,
     lines,
     editable,
+    held: live.held,
     write,
     type: (line) => {
       if (!listLines.has(line.id)) {
@@ -871,7 +877,9 @@ function Description({
         return;
       }
       drafts.type(line.id, markdownOf(line));
+      live.typed(line);
     },
+    selected: live.selected,
     behind: (line) => {
       if (drafts.waits(line.id)) return false;
       const was = listLines.get(line.id);
@@ -893,11 +901,14 @@ function Description({
   const typing = useLineTyping(place);
   return (
     <View style={styles.description}>
+      <ListOnLane live={live} typing={typing} state={state} sync={sync} editable={editable} />
       <LineEditor
         typing={typing}
         handwriting
         looks={documentLooks}
         editable={editable}
+        writers={live.writers}
+        live={live.live}
         placeholder="Add a description"
       />
     </View>

@@ -16,6 +16,7 @@ import { useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
 import type { BudgetState } from "../sync/household-sync";
 import { type WaitingLine, withWaiting } from "../tasks/list-document";
+import { ListOnLane, useListLive } from "../tasks/list-live";
 import { BlockDrafts } from "../text/block-drafts";
 import { blockKindOf, markdownOf } from "../text/line-blocks";
 import { LineEditor, type LineLook, type LineLooks } from "../text/line-editor";
@@ -39,8 +40,8 @@ import { budgetNow } from "./open-draft";
 import { formatShare } from "./share";
 
 /** The Budget space's list, as `document` lays it out, each kind's heading, sum and share over its
- *  lines, typed in place, with `onOpenKind` opening a kind. A draft's `document` is marked against
- *  the `plan`'s in the Pencil's blue, and typing changes the draft. */
+ *  lines, typed in place as in a space's list, with `onOpenKind` opening a kind. A draft's `document`
+ *  is marked against the `plan`'s in the Pencil's blue, and typing changes the draft, unshared. */
 export function BudgetList({
   budget,
   document,
@@ -59,6 +60,7 @@ export function BudgetList({
   const { state } = useHousehold();
   const { space } = budget;
   const editable = state.status === "up-to-date";
+  const [writingIn, setWritingIn] = useState<BudgetKindName | null>(null);
   return (
     <View style={styles.list}>
       {document.sections.map((section, index) => (
@@ -73,8 +75,10 @@ export function BudgetList({
           drafted={drafted}
           editor={editor}
           editable={editable}
+          caretLastHere={writingIn === section.kind}
           first={index === 0}
           onOpenKind={onOpenKind}
+          onFocus={setWritingIn}
         />
       ))}
     </View>
@@ -91,8 +95,10 @@ function KindSection({
   drafted,
   editor,
   editable,
+  caretLastHere,
   first,
   onOpenKind,
+  onFocus,
 }: {
   section: BudgetSection;
   planSum: number;
@@ -103,10 +109,13 @@ function KindSection({
   drafted: DraftedBudget | null;
   editor: BudgetEditor;
   editable: boolean;
+  caretLastHere: boolean;
   first: boolean;
   onOpenKind: (kind: BudgetKindName) => void;
+  onFocus: (kind: BudgetKindName) => void;
 }) {
-  const { sync } = useHousehold();
+  const { state, sync } = useHousehold();
+  const live = useListLive(spaceId, state, sync, drafted === null);
   const openItem = useOpenItem();
   const capture = use(CapturePlaceContext);
   const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
@@ -153,6 +162,7 @@ function KindSection({
     rules: budgetRules,
     lines,
     editable,
+    held: live.held,
     write,
     type: (line) => {
       const at = section.stored.get(line.id);
@@ -161,7 +171,9 @@ function KindSection({
         return;
       }
       drafts.type(line.id, at.kind === "line" ? markdownOf(line) : line.text);
+      live.typed(line);
     },
+    selected: live.selected,
     behind: (line) => {
       if (drafts.waits(line.id)) return false;
       const at = section.stored.get(line.id);
@@ -202,6 +214,10 @@ function KindSection({
     },
   };
   const typing = useLineTyping(place);
+  const { kind } = section;
+  useEffect(() => {
+    if (typing.focused) onFocus(kind);
+  }, [typing.focused, onFocus, kind]);
   const name = kindNames[section.kind];
   const markOf = (lineId: string) => drafted?.marks.get(lineId) ?? null;
   const amountOf = (line: Line): ReactNode => {
@@ -238,6 +254,13 @@ function KindSection({
 
   return (
     <View style={typing.menu ? styles.raised : null}>
+      <ListOnLane
+        live={live}
+        typing={typing}
+        state={state}
+        sync={sync}
+        editable={editable && caretLastHere}
+      />
       <KindHeading
         kind={section.kind}
         sum={section.monthly.size > section.takenOut.size ? section.sum : null}
@@ -260,6 +283,8 @@ function KindSection({
             handwriting
             looks={looks}
             editable={editable}
+            writers={live.writers}
+            live={live.live}
             doneBy={(lineId) => (markOf(lineId) === "removed" ? budgetText.draft.ink : null)}
             inkOf={inkOf}
             around={(line, shown, raised) => (
