@@ -1,6 +1,7 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   type Box,
+  imageStickerSize,
   type PageSize,
   type SpotLimits,
   type StickerKindName,
@@ -25,6 +26,15 @@ export function stickerSize(kind: StickerKind, pageId: string): PageSize {
   return stickerSizeOn(pageId, kindNames[kind] ?? null);
 }
 
+/** The size of a sticker on the page `pageId`, in points: its kind's, or a picture's, as tall as
+ *  the picture's shape and its line under it, which shows its caption, or that it's `waiting` to
+ *  be sent. */
+export function sizeOfSticker(sticker: Sticker, pageId: string, waiting = false): PageSize {
+  if (sticker.kind !== StickerKind.IMAGE) return stickerSize(sticker.kind, pageId);
+  const shape = { width: sticker.imageWidth, height: sticker.imageHeight };
+  return imageStickerSize(shape, waiting || sticker.caption !== "");
+}
+
 /** The stickers on a page, in the order they stack, bottom first: by when they were placed or last
  *  moved, with equal times settled by id. */
 export function stickersOn(pageId: string, stickers: Iterable<Sticker>): Sticker[] {
@@ -43,7 +53,8 @@ export function stickerBounds(
 ): Box {
   const width = size.width;
   const height = Math.max(reach ?? 0, size.height);
-  const turn = kind === StickerKind.NOTE ? Math.abs(sizes.sticker.slip.turn) * (Math.PI / 180) : 0;
+  const turned = turns[kind] ?? 0;
+  const turn = Math.abs(turned) * (Math.PI / 180);
   const across = (width * (Math.cos(turn) - 1) + height * Math.sin(turn)) / 2 + shadowReach;
   const down = (width * Math.sin(turn) + height * (Math.cos(turn) - 1)) / 2 + shadowReach;
   return {
@@ -53,6 +64,11 @@ export function stickerBounds(
     height: height + down * 2,
   };
 }
+
+const turns: Partial<Record<StickerKind, number>> = {
+  [StickerKind.NOTE]: sizes.sticker.slip.turn,
+  [StickerKind.IMAGE]: sizes.sticker.picture.turn,
+};
 
 const shadowReach = Math.max(
   0,
@@ -126,7 +142,13 @@ export function keepOnPage(at: Point, size: PageSize, page: PageSize): Point {
 }
 
 function onPage(pageId: string, stickers: Iterable<Sticker>): StickerOnPage[] {
-  return stickersOn(pageId, stickers).map(({ y, kind }) => ({ y, kind: kindNames[kind] ?? null }));
+  return stickersOn(pageId, stickers).map((sticker) => ({
+    y: sticker.y,
+    kind: kindNames[sticker.kind] ?? null,
+    ...(sticker.kind === StickerKind.IMAGE
+      ? { height: sizeOfSticker(sticker, pageId).height }
+      : null),
+  }));
 }
 
 function placedAt(sticker: Sticker): number {

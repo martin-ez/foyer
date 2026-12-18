@@ -8,7 +8,7 @@ import { describeTime } from "./calendar-date";
 
 /** What a sticker says to VoiceOver's users: its item's name, with a task's time and next date
  *  when it repeats, or when an event with times starts and ends on the device's clock, or that it's
- *  hidden when the member can't see its item. */
+ *  hidden when the member can't see its item; a picture's, its caption. */
 export function describeSticker(sticker: Sticker, item: Item | undefined, locale?: string): string {
   if (sticker.kind === StickerKind.EVENT) {
     if (!item) return "Event, hidden";
@@ -18,6 +18,8 @@ export function describeSticker(sticker: Sticker, item: Item | undefined, locale
     return `Event: ${item.title}, ${start} to ${end}`;
   }
   if (sticker.kind === StickerKind.NOTE) return item ? spokenNote(item, locale) : "Note, hidden";
+  if (sticker.kind === StickerKind.IMAGE)
+    return sticker.caption === "" ? "Picture" : `Picture: ${sticker.caption}`;
   if (sticker.kind !== StickerKind.TASK) return "Sticker";
   if (!item) return "Task, hidden";
   const time = item.time === "" ? "" : `, at ${describeTime(minutesOf(item.time), locale)}`;

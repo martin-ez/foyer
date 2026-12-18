@@ -295,8 +295,12 @@ export function StickList({
             style={styles.paper}
           >
             {sections.map((section) => (
-              <View key={section.heading}>
-                <Text style={styles.heading}>{section.heading}</Text>
+              <View key={section.heading ?? "under a line"}>
+                {section.heading === null ? (
+                  <View style={styles.line} />
+                ) : (
+                  <Text style={styles.heading}>{section.heading}</Text>
+                )}
                 {section.choices.map((choice) => {
                   index += 1;
                   return (
@@ -326,7 +330,12 @@ function ChoiceRow({
   highlighted: boolean;
   onPress: () => void;
 }) {
-  const title = choice.kind === "item" ? titleOf(choice.item) : makeTitle(choice);
+  const title =
+    choice.kind === "item"
+      ? titleOf(choice.item)
+      : choice.kind === "image"
+        ? "An image…"
+        : makeTitle(choice);
   return (
     <Pressable
       accessibilityRole="menuitem"
@@ -345,7 +354,11 @@ function ChoiceRow({
         {choice.kind === "item" ? (
           <KindMark kind={choice.item.kind} />
         ) : (
-          <Picture picture="add" size={sizes.icon.button} colour={colours.strong} />
+          <Picture
+            picture={choice.kind === "image" ? "image" : "add"}
+            size={sizes.icon.button}
+            colour={colours.strong}
+          />
         )}
       </View>
       <Text style={[text.smallButton, styles.title]} numberOfLines={1}>
@@ -362,6 +375,7 @@ function makeTitle(choice: Extract<StickChoice, { kind: "make" }>): string {
 }
 
 function keyOf(choice: StickChoice): string {
+  if (choice.kind === "image") return "image";
   return choice.kind === "item" ? choice.item.id : `new ${choice.makes}`;
 }
 
@@ -421,6 +435,12 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: radii.menu,
     borderBottomRightRadius: radii.menu,
     boxShadow: boxShadow(depth.lifted),
+  },
+  line: {
+    height: lines.hairline,
+    marginVertical: spacing.extraSmall,
+    marginHorizontal: spacing.medium,
+    backgroundColor: colours.rule,
   },
   heading: {
     ...text.label,

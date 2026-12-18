@@ -85,6 +85,13 @@ describe("describeSticker", () => {
     );
   });
 
+  it("says a picture's caption, or only that it's a picture", () => {
+    const picture = { ...sticker(StickerKind.IMAGE), caption: "Bean wigwam" };
+
+    expect(describeSticker(picture, undefined)).toBe("Picture: Bean wigwam");
+    expect(describeSticker({ ...picture, caption: "" }, undefined)).toBe("Picture");
+  });
+
   it("calls a sticker of a kind the app can't draw yet a sticker", () => {
     expect(describeSticker(sticker(99 as StickerKind), undefined)).toBe("Sticker");
   });
