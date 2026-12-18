@@ -184,6 +184,7 @@ export {
   spaceNameProblem,
 } from "./space-name";
 export {
+  fullPageStep,
   itemStickerSize,
   nextStickerSpot,
   noteHeadRoom,

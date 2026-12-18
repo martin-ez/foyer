@@ -1,12 +1,12 @@
 # What does a sticker's position mean?
-Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558, #724, #770 and #772
+Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558, #724, #770, #772 and #825
 
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
 **Answer:**
 - **Every sticker has a fixed spot on its page,** the same for everyone. Each kind of page adds its own placing rules, set in `@foyer/shared` and shared by the devices and the household.
 - **On free pages** (a note's pages), position means nothing: a sticker is placed by hand.
-  - When an item is put under another, or stuck on a page with Stick something here, its device places its sticker at the next free spot on that page: at the left margin, below the lowest sticker, typed text or ink it holds, and on a note's first page below its title. A full page takes its lowest spot. Ink the device has not pulled can still be covered.
+  - When an item is put under another, or stuck on a page with Stick something here, its device places its sticker at the next free spot on that page: at the left margin, below the lowest sticker, typed text or ink it holds, and on a note's first page below its title. On a full page it takes the lowest spot, 16 points right of each sticker already there it would cover, as overlapping calendar stickers step aside, as far as the page's width allows; past that it lies on the last there. Stickers already placed stay where they are. Ink the device has not pulled can still be covered.
   - When an item is deleted with children its device did not move, such as ones added offline elsewhere, the household moves them up to its parent and places their stickers there by the same rules, in the same change, so no device has to repair a missing sticker. It places them below the lowest sticker only, since it lays out no text and reads no ink. Children moved up to the top of the space go to the end of its list, with no sticker.
   - An item put or moved up under one whose first page already holds its sticker, such as a reference stuck there, keeps that sticker as its place, where it is, and gets no other. Taking the item out removes it, as it removes any place, since nothing records which stickers were stuck by hand.
   - When the item's parent's first page gets a second sticker of it anyway, as when two devices out of touch each stick it there or put it under the parent, the household keeps the one placed earliest, by `placed_at` and then id, and removes the others in the same change. Devices receive the removal like any other.
@@ -30,6 +30,7 @@ Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558, #
 - Moving a sticker should feel like rescheduling in a paper planner, where how far down something is says when.
 - Fixed spots keep the page identical for everyone, so shared scribbles stay beside the sticker they are about.
 - On free pages, where nothing hangs on height, a new sticker goes below the writing so it doesn't hide what someone wrote, and people drag it beside what it is about.
+- On a full page, stepping aside keeps every sticker placed there in sight and in reach, rather than hidden under the next.
 - An item has one place on its parent's first page (`what-is-a-sticker.md`). A second sticker there would show it twice, and neither could be taken off, since the household refuses taking a task's place off its parent's page. The household settles it as the changes arrive, so nobody has to notice or tidy anything, and no message changes.
 - Weeks and months show the day pages themselves, so every board shows every dated item and the scribbles beside it, with no copies.
 - Rules keep height meaning time, and stepping aside keeps everything at the same time in sight and in reach.
@@ -38,6 +39,7 @@ Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #528, #558, #
 
 **Rejected:**
 - On free pages, placing below stickers only, which covered what was typed or written (#558).
+- On a full page, each sticker taking the lowest spot, on top of the last one there, which covered that sticker's tick so it couldn't be ticked (#825).
 - Tasks always 20 points from the edge, so tasks at the same time hid each other; or a count on the top one, which gave tapping a new meaning (#434).
 - A covered task's edge ticking it, though its title is hidden; or tasks stepping further aside than events, so their checkbox and time show, which fits only two side by side in a column (#528).
 - A sticker on every calendar page for each item, in the next free spot of its day's box around the ink, moved freely and onto another day after a question, with untimed tasks in a strip at the top of the day page and long events on their first day only (#148): the copies disagreed, a month's square could not hold a busy day, and placing around ink weakened height as time.

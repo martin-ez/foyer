@@ -97,7 +97,7 @@ describe("a picture's sticker", () => {
   it("sets where automatic placement puts the next sticker under it", () => {
     const page = { width: 595, height: 842 };
     const height = imageStickerSize({ width: 1000, height: 3000 }, true).height;
-    const below = nextStickerSpot(page, [{ y: 100, kind: null, height }], "task");
+    const below = nextStickerSpot(page, [{ x: pageMargin, y: 100, kind: null, height }], "task");
     expect(below).toEqual({ x: pageMargin, y: 100 + height + stickerGap });
   });
 });

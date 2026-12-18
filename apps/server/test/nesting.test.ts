@@ -3,6 +3,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   a4Portrait,
   byPosition,
+  fullPageStep,
   itemPageId,
   itemStickerSize,
   newId,
@@ -688,6 +689,33 @@ describe("deleting an item with items under it", () => {
         kind: StickerKind.TASK,
         placedBy: memberId,
       },
+    ]);
+  });
+
+  it("steps their stickers aside at the foot of their new parent note's full first page", async () => {
+    const device = await connect(alex);
+    const { memberId } = await signIn(alex);
+    const inbox = await spaceOwnedBy(device, SpaceKind.INBOX);
+    const party = await newNote(device, inbox);
+    const shopping = await newTask(device, inbox, party);
+    const food = await newTask(device, inbox, party);
+    const cake = await newTask(device, inbox, food);
+    const pie = await newTask(device, inbox, food);
+    const partyPage = itemPageId(party);
+    const foot = a4Portrait.height - pageMargin - itemStickerSize.height;
+    await device.push(
+      bodyPage(party),
+      stickerPlace({ pageId: partyPage, itemId: shopping, y: foot }),
+      itemSetPosition(pie, "1"),
+    );
+    await device.updates();
+
+    await device.push(itemDelete(food));
+
+    const placed = { pageId: partyPage, y: foot, kind: StickerKind.TASK, placedBy: memberId };
+    expect(stickersIn(await device.updates())).toEqual([
+      { ...placed, itemId: pie, x: pageMargin + fullPageStep },
+      { ...placed, itemId: cake, x: pageMargin + 2 * fullPageStep },
     ]);
   });
 

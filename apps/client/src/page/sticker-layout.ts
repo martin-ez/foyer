@@ -117,8 +117,8 @@ function meet(a: Box, b: Box): boolean {
 }
 
 /** Where a new sticker of `kind` goes on a page such as a note's first page: the next free spot
- *  below the stickers on it and within `limits`, or the lowest spot on it when it's full. Says
- *  whether the page still has to be created. */
+ *  below the stickers on it and within `limits`, or on a full page, its lowest spot, stepped aside
+ *  from the stickers already there. Says whether the page still has to be created. */
 export function spotOnPage(
   pageId: string,
   kind: StickerKind,
@@ -143,6 +143,7 @@ export function keepOnPage(at: Point, size: PageSize, page: PageSize): Point {
 
 function onPage(pageId: string, stickers: Iterable<Sticker>): StickerOnPage[] {
   return stickersOn(pageId, stickers).map((sticker) => ({
+    x: sticker.x,
     y: sticker.y,
     kind: kindNames[sticker.kind] ?? null,
     ...(sticker.kind === StickerKind.IMAGE
