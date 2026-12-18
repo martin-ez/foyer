@@ -6,7 +6,7 @@ import {
   closeCapture,
   openCapture,
 } from "../web-checks/capture";
-import { fingerOn, onPhone } from "../web-checks/moving";
+import { allCardsHeading, card, fingerOn, onPhone } from "../web-checks/moving";
 import {
   addUnderOpenTask,
   boxOf,
@@ -24,6 +24,8 @@ import {
   openHousehold,
   restingBoxOf,
   restingMiddleOf,
+  showCards,
+  sizeOf,
   slide,
   spaces,
   tap,
@@ -334,4 +336,80 @@ test("indents a task under the one above, its thread drawing down to it", async 
   });
   await outdented();
   await page.keyboard.press("Escape");
+});
+
+test("scrolls a long list by itself under a task held at its foot, above the spaces' tray", async ({
+  page,
+  measure,
+}) => {
+  const space = "Moving house";
+  const boxes = Array.from({ length: 30 }, (_, n) => `Pack box ${n + 1}`);
+  await showCards(page);
+  await page.getByRole("button", { name: "New space" }).click();
+  await page.getByLabel("Space name").fill(space);
+  await page.getByRole("button", { name: "Create personal" }).click();
+  await expect(card(page, space)).toBeAttached();
+  await untilStill(page);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(allCardsHeading(page)).toBeHidden();
+  await inView(page, space);
+  await page.keyboard.type(`[ ] ${boxes[0]}`);
+  for (const title of boxes.slice(1)) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(title);
+  }
+  const titles = () =>
+    page
+      .getByRole("list", { name: space })
+      .getByRole("textbox", { name: "Task", exact: true })
+      .evaluateAll((fields) => fields.map((field) => (field as HTMLTextAreaElement).value));
+  await expect.poll(titles, { timeout: 30_000 }).toHaveLength(boxes.length);
+  await page.keyboard.press("Escape");
+  const tray = page.getByRole("group", { name: "Move to a space" });
+  let finger: Awaited<ReturnType<typeof fingerOn>> | null = null;
+  let held = { x: 0, y: 0 };
+  let trayTop = 0;
+  let last = "";
+  const letGo = async () => {
+    await finger?.up();
+    finger = null;
+    await expect(tray).toBeHidden();
+  };
+  await measure("scrolls a long list under a task held at its foot", {
+    prepare: async () => {
+      await letGo();
+      const { height } = await sizeOf(page);
+      const list = await boxOf(page.getByRole("list", { name: space }));
+      await page.mouse.move(list.x + list.width / 2, height / 2);
+      await page.mouse.wheel(0, -30_000);
+      const order = await titles();
+      last = order.at(-1) ?? "";
+      const from = await restingMiddleOf(page, taskLine(page, order[0] ?? ""));
+      finger = await fingerOn(page);
+      await finger.down(from);
+      await page.waitForTimeout(700);
+      held = { x: from.x, y: height / 2 };
+      for (let step = 1; step <= 12; step++) {
+        await finger.move({ x: from.x, y: from.y + ((held.y - from.y) * step) / 12 });
+      }
+      trayTop = (await restingBoxOf(page, tray)).y;
+    },
+    act: async () => {
+      for (let step = 1; step <= 6; step++) {
+        await page.waitForTimeout(16);
+        await finger?.move({ x: held.x, y: held.y + ((trayTop - 12 - held.y) * step) / 6 });
+      }
+    },
+    arrived: () =>
+      expect
+        .poll(async () => {
+          const line = await boxOf(taskLine(page, last));
+          return line.y + line.height;
+        })
+        .toBeLessThan(trayTop),
+  });
+  await letGo();
+  await spaceMenu(page).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
 });

@@ -4,6 +4,7 @@ import type { Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import {
   type ReactNode,
   type RefObject,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,6 +20,7 @@ import { text } from "../design/styles";
 import { colours, paces, sizes, spacing } from "../design/tokens";
 import type { Box } from "../page/beside-list";
 import { memberColour } from "../people/members";
+import { type ScrollingDrag, useDragScroll } from "../shell/drag-scroll";
 import { useHousehold } from "../shell/household";
 import { useToday } from "../shell/today";
 import { foldedBy, onFoldsChanged, toggleFold } from "./folds";
@@ -88,6 +90,12 @@ export function TaskList({
   });
   const carrying = useCarrying();
   const carry = carries ? carrying : null;
+  const dragScroll = useDragScroll();
+  const scrolling = useRef<{ drag: ScrollingDrag; at: Point } | null>(null);
+  const heldDragged = useRef<(at: Point) => void>(() => {});
+  useEffect(() => () => scrolling.current?.drag.end(), []);
+  const scrolledBy = () => scrolling.current?.drag.scrolled() ?? 0;
+  const downBy = (at: Point) => at.y - pickedUp.current.y + scrolledBy();
   const today = useToday();
   const spaceOf = (item: Item) => spaces?.find(({ id }) => id === item.spaceId);
   const amountOf = (item: Item) =>
@@ -136,7 +144,7 @@ export function TaskList({
       if (away || (over.moved && !move)) return "nowhere";
       if (!move) return "home";
       if (!over.area || !inside(at, over.area)) return "nowhere";
-      const after = dropAfter(placed(), id, at.y - pickedUp.current.y);
+      const after = dropAfter(placed(), id, downBy(at));
       return after === undefined ? "home" : { after };
     };
     const part = (land: Landing) => {
@@ -156,6 +164,18 @@ export function TaskList({
     };
     const isHeld = held?.id === id;
     const under = underHeld(index);
+    const dragged = (at: Point) => {
+      const away = carry?.move(at) ?? false;
+      setHeld({ id, by: downBy(at), away });
+      if (scrolling.current) {
+        scrolling.current.at = at;
+        scrolling.current.drag.follow(at, carry?.top());
+      }
+      if (!carry) return;
+      carriedOver.current.moved = true;
+      part(landingAt(at, away));
+    };
+    if (isHeld) heldDragged.current = dragged;
     return {
       held: isHeld && !carry,
       hidden: carry !== null && (isHeld || settling === id || under),
@@ -166,6 +186,13 @@ export function TaskList({
           feel("lift");
           setHeld({ id, by: 0, away: false });
           onHolding?.(true);
+          scrolling.current?.drag.end();
+          heldDragged.current = dragged;
+          const drag = dragScroll?.start(() => {
+            const was = scrolling.current;
+            if (was) heldDragged.current(was.at);
+          });
+          scrolling.current = drag ? { drag, at } : null;
           if (carry) {
             carriedOver.current = { area: null, moved: false, landing: "home" };
             setParting(atRest);
@@ -196,16 +223,11 @@ export function TaskList({
             onSettled: () => setSettling((was) => (was === id ? null : was)),
           });
         },
-        dragged: (at) => {
-          const away = carry?.move(at) ?? false;
-          setHeld({ id, by: at.y - pickedUp.current.y, away });
-          if (!carry) return;
-          carriedOver.current.moved = true;
-          part(landingAt(at, away));
-        },
+        dragged,
         dropped: (at) => {
+          scrolling.current?.drag.end();
           if (!carry) {
-            const after = dropAfter(placed(), id, at.y - pickedUp.current.y);
+            const after = dropAfter(placed(), id, downBy(at));
             letGo();
             if (after !== undefined) move?.(id, after);
             return;
@@ -215,7 +237,7 @@ export function TaskList({
           const land = landing === "nowhere" ? "home" : landing;
           const lands = partedRows(placed(), id, land, rowGap).lands ?? 0;
           const from = pickedUp.current;
-          const went = carry.drop(at, { x: from.x, y: from.y + lands });
+          const went = carry.drop(at, { x: from.x, y: from.y + lands - scrolledBy() });
           letGo();
           if (went === "list" && typeof land === "object") {
             move?.(id, land.after);
@@ -225,6 +247,7 @@ export function TaskList({
           }
         },
         cancelled: () => {
+          scrolling.current?.drag.end();
           if (carry) {
             setSettling(id);
             setParting(atRest);

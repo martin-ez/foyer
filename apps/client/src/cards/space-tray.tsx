@@ -67,6 +67,8 @@ export type Carrying = {
   drop(at: Point, inList: Point): Dropped;
   /** Puts the row back where it was picked up, as when the system takes the touch. */
   cancel(): void;
+  /** Where the tray's top lies in the window while it's up to take a row, or null while it's not. */
+  top(): number | null;
 };
 
 /** Where a row let go went: into a space's card, back to its place, or where its list lays it. */
@@ -331,6 +333,7 @@ export function CarriesToSpaces({ children }: { children: ReactNode }) {
         const shownNow = now.shown;
         if (shownNow?.phase === "carrying") goTo(shownNow.carried, shownNow.carried.from);
       },
+      top: () => (now.shown?.phase === "carrying" ? now.origin.y + now.tray.top : null),
     };
   }, [motion]);
 

@@ -1,14 +1,7 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import {
-  type HostInstance,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { type HostInstance, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
 import { ShareCalendarReminder } from "../calendar/google-calendar-views";
 import type { Place } from "../cards/card-contents";
 import { Button } from "../design/buttons";
@@ -20,6 +13,7 @@ import { describeNotebook } from "../notebook/notes";
 import { useNotebook } from "../notebook/use-notebook";
 import { PageBesideList, type Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
+import { DragScrollView } from "../shell/drag-scroll";
 import { useHousehold } from "../shell/household";
 import { KeptWhileHidden, useInFront, ViewPlaceContext } from "../shell/in-front";
 import { useOpenItem } from "../shell/layers";
@@ -135,7 +129,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
   const list = (
     <Printed>
       {archived ? null : <ShareCalendarReminder space={shownSpace} />}
-      <ScrollView
+      <DragScrollView
         ref={scroller}
         contentContainerStyle={[
           styles.list,
@@ -161,7 +155,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
             showDone={shownSpace.showDone}
           />
         )}
-      </ScrollView>
+      </DragScrollView>
     </Printed>
   );
 

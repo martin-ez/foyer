@@ -882,6 +882,11 @@ export const paperButtonShows = 2000;
 /** How long something is held still, in milliseconds, before it lifts into the hand. */
 export const holdToLift = 400;
 
+/** How a list scrolls by itself while something dragged in it nears the top or the foot of the
+ *  part of it that shows: within `edge` points of either, faster the nearer, at up to `fastest`
+ *  points a millisecond. */
+export const dragScroll = { edge: 2 * sizes.touchTarget, fastest: 0.8 } as const;
+
 /** Where the capture sends a task: how its row in a list lands. */
 export const sending = {
   /** How soon after the last, in milliseconds, a task added lands quieter, dropping into place. */

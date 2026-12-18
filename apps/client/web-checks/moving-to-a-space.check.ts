@@ -2,8 +2,17 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openToday, openWeekdayPage, weekdayDateInBrowser } from "./calendar-pages";
-import { addCapturedEvent, captureEvent, pickDay, pickSpace } from "./capture";
+import {
+  addCapturedEvent,
+  captureEvent,
+  captureField,
+  closeCapture,
+  openCapture,
+  pickDay,
+  pickSpace,
+} from "./capture";
 import { connectAtFakeGoogle } from "./google-calendar";
+import { fingerOn, middleOf } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -26,6 +35,7 @@ import {
   todayInBrowser,
   viewTitle,
 } from "./tasks";
+import { showTouchKeyboard } from "./touch-keyboard";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -191,6 +201,142 @@ test("leaves a task where it was, saying nothing, when it's let go off its list 
   await expect(tray(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeHidden();
   await expect.poll(() => inInbox(page, tasks)).toEqual(tasks);
+  await saved(page);
+});
+
+/** Opens a space of the check's own whose list holds the tasks "Pack box 1" to "Pack box `count`",
+ *  typed in it, shown from its top, and returns its name and the tasks' titles in order. */
+async function packingList(page: Page, count: number) {
+  await openApp(page);
+  const space = await createSpaceOfItsOwn(page);
+  await openSpace(page, space);
+  const boxes = Array.from({ length: count }, (_, n) => `Pack box ${n + 1}`);
+  await page.keyboard.type(`[ ] ${boxes[0]}`);
+  for (const title of boxes.slice(1)) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(title);
+  }
+  await expect(taskLine(page, boxes.at(-1) ?? "")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await taskLine(page, boxes[0] ?? "").scrollIntoViewIfNeeded();
+  await lyingStill(taskLine(page, boxes[0] ?? ""));
+  return { space, boxes };
+}
+
+/** Holds what `held` finds, once it lies still, with a finger until it lifts and the spaces' tray
+ *  comes up, then slides the finger to `y` and keeps holding, and returns the finger. */
+async function holdAndSlide(page: Page, held: Locator, y: (tray: { y: number }) => number) {
+  const finger = await fingerOn(page);
+  await lyingStill(held);
+  const from = middleOf(await boxOf(held));
+  await finger.down(from);
+  await page.waitForTimeout(600);
+  await finger.move({ x: from.x, y: from.y + 24 });
+  await lyingStill(tray(page));
+  const to = y(await boxOf(tray(page)));
+  for (let step = 1; step <= 10; step++) {
+    await finger.move({ x: from.x, y: from.y + 24 + ((to - from.y - 24) * step) / 10 });
+  }
+  return finger;
+}
+
+/** Where the bottom of what `locator` finds lies on the screen. */
+async function bottomOf(locator: Locator) {
+  const box = await boxOf(locator);
+  return box.y + box.height;
+}
+
+test("never puts the caret in a task a finger holds still and lets go, which would bring up a phone's keyboard", async ({
+  page,
+}) => {
+  const { space, boxes } = await packingList(page, 3);
+  const held = boxes[1] ?? "";
+  const finger = await fingerOn(page);
+
+  await finger.down(middleOf(await boxOf(taskLine(page, held))));
+  await page.waitForTimeout(600);
+  await finger.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect(taskLine(page, held)).not.toBeFocused();
+  await expect.poll(() => listLines(page, space)).toEqual(boxes.map((box) => `[ ] ${box}`));
+});
+
+test("scrolls a long list under a task a finger holds at its foot or its top, so the task lands at either end", async ({
+  page,
+}) => {
+  const { space, boxes } = await packingList(page, 30);
+  const held = boxes[1] ?? "";
+  const last = taskLine(page, boxes[29] ?? "");
+
+  const down = await holdAndSlide(page, taskLine(page, held), (shelf) => shelf.y - 12);
+  const foot = (await boxOf(tray(page))).y;
+  await expect.poll(() => bottomOf(last)).toBeLessThan(foot);
+  await down.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect.poll(async () => (await listLines(page, space)).at(-1)).toBe(`[ ] ${held}`);
+  await expect(taskLine(page, held)).not.toBeFocused();
+
+  const top = await bottomOf(viewTitle(page));
+  const first = taskLine(page, boxes[0] ?? "");
+  const up = await holdAndSlide(page, taskLine(page, held), () => top + 8);
+  await expect.poll(async () => (await boxOf(first)).y).toBeGreaterThan(top);
+  await lyingStill(first);
+  await up.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect.poll(async () => (await listLines(page, space))[0]).toBe(`[ ] ${held}`);
+  await saved(page);
+});
+
+test("scrolls a list above a touch keyboard under a task a finger holds just above it, so the task lands at the list's end", async ({
+  page,
+}) => {
+  const { space, boxes } = await packingList(page, 14);
+  const height = page.viewportSize()?.height ?? 0;
+  const keyboard = Math.round(height * 0.45);
+  await showTouchKeyboard(page, keyboard);
+  const held = boxes[0] ?? "";
+
+  const finger = await holdAndSlide(page, taskLine(page, held), () => height - keyboard - 10);
+  await expect
+    .poll(() => bottomOf(taskLine(page, boxes[13] ?? "")))
+    .toBeLessThan(height - keyboard);
+  await finger.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect.poll(async () => (await listLines(page, space)).at(-1)).toBe(`[ ] ${held}`);
+  await saved(page);
+});
+
+test("scrolls the Inbox under a row a finger holds at its foot, so the row lands at the Inbox's end", async ({
+  page,
+}) => {
+  await openApp(page);
+  await openSpace(page, "Inbox");
+  const rows = Array.from({ length: 22 }, (_, n) => `Return parcel ${n + 1}`);
+  await openCapture(page);
+  for (const row of rows) {
+    await captureField(page).fill(row);
+    await captureField(page).press("Enter");
+    await expect(captureField(page)).toHaveValue("");
+  }
+  await closeCapture(page);
+  await expect.poll(() => inInbox(page, rows)).toEqual(rows);
+  await saved(page);
+  await taskRow(page, rows[0] ?? "").scrollIntoViewIfNeeded();
+  await lyingStill(taskRow(page, rows[0] ?? ""));
+  const held = rows[1] ?? "";
+
+  const finger = await holdAndSlide(page, taskRow(page, held), (shelf) => shelf.y - 12);
+  const foot = (await boxOf(tray(page))).y;
+  await expect.poll(() => bottomOf(taskRow(page, rows[21] ?? ""))).toBeLessThan(foot);
+  await finger.up();
+
+  await expect(tray(page)).toBeHidden();
+  await expect.poll(async () => (await inInbox(page, rows)).at(-1)).toBe(held);
   await saved(page);
 });
 
