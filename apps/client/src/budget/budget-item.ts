@@ -277,9 +277,6 @@ export function describeHowOften(repeat: string, date: string, locale?: string):
 
 const units = { daily: "day", weekly: "week", monthly: "month", yearly: "year" } as const;
 
-/** When a rule comes, from the due date `date` where the rule doesn't say: its weekday, as
- *  "Friday", its days of the month, as "the 1st and the 15th", or its day of the year, as
- *  "December 20", or null when neither says. */
 function comesOn(rule: RepeatRule, date: string | null, locale?: string): string | null {
   switch (rule.frequency) {
     case "daily":

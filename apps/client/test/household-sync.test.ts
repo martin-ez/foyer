@@ -689,6 +689,22 @@ describe("catching up", () => {
       expect(items.get(pay)).toMatchObject({ date: "2026-12-28", paidByHand: false });
     });
 
+    it("sets a balance only on a debt", () => {
+      startWithBudget();
+
+      sync.addBudgetItem(budget.id, "Rent", {
+        budgetKind: BudgetKind.EXPENSE,
+        amount: 210_000n,
+        repeat: { frequency: "monthly", interval: 1, on: null },
+        date: "2027-01-01",
+        paidByHand: true,
+        statement: { on: "2026-12-18", balance: 1_200_000n },
+      });
+
+      expect(sent().map(({ case: kind }) => kind)).toEqual(["itemCreate"]);
+      expect(sync.getState().budget?.debtStatements.size).toBe(0);
+    });
+
     it("adds a debt with its balance, an item among its kind's lines and its words in one action", () => {
       startWithBudget();
 

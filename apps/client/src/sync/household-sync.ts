@@ -3257,8 +3257,6 @@ function takeOutBudget(
     : null;
 }
 
-/** The lines that start the document of the item `itemId`, one for each line of `words` with
- *  anything on it, trimmed, in their order. */
 function wordLines(spaceId: string, itemId: string, words: string): ChangeInit[] {
   let position: string | null = null;
   return words

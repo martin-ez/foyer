@@ -83,8 +83,7 @@ const sent = sizes.captureSheet.sent;
 
 /** The capture, on a sheet: a kind, a line that is only ever the title, and a send button, as
  *  Return, or held, as ⌘Return, to add and open. Chips say where it goes and when; once added, a
- *  line says where it went, with Open. Picking Note opens the note's own page, titled with it. In
- *  the Budget space, it adds budget items instead. */
+ *  line says where it went, with Open. In the Budget space, it adds budget items instead. */
 export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose: () => void }) {
   const { budget } = useHousehold().state;
   if (budget && start.spaceId === budget.space.id) {

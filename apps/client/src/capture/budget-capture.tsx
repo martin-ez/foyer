@@ -468,9 +468,6 @@ export function BudgetCapture({
   );
 }
 
-/** How often an item comes, in the keyboard's place on a phone: each way worded from its due date,
- *  the one it comes by now ticked, and for every few weeks or months, how many apart, which the
- *  chosen one changes. */
 function HowOften({
   offers,
   rule,
@@ -555,8 +552,6 @@ function withSymbol(amount: string, symbol: ReturnType<typeof currencySymbol>): 
   return symbol.before ? `${symbol.symbol}${amount}` : `${amount}${symbol.symbol}`;
 }
 
-/** What the Balance chip says once a balance is typed, such as "$12,000 · 6.9%", or null with none
- *  that can be read yet. */
 function describeBalance({ balance, rate }: Balance, currency: string): string | null {
   const owed = balance.trim() === "" ? null : parseAmount(balance, currency, { zero: true });
   if (!owed || "problem" in owed) return null;
@@ -565,8 +560,6 @@ function describeBalance({ balance, rate }: Balance, currency: string): string |
   return yearly && "rate" in yearly ? `${said} · ${describeRate(yearly.rate)}` : said;
 }
 
-/** The statement a debt is added with, from today, from what was typed for its balance and rate:
- *  none with no balance, or why what was typed can't be one. */
 function statementOf(
   { balance, rate }: Balance,
   currency: string,

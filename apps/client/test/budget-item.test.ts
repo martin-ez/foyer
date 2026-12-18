@@ -6,6 +6,7 @@ import {
   amountAsTyped,
   type BudgetItemFields,
   balanceOn,
+  comesMonthly,
   debtRows,
   describeDue,
   describeHowOften,
@@ -342,5 +343,15 @@ describe("howOftenOn", () => {
     expect(howOftenOn({ frequency: "yearly", interval: 1, on: null }, due, locale)).toBe(
       "on 21 December",
     );
+  });
+});
+
+describe("comesMonthly", () => {
+  it("takes a rule that comes once every month, and no other", () => {
+    expect(comesMonthly({ frequency: "monthly", interval: 1, on: null })).toBe(true);
+    expect(comesMonthly({ frequency: "monthly", interval: 1, on: { day: 20 } })).toBe(true);
+    expect(comesMonthly({ frequency: "monthly", interval: 1, on: { days: [1, 15] } })).toBe(false);
+    expect(comesMonthly({ frequency: "monthly", interval: 3, on: null })).toBe(false);
+    expect(comesMonthly({ frequency: "weekly", interval: 1, days: [] })).toBe(false);
   });
 });

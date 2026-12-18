@@ -7,8 +7,7 @@ import { colours, lines, radii } from "./tokens";
 
 /** What a picture shows: a plus, crosses, a chevron, back, arrows, dots, a calendar's spans,
  *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, the capture's
- *  pictures, a document's lines, while typing, a line stepped out or in and a line's grip, and a
- *  bill paid automatically and a debt's balance. */
+ *  pictures, a document's lines, a line's tools and grip, and a bill's payment and balance. */
 export type PictureName =
   | "add"
   | "addPage"

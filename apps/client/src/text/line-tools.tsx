@@ -115,10 +115,9 @@ export function LineMenuOf({ typing, lineId }: { typing: LineTyping; lineId: str
   );
 }
 
-/** The handle in a line's margin while `shown`, reaching the line so a pointer can cross to it: +
- *  adds below, with its menu open while `adding`, and the grip opens the line's menu, lifts it as
- *  `grip` lets it, or moves it for a screen reader. Fades in at Fade, out at Fade out, then takes
- *  no touches. Named by `words`. */
+/** The handle in a line's margin while `shown`, named by `words`: + adds below, its menu open while
+ *  `adding`, and the grip opens the line's menu, lifts it as `grip` lets it, or moves it for a
+ *  screen reader. Fades in at Fade, out at Fade out, then takes no touches. */
 export function LineHandle({
   shown,
   words,

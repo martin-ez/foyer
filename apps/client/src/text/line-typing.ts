@@ -676,8 +676,6 @@ type Slash = { lineId: string; dismissed: boolean; held: boolean };
 
 const noExtras: readonly LineExtra[] = [];
 
-/** Whether choosing a kind in a menu opened `from` adds a line of it below `line`, rather than
- *  turning the line into it: a line's +, or the strip's + on a line with words. */
 function addsBelow(from: KindsFrom, line: Line | undefined): boolean {
   return from === "add" || (from === "strip" && line?.text !== "");
 }

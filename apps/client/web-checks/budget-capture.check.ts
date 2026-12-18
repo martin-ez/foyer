@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
 import { addBelow, addToBudget } from "./budget";
 import { captureButton, captureSheet } from "./capture";
+import { shownOnMonth } from "./month-picker";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
@@ -112,6 +113,15 @@ test("takes an added item back with Undo, and adds nothing until it has a name a
 
   await captureSheet(page).getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(() => listLines(page, "Expenses")).toEqual([]);
+
+  await nameField(page).fill("Water");
+  await chip(page, /^How often: /).click();
+  await expect(page.getByRole("radiogroup", { name: "How often" })).toBeVisible();
+  await nameField(page).press("Escape");
+  await expect(page.getByRole("radiogroup", { name: "How often" })).toBeHidden();
+  await expect(captureSheet(page)).toBeVisible();
+  await nameField(page).press("Escape");
+  await expect(captureSheet(page)).toBeHidden();
 });
 
 test(
@@ -145,6 +155,11 @@ test(
     const adding = page.getByRole("menu", { name: "Add a line" });
     await expect(adding.getByRole("menuitem")).toHaveText([/Item here/, /Heading 2/, /Heading 3/]);
     await saveScreenshot(page, testInfo, "budget-item-here");
+    const plus = page.getByRole("button", { name: "Add a line below Rent", exact: true });
+    await expect(plus).toHaveAttribute("aria-expanded", "true");
+    await plus.click();
+    await expect(adding).toBeHidden();
+    await plus.click();
     await adding.getByRole("menuitem", { name: "Item here", exact: true }).click();
     await expect(captureSheet(page).getByRole("button", { name: "Kind: Expenses" })).toBeVisible();
     await expect(nameField(page)).toBeFocused();
@@ -175,3 +190,62 @@ test(
     await saved(page);
   },
 );
+
+test("shows the chips each kind has, and adds an item every few weeks, due on a picked day, with its details, opened with ⌘Return", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openCard(page, "Budget");
+  await openBudgetCapture(page);
+  const chooseKind = async (from: string, to: string) => {
+    await captureSheet(page)
+      .getByRole("button", { name: `Kind: ${from}` })
+      .click();
+    await captureSheet(page)
+      .getByRole("radiogroup", { name: "Kind" })
+      .getByRole("radio", { name: to, exact: true })
+      .click();
+  };
+  await nameField(page).fill("Cleaner");
+
+  await chooseKind("Expenses", "Income");
+  await expect(chip(page, /^How often: /)).toBeVisible();
+  await expect(chip(page, /^Next due: /)).toBeVisible();
+  await expect(chip(page, /^Paid: /)).toHaveCount(0);
+  await chooseKind("Income", "Budgets");
+  await expect(chip(page, /^How often: /)).toHaveCount(0);
+  await expect(chip(page, /^Next due: /)).toHaveCount(0);
+  await expect(chip(page, /^Paid: /)).toHaveCount(0);
+  await chooseKind("Budgets", "Expenses");
+  await expect(nameField(page)).toHaveValue("Cleaner");
+  await expect(chip(page, /^Paid: by hand/)).toBeVisible();
+
+  await amountField(page).fill("90");
+  await chip(page, /^Next due: /).click();
+  await (await shownOnMonth(page, captureSheet(page), "2027-01-12")).click();
+  await expect(chip(page, /^Next due: Tue, Jan 12/)).toBeVisible();
+  await chip(page, /^How often: /).click();
+  const often = page.getByRole("radiogroup", { name: "How often" });
+  await often.getByRole("radio", { name: "Every 2 weeks, on Tuesdays", exact: true }).click();
+  await often.getByRole("button", { name: "More weeks apart", exact: true }).click();
+  await expect(
+    often.getByRole("radio", { name: "Every 3 weeks, on Tuesdays", exact: true }),
+  ).toBeChecked();
+  await chip(page, /^How often: /).click();
+  await expect(chip(page, /^How often: Every 3 weeks$/)).toBeVisible();
+  await expect(captureSheet(page).getByText("$130 a month", { exact: true })).toBeVisible();
+
+  await captureSheet(page).getByRole("button", { name: "Details", exact: true }).click();
+  const details = captureSheet(page).getByRole("textbox", { name: "Details" });
+  await expect(details).toBeFocused();
+  await details.fill("Every other Tuesday");
+  await details.press("ControlOrMeta+Enter");
+
+  const cleaner = itemLayer(page, "Cleaner");
+  await expect(cleaner.getByLabel("Amount: $90", { exact: true })).toBeVisible();
+  await expect(
+    cleaner.getByLabel("How often: Every 3 weeks, on Tuesday", { exact: true }),
+  ).toBeVisible();
+  await expect(cleaner.getByLabel(/^Next due: Tue, Jan 12/)).toBeVisible();
+  await expect(cleaner.getByRole("textbox").first()).toHaveValue("Every other Tuesday");
+  await saved(page);
+});
