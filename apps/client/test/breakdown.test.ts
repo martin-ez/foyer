@@ -7,7 +7,7 @@ import {
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type ListLine, ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { describe, expect, it } from "vitest";
-import { breakdownLevels, stripCuts } from "../src/budget/breakdown";
+import { breakdownLevels, pastEdge, stripCuts } from "../src/budget/breakdown";
 import { budgetDocument } from "../src/budget/budget-document";
 
 const space = "budget";
@@ -79,12 +79,14 @@ describe("breakdownLevels", () => {
     ]);
     expect(month?.whole).toBe(720_800);
     expect(month?.shareOf).toBe(576_000);
+    expect(month?.comesIn).toBe(720_800);
     expect(month?.parts.every(({ opens, items }) => opens && items === null)).toBe(true);
   });
 
   it("lets the month's strip stand for what goes out when that's more than the income", () => {
     const [month] = breakdownLevels(budgetDocument([item("Rent", "a", EXPENSE, 900)], []), null);
     expect(month?.whole).toBe(90_000);
+    expect(month?.comesIn).toBe(0);
     expect(month?.parts.map(({ opens }) => opens)).toEqual([true, false, false, false]);
   });
 
@@ -92,6 +94,7 @@ describe("breakdownLevels", () => {
     const [, expenses] = breakdownLevels(document, { kind: "expense", headings: [] });
     expect(expenses?.name).toBe("Expenses");
     expect(expenses?.whole).toBe(332_500);
+    expect(expenses?.comesIn).toBeNull();
     expect(named(expenses ?? { parts: [] })).toEqual([
       ["Housing", 2250],
       ["Kids", 900],
@@ -204,5 +207,33 @@ describe("stripCuts", () => {
   it("leaves the strip bare with nothing to cut", () => {
     expect(stripCuts([], 0, 300, 3, 4)).toEqual({ cuts: [], bare: { x: 0, width: 300 } });
     expect(stripCuts([], 500, 300, 3, 4)).toEqual({ cuts: [], bare: { x: 0, width: 300 } });
+  });
+});
+
+describe("pastEdge", () => {
+  it("runs from as far along the cuts as the edge is along the amounts to the last cut's end", () => {
+    const { cuts } = stripCuts([60, 60], 100, 123, 3, 4);
+    expect(pastEdge([60, 60], cuts, 100)).toEqual({ x: 103, width: 20 });
+    expect(pastEdge([60, 60], cuts, 30)).toEqual({ x: 30, width: 93 });
+  });
+
+  it("starts at the next cut with something in it when the edge falls between two", () => {
+    const { cuts } = stripCuts([50, 0, 50], 50, 110, 3, 4);
+    expect(pastEdge([50, 0, 50], cuts, 50)).toEqual({ x: cuts[2]?.x, width: cuts[2]?.width });
+  });
+
+  it("runs the whole strip with nothing coming in", () => {
+    const { cuts } = stripCuts([0, 40, 60], 100, 106, 3, 4);
+    expect(pastEdge([0, 40, 60], cuts, 0)).toEqual({
+      x: cuts[1]?.x,
+      width: 106 - (cuts[1]?.x ?? 0),
+    });
+  });
+
+  it("is null when the amounts come to no more than the edge", () => {
+    const { cuts } = stripCuts([50, 30], 100, 106, 3, 4);
+    expect(pastEdge([50, 30], cuts, 100)).toBeNull();
+    expect(pastEdge([50, 50], stripCuts([50, 50], 100, 103, 3, 4).cuts, 100)).toBeNull();
+    expect(pastEdge([], [], 0)).toBeNull();
   });
 });

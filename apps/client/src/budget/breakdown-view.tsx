@@ -32,6 +32,7 @@ import {
   type BreakdownStep,
   breakdownLevels,
   type Drafted,
+  pastEdge,
   stripCuts,
 } from "./breakdown";
 import type { BreakdownSteps } from "./breakdown-steps";
@@ -44,8 +45,8 @@ const look = budgetText.breakdown;
 const strip = look.strip;
 
 /** The Budget's monthly breakdown: a strip of the month's income cut into the kinds of money going
- *  out, which opens a kind, then a heading, as a strip of its own. A wide screen adds a line per
- *  cut and keeps the strip an opened step came from above it. */
+ *  out, marked where the income ends, which opens a kind, then a heading, as a strip of its own. A
+ *  wide screen adds a line per cut and keeps the strip an opened step came from above it. */
 export const Breakdown = memo(function Breakdown({
   document,
   plan,
@@ -165,6 +166,7 @@ export const Breakdown = memo(function Breakdown({
             height={layout.main.height}
             currency={currency}
             spoken={!wide}
+            spokenOverIncome
             onOpen={open}
           />
         </MovedView>
@@ -340,6 +342,7 @@ const Strip = memo(function Strip({
   ringed,
   currency,
   spoken,
+  spokenOverIncome = false,
   onOpen,
 }: {
   level: BreakdownLevel;
@@ -349,68 +352,75 @@ const Strip = memo(function Strip({
   ringed?: string;
   currency: string;
   spoken: boolean;
+  spokenOverIncome?: boolean;
   onOpen: ((part: BreakdownPart) => void) | null;
 }) {
-  const { cuts, bare } = stripCuts(
-    level.parts.map(({ amount }) => amount),
-    level.whole,
-    width,
-    strip.gap,
-    strip.least,
-  );
+  const amounts = level.parts.map(({ amount }) => amount);
+  const { cuts, bare } = stripCuts(amounts, level.whole, width, strip.gap, strip.least);
+  const over = level.comesIn === null ? null : pastEdge(amounts, cuts, level.comesIn);
   const oneKind = level.kind !== null;
   return (
-    <View style={[styles.strip, { width, height }]} aria-hidden={!spoken}>
-      {level.parts.map((part, index) => {
-        const cut = cuts[index];
-        if (!cut) return null;
-        const tone =
-          part.drafted.is === "removed"
-            ? "out"
-            : faded && part.id !== ringed
-              ? "faded"
-              : oneKind && index % 2
-                ? "light"
-                : "strong";
-        const said = spoken ? spokenPart(part, level, currency) : undefined;
-        const shading = (
-          <Cut
-            key="shading"
-            kind={part.kind}
-            seed={part.id}
-            width={cut.width}
-            height={height}
-            tone={tone}
-          />
-        );
-        const at = { left: cut.x, width: cut.width, height };
-        return part.opens && onOpen ? (
-          <Pressable
-            key={part.id}
-            role="button"
-            aria-label={said ? `Open ${said}` : undefined}
-            focusable={spoken}
-            onPress={() => onOpen(part)}
-            style={[styles.cut, at]}
-          >
-            {shading}
-          </Pressable>
-        ) : (
+    <View style={[styles.strip, { width, height }]}>
+      <View style={styles.cuts} aria-hidden={!spoken}>
+        {level.parts.map((part, index) => {
+          const cut = cuts[index];
+          if (!cut) return null;
+          const tone =
+            part.drafted.is === "removed"
+              ? "out"
+              : faded && part.id !== ringed
+                ? "faded"
+                : oneKind && index % 2
+                  ? "light"
+                  : "strong";
+          const said = spoken ? spokenPart(part, level, currency) : undefined;
+          const shading = (
+            <Cut
+              key="shading"
+              kind={part.kind}
+              seed={part.id}
+              width={cut.width}
+              height={height}
+              tone={tone}
+            />
+          );
+          const at = { left: cut.x, width: cut.width, height };
+          return part.opens && onOpen ? (
+            <Pressable
+              key={part.id}
+              role="button"
+              aria-label={said ? `Open ${said}` : undefined}
+              focusable={spoken}
+              onPress={() => onOpen(part)}
+              style={[styles.cut, at]}
+            >
+              {shading}
+            </Pressable>
+          ) : (
+            <View
+              key={part.id}
+              role={spoken ? "img" : undefined}
+              aria-label={said}
+              style={[styles.cut, at]}
+            >
+              {shading}
+            </View>
+          );
+        })}
+        {bare ? (
           <View
-            key={part.id}
+            style={[styles.cut, styles.bare, { left: bare.x, width: bare.width, height }]}
             role={spoken ? "img" : undefined}
-            aria-label={said}
-            style={[styles.cut, at]}
-          >
-            {shading}
-          </View>
-        );
-      })}
-      {bare ? (
-        <View
-          style={[styles.cut, styles.bare, { left: bare.x, width: bare.width, height }]}
-          role={spoken ? "img" : undefined}
-          aria-label={spoken ? "Not going out" : undefined}
+            aria-label={spoken ? "Not going out" : undefined}
+          />
+        ) : null}
+      </View>
+      {over ? (
+        <OverIncome
+          at={over}
+          height={height}
+          faded={faded}
+          said={spokenOverIncome ? spokenOver(level, currency) : undefined}
         />
       ) : null}
       {ringed !== undefined
@@ -438,6 +448,38 @@ const Strip = memo(function Strip({
     </View>
   );
 });
+
+function OverIncome({
+  at,
+  height,
+  faded,
+  said,
+}: {
+  at: { x: number; width: number };
+  height: number;
+  faded: boolean;
+  said: string | undefined;
+}) {
+  const { around } = strip.over;
+  const colour = faded ? seeThrough(strip.over.colour, strip.over.faded) : strip.over.colour;
+  const box = { left: at.x, top: -around, width: at.width + around, height: height + 2 * around };
+  return (
+    <View
+      role={said ? "img" : undefined}
+      aria-label={said}
+      aria-hidden={said === undefined}
+      style={[styles.overIncome, box]}
+    >
+      <View style={[styles.overRing, { borderColor: colour }]} />
+      <View style={[styles.overEdge, { backgroundColor: colour }]} />
+    </View>
+  );
+}
+
+function spokenOver(level: BreakdownLevel, currency: string): string {
+  const over = level.amount - (level.comesIn ?? 0);
+  return `${describeAmount(over, currency)} a month more goes out than comes in`;
+}
 
 function Cut({
   kind,
@@ -621,6 +663,7 @@ const styles = StyleSheet.create({
   over: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   leaving: { position: "absolute" },
   strip: { position: "relative" },
+  cuts: StyleSheet.absoluteFill,
   cut: { position: "absolute", top: 0, borderRadius: strip.corner, ...clipped },
   outline: {
     ...StyleSheet.absoluteFill,
@@ -640,6 +683,21 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderWidth: strip.ringed.width,
     borderRadius: strip.ringed.corner,
+  },
+  overIncome: { position: "absolute", pointerEvents: "none" },
+  overRing: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: strip.over.ring,
+    borderStyle: "dashed",
+    borderRadius: strip.over.corner,
+  },
+  overEdge: {
+    position: "absolute",
+    left: -strip.over.edge / 2,
+    top: 0,
+    bottom: 0,
+    width: strip.over.edge,
+    borderRadius: strip.over.edge / 2,
   },
   drawnOut: { height: strip.drawnOut.height },
   drawnOutLines: { position: "absolute", left: 0, top: -look.apart / 2 },
