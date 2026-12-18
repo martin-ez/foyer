@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764, #769, #770 and #772
+Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772 and #812
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page or in a space's list, or deciding what happens when two people edit the same text.
 
@@ -35,6 +35,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770 and #772
     - The household passes it on as `Typed {member_id, line_id, text, caret}` to the other members' devices there, only from a member who holds the line or can take it, and never stores it. It takes or renews the line's lock, so a device that sends it sends no `Lock` meanwhile. Faster or longer ones are dropped.
     - Others see the words as typed and the writer's caret in their colour, until the saved text arrives. Saving is unchanged: the text is sent after a second's pause and when the writer leaves the line.
     - It counts towards the day's live limit; once that's reached, others see the saves only. Alone, a device sends none.
+  - **Changes from elsewhere:** a change saved on another device, such as a task renamed in its details or by the same member's other device, shows at once in the line the caret is in, with the caret where it was, or at the end of a line that got shorter. Only text typed there and not yet sent keeps the line as typed, and is sent as usual.
   - A group that grows past the page's bottom is cut off there and marked; people move, narrow or split it.
 - **Drawing:**
   - Text keeps its size on the page, like paper, and people zoom to read it. It ignores the system's text size, which would break identical layout. A screen reader reads each group through an accessibility element over it.
@@ -52,6 +53,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770 and #772
 - Text is small, so holding all of it lets notes and search work without opening each page.
 - Every message counts against the free plan's daily requests, so typing is sent on a pause.
 - Merging simultaneous edits to the same text is the hard part of collaborative editing; for a household, locks avoid it at almost no cost.
+- Locks don't cover a rename made outside the line, a lock that ended after 10 seconds without typing, or the same member's other device. A line that kept showing what it held before would send it back with the next edit, silently undoing the other change.
 - Seeing the words as they're typed makes two people writing one list or page feel like paper they both write on. The whole line each time puts right anything a lost message missed, and the lock means nobody else's change needs merging into it.
 - Ten seconds without typing frees a line someone walked away from soon after, and saying so again every 5 seconds keeps it through typing without a pause, which sends no text, for one request at most every 5 seconds.
 

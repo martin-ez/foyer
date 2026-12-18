@@ -11,11 +11,13 @@ import { saved, upToDate } from "./sync-status";
 import {
   addDatedTask,
   addTask,
+  addUnderOpenTask,
   boxOf,
   bundleBuildTimeout,
   clickWords,
   closeItem,
   dayInBrowser,
+  documentLine,
   itemLayer,
   listLines,
   lyingStill,
@@ -42,6 +44,17 @@ function namesIn(page: Page, list: string) {
 
 function caretField(page: Page) {
   return page.getByRole("textbox").and(page.locator(":focus"));
+}
+
+function lineOf(page: Page, kind: string) {
+  return page
+    .getByRole("list", { name: space })
+    .getByRole("textbox", { name: kind, exact: true })
+    .first();
+}
+
+function caretOf(field: Locator) {
+  return field.evaluate((node) => (node as HTMLTextAreaElement).selectionStart);
 }
 
 async function drawnStill(shown: Locator) {
@@ -501,6 +514,105 @@ test(
     await saveScreenshot(page, testInfo, "space-list-task-kept");
   },
 );
+
+test("shows another device's change to the line the caret is in, the caret where it was or at the end", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await lineOf(page, "Text").click();
+  await page.keyboard.type("Seeds and bulbs");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expect.poll(() => listLines(page, space)).toEqual(["Seeds and bulbs"]);
+  const task = await addTask(page, `Order compost ${Date.now()}`);
+  const other = await sameMemberOnAnotherDevice(page, space);
+  const mine = lineOf(page, "Task");
+
+  await clickWords(mine);
+  await expect.poll(() => caretOf(mine)).toBe(0);
+  await openTaskDetails(other, task);
+  const renamed = `${task} and mulch`;
+  await other.getByLabel("Title").fill(renamed);
+  await other.getByRole("button", { name: "Save" }).click();
+  await closeItem(other, renamed);
+  await saved(other);
+
+  await expectOnAnotherDevice(mine).toHaveValue(renamed);
+  await expect(mine).toBeFocused();
+  expect(await caretOf(mine)).toBe(0);
+  await page.keyboard.type("Now: ");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expectOnAnotherDevice(lineOf(other, "Task")).toHaveValue(`Now: ${renamed}`);
+
+  const text = lineOf(page, "Text");
+  await text.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" now");
+  await saved(page);
+  await expectOnAnotherDevice(lineOf(other, "Text")).toHaveValue("Seeds and bulbs now");
+  await lineOf(other, "Text").click();
+  await other.keyboard.press("End");
+  for (const _ of " and bulbs now") await other.keyboard.press("Backspace");
+  await other.keyboard.press("Escape");
+  await saved(other);
+
+  await expectOnAnotherDevice(text).toHaveValue("Seeds");
+  await expect(text).toBeFocused();
+  expect(await caretOf(text)).toBe("Seeds".length);
+  await page.keyboard.type(" first");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expectOnAnotherDevice(lineOf(other, "Text")).toHaveValue("Seeds first");
+});
+
+test("shows another device's change to the line of a task's document the caret is in", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const task = await addTask(page, `Plant the beds ${Date.now()}`);
+  await openFromList(page, task);
+  await addUnderOpenTask(page, task, "Bark");
+  await saved(page);
+  const other = await sameMemberOnAnotherDevice(page, space);
+  await openFromList(other, task);
+
+  const mine = await documentLine(page, task, "Bark");
+  await mine.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" chips");
+  await saved(page);
+  const theirs = await documentLine(other, task, "Bark chips");
+  await theirs.click();
+  await other.keyboard.press("Home");
+  await other.keyboard.type("Pine ");
+  await other.keyboard.press("Escape");
+  await saved(other);
+
+  await expectOnAnotherDevice(mine).toHaveValue("Pine Bark chips");
+  await expect(mine).toBeFocused();
+  expect(await caretOf(mine)).toBe("Bark chips".length);
+  await page.keyboard.type("s");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expectOnAnotherDevice(theirs).toHaveValue("Pine Bark schips");
+});
+
+test("keeps what's typed in a line as it's saved, spaces at its end and all", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const task = await addTask(page, `Order compost ${Date.now()}`);
+  const mine = lineOf(page, "Task");
+  await taskLine(page, task).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" today ");
+  await saved(page);
+  await expect(mine).toHaveValue(`${task} today `);
+
+  await page.keyboard.type("please");
+  await expect(mine).toHaveValue(`${task} today please`);
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expect(mine).toHaveValue(`${task} today please`);
+});
 
 test("moves a task up its list with ⌥↑, where it stays after a reload and on another device", async ({
   page,

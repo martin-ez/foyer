@@ -61,4 +61,25 @@ describe("BlockDrafts", () => {
 
     expect(sent).toEqual([]);
   });
+
+  it("says a block's text waits from when it's typed until it's sent or dropped", () => {
+    expect(drafts.waits("a")).toBe(false);
+
+    drafts.type("a", "Buy");
+
+    expect(drafts.waits("a")).toBe(true);
+    expect(drafts.waits("b")).toBe(false);
+
+    vi.advanceTimersByTime(typingPause);
+
+    expect(drafts.waits("a")).toBe(false);
+
+    drafts.type("a", "Buy milk");
+    drafts.type("b", "Sell");
+    drafts.leave("a");
+    drafts.drop("b");
+
+    expect(drafts.waits("a")).toBe(false);
+    expect(drafts.waits("b")).toBe(false);
+  });
 });

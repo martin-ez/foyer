@@ -237,6 +237,11 @@ export function useTextEditing(
       lastTyped.current = line;
       sync.live.showTyping(lineId, markdownOf(line), codePointsBefore(line.text, selection.end));
     },
+    behind: (line) => {
+      if (drafts.waits(line.id)) return false;
+      const block = state.textBlocks.get(line.id);
+      return block !== undefined && block.markdown !== markdownOf(line);
+    },
     leave: (lineId) => drafts.leave(lineId),
     extras,
     away: {

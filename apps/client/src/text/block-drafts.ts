@@ -18,6 +18,11 @@ export class BlockDrafts {
     this.#unsent.set(blockId, { markdown, timer });
   }
 
+  /** Whether text typed in a block waits to be sent. */
+  waits(blockId: string): boolean {
+    return this.#unsent.has(blockId);
+  }
+
   /** Sends a block's text now, if any is unsent. */
   leave(blockId: string): void {
     const unsent = this.#unsent.get(blockId);
