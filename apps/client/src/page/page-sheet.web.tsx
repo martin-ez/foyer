@@ -870,6 +870,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
       if (drag.way === "panning") panned(by);
       else {
         touch.elsewise = true;
+        tapFrom = null;
         gestures.swipe.hold(by.x, time, drag.since);
       }
     } else if (drag.way === "panning") {
@@ -1070,11 +1071,11 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
           const turns = caught ? eitherWay : gestures.swipe.turns(at(event));
           drag = {
             pointerId: event.pointerId,
-            from: at(event),
+            from: onScreen(event),
             since: event.timeStamp,
             way: caught ? "swiping" : turns ? "deciding" : "panning",
             turns: turns ?? eitherWay,
-            last: at(event),
+            last: onScreen(event),
           };
           if (caught) {
             touch.elsewise = true;
@@ -1104,7 +1105,7 @@ function followGestures(element: HTMLElement, gestures: Gestures): () => void {
         pointersOnScreen.set(event.pointerId, now);
         fingersMoved(event.timeStamp);
         if (!other) {
-          if (drag?.pointerId === event.pointerId) dragged(drag, at(event), event.timeStamp);
+          if (drag?.pointerId === event.pointerId) dragged(drag, now, event.timeStamp);
           else panned({ x: now.x - before.x, y: now.y - before.y });
           return;
         }

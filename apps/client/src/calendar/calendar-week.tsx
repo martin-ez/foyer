@@ -112,7 +112,7 @@ export function CalendarWeek({
       }
     >
       <PinchesBetweenPapers view={view} size={size} days={layout?.days} onView={onView}>
-        <MovingPaper size={size} dayAt={dayAt}>
+        <MovingPaper view={view} onView={onView} size={size} dayAt={dayAt}>
           {pageView}
         </MovingPaper>
       </PinchesBetweenPapers>

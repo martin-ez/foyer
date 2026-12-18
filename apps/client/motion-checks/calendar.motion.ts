@@ -61,6 +61,24 @@ test("swipes the Calendar's list to the next day on a phone", async ({ page, mea
   });
 });
 
+test("swipes the Calendar's day page along to the next day", async ({ page, measure }) => {
+  let from = { x: 0, y: 0 };
+  let to = { x: 0, y: 0 };
+  let before = "";
+  await dayPageShown(page);
+  await measure("swipes the day's page to the next day", {
+    prepare: async () => {
+      await laidAt(page, "fitted");
+      before = (await viewTitle(page).textContent()) ?? "";
+      const { width, height } = await sizeOf(page);
+      from = { x: onPhone(page) ? width - 4 : width * 0.92, y: height * 0.6 };
+      to = { x: width * (onPhone(page) ? 0.3 : 0.52), y: from.y };
+    },
+    act: async () => slide(page, await fingerOn(page), from, to),
+    arrived: () => expect(viewTitle(page)).not.toHaveText(before),
+  });
+});
+
 test("switches the Calendar from its day to its week, on a wide screen", async ({
   page,
   measure,

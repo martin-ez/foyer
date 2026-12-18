@@ -275,6 +275,20 @@ export async function closeItem(page: Page, title: string) {
   await itemGone(page, title);
 }
 
+/** Adds a task on the day `days` from today, at `time` such as "10:00" or else all day, and gives
+ *  its title. */
+export async function addTaskOnDay(page: Page, days: number, time = ""): Promise<string> {
+  const title = await addTask(page);
+  await openTaskDetails(page, title);
+  const [year = 0, month = 1, day = 1] = (await todayInBrowser(page)).split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+  await pickTaskWhen(page, date, time || undefined);
+  await page.getByRole("button", { name: "Save" }).click();
+  await closeItem(page, title);
+  await saved(page);
+  return title;
+}
+
 /** Waits until the item `title` has gone from in front of the view, once it's closed, deleted or
  *  moved, so that the view under it is uncovered. */
 export async function itemGone(page: Page, title: string) {

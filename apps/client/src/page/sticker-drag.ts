@@ -24,9 +24,10 @@ export type StickerGestures = {
   cancelled(): void;
 };
 
-/** When a finger takes a sticker to move it: as it presses it, or only once it has held it still
- *  for `holdToLift`, so that a finger that moves first moves the page. A mouse takes it at once. */
-export type FingerLifts = "at once" | "once held";
+/** When a finger takes a sticker to move it: as it presses it, only once it has held it still for
+ *  `holdToLift`, so that a finger that moves first moves the page, or never, for one that only
+ *  taps, however long it's held, and leaves every move to the page. A mouse takes it at once. */
+export type FingerLifts = "at once" | "once held" | "never";
 
 /** How far a touch can move, in screen points, and still count as a tap. */
 export const tapSlop = 4;
@@ -35,8 +36,9 @@ export const tapSlop = 4;
 export const holdSlop = 6;
 
 /** Lets a finger drag or tap a sticker on a page iOS zooms. Until a finger that lifts it `once
- *  held` has held it, the page can take the touch to turn or pull, and a pinch or a pan of a zoomed
- *  page takes it whenever iOS starts one. Returns the props for the sticker's view. */
+ *  held` has held it, or ever where it lifts it `never`, the page can take the touch to turn or
+ *  pull, and a pinch or a pan of a zoomed page takes it whenever iOS starts one. Returns the props
+ *  for the sticker's view. */
 export function useStickerDrag(
   gestures: StickerGestures,
   enabled: boolean,
@@ -67,12 +69,12 @@ export function useStickerDrag(
         const { pageX, pageY, locationX, locationY } = nativeEvent;
         corner = { x: pageX - locationX * scale(), y: pageY - locationY * scale() };
         grab = { x: locationX, y: locationY };
-        const waits = latest.current.lifts === "once held";
-        held = { waited: waits, lifted: false, moved: false };
+        const { lifts } = latest.current;
+        held = { waited: lifts !== "at once", lifted: false, moved: false };
         stopWaiting();
         latest.current.gestures.pressed?.();
-        if (waits) waiting = setTimeout(lift, holdToLift);
-        else lift();
+        if (lifts === "once held") waiting = setTimeout(lift, holdToLift);
+        else if (lifts === "at once") lift();
       },
       onPanResponderTerminationRequest: () => held?.lifted !== true,
       onPanResponderMove: (_, { dx, dy, numberActiveTouches }) => {
