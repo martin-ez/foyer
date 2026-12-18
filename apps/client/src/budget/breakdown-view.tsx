@@ -8,7 +8,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextStyle,
+  View,
+} from "react-native";
 import { PictureButton } from "../design/buttons";
 import { useReduceMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
@@ -557,9 +564,9 @@ function BackRow({
   );
 }
 
-function TakenOutName({ name }: { name: string }) {
+function TakenOutName({ name, look }: { name: string; look: TextStyle }) {
   const ink = useTickInk(budgetText.draft.ink);
-  return <StruckTitle text={name} look={takenOutLook} ink={ink} numberOfLines={1} />;
+  return <StruckTitle text={name} look={look} ink={ink} numberOfLines={1} />;
 }
 
 function Lines({
@@ -582,14 +589,11 @@ function Lines({
             <KindSwatch kind={part.kind} out={out} />
             <View style={styles.lineName}>
               {out ? (
-                <TakenOutName name={part.name} />
+                <TakenOutName name={part.name} look={takenOutLook} />
               ) : (
                 <Text style={[styles.partName, added ? styles.drafted : null]} numberOfLines={1}>
                   {part.name}
                 </Text>
-              )}
-              {part.items === null ? null : (
-                <Text style={styles.count}>{itemsCount(part.items)}</Text>
               )}
             </View>
             <Text style={[styles.amount, out ? styles.outAmount : null]}>
@@ -627,6 +631,7 @@ function Lines({
                 {words}
               </View>
             )}
+            {part.under.length > 0 ? <ItemsUnder heading={part} currency={currency} /> : null}
           </View>
         );
       })}
@@ -634,13 +639,55 @@ function Lines({
   );
 }
 
-function spokenPart(part: BreakdownPart, level: BreakdownLevel, currency: string): string {
+function ItemsUnder({ heading, currency }: { heading: BreakdownPart; currency: string }) {
+  return (
+    <View style={styles.under} role="list" aria-label={`${heading.name}'s items`}>
+      {heading.under.map((item) => {
+        const out = item.drafted.is === "removed";
+        const added = item.drafted.is === "added";
+        return (
+          <View
+            key={item.id}
+            role="listitem"
+            aria-label={spokenPart(item, null, currency)}
+            style={styles.underLine}
+          >
+            <View style={styles.lineName}>
+              {out ? (
+                <TakenOutName name={item.name} look={takenOutItemLook} />
+              ) : (
+                <Text style={[styles.underItem, added ? styles.drafted : null]} numberOfLines={1}>
+                  {item.name}
+                </Text>
+              )}
+            </View>
+            <Text style={[styles.underAmount, out ? styles.outAmount : null]}>
+              {out ? (
+                describeAmount(item.amount, currency)
+              ) : (
+                <DraftedFigure
+                  figure={describeAmount(item.amount, currency)}
+                  was={wasOf(item.drafted, currency)}
+                  added={added}
+                />
+              )}
+            </Text>
+            <View style={styles.shareRoom} />
+            <View style={styles.chevron} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function spokenPart(part: BreakdownPart, level: BreakdownLevel | null, currency: string): string {
   const items = part.items === null ? [] : [itemsCount(part.items)];
   const amount = `${describeAmount(part.amount, currency)} a month`;
   if (part.drafted.is === "removed") {
     return [part.name, ...items, amount, "taken out in the draft"].join(", ");
   }
-  const share = formatShare(part.amount, level.shareOf);
+  const share = level ? formatShare(part.amount, level.shareOf) : null;
   const was = wasOf(part.drafted, currency);
   const drafted =
     part.drafted.is === "added" ? ["added in the draft"] : was ? [`${was} in the plan`] : [];
@@ -657,6 +704,7 @@ function itemsCount(items: number): string {
 
 const lines = look.lines;
 const takenOutLook = { ...textStyle(lines.name), color: budgetText.draft.out };
+const takenOutItemLook = { ...textStyle(lines.under.item), color: budgetText.draft.out };
 
 const styles = StyleSheet.create({
   breakdown: { gap: look.apart },
@@ -714,15 +762,25 @@ const styles = StyleSheet.create({
   lineRule: { borderBottomWidth: lineWidths.hairline, borderBottomColor: colours.rule },
   line: { flexDirection: "row", alignItems: "center", gap: lines.gap, minHeight: lines.row },
   pressed: { backgroundColor: colours.picked },
-  lineName: { flex: 1, minWidth: 0, gap: lines.countGap },
+  lineName: { flex: 1, minWidth: 0 },
   partName: textStyle(lines.name),
-  count: textStyle(lines.count),
   amount: { ...textStyle(lines.amount), fontVariant: ["tabular-nums"] },
+  under: { paddingBottom: lines.under.after },
+  underLine: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: lines.gap,
+    paddingVertical: lines.under.apart,
+    paddingLeft: budgetText.kind.swatch + lines.gap,
+  },
+  underItem: textStyle(lines.under.item),
+  underAmount: { ...textStyle(lines.under.item), fontVariant: ["tabular-nums"] },
   share: {
     ...textStyle(lines.share),
     width: lines.shareWidth,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
   },
+  shareRoom: { width: lines.shareWidth },
   chevron: { width: lines.chevron },
 });

@@ -91,7 +91,7 @@ async function breakdownStill(page: Page) {
   await expect.poll(moving).toBe(false);
 }
 
-test("breaks the month down by kind, opens a kind into its headings and a heading into its items, and goes back", async ({
+test("breaks the month down by kind, opens a kind into its parts in the list's order and a heading into its items, and goes back", async ({
   page,
 }, testInfo) => {
   await addToBudget(page, householdMonth);
@@ -132,11 +132,18 @@ test("breaks the month down by kind, opens a kind into its headings and a headin
     await expect(breakdown(page).getByText("Expenses · $3,325 · 58%")).toBeVisible();
     const kind = breakdown(page).getByRole("list", { name: "Expenses, broken down" });
     await expect(kind.getByRole("listitem")).toHaveText([
-      /^Housing3 items\$2,25068%$/,
-      /^Kids1 item\$90027%$/,
-      /^Car1 item\$903%$/,
       /^Phone\$853%$/,
+      /^Housing\$2,25068%Rent\$2,100Electricity\$120Water\$30$/,
+      /^Rent\$2,100$/,
+      /^Electricity\$120$/,
+      /^Water\$30$/,
+      /^Kids\$90027%Childcare\$900$/,
+      /^Childcare\$900$/,
+      /^Car\$903%Car insurance\$90$/,
+      /^Car insurance\$90$/,
     ]);
+    const housingsItems = breakdown(page).getByRole("list", { name: "Housing's items" });
+    await expect(housingsItems.getByLabel("Rent, $2,100 a month", { exact: true })).toBeVisible();
   }
   await breakdownStill(page);
   await saveScreenshot(page, testInfo, "budget-breakdown-expenses");

@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901 and #957
+Decided in #876, #877, #878, #884, #890, #901, #957 and #959
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -8,7 +8,7 @@ Decided in #876, #877, #878, #884, #890, #901 and #957
 - **One Budget space per household,** of kind `budget` (`what-is-a-space-and-who-can-see-it.md`):
   - The household makes it, in its first storage, or in the storage change that added it for a household that already existed. It is named "Budget" and starts ochre. It has no `owner_id` and no `created_by`.
   - Every member sees it, as a shared space, including members who join later.
-  - Its name never changes, and it is never archived, deleted or left. Any member can change its colour, and show or hide its done bills.
+  - Its name never changes, and it is never archived, deleted or left. Any member can change its colour. The household refuses showing or hiding its done items, since a bill paid by hand moves on to its next due date when ticked and is never done in its list.
   - It has no notebook and no Google calendar.
   - It holds only budget items and lines of its list, and budget items live only there.
 - **Five kinds of budget item,** the fixed sections of its list, in this order: Income, Expenses, Debt, Subscriptions and Budgets. Stored as `budget_kind`: `income`, `expense`, `debt`, `subscription` or `budget`. A Budget is a monthly limit, also used for savings; there is no savings kind.
