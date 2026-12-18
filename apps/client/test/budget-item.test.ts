@@ -11,6 +11,7 @@ import {
   describeDue,
   describeHowOften,
   describeRate,
+  dueOncePaidByHand,
   howOftenChoices,
   howOftenOf,
   howOftenOn,
@@ -62,6 +63,14 @@ describe("paymentRows", () => {
     expect(nextDue({ ...automatic, date: "" }, today)).toBe("");
     const rows = paymentRows(automatic, "USD", today, locale).rows;
     expect(rows.find(({ label }) => label === "Next due")?.value).toBe("Tue 22 Dec");
+  });
+
+  it("gives the next due date a bill paid automatically takes once it's paid by hand, only when its date has passed", () => {
+    const automatic = { ...card, date: "2026-11-22", paidByHand: false };
+    expect(dueOncePaidByHand(automatic, today)).toBe("2026-12-22");
+    expect(dueOncePaidByHand({ ...automatic, date: "2026-12-18" }, today)).toBeNull();
+    expect(dueOncePaidByHand({ ...automatic, date: "2027-01-05" }, today)).toBeNull();
+    expect(dueOncePaidByHand({ ...automatic, paidByHand: true }, today)).toBeNull();
   });
 
   it("calls Income's section Pay, with no line for who pays it", () => {

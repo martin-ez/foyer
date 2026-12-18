@@ -529,6 +529,19 @@ describe("catching up", () => {
       expect(onItsDay.map(({ id }) => id)).toEqual([card]);
     });
 
+    it("makes a bill paid automatically paid by hand on a due date still to come, keeping it", () => {
+      startWithDebt({ paidByHand: false });
+
+      sync.setPaidByHand(card, true, "2026-12-18");
+
+      expect(
+        household()
+          .lastPush()
+          .changes.map(({ change }) => change),
+      ).toMatchObject([{ case: "itemSetPaidByHand", value: { itemId: card, paidByHand: true } }]);
+      expect(shown()).toMatchObject({ date: "2026-12-22", paidByHand: true });
+    });
+
     it("changes how often an item comes, on its schedule, and when it's next due with it", () => {
       startWithDebt();
 
