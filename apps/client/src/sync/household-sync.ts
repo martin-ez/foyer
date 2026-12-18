@@ -50,6 +50,11 @@ import {
   writeBlockMarkdown,
 } from "@foyer/shared";
 import type {
+  BudgetDraft,
+  BudgetDraftChange,
+  BudgetVersion,
+} from "@foyer/shared/gen/foyer/budget/v1/budget_pb";
+import type {
   GoogleConnection,
   OtherCalendar,
   OtherEvent,
@@ -371,6 +376,9 @@ export class HouseholdSync {
   readonly #stickers = new Map<string, { seq: bigint; sticker: Sticker }>();
   readonly #completions = new Map<string, { seq: bigint; completion: Completion }>();
   readonly #debtStatements = new Map<string, { seq: bigint; statement: DebtStatement }>();
+  readonly #budgetDrafts = new Map<string, { seq: bigint; draft: BudgetDraft }>();
+  readonly #budgetDraftChanges = new Map<string, { seq: bigint; change: BudgetDraftChange }>();
+  readonly #budgetVersions = new Map<string, { seq: bigint; version: BudgetVersion }>();
   readonly #listLines = new Map<string, { seq: bigint; line: ListLine }>();
   readonly #googleConnections = new Map<string, { seq: bigint; connection: GoogleConnection }>();
   readonly #otherCalendars = new Map<string, { seq: bigint; calendar: OtherCalendar }>();
@@ -394,6 +402,9 @@ export class HouseholdSync {
     sticker: this.#stickers,
     completion: this.#completions,
     debtStatement: this.#debtStatements,
+    budgetDraft: this.#budgetDrafts,
+    budgetDraftChange: this.#budgetDraftChanges,
+    budgetVersion: this.#budgetVersions,
     listLine: this.#listLines,
     googleConnection: this.#googleConnections,
     otherCalendar: this.#otherCalendars,
@@ -2314,6 +2325,15 @@ export class HouseholdSync {
         case "debtStatement":
           this.#debtStatements.set(key.id, { seq, statement: row.value });
           break;
+        case "budgetDraft":
+          this.#budgetDrafts.set(key.id, { seq, draft: row.value });
+          break;
+        case "budgetDraftChange":
+          this.#budgetDraftChanges.set(key.id, { seq, change: row.value });
+          break;
+        case "budgetVersion":
+          this.#budgetVersions.set(key.id, { seq, version: row.value });
+          break;
         case "listLine":
           this.#listLines.set(key.id, { seq, line: row.value });
           break;
@@ -3005,6 +3025,9 @@ type RowKindName =
   | "sticker"
   | "completion"
   | "debtStatement"
+  | "budgetDraft"
+  | "budgetDraftChange"
+  | "budgetVersion"
   | "listLine"
   | "googleConnection"
   | "otherCalendar"
@@ -3021,6 +3044,9 @@ const rowKindNames: Partial<Record<RowKind, RowKindName>> = {
   [RowKind.STICKER]: "sticker",
   [RowKind.COMPLETION]: "completion",
   [RowKind.DEBT_STATEMENT]: "debtStatement",
+  [RowKind.BUDGET_DRAFT]: "budgetDraft",
+  [RowKind.BUDGET_DRAFT_CHANGE]: "budgetDraftChange",
+  [RowKind.BUDGET_VERSION]: "budgetVersion",
   [RowKind.LIST_LINE]: "listLine",
   [RowKind.GOOGLE_CONNECTION]: "googleConnection",
   [RowKind.OTHER_CALENDAR]: "otherCalendar",

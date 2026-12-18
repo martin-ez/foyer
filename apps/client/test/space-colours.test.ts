@@ -1,7 +1,12 @@
 import { spaceColours as palette } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import { memberColours, neutralSpaceColour } from "../src/design/tokens";
-import { colourChoices, spaceCoverColour, spaceTabColour } from "../src/spaces/space-colours";
+import {
+  boundCornerColour,
+  colourChoices,
+  spaceCoverColour,
+  spaceTabColour,
+} from "../src/spaces/space-colours";
 
 describe("spaceTabColour", () => {
   it("draws each colour in the palette apart from the others, the grey and members' colours", () => {
@@ -41,5 +46,12 @@ describe("spaceCoverColour", () => {
 
   it("draws a cover neutral grey, a shade darker, for a colour the app doesn't know", () => {
     expect(spaceCoverColour("vermilion")).toBe(spaceCoverColour(""));
+  });
+});
+
+describe("boundCornerColour", () => {
+  it("draws the Budget's bound corners in its cover's colour, half as light", () => {
+    expect(boundCornerColour("ochre")).toBe("#5F4C2C");
+    expect(boundCornerColour("teal")).toBe("#163A39");
   });
 });

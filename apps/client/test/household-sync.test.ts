@@ -5418,6 +5418,54 @@ describe("keeping the household on the device", () => {
     expect(store.rows.has(`debtStatement ${statement}`)).toBe(false);
   });
 
+  it("keeps the Budget's drafts, their changes and earlier plans, and forgets a draft thrown away", async () => {
+    const draft = "019a8f4e-5c00-7000-8000-0000000000f1";
+    const change = "019a8f4e-5c00-7000-8000-0000000000f2";
+    const version = "019a8f4e-5c00-7000-8000-0000000000f3";
+    const made = { madeBy: me, madeAt: timestampFromMs(Date.UTC(2026, 11, 18)) };
+    const fields = { case: "item" as const, value: { amount: 130000n } };
+    await caughtUp(
+      [
+        spaceRow(1, inbox),
+        { seq: 2n, row: { case: "budgetDraft", value: { id: draft, name: "Move", ...made } } },
+        {
+          seq: 3n,
+          row: {
+            case: "budgetDraftChange",
+            value: { id: change, draftId: draft, targetId: newId(), fields },
+          },
+        },
+        {
+          seq: 4n,
+          row: { case: "budgetVersion", value: { id: version, draftName: "Spring", ...made } },
+        },
+      ],
+      4,
+    );
+
+    expect(store.rows.get(`budgetDraft ${draft}`)?.row.row).toMatchObject({
+      value: { name: "Move" },
+    });
+    expect(store.rows.get(`budgetDraftChange ${change}`)?.row.row).toMatchObject({
+      value: { draftId: draft, fields: { value: { amount: 130000n } } },
+    });
+    expect(store.rows.get(`budgetVersion ${version}`)?.row.row).toMatchObject({
+      value: { draftName: "Spring" },
+    });
+
+    household().update(
+      { seq: 5n, row: { case: "deleted", value: { kind: RowKind.BUDGET_DRAFT, id: draft } } },
+      {
+        seq: 6n,
+        row: { case: "deleted", value: { kind: RowKind.BUDGET_DRAFT_CHANGE, id: change } },
+      },
+    );
+
+    expect(store.rows.has(`budgetDraft ${draft}`)).toBe(false);
+    expect(store.rows.has(`budgetDraftChange ${change}`)).toBe(false);
+    expect(store.rows.has(`budgetVersion ${version}`)).toBe(true);
+  });
+
   it("starts from what it kept before connecting, and catches up from where it was", async () => {
     keep(spaceRow(1, inbox), spaceRow(2, home));
     store.keepCursor("", 7n);

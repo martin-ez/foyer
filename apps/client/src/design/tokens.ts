@@ -1046,8 +1046,8 @@ export const cards = {
   /** How far a card's name is under it in the tray. */
   nameGap: 8,
   /** How many sheets lie under each kind of card, their edges showing one point apart: a wall
-   *  calendar's, a pad's and a notebook's. */
-  sheets: { calendar: 2, inbox: 4, budget: 6, space: 6 },
+   *  calendar's, a pad's, a notebook's and a ledger's. */
+  sheets: { calendar: 2, inbox: 4, space: 6, budget: 6 },
   /** A card's shadow on the surface. */
   shadow: [{ x: 0, y: 14, blur: 30, colour: "rgba(60, 48, 30, 0.25)" }] as readonly Shadow[],
   /** Corners: of paper, of a pad's foot, and of a notebook's outer edge. */
@@ -1106,6 +1106,10 @@ export const cards = {
     chips: 6,
     countsOpacity: 0.92,
   },
+  /** The Budget space's card, a ledger: a space's card with its corners at the spine bound,
+   *  `size` along each edge and `shade` darker than its cover, and its label `labelTop` down,
+   *  under the top corner. */
+  budget: { corners: { size: 44, shade: 0.5 }, labelTop: 52 },
   /** An item on a card: its box, the line of the box, and the space before its title. */
   item: { box: 11.79, stroke: 1.2, gap: 7.86 },
   /** A chip's initial, for each point of the chip's width. */

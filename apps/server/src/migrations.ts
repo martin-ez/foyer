@@ -802,6 +802,39 @@ export const householdMigrations: readonly Migration[] = [
   );
   CREATE INDEX debt_statements_by_seq ON debt_statements (seq);
   CREATE INDEX debt_statements_by_item ON debt_statements (item_id)`,
+  `CREATE TABLE budget_drafts (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    name_at INTEGER NOT NULL,
+    name_change_id TEXT NOT NULL,
+    made_by TEXT NOT NULL REFERENCES members (id),
+    made_at INTEGER NOT NULL,
+    closed_at INTEGER,
+    seq INTEGER NOT NULL
+  );
+  CREATE INDEX budget_drafts_by_seq ON budget_drafts (seq);
+  CREATE TABLE budget_draft_changes (
+    id TEXT PRIMARY KEY,
+    draft_id TEXT NOT NULL REFERENCES budget_drafts (id),
+    target TEXT NOT NULL CHECK (target IN ('item', 'line')),
+    target_id TEXT NOT NULL,
+    change TEXT NOT NULL CHECK (change IN ('add', 'edit', 'remove')),
+    fields TEXT NOT NULL,
+    fields_set TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    UNIQUE (draft_id, target_id)
+  );
+  CREATE INDEX budget_draft_changes_by_seq ON budget_draft_changes (seq);
+  CREATE TABLE budget_versions (
+    id TEXT PRIMARY KEY,
+    draft_id TEXT NOT NULL REFERENCES budget_drafts (id),
+    draft_name TEXT NOT NULL,
+    made_by TEXT NOT NULL REFERENCES members (id),
+    made_at INTEGER NOT NULL,
+    plan BLOB NOT NULL,
+    seq INTEGER NOT NULL
+  );
+  CREATE INDEX budget_versions_by_seq ON budget_versions (seq)`,
 ];
 
 /** Work on the household's data that needs today's code rather than the code of the migration
