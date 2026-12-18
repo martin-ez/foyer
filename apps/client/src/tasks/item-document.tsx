@@ -1,7 +1,7 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BudgetItemDocument } from "../budget/budget-item-document";
 import { useDrafted } from "../budget/use-open-draft";
@@ -12,6 +12,7 @@ import { colours, documents, sizes, spacing, textStyle } from "../design/tokens"
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { pagesOfNote, spokenNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
+import { DragScrollView } from "../shell/drag-scroll";
 import { useHousehold } from "../shell/household";
 import {
   type LayerHandle,
@@ -148,7 +149,7 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
         onClose={close}
       />
       <View style={styles.fill} {...(phone ? pull : null)}>
-        <ScrollView
+        <DragScrollView
           style={[styles.fill, { marginHorizontal: -across }]}
           contentContainerStyle={[
             styles.lines,
@@ -176,7 +177,7 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
               item.kind === ItemKind.TASK ? "A subtask, or a few words on it" : "A few words on it"
             }
           />
-        </ScrollView>
+        </DragScrollView>
       </View>
       {changing && changed ? (
         <ChangeSheet
