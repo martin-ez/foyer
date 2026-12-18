@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Shadow } from "../src/design/tokens";
 
@@ -15,7 +17,7 @@ vi.mock("react-native", async () => {
   };
 });
 const { Animated } = await import("react-native");
-const { shadowsAlong } = await import("../src/design/motion");
+const { shadowsAlong, useLift } = await import("../src/design/motion");
 
 const atRest: Shadow[] = [
   { x: 0, y: 0, blur: 0, colour: "rgba(60, 48, 30, 0)" },
@@ -57,6 +59,19 @@ describe("shadows that a value moves", () => {
     );
   });
 
+  it("moves through every stop, holding where the next stop is the same", () => {
+    platform = "web";
+    const value = new Animated.Value(0);
+    const shadows = shadowsAlong(value, [0, 0.35, 1], [atRest, lifted, lifted]);
+    const liftedShadows =
+      "0px 14px 28px 0px rgba(60, 48, 30, 40%), 0px 4px 8px 0px rgba(60, 48, 30, 20%)";
+
+    value.setValue(0.35);
+    expect(now(shadows)).toBe(liftedShadows);
+    value.setValue(0.7);
+    expect(now(shadows)).toBe(liftedShadows);
+  });
+
   it("moves every shadow on the iPad, as shadows whose numbers and colours move", () => {
     platform = "ios";
 
@@ -78,5 +93,29 @@ describe("shadows that a value moves", () => {
         inset: undefined,
       },
     ]);
+  });
+});
+
+let liftNow: ReturnType<typeof useLift> = null;
+
+function Lifted({ held }: { held: boolean }) {
+  liftNow = useLift(held, { rest: "printed" });
+  return null;
+}
+
+function liftOf(held: boolean) {
+  renderToString(createElement(Lifted, { held }));
+  return liftNow;
+}
+
+describe("something lifted", () => {
+  it("casts the lifted shadow while it's held", () => {
+    platform = "web";
+
+    const lift = liftOf(true);
+
+    expect(now(lift?.boxShadow)).toBe(
+      "0px 14px 28px 0px rgba(60, 48, 30, 22%), 0px 4px 8px 0px rgba(60, 48, 30, 14%)",
+    );
   });
 });
