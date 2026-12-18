@@ -4,7 +4,7 @@ import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BudgetItemDocument } from "../budget/budget-item-document";
-import { useDrafted } from "../budget/use-open-draft";
+import { useLayerDrafted } from "../budget/use-open-draft";
 import { Button, PictureButton } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text, useLayout } from "../design/styles";
@@ -43,11 +43,11 @@ import { useTick } from "./ticking";
 
 /** A task or an event opened as its document, in a layer: its head, each part tapped to change it,
  *  over its lines, typed as a space's list is, waiting for typing where it `waits`. A task turned
- *  into a note shows its notebook, and a budget item its own document, as the draft open has it. */
+ *  into a note shows its notebook, and a budget item its own document. */
 export function ItemDocument({ itemId, waits }: { itemId: string; waits?: Waits }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
-  const drafted = useDrafted();
+  const drafted = useLayerDrafted();
   const item = drafted?.items.get(itemId) ?? state.items.get(itemId);
   if (!item) return <Gone onClose={close} />;
   if (item.kind === ItemKind.NOTE) return <NotebookLayer spaceId={item.spaceId} noteId={item.id} />;

@@ -297,7 +297,7 @@ export function TaskList({
                   : undefined
               }
               onTick={(done) => onTick(item.id, done)}
-              onOpen={isBill(item) ? undefined : () => onOpenTask(item.id)}
+              onOpen={() => onOpenTask(item.id)}
               onChange={
                 item.kind === ItemKind.NOTE || isBill(item)
                   ? undefined
