@@ -26,7 +26,7 @@ import { CalendarTitleRow } from "./calendar-title-row";
 import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayBesideList } from "./day-page";
-import { CalendarMoves, Moving, useCalendarMoves } from "./moving";
+import { CalendarMoves, PrintedInPlace, useCalendarMoves } from "./moving";
 import { narrowedView, paperOf, withPaper } from "./paper-pile";
 
 /** The household's calendar on a day, a week or a month, today's day when Foyer starts, kept while
@@ -40,7 +40,7 @@ export function CalendarScreen() {
   const newToday = useToday();
   const [today, setToday] = useState(newToday);
   const view: CalendarView = { span: place.span, date: place.date ?? today, page: place.page };
-  const { go, moves } = useCalendarMoves(view, wide);
+  const { go, moves, printing } = useCalendarMoves(view, wide);
   const [daySpread, setDaySpread] = useState<Spread>("beside");
   const [laidWide, setLaidWide] = useState(wide);
   if (laidWide !== wide) {
@@ -68,7 +68,7 @@ export function CalendarScreen() {
     else go({ ...view, date: newToday }, () => setToday(newToday), "turningOver");
   }, [newToday, go]);
   return (
-    <CalendarMoves moves={moves}>
+    <CalendarMoves moves={moves} printing={printing}>
       <CaptureFrom
         date={
           view.span === "day" ? view.date : (captureDayOf(view.span, view.date, today) ?? undefined)
@@ -120,9 +120,9 @@ function CalendarDay({
       list={
         <>
           <Printed>
-            <Moving>
+            <PrintedInPlace>
               <DayTasks day={day} today={today} onOpenItem={open} />
-            </Moving>
+            </PrintedInPlace>
           </Printed>
           {spread !== "beside" ? null : <CaptureAtFoot inset={margin} />}
         </>

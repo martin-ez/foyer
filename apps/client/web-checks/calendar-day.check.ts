@@ -12,32 +12,17 @@ import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
 import {
-  addTask,
+  addTaskOnDay,
   bundleBuildTimeout,
   closeItem,
   itemLayer,
   openSpaceOfItsOwn,
-  openTaskDetails,
-  pickTaskWhen,
-  todayInBrowser,
   viewTitle,
 } from "./tasks";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
-
-async function addTaskOnDay(page: Page, days: number, time = ""): Promise<string> {
-  const title = await addTask(page);
-  await openTaskDetails(page, title);
-  const [year = 0, month = 1, day = 1] = (await todayInBrowser(page)).split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-  await pickTaskWhen(page, date, time || undefined);
-  await page.getByRole("button", { name: "Save" }).click();
-  await closeItem(page, title);
-  await saved(page);
-  return title;
-}
 
 function dayTasks(page: Page, day: string) {
   return page.getByRole("list", { name: `Tasks for ${day}` });

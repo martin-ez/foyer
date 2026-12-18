@@ -29,7 +29,7 @@ import type { CalendarView } from "./calendar-view";
 import { CalendarWeek } from "./calendar-week";
 import { DayOnPhone } from "./day-page";
 import { countOnDay, eventsOnDay } from "./day-stickers";
-import { Moving, useAhead, usePinchMoves } from "./moving";
+import { PrintedInPlace, useAhead, usePinchMoves } from "./moving";
 import { dayPageLine, type Paper, paperOf, papers, withPaper } from "./paper-pile";
 import { PileCard, type PileFace, paperNames } from "./pile-card";
 import { useMinute } from "./use-minute";
@@ -137,13 +137,13 @@ function DayList({
       <CalendarTitleRow view={{ span: "day", date: day }} today={today} onView={onView} />
       <SwipesDays onStep={step}>
         <Printed>
-          <Moving>
+          <PrintedInPlace>
             {day === today ? (
               <TodayList today={today} onOpenItem={open} />
             ) : (
               <DayTasks day={day} today={today} onOpenItem={open} />
             )}
-          </Moving>
+          </PrintedInPlace>
         </Printed>
       </SwipesDays>
     </View>

@@ -1,13 +1,34 @@
 import { type Box, calendarLayout, firstDayOfWeek, type PageSize } from "@foyer/shared";
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, type HostInstance, Platform, StyleSheet, View } from "react-native";
+import {
+  createContext,
+  memo,
+  type ReactNode,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  Animated,
+  type GestureResponderEvent,
+  type GestureResponderHandlers,
+  type HostInstance,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Canvas } from "react-native-skia";
 import { afterNextPaint, moveAt, reducingMotion, useReduceMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
+import { PaperDrag } from "../design/paper-drag";
 import { holdMoving } from "../design/stillness";
 import { clipped } from "../design/styles";
-import { paces, travelPace } from "../design/tokens";
+import { colours, letGoPoints, paces, travelPace } from "../design/tokens";
 import { addDays } from "../page/calendar-date";
+import { DeskDrawing } from "../page/desk-drawing";
 import { pageIdOf, sizeOf } from "../page/open-page";
 import {
   type FittedPage,
@@ -21,6 +42,7 @@ import {
   UnderTheLeaf,
   usePageTurning,
 } from "../page/page-turning";
+import type { Camera } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
 import {
   type CalendarMove,
@@ -31,7 +53,7 @@ import {
   type Rect,
   unmoved,
 } from "./calendar-moves";
-import { type CalendarSpan, type CalendarView, calendarPage } from "./calendar-view";
+import { type CalendarSpan, type CalendarView, calendarPage, stepCalendar } from "./calendar-view";
 
 const useNativeDriver = Platform.OS !== "web";
 
@@ -78,7 +100,39 @@ export type Moves = {
   /** Starts the next move to another span from `rect`, where two fingers let go of the paper: the
    *  page they gathered, or the day they opened. */
   from: (rect: Rect) => void;
+  /** The view the Calendar shows. */
+  shown: CalendarView;
+  /** How far the paper a finger swipes lies to the right, in its own widths, with the papers before
+   *  and after it lying beside it: -1 once the next has come into its place, 1 the one before. */
+  swiped: Animated.Value;
+  /** The view of the paper a finger swipes along, until the paper it brought in lies in place. */
+  swiping: CalendarView | null;
+  /** What a finger swiping the paper along does. */
+  swipe: Swipe;
 };
+
+/** A paper swiped along: from `view`'s, to the one before or after it, which `onView` shows. */
+export type SwipedFrom = { view: CalendarView; onView: (view: CalendarView) => void };
+
+/** What a finger swiping the Calendar's paper along does. */
+export type Swipe = {
+  /** Whether the paper is moving on its own after a swipe, or the one it brought in is still being
+   *  drawn, so a touch would stop it where it is. */
+  catches: () => boolean;
+  /** Takes hold of the paper `from` where it lies, `width` points wide on the screen, for a swipe
+   *  that touched at `since` and has gone `dx` points by `time`, in milliseconds. */
+  hold: (from: SwipedFrom, width: number, dx: number, time: number, since: number) => void;
+  /** Moves the paper with the swipe, `dx` points sideways since the finger touched, at `time`. */
+  follow: (dx: number, time: number) => void;
+  /** Lets go of the paper at `time`, at the finger's speed: the paper beside it comes the rest of
+   *  the way in, or it falls back. */
+  letGo: (time: number) => void;
+};
+
+/** How the desk's printing of the view's day, such as its list, changes in place as the view moves
+ *  along: `gone` fades it from 0 to 1, then the next day's prints top to bottom as `printed` goes
+ *  from 0 to 1. */
+export type DeskPrinting = { gone: Motion; printed: Motion };
 
 /** How the Calendar goes to the next view: `moving` there as the move between them shows,
  *  `turningOver` the shown page to the next view's when it's along from it, or `inPlace`, showing it
@@ -91,24 +145,30 @@ export type PageTurn = { view: CalendarView; stage: "turning" | "turned" | "lyin
 
 const MovesContext = createContext<Moves | null>(null);
 
-/** Moves the Calendar from the view `shown` to the next one as `go` is told, in every view that
- *  lays its papers in `Moving` and `MovingPaper` under `moves`, then calls `show` where the move
- *  says, or as `go`'s `how` says otherwise. */
+const DeskPrintingContext = createContext<DeskPrinting | null>(null);
+
+/** Moves the Calendar from the view `shown` to the next one as `go` is told, in the papers laid in
+ *  `Moving` and `MovingPaper` under `moves` and the day `PrintedInPlace` under `printing`, then
+ *  calls `show` where the move says, or as `go`'s `how` says otherwise. */
 export function useCalendarMoves(
   shown: CalendarView,
   wide: boolean,
 ): {
   go: (next: CalendarView, show: () => void, how?: GoesHow) => void;
   moves: Moves;
+  printing: DeskPrinting;
 } {
   const [zooming, setZooming] = useState<Zoom | null>(null);
   const [turning, setTurning] = useState<PageTurn | null>(null);
+  const [swiping, setSwiping] = useState<CalendarView | null>(null);
   const dissolves = useReduceMotion();
   const latest = useRef({ shown, wide });
   latest.current = { shown, wide };
-  const [mover] = useState(() => new Mover(latest, setZooming, setTurning));
+  const [mover] = useState(() => new Mover(latest, { setZooming, setTurning, setSwiping }));
   const drawn = drawnKey(shown);
   useEffect(() => mover.drawn(drawn), [mover, drawn]);
+  useEffect(() => () => mover.stop(), [mover]);
+  const { span, date, page } = shown;
   const moves = useMemo<Moves>(
     () => ({
       along: mover.along,
@@ -123,10 +183,15 @@ export function useCalendarMoves(
       paper: mover.paper,
       laid: mover.laid,
       from: mover.from,
+      shown: { span, date, page },
+      swiped: mover.swiped.value,
+      swiping,
+      swipe: mover.swipe,
     }),
-    [mover, zooming, turning, dissolves],
+    [mover, zooming, turning, dissolves, span, date, page, swiping],
   );
-  return { go: mover.go, moves };
+  const printing = useMemo(() => ({ gone: mover.gone, printed: mover.printed }), [mover]);
+  return { go: mover.go, moves, printing };
 }
 
 type Latest = { shown: CalendarView; wide: boolean };
@@ -135,11 +200,32 @@ type Going = { view: CalendarView; show: () => void };
 
 type Phase = "rest" | "out" | "landing" | "in" | "turned";
 
+type Told = {
+  setZooming: (zoom: Zoom | null) => void;
+  setTurning: (turning: PageTurn | null) => void;
+  setSwiping: (swiping: CalendarView | null) => void;
+};
+
+const swipeRests = [-1, 0, 1] as const;
+
 class Mover {
   readonly along = new Motion(0);
   readonly zoom = new Animated.Value(1);
   readonly turn = new Animated.Value(0);
   readonly ruled = new Animated.Value(0);
+  readonly gone = new Motion(0);
+  readonly printed = new Motion(1);
+  readonly swiped = new PaperDrag(0, {
+    rests: () => swipeRests,
+    letGoAt: letGoPoints.turn,
+    onRest: (rest) => this.#swipeRested(rest),
+  });
+  #swipedFrom: SwipedFrom | null = null;
+  #swiping: CalendarView | null = null;
+  #swipedTo: CalendarView | null = null;
+  #arrivedBySwipe = false;
+  #fading = false;
+  #unprinted = false;
   #turningTo: Going | null = null;
   #turnedTo: CalendarView | null = null;
   #phase: Phase = "rest";
@@ -157,17 +243,102 @@ class Mover {
   #goes = 0;
   #from: Rect | null = null;
   readonly latest: { current: Latest };
-  readonly setZooming: (zoom: Zoom | null) => void;
-  readonly setTurning: (turning: PageTurn | null) => void;
+  readonly told: Told;
 
-  constructor(
-    latest: { current: Latest },
-    setZooming: (zoom: Zoom | null) => void,
-    setTurning: (turning: PageTurn | null) => void,
-  ) {
+  constructor(latest: { current: Latest }, told: Told) {
     this.latest = latest;
-    this.setZooming = setZooming;
-    this.setTurning = setTurning;
+    this.told = told;
+  }
+
+  setZooming(zoom: Zoom | null) {
+    this.told.setZooming(zoom);
+  }
+
+  setTurning(turning: PageTurn | null) {
+    this.told.setTurning(turning);
+  }
+
+  readonly swipe: Swipe = {
+    catches: () => this.swiped.moving || this.#landingSwiped(),
+    hold: (from, width, dx, time, since) => {
+      const catching = this.swipe.catches();
+      if (this.#landingSwiped()) this.#lieOpen();
+      const busy = this.#phase !== "rest" || this.#zooming !== null || this.#turningTo !== null;
+      if (!catching && busy) return;
+      this.#swipedFrom = from;
+      this.#setSwiping(from.view);
+      if (catching) this.#printAgain();
+      this.swiped.hold(width, dx, time, since);
+    },
+    follow: (dx, time) => this.swiped.follow(dx, time),
+    letGo: (time) => {
+      if (!this.swiped.held) return;
+      if (this.swiped.letGo(time) !== 0) this.#fadePrinting();
+    },
+  };
+
+  stop() {
+    this.#stopLanding();
+    this.#stopWaiting();
+    this.swiped.restAt(0);
+    this.gone.stop();
+    this.printed.stop();
+  }
+
+  #swipeRested(rest: number) {
+    const from = this.#swipedFrom;
+    this.#swipedFrom = null;
+    if (rest === 0 || !from) {
+      this.#endSwipe();
+      return;
+    }
+    const next = stepCalendar(from.view, rest < 0 ? 1 : -1);
+    this.#swipedTo = next;
+    from.onView(next);
+    if (this.#swipedTo !== next) return;
+    this.#swipedTo = null;
+    this.#endSwipe();
+    this.#printAgain();
+  }
+
+  #landingSwiped() {
+    return this.#arrivedBySwipe && this.#phase === "turned";
+  }
+
+  #setSwiping(view: CalendarView | null) {
+    if (this.#swiping === view) return;
+    this.#swiping = view;
+    this.told.setSwiping(view);
+  }
+
+  #endSwipe() {
+    this.#swipedFrom = null;
+    this.#arrivedBySwipe = false;
+    this.swiped.restAt(0);
+    this.#setSwiping(null);
+  }
+
+  #fadePrinting(then?: () => void) {
+    this.#fading = true;
+    this.gone.to(1, paces.fade, () => then?.());
+  }
+
+  #printAgain() {
+    this.#fading = false;
+    this.gone.to(0, paces.print);
+  }
+
+  #unprint() {
+    this.#fading = false;
+    this.#unprinted = true;
+    this.printed.set(0);
+    this.gone.set(0);
+  }
+
+  #printArrived() {
+    if (!this.#unprinted) return;
+    this.#unprinted = false;
+    this.printed.to(1, reducingMotion() ? paces.dissolve : paces.print);
   }
 
   #movedTo(phase: Phase) {
@@ -180,6 +351,17 @@ class Mover {
   }
 
   go = (next: CalendarView, show: () => void, how: GoesHow = "moving") => {
+    const swipedTo = this.#swipedTo;
+    this.#swipedTo = null;
+    if (swipedTo && how === "moving" && drawnKey(swipedTo) === drawnKey(next)) {
+      this.#endTurn();
+      this.#endAlong();
+      this.#endZoom();
+      this.#goes += 1;
+      this.#arriveSwiped({ view: next, show });
+      return;
+    }
+    this.#endSwipe();
     this.#endTurn();
     const { shown, wide } = this.latest.current;
     const from = this.#from;
@@ -274,11 +456,17 @@ class Mover {
     this.#target = next;
     if (this.#phase === "out") return;
     this.#movedTo("out");
-    this.along.to(-way, paces.alongOut, ({ finished }) => {
+    let left = 2;
+    const out = () => {
+      left -= 1;
       const target = this.#target;
-      if (!finished || this.#phase !== "out" || !target) return;
+      if (left > 0 || this.#phase !== "out" || !target) return;
       this.#target = null;
       this.#arrive(target, way);
+    };
+    this.#fadePrinting(out);
+    this.along.to(-way, paces.alongOut, ({ finished }) => {
+      if (finished) out();
     });
   }
 
@@ -290,7 +478,26 @@ class Mover {
     this.#drawnYet = false;
     this.#unlaid = new Set(this.#papers);
     this.along.set(move?.kind === "along" ? move.way : way);
+    this.#unprint();
     next.show();
+    this.#stopLanding();
+    this.#landing = setTimeout(() => this.#land(), landWithinMilliseconds);
+  }
+
+  #arriveSwiped(next: Going) {
+    this.#arrivedBySwipe = true;
+    this.turn.stopAnimation();
+    this.turn.setValue(1);
+    this.ruled.stopAnimation();
+    this.ruled.setValue(1);
+    this.#turnedTo = next.view;
+    this.#movedTo("turned");
+    this.#arrived = drawnKey(next.view);
+    this.#drawnYet = false;
+    this.#unlaid = new Set(this.#papers);
+    this.#unprint();
+    next.show();
+    this.setTurning({ view: next.view, stage: "turned" });
     this.#stopLanding();
     this.#landing = setTimeout(() => this.#land(), landWithinMilliseconds);
   }
@@ -323,6 +530,7 @@ class Mover {
   }
 
   #settle() {
+    this.#printArrived();
     this.#movedTo("in");
     this.along.to(0, paces.alongIn, ({ finished }) => {
       if (!finished || this.#phase !== "in") return;
@@ -398,9 +606,11 @@ class Mover {
 
   #lieOpen() {
     const view = this.#turnedTo;
+    this.#printArrived();
     this.#stopLanding();
     this.#unlaid.clear();
     this.#movedTo("rest");
+    if (this.#arrivedBySwipe) this.#endSwipe();
     if (!view) return;
     this.setTurning({ view, stage: "lying" });
     moveAt(this.ruled, 0, paces.fade, useNativeDriver).start(({ finished }) => {
@@ -411,6 +621,7 @@ class Mover {
   }
 
   #endTurn() {
+    this.#printArrived();
     const turning = this.#turningTo;
     if (!turning && !this.#turnedTo) return;
     this.#turningTo = null;
@@ -422,6 +633,7 @@ class Mover {
       this.#unlaid.clear();
       this.#movedTo("rest");
     }
+    if (this.#arrivedBySwipe) this.#endSwipe();
     turning?.show();
     this.setTurning(null);
   }
@@ -441,6 +653,8 @@ class Mover {
   }
 
   #endAlong() {
+    if (this.#fading) this.#printAgain();
+    this.#printArrived();
     this.#stopLanding();
     this.#unlaid.clear();
     this.along.set(0);
@@ -454,9 +668,21 @@ function drawnKey(view: CalendarView): string {
   return `${view.span} ${view.date} ${view.page ?? false}`;
 }
 
-/** Lets the views inside move as `moves` says. */
-export function CalendarMoves({ moves, children }: { moves: Moves; children: ReactNode }) {
-  return <MovesContext value={moves}>{children}</MovesContext>;
+/** Lets the views inside move as `moves` says, and print their day in place as `printing` says. */
+export function CalendarMoves({
+  moves,
+  printing,
+  children,
+}: {
+  moves: Moves;
+  printing: DeskPrinting;
+  children: ReactNode;
+}) {
+  return (
+    <MovesContext value={moves}>
+      <DeskPrintingContext value={printing}>{children}</DeskPrintingContext>
+    </MovesContext>
+  );
 }
 
 /** What gives the view the Calendar is heading to while it moves along, if it's on the same paper as
@@ -496,14 +722,45 @@ export function Moving({ children }: { children: ReactNode }) {
   );
 }
 
-/** The Calendar's page, `children`, on a page of `size` whose days lie where `dayAt` says. It
- *  slides off and on as the view moves along, and coming from another span it grows out of its
- *  day's box there, or shrinks its day into where that page lay. */
+const fadesAway: MovedLook = { opacity: { at: [0, 1], is: [1, 0] } };
+const unprints: MovedLook = { scaleY: { at: [0, 1], is: [1, 0] } };
+const dissolvesIn: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
+const unseen: MovedLook = { opacity: { at: [0, 1], is: [0, 0] } };
+const still: MovedLook = {};
+
+/** What the desk prints of the Calendar's day, such as its list: as the view moves along, it fades,
+ *  then prints the next day's in place, top to bottom, since the desk never moves. */
+export function PrintedInPlace({ children }: { children: ReactNode }) {
+  const printing = use(DeskPrintingContext);
+  const dissolves = useReduceMotion();
+  if (!printing) return <View style={styles.fill}>{children}</View>;
+  const { gone, printed } = printing;
+  return (
+    <View style={styles.fill}>
+      <MovedView motion={gone} look={fadesAway} style={styles.fill}>
+        <MovedView motion={printed} look={dissolves ? dissolvesIn : still} style={styles.fill}>
+          {children}
+        </MovedView>
+      </MovedView>
+      <MovedView motion={printed} look={dissolves ? unseen : unprints} style={styles.unprinted}>
+        {null}
+      </MovedView>
+    </View>
+  );
+}
+
+/** The Calendar's page of `view`, `children`, on a page of `size` whose days lie where `dayAt`
+ *  says. It slides off and on as the view moves along, grows out of or shrinks into another span's
+ *  day, and follows a finger swiping it along to the page beside it, which `onView` then shows. */
 export function MovingPaper({
+  view,
+  onView,
   size,
   dayAt,
   children,
 }: {
+  view: CalendarView;
+  onView: (view: CalendarView) => void;
   size: PageSize;
   dayAt?: (date: string) => Box | undefined;
   children: ReactNode;
@@ -519,7 +776,7 @@ export function MovingPaper({
     y: new Animated.Value(0),
     scale: new Animated.Value(1),
   }));
-  const [width, setWidth] = useState(0);
+  const [{ width, height }, setBox] = useState({ width: 0, height: 0 });
   const [fitted, setFitted] = useState<FittedPage | null>(null);
   const latest = useRef({ size, dayAt, fitted });
   latest.current = { size, dayAt, fitted };
@@ -584,9 +841,48 @@ export function MovingPaper({
     });
   }, [zooming, waitsForFit, width, start, grows]);
 
-  const turning = useTurningOver(moves) ?? outerTurning;
+  const swiping = useCalendarSwipes(moves, view, onView, width);
+  const turning = swiping.turning ?? outerTurning;
   const ruledOver = useMemo(() => turning && { ...turning, moving: true }, [turning]);
   const turn = moves?.turning ?? null;
+  const besides = useBesides(moves, view);
+  const swiped = moves?.swiped;
+  const swipedStyle = useMemo(
+    () =>
+      swiped && width > 0
+        ? {
+            transform: [
+              {
+                translateX: swiped.interpolate({
+                  inputRange: [-1, 1],
+                  outputRange: [-width, width],
+                }),
+              },
+            ],
+          }
+        : null,
+    [swiped, width],
+  );
+  const scale = fitted && size.width > 0 ? fitted.width / size.width : 0;
+  const { left: pageLeft = 0, top: pageTop = 0, deskHeight = 0 } = fitted ?? {};
+  const papersBeside = useMemo(
+    () =>
+      besides && scale > 0
+        ? ([-1, 1] as const).map((way) => (
+            <PaperBeside
+              key={way}
+              view={stepCalendar(besides, way)}
+              left={way * width}
+              top={height - deskHeight}
+              width={width}
+              height={deskHeight}
+              camera={{ x: pageLeft, y: pageTop, scale }}
+              catching={swiping.catching}
+            />
+          ))
+        : null,
+    [besides, scale, width, height, deskHeight, pageLeft, pageTop, swiping.catching],
+  );
   const content = (
     <PageTurningContext value={turning}>
       <PageFitContext value={fitting}>{children}</PageFitContext>
@@ -597,28 +893,76 @@ export function MovingPaper({
     <View
       ref={box}
       style={[styles.fill, zooming ? null : styles.clipped]}
-      onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+      onLayout={({ nativeEvent }) =>
+        setBox({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
+      }
     >
       <MovedView motion={moves.along} look={alongLook(moves, width)} style={styles.fill}>
-        <Animated.View style={[styles.fill, grownStyle(moves, grows)]}>
-          {content}
-          {turn && fitted ? (
-            <Animated.View
-              style={[styles.over, { opacity: turn.stage === "turning" ? 0 : moves.ruled }]}
-            >
-              <UnderTheLeaf
-                turning={ruledOver}
-                frame={{
-                  camera: { x: fitted.left, y: fitted.top, scale: fitted.width / size.width },
-                  size,
-                }}
-              />
-            </Animated.View>
-          ) : null}
+        <Animated.View style={[styles.fill, swipedStyle]}>
+          {papersBeside}
+          <Animated.View style={[styles.fill, grownStyle(moves, grows)]}>
+            {content}
+            {turn && fitted ? (
+              <Animated.View
+                style={[styles.over, { opacity: turn.stage === "turning" ? 0 : moves.ruled }]}
+              >
+                <UnderTheLeaf
+                  turning={ruledOver}
+                  frame={{
+                    camera: { x: fitted.left, y: fitted.top, scale: fitted.width / size.width },
+                    size,
+                  }}
+                />
+              </Animated.View>
+            ) : null}
+          </Animated.View>
         </Animated.View>
       </MovedView>
     </View>
   );
+}
+
+const PaperBeside = memo(function PaperBeside({
+  view,
+  left,
+  top,
+  width,
+  height,
+  camera,
+  catching,
+}: {
+  view: CalendarView;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  camera: Camera;
+  catching: GestureResponderHandlers | undefined;
+}) {
+  const { state } = useHousehold();
+  const page = calendarPage(view);
+  const pageId = pageIdOf(page);
+  const { width: pageWidth, height: pageHeight } = sizeOf(page, state.pages);
+  const size = useMemo(() => ({ width: pageWidth, height: pageHeight }), [pageWidth, pageHeight]);
+  const ruling = useMemo(() => calendarLayout(pageId, size)?.ruling, [pageId, size]);
+  const drawing = useMemo(
+    () => <DeskDrawing page={size} ruling={ruling} camera={camera} bare />,
+    [size, ruling, camera],
+  );
+  return (
+    <View aria-hidden {...catching} style={[styles.beside, { left, top, width, height }]}>
+      <Canvas style={styles.fill}>{drawing}</Canvas>
+    </View>
+  );
+});
+
+function useBesides(moves: Moves | null, view: CalendarView): CalendarView | null {
+  const swiping = moves?.swiping ?? null;
+  return swiping && samePaper(swiping, view) ? swiping : null;
+}
+
+function samePaper(one: CalendarView, other: CalendarView): boolean {
+  return one.span === other.span && (one.page ?? false) === (other.page ?? false);
 }
 
 function spanBox(
@@ -639,13 +983,26 @@ function spanBox(
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function useTurningOver(moves: Moves | null): PageTurning | null {
+type CalendarSwipes = {
+  turning: PageTurning | null;
+  catching: GestureResponderHandlers | undefined;
+};
+
+function useCalendarSwipes(
+  moves: Moves | null,
+  view: CalendarView,
+  onView: (view: CalendarView) => void,
+  width: number,
+): CalendarSwipes {
   const { state } = useHousehold();
   const to = moves?.turning?.view ?? null;
   const moving = moves?.turning != null && moves.turning.stage !== "lying";
   const turn = moves?.turn;
-  return useMemo(() => {
-    if (!turn) return null;
+  const swipe = moves?.swipe;
+  const latest = useRef({ view, onView, width });
+  latest.current = { view, onView, width };
+  const turning = useMemo<PageTurning | null>(() => {
+    if (!turn || !swipe) return null;
     const page = to && calendarPage(to);
     const size = page && sizeOf(page, state.pages);
     const ruling = page && size ? calendarLayout(pageIdOf(page), size)?.ruling : undefined;
@@ -654,15 +1011,30 @@ function useTurningOver(moves: Moves | null): PageTurning | null {
       moving,
       byFinger: false,
       next: size ? { size, ruling } : undefined,
-      canGoBack: false,
-      canGoOn: false,
-      swipes: false,
-      catches: () => false,
-      hold: () => {},
-      follow: () => {},
-      letGo: () => {},
+      canGoBack: true,
+      canGoOn: true,
+      swipes: true,
+      catches: swipe.catches,
+      hold: (_pageWidth, dx, time, since) =>
+        swipe.hold(latest.current, latest.current.width, dx, time, since),
+      follow: swipe.follow,
+      letGo: swipe.letGo,
     };
-  }, [to, moving, turn, state.pages]);
+  }, [to, moving, turn, swipe, state.pages]);
+  const catching = useMemo(() => {
+    if (!swipe) return undefined;
+    const letGo = ({ nativeEvent }: GestureResponderEvent) => swipe.letGo(nativeEvent.timestamp);
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: ({ nativeEvent: { timestamp } }) =>
+        swipe.hold(latest.current, latest.current.width, 0, timestamp, timestamp),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: ({ nativeEvent }, { dx }) => swipe.follow(dx, nativeEvent.timestamp),
+      onPanResponderRelease: letGo,
+      onPanResponderTerminate: letGo,
+    }).panHandlers;
+  }, [swipe]);
+  return { turning, catching };
 }
 
 type Grows = { x: Animated.Value; y: Animated.Value; scale: Animated.Value };
@@ -698,4 +1070,11 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   clipped,
   over: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
+  beside: { position: "absolute" },
+  unprinted: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colours.surface,
+    transformOrigin: "50% 100%",
+    pointerEvents: "none",
+  },
 });

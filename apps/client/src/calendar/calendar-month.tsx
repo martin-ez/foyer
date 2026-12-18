@@ -159,7 +159,7 @@ function MonthPage({
       days={layout?.days}
       onView={onView}
     >
-      <MovingPaper size={size} dayAt={dayAt}>
+      <MovingPaper view={{ span: "month", date: picked }} onView={onView} size={size} dayAt={dayAt}>
         <PageView
           page={page}
           ruling={layout?.ruling}

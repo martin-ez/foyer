@@ -321,6 +321,7 @@ function OpensDay({
   const press = useStickerDrag(
     { dragged: () => {}, dropped: () => {}, tapped: () => onOpen?.(), cancelled: () => {} },
     true,
+    "never",
   );
   const opens = onOpen !== undefined;
   return (

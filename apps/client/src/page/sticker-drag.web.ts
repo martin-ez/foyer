@@ -15,8 +15,9 @@ export const tapSlop = 4;
 export const holdSlop = 6;
 
 /** Lets a pointer drag or tap a sticker on a page drawn on the web. A mouse or a pen takes it as it
- *  presses, a finger as `lifts` says, and the page follows a finger until then, though the sticker
- *  keeps its tap. A second finger leaves it to the page to pinch. Returns the sticker's props. */
+ *  presses, a finger as `lifts` says, and the page follows a finger until then, or always where it
+ *  lifts it `never`, though the sticker keeps its tap. A second finger leaves it to the page to
+ *  pinch. Returns the sticker's props. */
 export function useStickerDrag(
   gestures: StickerGestures,
   enabled: boolean,
@@ -111,7 +112,7 @@ export function useStickerDrag(
     ];
     const pressed = (event: PointerEvent) => {
       if (event.button !== 0 || held || !event.isPrimary) return;
-      const waits = lifts === "once held" && event.pointerType === "touch";
+      const waits = lifts !== "at once" && event.pointerType === "touch";
       if (waits) takeTap(event);
       else {
         event.stopPropagation();
@@ -126,7 +127,7 @@ export function useStickerDrag(
         grab: { x: (event.clientX - left) / scale(), y: (event.clientY - top) / scale() },
         waited: waits,
         lifted: false,
-        timer: waits ? setTimeout(lift, holdToLift) : null,
+        timer: waits && lifts === "once held" ? setTimeout(lift, holdToLift) : null,
       };
       for (const [type, listener, options] of following) {
         document.addEventListener(type, listener as EventListener, options);

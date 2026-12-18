@@ -65,7 +65,7 @@ export function DayBesideList({
       onTurn={() => page.onShow(addDays(ahead({ span: "day", date: page.day }).date, 1))}
     >
       <PinchesBetweenPapers view={{ span: "day", date: page.day }} size={size} onView={onView}>
-        <MovingPaper size={size}>
+        <MovingPaper view={{ span: "day", date: page.day }} onView={onView} size={size}>
           <DayPage {...page} />
         </MovingPaper>
       </PinchesBetweenPapers>
@@ -109,7 +109,7 @@ export function DayOnPhone({
         size={size}
         onView={onView}
       >
-        <MovingPaper size={size}>
+        <MovingPaper view={{ span: "day", date: page.day, page: true }} onView={onView} size={size}>
           <DayPage {...page} />
         </MovingPaper>
       </PinchesBetweenPapers>
