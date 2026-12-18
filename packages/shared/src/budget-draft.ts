@@ -130,7 +130,8 @@ function itemChanges(now: Item, then: Item, today: string): ItemFields | null {
   if (then.repeat !== now.repeat) item.repeat = then.repeat;
   if (then.paidByHand !== now.paidByHand) item.paidByHand = then.paidByHand;
   if (then.position !== now.position) item.position = then.position;
-  const from = now.date !== "" && now.date < today ? now.date : today;
+  const byHandAgain = then.paidByHand && !now.paidByHand;
+  const from = !byHandAgain && now.date !== "" && now.date < today ? now.date : today;
   const date = dueDateFrom(then.date, then.repeat, from);
   if (date !== now.date) item.date = date;
   return Object.keys(item).length > 0 ? item : null;

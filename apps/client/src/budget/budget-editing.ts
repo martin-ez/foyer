@@ -20,6 +20,7 @@ import type {
   ListEdit,
 } from "../sync/household-sync";
 import { wordsAsLines } from "../tasks/document";
+import { dueOncePaidByHand } from "./budget-item";
 import type { DraftedBudget } from "./drafts";
 
 /** A Debt's balance on the day `on`, in minor units, and its yearly rate from then in hundredths of
@@ -33,7 +34,9 @@ export type BudgetEditor = {
   readonly drafted: DraftedBudget | null;
   editList(edits: readonly ListEdit[]): void;
   setAmount(itemId: string, amount: bigint): void;
-  setPaidByHand(itemId: string, paidByHand: boolean): void;
+  /** Whether someone pays an item, and when it's next due with it, from `today`, when one paid
+   *  automatically until then becomes paid by hand. */
+  setPaidByHand(itemId: string, paidByHand: boolean, today: string): void;
   /** How often an item comes, and when it's next due with it, given a `date`. */
   setRepeat(itemId: string, rule: RepeatRule, date?: string): void;
   /** When an item is next due, and how often it comes with it, given a `rule`. */
@@ -64,7 +67,7 @@ export function planEditor(sync: PlanSync, spaceId: string): BudgetEditor {
     drafted: null,
     editList: (edits) => sync.editList(spaceId, [...edits]),
     setAmount: (itemId, amount) => sync.setAmount(itemId, amount),
-    setPaidByHand: (itemId, paidByHand) => sync.setPaidByHand(itemId, paidByHand),
+    setPaidByHand: (itemId, paidByHand, today) => sync.setPaidByHand(itemId, paidByHand, today),
     setRepeat: (itemId, rule, date) => sync.setBudgetRepeat(itemId, rule, date),
     setDate: (itemId, date, rule) => sync.setBudgetDate(itemId, date, rule),
     setKind: (itemId, kind, date) => sync.setBudgetKind(itemId, kind, date),
@@ -90,7 +93,11 @@ export function draftEditor(
     drafted,
     editList: (edits) => change("changing the list", draftListChanges(edits, drafted)),
     setAmount: (itemId, amount) => item(itemId, "changing", { amount }),
-    setPaidByHand: (itemId, paidByHand) => item(itemId, "changing how", { paidByHand }),
+    setPaidByHand: (itemId, paidByHand, today) => {
+      const shown = drafted.items.get(itemId);
+      const date = paidByHand && shown ? dueOncePaidByHand(shown, today) : null;
+      item(itemId, "changing how", { paidByHand, ...(date ? { date } : {}) });
+    },
     setRepeat: (itemId, rule, date) =>
       item(itemId, "changing how often", { repeat: formatRepeat(rule), ...(date ? { date } : {}) }),
     setDate: (itemId, date, rule) =>

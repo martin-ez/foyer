@@ -1,4 +1,5 @@
 import { fromBinary } from "@bufbuild/protobuf";
+import { addDays } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import {
   type DeviceMessage,
@@ -557,6 +558,29 @@ test("changes a debt's balance and rate in place, and leaves them as they were w
   await expect(statement).toBeHidden();
   await expect(card.getByLabel("Balance today: $8,000", { exact: true })).toBeVisible();
   await expect(card.getByLabel("Yearly rate: 21.9%", { exact: true })).toBeVisible();
+});
+
+test("brings a bill paid automatically since weeks ago onto Today on its next due date once it's paid by hand, not overdue", async ({
+  page,
+}, testInfo) => {
+  const today = await todayInBrowser(page);
+  const weekly = { repeat: "FREQ=WEEKLY", date: addDays(today, -28) };
+  await addToBudget(page, [{ kind: BudgetKind.EXPENSE, title: "Water", cents: 3000n, ...weekly }]);
+  const water = await openFromBudget(page, "Expenses", "Water");
+  const due = await water.getByLabel(/^Next due: /).getAttribute("aria-label");
+
+  await water.getByRole("button", { name: "Paid: Automatically", exact: true }).click();
+  await page.getByRole("menuitem", { name: "By hand" }).click();
+  await expect(water.getByLabel("Paid: By hand", { exact: true })).toBeVisible();
+  await expect(water.getByLabel(due ?? "", { exact: true })).toBeVisible();
+  await closeItem(page, "Water");
+
+  await openToday(page);
+  const tasks = page.getByRole("list", { name: "Tasks for today" });
+  const bill = tasks.getByRole("listitem").filter({ hasText: "Water" });
+  await expect(bill).toContainText("$30");
+  await expect(bill).not.toContainText("since");
+  await saveScreenshot(page, testInfo, "budget-paid-by-hand-today");
 });
 
 test("changes a budget item's amount, who pays it, when it's next due, how often it comes and its kind from its document, kept after a reload", {

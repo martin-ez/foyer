@@ -541,7 +541,7 @@ function RowOf({
                   highlighted={chosen}
                   onPress={() => {
                     onDone();
-                    if (!chosen) editor.setPaidByHand(item.id, byHand);
+                    if (!chosen) editor.setPaidByHand(item.id, byHand, today);
                   }}
                 />
               );
