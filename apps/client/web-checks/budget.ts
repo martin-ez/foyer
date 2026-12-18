@@ -21,13 +21,15 @@ declare global {
 }
 
 /** A budget item to add: what it is, its name, and what it comes to each month, in cents, due on
- *  `date`, or the first of December 2026, unless it's a Budget, and paid by hand or not. */
+ *  `date`, or the first of December 2026, unless it's a Budget, paid by hand or not, and for a Debt
+ *  a lender's `statement`: its day, its balance in cents and its yearly rate in hundredths of a %. */
 export type BudgetLine = {
   kind: BudgetKind;
   title: string;
   cents: bigint;
   date?: string;
   paidByHand?: boolean;
+  statement?: { on: string; balance: bigint; rate: number };
 };
 
 /** One of the household's own headings in a kind of the Budget's list, as a heading 2. */
@@ -74,12 +76,16 @@ export async function addToBudget(
       const date = kind === BudgetKind.BUDGET ? "" : (line.date ?? "2026-12-01");
       const itemId = newId();
       const item = { itemId, kind: ItemKind.BUDGET, spaceId, title, budgetKind: kind };
+      const statement: ChangeInit[] = line.statement
+        ? [{ case: "debtSetStatement", value: { statementId: newId(), itemId, ...line.statement } }]
+        : [];
       return [
         {
           case: "itemCreate",
           value: { ...item, amount: cents, repeat: "FREQ=MONTHLY", date, paidByHand },
         },
         { case: "itemSetPosition", value: { itemId, position } },
+        ...statement,
       ];
     });
     await push(page, changes);
