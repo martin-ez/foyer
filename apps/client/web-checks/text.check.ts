@@ -8,11 +8,19 @@ import {
   test,
   type WebSocketRoute,
 } from "@playwright/test";
-import { notebookPrint } from "../src/design/tokens";
+import { holdToLift, notebookPrint } from "../src/design/tokens";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { fingerOn } from "./moving";
-import { chooseGuides, expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
+import { fingerOn, middleOf, onPhone } from "./moving";
+import {
+  chooseGuides,
+  expectOnFreshPage,
+  freshPage,
+  newNote,
+  notePage,
+  openNotebookOf,
+  tapThePaper,
+} from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -23,6 +31,7 @@ import {
   createSpace,
   drag,
   itemLayer,
+  lyingStill,
   openApp,
   openFromList,
   openSpaceOfItsOwn,
@@ -361,4 +370,54 @@ test("sets text typed on a note's page on its guides: across the page, narrowed 
   const moved = await boxOf(swap);
   expect((moved.x - narrowed.x) / (square * scale)).toBeCloseTo(1, 1);
   expect((moved.y - narrowed.y) / (square * scale)).toBeCloseTo(2, 1);
+});
+
+test("turns a note's page under a finger that moves as soon as it touches typed text, and lifts the text once the finger has held it", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwn(page);
+  await openNotebookOf(page, space);
+  const note = `Garden ${Date.now()}`;
+  const words = "Seed swap at the church hall";
+  await newNote(page, note, words);
+  const typed = textGroupNamed(page, words);
+  await lyingStill(notePage(page, note, 1));
+  const before = await boxOf(typed);
+  const finger = await fingerOn(page);
+
+  const from = middleOf(before);
+  await finger.down(from);
+  for (let step = 1; step <= 12; step++) await finger.move({ x: from.x - step * 20, y: from.y });
+  await finger.up(200);
+  if (onPhone(page)) {
+    await expect(freshPage(page)).toBeVisible();
+    const back = middleOf(await boxOf(freshPage(page)));
+    await finger.down(back);
+    for (let step = 1; step <= 12; step++) await finger.move({ x: back.x + step * 20, y: back.y });
+    await finger.up(200);
+    await expect(notePage(page, note, 1)).toBeVisible();
+  }
+  await lyingStill(notePage(page, note, 1));
+  const after = await boxOf(typed);
+  expect(Math.abs(after.x - before.x)).toBeLessThan(1);
+  expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+  await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+
+  const held = middleOf(after);
+  await finger.down(held);
+  await page.waitForTimeout(holdToLift + 200);
+  for (let step = 1; step <= 8; step++) {
+    await finger.move({ x: held.x + step * 10, y: held.y + step * 6 });
+  }
+  await saveScreenshot(page, testInfo, "held-text");
+  await finger.up(200);
+  await expect.poll(async () => (await boxOf(typed)).y).toBeGreaterThan(after.y + 20);
+  await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+  await saved(page);
+
+  await lyingStill(typed);
+  await finger.down(middleOf(await boxOf(typed)));
+  await finger.up(60);
+  await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+  await finishWithEscape(page);
 });
