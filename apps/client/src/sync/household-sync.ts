@@ -1,6 +1,7 @@
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
+  addDays,
   afterPlan,
   type Box,
   budgetDraftNameProblem,
@@ -13,6 +14,7 @@ import {
   type DayClock,
   type DayShowing,
   dayPageId,
+  daysBetween,
   daysShowing,
   defaultSpaceColour,
   type EventTime,
@@ -1636,12 +1638,39 @@ export class HouseholdSync {
     if (!sticker || !item) return;
     if (item.kind === ItemKind.EVENT) {
       const before = eventTimeOf(item);
-      const after = before && retimeEvent(before, sticker.occurrence, time);
+      const after = before && retimeEvent(before, sticker.occurrence, sticker.occurrence, time);
       if (after) this.setEventTime(item.id, after);
       return;
     }
     const was = item.time === "" ? null : minutesOf(item.time);
     if (was !== time) this.setTime(item.id, time === null ? "" : timeOfDay(time));
+  }
+
+  /** Moves the item of a sticker on a day's page to another day, as one action, at a time on its
+   *  timeline or none in its head, as `moveOnDayPage` moves it within its day. An all-day event
+   *  keeps how many days it lasts. */
+  moveToDay(stickerId: string, date: string, time: number | null): void {
+    const sticker = this.#state.stickers.get(stickerId);
+    const item = sticker && this.#state.items.get(sticker.itemId);
+    if (!sticker || !item || date === sticker.occurrence) return;
+    if (item.kind === ItemKind.EVENT) {
+      const before = eventTimeOf(item);
+      const after = before && retimeEvent(before, sticker.occurrence, date, time);
+      if (after) this.setEventTime(item.id, after);
+      return;
+    }
+    const itemId = item.id;
+    const was = item.time === "" ? null : minutesOf(item.time);
+    const timed: ChangeInit[] =
+      was === time
+        ? []
+        : [{ case: "itemSetTime", value: { itemId, time: time === null ? "" : timeOfDay(time) } }];
+    this.#make(
+      `moving “${titleOf(item)}” to another day`,
+      { case: "itemSetDate", value: { itemId, date } },
+      ...timed,
+      ...this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time }),
+    );
   }
 
   /** Adds an event to a space that has a Google calendar, which the household writes it to and dates
@@ -3501,10 +3530,20 @@ function eventTimeOf(item: Item): EventTime | null {
   return { allDay: false, startsAt: timestampMs(item.startsAt), endsAt: timestampMs(item.endsAt) };
 }
 
-function retimeEvent(time: EventTime, date: string, minutes: number | null): EventTime | null {
+function retimeEvent(
+  time: EventTime,
+  from: string,
+  date: string,
+  minutes: number | null,
+): EventTime | null {
+  const days = daysBetween(from, date);
   if (minutes === null) {
-    if (time.allDay) return null;
-    const last = localToday(new Date(Math.max(time.endsAt - 1, time.startsAt)));
+    if (time.allDay) {
+      if (days === 0) return null;
+      const { startsOn, endsOn } = time;
+      return { allDay: true, startsOn: addDays(startsOn, days), endsOn: addDays(endsOn, days) };
+    }
+    const last = addDays(localToday(new Date(Math.max(time.endsAt - 1, time.startsAt))), days);
     return { allDay: true, startsOn: date, endsOn: last < date ? date : last };
   }
   const startsAt = momentInLocalDay(date, minutes);

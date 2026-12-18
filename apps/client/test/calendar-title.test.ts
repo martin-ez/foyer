@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarTitle, showsToday, weekDays } from "../src/calendar/calendar-title";
+import { calendarTitle, dayTitle, showsToday, weekDays } from "../src/calendar/calendar-title";
 
 const today = "2026-12-02";
 
@@ -78,5 +78,12 @@ describe("showsToday", () => {
     expect(showsToday({ span: "day", date: "2026-12-03" }, today)).toBe(false);
     expect(showsToday({ span: "week", date: "2026-12-07" }, today)).toBe(false);
     expect(showsToday({ span: "month", date: "2027-12-02" }, today)).toBe(false);
+  });
+});
+
+describe("dayTitle", () => {
+  it("names a day by its weekday and number, whichever its language writes first", () => {
+    expect(dayTitle("2026-12-03", "en-GB")).toBe("Thursday 3");
+    expect(dayTitle("2026-12-03", "en-US")).toBe("Thursday 3");
   });
 });

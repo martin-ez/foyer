@@ -116,7 +116,7 @@ test("adds a task to a day where it was tapped, at the time tapped, which shows 
   await expectOnAnotherDevice(stickerOf(other, title)).toBeHidden();
 });
 
-test("keeps a sticker on a week page where it is when dragged, since it moves on its day's page", async ({
+test("moves a sticker on a week page down its own day without asking, changing its time", async ({
   page,
 }, testInfo) => {
   const weeks = weeksAhead(testInfo);
@@ -125,15 +125,20 @@ test("keeps a sticker on a week page where it is when dragged, since it moves on
   const wednesday = await describeWeekday(page, weeks, 2);
   const title = await addTaskToDay(page, wednesday, 6, space);
   const sticker = stickerOf(page, title);
+  await lyingStill(sticker);
   const before = await boxOf(sticker);
-  const column = (await boxOf(dayLabel(page, wednesday))).width;
+  const named = (await sticker.getAttribute("aria-label")) ?? "";
 
-  await drag(page, sticker, { x: column, y: before.height * 3 });
+  await drag(page, sticker, { x: 0, y: before.height * 3 });
 
   await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(sticker).not.toHaveAttribute("aria-label", named);
   await lyingStill(sticker);
-  expect(await boxOf(sticker)).toMatchObject({ x: before.x, y: before.y });
+  const after = await boxOf(sticker);
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeGreaterThan(before.y + before.height * 2);
   expect(await isInColumn(page, sticker, wednesday)).toBe(true);
+  await saved(page);
 
   await deleteTask(page, title);
 });

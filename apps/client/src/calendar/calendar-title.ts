@@ -15,14 +15,8 @@ export function calendarTitle(
   locale?: string,
 ): CalendarTitle {
   if (span === "day") {
-    const parts = new Intl.DateTimeFormat(locale, {
-      weekday: "long",
-      day: "numeric",
-    }).formatToParts(dateOf(date));
-    const part = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find((found) => found.type === type)?.value;
     return {
-      title: `${part("weekday")} ${part("day")}`,
+      title: dayTitle(date, locale),
       subtitle: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(
         dateOf(date),
       ),
@@ -45,6 +39,16 @@ export function calendarTitle(
     title: weekDays(date, wide, false, locale),
     subtitle: acrossYears ? `${year.format(first)} – ${year.format(last)}` : year.format(first),
   };
+}
+
+/** A day by its weekday and number, such as "Friday 4", as the Calendar names it. */
+export function dayTitle(date: string, locale?: string): string {
+  const parts = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric" }).formatToParts(
+    dateOf(date),
+  );
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((found) => found.type === type)?.value;
+  return `${part("weekday")} ${part("day")}`;
 }
 
 /** The days of the week `date` falls in, from its Monday to its Sunday, such as "30 Nov – 6 Dec",
