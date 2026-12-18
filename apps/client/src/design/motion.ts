@@ -7,6 +7,7 @@ import {
   type EasingFunction,
   Platform,
   Vibration,
+  type ViewStyle,
 } from "react-native";
 import {
   boxShadow,
@@ -20,6 +21,7 @@ import {
   liftedHold,
   type Pace,
   paces,
+  type Shadow,
   taps,
 } from "./tokens";
 
@@ -158,9 +160,53 @@ const noShadowShapedAsLifted = depth.lifted.map((shadow) => ({
   colour: "rgba(60, 48, 30, 0)",
 }));
 
+/** A view's `boxShadow` that a value moves. */
+export type MovingShadows = Animated.WithAnimatedValue<ViewStyle["boxShadow"]>;
+
+/** The shadows of `stops`, which each hold as many, moving shadow by shadow from one stop to the
+ *  next as `value` goes through `inputRange`. On the web their alphas are in percent, which keeps
+ *  Animated from taking all of them for one colour. */
+export function shadowsAlong(
+  value: Animated.Value,
+  inputRange: number[],
+  stops: readonly (readonly Shadow[])[],
+): MovingShadows {
+  if (Platform.OS === "web") {
+    const outputRange = stops.map((shadows) => boxShadow(shadows.map(inPercent)));
+    return value.interpolate({ inputRange, outputRange });
+  }
+  const [atStart = []] = stops;
+  return atStart.map((first, index) => {
+    const along = <T extends number | string>(of: (shadow: Shadow) => T) => {
+      const start = of(first);
+      const outputRange = stops.map((shadows) => of(shadows[index] ?? first));
+      const still = outputRange.every((output) => output === start);
+      return still ? start : value.interpolate({ inputRange, outputRange });
+    };
+    return {
+      offsetX: along((shadow) => shadow.x),
+      offsetY: along((shadow) => shadow.y),
+      blurRadius: along((shadow) => shadow.blur),
+      spreadDistance: along((shadow) => shadow.spread ?? 0),
+      color: along((shadow) => shadow.colour),
+      inset: first.inset,
+    };
+  });
+}
+
+const rgba = /^rgba\((.+),\s*([\d.]+)\)$/;
+
+function inPercent(shadow: Shadow): Shadow {
+  const colour = shadow.colour.replace(
+    rgba,
+    (_, rgb: string, alpha: string) => `rgba(${rgb}, ${Math.round(Number(alpha) * 1000) / 10}%)`,
+  );
+  return { ...shadow, spread: shadow.spread ?? 0, colour };
+}
+
 /** How something lifted lies at a moment: its shadow, and how it's raised, turned and grown. */
 export type Lift = {
-  boxShadow: Animated.AnimatedInterpolation<string>;
+  boxShadow: MovingShadows;
   transform: (
     | { translateY: Animated.AnimatedInterpolation<number> }
     | { rotate: Animated.AnimatedInterpolation<string> | string }
@@ -198,10 +244,11 @@ export function useLift(
   }, [lift, held]);
   if (!active) return null;
   const atRest = rest === "printed" ? noShadowShapedAsLifted : depth.stuck;
-  const boxShadowOf = lift.interpolate({
-    inputRange: [0, liftWhereShadowHasDropped, 1],
-    outputRange: [boxShadow(atRest), boxShadow(depth.lifted), boxShadow(depth.lifted)],
-  });
+  const boxShadowOf = shadowsAlong(
+    lift,
+    [0, liftWhereShadowHasDropped, 1],
+    [atRest, depth.lifted, depth.lifted],
+  );
   if (reduce) return { boxShadow: boxShadowOf, transform: [{ rotate: `${turn}deg` }] };
   return {
     boxShadow: boxShadowOf,
