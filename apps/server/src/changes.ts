@@ -548,6 +548,7 @@ function setSpaceShowDone(
     .toArray();
   if (!space) return { refused: "There's no such space." };
   if (space.kind === "inbox") return { refused: "The Inbox always shows its done tasks." };
+  if (space.kind === "budget") return { refused: "The Budget has no done bills to hide." };
 
   const key: RowKey = { kind: "space", id: change.spaceId };
   if (!isLater(setter, { at: space.show_done_at, changeId: space.show_done_change_id })) {
