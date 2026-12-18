@@ -112,9 +112,6 @@ function pad(number: number): string {
   return String(number).padStart(2, "0");
 }
 
-/** A section's head, its title with a › while it's folded and a ⌄ while it's open, and how many
- *  rows it holds, which opens or folds it; then its rows while it's open, which come out from
- *  under the head as a heading's lines do, and tuck back under it as it folds. */
 function Section({
   title,
   count,
@@ -191,8 +188,6 @@ function Section({
   );
 }
 
-/** A note or an event in a section: its kind's mark, its title, and its second line, which opens
- *  it when tapped. */
 function SectionRow({ row, onOpen }: { row: SectionRowOf; onOpen: () => void }) {
   return (
     <Pressable

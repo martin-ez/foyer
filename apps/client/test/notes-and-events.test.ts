@@ -160,6 +160,20 @@ describe("eventsOfSpace", () => {
     ]);
   });
 
+  it("puts all-day events before one starting at their midnight, and those starting together by title", () => {
+    const items = [
+      event("Night run", { at: ["2026-12-19T00:00:00-04:00", "2026-12-19T01:00:00-04:00"] }),
+      event("Swap", { on: ["2026-12-19", "2026-12-19"] }),
+      event("Fair", { on: ["2026-12-19", "2026-12-20"] }),
+    ];
+
+    expect(eventsOfSpace(garden, items, now).map(({ event }) => event.id)).toEqual([
+      "Fair",
+      "Swap",
+      "Night run",
+    ]);
+  });
+
   it("drops an event once it has ended", () => {
     const items = [
       event("Lunch", { at: ["2026-12-18T11:00:00-04:00", "2026-12-18T12:00:00-04:00"] }),

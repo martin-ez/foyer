@@ -48,10 +48,9 @@ export function notesOfSpace(
   );
 }
 
-/** The events of the space `spaceId`, at any depth, that haven't ended by `now`, in milliseconds
- *  since 1970 by the device's clock: the one that starts soonest first, all-day ones before those
- *  starting at their midnight, then by title. A repeating series shows once, as its soonest
- *  occurrence that hasn't ended. */
+/** The events of the space `spaceId`, at any depth, not ended by `now` in milliseconds since 1970:
+ *  soonest first, all-day ones before those starting at their midnight, then by title. A repeating
+ *  series shows once, as its soonest occurrence not yet ended. */
 export function eventsOfSpace(spaceId: string, items: Iterable<Item>, now: number): ListedEvent[] {
   const today = localToday(new Date(now));
   const soonest = new Map<string, { event: Item; allDay: boolean; startsAt: number }>();
