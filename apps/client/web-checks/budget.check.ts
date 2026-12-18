@@ -193,6 +193,17 @@ test("marks where the income ends on the month's strip when more goes out than c
     exact: true,
   });
   await expect(over).toBeVisible();
+  if (onPhone(page)) {
+    await expect(breakdown(page).getByLabel(/^(Open )?Subscriptions, /)).toHaveCount(0);
+  } else {
+    const month = breakdown(page).getByRole("list", { name: "The month, broken down" });
+    await expect(month.getByRole("listitem")).toHaveText([
+      /^Expenses\$2,10067%$/,
+      /^Debt\$38012%$/,
+      /^Subscriptions\$00%$/,
+      /^Budgets\$65021%$/,
+    ]);
+  }
   await breakdownStill(page);
   await saveScreenshot(page, testInfo, "budget-breakdown-over");
 

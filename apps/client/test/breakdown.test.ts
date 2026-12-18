@@ -8,7 +8,13 @@ import {
 } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type ListLine, ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { describe, expect, it } from "vitest";
-import { breakdownLevels, pastEdge, stripCuts } from "../src/budget/breakdown";
+import {
+  type BreakdownLevel,
+  breakdownLevels,
+  pastEdge,
+  stripCuts,
+  stripParts,
+} from "../src/budget/breakdown";
 import { budgetDocument } from "../src/budget/budget-document";
 
 const space = "budget";
@@ -254,6 +260,56 @@ describe("breakdownLevels", () => {
   });
 });
 
+describe("stripParts", () => {
+  const cutsOf = (level: BreakdownLevel | undefined) =>
+    level ? stripParts(level).map(({ part, amount, out }) => [part.name, amount / 100, out]) : [];
+  const noDebt = budgetDocument(
+    items.filter(({ budgetKind }) => budgetKind !== DEBT),
+    lines,
+  );
+
+  it("leaves a kind with nothing in it out of the month's strip, and keeps its line", () => {
+    const [month] = breakdownLevels(noDebt, null);
+    expect(cutsOf(month)).toEqual([
+      ["Expenses", 3325, false],
+      ["Subscriptions", 75, false],
+      ["Budgets", 1730, false],
+    ]);
+    expect(named(month ?? { parts: [] })).toContainEqual(["Debt", 0]);
+  });
+
+  it("cuts a kind a draft takes to nothing as long as the plan has it, as what the draft takes out", () => {
+    const drafted = budgetDocument(items, lines, { takenOut: new Set(["Car loan"]) });
+    const [month] = breakdownLevels(drafted, null, document);
+    expect(cutsOf(month)).toEqual([
+      ["Expenses", 3325, false],
+      ["Debt", 630, true],
+      ["Subscriptions", 75, false],
+      ["Budgets", 1730, false],
+    ]);
+    expect(month?.parts[1]).toMatchObject({ amount: 0, drafted: { is: "changed", was: 63_000 } });
+  });
+
+  it("cuts what a draft takes out of a kind as long as it was, and a kind the plan had nothing in only once the draft adds to it", () => {
+    const drafted = budgetDocument(
+      [
+        ...items.filter(({ budgetKind }) => budgetKind !== DEBT),
+        item("Student loan", "b", DEBT, 200),
+      ],
+      lines,
+      { takenOut: new Set(["Phone"]) },
+    );
+    const [month, expenses] = breakdownLevels(drafted, { kind: "expense", headings: [] }, noDebt);
+    expect(cutsOf(month)[1]).toEqual(["Debt", 200, false]);
+    expect(cutsOf(expenses)).toEqual([
+      ["Phone", 85, true],
+      ["Housing", 2250, false],
+      ["Kids", 900, false],
+      ["Car", 90, false],
+    ]);
+  });
+});
+
 describe("stripCuts", () => {
   it("cuts the strip by the parts' shares of the whole, a gap apart, with what's left as bare paper", () => {
     const { cuts, bare } = stripCuts([50, 30], 100, 106, 3, 4);
@@ -303,6 +359,12 @@ describe("pastEdge", () => {
       x: cuts[1]?.x,
       width: 106 - (cuts[1]?.x ?? 0),
     });
+  });
+
+  it("ends at the last cut with something in it", () => {
+    const { cuts } = stripCuts([60, 60, 0], 100, 130, 3, 4);
+    expect(cuts.at(-1)).toEqual({ x: 126, width: 4 });
+    expect(pastEdge([60, 60, 0], cuts, 100)).toEqual({ x: 103, width: 20 });
   });
 
   it("is null when the amounts come to no more than the edge", () => {
