@@ -55,6 +55,7 @@ test("tries changes in a draft, leaving the plan as it is until the draft is mad
 }, testInfo) => {
   await addToBudget(page, [
     { kind: BudgetKind.INCOME, title: "Pay", cents: 400_800n },
+    { kind: BudgetKind.EXPENSE, heading: "Home" },
     { kind: BudgetKind.EXPENSE, title: "Phone", cents: 8_500n },
     { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210_000n },
     { kind: BudgetKind.SUBSCRIPTION, title: "Streaming", cents: 1_500n },
@@ -91,13 +92,25 @@ test("tries changes in a draft, leaving the plan as it is until the draft is mad
   await expect(bar).toContainText("2 changes");
   await expect(bar).toContainText("$2,212 → $2,152 going out a month");
   await saved(page);
-  await page
-    .getByRole("group", { name: "The monthly breakdown", exact: true })
-    .getByRole("button", { name: /^Open Subscriptions, / })
-    .click();
+  const breakdown = page.getByRole("group", { name: "The monthly breakdown", exact: true });
+  await breakdown.getByRole("button", { name: /^Open Subscriptions, / }).click();
   const brokenDown = page.getByRole("list", { name: "Subscriptions, broken down", exact: true });
   if (!onPhone(page)) await expect(brokenDown).toContainText("Streaming");
   await saveScreenshot(page, testInfo, "budget-draft");
+  if (!onPhone(page)) {
+    await breakdown
+      .getByRole("button", { name: "Back to all the money going out", exact: true })
+      .click();
+    await breakdown.getByRole("button", { name: /^Open Expenses, / }).click();
+    const homesItems = breakdown.getByRole("list", { name: "Home's items", exact: true });
+    await expect(
+      homesItems.getByLabel("Phone, $40 a month, $85 in the plan", { exact: true }),
+    ).toBeVisible();
+    await expect(homesItems.getByRole("listitem")).toHaveText([
+      /^Phone\$85 \$40$/,
+      /^Rent\$2,100$/,
+    ]);
+  }
 
   await page.reload();
   await upToDate(page);
