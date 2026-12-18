@@ -125,8 +125,8 @@ test("shows a page's paper button only near its top corner: while a pointer is n
   await shows().toBe(0);
 
   await paperButton(page).focus();
-  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   await expect(paperButton(page)).toBeFocused();
   await shows().toBe(1);
   await page.keyboard.press("Enter");

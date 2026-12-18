@@ -1,11 +1,14 @@
 const databaseName = "foyer";
-const version = 2;
+const version = 3;
 
 /** The member's unsent changes, by when each was kept, with an index on the member and on the
  *  change. */
 export const unsentChangesStore = "unsent-changes";
 /** The member signed in on the browser and their household's spaces, in one record. */
 export const signedInStore = "signed-in";
+/** The files of the pictures the member stuck that the household doesn't have yet, by image id,
+ *  with an index on the member. */
+export const unsentPicturesStore = "unsent-pictures";
 
 let opened: Promise<IDBDatabase | null> | undefined;
 
@@ -21,6 +24,10 @@ function database(): Promise<IDBDatabase | null> {
           store.createIndex("changeId", "changeId");
         }
         if (oldVersion < 2) db.createObjectStore(signedInStore);
+        if (oldVersion < 3) {
+          const store = db.createObjectStore(unsentPicturesStore, { keyPath: "imageId" });
+          store.createIndex("memberId", "memberId");
+        }
       };
       request.onsuccess = () => {
         const db = request.result;

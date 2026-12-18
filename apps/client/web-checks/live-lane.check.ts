@@ -293,14 +293,14 @@ test("shows what someone else types on a notebook page as they type", async ({
   await alex.page.getByRole("button", { name: "New note" }).click();
   await expectOnFreshPage(alex.page);
   await typeOn(alex.page, freshPage(alex.page), "Seed trays");
-  await openCard(alex.page, "Calendar");
-  await openNotebookOf(alex.page, space);
 
   const sam = await openAs(browser, baseURL, housemate);
   await openNotebookOf(sam.page, space);
   const trays = sam.page.getByRole("button", { name: "Seed trays", exact: true });
   await expect(trays).toBeVisible();
   await expectOnAnotherDevice.poll(() => lastHere(alex)?.members).toBe(1);
+  await expect(markerOf(sam.page, member)).toBeVisible();
+  await saveScreenshot(sam.page, testInfo, "page-maker-here");
 
   await trays.click();
   await sam.page.keyboard.press("End");

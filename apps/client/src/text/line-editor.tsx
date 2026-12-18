@@ -58,7 +58,7 @@ import type { LineLift, WindowPoint } from "./line-lifting";
 import { useLineSwipe } from "./line-swipe";
 import { InScreenPoints, KindsMenu, LineHandle, LineMenuOf, WordsStrip } from "./line-tools";
 import type { LineMenu, LineTyping } from "./line-typing";
-import { isTyped, type Line, type LineKind, liftedWith, takesStyles } from "./lines";
+import { isTyped, type Line, type LineKind, liftedWith, strikes, takesStyles } from "./lines";
 import { listMarkers } from "./text-groups";
 import { useTypingStrip } from "./typing-strip";
 import { type LiveTyping, noWriters, WriterCaret, WriterMark, type Writers } from "./writer-mark";
@@ -157,6 +157,7 @@ export function LineEditor({
   scale = unscaled,
   toolScale = 1,
   doneBy = notDone,
+  inkOf = ownInk,
   more = holdsNoMore,
   below = nothingBelow,
   after = nothingBelow,
@@ -178,8 +179,12 @@ export function LineEditor({
   editable: boolean;
   scale?: () => number;
   toolScale?: number;
-  /** Whoever ticked the task `lineId`, whose ink strikes it, or null while it isn't done. */
+  /** Whoever ticked the task `lineId`, whose ink strikes it, or the ink striking out a budget item
+   *  `lineId`, or null while it isn't done or struck out. */
   doneBy?: (lineId: string) => string | null;
+  /** The ink the words of `lineId` are written in, where it isn't the looks' own, such as the
+   *  Pencil's blue of what a draft adds, or null for the looks' own. */
+  inkOf?: (lineId: string) => string | null;
   /** Whether opening the task `lineId` shows more than the lines here do, such as its document's
    *  text, which keeps its open button shown, rather than only near it. */
   more?: (lineId: string) => boolean;
@@ -309,7 +314,8 @@ export function LineEditor({
                 writer={writer}
                 writers={writers}
                 scale={scale}
-                done={line.kind === "task" ? doneBy(line.id) : null}
+                done={strikes(line) ? doneBy(line.id) : null}
+                wordsInk={inkOf(line.id)}
                 below={below(line)}
                 after={after(line)}
                 beside={besideOf(shown, line.id === hovered || line.id === caretLineId)}
@@ -801,6 +807,7 @@ function openFromHandle(menu: LineMenu): boolean {
 
 const unscaled = () => 1;
 const notDone = () => null;
+const ownInk = () => null;
 const holdsNoMore = () => false;
 const nothingBelow = () => null;
 const nothingBeside = () => null;
@@ -831,6 +838,7 @@ function EditedLine({
   writers,
   scale,
   done,
+  wordsInk,
   below,
   after,
   beside,
@@ -857,6 +865,7 @@ function EditedLine({
   writers: Writers;
   scale: () => number;
   done: string | null;
+  wordsInk: string | null;
   below: ReactNode;
   after: ReactNode;
   beside: (words: TextStyle) => ReactNode;
@@ -1051,7 +1060,7 @@ function EditedLine({
   const grip = useLineLift(moving.lift, editable, "grip");
 
   const lineHeight = look.lineHeight;
-  const words = wordsOf(look, looks, done !== null);
+  const words = wordsOf(look, looks, done !== null, wordsInk);
   const markerLook: TextStyle = {
     ...words,
     color: looks.markerColour ?? words.color,
@@ -1259,7 +1268,7 @@ function EditedLine({
                             />
                           </Handwritten>
                         ) : null}
-                        {line.kind === "task" ? (
+                        {strikes(line) ? (
                           <StrikeThrough text={line.text} look={words} ink={ink} />
                         ) : null}
                         {writer !== null && liveCaret !== null ? (

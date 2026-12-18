@@ -3,9 +3,11 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   type Box,
   encodeSamples,
+  imageStickerSize,
   itemPageId,
   itemStickerSize,
   noteStickerSize,
+  type PageSize,
 } from "@foyer/shared";
 import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import {
@@ -278,6 +280,35 @@ describe("thingsOnPage", () => {
     expect(shown?.drawn).toEqual({ stroke: day, box: column });
   });
 
+  it("holds each sticker as big as it's told, and by default as big as it is", () => {
+    const picture = create(StickerSchema, {
+      ...sticker("picture", 1),
+      kind: StickerKind.IMAGE,
+      imageWidth: 1000,
+      imageHeight: 3000,
+    });
+    const things = (sizeOf?: (sticker: Sticker) => PageSize) =>
+      thingsOnPage({
+        pageId,
+        stickers: [picture],
+        placeOf: (sticker) => sticker,
+        reachOf: () => null,
+        ...(sizeOf ? { sizeOf } : {}),
+        strokes: [],
+        strokesFrom: [],
+        text: [],
+      });
+    const own = imageStickerSize({ width: 1000, height: 3000 }, false);
+    const told = { width: 144, height: 400 };
+
+    const bottomOf = (box?: Box) => (box ? box.y + box.height : 0);
+    const ownBottom = bottomOf(things()[0]?.bounds());
+
+    expect(ownBottom).toBeGreaterThan(40 + own.height);
+    expect(ownBottom).toBeLessThan(40 + told.height);
+    expect(bottomOf(things(() => told)[0]?.bounds())).toBeGreaterThan(40 + told.height);
+  });
+
   it("draws the page's own text in its points, and another page's within its box", () => {
     const own = textGroup("own", 1, { x: 10, y: 10 }, "Here");
     const column = { x: 160, y: 0, width: 100, height: 100 };
@@ -349,6 +380,14 @@ describe("stickerBounds", () => {
     expect(event.y + event.height).toBeGreaterThan(200);
     expect(note.width).toBeGreaterThan(task.width);
     expect(note.height).toBeGreaterThan(task.height);
+  });
+
+  it("holds a picture's sticker as it's turned", () => {
+    const task = stickerBounds(StickerKind.TASK, { x: 0, y: 0 }, noteStickerSize, null);
+    const picture = stickerBounds(StickerKind.IMAGE, { x: 0, y: 0 }, noteStickerSize, null);
+
+    expect(picture.width).toBeGreaterThan(task.width);
+    expect(picture.height).toBeGreaterThan(task.height);
   });
 });
 

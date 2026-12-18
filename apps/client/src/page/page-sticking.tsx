@@ -14,11 +14,19 @@ import { paces, spacing } from "../design/tokens";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
 import { useToday } from "../shell/today";
 import { useOfferUndo } from "../shell/undo-message";
-import type { HouseholdSync, SyncState } from "../sync/household-sync";
+import type { HouseholdSync, PickedPicture, SyncState } from "../sync/household-sync";
 import { BlankSticker, Sticking, StickList } from "./blank-sticker";
+import { pickPicture } from "./pick-picture";
 import type { Point } from "./sheet-camera";
 import { keepOnPage, stickerSize } from "./sticker-layout";
-import { type StickChoice, type StickingOn, type StickSection, stickChoices } from "./sticking";
+import {
+  type ItemChoice,
+  type StickChoice,
+  type StickingOn,
+  type StickSection,
+  stickChoices,
+  withImage,
+} from "./sticking";
 
 /** What a blank sticker starts from other than a double tap, such as a line typed as a task: its
  *  words, whether what it makes comes first, and how to put back what it was made from. */
@@ -55,12 +63,15 @@ export type StickingRules = {
   /** Sticks what's picked: the item, or a new one with the sticker's words, where the sticker lies,
    *  at `at`, asked for at `tap`, both in the page's points, and a new event at `time` when it was
    *  asked. Says why it can't be made, or null once it's stuck. */
-  stick(choice: StickChoice, at: Point, tap: Point, time?: EventTime): string | null;
+  stick(choice: ItemChoice, at: Point, tap: Point, time?: EventTime): string | null;
+  /** Sticks a picture picked on the device where the sticker lies, at `at` in the page's points,
+   *  captioned with the sticker's words, where the page takes pictures, as a note's page does. */
+  stickPicture?(at: Point, caption: string, picked: PickedPicture): void;
 };
 
 /** A blank sticker on a note's page `pageId`, of the item `pageItemId` in the space `spaceId`: it
- *  becomes an item the member sees, stuck where it lies, or a new one made in the space with its
- *  words, an event once it's said when it happens. */
+ *  becomes an item the member sees, stuck where it lies, a new one made in the space with its
+ *  words, an event once it's said when it happens, or a picture captioned with its words. */
 export function useNoteStickingRules({
   pageId,
   pageItemId,
@@ -89,7 +100,10 @@ export function useNoteStickingRules({
   );
   return useMemo(
     () => ({
-      choices: (words, makeFirst) => stickChoices(words, on, makeFirst),
+      choices: (words, makeFirst) => withImage(stickChoices(words, on, makeFirst)),
+      stickPicture: (at, caption, picked) => {
+        sync.stickPicture(pageId, at, picked, caption);
+      },
       stick: (choice, at, _tap, time) => {
         if (choice.kind === "item") {
           sync.stickOnPage(pageId, choice.item.id, at);
@@ -128,7 +142,7 @@ export function usePageSticking({
   const [sticking, setSticking] = useState<Sticking | null>(null);
   const [askingTime, setAskingTime] = useState<{
     sticking: Sticking;
-    choice: StickChoice;
+    choice: ItemChoice;
     title: string;
   } | null>(null);
   const [slide] = useState(() => new Motion(0));
@@ -152,8 +166,25 @@ export function usePageSticking({
     setSticking(new Sticking(at, from.words ?? "", { ...from, tap: tap ?? at }));
   };
   const become = (made: Sticking) => made.become(() => letGo(made));
+  const stickPicked = async (made: Sticking, stick: NonNullable<StickingRules["stickPicture"]>) => {
+    let picked: PickedPicture | null;
+    try {
+      picked = await pickPicture();
+    } catch {
+      offer({ message: "That picture couldn't be opened. Try another." });
+      return;
+    }
+    const { open, words } = made.getState();
+    if (!picked || !open) return;
+    stick(made.at, words, picked);
+    become(made);
+  };
   const pick = (choice: StickChoice) => {
     if (!sticking || !rules) return;
+    if (choice.kind === "image") {
+      if (rules.stickPicture) void stickPicked(sticking, rules.stickPicture);
+      return;
+    }
     if (choice.kind === "make" && choice.asksTime) {
       setAskingTime({ sticking, choice, title: choice.title });
       return;

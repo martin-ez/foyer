@@ -2,9 +2,9 @@ import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { addBelow, addToBudget } from "./budget";
+import { addBelow, addToBudget, householdMonth } from "./budget";
 import { openToday } from "./calendar-pages";
-import { openCard } from "./moving";
+import { onPhone, openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -67,6 +67,101 @@ test("opens the Budget from its card, with each kind's items, what they come to 
   await saveScreenshot(page, testInfo, "budget");
 });
 
+function breakdown(page: Page) {
+  return page.getByRole("group", { name: "The monthly breakdown", exact: true });
+}
+
+function backTo(page: Page, name: string) {
+  return breakdown(page).getByRole("button", { name: `Back to ${name}`, exact: true });
+}
+
+async function breakdownStill(page: Page) {
+  const moving = () =>
+    breakdown(page).evaluate((shown) =>
+      shown.getAnimations({ subtree: true }).some((each) => each.playState === "running"),
+    );
+  await expect.poll(moving).toBe(false);
+}
+
+test("breaks the month down by kind, opens a kind into its headings and a heading into its items, and goes back", async ({
+  page,
+}, testInfo) => {
+  await addToBudget(page, householdMonth);
+  await openCard(page, "Budget");
+  const expenses = breakdown(page).getByRole("button", {
+    name: "Open Expenses, $3,325 a month, 58%",
+    exact: true,
+  });
+  await expect(expenses).toBeVisible();
+  for (const name of [
+    "Open Debt, $630 a month, 11%",
+    "Open Subscriptions, $74.96 a month, 1%",
+    "Open Budgets, $1,730 a month, 30%",
+  ]) {
+    await expect(breakdown(page).getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  if (!onPhone(page)) {
+    const month = breakdown(page).getByRole("list", { name: "The month, broken down" });
+    await expect(month.getByRole("listitem")).toHaveText([
+      /^Expenses\$3,32558%$/,
+      /^Debt\$63011%$/,
+      /^Subscriptions\$74\.961%$/,
+      /^Budgets\$1,73030%$/,
+    ]);
+  }
+  await breakdownStill(page);
+  await saveScreenshot(page, testInfo, "budget-breakdown");
+
+  await expenses.click();
+  await expect(backTo(page, "all the money going out")).toBeVisible();
+  const housing = breakdown(page).getByRole("button", {
+    name: "Open Housing, 3 items, $2,250 a month, 68%",
+    exact: true,
+  });
+  await expect(housing).toBeVisible();
+  if (!onPhone(page)) {
+    await expect(breakdown(page).getByText("Expenses · $3,325 · 58%")).toBeVisible();
+    const kind = breakdown(page).getByRole("list", { name: "Expenses, broken down" });
+    await expect(kind.getByRole("listitem")).toHaveText([
+      /^Housing3 items\$2,25068%$/,
+      /^Kids1 item\$90027%$/,
+      /^Car1 item\$903%$/,
+      /^Phone\$853%$/,
+    ]);
+  }
+  await breakdownStill(page);
+  await saveScreenshot(page, testInfo, "budget-breakdown-expenses");
+
+  await housing.click();
+  await expect(backTo(page, "Expenses")).toBeVisible();
+  if (!onPhone(page)) {
+    const heading = breakdown(page).getByRole("list", { name: "Housing, broken down" });
+    await expect(heading.getByRole("listitem")).toHaveText([
+      /^Rent\$2,10093%$/,
+      /^Electricity\$1205%$/,
+      /^Water\$301%$/,
+    ]);
+  }
+  await backTo(page, "Expenses").click();
+  await expect(housing).toBeVisible();
+  await backTo(page, "all the money going out").click();
+  await expect(expenses).toBeVisible();
+
+  await page.getByRole("heading", { name: "Debt", exact: true }).click();
+  await expect(backTo(page, "all the money going out")).toBeInViewport();
+  await expect(
+    breakdown(page).getByLabel("Car loan, $380 a month, 60%", { exact: true }),
+  ).toBeVisible();
+
+  if (!onPhone(page)) {
+    const { width } = (await breakdown(page).boundingBox()) ?? { width: 0 };
+    const monthsExpensesCut = { x: width * 0.2, y: 20 };
+    await breakdown(page).click({ position: monthsExpensesCut });
+    await expect(breakdown(page).getByText("Expenses · $3,325 · 58%")).toBeVisible();
+    await expect(backTo(page, "all the money going out")).toBeVisible();
+  }
+});
+
 test("renames an item, adds a heading with the + beside a line and deletes a line from its menu, kept after a reload", {
   tag: oneViewport,
 }, async ({ page }) => {
@@ -105,13 +200,16 @@ test("renames an item, adds a heading with the + beside a line and deletes a lin
   await expect.poll(() => listLines(page, "Expenses")).toEqual(["Phone plan", "Housing"]);
 });
 
-test("changes the Budget's colour from its menu, which offers nothing else", {
+test("changes the Budget's colour from its menu, which offers drafts beside it", {
   tag: oneViewport,
 }, async ({ page }) => {
   await openCard(page, "Budget");
-  const menu = page.getByRole("button", { name: "This space: change its colour", exact: true });
+  const menu = page.getByRole("button", {
+    name: "The Budget space: its colour, drafts and earlier plans",
+    exact: true,
+  });
   await menu.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Change colour"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Change colour", /^\+ Try changes/]);
 
   await page.getByRole("menuitem", { name: "Change colour" }).click();
   const colours = page.getByRole("radiogroup", { name: "Budget's colour" });

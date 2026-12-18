@@ -378,12 +378,16 @@ type StickerRow = {
   x: number;
   y: number;
   height: number;
-  kind: "task" | "event" | "note";
-  item_id: string;
+  kind: "task" | "event" | "note" | "image";
+  item_id: string | null;
   occurrence: string | null;
   placed_at: number;
   placed_by: string;
   seq: number;
+  image_id: string | null;
+  caption: string;
+  image_width: number;
+  image_height: number;
   owner_id: string | null;
 };
 
@@ -541,7 +545,8 @@ const stickersWithOwner = `stickers JOIN pages ON pages.id = stickers.page_id ${
   WHERE (pages.kind != 'item' OR page_items.id IS NOT NULL)`;
 
 const stickerColumns = `stickers.id, stickers.page_id, stickers.x, stickers.y, stickers.height, stickers.kind,
-  stickers.item_id, stickers.occurrence, stickers.placed_at, stickers.placed_by, stickers.seq`;
+  stickers.item_id, stickers.occurrence, stickers.placed_at, stickers.placed_by, stickers.seq,
+  stickers.image_id, stickers.caption, stickers.image_width, stickers.image_height`;
 
 const selectStickers = `SELECT ${stickerColumns}, spaces.owner_id FROM ${stickersWithOwner}`;
 
@@ -651,6 +656,7 @@ const stickerKinds = {
   task: StickerKind.TASK,
   event: StickerKind.EVENT,
   note: StickerKind.NOTE,
+  image: StickerKind.IMAGE,
 } as const;
 
 const rowKinds = {
@@ -941,10 +947,14 @@ function stickerRow(sticker: StickerRow): VisibleRow {
     y: sticker.y,
     height: sticker.height,
     kind: stickerKinds[sticker.kind],
-    itemId: sticker.item_id,
+    itemId: sticker.item_id ?? "",
     placedAt: timestampFromMs(sticker.placed_at),
     placedBy: sticker.placed_by,
     occurrence: sticker.occurrence ?? "",
+    imageId: sticker.image_id ?? "",
+    caption: sticker.caption,
+    imageWidth: sticker.image_width,
+    imageHeight: sticker.image_height,
   });
   return {
     row: create(RowSchema, { seq: BigInt(sticker.seq), row: { case: "sticker", value } }),

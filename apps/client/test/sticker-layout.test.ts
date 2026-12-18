@@ -4,6 +4,7 @@ import {
   a4Portrait,
   calendarStickerSize,
   dayColumn,
+  imageStickerSize,
   itemPageId,
   itemStickerSize,
   noteHeadRoom,
@@ -19,6 +20,7 @@ import { sizes } from "../src/design/tokens";
 import {
   keepOnPage,
   type LyingSticker,
+  sizeOfSticker,
   spotOnPage,
   stickerSize,
   stickersOn,
@@ -50,6 +52,33 @@ describe("stickerSize", () => {
   it("gives every sticker on a calendar page the calendar's size", () => {
     expect(stickerSize(StickerKind.TASK, "month:2026-11")).toEqual(calendarStickerSize);
     expect(stickerSize(StickerKind.EVENT, "day:2026-11-17")).toEqual(calendarStickerSize);
+  });
+});
+
+describe("sizeOfSticker", () => {
+  const shape = { imageWidth: 1000, imageHeight: 3000 };
+  const tall = { width: 1000, height: 3000 };
+
+  it("gives a sticker for an item its kind's size", () => {
+    expect(sizeOfSticker(sticker("a"), firstPage)).toEqual(itemStickerSize);
+  });
+
+  it("gives a picture's sticker its picture's shape, with a line under it for its caption", () => {
+    const bare = create(StickerSchema, { kind: StickerKind.IMAGE, ...shape });
+    const captioned = create(StickerSchema, {
+      kind: StickerKind.IMAGE,
+      ...shape,
+      caption: "Tomatoes",
+    });
+
+    expect(sizeOfSticker(bare, firstPage)).toEqual(imageStickerSize(tall, false));
+    expect(sizeOfSticker(captioned, firstPage)).toEqual(imageStickerSize(tall, true));
+  });
+
+  it("gives a picture waiting to be sent the line under it, to say so", () => {
+    const bare = create(StickerSchema, { kind: StickerKind.IMAGE, ...shape });
+
+    expect(sizeOfSticker(bare, firstPage, true)).toEqual(imageStickerSize(tall, true));
   });
 });
 
@@ -101,6 +130,21 @@ describe("spotOnPage", () => {
     expect(spotOnPage(body, StickerKind.TASK, made, stickers, a4Portrait)).toEqual({
       at: { x: pageMargin, y: 100 + itemStickerSize.height + stickerGap },
       isNewPage: false,
+    });
+  });
+
+  it("goes below a picture on the page by its picture's height", () => {
+    const picture = create(StickerSchema, {
+      ...sticker("a", { pageId: body, y: 100 }),
+      kind: StickerKind.IMAGE,
+      imageWidth: 1000,
+      imageHeight: 3000,
+    });
+    const height = imageStickerSize({ width: 1000, height: 3000 }, false).height;
+
+    expect(spotOnPage(body, StickerKind.TASK, made, [picture], a4Portrait).at).toEqual({
+      x: pageMargin,
+      y: 100 + height + stickerGap,
     });
   });
 

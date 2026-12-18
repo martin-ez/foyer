@@ -4,9 +4,9 @@ package foyer.sticker.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// A link to a task, event or note, stuck on a page, at a size its kind sets in the apps. Everyone
-// who sees the page sees it, with its contents hidden from those who can't see its item. Things on
-// a page stack by when they were placed or last moved, with equal times settled by id.
+// A link to a task, event or note, at a size its kind sets in the apps, or a picture on a note's
+// page, linked to no item. Everyone who sees the page sees it, an item's contents hidden from those
+// who can't see the item. Things on a page stack by when placed or last moved, ties settled by id.
 message Sticker {
   // A UUID version 7, made by the device that placed the sticker, or by the household when it
   // placed the sticker itself.
@@ -17,7 +17,7 @@ message Sticker {
   double x = 3;
   double y = 4;
   StickerKind kind = 5;
-  // The task, event or note it links to.
+  // The task, event or note it links to. Empty on a picture's sticker.
   string item_id = 6;
   // When it was placed, or last moved, by the clock of the device that did it, or the household's
   // when it did it itself.
@@ -34,6 +34,16 @@ message Sticker {
   // its end, so that members who can't see the event see how long it takes. The household sets it
   // whenever it lays out a day page. 0 for every other sticker, which takes its kind's height.
   double height = 10;
+  // The image a picture's sticker shows, uploaded with ImageService for its page. Empty on every
+  // other sticker.
+  string image_id = 11;
+  // The words under a picture: at most 500 Unicode code points, or empty for none. Empty on every
+  // other sticker.
+  string caption = 12;
+  // The size of a picture, in its pixels, so that every device draws its sticker's shape before its
+  // files arrive. The household reads them from the picture's file. 0 on every other sticker.
+  int32 image_width = 13;
+  int32 image_height = 14;
 }
 
 // What a sticker shows, which sets its size. An app that doesn't know a kind draws a plain outline
@@ -46,11 +56,14 @@ enum StickerKind {
   STICKER_KIND_EVENT = 2;
   // A note, as a thumbnail of it.
   STICKER_KIND_NOTE = 3;
+  // A picture, as a thumbnail of it, with its caption under it. Its width is fixed, and its height
+  // follows the picture's shape.
+  STICKER_KIND_IMAGE = 4;
 }
 
 // Places a sticker of its item's kind on a page, where the member sees both. A note's first page
 // takes the items under it, and a day's page the tasks with a time and the events on its day. Week
-// and month pages take none.
+// and month pages take none, and a picture's sticker goes only on a note's page.
 message StickerPlace {
   // A new UUID version 7, made by the device.
   string sticker_id = 1;
@@ -60,14 +73,22 @@ message StickerPlace {
   double x = 3;
   double y = 4;
   StickerKind kind = 5;
+  // The item it links to. Empty for a picture.
   string item_id = 6;
   // The day it shows its item on, as in Sticker: required on a calendar page, and refused on any
   // other.
   string occurrence = 7;
+  // The image a picture's sticker shows, uploaded for its page and shown by no other sticker. Empty
+  // for any other kind.
+  string image_id = 8;
+  // The words under a picture, trimmed, at most 500 Unicode code points, or empty for none. Empty for
+  // any other kind.
+  string caption = 9;
 }
 
 // Moves a sticker within its page, which brings it to the top. Only someone who can see its item
-// can move it. The move made last wins, by the device's clock.
+// can move it, and anyone who sees its page a picture's. The move made last wins, by the device's
+// clock.
 message StickerMove {
   string sticker_id = 1;
   // Its new top-left corner, in points from the page's top-left corner, on the page.
@@ -78,8 +99,9 @@ message StickerMove {
   string occurrence = 4;
 }
 
-// Peels a sticker off its page. Only someone who can see its item can remove it. Its item stays. A
-// task's sticker can't leave its parent note's first page, until the task is deleted or moved away.
+// Peels a sticker off its page. Only someone who can see its item can remove it, and anyone who sees
+// its page a picture's. Its item stays, and a picture's files for 30 days. A task's sticker can't
+// leave its parent note's first page, until the task is deleted or moved away.
 message StickerRemove {
   string sticker_id = 1;
 }

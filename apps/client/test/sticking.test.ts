@@ -14,6 +14,7 @@ import {
   type StickingOn,
   type StickingOnDay,
   stickChoices,
+  withImage,
 } from "../src/page/sticking";
 
 const inbox = create(SpaceSchema, { id: "space-inbox", kind: SpaceKind.INBOX, name: "" });
@@ -61,7 +62,9 @@ function shown(sections: ReturnType<typeof stickChoices>) {
     choices.map((choice) =>
       choice.kind === "item"
         ? `${choice.item.title}${choice.space ? ` · ${choice.space.name}` : ""}`
-        : `New ${choice.makes} “${choice.title}”`,
+        : choice.kind === "image"
+          ? "An image"
+          : `New ${choice.makes} “${choice.title}”`,
     ),
   ]);
 }
@@ -73,6 +76,17 @@ function asked(sections: ReturnType<typeof stickChoices>) {
 }
 
 describe("what a blank sticker offers", () => {
+  it("ends with an image under a line, whatever else it offers", () => {
+    expect(shown(withImage(stickChoices("", on())))).toEqual([
+      ["Garden", ["Buy compost", "Build the raised bed", "Order bulbs for spring"]],
+      [null, ["An image"]],
+    ]);
+    expect(shown(withImage(stickChoices("zzz", on())))).toEqual([
+      ["Make it in Garden", ["New task “zzz”", "New note “zzz”"]],
+      [null, ["An image"]],
+    ]);
+  });
+
   it("offers the space's newest items before anything is typed, but not the page's own", () => {
     expect(shown(stickChoices("", on()))).toEqual([
       ["Garden", ["Buy compost", "Build the raised bed", "Order bulbs for spring"]],

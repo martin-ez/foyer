@@ -1,5 +1,6 @@
-import { syncPath } from "@foyer/shared";
+import { imageFileAt, syncPath } from "@foyer/shared";
 import { handleCall, isCall } from "./calls";
+import { serveImageFile } from "./image-service";
 import { handleRestore, restorePath } from "./restore";
 import { handleSignIn } from "./sign-in";
 import { handleSyncConnection } from "./sync";
@@ -14,6 +15,8 @@ export default {
     if (isCall(pathname)) return handleCall(request);
     if (pathname === syncPath) return handleSyncConnection(request);
     if (pathname === restorePath) return handleRestore(request);
+    const imageFile = imageFileAt(pathname);
+    if (imageFile) return serveImageFile(request, imageFile);
     return serveWebApp(request);
   },
 } satisfies ExportedHandler<Env>;

@@ -1,7 +1,7 @@
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { newId, orderBetween, syncPath } from "@foyer/shared";
-import { type BudgetKind, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { BudgetKind, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import {
   type ChangeSchema,
@@ -21,7 +21,7 @@ declare global {
 }
 
 /** A budget item to add: what it is, its name, and what it comes to each month, in cents, due on
- *  `date`, or the first of December 2026, and paid by hand or not. */
+ *  `date`, or the first of December 2026, unless it's a Budget, and paid by hand or not. */
 export type BudgetLine = {
   kind: BudgetKind;
   title: string;
@@ -30,11 +30,18 @@ export type BudgetLine = {
   paidByHand?: boolean;
 };
 
+/** One of the household's own headings in a kind of the Budget's list, as a heading 2. */
+export type BudgetHeading = { kind: BudgetKind; heading: string };
+
 const waiting = { timeout: 60_000 };
 
-/** Adds `lines` to the household's Budget space, in their order within each kind, as another
- *  device of the member signed in on `page` would, and waits until the household has them. */
-export async function addToBudget(page: Page, lines: readonly BudgetLine[]): Promise<void> {
+/** Adds `lines` to the household's Budget space, items and headings in their order within each
+ *  kind, as another device of the member signed in on `page` would, and waits until the household
+ *  has them. */
+export async function addToBudget(
+  page: Page,
+  lines: readonly (BudgetLine | BudgetHeading)[],
+): Promise<void> {
   const address = new URL(syncPath, page.url());
   address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
   await page.evaluate(async (url) => {
@@ -55,10 +62,17 @@ export async function addToBudget(page: Page, lines: readonly BudgetLine[]): Pro
     const spaceId = await budgetSpaceId(page);
     const last = new Map<BudgetKind, string>();
     const changes = lines.flatMap((line): ChangeInit[] => {
-      const { kind, title, cents, date = "2026-12-01", paidByHand = false } = line;
+      const position = orderBetween(last.get(line.kind) ?? null, null);
+      last.set(line.kind, position);
+      if ("heading" in line) {
+        const markdown = `## ${line.heading}`;
+        const budgetKind = line.kind;
+        const value = { lineId: newId(), spaceId, parentId: "", position, markdown, budgetKind };
+        return [{ case: "listLineCreate", value }];
+      }
+      const { kind, title, cents, paidByHand = false } = line;
+      const date = kind === BudgetKind.BUDGET ? "" : (line.date ?? "2026-12-01");
       const itemId = newId();
-      const position = orderBetween(last.get(kind) ?? null, null);
-      last.set(kind, position);
       const item = { itemId, kind: ItemKind.BUDGET, spaceId, title, budgetKind: kind };
       return [
         {
@@ -131,3 +145,31 @@ async function replies(page: Page) {
     message.case === "pullReply" ? [message.value] : [],
   );
 }
+
+/** A household's month: two pays, and each kind of money going out, with headings of their own
+ *  among the Expenses and the Budgets. */
+export const householdMonth: (BudgetLine | BudgetHeading)[] = [
+  { kind: BudgetKind.INCOME, title: "Ana's pay", cents: 400800n },
+  { kind: BudgetKind.INCOME, title: "Ben's pay", cents: 320000n },
+  { kind: BudgetKind.EXPENSE, title: "Phone", cents: 8500n },
+  { kind: BudgetKind.EXPENSE, heading: "Housing" },
+  { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210000n },
+  { kind: BudgetKind.EXPENSE, title: "Electricity", cents: 12000n },
+  { kind: BudgetKind.EXPENSE, title: "Water", cents: 3000n },
+  { kind: BudgetKind.EXPENSE, heading: "Kids" },
+  { kind: BudgetKind.EXPENSE, title: "Childcare", cents: 90000n },
+  { kind: BudgetKind.EXPENSE, heading: "Car" },
+  { kind: BudgetKind.EXPENSE, title: "Car insurance", cents: 9000n },
+  { kind: BudgetKind.DEBT, title: "Credit card", cents: 25000n },
+  { kind: BudgetKind.DEBT, title: "Car loan", cents: 38000n },
+  { kind: BudgetKind.SUBSCRIPTION, title: "Streaming", cents: 2299n },
+  { kind: BudgetKind.SUBSCRIPTION, title: "Music", cents: 1199n },
+  { kind: BudgetKind.SUBSCRIPTION, title: "Cloud storage", cents: 299n },
+  { kind: BudgetKind.SUBSCRIPTION, title: "Gym", cents: 3699n },
+  { kind: BudgetKind.BUDGET, title: "Groceries", cents: 65000n },
+  { kind: BudgetKind.BUDGET, title: "Eating out", cents: 20000n },
+  { kind: BudgetKind.BUDGET, title: "Fuel", cents: 18000n },
+  { kind: BudgetKind.BUDGET, heading: "Savings" },
+  { kind: BudgetKind.BUDGET, title: "Holiday fund", cents: 30000n },
+  { kind: BudgetKind.BUDGET, title: "Emergency fund", cents: 40000n },
+];

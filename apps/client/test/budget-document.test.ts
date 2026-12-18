@@ -62,6 +62,18 @@ const drawn = (lines: readonly Line[]) =>
   lines.map(({ kind, text }) => (kind === "budget" ? text : `${kind}: ${text}`));
 
 describe("budgetDocument", () => {
+  it("keeps the items a draft takes out in their places, counting them in no sum", () => {
+    const items = [bill("Rent", "a", { amount: 200_000n }), bill("Phone", "b", { amount: 8_500n })];
+
+    const document = budgetDocument(items, [], new Set(["Phone"]));
+
+    const expenses = document.sections.find(({ kind }) => kind === "expense");
+    expect(drawn(expenses?.lines ?? [])).toEqual(["Rent", "Phone"]);
+    expect(expenses?.sum).toBe(200_000);
+    expect(expenses?.takenOut).toEqual(new Set(["Phone"]));
+    expect(expenses?.monthly.get("Phone")).toBe(8_500);
+    expect(document.out).toBe(200_000);
+  });
   it("has a section for every kind, in their order, even with nothing in it", () => {
     const { sections } = budgetDocument([], []);
     expect(sections.map(({ kind }) => kind)).toEqual([

@@ -50,11 +50,12 @@ export function MovedView({
 }) {
   const follow = (track: Track) =>
     motion.animated.interpolate({ inputRange: [...track.at], outputRange: [...track.is] });
-  const { translateX, translateY, scale, scaleY, opacity } = look;
+  const { translateX, translateY, scale, scaleX, scaleY, opacity } = look;
   const transform = [
     ...(translateX ? [{ translateX: follow(translateX) }] : []),
     ...(translateY ? [{ translateY: follow(translateY) }] : []),
     ...(scale ? [{ scale: follow(scale) }] : []),
+    ...(scaleX ? [{ scaleX: follow(scaleX) }] : []),
     ...(scaleY ? [{ scaleY: follow(scaleY) }] : []),
   ];
   return (

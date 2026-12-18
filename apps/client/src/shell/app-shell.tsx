@@ -26,6 +26,7 @@ import { clipped, text, textState, useLayout } from "../design/styles";
 import { colours, lines, spacing } from "../design/tokens";
 import { CapturedNote } from "../notebook/captured-note";
 import { NotebookLayer } from "../notebook/notebook-layer";
+import { OpenedPictureLayer } from "../page/opened-picture";
 import { holdsDocument } from "../tasks/document";
 import { ItemDocument, layerLabel } from "../tasks/item-document";
 import { TypingStripLayer, TypingStrips, TypingStripsContext } from "../text/typing-strip";
@@ -208,6 +209,7 @@ export function AppShell() {
           <TypingStripLayer strips={strips} />
         </TypingStripsContext>
         <SheetLayer />
+        <OpenedPictureLayer />
       </CaptureLandings>
     </Tabs>
   );

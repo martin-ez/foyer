@@ -1,5 +1,6 @@
 import {
   type BudgetKindName,
+  imageSticker,
   noteHeadRoom,
   type SpaceColour,
   type TextBlockKind,
@@ -64,6 +65,10 @@ export const colours = {
   strip: "rgba(251, 248, 241, 0.92)",
   /** Typed lines picked whole, washed in the Pencil's blue as selected words are. */
   picked: "rgba(34, 85, 170, 0.12)",
+  /** The fine edge just inside a photo, where it meets the paper around it. */
+  photoEdge: "rgba(60, 48, 30, 0.1)",
+  /** The desk drawn over everything behind a picture opened large, letting a little through. */
+  deskOver: "rgba(236, 230, 218, 0.9)",
 } as const;
 
 /** The colours members take, one each, in the order they joined the household, a seventh member
@@ -211,7 +216,14 @@ export const sizes = {
     /** A note's slip, turned `turn` degrees: its first page in small, `inset` in and `page` tall,
      *  its title `gap` under it, and that page's ink drawn `ink` points wider so it still shows. */
     slip: { inset: 5, page: 60, gap: 4, turn: -2, ink: 0.5 },
+    /** A picture's sticker, turned `turn` degrees, with `imageSticker`'s sizes. While it waits
+     *  to be sent, its photo shows `waiting` of itself, and its words follow a dashed `ring` by
+     *  `ringGap`. */
+    picture: { ...imageSticker, turn: -1.5, waiting: 0.92, ring: 8, ringGap: 4 },
   },
+  /** A picture opened large, on a phone and on a wider screen: the paper `mat` around it, and its
+   *  caption `gap` under it, with the line saying where it's stuck `captionGap` under that. */
+  openedPicture: { mat: { phone: 6, wide: 10.6 }, gap: 12, captionGap: 2 },
   /** A space's tab beside its name: its width and height, and the space between it and the name. */
   spaceTab: { width: 7, height: 10, gap: 6 },
   /** A row in a list: its round tick's width, and how far each level of items under an item is
@@ -407,6 +419,19 @@ export const textLooks = {
   pickerWeekday: { family: "printed", weight: "regular", size: 11, colour: "label" },
   /** The names of the papers under a page's switcher of papers. */
   paperName: { family: "printed", weight: "regular", size: 11, colour: "label" },
+  /** What people wrote under a picture on its sticker. */
+  caption: { family: "typed", weight: "regular", size: 11, colour: "black", lineHeight: 1.25 },
+  /** What a picture's sticker says while it waits to be sent. */
+  waiting: { family: "printed", weight: "regular", size: 9.5, colour: "label", lineHeight: 1.25 },
+  /** A picture's caption under it, opened large, and the line saying where it's stuck. */
+  openedCaption: { family: "typed", weight: "medium", size: 15, colour: "black", lineHeight: 1.25 },
+  openedWhere: {
+    family: "printed",
+    weight: "regular",
+    size: 12,
+    colour: "label",
+    lineHeight: 1.25,
+  },
 } as const satisfies Record<string, TextLook>;
 
 /** What calendar pages print, in the page's own points, in a day's head and a month's square, and
@@ -653,6 +678,8 @@ export const budgetText = {
     apart: 4,
     shading: 0.55,
     outline: 0.75,
+    /** The square of what a draft takes out: fainter, and outlined in dashes. */
+    out: { shading: 0.12, outline: 0.32 },
     gap: 10,
     above: 26,
     first: 8,
@@ -699,6 +726,71 @@ export const budgetText = {
     statement: {
       width: 420,
       title: { family: "typed", weight: "semiBold", size: 15, colour: "strong" },
+    },
+  },
+  /** The monthly breakdown: its parts `apart`, `above` the list on a phone and `below` the view's
+   *  title on a wide screen; its lines, under the strip on a wide screen; and the row that names an
+   *  opened kind, its back mark `before` its start, which lines the mark's chevron up with it. */
+  breakdown: {
+    apart: 8,
+    above: 10,
+    below: 16,
+    /** The strip: as tall as `height` says by screen and step, its cuts `gap` apart and at least
+     *  `least` wide, shaded `apart`, `strong` and `light` in turn or `faded` over an opened kind;
+     *  bare paper in a dashed outline; and an opened cut `ringed`, drawn out in dashes below it. */
+    strip: {
+      height: { phone: 50, wide: 64, over: 44, opened: 72 },
+      gap: 3,
+      least: 4,
+      corner: 5,
+      apart: 5,
+      shading: { strong: 0.42, light: 0.3, faded: 0.2, out: 0.1 },
+      outline: { strong: 0.62, light: 0.5, faded: 0.4, out: 0.3 },
+      bare: colours.outline,
+      ringed: { width: lines.stroke, around: 2, corner: 7 },
+      drawnOut: { height: 16, dash: 3, shading: 0.55 },
+    },
+    lines: {
+      above: 6,
+      row: 38,
+      gap: 10,
+      name: { family: "typed", weight: "regular", size: 15, colour: "black", lineHeight: 1.3 },
+      count: { family: "printed", weight: "light", size: 12.5, colour: "label", lineHeight: 1.2 },
+      countGap: 1,
+      amount: { family: "typed", weight: "regular", size: 14.5, colour: "black", lineHeight: 1.3 },
+      share: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1.3 },
+      shareWidth: 40,
+      chevron: 14,
+    },
+    back: {
+      row: 32,
+      before: 6,
+      gap: 4,
+      name: { family: "printed", weight: "medium", size: 15, colour: "strong", lineHeight: 1.3 },
+      said: { family: "printed", weight: "regular", size: 15, colour: "label", lineHeight: 1.3 },
+    },
+  },
+  /** A draft laid over the plan, written in the Pencil's `ink`: what it adds or changes, the plan's
+   *  figure struck through in it beside what it changes, `smaller` beside an item's amount, and the
+   *  line through what it takes out, whose words fade to `out`. */
+  draft: {
+    ink: colours.blue,
+    struck: colours.faint,
+    out: colours.faint,
+    smaller: 13.5,
+    /** The bar over the list while a draft is open: sticker paper stuck to the surface, its pen
+     *  `pen` points before its `name`, over what it changes in `said`. */
+    bar: {
+      above: 12,
+      paddingLeft: 14,
+      paddingRight: 6,
+      paddingVertical: 10,
+      gap: 10,
+      corner: 3,
+      pen: 18,
+      name: { family: "typed", weight: "semiBold", size: 14.5, colour: "blue", lineHeight: 1.3 },
+      said: { family: "printed", weight: "regular", size: 12.5, colour: "label", lineHeight: 1.3 },
+      apart: 1,
     },
   },
 } as const satisfies {

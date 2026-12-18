@@ -6,8 +6,8 @@ import { stuck } from "./styles";
 import { colours, lines, radii } from "./tokens";
 
 /** What a picture shows: a plus, crosses, a chevron, back, arrows, dots, a calendar's spans,
- *  corners, ticks, a task's ring, an event's ticket, a note's page, a page's tools, the capture's
- *  pictures, a document's lines, a line's tools and grip, and a bill's payment and balance. */
+ *  corners, ticks, a task's ring, an event's ticket, a note's page and tools, the capture's
+ *  pictures, a document's lines, a line's tools and grip, an image, and a bill's balance. */
 export type PictureName =
   | "add"
   | "addPage"
@@ -47,7 +47,8 @@ export type PictureName =
   | "indent"
   | "grip"
   | "automatic"
-  | "balance";
+  | "balance"
+  | "image";
 
 type Mark =
   | { line: readonly [x1: number, y1: number, x2: number, y2: number]; stroke?: number }
@@ -74,6 +75,7 @@ const marks = {
   ruled: 1.3,
   fine: 1.1,
   share: 3.2,
+  image: 1.8,
 };
 const shareRadius = 9.2;
 
@@ -359,6 +361,17 @@ const drawings: Record<Exclude<PictureName, "add" | "close">, { stroke: number; 
       { line: [6, 18, 6, 10.8] },
       { line: [12, 18, 12, 7.2] },
       { line: [18, 18, 18, 13.2] },
+    ],
+  },
+  image: {
+    stroke: marks.image,
+    marks: [
+      { box: [3, 5, 18, 14, 1.5] },
+      { line: [4, 17, 9.5, 11.5] },
+      { line: [9.5, 11.5, 13, 15] },
+      { line: [13, 15, 15.5, 12.5] },
+      { line: [15.5, 12.5, 20, 17] },
+      { box: [14.4, 7.4, 3.2, 3.2, 1.6] },
     ],
   },
   month: {
@@ -779,6 +792,54 @@ function hatchStyle(
     width: length,
     height: width,
     ...shade,
+    transform: [{ rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` }],
+  } as const;
+}
+
+/** Straight lines in dashes `dash` points long and as far apart, `stroke` wide in `colour`, each
+ *  from `[x1, y1]` to `[x2, y2]` in a box `width` by `height` points. Screen readers skip them. */
+export function DashedLines({
+  width,
+  height,
+  lines: drawn,
+  dash,
+  stroke,
+  colour,
+}: {
+  width: number;
+  height: number;
+  lines: readonly Line[];
+  dash: number;
+  stroke: number;
+  colour: string;
+}) {
+  const dashes = drawn.flatMap(([x1, y1, x2, y2]) => {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const count = Math.ceil(length / (2 * dash));
+    return Array.from({ length: count }, (_, index): Line => {
+      const [from, to] = [index * 2 * dash, Math.min(length, index * 2 * dash + dash)];
+      const at = (share: number) => [x1 + (x2 - x1) * share, y1 + (y2 - y1) * share] as const;
+      return [...at(from / length), ...at(to / length)];
+    });
+  });
+  return (
+    <View aria-hidden style={[styles.over, { width, height }]}>
+      {dashes.map((line) => (
+        <View key={line.join(" ")} style={dashStyle(line, stroke, colour)} />
+      ))}
+    </View>
+  );
+}
+
+function dashStyle([x1, y1, x2, y2]: Line, width: number, colour: string) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  return {
+    position: "absolute",
+    left: (x1 + x2) / 2 - length / 2,
+    top: (y1 + y2) / 2 - width / 2,
+    width: length,
+    height: width,
+    backgroundColor: colour,
     transform: [{ rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` }],
   } as const;
 }
