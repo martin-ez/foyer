@@ -3,11 +3,13 @@ import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   afterPlan,
   type Box,
+  budgetDraftNameProblem,
   budgetKindName,
   budgetRule,
   byPosition,
   calendarPageOf,
   canBePaidByHand,
+  changesBackTo,
   type DayClock,
   type DayShowing,
   dayPageId,
@@ -24,6 +26,7 @@ import {
   isSpaceColour,
   itemPageId,
   itemTitleProblem,
+  latestStatements,
   layOutDayPage,
   minutesOf,
   monthPageSize,
@@ -53,10 +56,17 @@ import {
   weekPageSize,
   writeBlockMarkdown,
 } from "@foyer/shared";
-import type {
-  BudgetDraft,
-  BudgetDraftChange,
-  BudgetVersion,
+import {
+  type BudgetDraft,
+  type BudgetDraftChange,
+  BudgetDraftChangeKind,
+  BudgetDraftChangeSchema,
+  BudgetDraftSchema,
+  BudgetDraftTarget,
+  BudgetPlanSchema,
+  type BudgetVersion,
+  type DraftChange,
+  type DraftChangeSchema,
 } from "@foyer/shared/gen/foyer/budget/v1/budget_pb";
 import type {
   GoogleConnection,
@@ -104,6 +114,7 @@ import {
   type TextGroup,
   TextGroupSchema,
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { layDraft } from "../budget/drafts";
 import { boundsOf } from "../ink/stroke-outline";
 import { guidesBefore, notebookPages, pagesOfNote, titleOf } from "../notebook/notes";
 import { localToday, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
@@ -172,13 +183,23 @@ export type ListEdit =
 import { LiveLane } from "./live-lane";
 
 /** The household's Budget space, its budget items, the lines of its list and its Debts'
- *  statements, each by id. */
+ *  statements, its drafts, open and made the plan, with their changes, and its earlier plans, each
+ *  by id. */
 export type BudgetState = {
   space: Space;
   items: ReadonlyMap<string, Item>;
   listLines: ReadonlyMap<string, ListLine>;
   debtStatements: ReadonlyMap<string, DebtStatement>;
+  drafts: ReadonlyMap<string, BudgetDraft>;
+  draftChanges: ReadonlyMap<string, BudgetDraftChange>;
+  versions: ReadonlyMap<string, BudgetVersion>;
 };
+
+/** What a draft does to one item or line, as `DraftChange` says, for any draft. */
+export type DraftChangeInit = Omit<
+  MessageInitShape<typeof DraftChangeSchema>,
+  "draftId" | "$typeName"
+>;
 
 /** Where the device stands with the household. It stops connecting once `signed-out`, when the
  *  session has ended, and once `another-member`, when its connection carries another member's
@@ -1012,6 +1033,71 @@ export class HouseholdSync {
     const title = this.#state.items.get(itemId)?.title ?? "a debt";
     const value = { statementId: newId(), itemId, on, balance, rate };
     this.#make(`setting “${title}”'s balance`, { case: "debtSetStatement", value });
+  }
+
+  /** Why a draft of the Budget space can't be called `name`, or null if it can. */
+  draftNameProblem(name: string): string | null {
+    return budgetDraftNameProblem(name.trim());
+  }
+
+  /** Opens a new draft of the Budget space called `name`, with no changes yet, and returns its id. */
+  createDraft(name: string): string {
+    const draftId = newId();
+    const value = { draftId, name: name.trim() };
+    this.#make(`starting the draft “${value.name}”`, { case: "draftCreate", value });
+    return draftId;
+  }
+
+  /** Renames an open draft of the Budget space. */
+  renameDraft(draftId: string, name: string): void {
+    const value = { draftId, name: name.trim() };
+    this.#make(`renaming the draft “${this.#draftName(draftId)}”`, { case: "draftRename", value });
+  }
+
+  /** Throws an open draft away, with its changes, changing nothing in the plan. */
+  discardDraft(draftId: string): void {
+    const value = { draftId };
+    this.#make(`throwing away “${this.#draftName(draftId)}”`, { case: "draftDiscard", value });
+  }
+
+  /** Makes an open draft the plan, closing it and keeping the plan before as an earlier plan. */
+  applyDraft(draftId: string): void {
+    const value = { draftId };
+    this.#make(`making “${this.#draftName(draftId)}” the plan`, { case: "draftApply", value });
+  }
+
+  /** Makes `changes` to items and lines in an open draft, as one action described by `describe`. */
+  changeDraft(draftId: string, changes: readonly DraftChangeInit[], describe: string): void {
+    if (changes.length === 0) return;
+    this.#make(
+      describe,
+      ...changes.map((change) => ({
+        case: "draftChange" as const,
+        value: { ...change, draftId },
+      })),
+    );
+  }
+
+  /** Takes back what an open draft does to the item or line `targetId`. */
+  undoDraftChange(draftId: string, targetId: string): void {
+    const value = { draftId, targetId };
+    this.#make(`taking back a change in “${this.#draftName(draftId)}”`, {
+      case: "draftUndoChange",
+      value,
+    });
+  }
+
+  /** Opens a new draft called `name` that puts the earlier plan `versionId` back, as of today, and
+   *  returns its id. */
+  draftFromVersion(versionId: string, name: string): string {
+    const draftId = newId();
+    const value = { draftId, versionId, name: name.trim(), on: this.#today() };
+    this.#make(`opening “${value.name}”`, { case: "draftFromVersion", value });
+    return draftId;
+  }
+
+  #draftName(draftId: string): string {
+    return this.#state.budget?.drafts.get(draftId)?.name ?? "a draft";
   }
 
   /** Moves a task, with everything under it, to the end of another space's list, taking it out of
@@ -2539,6 +2625,12 @@ export class HouseholdSync {
     const textBlocks = new Map([...this.#textBlocks].map(([id, { block }]) => [id, block]));
     const strokes = new Map([...this.#strokes].map(([id, { stroke }]) => [id, stroke]));
     const listLines = new Map([...this.#listLines].map(([id, { line }]) => [id, line]));
+    const drafts = new Map([...this.#budgetDrafts].map(([id, { draft }]) => [id, draft]));
+    const draftChanges = new Map(
+      [...this.#budgetDraftChanges].map(([id, { change }]) => [id, change]),
+    );
+    const versions = new Map([...this.#budgetVersions].map(([id, { version }]) => [id, version]));
+    const drafting = { spaces, items, listLines, debtStatements, drafts, draftChanges, versions };
     const atEnd = (spaceId: string, parentId: string, except: string) =>
       positionAtEnd(
         [...items.values(), ...listLines.values()]
@@ -2948,13 +3040,26 @@ export class HouseholdSync {
         case "strokeErase":
           for (const id of change.change.value.strokeIds) strokes.delete(id);
           break;
+        case "draftCreate":
+        case "draftRename":
+        case "draftChange":
+        case "draftUndoChange":
+        case "draftDiscard":
+        case "draftApply":
+        case "draftFromVersion":
+          applyToDrafts(drafting, change, this.#memberId);
+          break;
       }
       for (const pageId of writtenOn) {
         const page = pages.get(pageId);
         if (page) pages.set(pageId, { ...page, changedAt: at });
       }
     }
-    const budget = takeOutBudget(spaces, items, listLines, debtStatements);
+    const budget = takeOutBudget(spaces, items, listLines, debtStatements, {
+      drafts,
+      draftChanges,
+      versions,
+    });
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
@@ -3183,6 +3288,7 @@ function takeOutBudget(
   items: ReadonlyMap<string, Item>,
   listLines: Map<string, ListLine>,
   debtStatements: Map<string, DebtStatement>,
+  drafting: Pick<BudgetState, "drafts" | "draftChanges" | "versions">,
 ): BudgetState | null {
   let space: Space | null = null;
   const budgets = new Set<string>();
@@ -3208,8 +3314,193 @@ function takeOutBudget(
     debtStatements.delete(id);
   }
   return space
-    ? { space, items: budgetItems, listLines: budgetLines, debtStatements: statements }
+    ? { space, items: budgetItems, listLines: budgetLines, debtStatements: statements, ...drafting }
     : null;
+}
+
+type Drafting = {
+  spaces: ReadonlyMap<string, Space>;
+  items: Map<string, Item>;
+  listLines: Map<string, ListLine>;
+  debtStatements: Map<string, DebtStatement>;
+  drafts: Map<string, BudgetDraft>;
+  draftChanges: Map<string, BudgetDraftChange>;
+  versions: ReadonlyMap<string, BudgetVersion>;
+};
+
+/** Applies a change to the Budget space's drafts, made by `memberId` and not yet saved, as the
+ *  household would: a new draft, a draft renamed, thrown away or made the plan, and a change made
+ *  or taken back in an open one. */
+function applyToDrafts(drafting: Drafting, made: Change, memberId: string): void {
+  const { drafts, draftChanges } = drafting;
+  const { at, change } = made;
+  const open = (draftId: string) => {
+    const draft = drafts.get(draftId);
+    return draft && !draft.closedAt ? draft : null;
+  };
+  switch (change.case) {
+    case "draftCreate": {
+      const { draftId, name } = change.value;
+      if (drafts.has(draftId)) return;
+      drafts.set(
+        draftId,
+        create(BudgetDraftSchema, { id: draftId, name, madeBy: memberId, madeAt: at }),
+      );
+      return;
+    }
+    case "draftRename": {
+      const draft = open(change.value.draftId);
+      if (draft) drafts.set(draft.id, { ...draft, name: change.value.name });
+      return;
+    }
+    case "draftDiscard": {
+      const draft = open(change.value.draftId);
+      if (!draft) return;
+      drafts.delete(draft.id);
+      for (const [id, each] of draftChanges) if (each.draftId === draft.id) draftChanges.delete(id);
+      return;
+    }
+    case "draftUndoChange": {
+      const { draftId, targetId } = change.value;
+      if (open(draftId)) takeBackChange(draftChanges, draftId, targetId);
+      return;
+    }
+    case "draftChange": {
+      const { draftId, targetId, target, change: kind, fields } = change.value;
+      if (!open(draftId)) return;
+      const existing = changeTo(draftChanges, draftId, targetId);
+      if (kind === BudgetDraftChangeKind.REMOVE) {
+        if (existing?.change === BudgetDraftChangeKind.ADD) {
+          takeBackChange(draftChanges, draftId, targetId);
+          return;
+        }
+        const id = existing?.id ?? `unsaved ${made.changeId}`;
+        draftChanges.set(
+          id,
+          create(BudgetDraftChangeSchema, { id, draftId, targetId, target, change: kind }),
+        );
+        return;
+      }
+      if (existing?.change === BudgetDraftChangeKind.REMOVE) return;
+      if (!existing) {
+        const id = `unsaved ${made.changeId}`;
+        draftChanges.set(
+          id,
+          create(BudgetDraftChangeSchema, { id, draftId, targetId, target, change: kind, fields }),
+        );
+        return;
+      }
+      draftChanges.set(existing.id, { ...existing, fields: mergedFields(existing.fields, fields) });
+      return;
+    }
+    case "draftApply": {
+      const draft = open(change.value.draftId);
+      const space = [...drafting.spaces.values()].find(({ kind }) => kind === SpaceKind.BUDGET);
+      if (!draft || !space) return;
+      const plan = budgetPlanNow(drafting, space);
+      const drafted = layDraft(plan, draft, draftChanges.values());
+      for (const [id, mark] of drafted.marks) {
+        const item = drafted.items.get(id);
+        const line = drafted.listLines.get(id);
+        if (mark === "removed" && plan.items.has(id)) {
+          drafting.items.delete(id);
+          for (const [lineId, under] of drafting.listLines) {
+            if (under.parentId === id) drafting.listLines.delete(lineId);
+          }
+        } else if (mark === "removed") drafting.listLines.delete(id);
+        else if (item) drafting.items.set(id, item);
+        else if (line) drafting.listLines.set(id, line);
+      }
+      for (const [id, statement] of drafted.debtStatements) {
+        if (plan.debtStatements.has(id) || !drafting.items.has(statement.itemId)) continue;
+        drafting.debtStatements.set(id, { ...statement, setAt: at, setBy: memberId });
+      }
+      drafts.set(draft.id, { ...draft, closedAt: at });
+      return;
+    }
+    case "draftFromVersion": {
+      const { draftId, versionId, name, on } = change.value;
+      const version = drafts.has(draftId) ? undefined : drafting.versions.get(versionId);
+      const space = [...drafting.spaces.values()].find(({ kind }) => kind === SpaceKind.BUDGET);
+      if (!version?.plan || !space) return;
+      drafts.set(
+        draftId,
+        create(BudgetDraftSchema, { id: draftId, name, madeBy: memberId, madeAt: at }),
+      );
+      const now = budgetPlanNow(drafting, space);
+      const plan = create(BudgetPlanSchema, {
+        items: [...now.items.values()],
+        lines: [...now.listLines.values()],
+        statements: latestStatements(now.debtStatements.values()),
+      });
+      changesBackTo(plan, version.plan, on, newId).forEach((each, index) => {
+        const id = `unsaved ${made.changeId} ${index}`;
+        draftChanges.set(id, { ...each, id, draftId });
+      });
+      return;
+    }
+  }
+}
+
+function budgetPlanNow(drafting: Drafting, space: Space) {
+  const items = new Map([...drafting.items].filter(([, item]) => item.spaceId === space.id));
+  const listLines = new Map(
+    [...drafting.listLines].filter(([, line]) => line.spaceId === space.id),
+  );
+  const debtStatements = new Map(
+    [...drafting.debtStatements].filter(([, statement]) => items.has(statement.itemId)),
+  );
+  return { space, items, listLines, debtStatements };
+}
+
+function changeTo(
+  changes: ReadonlyMap<string, BudgetDraftChange>,
+  draftId: string,
+  targetId: string,
+): BudgetDraftChange | undefined {
+  for (const change of changes.values()) {
+    if (change.draftId === draftId && change.targetId === targetId) return change;
+  }
+  return undefined;
+}
+
+function takeBackChange(
+  changes: Map<string, BudgetDraftChange>,
+  draftId: string,
+  targetId: string,
+): void {
+  const taken = changeTo(changes, draftId, targetId);
+  if (!taken) return;
+  changes.delete(taken.id);
+  if (taken.target !== BudgetDraftTarget.ITEM || taken.change !== BudgetDraftChangeKind.ADD) return;
+  for (const [id, change] of changes) {
+    const under =
+      change.draftId === draftId &&
+      change.change === BudgetDraftChangeKind.ADD &&
+      change.fields.case === "line" &&
+      change.fields.value.parentId === targetId;
+    if (under) changes.delete(id);
+  }
+}
+
+function mergedFields(
+  was: BudgetDraftChange["fields"],
+  made: DraftChange["fields"],
+): BudgetDraftChange["fields"] {
+  if (made.case === "item" && was.case === "item") {
+    const value = { ...was.value };
+    for (const [field, set] of Object.entries(made.value)) {
+      if (field !== "$typeName" && set !== undefined) Object.assign(value, { [field]: set });
+    }
+    return { case: "item", value };
+  }
+  if (made.case === "line" && was.case === "line") {
+    const value = { ...was.value };
+    if (made.value.markdown !== undefined) value.markdown = made.value.markdown;
+    if (made.value.position !== undefined) value.position = made.value.position;
+    return { case: "line", value };
+  }
+  return was;
 }
 
 function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {

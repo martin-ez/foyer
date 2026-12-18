@@ -613,3 +613,9 @@ function restyled(
   }
   return wrapSelection(typed, selection, style);
 }
+
+/** Whether a line is struck through when it's done: a task once ticked, a budget item once a draft
+ *  takes it out. */
+export function strikes(line: Line): boolean {
+  return line.kind === "task" || line.kind === "budget";
+}

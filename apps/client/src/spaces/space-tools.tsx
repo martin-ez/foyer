@@ -120,7 +120,8 @@ export function SpaceMenu({
   );
 }
 
-function ColourChoices({
+/** The colours a space can take, as a row of swatches, `chosen` marked, for `spaceName`. */
+export function ColourChoices({
   spaceName,
   chosen,
   onChoose,

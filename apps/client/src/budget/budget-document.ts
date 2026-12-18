@@ -34,24 +34,29 @@ export type StoredBudgetLine =
   | { readonly kind: "item"; readonly item: Item };
 
 /** One kind's section of the Budget space's list: its own headings and its items, as lines in list
- *  order, what each is stored as, what each item comes to in a month, and their sum. */
+ *  order, what each is stored as, what each item comes to in a month, and their sum, leaving out
+ *  the items `takenOut` holds. */
 export type BudgetSection = {
   readonly kind: BudgetKindName;
   readonly lines: readonly Line[];
   readonly stored: ReadonlyMap<string, StoredBudgetLine>;
   readonly monthly: ReadonlyMap<string, number>;
   readonly sum: number;
+  readonly takenOut: ReadonlySet<string>;
 };
 
 /** The Budget space's list as one document: a section for each kind, in the kinds' order, whether
  *  it holds anything or not, and what all the money going out comes to in a month. */
 export type BudgetDocument = { readonly sections: readonly BudgetSection[]; readonly out: number };
 
-/** The Budget space's list, from its budget items and the lines of its list. The lines under an
- *  item are its document's, and an item or a line of a kind the device doesn't know shows nowhere. */
+/** The Budget space's list, from its budget items and the lines of its list, with the items in
+ *  `takenOut`, such as those a draft takes out, kept in their places but counted in no sum. The
+ *  lines under an item are its document's, and an item or a line of a kind the device doesn't know
+ *  shows nowhere. */
 export function budgetDocument(
   items: Iterable<Item>,
   listLines: Iterable<ListLine>,
+  takenOut: ReadonlySet<string> = nothingTakenOut,
 ): BudgetDocument {
   const entries = new Map<BudgetKindName, { id: string; position: string; at: StoredBudgetLine }[]>(
     budgetKinds.map((kind) => [kind, []]),
@@ -61,7 +66,9 @@ export function budgetDocument(
     const kind = budgetKindName(item.budgetKind);
     if (!kind) continue;
     entries.get(kind)?.push({ id: item.id, position: item.position, at: { kind: "item", item } });
-    counted.push({ budgetKind: kind, amount: item.amount, repeat: item.repeat });
+    if (!takenOut.has(item.id)) {
+      counted.push({ budgetKind: kind, amount: item.amount, repeat: item.repeat });
+    }
   }
   for (const line of listLines) {
     const kind = budgetKindName(line.budgetKind);
@@ -83,10 +90,13 @@ export function budgetDocument(
       stored: new Map(inOrder.map(({ id, at }) => [id, at])),
       monthly,
       sum: sums[kind],
+      takenOut: new Set(inOrder.flatMap(({ id }) => (takenOut.has(id) ? [id] : []))),
     };
   });
   return { sections, out: sums.out };
 }
+
+const nothingTakenOut: ReadonlySet<string> = new Set();
 
 const headingKinds: readonly LineKind[] = ["heading2", "heading3"];
 const noKinds: readonly LineKind[] = [];

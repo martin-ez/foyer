@@ -7,7 +7,8 @@ import { type BudgetDocument, type BudgetSection, kindNames } from "./budget-doc
 export type BreakdownStep = { readonly kind: BudgetKindName; readonly headings: readonly string[] };
 
 /** One cut of a strip, and its line beside it: a kind, a heading with how many items are under it,
- *  or an item under no heading, with what it comes to in a month. Kinds and headings open. */
+ *  or an item under no heading, with what it comes to in a month. Kinds and headings open. Laid
+ *  over by a draft, it says what the draft does to it, and what the plan has where that differs. */
 export type BreakdownPart = {
   readonly id: string;
   readonly name: string;
@@ -15,7 +16,14 @@ export type BreakdownPart = {
   readonly amount: number;
   readonly items: number | null;
   readonly opens: boolean;
+  readonly drafted: Drafted;
 };
+
+/** What a draft does to a part or a step of the breakdown: adds it, changes what it comes to from
+ *  `was`, takes it out, or leaves it as the plan has it, which is also how the plan itself reads. */
+export type Drafted =
+  | { readonly is: "added" | "removed" | "same" }
+  | { readonly is: "changed"; readonly was: number };
 
 /** One step of the breakdown: what it breaks down, the parts its strip is cut into, the whole the
  *  strip's width stands for, and the whole each part's share is of. The month's strip stands for
@@ -28,14 +36,47 @@ export type BreakdownLevel = {
   readonly whole: number;
   readonly shareOf: number;
   readonly parts: readonly BreakdownPart[];
+  readonly drafted: Drafted;
 };
 
-/** The steps from the month to `step`, the month first. A kind or a heading that's gone, or that
- *  holds nothing, ends the steps where it would have been. */
+const same: Drafted = { is: "same" };
+
+/** The steps from the month to `step`, the month first, laid over the steps of `plan` when the
+ *  document is a draft's. A kind or a heading that's gone, or that holds nothing, ends the steps
+ *  where it would have been. */
 export function breakdownLevels(
   document: BudgetDocument,
   step: BreakdownStep | null,
+  plan?: BudgetDocument,
 ): BreakdownLevel[] {
+  const levels = levelsOf(document, step);
+  if (!plan) return levels;
+  const planned = levelsOf(plan, step);
+  return levels.map((level, index) => {
+    const was = planned[index];
+    const wasParts = new Map(
+      was?.id === level.id ? was.parts.map((part) => [part.id, part] as const) : [],
+    );
+    return {
+      ...level,
+      drafted: was?.id === level.id ? draftedFrom(level.amount, was.amount) : { is: "added" },
+      parts: level.parts.map((part) => {
+        if (part.drafted.is === "removed") return part;
+        const wasPart = wasParts.get(part.id);
+        const drafted = wasPart
+          ? draftedFrom(part.amount, wasPart.amount)
+          : { is: "added" as const };
+        return { ...part, drafted };
+      }),
+    };
+  });
+}
+
+function draftedFrom(amount: number, was: number): Drafted {
+  return amount === was ? same : { is: "changed", was };
+}
+
+function levelsOf(document: BudgetDocument, step: BreakdownStep | null): BreakdownLevel[] {
   const month = monthLevel(document);
   if (!step) return [month];
   const opened = month.parts.find(({ id }) => id === step.kind);
@@ -68,6 +109,7 @@ function monthLevel(document: BudgetDocument): BreakdownLevel {
       amount: sumOf(kind),
       items: null,
       opens: sumOf(kind) > 0,
+      drafted: same,
     }),
   );
   return {
@@ -78,6 +120,7 @@ function monthLevel(document: BudgetDocument): BreakdownLevel {
     whole: Math.max(income, document.out),
     shareOf: document.out,
     parts,
+    drafted: same,
   };
 }
 
@@ -86,7 +129,7 @@ type Group = {
   readonly name: string;
   readonly level: number;
   readonly groups: Group[];
-  readonly loose: { id: string; name: string; amount: number }[];
+  readonly loose: { id: string; name: string; amount: number; out: boolean }[];
   amount: number;
   items: number;
 };
@@ -123,7 +166,9 @@ function groupsOf(section: BudgetSection): Group {
     }
     if (line.kind !== "budget") continue;
     const amount = section.monthly.get(line.id) ?? 0;
-    open.at(-1)?.loose.push({ id: line.id, name: line.text.trim(), amount });
+    const out = section.takenOut.has(line.id);
+    open.at(-1)?.loose.push({ id: line.id, name: line.text.trim(), amount, out });
+    if (out) continue;
     for (const group of open) {
       group.amount += amount;
       group.items += 1;
@@ -141,10 +186,19 @@ function levelOf(id: string, name: string, kind: BudgetKindName, group: Group): 
       amount: each.amount,
       items: each.items,
       opens: each.amount > 0,
+      drafted: same,
     }),
   );
   const loose = group.loose.map(
-    (each): BreakdownPart => ({ ...each, kind, items: null, opens: false }),
+    ({ id, name, amount, out }): BreakdownPart => ({
+      id,
+      name,
+      kind,
+      amount,
+      items: null,
+      opens: false,
+      drafted: out ? { is: "removed" } : same,
+    }),
   );
   const parts = [...headings, ...loose].filter(({ amount }) => amount > 0);
   return {
@@ -155,6 +209,7 @@ function levelOf(id: string, name: string, kind: BudgetKindName, group: Group): 
     whole: group.amount,
     shareOf: group.amount,
     parts,
+    drafted: same,
   };
 }
 

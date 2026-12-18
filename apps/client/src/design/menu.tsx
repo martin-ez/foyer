@@ -113,18 +113,21 @@ export function PictureMenu({
 
 /** A title menu's items, listed under its dots, with a `heading` over them when it says whom they
  *  change things for, and a `note` under them when there's something to say about what the menu
- *  is for, such as where a space's calendar stands. */
+ *  is for, such as where a space's calendar stands. `wide` as a panel, when its items say more
+ *  than their titles. */
 export function MenuItems({
   heading,
   note,
+  wide = false,
   children,
 }: {
   heading?: string;
   note?: string;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <View style={[styles.under, styles.items]}>
+    <View style={[styles.under, styles.items, wide ? styles.wideItems : null]}>
       {heading ? <Text style={styles.heading}>{heading}</Text> : null}
       <View accessibilityRole="menu" aria-label={heading}>
         {children}
@@ -138,16 +141,56 @@ export function MenuItems({
   );
 }
 
-/** One of a title menu's items, named by its `title`. */
-export function MenuItem({ title, onPress }: { title: string; onPress: () => void }) {
+/** One of a title menu's items, named by its `title`, over a `detail` line when there's more to
+ *  say about it, and `marked` at its end with a word in the Pencil's blue, such as the one that's
+ *  open. */
+export function MenuItem({
+  title,
+  detail,
+  marked,
+  onPress,
+}: {
+  title: string;
+  detail?: string;
+  marked?: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="menuitem"
+      accessibilityLabel={[title, detail, marked].filter(Boolean).join(", ")}
       onPress={onPress}
-      style={({ pressed }) => [styles.item, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [
+        styles.item,
+        detail || marked ? styles.detailed : null,
+        pressed ? styles.pressed : null,
+      ]}
     >
-      <Text style={text.message}>{title}</Text>
+      <View style={styles.itemWords}>
+        <Text style={text.message}>{title}</Text>
+        {detail ? <Text style={text.detail}>{detail}</Text> : null}
+      </View>
+      {marked ? <Text style={[text.detail, styles.marked]}>{marked}</Text> : null}
     </Pressable>
+  );
+}
+
+/** A part of a title menu's items, under a `heading` set in capitals, after a rule when it isn't
+ *  the first. */
+export function MenuSection({
+  heading,
+  first = false,
+  children,
+}: {
+  heading: string;
+  first?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View style={first ? null : styles.section} role="group" aria-label={heading}>
+      <Text style={styles.sectionHeading}>{heading}</Text>
+      {children}
+    </View>
   );
 }
 
@@ -412,6 +455,21 @@ const styles = StyleSheet.create({
   under: { ...sheet, position: "absolute", top: "100%", right: 0 },
   underStart: { right: undefined, left: 0 },
   items: { minWidth: sizes.panel / 2, paddingVertical: spacing.extraSmall },
+  wideItems: { width: sizes.panel },
+  detailed: { flexDirection: "row", alignItems: "center", gap: spacing.small },
+  itemWords: { flex: 1, minWidth: 0 },
+  marked: { color: colours.blue },
+  section: {
+    marginTop: spacing.extraSmall,
+    borderTopColor: colours.rule,
+    borderTopWidth: lines.hairline,
+  },
+  sectionHeading: {
+    ...text.label,
+    paddingHorizontal: spacing.medium,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.extraSmall,
+  },
   heading: {
     ...text.detail,
     paddingHorizontal: spacing.medium,

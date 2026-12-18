@@ -19,16 +19,19 @@ import { ViewPlaceContext } from "../shell/in-front";
 import { Printed } from "../shell/printed";
 import { useSheetsOverList } from "../shell/sheets";
 import { TitleRow } from "../shell/title-row";
-import { SpaceChips, SpaceMenu } from "../spaces/space-tools";
+import { SpaceChips } from "../spaces/space-tools";
 import { BreakdownSteps } from "./breakdown-steps";
 import { Breakdown } from "./breakdown-view";
 import { budgetColumn, handleRoom } from "./budget-column";
 import { budgetDocument } from "./budget-document";
 import { BudgetList } from "./budget-list";
+import { BudgetMenu, DraftBar, takenOutOf } from "./draft-tools";
+import { useBudgetEditor, useDrafted } from "./open-draft";
 
 /** The Budget space's view: its title row, the monthly breakdown and its list, the breakdown above
- *  the list on a phone and beside it on a wide screen. Until the household has said which space is
- *  its budget, it says it's waiting. */
+ *  the list on a phone and beside it on a wide screen, and while a draft is open on the device, its
+ *  bar under the title row, with the list and the breakdown showing the draft laid over the plan.
+ *  Until the household has said which space is its budget, it says it's waiting. */
 export function BudgetScreen() {
   return (
     <ViewPlaceContext value={budgetPlace}>
@@ -40,7 +43,7 @@ export function BudgetScreen() {
 const budgetPlace = { kind: "budget" } as const;
 
 function BudgetView() {
-  const { member, state, sync } = useHousehold();
+  const { state, sync } = useHousehold();
   const layout = useLayout();
   const { wide, margin } = layout;
   const [width, setWidth] = useState(0);
@@ -53,9 +56,18 @@ function BudgetView() {
   const steps = useMemo(() => new BreakdownSteps(), []);
   const items = budget?.items;
   const listLines = budget?.listLines;
-  const document = useMemo(
+  const plan = useMemo(
     () => budgetDocument(items?.values() ?? [], listLines?.values() ?? []),
     [items, listLines],
+  );
+  const drafted = useDrafted();
+  const editor = useBudgetEditor(drafted);
+  const document = useMemo(
+    () =>
+      drafted
+        ? budgetDocument(drafted.items.values(), drafted.listLines.values(), takenOutOf(drafted))
+        : plan,
+    [drafted, plan],
   );
   const openKind = useCallback(
     (kind: BudgetKindName) => {
@@ -71,10 +83,21 @@ function BudgetView() {
       beside={budget ? <SpaceChips space={budget.space} members={state.members} /> : undefined}
     >
       {budget ? (
-        <SpaceMenu space={budget.space} memberId={member.id} members={state.members} sync={sync} />
+        <BudgetMenu budget={budget} drafted={drafted} members={state.members} sync={sync} />
       ) : null}
     </TitleRow>
   );
+  const draftBar =
+    budget && drafted ? (
+      <DraftBar
+        drafted={drafted}
+        budget={budget}
+        planOut={plan.out}
+        draftOut={document.out}
+        members={state.members}
+        sync={sync}
+      />
+    ) : null;
   const currency = budget?.space.currency ?? "";
   const list = budget ? (
     <Printed>
@@ -89,10 +112,25 @@ function BudgetView() {
       >
         {wide ? null : (
           <View style={styles.aboveList}>
-            <Breakdown document={document} currency={currency} steps={steps} wide={false} />
+            <Breakdown
+              document={document}
+              plan={drafted ? plan : undefined}
+              currency={currency}
+              steps={steps}
+              wide={false}
+            />
           </View>
         )}
-        <BudgetList budget={budget} document={document} onOpenKind={openKind} />
+        {editor ? (
+          <BudgetList
+            budget={budget}
+            document={document}
+            plan={plan}
+            drafted={drafted}
+            editor={editor}
+            onOpenKind={openKind}
+          />
+        ) : null}
       </ScrollView>
     </Printed>
   ) : (
@@ -104,7 +142,10 @@ function BudgetView() {
   if (!wide) {
     return (
       <View style={styles.fill}>
-        <View style={styles.above}>{title}</View>
+        <View style={styles.above}>
+          {title}
+          {draftBar ? <View style={{ paddingHorizontal: margin }}>{draftBar}</View> : null}
+        </View>
         {list}
       </View>
     );
@@ -118,8 +159,9 @@ function BudgetView() {
   return (
     <View style={styles.fill} onLayout={measure}>
       <View ref={column} style={[styles.column, box]}>
-        <View style={[styles.above, { paddingLeft: gutter - margin }]} onLayout={measureTitle}>
-          {title}
+        <View style={[styles.above, { paddingLeft: gutter - margin }]}>
+          <View onLayout={measureTitle}>{title}</View>
+          {draftBar ? <View style={{ paddingRight: margin }}>{draftBar}</View> : null}
         </View>
         {list}
         <CaptureAtFoot inset={margin} />
@@ -138,7 +180,13 @@ function BudgetView() {
                 { paddingTop: titleHeight + budgetText.breakdown.below },
               ]}
             >
-              <Breakdown document={document} currency={currency} steps={steps} wide />
+              <Breakdown
+                document={document}
+                plan={drafted ? plan : undefined}
+                currency={currency}
+                steps={steps}
+                wide
+              />
             </ScrollView>
           </Printed>
         </View>

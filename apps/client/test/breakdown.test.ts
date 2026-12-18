@@ -143,6 +143,37 @@ describe("breakdownLevels", () => {
     const levels = breakdownLevels(document, { kind: "income", headings: [] });
     expect(levels.map(({ name }) => name)).toEqual(["The month"]);
   });
+
+  it("reads the plan as the plan, with nothing drafted", () => {
+    const levels = breakdownLevels(document, { kind: "expense", headings: [] });
+    const marks = levels.flatMap((level) => [level, ...level.parts].map(({ drafted }) => drafted));
+    expect(new Set(marks.map(({ is }) => is))).toEqual(new Set(["same"]));
+  });
+
+  it("lays a draft over the plan: what it changes from the plan's amount, adds and takes out", () => {
+    const drafted = budgetDocument(
+      [
+        ...items.map((each) => (each.id === "Rent" ? { ...each, amount: 240_000n } : each)),
+        item("Gym", "a5", EXPENSE, 50),
+      ],
+      lines,
+      new Set(["Phone"]),
+    );
+
+    const [month, expenses] = breakdownLevels(drafted, { kind: "expense", headings: [] }, document);
+
+    expect(month?.drafted).toEqual({ is: "changed", was: 576_000 });
+    expect(month?.parts[0]?.drafted).toEqual({ is: "changed", was: 332_500 });
+    expect(month?.parts[1]?.drafted).toEqual({ is: "same" });
+    expect(expenses?.amount).toBe(359_000);
+    expect(expenses?.parts.map(({ name, drafted }) => [name, drafted])).toEqual([
+      ["Housing", { is: "changed", was: 225_000 }],
+      ["Kids", { is: "same" }],
+      ["Car", { is: "same" }],
+      ["Phone", { is: "removed" }],
+      ["Gym", { is: "added" }],
+    ]);
+  });
 });
 
 describe("stripCuts", () => {

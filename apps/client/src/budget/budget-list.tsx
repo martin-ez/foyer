@@ -1,5 +1,5 @@
-import type { BudgetKindName } from "@foyer/shared";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type BudgetKindName, monthlyAmount } from "@foyer/shared";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   budgetText,
@@ -30,19 +30,32 @@ import {
   kindNames,
   writeBudgetSection,
 } from "./budget-document";
+import type { BudgetEditor } from "./budget-editing";
+import { DraftedFigure } from "./drafted-figure";
+import type { DraftedBudget } from "./drafts";
 import { KindSwatch } from "./kind-swatch";
+import { budgetNow } from "./open-draft";
 import { formatShare } from "./share";
 
 /** The Budget space's list, as `document` lays it out: each kind's heading, sum and share, then its
  *  headings and items. Lines are typed in place and move within their kind, items open as their
- *  documents, and a heading of money going out opens its kind with `onOpenKind`. */
+ *  documents, and a heading of money going out opens its kind with `onOpenKind`. While a draft is
+ *  open, `document` is the draft's, laid over the `plan`'s: what it adds or changes is in the
+ *  Pencil's blue, the plan's figures it changes are struck through beside the draft's, what it
+ *  takes out is struck through in its place, and typing changes the draft. */
 export function BudgetList({
   budget,
   document,
+  plan,
+  drafted,
+  editor,
   onOpenKind,
 }: {
   budget: BudgetState;
   document: BudgetDocument;
+  plan: BudgetDocument;
+  drafted: DraftedBudget | null;
+  editor: BudgetEditor;
   onOpenKind: (kind: BudgetKindName) => void;
 }) {
   const { state } = useHousehold();
@@ -54,9 +67,12 @@ export function BudgetList({
         <KindSection
           key={section.kind}
           section={section}
+          planSum={plan.sections[index]?.sum ?? section.sum}
           out={document.out}
+          planOut={plan.out}
           currency={space.currency}
-          spaceId={space.id}
+          drafted={drafted}
+          editor={editor}
           editable={editable}
           first={index === 0}
           onOpenKind={onOpenKind}
@@ -68,17 +84,23 @@ export function BudgetList({
 
 function KindSection({
   section,
+  planSum,
   out,
+  planOut,
   currency,
-  spaceId,
+  drafted,
+  editor,
   editable,
   first,
   onOpenKind,
 }: {
   section: BudgetSection;
+  planSum: number;
   out: number;
+  planOut: number;
   currency: string;
-  spaceId: string;
+  drafted: DraftedBudget | null;
+  editor: BudgetEditor;
   editable: boolean;
   first: boolean;
   onOpenKind: (kind: BudgetKindName) => void;
@@ -87,36 +109,38 @@ function KindSection({
   const openItem = useOpenItem();
   const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
   const [asking, setAsking] = useState<BudgetWrite | null>(null);
+  const latest = useRef(editor);
+  latest.current = editor;
   const drafts = useMemo(
     () =>
       new BlockDrafts((lineId, typed) => {
-        const budget = sync.getState().budget;
-        const line = budget?.listLines.get(lineId);
+        const now = budgetNow(sync.getState().budget, latest.current);
+        const line = now?.listLines.get(lineId);
         if (line) {
           if (line.markdown !== typed) {
-            sync.editList(spaceId, [{ kind: "editLine", lineId, markdown: typed }]);
+            latest.current.editList([{ kind: "editLine", lineId, markdown: typed }]);
           }
           return;
         }
-        const item = budget?.items.get(lineId);
+        const item = now?.items.get(lineId);
         const title = typed.trim();
         if (item && title !== "" && item.title !== title) {
-          sync.editList(spaceId, [{ kind: "retitle", itemId: lineId, title }]);
+          latest.current.editList([{ kind: "retitle", itemId: lineId, title }]);
         }
       }),
-    [sync, spaceId],
+    [sync],
   );
   useEffect(() => () => drafts.flush(), [drafts]);
 
   const lines = withWaiting(section.lines, waiting);
   const apply = (written: BudgetWrite) => {
     drafts.dropAll();
-    sync.editList(spaceId, written.edits);
+    editor.editList(written.edits);
     setWaiting(written.waiting);
   };
   const write = (next: readonly Line[]) => {
     const written = writeBudgetSection(section, next);
-    if (written.losing.length > 0) setAsking(written);
+    if (written.losing.length > 0 && !drafted) setAsking(written);
     else apply(written);
   };
   const place: LinePlace = {
@@ -160,10 +184,36 @@ function KindSection({
   };
   const typing = useLineTyping(place);
   const name = kindNames[section.kind];
-  const amountOf = (line: Line): string | null => {
+  const markOf = (lineId: string) => drafted?.marks.get(lineId) ?? null;
+  const amountOf = (line: Line): ReactNode => {
     const monthly = section.monthly.get(line.id);
-    return line.kind === "budget" && monthly !== undefined
-      ? describeAmount(monthly, currency)
+    if (line.kind !== "budget" || monthly === undefined) return null;
+    const mark = markOf(line.id);
+    const figure = describeAmount(monthly, currency);
+    if (mark === "removed") return <Text style={styles.outAmount}>{figure}</Text>;
+    const planned = drafted?.plan.items.get(line.id);
+    const was = planned ? monthlyAmount(planned.amount, planned.repeat) : null;
+    const changed = mark === "changed" && was !== null && was !== monthly;
+    return (
+      <DraftedFigure
+        figure={figure}
+        was={changed ? describeAmount(was, currency) : null}
+        added={mark === "added"}
+        smaller
+      />
+    );
+  };
+  const inkOf = (lineId: string): string | null => {
+    const mark = markOf(lineId);
+    if (mark === "added") return budgetText.draft.ink;
+    if (mark !== "changed") return null;
+    const item = drafted?.items.get(lineId);
+    const planned = drafted?.plan.items.get(lineId);
+    if (item && planned) return item.title === planned.title ? null : budgetText.draft.ink;
+    const line = drafted?.listLines.get(lineId);
+    const plannedLine = drafted?.plan.listLines.get(lineId);
+    return line && plannedLine && line.markdown !== plannedLine.markdown
+      ? budgetText.draft.ink
       : null;
   };
 
@@ -171,8 +221,10 @@ function KindSection({
     <View style={typing.menu ? styles.raised : null}>
       <KindHeading
         kind={section.kind}
-        sum={section.monthly.size > 0 ? section.sum : null}
+        sum={section.monthly.size > section.takenOut.size ? section.sum : null}
+        planSum={drafted && planSum !== section.sum ? planSum : null}
         out={out}
+        planOut={planOut}
         currency={currency}
         first={first}
         onOpen={
@@ -189,6 +241,8 @@ function KindSection({
             handwriting
             looks={looks}
             editable={editable}
+            doneBy={(lineId) => (markOf(lineId) === "removed" ? budgetText.draft.ink : null)}
+            inkOf={inkOf}
             around={(line, shown, raised) => (
               <Row amount={amountOf(line)} raised={raised}>
                 {shown}
@@ -226,23 +280,44 @@ function KindSection({
 function KindHeading({
   kind,
   sum,
+  planSum,
   out,
+  planOut,
   currency,
   first,
   onOpen,
 }: {
   kind: BudgetKindName;
   sum: number | null;
+  planSum: number | null;
   out: number;
+  planOut: number;
   currency: string;
   first: boolean;
   onOpen: (() => void) | null;
 }) {
   const share = kind === "income" || sum === null ? null : formatShare(sum, out);
+  const planShare = planSum === null || kind === "income" ? null : formatShare(planSum, planOut);
   const said =
-    sum === null
-      ? null
-      : [`${describeAmount(sum, currency)} a month`, ...(share ? [share] : [])].join(" · ");
+    sum === null && planSum === null ? null : (
+      <Text style={styles.sum}>
+        <DraftedFigure
+          figure={describeAmount(sum ?? 0, currency)}
+          was={planSum === null ? null : describeAmount(planSum, currency)}
+        />
+        {" a month"}
+        {share ? (
+          <>
+            {" · "}
+            {planSum !== null && share !== planShare ? (
+              <Text style={styles.drafted}>{share}</Text>
+            ) : (
+              share
+            )}
+          </>
+        ) : null}
+      </Text>
+    );
   const words = (
     <>
       <View style={styles.swatch}>
@@ -251,7 +326,7 @@ function KindHeading({
       <Text role="heading" aria-level={2} style={styles.kindName}>
         {kindNames[kind]}
       </Text>
-      {said ? <Text style={styles.sum}>{said}</Text> : null}
+      {said}
     </>
   );
   const style = [
@@ -272,7 +347,7 @@ function Row({
   raised,
   children,
 }: {
-  amount: string | null;
+  amount: ReactNode;
   raised: boolean;
   children: ReactNode;
 }) {
@@ -347,6 +422,8 @@ const styles = StyleSheet.create({
     paddingLeft: budgetText.amountGap,
     paddingBottom: budgetText.item.below,
   },
+  outAmount: { color: budgetText.draft.out },
+  drafted: { color: budgetText.draft.ink },
   rule: {
     position: "absolute",
     left: 0,
