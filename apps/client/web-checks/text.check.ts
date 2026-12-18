@@ -406,6 +406,13 @@ test("turns a note's page under a finger that moves as soon as it touches typed 
   const held = middleOf(after);
   await finger.down(held);
   await page.waitForTimeout(holdToLift + 200);
+  await finger.up();
+  await lyingStill(typed);
+  expect(await boxOf(typed)).toEqual(after);
+  await expect(page.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+
+  await finger.down(held);
+  await page.waitForTimeout(holdToLift + 200);
   for (let step = 1; step <= 8; step++) {
     await finger.move({ x: held.x + step * 10, y: held.y + step * 6 });
   }
