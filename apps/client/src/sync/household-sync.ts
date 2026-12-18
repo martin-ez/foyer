@@ -344,6 +344,12 @@ export type HouseholdStore = {
 
 type Pending = { change: Change; describe: string; pushId?: string };
 
+function itemPagesMadeBy(changes: readonly Change[]): string[] {
+  return changes.flatMap(({ change }) =>
+    change.case === "itemCreate" ? [itemPageId(change.value.itemId)] : [],
+  );
+}
+
 function nextPush(unsent: Pending[]): Pending[] {
   const actionAt = (index: number) => unsent[index]?.change.actionId || undefined;
   let end = Math.min(unsent.length, pushChangeLimit);
@@ -2463,6 +2469,7 @@ export class HouseholdSync {
       for (const pending of unsent) pending.pushId = pushId;
       const changes = unsent.map(({ change }) => change);
       this.#send({ case: "push", value: { pushId, changes } });
+      this.live.pagesMade(itemPagesMadeBy(changes));
     }
   }
 

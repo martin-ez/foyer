@@ -131,6 +131,23 @@ describe("which page the device is on", () => {
     expect(sentSince()).toEqual([["enter", { pageId: today }]]);
   });
 
+  it("enters its page again once what makes it is sent, while it's there", () => {
+    lane.enter(today);
+    lane.pagesMade([today]);
+    lane.connected();
+    sentSince();
+
+    lane.pagesMade([tomorrow]);
+    lane.pagesMade([tomorrow, today]);
+    lane.setActive(false);
+    lane.pagesMade([today]);
+
+    expect(sentSince()).toEqual([
+      ["enter", { pageId: today }],
+      ["leave", {}],
+    ]);
+  });
+
   it("sends nothing when it isn't on a page", () => {
     lane.connected();
 
@@ -572,6 +589,19 @@ describe("the line the device's person writes in", () => {
     ]);
   });
 
+  it("locks the line its person is in on its page again once what makes the page is sent", () => {
+    onPage();
+    lane.write(shopping);
+    sentSince();
+
+    lane.pagesMade([today]);
+
+    expect(sentSince()).toEqual([
+      ["enter", { pageId: today }],
+      ["lock", { lineId: shopping }],
+    ]);
+  });
+
   it("leaves its person's line behind with the page", () => {
     for (const away of [() => lane.leave(today), () => lane.enter(tomorrow)]) {
       onPage();
@@ -800,6 +830,19 @@ describe("the space's list the device is in", () => {
     lane.enterList(garden);
     lane.write(null);
     expect(sentSince()).toEqual([["enter", { pageId: "", listSpaceId: garden }]]);
+  });
+
+  it("enters its page again with its list once what makes the page is sent, locking no list line", () => {
+    const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+    lane.connected();
+    lane.enterList(home);
+    lane.enter(today);
+    lane.write(seeds, "list");
+    sentSince();
+
+    lane.pagesMade([today]);
+
+    expect(sentSince()).toEqual([["enter", { pageId: today, listSpaceId: home }]]);
   });
 });
 
