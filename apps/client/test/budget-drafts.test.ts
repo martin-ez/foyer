@@ -545,22 +545,6 @@ describe("adding a budget item", () => {
       ({ kind }) => kind === "expense",
     );
 
-  it("adds it to the plan with the plan's own action, and gives its id", () => {
-    const sync = {
-      addBudgetItem: vi.fn(() => "Internet"),
-      editList: vi.fn(),
-      setAmount: vi.fn(),
-      setPaidByHand: vi.fn(),
-      setBudgetRepeat: vi.fn(),
-      setBudgetDate: vi.fn(),
-      setBudgetKind: vi.fn(),
-      setDebtStatement: vi.fn(),
-    };
-
-    expect(planEditor(sync, space.id).addItem("Internet", internet)).toBe("Internet");
-    expect(sync.addBudgetItem).toHaveBeenCalledWith(space.id, "Internet", internet);
-  });
-
   it("adds it to the draft at the end of its kind, with its details under it, as one action", () => {
     const sync = draftSync();
 

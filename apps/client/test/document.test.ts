@@ -12,6 +12,7 @@ import {
   documentRules,
   holdingAnything,
   holdsDocument,
+  wordsAsLines,
 } from "../src/tasks/document";
 import type { Line } from "../src/text/lines";
 
@@ -322,5 +323,19 @@ describe("holdingAnything", () => {
     ];
     expect(holdingAnything(lines, items)).toEqual(new Set([party.id, dinner.id]));
     expect(holdingAnything([], [party, empty])).toEqual(new Set());
+  });
+});
+
+describe("wordsAsLines", () => {
+  it("makes a paragraph of each line of the words that isn't blank, trimmed, in their order", () => {
+    const lines = wordsAsLines(" Fibre \r\n\n   \nSwitch in *March*\n");
+
+    expect(lines.map(({ markdown }) => markdown)).toEqual(["Fibre", "Switch in \\*March\\*"]);
+    expect(lines[0]?.position < (lines[1]?.position ?? "")).toBe(true);
+    expect(new Set(lines.map(({ lineId }) => lineId)).size).toBe(2);
+  });
+
+  it("makes none of words that are all blank", () => {
+    expect(wordsAsLines(" \n\n")).toEqual([]);
   });
 });
