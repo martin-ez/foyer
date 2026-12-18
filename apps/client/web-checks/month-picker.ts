@@ -10,6 +10,14 @@ export async function dayOnMonth(page: Page, within: Locator, date: string): Pro
 /** Picks `date`, as in 2026-12-15, on Foyer's month in `within`, going out to the year and into
  *  the date's month when another month is shown. */
 export async function pickOnMonth(page: Page, within: Locator, date: string) {
+  const picked = await shownOnMonth(page, within, date);
+  await picked.click();
+  await expect(picked).toBeChecked();
+}
+
+/** The day `date`, as in 2026-12-15, on Foyer's month in `within`, once it shows the date's month,
+ *  going out to the year and into that month when another month is shown. */
+export async function shownOnMonth(page: Page, within: Locator, date: string): Promise<Locator> {
   const { day, month, year } = await namesOf(page, date);
   const toYear = within.getByRole("button", { name: /: show the year$/ });
   const yearShown = within.getByRole("heading", { name: /^\d{4}$/ });
@@ -26,9 +34,7 @@ export async function pickOnMonth(page: Page, within: Locator, date: string) {
     await within.getByRole("button", { name: new RegExp(`^${escaped(month)}`) }).click();
     await expect(days).toBeVisible();
   }
-  const picked = within.getByRole("radio", { name: new RegExp(`^${escaped(day)}`) });
-  await picked.click();
-  await expect(picked).toBeChecked();
+  return within.getByRole("radio", { name: new RegExp(`^${escaped(day)}`) });
 }
 
 /** What the month calls `date`: its day, as in "Tuesday, December 15, 2026", its month, as in

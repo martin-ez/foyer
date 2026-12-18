@@ -133,6 +133,16 @@ describe("pickWhen", () => {
     });
   });
 
+  it("dates a task with no day from today once a repeat is chosen", () => {
+    const undated = { ...task, date: "" };
+    const repeat = { rule: weekly, from: "schedule" as const };
+
+    expect(pickWhen(undated, {}, { date: "", time: "", repeat }, today)).toEqual({
+      date: "2026-11-24",
+      repeat,
+    });
+  });
+
   it("leaves the day picked when the repeat stays as it is", () => {
     const repeat = { rule: weekly, from: "schedule" as const };
 

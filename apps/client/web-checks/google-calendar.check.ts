@@ -28,6 +28,7 @@ import {
   openAccount,
   readGoogleNow,
 } from "./google-calendar";
+import { dayOnMonth, shownOnMonth } from "./month-picker";
 import { card, closeAllCards, openCard, showAllCards } from "./moving";
 import { describeMonthInBrowser, describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
@@ -272,7 +273,24 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await expect(blank).toBeVisible();
   await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByLabel("Title").fill(`${title} with Sam`);
-  await page.getByRole("checkbox", { name: "All day" }).click();
+  const details = page.getByRole("dialog", { name: /^Event: / });
+  const lastDay = details.getByRole("button", { name: /^Last day: / });
+  const lastDayHeading = details.getByRole("heading", { name: "Last day" });
+  const oneDay = (await lastDay.getAttribute("aria-label")) ?? "";
+  await lastDay.click();
+  await expect(lastDayHeading).toBeVisible();
+  if (!itsDate.endsWith("-01")) {
+    await expect(await dayOnMonth(page, details, `${itsDate.slice(0, 8)}01`)).toBeDisabled();
+  }
+  await (await shownOnMonth(page, details, weekdayFromToday(itsWeeks, 4))).click();
+  await expect(lastDayHeading).toBeHidden();
+  await expect(lastDay).not.toHaveAccessibleName(oneDay);
+  const twoDays = (await lastDay.getAttribute("aria-label")) ?? "";
+  await details.getByRole("checkbox", { name: "All day" }).click();
+  await expect(lastDay).toHaveAccessibleName(twoDays);
+  await lastDay.click();
+  await (await shownOnMonth(page, details, itsDate)).click();
+  await expect(lastDay).toHaveAccessibleName(oneDay);
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, `${title} with Sam`);
   const changed = itsPage.getByRole("button", {
@@ -333,6 +351,8 @@ test("adds, changes and deletes events, which reach Google Calendar and come bac
   await tapInDay(page, wednesday, 8);
   await page.getByRole("checkbox", { name: "New event" }).click();
   await expect(page.getByRole("checkbox", { name: "In Work" })).toBeChecked();
+  await page.getByLabel("Starts at").fill("07:30");
+  await expect(page.getByLabel("Ends at")).toHaveValue("08:30");
   await page.getByRole("button", { name: "Close" }).click();
   await columnInView(page, wednesday);
   await dayLabel(page, wednesday).click();
