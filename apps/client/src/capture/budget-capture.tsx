@@ -67,10 +67,9 @@ const kindChoices: readonly KindChoice<BudgetKindName>[] = budgetKinds.map((kind
 
 let lastKind: BudgetKindName = "expense";
 
-/** The capture in the Budget space, which adds budget items: their kind, name and amount, and chips
- *  for how often each comes, when it's next due, who pays it and a debt's balance. Return in the
- *  name moves to the amount; once added, a line says where it went, with Open and Undo. With a
- *  draft open on the device, it adds them to the draft. */
+/** The capture in the Budget space, which adds budget items, to the draft open on the device if
+ *  any: kind, name, amount, and chips for how often, when due, who pays and a debt's balance. Once
+ *  added, a line says where it went, with Open and Undo. */
 export function BudgetCapture({
   start,
   budget,

@@ -331,7 +331,9 @@ describe("wordsAsLines", () => {
     const lines = wordsAsLines(" Fibre \r\n\n   \nSwitch in *March*\n");
 
     expect(lines.map(({ markdown }) => markdown)).toEqual(["Fibre", "Switch in \\*March\\*"]);
-    expect(lines[0]?.position < (lines[1]?.position ?? "")).toBe(true);
+    const positions = lines.map(({ position }) => position);
+    expect([...positions].sort()).toEqual(positions);
+    expect(new Set(positions).size).toBe(2);
     expect(new Set(lines.map(({ lineId }) => lineId)).size).toBe(2);
   });
 
