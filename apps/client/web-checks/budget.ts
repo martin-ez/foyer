@@ -20,14 +20,15 @@ declare global {
   var budgetDevice: BudgetSocket | undefined;
 }
 
-/** A budget item to add: what it is, its name, and what it comes to each month, in cents, due on
- *  `date`, or the first of December 2026, unless it's a Budget, paid by hand or not, and for a Debt
- *  a lender's `statement`: its day, its balance in cents and its yearly rate in hundredths of a %. */
+/** A budget item to add: its kind, name and amount each time in cents, due on `date` or else
+ *  December 1, 2026 unless it's a Budget, by `repeat` or monthly, paid by hand or not, and for a
+ *  Debt a lender's `statement`: its day, balance in cents and yearly rate in hundredths of a %. */
 export type BudgetLine = {
   kind: BudgetKind;
   title: string;
   cents: bigint;
   date?: string;
+  repeat?: string;
   paidByHand?: boolean;
   statement?: { on: string; balance: bigint; rate: number };
 };
@@ -72,7 +73,7 @@ export async function addToBudget(
         const value = { lineId: newId(), spaceId, parentId: "", position, markdown, budgetKind };
         return [{ case: "listLineCreate", value }];
       }
-      const { kind, title, cents, paidByHand = false } = line;
+      const { kind, title, cents, repeat = "FREQ=MONTHLY", paidByHand = false } = line;
       const date = kind === BudgetKind.BUDGET ? "" : (line.date ?? "2026-12-01");
       const itemId = newId();
       const item = { itemId, kind: ItemKind.BUDGET, spaceId, title, budgetKind: kind };
@@ -82,7 +83,7 @@ export async function addToBudget(
       return [
         {
           case: "itemCreate",
-          value: { ...item, amount: cents, repeat: "FREQ=MONTHLY", date, paidByHand },
+          value: { ...item, amount: cents, repeat, date, paidByHand },
         },
         { case: "itemSetPosition", value: { itemId, position } },
         ...statement,

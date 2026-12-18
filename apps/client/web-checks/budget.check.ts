@@ -1,5 +1,5 @@
 import { fromBinary } from "@bufbuild/protobuf";
-import { addMonths } from "@foyer/shared";
+import { addDays, addMonths } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import {
   type DeviceMessage,
@@ -117,6 +117,7 @@ test("breaks the month down by kind, opens a kind into its headings and a headin
       /^Budgets\$1,73030%$/,
     ]);
   }
+  await expect(breakdown(page).getByLabel(/more goes out than comes in$/)).toHaveCount(0);
   await breakdownStill(page);
   await saveScreenshot(page, testInfo, "budget-breakdown");
 
@@ -168,6 +169,35 @@ test("breaks the month down by kind, opens a kind into its headings and a headin
     await expect(breakdown(page).getByText("Expenses · $3,325 · 58%")).toBeVisible();
     await expect(backTo(page, "all the money going out")).toBeVisible();
   }
+});
+
+test("marks where the income ends on the month's strip when more goes out than comes in, and opens a kind tapped past it", async ({
+  page,
+}, testInfo) => {
+  await addToBudget(page, [
+    { kind: BudgetKind.INCOME, title: "Pay", cents: 280000n },
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210000n },
+    { kind: BudgetKind.DEBT, title: "Car loan", cents: 38000n },
+    { kind: BudgetKind.BUDGET, title: "Groceries", cents: 65000n },
+  ]);
+  await openCard(page, "Budget");
+  const over = breakdown(page).getByRole("img", {
+    name: "$330 a month more goes out than comes in",
+    exact: true,
+  });
+  await expect(over).toBeVisible();
+  await breakdownStill(page);
+  await saveScreenshot(page, testInfo, "budget-breakdown-over");
+
+  const { width } = (await breakdown(page).boundingBox()) ?? { width: 0 };
+  await breakdown(page).click({ position: { x: width - 6, y: 20 } });
+  await expect(backTo(page, "all the money going out")).toBeVisible();
+  await expect(
+    breakdown(page).getByLabel("Groceries, $650 a month, 100%", { exact: true }),
+  ).toBeVisible();
+  await expect(over).toHaveCount(0);
+  await breakdownStill(page);
+  await saveScreenshot(page, testInfo, "budget-breakdown-over-opened");
 });
 
 test("renames an item, adds a heading with the + beside a line and deletes a line from its menu, kept after a reload", {
@@ -583,6 +613,29 @@ test("changes a debt's balance and rate in place, and leaves them as they were w
   await expect(statement).toBeHidden();
   await expect(card.getByLabel("Balance today: $8,000", { exact: true })).toBeVisible();
   await expect(card.getByLabel("Yearly rate: 21.9%", { exact: true })).toBeVisible();
+});
+
+test("brings a bill paid automatically since weeks ago onto Today on its next due date once it's paid by hand, not overdue", async ({
+  page,
+}, testInfo) => {
+  const today = await todayInBrowser(page);
+  const weekly = { repeat: "FREQ=WEEKLY", date: addDays(today, -28) };
+  await addToBudget(page, [{ kind: BudgetKind.EXPENSE, title: "Water", cents: 3000n, ...weekly }]);
+  const water = await openFromBudget(page, "Expenses", "Water");
+  const due = await water.getByLabel(/^Next due: /).getAttribute("aria-label");
+
+  await water.getByRole("button", { name: "Paid: Automatically", exact: true }).click();
+  await page.getByRole("menuitem", { name: "By hand" }).click();
+  await expect(water.getByLabel("Paid: By hand", { exact: true })).toBeVisible();
+  await expect(water.getByLabel(due ?? "", { exact: true })).toBeVisible();
+  await closeItem(page, "Water");
+
+  await openToday(page);
+  const tasks = page.getByRole("list", { name: "Tasks for today" });
+  const bill = tasks.getByRole("listitem").filter({ hasText: "Water" });
+  await expect(bill).toContainText("$30");
+  await expect(bill).not.toContainText("since");
+  await saveScreenshot(page, testInfo, "budget-paid-by-hand-today");
 });
 
 test("changes a budget item's amount, who pays it, when it's next due, how often it comes and its kind from its document, kept after a reload", {

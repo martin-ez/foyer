@@ -749,6 +749,16 @@ export const budgetText = {
       bare: colours.outline,
       ringed: { width: lines.stroke, around: 2, corner: 7 },
       drawnOut: { height: 16, dash: 3, shading: 0.55 },
+      /** When more goes out than comes in: the income's `edge` across the strip, and the cuts past
+       *  it ringed in dashes `around` them, in the Pencil's red, `faded` over an opened kind. */
+      over: {
+        colour: colours.red,
+        edge: lines.writing,
+        ring: lines.stroke,
+        around: 3,
+        corner: 7,
+        faded: 0.4,
+      },
     },
     lines: {
       above: 6,

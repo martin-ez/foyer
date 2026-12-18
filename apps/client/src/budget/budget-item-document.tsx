@@ -71,18 +71,18 @@ import { DraftedFigure } from "./drafted-figure";
 import type { DraftMark } from "./drafts";
 import { KindSwatch } from "./kind-swatch";
 import { budgetNow } from "./open-draft";
-import { useBudgetEditor, useDrafted } from "./use-open-draft";
+import { useBudgetEditor, useLayerDrafted } from "./use-open-draft";
 
 type Changing =
   | { readonly what: "amount" | "balance" | "rate" | "repeat" | "paid" | "kind" }
   | { readonly what: "date" | "statement" };
 
 /** A budget item opened as its document, in a layer: its name and kind, its description, then each
- *  field, changed in place, and for a Debt what Foyer works out. With a draft open, it's the item as
- *  the draft has it, marked against the plan, and changes go to the draft. */
+ *  field, changed in place, and for a Debt what Foyer works out. In front of the Budget's view with
+ *  a draft open, it's the draft's, marked against the plan, and changes go to the draft. */
 export function BudgetItemDocument({ item }: { item: Item }) {
   const { state, sync } = useHousehold();
-  const drafted = useDrafted();
+  const drafted = useLayerDrafted();
   const editor = useBudgetEditor(drafted);
   const close = useCloseLayer();
   const handle = useLayerHandle();
@@ -541,7 +541,7 @@ function RowOf({
                   highlighted={chosen}
                   onPress={() => {
                     onDone();
-                    if (!chosen) editor.setPaidByHand(item.id, byHand);
+                    if (!chosen) editor.setPaidByHand(item.id, byHand, today);
                   }}
                 />
               );

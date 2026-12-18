@@ -154,6 +154,22 @@ describe("changesBackTo", () => {
     ).toEqual([]);
   });
 
+  it("makes a bill paid automatically since paid by hand again from its next due date on or after today", () => {
+    const automatic = item({ id: "rent", date: "2026-10-01" });
+    const then = item({ id: "rent", date: "2026-09-01", paidByHand: true });
+
+    const [edit] = changesBackTo(
+      plan({ items: [automatic] }),
+      plan({ items: [then] }),
+      today,
+      counter(),
+    );
+
+    expect(edit?.fields.value).toEqual(
+      expect.objectContaining({ paidByHand: true, date: "2027-01-01" }),
+    );
+  });
+
   it("changes a due date back when the earlier one, moved on, falls on another day", () => {
     const now = item({ id: "rent", date: "2027-01-05" });
     const then = item({ id: "rent", date: "2026-10-01" });

@@ -303,6 +303,12 @@ export function useOpenCapturedNote(): (spaceId: string, noteId: string) => void
   return (spaceId, noteId) => store.open(place, { kind: "note", spaceId, noteId });
 }
 
+/** The address of the view the layer that calls this lies in front of, or outside a layer, of the
+ *  view in front. */
+export function useLayerPlace(): string {
+  return use(PlaceContext);
+}
+
 /** Closes the layer that calls this, shrinking it back into what opened it. */
 export function useCloseLayer(): () => void {
   return use(LayerContext)?.close ?? noClose;

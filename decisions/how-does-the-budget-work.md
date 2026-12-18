@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884 and #901
+Decided in #876, #877, #878, #884, #890 and #901
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -24,6 +24,9 @@ Decided in #876, #877, #878, #884 and #901
 
     Daily rules and rules rarer than yearly are refused. A Budget always comes `FREQ=MONTHLY`.
   - `date`: when it's next due. Every kind but a Budget has one, and it is never cleared. A Budget has none.
+    - A bill paid by hand is due on its `date` until it's ticked, even once past, and ticking moves it on.
+    - An item paid automatically is never ticked, so its `date` is only where its rule starts. Devices show its next due date as its rule's first date on or after their today, counted from `date`, and nothing is stored or synced as its dates pass.
+    - When an item paid automatically becomes paid by hand, the device sends `ItemSetDate` with that next due date beside `ItemSetPaidByHand`, as one action, or puts it in the same change of a draft. Then the first one to tick is the next, not every one paid automatically since `date`.
   - `paid_by_hand`: whether someone pays it, rather than it being paid automatically. Only an Expense, a Debt or a Subscription can be paid by hand; Income and Budgets never are.
   - Its words are its document: lines under it, as for a task (`can-items-hold-other-items.md`). It has no `description`, no time of day and no stickers. It stays at the top of the list, and nothing but lines goes under it.
   - Each field keeps the time and id of the change that set it last, and the change made last wins.
@@ -61,7 +64,7 @@ Decided in #876, #877, #878, #884 and #901
 - **Every earlier plan is kept,** as a row of `budget_versions`: the plan as it was just before a draft was made the plan, with `draft_id`, `draft_name`, `made_by` and `made_at`. `plan` holds its budget items, its lines and each Debt's latest statement, with the one before that gives a rate when the latest keeps the rate before. Putting one back opens a new draft of the differences:
   - What the plan no longer has is added again, with new ids; what it has that the earlier plan didn't is removed; and what both have but differs is changed.
   - A Debt's statements record what a lender said, so they're put back only with a Debt added again.
-  - Due dates move on as bills are paid, so a due date differs only if the earlier plan's, moved on by its rule to the device's today, isn't the plan's now.
+  - Due dates move on as bills are paid, so a due date differs only if the earlier plan's, moved on by its rule to the device's today, isn't the plan's now. An item paid automatically now that the earlier plan paid by hand is due again from its rule's first date on or after the device's today, as when it's made paid by hand.
 - Showing drafts and earlier plans is built in #885.
 - **The household's currency:** one, an ISO 4217 code in `household.currency`, with no setting and no way to change it.
   - The household takes it, once, from the languages the browser or app asks for (`Accept-Language`), at the first sign-in or sync connection whose languages name a region with a currency of its own. A language without a region, such as `fr`, counts as the region it's most used in. A household that already existed takes it as soon as a member's browser connects.
@@ -70,7 +73,7 @@ Decided in #876, #877, #878, #884 and #901
   - `ItemCreate` with `kind` `budget`, `budget_kind`, `amount`, `repeat`, `date` and `paid_by_hand`, in the Budget space. Budget items are added only through quick capture.
   - `ItemSetAmount {item_id, amount}`.
   - `ItemSetBudgetKind {item_id, budget_kind, date}`. Becoming Income or a Budget makes it paid automatically; becoming a Budget clears its date and makes it come monthly. A Budget becoming another kind takes `date` as when it's next due, which is required then and refused otherwise.
-  - `ItemSetPaidByHand {item_id, paid_by_hand}`.
+  - `ItemSetPaidByHand {item_id, paid_by_hand}`, with `ItemSetDate` when an item paid automatically becomes paid by hand, as `date` says.
   - `ItemSetTitle`, `ItemSetDate`, `ItemSetRepeat`, `ItemSetPosition` and `ItemDelete` work as for other items, within the rules above.
   - Refused: `ItemSetDescription` with words, `ItemSetTime`, `ItemSetParent`, `ItemSetKind` to or from a budget item, and `ItemMove` into or out of the Budget space.
   - `ListLineCreate`'s `budget_kind`, as above.
@@ -93,6 +96,7 @@ Decided in #876, #877, #878, #884 and #901
 - A household plans changes together and over days, such as a move or a new job, while the bills keep being paid. A draft that holds only its changes stays right as the plan moves under it, and keeping the plan unchanged until it's made the plan keeps Today and the calendar true meanwhile.
 - Keeping every earlier plan, and putting one back through a draft, lets the household undo a change to the plan as deliberately as it made it.
 - Interest at a twelfth of the yearly rate a month is simple enough to follow by hand, and the item's document says it's "worked out monthly".
+- Nothing marks an automatic payment's dates paid, and every device can work out the next one from its rule, as each works out Today. Once someone pays it by hand, the ones before were paid automatically, so the first to tick is the next.
 - A paid-off Debt takes nothing from the month, so counting it would overstate what goes out. Today and the calendar show bills as the household set them up, without working out what a Debt owes, so one paid by hand stays there until someone changes it.
 
 **Rejected:**
@@ -109,4 +113,5 @@ Decided in #876, #877, #878, #884 and #901
 - Throwing away a draft whose plan changed under it: the owner wants it kept, laid over the current plan.
 - Keeping only some earlier plans: the owner wants every one kept.
 - Requiring a statement when a Debt is made: the owner wants its balance set now or later, from its document.
+- A daily job that moves each automatic item's `date` to its next due date: a write and a sync for every item each time one comes due, for a date every device can work out.
 - Leaving a paid-off Debt paid by hand off Today and the calendar after its last payment: the owner wants it to keep coming due until someone deletes it or makes it paid automatically.
