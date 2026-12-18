@@ -1,4 +1,11 @@
-import { calendarPageOf, isId, itemPageId, showsDay, takesCalendarStickers } from "@foyer/shared";
+import {
+  calendarPageOf,
+  imageCaptionProblem,
+  isId,
+  itemPageId,
+  showsDay,
+  takesCalendarStickers,
+} from "@foyer/shared";
 import {
   StickerKind,
   type StickerMove,
@@ -6,6 +13,7 @@ import {
   type StickerRemove,
 } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { type Applied, isLater, type Setter } from "./changes";
+import { imageShownBy } from "./images";
 import { findItem, type ItemKindName } from "./items";
 import { canSeePage } from "./pages";
 import { bury, inJson, joinPageSpace, nextSeq, type RowKey } from "./rows";
@@ -27,7 +35,8 @@ type PageRow = {
 
 /** Places a sticker for an item on a page, where the member sees both and its corner is on it: a
  *  day's page takes those on its day, a week's or a month's none, and a free page any item. Only
- *  one stays on the item's parent's first page, as `keepOnePlace` says. */
+ *  one stays on the item's parent's first page, as `keepOnePlace` says. A picture's sticker goes on
+ *  a note's page, as `placePicture` says. */
 export function placeSticker(
   sql: SqlStorage,
   memberId: string,
@@ -35,8 +44,12 @@ export function placeSticker(
   sticker: StickerPlace,
 ): Applied {
   if (!isId(sticker.stickerId)) return { refused: "A sticker's id must be a UUID version 7." };
+  if (sticker.kind === StickerKind.IMAGE) return placePicture(sql, memberId, setter, sticker);
   const kind = stickerKinds[sticker.kind];
-  if (!kind) return { refused: "A sticker must be a task's, an event's or a note's." };
+  if (!kind) return { refused: "A sticker must be a task's, an event's, a note's or a picture's." };
+  if (sticker.imageId !== "" || sticker.caption !== "") {
+    return { refused: "Only a picture's sticker shows an image and a caption." };
+  }
   if (stickerExisted(sql, sticker.stickerId)) {
     return { refused: "A sticker with this id already exists." };
   }
@@ -86,6 +99,68 @@ export function placeSticker(
   return { seq, changed: [key, ...peeled], unchanged: [] };
 }
 
+/** Places a picture's sticker on a note's page the member sees, showing an image uploaded for that
+ *  page that no other sticker shows, with its caption trimmed. It takes the picture's size from its
+ *  file. */
+function placePicture(
+  sql: SqlStorage,
+  memberId: string,
+  setter: Setter,
+  sticker: StickerPlace,
+): Applied {
+  if (sticker.itemId !== "") return { refused: "A picture's sticker links to no item." };
+  if (sticker.occurrence !== "") return { refused: "A picture's sticker is on no day." };
+  const caption = sticker.caption.trim();
+  const captionProblem = imageCaptionProblem(caption);
+  if (captionProblem) return { refused: captionProblem };
+  if (stickerExisted(sql, sticker.stickerId)) {
+    return { refused: "A sticker with this id already exists." };
+  }
+  const [page] = sql
+    .exec<PageRow & { item_kind: string | null }>(
+      `SELECT pages.id, pages.kind, pages.item_id, pages.width, pages.height,
+         items.kind AS item_kind
+       FROM pages LEFT JOIN items ON items.id = pages.item_id WHERE pages.id = ?`,
+      sticker.pageId,
+    )
+    .toArray();
+  if (!page || !canSeePage(sql, memberId, page.id)) return { refused: "There's no such page." };
+  if (page.item_kind !== "note") return { refused: "A picture goes only on a note's page." };
+  const [image] = sql
+    .exec<{ width: number; height: number }>(
+      "SELECT width, height FROM image_files WHERE id = ? AND page_id = ?",
+      sticker.imageId,
+      page.id,
+    )
+    .toArray();
+  if (!image) return { refused: "This picture hasn't been uploaded for this page." };
+  if (imageShownBy(sql, sticker.imageId)) {
+    return { refused: "This picture already shows on another sticker." };
+  }
+  if (!isOnPage(sticker, page)) return { refused: offPage };
+
+  const seq = nextSeq(sql);
+  sql.exec(
+    `INSERT INTO stickers (id, page_id, x, y, kind, item_id, placed_at, placed_change_id,
+       placed_by, seq, image_id, caption, image_width, image_height)
+     VALUES (?, ?, ?, ?, 'image', NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sticker.stickerId,
+    page.id,
+    sticker.x,
+    sticker.y,
+    setter.at,
+    setter.changeId,
+    memberId,
+    seq,
+    sticker.imageId,
+    caption,
+    image.width,
+    image.height,
+  );
+  sql.exec("UPDATE image_files SET unshown_since = NULL WHERE id = ?", sticker.imageId);
+  return { seq, changed: [{ kind: "sticker", id: sticker.stickerId }], unchanged: [] };
+}
+
 /** Keeps one sticker of an item on its parent's first page, its place there, the one placed
  *  earliest and then with the smallest id, and peels the others off as change `seq`, since two
  *  devices out of touch can each place one. Returns the stickers peeled off. */
@@ -117,8 +192,8 @@ export function keepOnePlace(sql: SqlStorage, itemId: string, seq: number): RowK
 }
 
 /** Moves a sticker within its page and brings it to the top, unless a later move or placing won,
- *  and on a calendar page to the day it names, if any. Only a member who sees its item can move it.
- *  Moving a removed sticker has no effect. */
+ *  and on a calendar page to the day it names, if any. Only a member who sees its item can move it,
+ *  and any member who sees its page a picture's. Moving a removed sticker has no effect. */
 export function moveSticker(
   sql: SqlStorage,
   memberId: string,
@@ -154,8 +229,8 @@ export function moveSticker(
 }
 
 /** Peels a sticker off its page, leaving a tombstone that the members who see the page receive.
- *  Only a member who sees its item can remove it, and a task's sticker stays on its parent's first
- *  page. Removing it again has no effect. */
+ *  Only a member who sees its item can remove it, and any member who sees its page a picture's. A
+ *  task's sticker stays on its parent's first page. Removing it again has no effect. */
 export function removeSticker(sql: SqlStorage, memberId: string, remove: StickerRemove): Applied {
   const found = stickerFor(sql, memberId, remove.stickerId, "remove");
   if ("refused" in found || "removed" in found) return found.applied;
@@ -186,10 +261,10 @@ type StickerRow = {
   page_id: string;
   page_item_id: string | null;
   item_parent_id: string | null;
-  kind: ItemKindName;
+  kind: ItemKindName | "image";
   width: number;
   height: number;
-  item_space_id: string;
+  item_space_id: string | null;
   page_owner_id: string | null;
   placed_at: number;
   placed_change_id: string;
@@ -213,7 +288,7 @@ function stickerFor(
          pages.width, pages.height, items.space_id AS item_space_id,
          spaces.owner_id AS page_owner_id, stickers.placed_at, stickers.placed_change_id
        FROM stickers
-       JOIN items ON items.id = stickers.item_id
+       LEFT JOIN items ON items.id = stickers.item_id
        JOIN pages ON pages.id = stickers.page_id ${joinPageSpace}
        WHERE stickers.id = ?`,
       stickerId,
@@ -228,7 +303,7 @@ function stickerFor(
       return { removed: true, applied: { seq: nextSeq(sql), changed: [], unchanged: [key] } };
     return { refused: true, applied: { refused: "There's no such sticker." } };
   }
-  if (!canSee(sql, memberId, sticker.item_space_id)) {
+  if (sticker.item_space_id !== null && !canSee(sql, memberId, sticker.item_space_id)) {
     const refused = `Only someone who can see what's on a sticker can ${action} it.`;
     return { refused: true, applied: { refused } };
   }

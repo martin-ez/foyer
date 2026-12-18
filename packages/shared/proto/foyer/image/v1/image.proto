@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package foyer.image.v1;
+
+// Keeps the files of pictures stuck on notes' pages. The files never go through sync: a device
+// uploads them here, then pushes the picture's sticker, and fetches them from plain web addresses,
+// `GET /images/<image_id>/thumbnail` and `GET /images/<image_id>/picture`, which answer 404 for an
+// image that doesn't exist or whose page the member can't see.
+service ImageService {
+  // Keeps a picture and its thumbnail for a note's page the member sees, for a sticker to show.
+  // Send it as binary Protocol Buffers. Fails as an invalid argument, with the reason, for files
+  // the household refuses, and as resource exhausted once pictures would take more than they may.
+  // Sending the same image again has no effect, so a device can retry.
+  rpc Upload(UploadRequest) returns (UploadResponse);
+}
+
+message UploadRequest {
+  // A new UUID version 7, made by the device.
+  string image_id = 1;
+  // The note's page the picture is for. Only a sticker on this page can show it.
+  string page_id = 2;
+  // The picture, as a JPEG at most 1,920 pixels on its longest side and 1.5 MB.
+  bytes picture = 3;
+  // The picture in small, as a JPEG of the same shape, at most 512 pixels on its longest side and
+  // 150 KB.
+  bytes thumbnail = 4;
+}
+
+message UploadResponse {}

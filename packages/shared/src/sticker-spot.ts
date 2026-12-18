@@ -35,8 +35,9 @@ export function stickerSizeOf(kind: StickerKindName | null): PageSize {
 /** A point on a page, in points from its top-left corner. */
 export type PagePoint = { x: number; y: number };
 
-/** A sticker already on a page, as placing the next one needs it: its top edge and its kind. */
-export type StickerOnPage = { y: number; kind: StickerKindName | null };
+/** A sticker already on a page, as placing the next one needs it: its top edge and its kind, and
+ *  its height when its shape sets it rather than its kind, as a picture's does. */
+export type StickerOnPage = { y: number; kind: StickerKindName | null; height?: number };
 
 /** How high automatic placement may put a sticker on a page: no higher than `top`, and below
  *  `writing`, the boxes of the ink and typed text on it, in the page's points. */
@@ -52,7 +53,9 @@ export function nextStickerSpot(
   { top = pageMargin, writing = [] }: SpotLimits = {},
 ): PagePoint | null {
   let lowest = top - stickerGap;
-  for (const { y, kind } of stickers) lowest = Math.max(lowest, y + stickerSizeOf(kind).height);
+  for (const { y, kind, height } of stickers) {
+    lowest = Math.max(lowest, y + (height ?? stickerSizeOf(kind).height));
+  }
   for (const { y, height } of writing) lowest = Math.max(lowest, y + height);
   const at = { x: pageMargin, y: lowest + stickerGap };
   return at.y + stickerSizeOf(kind).height <= page.height - pageMargin ? at : null;
