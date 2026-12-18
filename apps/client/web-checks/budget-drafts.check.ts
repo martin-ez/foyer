@@ -1,13 +1,21 @@
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
 import { addToBudget } from "./budget";
+import { openToday } from "./calendar-pages";
 import { captureButton, captureSheet } from "./capture";
 import { onPhone, openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout, clickWords, closeItem, itemLayer, listLines } from "./tasks";
+import {
+  bundleBuildTimeout,
+  clickWords,
+  closeItem,
+  itemLayer,
+  listLines,
+  todayInBrowser,
+} from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 120_000);
@@ -287,4 +295,50 @@ test("captures into the draft open in the Budget space, which Undo takes back an
   await expect.poll(() => listLines(page, "Expenses")).toEqual(["Rent", "Water"]);
   const water = await openItem(page, "Expenses", "Water");
   await expect(water.getByText("Paid with the rent")).toBeVisible();
+});
+
+async function changeAmount(item: Locator, from: string, to: string) {
+  await item.getByRole("button", { name: `Amount: ${from}`, exact: true }).click();
+  const amount = item.getByRole("textbox", { name: "Amount", exact: true });
+  await amount.fill(to);
+  await amount.press("Enter");
+}
+
+test("opens a bill from Today as its item's document, which shows and changes the plan while a draft is open in the Budget", async ({
+  page,
+}, testInfo) => {
+  const today = await todayInBrowser(page);
+  await addToBudget(page, [
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210_000n, date: today, paidByHand: true },
+  ]);
+  await openCard(page, "Budget");
+  await startDraft(page, "Cheaper");
+  const drafted = await openItem(page, "Expenses", "Rent");
+  await changeAmount(drafted, "$2,100", "2,000");
+  await expect(
+    drafted.getByLabel("Amount: $2,000, $2,100 in the plan", { exact: true }),
+  ).toBeVisible();
+  await closeItem(page, "Rent");
+  await saved(page);
+
+  await openToday(page);
+  const tasks = page.getByRole("list", { name: "Tasks for today", exact: true });
+  await tasks.getByRole("button", { name: /^Rent, \$2,100/ }).click();
+  const rent = itemLayer(page, "Rent");
+  await expect(rent.getByLabel("Amount: $2,100", { exact: true })).toBeVisible();
+  await expect(rent.getByLabel("Paid: By hand", { exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "budget-bill-from-today");
+
+  await changeAmount(rent, "$2,100", "2,200");
+  await expect(rent.getByLabel("Amount: $2,200", { exact: true })).toBeVisible();
+  await closeItem(page, "Rent");
+  await expect(tasks.getByRole("button", { name: /^Rent, \$2,200/ })).toBeVisible();
+  await saved(page);
+
+  await openCard(page, "Budget");
+  await expect(draftBar(page, "Cheaper")).toBeVisible();
+  const again = await openItem(page, "Expenses", "Rent");
+  await expect(
+    again.getByLabel("Amount: $2,000, $2,200 in the plan", { exact: true }),
+  ).toBeVisible();
 });
