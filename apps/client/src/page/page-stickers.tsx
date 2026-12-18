@@ -58,6 +58,8 @@ export function PageStickers({
   reachOf = () => null,
   onSelect,
   onMove,
+  heldOf = () => null,
+  arrivingFrom = () => null,
   onTick,
   levelOf = () => 0,
   top = 1,
@@ -79,7 +81,7 @@ export function PageStickers({
   tickedBy: (sticker: Sticker) => string | null;
   /** Whether a sticker can only be tapped, not moved or ticked, as one in an archived space. */
   isFixed?: (sticker: Sticker) => boolean;
-  /** Whether a sticker can be tapped and ticked but not moved, as a day's on its week's page. */
+  /** Whether a sticker can be tapped and ticked but not moved, as a day's on its month's page. */
   isPinned?: (sticker: Sticker) => boolean;
   page: PageSize;
   /** Where a sticker is drawn, by default its own spot. */
@@ -91,6 +93,12 @@ export function PageStickers({
   onSelect: (stickerId: string, from: Box) => void;
   /** Called when a sticker is let go somewhere else, with its new top-left corner. */
   onMove: (stickerId: string, to: Point) => void;
+  /** Where a sticker let go waits, lifted, while its move is asked about, or null. Once it's not,
+   *  a sticker still on the page glides back to its place. */
+  heldOf?: (sticker: Sticker) => Point | null;
+  /** Where a sticker comes from as it's placed, gliding to its place, such as the spot a sticker
+   *  moved to another day was let go at, or null. */
+  arrivingFrom?: (sticker: Sticker) => Point | null;
   /** Called when a task's tick is tapped, with whether its task should now be done. */
   onTick: (sticker: Sticker, done: boolean) => void;
   /** The level a sticker stacks at, as its `zIndex`, by default the page's bottom. */
@@ -149,6 +157,8 @@ export function PageStickers({
         reach={reachOf(sticker)}
         onSelect={(from) => onSelect(sticker.id, from)}
         onMove={(to) => onMove(sticker.id, to)}
+        held={heldOf(sticker)}
+        arrivingFrom={arrivingFrom(sticker)}
         onTick={() => onTick(sticker, ticked === null)}
         level={levelOf(sticker)}
         top={top}
@@ -183,6 +193,8 @@ function StickerView({
   reach,
   onSelect,
   onMove,
+  held,
+  arrivingFrom,
   onTick,
   level,
   top,
@@ -210,6 +222,8 @@ function StickerView({
   reach: number | null;
   onSelect: (from: Box) => void;
   onMove: (to: Point) => void;
+  held: Point | null;
+  arrivingFrom: Point | null;
   onTick: () => void;
   level: number;
   top: number;
@@ -276,6 +290,20 @@ function StickerView({
       drop();
     });
   };
+  const heldBefore = useRef(held);
+  useLayoutEffect(() => {
+    const was = heldBefore.current;
+    heldBefore.current = held;
+    if (was && !held) peel.home({ x: was.x - place.x, y: was.y - place.y });
+  });
+  const arrival = useRef(
+    arrivingFrom && { x: arrivingFrom.x - place.x, y: arrivingFrom.y - place.y },
+  );
+  const goHome = useRef(peel.home);
+  goHome.current = peel.home;
+  useLayoutEffect(() => {
+    if (arrival.current) goHome.current(arrival.current);
+  }, []);
   const letGoOnLeaving = useRef(onCarry);
   letGoOnLeaving.current = onCarry;
   useEffect(
@@ -337,7 +365,7 @@ function StickerView({
     ? off
       ? { x: place.x + dragged.x, y: place.y + dragged.y }
       : to(dragged)
-    : carriedBy.base;
+    : (held ?? carriedBy.base);
   const look = oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines;
   const task = sticker.kind === StickerKind.TASK;
   const ticks = task && item !== undefined && tickable;
@@ -347,11 +375,14 @@ function StickerView({
     ...(task && item && !tickable && ticked !== null ? ["done"] : []),
     ...(fixed && item ? ["archived"] : []),
   ].join(", ");
-  const zIndex = dragged || carriedBy.moved ? top : level;
+  const zIndex = dragged || held || carriedBy.moved ? top : level;
   const turn = shape === undefined ? undefined : turns[shape];
-  const lift = useLift(dragged !== null || pressed || openFromHere || carriedBy.lifted, {
-    turn: turn ?? 0,
-  });
+  const lift = useLift(
+    dragged !== null || held !== null || pressed || openFromHere || carriedBy.lifted,
+    {
+      turn: turn ?? 0,
+    },
+  );
   const turned = turn === undefined ? [] : [{ rotate: `${turn}deg` }];
   const liftOrTurn = shape === undefined ? [] : (lift?.transform ?? turned);
   const moved = carriedBy.moved ?? peel.look.moved;

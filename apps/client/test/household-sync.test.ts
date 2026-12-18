@@ -5137,6 +5137,103 @@ describe("calendar stickers", () => {
       endsAt: timestampFromMs(at(date, 11)),
     });
   });
+
+  it("moves a task dropped on another day to that day and time, in one push", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, date, time: "07:00" })], 2);
+    sync.setDate(task.id, date);
+    const sticker = onDayPage(task.id);
+    const before = household().pushes().length;
+
+    sync.moveToDay(sticker?.id ?? "", "2026-11-21", 10 * 60);
+
+    expect(household().pushes()).toHaveLength(before + 1);
+    expect(sync.getState().items.get(task.id)).toMatchObject({
+      date: "2026-11-21",
+      time: "10:00",
+    });
+    expect(days(task.id)).toEqual(onDays("2026-11-21"));
+    expect(onDayPage(task.id, dayPageId("2026-11-21"))).toMatchObject({ y: heightAt(10 * 60) });
+    expect(pushed()).toEqual([
+      "itemSetDate",
+      "itemSetTime",
+      "pageCreate",
+      "stickerPlace",
+      "stickerRemove",
+    ]);
+  });
+
+  it("keeps a task's time when it's dropped on another day at the same time", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, date, time: "07:00" })], 2);
+    sync.setDate(task.id, date);
+
+    sync.moveToDay(onDayPage(task.id)?.id ?? "", "2026-11-18", 7 * 60);
+
+    expect(sync.getState().items.get(task.id)).toMatchObject({ date: "2026-11-18", time: "07:00" });
+    expect(pushed()).not.toContain("itemSetTime");
+  });
+
+  it("takes a task's time and sticker off when it's dropped in another day's head", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, date, time: "07:00" })], 2);
+    sync.setDate(task.id, date);
+
+    sync.moveToDay(onDayPage(task.id)?.id ?? "", "2026-11-21", null);
+
+    expect(sync.getState().items.get(task.id)).toMatchObject({ date: "2026-11-21", time: "" });
+    expect(days(task.id)).toEqual([]);
+  });
+
+  it("does nothing for a sticker dropped on its own day", () => {
+    startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, date, time: "07:00" })], 2);
+    sync.setDate(task.id, date);
+    const before = household().pushes().length;
+
+    sync.moveToDay(onDayPage(task.id)?.id ?? "", date, 9 * 60);
+
+    expect(household().pushes()).toHaveLength(before);
+  });
+
+  it("starts an event dropped on another day's timeline then, keeping its length", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
+    const itemId = addDinner(19 * 60, 21 * 60);
+
+    sync.moveToDay(onDayPage(itemId)?.id ?? "", "2026-11-19", 18 * 60);
+
+    expect(household().lastPush().changes[0]?.change.value).toMatchObject({
+      startsAt: timestampFromMs(at("2026-11-19", 18)),
+      endsAt: timestampFromMs(at("2026-11-19", 20)),
+    });
+    expect(days(itemId)).toEqual(onDays("2026-11-19"));
+  });
+
+  it("moves an event dropped in another day's head all day, keeping how many days it lasts", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
+    const itemId = sync.addEvent(personal.id, {
+      title: "Gran staying",
+      description: "",
+      time: { allDay: true, startsOn: date, endsOn: "2026-11-21" },
+    });
+    const second = onDayPage(itemId, dayPageId("2026-11-21"));
+
+    sync.moveToDay(second?.id ?? "", "2026-11-24", null);
+
+    expect(sync.getState().items.get(itemId)).toMatchObject({
+      startsOn: "2026-11-23",
+      endsOn: "2026-11-24",
+    });
+    expect(days(itemId)).toEqual(onDays("2026-11-23", "2026-11-24"));
+  });
+
+  it("makes a timed event dropped in another day's head all day there", () => {
+    startUpToDate([spaceRow(1, inbox), spaceRow(2, personal)], 2);
+    const itemId = addDinner(19 * 60, 21 * 60);
+
+    sync.moveToDay(onDayPage(itemId)?.id ?? "", "2026-11-22", null);
+
+    expect(sync.getState().items.get(itemId)).toMatchObject({
+      startsOn: "2026-11-22",
+      endsOn: "2026-11-22",
+    });
+  });
 });
 
 describe("text on pages", () => {

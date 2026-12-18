@@ -3,6 +3,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { encodeSamples, type StrokeSamples, strokeFixtureOf } from "@foyer/shared";
 import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { expect, type Page, test } from "@playwright/test";
+import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import {
   columnInView,
@@ -13,7 +14,9 @@ import {
   openDayInWeek,
   openToday,
   openWeek,
+  restingBoxOf,
   show,
+  weekdayDateInBrowser,
 } from "./calendar-pages";
 import { inkColour, inkDevice, inkPixels, line } from "./ink";
 import { onPhone, openCard } from "./moving";
@@ -21,7 +24,21 @@ import { describeWeekInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
-import { bundleBuildTimeout } from "./tasks";
+import {
+  addDatedTask,
+  addTask,
+  boxOf,
+  bundleBuildTimeout,
+  chooseRepeat,
+  closeItem,
+  drag,
+  itemGone,
+  openSpaceOfItsOwn,
+  openTaskDetails,
+  pickTaskWhen,
+  sameMemberOnAnotherDevice,
+  stickerOf,
+} from "./tasks";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 90_000);
@@ -75,6 +92,113 @@ test("shows each day's ink in its column of the week as it's written, and puts a
         bounds: { x: 30, y: 300, width: 210, height: 120 },
       }),
     ]);
+});
+
+test("moves a task's sticker to another day of the week once asked, and puts it back when told to", async ({
+  page,
+}, testInfo) => {
+  const weeks = testInfo.project.name === "ipad" ? 40 : 41;
+  await openSpaceOfItsOwn(page);
+  const date = await weekdayDateInBrowser(page, weeks, 1);
+  const title = await addDatedTask(page, date, { title: `Bins out ${Date.now()}`, time: "09:00" });
+  await openCard(page, "Calendar");
+  await openWeek(page, weeks);
+  const tuesday = await describeWeekday(page, weeks, 1);
+  const wednesday = await describeWeekday(page, weeks, 2);
+  await columnInView(page, tuesday);
+  const sticker = stickerOf(page, title);
+  const from = await restingBoxOf(page, sticker);
+  const across =
+    (await restingBoxOf(page, dayLabel(page, wednesday))).x -
+    (await restingBoxOf(page, dayLabel(page, tuesday))).x;
+  const question = page.getByRole("dialog", { name: new RegExp(`^Move “${title}” to `) });
+
+  await drag(page, sticker, { x: across, y: 0 });
+  await expect(question).toContainText("It's on ");
+  expect((await boxOf(sticker)).x - from.x).toBeGreaterThan(across / 2);
+  await saveScreenshot(page, testInfo, "week-sticker-asked-to-move");
+  await question.getByRole("button", { name: "Put it back" }).click();
+  await expect(question).toBeHidden();
+  expect((await restingBoxOf(page, sticker)).x).toBeCloseTo(from.x, 0);
+
+  await drag(page, sticker, { x: across, y: 0 });
+  await question.getByRole("button", { name: "Move it" }).click();
+  await expect(question).toBeHidden();
+  expect((await restingBoxOf(page, sticker)).x - from.x).toBeCloseTo(across, 0);
+  await saved(page);
+  await saveScreenshot(page, testInfo, "week-sticker-moved");
+
+  await page.reload();
+  await upToDate(page);
+  await openDayInWeek(page, weeks, 2);
+  await expect(
+    dayPage(page, wednesday).getByRole("button", { name: new RegExp(title) }),
+  ).toBeVisible();
+});
+
+test("closes the question about moving a task's sticker to another day once the task is deleted on another device", async ({
+  page,
+}, testInfo) => {
+  const weeks = testInfo.project.name === "ipad" ? 46 : 47;
+  const space = await openSpaceOfItsOwn(page);
+  const date = await weekdayDateInBrowser(page, weeks, 1);
+  const title = await addDatedTask(page, date, { title: `Bins out ${Date.now()}`, time: "09:00" });
+  const other = await sameMemberOnAnotherDevice(page, space);
+  await openCard(page, "Calendar");
+  await openWeek(page, weeks);
+  const tuesday = await describeWeekday(page, weeks, 1);
+  const wednesday = await describeWeekday(page, weeks, 2);
+  await columnInView(page, tuesday);
+  const sticker = stickerOf(page, title);
+  const across =
+    (await restingBoxOf(page, dayLabel(page, wednesday))).x -
+    (await restingBoxOf(page, dayLabel(page, tuesday))).x;
+  const question = page.getByRole("dialog", { name: new RegExp(`^Move “${title}” to `) });
+
+  await drag(page, sticker, { x: across, y: 0 });
+  await expect(question).toBeVisible();
+  await openTaskDetails(other, title);
+  await other.getByRole("button", { name: "Delete task" }).click();
+  await other.getByRole("button", { name: "Delete", exact: true }).click();
+  await itemGone(other, title);
+
+  await expectOnAnotherDevice(question).toBeHidden();
+  await expect(sticker).toBeHidden();
+});
+
+test("leaves a repeating task's sticker done on the day it was ticked when it's dragged to another day", async ({
+  page,
+}, testInfo) => {
+  const weeks = testInfo.project.name === "ipad" ? 48 : 49;
+  await openSpaceOfItsOwn(page);
+  const date = await weekdayDateInBrowser(page, weeks, 1);
+  const title = await addTask(page, `Bins out ${Date.now()}`);
+  await openTaskDetails(page, title);
+  await pickTaskWhen(page, date, "09:00");
+  await chooseRepeat(page, "Every week on Tuesday");
+  await page.getByRole("button", { name: "Save" }).click();
+  await closeItem(page, title);
+  await saved(page);
+  await openCard(page, "Calendar");
+  await openWeek(page, weeks);
+  const tuesday = await describeWeekday(page, weeks, 1);
+  const wednesday = await describeWeekday(page, weeks, 2);
+  await columnInView(page, tuesday);
+  const done = page.getByRole("checkbox", { name: `Done: ${title}` });
+  await done.click();
+  await expect(done).toBeChecked();
+  await saved(page);
+  const sticker = stickerOf(page, title);
+  const from = await restingBoxOf(page, sticker);
+  const across =
+    (await restingBoxOf(page, dayLabel(page, wednesday))).x -
+    (await restingBoxOf(page, dayLabel(page, tuesday))).x;
+
+  await drag(page, sticker, { x: across, y: 0 });
+
+  expect((await restingBoxOf(page, sticker)).x).toBeCloseTo(from.x, 0);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(done).toBeChecked();
 });
 
 test(

@@ -1,7 +1,8 @@
 import * as SecureStore from "expo-secure-store";
 
-/** What a member folds in lists: the items whose items under them they folded away, or headings. */
-export type FoldedWhat = "items" | "headings";
+/** What a member folds in lists: the items whose items under them they folded away, headings, or
+ *  the sections at the end of a space's list they opened. */
+export type FoldedWhat = "items" | "headings" | "sections";
 
 function keyOf(what: FoldedWhat, memberId: string): string {
   return `folded-${what}-${memberId}`;

@@ -7,6 +7,7 @@ import {
   openCapture,
 } from "../web-checks/capture";
 import { allCardsHeading, card, fingerOn, onPhone } from "../web-checks/moving";
+import { expectOnFreshPage, freshPage, openNotebookOf, putNotebookBack } from "../web-checks/notes";
 import {
   addUnderOpenTask,
   boxOf,
@@ -273,6 +274,60 @@ test("unfolds a heading's section from under it", async ({ page, measure }) => {
     },
     act: () => tap(page, at),
     arrived: () => expect(taskLine(page, pantry.tasks.at(-1) ?? "")).toBeVisible(),
+  });
+});
+
+function notesSection(page: Page, way: "Fold" | "Unfold"): Locator {
+  return page.getByRole("button", { name: new RegExp(`^${way} Notes, \\d+$`) });
+}
+
+async function notesSectionOpen(page: Page, open: boolean) {
+  const head = notesSection(page, "Fold").or(notesSection(page, "Unfold"));
+  if ((await head.count()) === 0) {
+    await openNotebookOf(page, "House");
+    await page.getByRole("button", { name: "New note" }).click();
+    await expectOnFreshPage(page);
+    const paper = await restingBoxOf(page, freshPage(page));
+    await page.mouse.click(paper.x + paper.width / 2, paper.y + paper.height * 0.3);
+    await expect(page.getByRole("textbox", { name: "Text" })).toBeFocused();
+    await page.keyboard.type("Paint colours for the hall");
+    await page.keyboard.press("Escape");
+    await putNotebookBack(page);
+    await expect(head).toBeVisible();
+  }
+  await head.scrollIntoViewIfNeeded();
+  if (await notesSection(page, open ? "Unfold" : "Fold").isVisible()) {
+    await head.click();
+  }
+  await expect(notesSection(page, open ? "Fold" : "Unfold")).toBeVisible();
+  await untilStill(page);
+}
+
+function noteRows(page: Page): Locator {
+  return page.getByRole("button", { name: /^Note[:,] / });
+}
+
+test("unfolds a space's Notes section from under its head", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  await measure("unfolds a space's Notes section", {
+    prepare: async () => {
+      await notesSectionOpen(page, false);
+      at = await restingMiddleOf(page, notesSection(page, "Unfold"));
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(noteRows(page).first()).toBeVisible(),
+  });
+});
+
+test("folds a space's Notes section away under its head", async ({ page, measure }) => {
+  let at = { x: 0, y: 0 };
+  await measure("folds a space's Notes section", {
+    prepare: async () => {
+      await notesSectionOpen(page, true);
+      at = await restingMiddleOf(page, notesSection(page, "Fold"));
+    },
+    act: () => tap(page, at),
+    arrived: () => expect(noteRows(page)).toHaveCount(0),
   });
 });
 

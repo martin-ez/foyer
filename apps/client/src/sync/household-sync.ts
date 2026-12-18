@@ -1,6 +1,7 @@
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
+  addDays,
   afterPlan,
   type Box,
   budgetDraftNameProblem,
@@ -13,6 +14,7 @@ import {
   type DayClock,
   type DayShowing,
   dayPageId,
+  daysBetween,
   daysShowing,
   defaultSpaceColour,
   type EventTime,
@@ -56,7 +58,6 @@ import {
   takesCalendarStickers,
   timeOfDay,
   weekPageSize,
-  writeBlockMarkdown,
 } from "@foyer/shared";
 import {
   type BudgetDraft,
@@ -128,6 +129,7 @@ import {
   documentChanges,
   documentEntries,
   type WaitingTask,
+  wordsAsLines,
 } from "../tasks/document";
 import { currentOccurrence, firstDateOf, repeatFromKind, tickOf } from "../tasks/repeats";
 import { itemsUnder } from "../tasks/task-lists";
@@ -1643,12 +1645,39 @@ export class HouseholdSync {
     if (!sticker || !item) return;
     if (item.kind === ItemKind.EVENT) {
       const before = eventTimeOf(item);
-      const after = before && retimeEvent(before, sticker.occurrence, time);
+      const after = before && retimeEvent(before, sticker.occurrence, sticker.occurrence, time);
       if (after) this.setEventTime(item.id, after);
       return;
     }
     const was = item.time === "" ? null : minutesOf(item.time);
     if (was !== time) this.setTime(item.id, time === null ? "" : timeOfDay(time));
+  }
+
+  /** Moves the item of a sticker on a day's page to another day, as one action, at a time on its
+   *  timeline or none in its head, as `moveOnDayPage` moves it within its day. An all-day event
+   *  keeps how many days it lasts. */
+  moveToDay(stickerId: string, date: string, time: number | null): void {
+    const sticker = this.#state.stickers.get(stickerId);
+    const item = sticker && this.#state.items.get(sticker.itemId);
+    if (!sticker || !item || date === sticker.occurrence) return;
+    if (item.kind === ItemKind.EVENT) {
+      const before = eventTimeOf(item);
+      const after = before && retimeEvent(before, sticker.occurrence, date, time);
+      if (after) this.setEventTime(item.id, after);
+      return;
+    }
+    const itemId = item.id;
+    const was = item.time === "" ? null : minutesOf(item.time);
+    const timed: ChangeInit[] =
+      was === time
+        ? []
+        : [{ case: "itemSetTime", value: { itemId, time: time === null ? "" : timeOfDay(time) } }];
+    this.#make(
+      `moving “${titleOf(item)}” to another day`,
+      { case: "itemSetDate", value: { itemId, date } },
+      ...timed,
+      ...this.#onCalendar(itemId, StickerKind.TASK, { kind: "task", date, time }),
+    );
   }
 
   /** Adds an event to a space that has a Google calendar, which the household writes it to and dates
@@ -3508,10 +3537,20 @@ function eventTimeOf(item: Item): EventTime | null {
   return { allDay: false, startsAt: timestampMs(item.startsAt), endsAt: timestampMs(item.endsAt) };
 }
 
-function retimeEvent(time: EventTime, date: string, minutes: number | null): EventTime | null {
+function retimeEvent(
+  time: EventTime,
+  from: string,
+  date: string,
+  minutes: number | null,
+): EventTime | null {
+  const days = daysBetween(from, date);
   if (minutes === null) {
-    if (time.allDay) return null;
-    const last = localToday(new Date(Math.max(time.endsAt - 1, time.startsAt)));
+    if (time.allDay) {
+      if (days === 0) return null;
+      const { startsOn, endsOn } = time;
+      return { allDay: true, startsOn: addDays(startsOn, days), endsOn: addDays(endsOn, days) };
+    }
+    const last = addDays(localToday(new Date(Math.max(time.endsAt - 1, time.startsAt))), days);
     return { allDay: true, startsOn: date, endsOn: last < date ? date : last };
   }
   const startsAt = momentInLocalDay(date, minutes);
@@ -3621,18 +3660,12 @@ function takeOutBudget(
 }
 
 function wordLines(spaceId: string, itemId: string, words: string): ChangeInit[] {
-  let position: string | null = null;
-  return words
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .map((text): ChangeInit => {
-      position = orderBetween(position, null);
-      const runs = [{ text, bold: false, italic: false }];
-      const markdown = writeBlockMarkdown({ kind: "paragraph", indent: 0, runs });
-      const value = { lineId: newId(), spaceId, parentId: itemId, position, markdown };
-      return { case: "listLineCreate", value };
-    });
+  return wordsAsLines(words).map(
+    ({ lineId, position, markdown }): ChangeInit => ({
+      case: "listLineCreate",
+      value: { lineId, spaceId, parentId: itemId, position, markdown },
+    }),
+  );
 }
 
 type Drafting = {

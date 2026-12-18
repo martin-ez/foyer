@@ -22,6 +22,7 @@ import { currencySymbol, describeAmount } from "../budget/bills";
 import { budgetDocument, kindNames, positionAfter } from "../budget/budget-document";
 import { describeDue, describeRate, parseAmount, parseRate } from "../budget/budget-item";
 import { KindSwatch } from "../budget/kind-swatch";
+import { useBudgetEditor, useDrafted } from "../budget/use-open-draft";
 import { Button, Chip, PictureButton, SendButton } from "../design/buttons";
 import { Field } from "../design/field";
 import { Picture } from "../design/pictures";
@@ -50,7 +51,7 @@ import { MonthPicker } from "./month-picker";
 
 type Opened = "kinds" | "often" | "due" | "balance";
 
-type Added = { itemId: string; said: string };
+type Added = { itemId: string; said: string; draftId: string | null };
 
 type Balance = { balance: string; rate: string };
 
@@ -66,9 +67,9 @@ const kindChoices: readonly KindChoice<BudgetKindName>[] = budgetKinds.map((kind
 
 let lastKind: BudgetKindName = "expense";
 
-/** The capture in the Budget space, which adds budget items: their kind, name and amount, and chips
- *  for how often each comes, when it's next due, who pays it and a debt's balance. Return in the
- *  name moves to the amount; once added, a line says where it went, with Open and Undo. */
+/** The capture in the Budget space, which adds budget items, to the draft open on the device if
+ *  any: kind, name, amount, and chips for how often, when due, who pays and a debt's balance. Once
+ *  added, a line says where it went, with Open and Undo. */
 export function BudgetCapture({
   start,
   budget,
@@ -79,6 +80,8 @@ export function BudgetCapture({
   onClose: () => void;
 }) {
   const { sync } = useHousehold();
+  const drafted = useDrafted();
+  const editor = useBudgetEditor(drafted);
   const openItem = useOpenItem();
   const today = useToday();
   const { wide } = useLayout();
@@ -101,9 +104,10 @@ export function BudgetCapture({
   const detailsLine = useRef<ComponentRef<typeof TextInput>>(null);
   const currency = budget.space.currency;
   const symbol = currencySymbol(currency);
+  const shown = drafted ?? budget;
   const sections = useMemo(
-    () => budgetDocument(budget.items.values(), budget.listLines.values()).sections,
-    [budget.items, budget.listLines],
+    () => budgetDocument(shown.items.values(), shown.listLines.values()).sections,
+    [shown.items, shown.listLines],
   );
 
   const parsed = amount.trim() === "" ? null : parseAmount(amount, currency);
@@ -139,7 +143,7 @@ export function BudgetCapture({
   };
 
   const add = (opens = false): string | null => {
-    if (!ready || cents === null) return null;
+    if (!ready || cents === null || !editor) return null;
     const statement = kind === "debt" ? statementOf(balance, currency, today) : null;
     if (statement && "problems" in statement) {
       setBalanceProblems(statement.problems);
@@ -148,7 +152,7 @@ export function BudgetCapture({
     }
     const section = sections.find((each) => each.kind === kind);
     const position = after && after.kind === kind && section && positionAfter(section, after.after);
-    const itemId = sync.addBudgetItem(budget.space.id, title, {
+    const itemId = editor.addItem(title, {
       budgetKind: budgetKindNamed(kind),
       amount: cents,
       repeat: comes,
@@ -160,7 +164,8 @@ export function BudgetCapture({
     });
     lastKind = kind;
     setAfter(position ? { kind, after: itemId } : null);
-    setAdded({ itemId, said: addedToKind(title, kind) });
+    const draft = editor.drafted?.draft ?? null;
+    setAdded({ itemId, said: addedToKind(title, kind, draft?.name), draftId: draft?.id ?? null });
     setSentAny(true);
     setTitle("");
     setAmount("");
@@ -182,7 +187,8 @@ export function BudgetCapture({
   };
   const undo = () => {
     if (!added) return;
-    sync.deleteTasks([added.itemId]);
+    if (added.draftId) sync.undoDraftChange(added.draftId, added.itemId);
+    else sync.deleteTasks([added.itemId]);
     if (after?.after === added.itemId) setAfter(null);
     setAdded(null);
     focusName();

@@ -55,6 +55,7 @@ export {
   type DaysOf,
   dayAt,
   daysShowing,
+  dropOnCalendar,
   dropOnDayPage,
   layOutDay,
   layOutDayPage,

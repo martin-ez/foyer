@@ -5,6 +5,7 @@ import {
   listLineProblem,
   newId,
   orderBetween,
+  writeBlockMarkdown,
 } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
@@ -51,6 +52,24 @@ const kinds: readonly LineKind[] = [
 /** The id of the line an event's description is typed in, first in its document. */
 export function descriptionLineId(itemId: string): string {
   return `description:${itemId}`;
+}
+
+/** The lines that start an item's document from words typed with it, such as capture's details:
+ *  one paragraph for each line that isn't blank, trimmed, in order, each with a new id. */
+export function wordsAsLines(
+  words: string,
+): { readonly lineId: string; readonly position: string; readonly markdown: string }[] {
+  let position: string | null = null;
+  return words
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .map((text) => {
+      position = orderBetween(position, null);
+      const runs = [{ text, bold: false, italic: false }];
+      const markdown = writeBlockMarkdown({ kind: "paragraph", indent: 0, runs });
+      return { lineId: newId(), position, markdown };
+    });
 }
 
 /** The lines and items under the item `parentId`, in their order. */

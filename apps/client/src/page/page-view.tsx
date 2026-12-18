@@ -1,10 +1,12 @@
-import { type Box, dropOnDayPage, type PageSize, textBlockProblem } from "@foyer/shared";
+import { type Box, dropOnCalendar, type PageSize, textBlockProblem } from "@foyer/shared";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
+import { type DroppedOn, moveToDayQuestion } from "../calendar/moving-to-day";
 import { spaceName } from "../capture/capture-start";
 import { MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
@@ -15,6 +17,7 @@ import { titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
 import { useHousehold } from "../shell/household";
 import { useCovered, useInFront } from "../shell/in-front";
+import { Question } from "../shell/question";
 import { useOfferUndo } from "../shell/undo-message";
 import { archivedSpaceOf } from "../sync/household-sync";
 import type { LiveLine } from "../sync/live-lane";
@@ -74,7 +77,7 @@ type PageViewProps = {
   /** Called when the page itself is tapped, rather than something on it, in its own points. */
   onTapPage?: (at: Point) => void;
   /** Stickers of other pages drawn on this one, such as a week's days' stickers on its page, which
-   *  can be tapped and ticked, but not moved. */
+   *  can be tapped and ticked, and on a week moved, to another day after asking. */
   borrowed?: readonly BorrowedSticker[];
   /** Other pages shown within this one's boxes, such as a week's days' in their columns: their ink,
    *  under this page's own, and their text, with its own. Ink or text put within a box goes on its
@@ -249,6 +252,13 @@ function ShownPage({
     editing.waitAt(at);
   }, [asked, editable]);
   const [moving, setMoving] = useState<{ groupId: string; by: Point } | null>(null);
+  const [askingMove, setAskingMove] = useState<
+    (DroppedOn & { stickerId: string; at: Point }) | null
+  >(null);
+  const [landing, setLanding] = useState<(DroppedOn & { itemId: string; from: Point }) | null>(
+    null,
+  );
+  const askedAbout = useRef<string | null>(null);
   const offer = useOfferUndo();
   const openPicture = useOpenPicture();
   const openedSticker = useOpenedSticker();
@@ -268,6 +278,7 @@ function ShownPage({
   };
   const completions = [...state.completions.values()];
   const shown = new Map(borrowed.map((each) => [each.sticker.id, each]));
+  const movesBorrowed = page.kind === "week";
   const drawn = useMemo(() => {
     const placed = new Map(borrowed.map((each) => [each.sticker.id, each]));
     return (sticker: Sticker) => {
@@ -360,14 +371,45 @@ function ShownPage({
   };
   const move = (stickerId: string, to: Point) => {
     const sticker = state.stickers.get(stickerId);
-    if (!sticker || shown.has(stickerId)) return;
+    if (!sticker) return;
     if (sticker.occurrence === "") {
       sync.moveSticker(stickerId, to.x, to.y);
       return;
     }
-    const dropped = dropOnDayPage(pageId, size, to.y);
-    if (dropped) sync.moveOnDayPage(stickerId, dropped.time);
+    const dropped = dropOnCalendar(pageId, size, { ...to, ...sizeOfSticker(sticker, pageId) });
+    if (!dropped) return;
+    if (dropped.date === sticker.occurrence) {
+      sync.moveOnDayPage(stickerId, dropped.time);
+      return;
+    }
+    const item = state.items.get(sticker.itemId);
+    if (!item || (item.kind !== ItemKind.EVENT && item.date !== sticker.occurrence)) return;
+    askedAbout.current = stickerId;
+    setAskingMove({ stickerId, at: to, ...dropped });
   };
+  const askedSticker = askingMove ? state.stickers.get(askingMove.stickerId) : undefined;
+  const askedItem = askedSticker ? state.items.get(askedSticker.itemId) : undefined;
+  const answerMove = (moving: boolean) => {
+    if (!askingMove) return;
+    askedAbout.current = null;
+    setAskingMove(null);
+    if (moving && askedSticker) {
+      const { stickerId, date, time, at } = askingMove;
+      sync.moveToDay(stickerId, date, time);
+      setLanding({ itemId: askedSticker.itemId, date, time, from: at });
+    }
+    sync.live.letGo();
+  };
+  const askedLost = askingMove !== null && askedItem === undefined;
+  useEffect(() => {
+    if (!askedLost) return;
+    askedAbout.current = null;
+    setAskingMove(null);
+    sync.live.letGo();
+  }, [askedLost, sync]);
+  useEffect(() => {
+    if (landing) setLanding(null);
+  }, [landing]);
   const peeled = (sticker: Sticker) => {
     if (sticker.kind === StickerKind.IMAGE) {
       const { imageId, caption, x, y } = sticker;
@@ -476,19 +518,26 @@ function ShownPage({
           const item = state.items.get(sticker.itemId);
           return item !== undefined && archivedSpaceOf(state, item) !== undefined;
         }}
-        isPinned={(sticker) => shown.has(sticker.id)}
+        isPinned={(sticker) => shown.has(sticker.id) && !movesBorrowed}
         page={size}
         placeOf={(sticker) => drawn(sticker).at}
         reachOf={(sticker) => drawn(sticker).reach}
         onSelect={select}
         onMove={move}
+        heldOf={(sticker) => (askingMove?.stickerId === sticker.id ? askingMove.at : null)}
+        arrivingFrom={(sticker) =>
+          landing?.itemId === sticker.itemId && landing.date === sticker.occurrence
+            ? landing.from
+            : null
+        }
         onTick={tickSticker}
         levelOf={(sticker) => levelOf(`sticker ${sticker.id}`)}
         top={stacking.top}
         carried={live.pageId === pageId ? live.carried : undefined}
         onCarry={(stickerId, at) => {
-          if (at === null) sync.live.letGo();
-          else if (on) sync.live.carry(stickerId, at);
+          if (at === null) {
+            if (askedAbout.current !== stickerId) sync.live.letGo();
+          } else if (on) sync.live.carry(stickerId, at);
         }}
         offPage={
           blanks
@@ -512,6 +561,13 @@ function ShownPage({
         {sheet}
       </MovedView>
       {blank.asking}
+      {askingMove && askedItem ? (
+        <Question
+          {...moveToDayQuestion(askedItem, askingMove)}
+          keep={{ title: "Put it back", onPress: () => answerMove(false) }}
+          go={{ title: "Move it", onPress: () => answerMove(true) }}
+        />
+      ) : null}
       {stickOn && stickingOn === pageId ? (
         <StickOnPage
           key={`sticking on ${pageId}`}

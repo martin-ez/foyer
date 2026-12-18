@@ -118,4 +118,10 @@ describe("addedToKind", () => {
     expect(addedToKind(" Internet ", "expense")).toBe("“Internet” is in Expenses");
     expect(addedToKind("Car loan", "debt")).toBe("“Car loan” is in Debt");
   });
+
+  it("says which draft an item added to one is in", () => {
+    expect(addedToKind("Gym", "subscription", "Trim subscriptions")).toBe(
+      "“Gym” is in Subscriptions in “Trim subscriptions”",
+    );
+  });
 });
