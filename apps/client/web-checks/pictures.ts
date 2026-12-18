@@ -54,3 +54,29 @@ export function pictureSticker(page: Page, caption: string): Locator {
 export function openedPicture(page: Page, caption: string): Locator {
   return page.getByRole("dialog", { name: `${caption}, the picture opened`, exact: true });
 }
+
+/** What the picture opened large shows in its place, once it stops moving. */
+export async function shownStill(opened: Locator): Promise<Buffer> {
+  const photo = opened.getByRole("img");
+  let last: Buffer = Buffer.alloc(0);
+  await expect
+    .poll(async () => {
+      const now = await photo.screenshot();
+      const still = now.equals(last);
+      last = now;
+      return still;
+    })
+    .toBe(true);
+  return last;
+}
+
+/** Drags the picture opened large by `by` screen pixels, from its middle, and lets it go. */
+export async function dragPicture(page: Page, opened: Locator, by: { x: number; y: number }) {
+  const box = await opened.getByRole("img").boundingBox();
+  if (!box) throw new Error("The picture isn't shown");
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x + by.x, middle.y + by.y, { steps: 12 });
+  await page.mouse.up();
+}
