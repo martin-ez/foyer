@@ -15,6 +15,9 @@ export type BreakdownPart = {
   readonly kind: BudgetKindName;
   readonly amount: number;
   readonly items: number | null;
+  /** A heading's items, those under the headings below it too, in the list's order: none for a
+   *  kind or an item. */
+  readonly under: readonly BreakdownPart[];
   readonly opens: boolean;
   readonly drafted: Drafted;
 };
@@ -25,9 +28,9 @@ export type Drafted =
   | { readonly is: "added" | "removed" | "same" }
   | { readonly is: "changed"; readonly was: number };
 
-/** One step of the breakdown: what it breaks down, the parts its strip is cut into, the whole the
- *  strip's width stands for, and the whole each part's share is of. The month's strip stands for
- *  its income, or what goes out when that's more, and shares are of what goes out. */
+/** One step of the breakdown: what it breaks down, the parts its strip is cut into, in the list's
+ *  order, the whole its width stands for, and the whole each part's share is of. The month's strip
+ *  stands for its income, or what goes out when that's more, and shares are of what goes out. */
 export type BreakdownLevel = {
   readonly id: string;
   readonly name: string;
@@ -59,19 +62,25 @@ export function breakdownLevels(
     const wasParts = new Map(
       was?.id === level.id ? was.parts.map((part) => [part.id, part] as const) : [],
     );
+    const wasItems = new Map(
+      [...wasParts.values()]
+        .flatMap((part) => (part.under.length > 0 ? part.under : [part]))
+        .map((item) => [item.id, item] as const),
+    );
     return {
       ...level,
       drafted: was?.id === level.id ? draftedFrom(level.amount, was.amount) : { is: "added" },
       parts: level.parts.map((part) => {
-        if (part.drafted.is === "removed") return part;
-        const wasPart = wasParts.get(part.id);
-        const drafted = wasPart
-          ? draftedFrom(part.amount, wasPart.amount)
-          : { is: "added" as const };
-        return { ...part, drafted };
+        const under = part.under.map((item) => laidOver(item, wasItems.get(item.id)));
+        return { ...laidOver(part, wasParts.get(part.id)), under };
       }),
     };
   });
+}
+
+function laidOver(part: BreakdownPart, was: BreakdownPart | undefined): BreakdownPart {
+  if (part.drafted.is === "removed") return part;
+  return { ...part, drafted: was ? draftedFrom(part.amount, was.amount) : { is: "added" } };
 }
 
 function draftedFrom(amount: number, was: number): Drafted {
@@ -110,6 +119,7 @@ function monthLevel(document: BudgetDocument): BreakdownLevel {
       kind,
       amount: sumOf(kind),
       items: null,
+      under: [],
       opens: sumOf(kind) > 0,
       drafted: same,
     }),
@@ -188,22 +198,12 @@ function levelOf(id: string, name: string, kind: BudgetKindName, group: Group): 
       kind,
       amount: each.amount,
       items: each.items,
+      under: itemsUnder(each, kind),
       opens: each.amount > 0,
       drafted: same,
     }),
   );
-  const loose = group.loose.map(
-    ({ id, name, amount, out }): BreakdownPart => ({
-      id,
-      name,
-      kind,
-      amount,
-      items: null,
-      opens: false,
-      drafted: out ? { is: "removed" } : same,
-    }),
-  );
-  const parts = [...headings, ...loose].filter(({ amount }) => amount > 0);
+  const parts = [...looseParts(group, kind), ...headings].filter(({ amount }) => amount > 0);
   return {
     id,
     name,
@@ -215,6 +215,28 @@ function levelOf(id: string, name: string, kind: BudgetKindName, group: Group): 
     parts,
     drafted: same,
   };
+}
+
+function looseParts(group: Group, kind: BudgetKindName): BreakdownPart[] {
+  return group.loose.map(
+    ({ id, name, amount, out }): BreakdownPart => ({
+      id,
+      name,
+      kind,
+      amount,
+      items: null,
+      under: [],
+      opens: false,
+      drafted: out ? { is: "removed" } : same,
+    }),
+  );
+}
+
+function itemsUnder(group: Group, kind: BudgetKindName): BreakdownPart[] {
+  return [
+    ...looseParts(group, kind),
+    ...group.groups.flatMap((each) => itemsUnder(each, kind)),
+  ].filter(({ amount }) => amount > 0);
 }
 
 function plainText(typed: string): string {
