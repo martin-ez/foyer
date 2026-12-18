@@ -159,6 +159,48 @@ async function startDraft(page: Page, name: string) {
   await expect(draftBar(page, name)).toBeVisible();
 }
 
+test("shows a kind a draft takes to nothing as what the draft takes out, no longer going out", async ({
+  page,
+}, testInfo) => {
+  await addToBudget(page, [
+    { kind: BudgetKind.INCOME, title: "Pay", cents: 280_000n },
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210_000n },
+    { kind: BudgetKind.DEBT, title: "Car loan", cents: 38_000n },
+    { kind: BudgetKind.BUDGET, title: "Groceries", cents: 65_000n },
+  ]);
+  await openCard(page, "Budget");
+  const breakdown = page.getByRole("group", { name: "The monthly breakdown", exact: true });
+  const overIncome = breakdown.getByLabel(/more goes out than comes in$/);
+  await expect(overIncome).toHaveCount(1);
+
+  await startDraft(page, "No car");
+  await line(page, "Debt", "Car loan").hover();
+  await page.getByRole("button", { name: "Move Car loan, or open its menu", exact: true }).click();
+  await page
+    .getByRole("menu", { name: "This line" })
+    .getByRole("menuitem", { name: "Delete" })
+    .click();
+  await expect(draftBar(page, "No car")).toContainText("1 change");
+  await saved(page);
+
+  await expect(overIncome).toHaveCount(0);
+  if (onPhone(page)) {
+    await expect(
+      breakdown.getByLabel("Debt, $0 a month, 0%, $380 in the plan", { exact: true }),
+    ).toBeVisible();
+  } else {
+    const month = breakdown.getByRole("list", { name: "The month, broken down" });
+    await expect(month.getByRole("listitem")).toHaveText([
+      /^Expenses\$2,10076%$/,
+      /^Debt\$380 \$00%$/,
+      /^Subscriptions\$00%$/,
+      /^Budgets\$65024%$/,
+    ]);
+  }
+  await breakdown.scrollIntoViewIfNeeded();
+  await saveScreenshot(page, testInfo, "budget-draft-kind-to-nothing");
+});
+
 test("keeps in an item a draft takes out, renames the draft, switches drafts, goes back to the plan and throws a draft away", {
   tag: oneViewport,
 }, async ({ page }) => {
