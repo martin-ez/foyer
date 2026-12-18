@@ -37,12 +37,9 @@ import { KindSwatch } from "./kind-swatch";
 import { budgetNow } from "./open-draft";
 import { formatShare } from "./share";
 
-/** The Budget space's list, as `document` lays it out: each kind's heading, sum and share, then its
- *  headings and items. Lines are typed in place and move within their kind, items open as their
- *  documents, and a heading of money going out opens its kind with `onOpenKind`. While a draft is
- *  open, `document` is the draft's, laid over the `plan`'s: what it adds or changes is in the
- *  Pencil's blue, the plan's figures it changes are struck through beside the draft's, what it
- *  takes out is struck through in its place, and typing changes the draft. */
+/** The Budget space's list, as `document` lays it out, each kind's heading, sum and share over its
+ *  lines, typed in place, with `onOpenKind` opening a kind. A draft's `document` is marked against
+ *  the `plan`'s in the Pencil's blue, and typing changes the draft. */
 export function BudgetList({
   budget,
   document,
@@ -136,7 +133,11 @@ function KindSection({
   const apply = (written: BudgetWrite) => {
     drafts.dropAll();
     editor.editList(written.edits);
-    setWaiting(written.waiting);
+    const stays = (id: string) => waiting.some(({ line }) => line.id === id);
+    const keptInPlace = drafted !== null && written.losing.length > 0;
+    setWaiting(
+      keptInPlace ? written.waiting.filter(({ line }) => stays(line.id)) : written.waiting,
+    );
   };
   const write = (next: readonly Line[]) => {
     const written = writeBudgetSection(section, next);

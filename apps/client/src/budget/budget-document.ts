@@ -49,10 +49,9 @@ export type BudgetSection = {
  *  it holds anything or not, and what all the money going out comes to in a month. */
 export type BudgetDocument = { readonly sections: readonly BudgetSection[]; readonly out: number };
 
-/** The Budget space's list, from its budget items and the lines of its list, with the items in
- *  `takenOut`, such as those a draft takes out, kept in their places but counted in no sum. The
- *  lines under an item are its document's, and an item or a line of a kind the device doesn't know
- *  shows nowhere. */
+/** The Budget space's list, from its budget items and the lines of its list, those in `takenOut`
+ *  kept in their places but counted in no sum. The lines under an item are its document's, and an
+ *  item or a line of a kind the device doesn't know shows nowhere. */
 export function budgetDocument(
   items: Iterable<Item>,
   listLines: Iterable<ListLine>,

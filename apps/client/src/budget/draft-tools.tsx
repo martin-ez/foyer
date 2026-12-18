@@ -7,6 +7,7 @@ import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { MenuItem, MenuItems, MenuPanel, MenuSection, TitleMenu } from "../design/menu";
 import { Picture } from "../design/pictures";
+import { useLayout } from "../design/styles";
 import { boxShadow, budgetText, colours, depth, lines, spacing, textStyle } from "../design/tokens";
 import { localToday } from "../page/calendar-date";
 import { Question } from "../shell/question";
@@ -16,7 +17,6 @@ import type { BudgetState, HouseholdSync } from "../sync/household-sync";
 import { describeAmount } from "./bills";
 import { budgetDocument } from "./budget-document";
 import { describeDue } from "./budget-item";
-import { DraftedFigure } from "./drafted-figure";
 import {
   beforeDraft,
   type DraftedBudget,
@@ -86,7 +86,7 @@ export function BudgetMenu({
             ))}
             <MenuItem
               title="+ Try changes"
-              detail="A new draft, named"
+              detail="a new draft, named"
               onPress={() => setMenu("naming")}
             />
           </MenuSection>
@@ -135,10 +135,9 @@ export function BudgetMenu({
   );
 }
 
-/** The bar over the Budget space's list while a draft is open on the device: the draft's name,
- *  who started it, how many changes it makes and what goes out each month by the plan and by the
- *  draft, with Make this the plan, which asks first, and its menu, to rename it, go back to the
- *  plan, open another draft or throw it away, which also asks first. */
+/** The bar over the Budget space's list while a draft is open on the device: its name, who started
+ *  it, its changes and what goes out by the plan and by it, with Make this the plan, and its menu
+ *  to rename it, go back to the plan, open another draft or throw it away. */
 export function DraftBar({
   drafted,
   budget,
@@ -156,41 +155,49 @@ export function DraftBar({
 }) {
   const [menu, setMenu] = useState<"closed" | "open" | "renaming">("closed");
   const [asking, setAsking] = useState<"plan" | "throw" | null>(null);
+  const { wide } = useLayout();
   const { draft } = drafted;
   const currency = budget.space.currency;
   const others = openDrafts(budget.drafts.values()).filter(({ id }) => id !== draft.id);
   const close = () => setMenu("closed");
   const changes = drafted.changes;
   const said = [`Draft by ${madeBy(draft, members)}`, describeChanges(changes)].join(" · ");
+  const makeIt = (
+    <Button
+      title="Make this the plan"
+      look="ink"
+      small
+      disabled={changes === 0}
+      onPress={() => setAsking("plan")}
+    />
+  );
   const dropped =
     drafted.dropped === 0
       ? null
       : `${describeChanges(drafted.dropped)} dropped: ${drafted.dropped === 1 ? "its item was" : "their items were"} deleted from the plan`;
 
   return (
-    <View role="region" aria-label={`Draft: ${draft.name}`} style={styles.bar}>
+    <View
+      role="region"
+      aria-label={`Draft: ${draft.name}`}
+      style={[styles.bar, wide ? null : styles.narrowBar]}
+    >
       <Picture picture="pen" size={bar.pen} colour={budgetText.draft.ink} />
       <View style={styles.words}>
         <Text style={styles.name} numberOfLines={1}>
           {draft.name}
         </Text>
         <Text style={styles.said}>
-          {`${said} · `}
-          <DraftedFigure
-            figure={describeAmount(draftOut, currency)}
-            was={planOut === draftOut ? null : describeAmount(planOut, currency)}
-          />
+          {`${said} · ${describeAmount(planOut, currency)}`}
+          {planOut === draftOut ? null : (
+            <Text style={styles.drafted}>{` → ${describeAmount(draftOut, currency)}`}</Text>
+          )}
           {" going out a month"}
         </Text>
         {dropped ? <Text style={styles.said}>{dropped}</Text> : null}
+        {wide ? null : <View style={styles.under}>{makeIt}</View>}
       </View>
-      <Button
-        title="Make this the plan"
-        look="ink"
-        small
-        disabled={changes === 0}
-        onPress={() => setAsking("plan")}
-      />
+      {wide ? makeIt : null}
       <TitleMenu
         label="This draft: rename it, go back to the plan, open another draft or throw it away"
         open={menu !== "closed"}
@@ -246,7 +253,7 @@ export function DraftBar({
       {asking === "plan" ? (
         <Question
           question={`Change ${changes} ${changes === 1 ? "item" : "items"} in the plan?`}
-          detail="Today and the calendar follow. The plan before is kept, to put back."
+          detail="Today and the calendar follow."
           keep={{ title: "Keep drafting", onPress: () => setAsking(null) }}
           go={{
             title: "Make it the plan",
@@ -385,9 +392,12 @@ const styles = StyleSheet.create({
     boxShadow: boxShadow(depth.stuck),
     zIndex: 1,
   },
+  narrowBar: { alignItems: "flex-start" },
   words: { flex: 1, minWidth: 0, gap: bar.apart },
+  under: { flexDirection: "row", paddingTop: bar.gap },
   name: textStyle(bar.name),
   said: { ...textStyle(bar.said), fontVariant: ["tabular-nums"] },
+  drafted: { color: budgetText.draft.ink },
   naming: { gap: spacing.small, paddingVertical: spacing.extraSmall },
   answers: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.small },
 });

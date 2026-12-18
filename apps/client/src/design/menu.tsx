@@ -166,7 +166,7 @@ export function MenuItem({
         pressed ? styles.pressed : null,
       ]}
     >
-      <View style={styles.itemWords}>
+      <View style={detail || marked ? styles.itemWords : null}>
         <Text style={text.message}>{title}</Text>
         {detail ? <Text style={text.detail}>{detail}</Text> : null}
       </View>

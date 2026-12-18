@@ -24,6 +24,7 @@ import {
   textStyle,
   travelPace,
 } from "../design/tokens";
+import { StruckTitle, useTickInk } from "../tasks/tick-ink";
 import { describeAmount } from "./bills";
 import {
   type BreakdownLevel,
@@ -514,6 +515,12 @@ function BackRow({
   );
 }
 
+/** The name of a part a draft takes out, with a line drawn through it in the Pencil's blue. */
+function TakenOutName({ name }: { name: string }) {
+  const ink = useTickInk(budgetText.draft.ink);
+  return <StruckTitle text={name} look={takenOutLook} ink={ink} numberOfLines={1} />;
+}
+
 function Lines({
   level,
   currency,
@@ -533,12 +540,13 @@ function Lines({
           <>
             <KindSwatch kind={part.kind} out={out} />
             <View style={styles.lineName}>
-              <Text
-                style={[styles.partName, out ? styles.takenOut : added ? styles.drafted : null]}
-                numberOfLines={1}
-              >
-                {part.name}
-              </Text>
+              {out ? (
+                <TakenOutName name={part.name} />
+              ) : (
+                <Text style={[styles.partName, added ? styles.drafted : null]} numberOfLines={1}>
+                  {part.name}
+                </Text>
+              )}
               {part.items === null ? null : (
                 <Text style={styles.count}>{itemsCount(part.items)}</Text>
               )}
@@ -607,6 +615,7 @@ function itemsCount(items: number): string {
 }
 
 const lines = look.lines;
+const takenOutLook = { ...textStyle(lines.name), color: budgetText.draft.out };
 
 const styles = StyleSheet.create({
   breakdown: { gap: look.apart },
@@ -620,11 +629,6 @@ const styles = StyleSheet.create({
     borderWidth: lineWidths.hairline,
   },
   dashed: { borderStyle: "dashed" },
-  takenOut: {
-    color: budgetText.draft.out,
-    textDecorationLine: "line-through",
-    textDecorationColor: budgetText.draft.ink,
-  },
   drafted: { color: budgetText.draft.ink },
   outAmount: { color: budgetText.draft.out },
   bare: {

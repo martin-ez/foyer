@@ -75,11 +75,9 @@ type Changing =
   | { readonly what: "amount" | "balance" | "rate" | "repeat" | "paid" | "kind" }
   | { readonly what: "date" | "statement" };
 
-/** A budget item opened as its document, in a layer: its name and kind, which is changed there, its
- *  description, typed as a task's is, then what was entered, each line changed in place where it's
- *  tapped, and for a Debt its balance and rate and what Foyer works out from them. While a draft is
- *  open, it's the item as the draft has it, each figure the draft changes beside the plan's struck
- *  through, and its changes go to the draft; one the draft takes out is only read, and kept in. */
+/** A budget item opened as its document, in a layer: its name and kind, its description, then each
+ *  field, changed in place, and for a Debt what Foyer works out. With a draft open, it's the item as
+ *  the draft has it, marked against the plan, and changes go to the draft. */
 export function BudgetItemDocument({ item }: { item: Item }) {
   const { state, sync } = useHousehold();
   const drafted = useDrafted();
@@ -934,6 +932,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.small,
     paddingTop: spacing.small,
+    paddingBottom: spacing.medium,
   },
   draftSaid: { flex: 1 },
   fill: { flex: 1 },

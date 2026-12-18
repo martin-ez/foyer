@@ -31,10 +31,9 @@ export type BudgetPlanNow = {
 /** What a draft does to an item or a line: adds it, changes some of its fields, or takes it out. */
 export type DraftMark = "added" | "changed" | "removed";
 
-/** A draft laid over the plan as it is now: the items, lines and statements as the draft would
- *  make them, with the items it takes out kept in their places and the lines it takes out gone;
- *  what it does to each item and line it touches; how many of its changes still apply; and how
- *  many were dropped because their item or line was deleted from the plan since. */
+/** A draft laid over the plan as it is now: the items, lines and statements as it would make them,
+ *  the items it takes out kept in place; what it does to each it touches; and how many of its
+ *  changes apply, and how many were dropped since their item or line left the plan. */
 export type DraftedBudget = BudgetPlanNow & {
   readonly draft: BudgetDraft;
   readonly plan: BudgetPlanNow;

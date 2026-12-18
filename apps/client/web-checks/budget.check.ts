@@ -200,13 +200,16 @@ test("renames an item, adds a heading with the + beside a line and deletes a lin
   await expect.poll(() => listLines(page, "Expenses")).toEqual(["Phone plan", "Housing"]);
 });
 
-test("changes the Budget's colour from its menu, which offers nothing else", {
+test("changes the Budget's colour from its menu, which offers drafts beside it", {
   tag: oneViewport,
 }, async ({ page }) => {
   await openCard(page, "Budget");
-  const menu = page.getByRole("button", { name: "This space: change its colour", exact: true });
+  const menu = page.getByRole("button", {
+    name: "The Budget space: its colour, drafts and earlier plans",
+    exact: true,
+  });
   await menu.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Change colour"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Change colour", /^\+ Try changes/]);
 
   await page.getByRole("menuitem", { name: "Change colour" }).click();
   const colours = page.getByRole("radiogroup", { name: "Budget's colour" });

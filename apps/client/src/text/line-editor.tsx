@@ -807,7 +807,6 @@ function openFromHandle(menu: LineMenu): boolean {
 
 const unscaled = () => 1;
 const notDone = () => null;
-
 const ownInk = () => null;
 const holdsNoMore = () => false;
 const nothingBelow = () => null;
