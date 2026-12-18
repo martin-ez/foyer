@@ -53,7 +53,7 @@ const strip = look.strip;
 
 /** The Budget's monthly breakdown: a strip of the month's income cut into the kinds of money going
  *  out, marked where the income ends, which opens a kind, then a heading, as a strip of its own. A
- *  wide screen adds a line per cut, with a heading's items, and keeps the strip it came from above. */
+ *  wide screen adds a line per cut, listing a heading's items, and keeps the strip above it opened. */
 export const Breakdown = memo(function Breakdown({
   document,
   plan,
