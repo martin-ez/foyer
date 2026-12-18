@@ -1,5 +1,5 @@
 import { fromBinary } from "@bufbuild/protobuf";
-import { addDays } from "@foyer/shared";
+import { addDays, addMonths } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import {
   type DeviceMessage,
@@ -550,6 +550,31 @@ test("opens a debt from the Budget as its document, sets it from a statement and
   await expect(card.getByRole("textbox").first()).toHaveValue("Ends in 4242");
 
   await closeItem(page, "Card");
+});
+
+test("reads a debt paid off before this month as Paid off, counting it in no sum", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const lastMonth = addMonths(await todayInBrowser(page), -1);
+  await addToBudget(page, [
+    { kind: BudgetKind.INCOME, title: "Pay", cents: 400800n },
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210000n },
+    {
+      kind: BudgetKind.DEBT,
+      title: "Car loan",
+      cents: 38000n,
+      date: lastMonth,
+      statement: { on: lastMonth, balance: 0n, rate: 0 },
+    },
+    { kind: BudgetKind.DEBT, title: "Card", cents: 12000n },
+  ]);
+
+  await openCard(page, "Budget");
+  await expect(page.getByText("$120 a month · 5%", { exact: true })).toBeVisible();
+  await expect(page.getByText("$2,100 a month · 95%", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paid off", { exact: true })).toBeVisible();
+  await expect(kind(page, "Debt").getByText("$380", { exact: true })).toBeHidden();
+  await expect(kind(page, "Debt").getByText("$120", { exact: true })).toBeVisible();
 });
 
 test("changes a debt's balance and rate in place, and leaves them as they were when a statement is cancelled", {

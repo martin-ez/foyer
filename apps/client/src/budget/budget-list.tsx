@@ -1,4 +1,4 @@
-import { type BudgetKindName, monthlyAmount } from "@foyer/shared";
+import type { BudgetKindName } from "@foyer/shared";
 import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import {
@@ -67,9 +67,8 @@ export function BudgetList({
         <KindSection
           key={section.kind}
           section={section}
-          planSum={plan.sections[index]?.sum ?? section.sum}
+          plan={plan}
           out={document.out}
-          planOut={plan.out}
           currency={space.currency}
           spaceId={space.id}
           drafted={drafted}
@@ -87,9 +86,8 @@ export function BudgetList({
 
 function KindSection({
   section,
-  planSum,
+  plan,
   out,
-  planOut,
   currency,
   spaceId,
   drafted,
@@ -101,9 +99,8 @@ function KindSection({
   onFocus,
 }: {
   section: BudgetSection;
-  planSum: number;
+  plan: BudgetDocument;
   out: number;
-  planOut: number;
   currency: string;
   spaceId: string;
   drafted: DraftedBudget | null;
@@ -219,23 +216,21 @@ function KindSection({
     if (typing.focused) onFocus(kind);
   }, [typing.focused, onFocus, kind]);
   const name = kindNames[section.kind];
+  const planSum = plan.sections.find(({ kind }) => kind === section.kind)?.sum ?? section.sum;
   const markOf = (lineId: string) => drafted?.marks.get(lineId) ?? null;
   const amountOf = (line: Line): ReactNode => {
-    const monthly = section.monthly.get(line.id);
-    if (line.kind !== "budget" || monthly === undefined) return null;
+    const figure = line.kind === "budget" ? figureOf(section, line.id, currency) : null;
+    if (figure === null) return null;
     const mark = markOf(line.id);
-    const figure = describeAmount(monthly, currency);
     if (mark === "removed") return <Text style={styles.outAmount}>{figure}</Text>;
-    const planned = drafted?.plan.items.get(line.id);
-    const was = planned ? monthlyAmount(planned.amount, planned.repeat) : null;
-    const changed = mark === "changed" && was !== null && was !== monthly;
+    const planned = plan.sections.find(({ stored }) => stored.has(line.id));
+    const was = mark === "changed" && planned ? figureOf(planned, line.id, currency) : null;
+    const changed = was !== null && was !== figure;
+    if (!changed && mark !== "added" && section.paidOff.has(line.id)) {
+      return <Text style={styles.paidOff}>{figure}</Text>;
+    }
     return (
-      <DraftedFigure
-        figure={figure}
-        was={changed ? describeAmount(was, currency) : null}
-        added={mark === "added"}
-        smaller
-      />
+      <DraftedFigure figure={figure} was={changed ? was : null} added={mark === "added"} smaller />
     );
   };
   const inkOf = (lineId: string): string | null => {
@@ -266,7 +261,7 @@ function KindSection({
         sum={section.monthly.size > section.takenOut.size ? section.sum : null}
         planSum={drafted && planSum !== section.sum ? planSum : null}
         out={out}
-        planOut={planOut}
+        planOut={plan.out}
         currency={currency}
         first={first}
         onOpen={
@@ -319,6 +314,12 @@ function KindSection({
       ) : null}
     </View>
   );
+}
+
+function figureOf(section: BudgetSection, itemId: string, currency: string): string | null {
+  if (section.paidOff.has(itemId)) return "Paid off";
+  const monthly = section.monthly.get(itemId);
+  return monthly === undefined ? null : describeAmount(monthly, currency);
 }
 
 function KindHeading({
@@ -467,6 +468,7 @@ const styles = StyleSheet.create({
     paddingBottom: budgetText.item.below,
   },
   outAmount: { color: budgetText.draft.out },
+  paidOff: { color: colours.faint },
   drafted: { color: budgetText.draft.ink },
   rule: {
     position: "absolute",

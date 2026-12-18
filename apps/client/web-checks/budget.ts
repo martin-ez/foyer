@@ -20,9 +20,9 @@ declare global {
   var budgetDevice: BudgetSocket | undefined;
 }
 
-/** A budget item to add: what it is, its name, and what it comes to each time, in cents, due on
- *  `date`, or the first of December 2026, unless it's a Budget, by its `repeat` rule, or monthly,
- *  and paid by hand or not. */
+/** A budget item to add: its kind, name and amount each time in cents, due on `date` or else
+ *  December 1, 2026 unless it's a Budget, by `repeat` or monthly, paid by hand or not, and for a
+ *  Debt a lender's `statement`: its day, balance in cents and yearly rate in hundredths of a %. */
 export type BudgetLine = {
   kind: BudgetKind;
   title: string;
@@ -30,6 +30,7 @@ export type BudgetLine = {
   date?: string;
   repeat?: string;
   paidByHand?: boolean;
+  statement?: { on: string; balance: bigint; rate: number };
 };
 
 /** One of the household's own headings in a kind of the Budget's list, as a heading 2. */
@@ -76,12 +77,16 @@ export async function addToBudget(
       const date = kind === BudgetKind.BUDGET ? "" : (line.date ?? "2026-12-01");
       const itemId = newId();
       const item = { itemId, kind: ItemKind.BUDGET, spaceId, title, budgetKind: kind };
+      const statement: ChangeInit[] = line.statement
+        ? [{ case: "debtSetStatement", value: { statementId: newId(), itemId, ...line.statement } }]
+        : [];
       return [
         {
           case: "itemCreate",
           value: { ...item, amount: cents, repeat, date, paidByHand },
         },
         { case: "itemSetPosition", value: { itemId, position } },
+        ...statement,
       ];
     });
     await push(page, changes);
