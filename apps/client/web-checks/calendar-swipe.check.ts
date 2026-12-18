@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dayLabel, dayPage, layPaper, putPaperBack, restingBoxOf, show } from "./calendar-pages";
-import { onPhone, openCard } from "./moving";
+import { fingerOn, middleOf, onPhone, openCard } from "./moving";
 import {
   dayTitleInBrowser,
   describeDayInBrowser,
@@ -150,6 +150,38 @@ test("swipes the Calendar's week and month along, to the next and back, from any
   );
   await swipe(page, phone ? edgeBeside(page, "right", onMonth) : onMonth, -0.2, { flick: true });
   await expect(month).toBeVisible();
+});
+
+test("moves the Calendar's day page under a finger that swipes from a task's tick, which a tap still ticks", async ({
+  page,
+}) => {
+  const phone = onPhone(page);
+  await openSpaceOfItsOwn(page);
+  const task = await addTaskOnDay(page, 0, "10:00");
+  await openCard(page, "Calendar");
+  if (phone) await layPaper(page, "Day page");
+  else await show(page, "Day");
+  const today = dayPage(page, await describeDayInBrowser(page, 0));
+  await expect(today).toBeVisible();
+  const tick = today.getByRole("checkbox", { name: `Done: ${task}` });
+  const before = await restingBoxOf(page, tick);
+
+  await swipe(page, middleOf(before), -0.6);
+  if (phone) {
+    await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
+    expect((await restingBoxOf(page, tick)).x).toBeLessThan(before.x - 40);
+  } else {
+    await expect(dayPage(page, await describeDayInBrowser(page, 1))).toBeVisible();
+    await expect(today).toBeHidden();
+    await swipe(page, middleOf(before), 0.6);
+    await expect(today).toBeVisible();
+  }
+  await expect(tick).not.toBeChecked();
+
+  const finger = await fingerOn(page);
+  await finger.down(middleOf(await restingBoxOf(page, tick)));
+  await finger.up(60);
+  await expect(tick).toBeChecked();
 });
 
 test("on a phone, a swipe from the middle of the day's page first moves it to show the rest of it, and a new swipe moves along, the list under it then listing that day", async ({
