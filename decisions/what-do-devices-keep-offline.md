@@ -1,5 +1,5 @@
 # What do devices keep, and what works offline?
-Decided in #20, #89, #147, #268, #291, #317, #747, #748 and #772
+Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772 and #917
 
 **Applies when:** storing anything on a device, opening the app without a connection, deciding what works offline, or deleting what a device keeps when someone signs out or another member signs in.
 
@@ -10,13 +10,15 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748 and #772
   - They are kept for the member who made them, and forgotten when that member signs out or their session ends. Another member signing in on the browser never sends them.
   - It keeps the signed-in member, as `GetSession` last sent them, and the household's spaces, archived ones too, in one IndexedDB record, each encoded as sent. The spaces are kept whenever they change once it has caught up. It shows the kept spaces until the household has caught up, then the household's own.
     - A browser keeps one member at a time: another member signing in replaces the member and forgets the spaces. Signing out, or an ended session, forgets both.
+  - It keeps the files of each picture it stuck, with its page and its shape, in IndexedDB beside its unsent changes, until the household commits or refuses the sticker. The files of pictures it shows it leaves to the browser's cache, which keeps what the household's addresses send (`how-do-the-apps-and-the-backend-talk.md`).
   - It keeps its own files, those of the deployed version, in the browser's Cache Storage, with a service worker, and opens from them without waiting on the network, with a connection or without. It also keeps the version in use before, for a page still open on it, and forgets older ones. Installed on a phone or a computer, it asks the browser to keep them even when space runs short. The emoji font isn't kept: pages fetch it when some text needs it. How a deploy replaces them is in `how-do-changes-reach-the-household.md`.
 - **The iPad** keeps a copy of what it receives in a SQLite database of the signed-in member's own (`expo-sqlite`).
   - The copy holds the rows the household sends, the strokes of the pages it keeps, uncommitted changes, the household's cursor and generation, and each kept page's cursor.
   - At launch the iPad reads it, then catches up from its cursor.
-  - It is only a copy: if an app update changes its layout, the app rebuilds it from the household. Unsent changes are kept encoded, so a rebuild never loses them.
+  - It is only a copy: if an app update changes its layout, the app rebuilds it from the household. Unsent changes are kept encoded, so a rebuild never loses them, nor the files of the pictures they stick, which it keeps beside them until the sticker is committed or refused.
 - **Pages whose ink the iPad keeps:** this month's page; this week's and next week's pages and their days; and the 30 pages opened most recently on this iPad.
   - When a page leaves the set, its strokes are deleted, except those still unsent.
+  - It also keeps both files of each picture on those pages, fetched once online, and deletes them when the page leaves the set. A picture opened offline without its picture file shows its thumbnail.
   - When each page was last opened is kept only on the iPad, never synced.
   - Online, the iPad pulls each kept page's ink when it catches up, from that page's cursor, then receives new strokes as they are committed (`how-do-devices-stay-in-sync.md`).
 - **The iPad and the web app open without a connection** as the member they keep: they show what they keep at once, say when they are offline, connect in the background, and check the session with `GetSession` once the backend answers (`how-do-people-sign-in.md`). With no kept member, signing in needs a connection.
@@ -24,6 +26,7 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748 and #772
 - **Offline on the iPad:**
   - Pages whose ink it keeps open, and can be written on and erased.
   - Stickers can be placed and moved, and items changed, anywhere, since all that data is on the iPad.
+  - Pictures can be stuck on a note's page: only the iPad shows them, waiting to send, until it is online and has uploaded their files.
   - Typed text is read-only (`how-is-typed-text-stored.md`).
   - Everything queues and syncs when the connection returns.
   - A page whose ink it does not keep does not open: the app says the page is not on this iPad, and opens it once back online.
@@ -44,6 +47,7 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748 and #772
 - Offline work exists nowhere else, so an ended session must not lose it nor send it as someone else's. Each member's changes are only ever sent as theirs, so another sign-in is no reason to delete them (#291).
 - The iPad cannot tell who left the household: member records stay, and emails never leave the server.
 - Writing on a page whose ink the iPad lacks would put new ink over ink nobody there can see.
+- A picture stuck offline exists nowhere else until it's uploaded, like any unsent change, and a picture on a kept page should show offline as its ink does. A browser already keeps what an address sends it, so the web app needs no copy of its own.
 
 **Rejected:**
 - Every device holding the whole household, ink included: it grows by gigabytes over the years.
