@@ -96,10 +96,9 @@ export function dropOnDayPage(
   return { time: inHead(timeline, y) ? null : timeAtHeight(timeline, y) };
 }
 
-/** What dropping a calendar sticker in `box` on a day's or a week's page means: the day it lands
- *  on, a day page's own or the week's column nearest its middle, and the time its top edge falls
- *  at on that day's timeline, or null in its head, as `dropOnDayPage` says. Null on a month's
- *  page, whose stickers stay where they are, and on a page that isn't a calendar page. */
+/** The day a calendar sticker dropped in `box` lands on, a day page's own or a week's column
+ *  nearest its middle, with its time as `dropOnDayPage` gives it. Null off day and week pages,
+ *  since a month's stickers stay where they are. */
 export function dropOnCalendar(
   pageId: string,
   page: PageSize,

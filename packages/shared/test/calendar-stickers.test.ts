@@ -203,6 +203,16 @@ describe("dropOnCalendar", () => {
       dropOnCalendar(month, monthPageSize("2026-12"), { x: 2 * 248, y: 70, ...size }),
     ).toBeNull();
   });
+
+  it("means nothing on a page that isn't a calendar page", () => {
+    expect(
+      dropOnCalendar("018f2a3b-0000-7000-8000-000000000001", a4Portrait, {
+        x: 20,
+        y: 300,
+        ...size,
+      }),
+    ).toBeNull();
+  });
 });
 
 describe("daysShowing", () => {
