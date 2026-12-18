@@ -37,7 +37,6 @@ Decided in #876, #877, #878 and #884
   - A Debt can have none: its balance is set when it's added, or later from its document. Its last statement can be deleted.
   - Only a Debt takes a new statement. A Debt that turns into another kind keeps its statements, and has them again if it turns back. They're deleted with their item.
   - Whoever sees the item sees them: every member.
-  - Setting the balance from capture's Balance chip is built in #881, and from the item's document in #883.
 - **What a Debt owes is worked out, never stored.** `workOutDebt` in `@foyer/shared` works it out for a day, from the latest statement on or before that day:
   - It steps through the Debt's due dates after the statement's day, on its rule's dates counted from its due date, before it as well as after. Payments count on their due dates whether they're ticked or not, and a new statement corrects any drift.
   - Each payment adds the interest for the time it covers, at a twelfth of the yearly rate a month: a month's for a monthly payment, a 52nd of a year's for a weekly one. Interest is rounded half up to a minor unit. Then the payment takes off the amount, or on the last payment what's left.
@@ -65,7 +64,7 @@ Decided in #876, #877, #878 and #884
   - The household takes it, once, from the languages the browser or app asks for (`Accept-Language`), at the first sign-in or sync connection whose languages name a region with a currency of its own. A language without a region, such as `fr`, counts as the region it's most used in. A household that already existed takes it as soon as a member's browser connects.
   - Devices receive it as the Budget space's `currency`, empty until it's taken. It gives everyone the same symbol and the number of digits in a minor unit.
 - **Changes,** by any member:
-  - `ItemCreate` with `kind` `budget`, `budget_kind`, `amount`, `repeat`, `date` and `paid_by_hand`, in the Budget space. Budget items are added only through quick capture, built in #881.
+  - `ItemCreate` with `kind` `budget`, `budget_kind`, `amount`, `repeat`, `date` and `paid_by_hand`, in the Budget space. Budget items are added only through quick capture.
   - `ItemSetAmount {item_id, amount}`.
   - `ItemSetBudgetKind {item_id, budget_kind, date}`. Becoming Income or a Budget makes it paid automatically; becoming a Budget clears its date and makes it come monthly. A Budget becoming another kind takes `date` as when it's next due, which is required then and refused otherwise.
   - `ItemSetPaidByHand {item_id, paid_by_hand}`.

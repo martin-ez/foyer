@@ -54,7 +54,7 @@ export function KindsMenu({
 }) {
   const keep = useKeepFocus();
   const keys = useLayout().device !== "phone";
-  const adding = menu.from === "strip" && menu.heading === undefined;
+  const adding = (menu.from === "strip" || menu.from === "add") && menu.heading === undefined;
   return (
     <View {...keep}>
       <LiftedMenu
@@ -116,12 +116,14 @@ export function LineMenuOf({ typing, lineId }: { typing: LineTyping; lineId: str
 }
 
 /** The handle in a line's margin while `shown`, reaching the line so a pointer can cross to it: +
- *  adds a line below, and the grip opens its menu, lifts it as `grip` lets it, or moves it for a
- *  screen reader. Fades in at Fade, out at Fade out, then takes no touches. Named by `words`. */
+ *  adds below, with its menu open while `adding`, and the grip opens the line's menu, lifts it as
+ *  `grip` lets it, or moves it for a screen reader. Fades in at Fade, out at Fade out, then takes
+ *  no touches. Named by `words`. */
 export function LineHandle({
   shown,
   words,
   open,
+  adding,
   grip,
   onAdd,
   onGrip,
@@ -130,6 +132,7 @@ export function LineHandle({
   shown: boolean;
   words: string;
   open: boolean;
+  adding: boolean;
   grip: ViewProps;
   onAdd: () => void;
   onGrip: () => void;
@@ -147,6 +150,7 @@ export function LineHandle({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a line below ${named}`}
+          aria-expanded={adding || undefined}
           onPress={onAdd}
           style={styles.add}
         >

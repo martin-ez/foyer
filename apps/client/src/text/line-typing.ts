@@ -65,6 +65,9 @@ export type LinePlace = {
   /** What the place offers in the menu of kinds besides them, such as sticking something on a
    *  page. */
   readonly extras?: readonly LineExtra[];
+  /** What a line's + offers first where it adds below the line `lineId`, such as an item placed
+   *  after it. With any, the + opens a menu of them and the kinds to add, not an empty line. */
+  adds?(lineId: string): readonly LineExtra[];
   /** What the menus of kinds say and offer on the line `lineId` where it may be only some kinds,
    *  as the rules' `kindsAt` says, such as a line under a task, or null elsewhere. */
   under?(lineId: string): LineUnder | null;
@@ -96,9 +99,9 @@ export type LinesAway = {
 };
 
 /** Where a menu of kinds was opened from, which says where it lies and what choosing does: the
- *  strip over the keyboard's + turns an empty line into the kind or adds a line of it below, and
- *  the others turn the line into it. */
-export type KindsFrom = "slash" | "strip" | "handle" | "words";
+ *  strip over the keyboard's + turns an empty line into the kind or adds a line of it below, a
+ *  line's own + adds a line of it below, and the others turn the line into it. */
+export type KindsFrom = "slash" | "strip" | "add" | "handle" | "words";
 
 /** A menu open over the lines: the kinds, the one Return takes highlighted, under a heading and
  *  over a note where the line may be only some kinds, or a line's own menu, opened by its grip. */
@@ -178,8 +181,9 @@ export type LineTyping = {
   closeMenu(): void;
   /** Takes a choice of the menu of kinds open. */
   choose(choice: LineChoice): void;
-  /** Adds an empty line under the line `lineId`, as its + does. */
-  addBelow(lineId: string): void;
+  /** Adds below the line `lineId`, as its + does: an empty line, or a menu of what the place adds
+   *  there first. */
+  add(lineId: string): void;
   /** Deletes the line `lineId` with what's under it, as its menu does. */
   remove(lineId: string): void;
   /** Moves the line `lineId` with what's under it past the line above or below, as ⌥↑ and ⌥↓ move
@@ -338,13 +342,19 @@ export function useLineTyping(place: LinePlace): LineTyping {
   const now = typingNow();
   const extras = place.extras ?? noExtras;
   const underOf = (lineId: string) => place.under?.(lineId) ?? null;
+  const addsAt = (lineId: string) => place.adds?.(lineId) ?? noExtras;
   const menu = menuOf();
   function menuOf(): LineMenu | null {
     if (opened?.kind === "line") return opened;
     if (opened) {
       const line = lines.find(({ id }) => id === opened.lineId);
-      const adding = opened.from === "strip" && line?.text !== "";
-      const offered = kindsFor(adding ? undefined : line, opened.from === "strip" ? extras : []);
+      const adding = addsBelow(opened.from, line);
+      const offered = kindsFor(
+        adding ? undefined : line,
+        opened.from === "strip" || opened.from === "add" ? extras : [],
+        undefined,
+        adding ? addsAt(opened.lineId) : noExtras,
+      );
       return {
         ...opened,
         kind: "kinds",
@@ -374,12 +384,17 @@ export function useLineTyping(place: LinePlace): LineTyping {
     if (!line || asked.lineId !== line.id || !asked.held || asked.dismissed) return false;
     return query !== null && kindsFor(line, extras, query).choices.length > 0;
   }
-  function kindsFor(line: Line | undefined, extras: readonly LineExtra[], query?: string) {
+  function kindsFor(
+    line: Line | undefined,
+    extras: readonly LineExtra[],
+    query?: string,
+    first: readonly LineExtra[] = noExtras,
+  ) {
     const under = line ? underOf(line.id) : null;
     const kinds = (line && rules.kindsAt?.(line)) ?? rules.kinds;
     const offered = under ? [...extras, ...under.extras] : extras;
     return {
-      choices: choicesFor(kinds, offered, query),
+      choices: [...first.map((extra) => ({ extra })), ...choicesFor(kinds, offered, query)],
       heading: under?.heading,
       note: under?.note,
     };
@@ -399,11 +414,11 @@ export function useLineTyping(place: LinePlace): LineTyping {
       return;
     }
     const { kind } = choice.kind;
-    const text = lines.find(({ id }) => id === lineId)?.text;
+    const line = lines.find(({ id }) => id === lineId);
     acting(
       (typing) => {
         if (from === "slash") return turnInto(emptyLine(typing, lineId), rules, kind, lineId);
-        if (from === "strip" && text !== "") return addLineBelow(typing, rules, lineId, kind);
+        if (addsBelow(from, line)) return addLineBelow(typing, rules, lineId, kind);
         return turnInto(typing, rules, kind, lineId);
       },
       lineId,
@@ -601,8 +616,13 @@ export function useLineTyping(place: LinePlace): LineTyping {
       inMenu("escape");
     },
     choose,
-    addBelow: (lineId) => {
-      acting((typing) => addLineBelow(typing, rules, lineId), lineId, false);
+    add: (lineId) => {
+      if (addsAt(lineId).length === 0) {
+        acting((typing) => addLineBelow(typing, rules, lineId), lineId, false);
+      } else if (place.editable) {
+        setHighlight(0);
+        setOpened({ kind: "kinds", from: "add", lineId });
+      }
     },
     remove: (lineId) => {
       acting((typing) => deleteLine(typing, rules, lineId), lineId, false);
@@ -655,6 +675,12 @@ type Opened =
 type Slash = { lineId: string; dismissed: boolean; held: boolean };
 
 const noExtras: readonly LineExtra[] = [];
+
+/** Whether choosing a kind in a menu opened `from` adds a line of it below `line`, rather than
+ *  turning the line into it: a line's +, or the strip's + on a line with words. */
+function addsBelow(from: KindsFrom, line: Line | undefined): boolean {
+  return from === "add" || (from === "strip" && line?.text !== "");
+}
 
 function opensKind(kind: LineKind): boolean {
   return kind === "task" || !isTyped(kind);

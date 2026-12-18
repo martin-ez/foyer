@@ -136,10 +136,9 @@ export type AddedTask = {
   repeat?: { rule: RepeatRule | null; from: RepeatFrom };
 };
 
-/** A budget item as the capture adds it: its kind, its amount in the currency's minor units, how
- *  often it comes, when it's next due, empty for a Budget, and whether it's paid by hand. Any
- *  `words` start its document, a `position` puts it among its kind's lines rather than at their
- *  end, and a Debt's `statement` sets its balance, and its yearly rate, on a day. */
+/** A budget item as the capture adds it: its kind, amount in minor units, how often it comes, its
+ *  due date, empty for a Budget, and whether it's paid by hand. `words` start its document,
+ *  `position` places it among its kind's lines, and a Debt's `statement` sets its balance. */
 export type AddedBudgetItem = {
   budgetKind: BudgetKind;
   amount: bigint;

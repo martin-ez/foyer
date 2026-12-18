@@ -1,7 +1,7 @@
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { addToBudget } from "./budget";
+import { addBelow, addToBudget } from "./budget";
 import { captureButton, captureSheet } from "./capture";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
@@ -113,3 +113,65 @@ test("takes an added item back with Undo, and adds nothing until it has a name a
   await captureSheet(page).getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(() => listLines(page, "Expenses")).toEqual([]);
 });
+
+test(
+  "adds an item right after the line whose + offered Item here, in that line's kind",
+  {
+    tag: oneViewport,
+  },
+  async ({ page }, testInfo) => {
+    await addToBudget(page, [
+      { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210000n },
+      { kind: BudgetKind.EXPENSE, title: "Phone", cents: 8500n },
+      { kind: BudgetKind.SUBSCRIPTION, title: "Music", cents: 1100n },
+      { kind: BudgetKind.SUBSCRIPTION, title: "News", cents: 900n },
+    ]);
+    await openCard(page, "Budget");
+    const itemHere = async (kindName: string, words: string) => {
+      await page
+        .getByRole("list", { name: kindName, exact: true })
+        .getByRole("listitem")
+        .filter({ hasText: words })
+        .hover();
+      await addBelow(page, words, "Item here");
+    };
+
+    await page
+      .getByRole("list", { name: "Expenses", exact: true })
+      .getByRole("listitem")
+      .filter({ hasText: "Rent" })
+      .hover();
+    await page.getByRole("button", { name: "Add a line below Rent", exact: true }).click();
+    const adding = page.getByRole("menu", { name: "Add a line" });
+    await expect(adding.getByRole("menuitem")).toHaveText([/Item here/, /Heading 2/, /Heading 3/]);
+    await saveScreenshot(page, testInfo, "budget-item-here");
+    await adding.getByRole("menuitem", { name: "Item here", exact: true }).click();
+    await expect(captureSheet(page).getByRole("button", { name: "Kind: Expenses" })).toBeVisible();
+    await expect(nameField(page)).toBeFocused();
+    await nameField(page).fill("Internet");
+    await nameField(page).press("Enter");
+    await page.keyboard.type("60");
+    await page.keyboard.press("Enter");
+    await expect(said(page)).toHaveText("“Internet” is in Expenses");
+    await expect.poll(() => listLines(page, "Expenses")).toEqual(["Rent", "Internet", "Phone"]);
+    await nameField(page).fill("Water");
+    await amountField(page).fill("40");
+    await amountField(page).press("Enter");
+    await expect
+      .poll(() => listLines(page, "Expenses"))
+      .toEqual(["Rent", "Internet", "Water", "Phone"]);
+    await page.keyboard.press("Escape");
+    await expect(captureSheet(page)).toBeHidden();
+
+    await itemHere("Subscriptions", "Music");
+    await expect(
+      captureSheet(page).getByRole("button", { name: "Kind: Subscriptions" }),
+    ).toBeVisible();
+    await expect(nameField(page)).toBeFocused();
+    await nameField(page).fill("Video");
+    await amountField(page).fill("12");
+    await amountField(page).press("Enter");
+    await expect.poll(() => listLines(page, "Subscriptions")).toEqual(["Music", "Video", "News"]);
+    await saved(page);
+  },
+);

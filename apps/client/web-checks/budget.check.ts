@@ -2,7 +2,7 @@ import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
-import { addToBudget } from "./budget";
+import { addBelow, addToBudget } from "./budget";
 import { openToday } from "./calendar-pages";
 import { openCard } from "./moving";
 import { saveScreenshot } from "./screenshot";
@@ -81,7 +81,7 @@ test("renames an item, adds a heading with the + beside a line and deletes a lin
   await page.keyboard.press("End");
   await page.keyboard.type(" plan");
   await line(page, "Expenses", "Phone").hover();
-  await page.getByRole("button", { name: "Add a line below Phone plan", exact: true }).click();
+  await addBelow(page, "Phone plan", "Heading 2");
   await page.keyboard.type("Housing");
   await expect.poll(() => listLines(page, "Expenses")).toEqual(["Phone plan", "Housing", "Rent"]);
   await expect(kind(page, "Expenses").getByRole("textbox", { name: "Heading 2" })).toHaveValue(
@@ -132,7 +132,7 @@ test("shows another device's change to the line the caret is in, the caret where
   await addToBudget(page, [{ kind: BudgetKind.EXPENSE, title: "Phone", cents: 8500n }]);
   await openCard(page, "Budget");
   await line(page, "Expenses", "Phone").hover();
-  await page.getByRole("button", { name: "Add a line below Phone", exact: true }).click();
+  await addBelow(page, "Phone", "Heading 2");
   await page.keyboard.type("Housing costs");
   await page.keyboard.press("Escape");
   await saved(page);

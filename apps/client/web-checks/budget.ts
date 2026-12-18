@@ -74,6 +74,16 @@ export async function addToBudget(page: Page, lines: readonly BudgetLine[]): Pro
   }
 }
 
+/** Adds below the line `words` with the + beside it, shown once the line is hovered or holds the
+ *  caret, choosing `choice` in the menu it opens, such as Item here or Heading 2. */
+export async function addBelow(page: Page, words: string, choice: string): Promise<void> {
+  await page.getByRole("button", { name: `Add a line below ${words}`, exact: true }).click();
+  await page
+    .getByRole("menu", { name: "Add a line" })
+    .getByRole("menuitem", { name: choice, exact: true })
+    .click();
+}
+
 async function budgetSpaceId(page: Page): Promise<string> {
   let cursor = 0n;
   for (;;) {

@@ -1,5 +1,5 @@
 import type { BudgetKindName } from "@foyer/shared";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, use, useEffect, useMemo, useState } from "react";
 import { Keyboard, StyleSheet, Text, View } from "react-native";
 import {
   budgetText,
@@ -10,6 +10,7 @@ import {
   listText,
   textStyle,
 } from "../design/tokens";
+import { CapturePlaceContext } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
@@ -77,6 +78,7 @@ function KindSection({
 }) {
   const { sync } = useHousehold();
   const openItem = useOpenItem();
+  const capture = use(CapturePlaceContext);
   const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
   const [asking, setAsking] = useState<BudgetWrite | null>(null);
   const drafts = useMemo(
@@ -137,6 +139,19 @@ function KindSection({
         return still.length === were.length ? were : still;
       });
     },
+    adds: (lineId) =>
+      capture
+        ? [
+            {
+              name: "Item here",
+              picture: "next",
+              act: () => {
+                place.finish();
+                capture.openFrom({ spaceId, budget: { kind: section.kind, after: lineId } });
+              },
+            },
+          ]
+        : [],
     opens: (lineId) => section.stored.get(lineId)?.kind === "item",
     open: (lineId) => {
       drafts.flush();

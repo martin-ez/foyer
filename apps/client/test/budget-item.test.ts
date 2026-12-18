@@ -12,6 +12,7 @@ import {
   describeRate,
   howOftenChoices,
   howOftenOf,
+  howOftenOn,
   latestRate,
   latestStatement,
   nextDue,
@@ -323,5 +324,23 @@ describe("rates", () => {
     expect(rateAsTyped(1990)).toBe("19.9");
     expect(rateAsTyped(2499)).toBe("24.99");
     expect(rateAsTyped(0)).toBe("0");
+  });
+});
+
+describe("howOftenOn", () => {
+  it("says when an item comes, from its due date where its rule doesn't say", () => {
+    const due = "2026-12-21";
+    expect(howOftenOn({ frequency: "weekly", interval: 2, days: [] }, due, locale)).toBe(
+      "on Mondays",
+    );
+    expect(
+      howOftenOn({ frequency: "monthly", interval: 1, on: { days: [1, 15] } }, due, locale),
+    ).toBe("on the 1st and the 15th");
+    expect(howOftenOn({ frequency: "monthly", interval: 3, on: null }, due, locale)).toBe(
+      "on the 21st",
+    );
+    expect(howOftenOn({ frequency: "yearly", interval: 1, on: null }, due, locale)).toBe(
+      "on 21 December",
+    );
   });
 });

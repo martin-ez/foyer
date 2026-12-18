@@ -66,11 +66,9 @@ const kindChoices: readonly KindChoice<BudgetKindName>[] = budgetKinds.map((kind
 
 let lastKind: BudgetKindName = "expense";
 
-/** The capture in the Budget space, which adds budget items: a kind, the item's name, its amount in
- *  a box at the line's end and a send button, as Return in the amount, or held, as ⌘Return, to add
- *  and open. Return in the name moves to the amount. Chips say how often it comes, when it's next
- *  due, who pays it and a debt's balance, as its kind has them; once added, a line says which kind
- *  it went in, with Open and Undo, and the kind and chips stay for the next. */
+/** The capture in the Budget space, which adds budget items: their kind, name and amount, and chips
+ *  for how often each comes, when it's next due, who pays it and a debt's balance. Return in the
+ *  name moves to the amount; once added, a line says where it went, with Open and Undo. */
 export function BudgetCapture({
   start,
   budget,
