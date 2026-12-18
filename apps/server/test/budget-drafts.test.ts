@@ -165,6 +165,53 @@ describe("a budget draft", () => {
     expect(await pushed(samDevice, blank)).toEqual({ refused: "A draft's name can't be blank." });
   });
 
+  it("needs a new id and a name of at most 100 characters", async () => {
+    const { device } = await connect(alex);
+    const draftId = await newDraft(device);
+    const reopen = (id: string, name = "Again"): ChangeInit => ({
+      changeId: newId(),
+      at: madeAt(Date.now()),
+      change: { case: "draftCreate", value: { draftId: id, name } },
+    });
+
+    expect(await pushed(device, reopen("not-an-id"))).toEqual({
+      refused: "A draft's id must be a UUID version 7.",
+    });
+    expect(await pushed(device, reopen(draftId))).toEqual({
+      refused: "A draft with this id already exists.",
+    });
+    expect(await pushed(device, draftChange({ case: "draftDiscard", value: { draftId } }))).toEqual(
+      {
+        committed: true,
+      },
+    );
+    expect(await pushed(device, reopen(draftId))).toEqual({
+      refused: "A draft with this id already exists.",
+    });
+    expect(await pushed(device, draftCreate("x".repeat(101)))).toEqual({
+      refused: "A draft's name can't be longer than 100 characters.",
+    });
+  });
+
+  it("takes the rename made last, and ignores one of a draft thrown away", async () => {
+    const { device } = await connect(alex);
+    const draftId = await newDraft(device, "Holiday");
+    const gone = await newDraft(device, "Gone");
+    const now = Date.now();
+    const rename = (id: string, name: string, at = now) =>
+      draftChange({ case: "draftRename", value: { draftId: id, name } }, { at: madeAt(at) });
+    await pushed(device, draftChange({ case: "draftDiscard", value: { draftId: gone } }));
+
+    expect(await pushed(device, rename(draftId, "Summer"))).toEqual({ committed: true });
+    expect(await pushed(device, rename(draftId, "Winter", now - 60_000))).toEqual({
+      committed: true,
+    });
+    expect(await pushed(device, rename(gone, "Back"))).toEqual({ committed: true });
+
+    const drafts = of(await rowsOf(device), "budgetDraft");
+    expect(drafts.map(({ id, name }) => [id, name])).toEqual([[draftId, "Summer"]]);
+  });
+
   it("holds only its changes, merged field by field, apart from other drafts", async () => {
     const { device } = await connect(alex);
     const { device: samDevice } = await connect(sam);
@@ -268,6 +315,94 @@ describe("a budget draft", () => {
     });
   });
 
+  it("keeps a line in its place, and never under an item it takes out", async () => {
+    const { device } = await connect(alex);
+    const budget = await budgetOf(device);
+    const rent = await newItem(device, { spaceId: budget, title: "Rent" });
+    const gym = await newItem(device, { spaceId: budget, title: "Gym" });
+    const bills = listLineCreate({
+      spaceId: budget,
+      markdown: "## Bills",
+      budgetKind: BudgetKind.EXPENSE,
+    });
+    const old = listLineCreate({
+      spaceId: budget,
+      markdown: "## Old",
+      budgetKind: BudgetKind.EXPENSE,
+    });
+    await pushed(device, bills);
+    await pushed(device, old);
+    const draftId = await newDraft(device);
+    const heading = newId();
+    const note = newId();
+    const top = { markdown: "## Home", position: "a" };
+
+    expect(await pushed(device, addLine(draftId, heading, top))).toEqual({
+      refused: "A line at the top of the Budget space's list is in a kind's section.",
+    });
+    const atTop = { ...top, budgetKind: BudgetKind.EXPENSE };
+    expect(await pushed(device, addLine(draftId, heading, atTop))).toEqual({ committed: true });
+    const underRent = { parentId: rent, markdown: "Due on the 1st", position: "a" };
+    expect(await pushed(device, addLine(draftId, note, underRent))).toEqual({ committed: true });
+    expect(await pushed(device, addLine(draftId, note, { ...underRent, parentId: gym }))).toEqual({
+      refused: "In the Budget space, a line stays in its kind's section or its document.",
+    });
+    await pushed(device, removal(draftId, gym));
+    const underGym = { parentId: gym, markdown: "Cancel", position: "a" };
+    expect(await pushed(device, addLine(draftId, newId(), underGym))).toEqual({
+      refused: "A line can't go under an item the draft takes out.",
+    });
+    const missing = inDraft(draftId, newId(), BudgetDraftChangeKind.EDIT, {
+      line: { markdown: "" },
+    });
+    expect(await pushed(device, missing)).toEqual({
+      refused: "There's no such line in the Budget space.",
+    });
+    const move = inDraft(draftId, idOf(bills), BudgetDraftChangeKind.EDIT, {
+      line: { position: "X" },
+    });
+    expect(await pushed(device, move)).toEqual({ committed: true });
+    const removeOld = removal(draftId, idOf(old), BudgetDraftTarget.LINE);
+    expect(await pushed(device, removeOld)).toEqual({ committed: true });
+
+    expect(await pushed(device, apply(draftId))).toEqual({ committed: true });
+
+    const lines = of(await rowsOf(device), "listLine");
+    expect(lines.find(({ id }) => id === heading)).toMatchObject({
+      markdown: "## Home",
+      budgetKind: BudgetKind.EXPENSE,
+      parentId: "",
+    });
+    expect(lines.find(({ id }) => id === note)).toMatchObject({ parentId: rent });
+    expect(lines.find(({ id }) => id === idOf(bills))?.position).toBe("X");
+    expect(lines.find(({ id }) => id === idOf(old))).toBeUndefined();
+  });
+
+  it("turns an edit removed into a removal, and takes back an add removed, with its lines", async () => {
+    const { device } = await connect(alex);
+    const budget = await budgetOf(device);
+    const rent = await newItem(device, { spaceId: budget, title: "Rent" });
+    const draftId = await newDraft(device);
+    const carId = newId();
+    await pushed(device, edit(draftId, rent, { amount: 1n }));
+    await pushed(device, add(draftId, carId, car));
+    const fixed = { parentId: carId, markdown: "Fixed", position: "a" };
+    await pushed(device, addLine(draftId, newId(), fixed));
+
+    expect(await pushed(device, removal(draftId, rent))).toEqual({ committed: true });
+    expect(await pushed(device, removal(draftId, carId))).toEqual({ committed: true });
+
+    const rows = await rowsOf(device);
+    expect(of(rows, "budgetDraftChange")).toEqual([
+      expect.objectContaining({
+        targetId: rent,
+        change: BudgetDraftChangeKind.REMOVE,
+        fields: { case: undefined },
+      }),
+    ]);
+    expect(deletedIn(rows, RowKind.BUDGET_DRAFT_CHANGE)).toHaveLength(2);
+  });
+
   it("takes a change back, and an added item with the lines the draft adds under it", async () => {
     const { device } = await connect(alex);
     const budget = await budgetOf(device);
@@ -292,7 +427,7 @@ describe("a budget draft", () => {
     expect(deletedIn(rows, RowKind.BUDGET_DRAFT_CHANGE)).toHaveLength(2);
   });
 
-  it("is thrown away with its changes, but not once it's the plan", async () => {
+  it("is thrown away with its changes, changing nothing, but not once it's the plan", async () => {
     const { device } = await connect(alex);
     const budget = await budgetOf(device);
     const rent = await newItem(device, { spaceId: budget, title: "Rent", amount: 1_200_00n });
@@ -303,8 +438,10 @@ describe("a budget draft", () => {
     expect(await pushed(device, discard(draftId))).toEqual({ committed: true });
     expect(await pushed(device, discard(draftId))).toEqual({ committed: true });
     expect(await pushed(device, edit(draftId, rent, { amount: 2n }))).toEqual({ committed: true });
+    expect(await pushed(device, apply(draftId))).toEqual({ committed: true });
 
     const rows = await rowsOf(device);
+    expect(of(rows, "budgetVersion")).toEqual([]);
     expect(of(rows, "budgetDraft")).toEqual([]);
     expect(of(rows, "budgetDraftChange")).toEqual([]);
     expect(deletedIn(rows, RowKind.BUDGET_DRAFT)).toEqual([draftId]);
@@ -343,6 +480,7 @@ describe("making a draft the plan", () => {
       removal(draftId, gym),
       add(draftId, carId, {
         ...car,
+        position: "a",
         statement: { on: "2026-12-15", balance: 9_000_00n, rate: 690 },
       }),
       addLine(draftId, noteId, { parentId: carId, markdown: "Fixed rate", position: "a" }),
@@ -366,6 +504,7 @@ describe("making a draft the plan", () => {
       budgetKind: BudgetKind.DEBT,
       spaceId: budget,
       date: "2027-01-15",
+      position: "a",
     });
     expect(of(rows, "debtStatement")).toEqual([
       expect.objectContaining({ itemId: carId, on: "2026-12-15", balance: 9_000_00n, rate: 690 }),
@@ -402,15 +541,69 @@ describe("making a draft the plan", () => {
     await pushed(device, edit(draftId, rent, { amount: 1_300_00n }));
     await pushed(device, edit(other, rent, { amount: 1_100_00n }));
     await pushed(device, itemDelete(gym));
+    expect(await pushed(device, edit(draftId, gym, { amount: 2_00n }))).toEqual({
+      committed: true,
+    });
 
     expect(await pushed(device, apply(draftId))).toEqual({ committed: true });
 
     const rows = await rowsOf(device);
+    const dropped = of(rows, "budgetDraftChange").find(({ targetId }) => targetId === gym);
+    expect(dropped?.fields.value).toMatchObject({ amount: 1_00n });
     expect(of(rows, "item").find(({ id }) => id === rent)?.amount).toBe(1_300_00n);
     expect(of(rows, "item").find(({ id }) => id === gym)).toBeUndefined();
     const open = of(rows, "budgetDraft").find(({ id }) => id === other);
     expect(open?.closedAt).toBeUndefined();
     expect(of(rows, "budgetDraftChange").filter(({ draftId: id }) => id === other)).toHaveLength(1);
+  });
+
+  it("changes kinds, and a Debt's balance, as the plan's own changes would", async () => {
+    const { device } = await connect(alex);
+    const budget = await budgetOf(device);
+    const gym = await newItem(device, {
+      spaceId: budget,
+      title: "Gym",
+      budgetKind: BudgetKind.SUBSCRIPTION,
+      repeat: "FREQ=YEARLY",
+      paidByHand: true,
+    });
+    const food = await newItem(device, {
+      spaceId: budget,
+      title: "Food",
+      budgetKind: BudgetKind.BUDGET,
+      date: "",
+    });
+    const card = await newItem(device, {
+      spaceId: budget,
+      title: "Card",
+      budgetKind: BudgetKind.DEBT,
+    });
+    const draftId = await newDraft(device);
+    await pushed(device, edit(draftId, gym, { budgetKind: BudgetKind.BUDGET }));
+    await pushed(
+      device,
+      edit(draftId, food, { budgetKind: BudgetKind.EXPENSE, date: "2027-01-05" }),
+    );
+    const statement = { on: "2026-12-01", balance: 2_000_00n, rate: 1990 };
+    await pushed(device, edit(draftId, card, { statement }));
+
+    expect(await pushed(device, apply(draftId))).toEqual({ committed: true });
+
+    const rows = await rowsOf(device);
+    const items = of(rows, "item");
+    expect(items.find(({ id }) => id === gym)).toMatchObject({
+      budgetKind: BudgetKind.BUDGET,
+      date: "",
+      repeat: "FREQ=MONTHLY",
+      paidByHand: false,
+    });
+    expect(items.find(({ id }) => id === food)).toMatchObject({
+      budgetKind: BudgetKind.EXPENSE,
+      date: "2027-01-05",
+    });
+    expect(of(rows, "debtStatement")).toEqual([
+      expect.objectContaining({ itemId: card, ...statement }),
+    ]);
   });
 
   it("is refused as a whole when the plan no longer fits one of its changes", async () => {
@@ -456,13 +649,15 @@ describe("putting back an earlier plan", () => {
     const changes = of(await rowsOf(device), "budgetDraftChange").filter(
       ({ draftId: id }) => id === back,
     );
-    expect(
-      changes.map(({ targetId, change }) => [targetId === gym ? "new" : targetId, change]),
-    ).toEqual([
-      [rent, BudgetDraftChangeKind.EDIT],
-      [expect.any(String), BudgetDraftChangeKind.ADD],
-      [carId, BudgetDraftChangeKind.REMOVE],
-    ]);
+    const kinds = changes.map(({ targetId, change }) => [targetId, change]);
+    expect(kinds).toHaveLength(3);
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        [rent, BudgetDraftChangeKind.EDIT],
+        [expect.not.stringMatching(gym), BudgetDraftChangeKind.ADD],
+        [carId, BudgetDraftChangeKind.REMOVE],
+      ]),
+    );
     expect(await pushed(device, apply(back))).toEqual({ committed: true });
 
     const items = of(await rowsOf(device), "item");
@@ -474,7 +669,7 @@ describe("putting back an earlier plan", () => {
     expect(items.find(({ title }) => title === "Gym")?.id).not.toBe(gym);
   });
 
-  it("refuses an earlier plan that doesn't exist", async () => {
+  it("refuses an earlier plan that doesn't exist, or a today that isn't a day", async () => {
     const { device } = await connect(alex);
     const fromVersion = draftChange({
       case: "draftFromVersion",
@@ -482,5 +677,12 @@ describe("putting back an earlier plan", () => {
     });
 
     expect(await pushed(device, fromVersion)).toEqual({ refused: "There's no such earlier plan." });
+    const notADay = draftChange({
+      case: "draftFromVersion",
+      value: { draftId: newId(), versionId: newId(), name: "Back", on: "18 December" },
+    });
+    expect(await pushed(device, notADay)).toEqual({
+      refused: "Today must be a day, as in “2026-12-18”.",
+    });
   });
 });

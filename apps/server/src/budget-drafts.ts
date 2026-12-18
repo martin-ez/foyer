@@ -53,7 +53,6 @@ import {
   ListLineEditSchema,
   ListLineMoveSchema,
 } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
-import type { Change } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { budgetFieldsIn, setItemAmount, setItemBudgetKind, setItemPaidByHand } from "./budget";
 import { type Applied, isLater, type Setter } from "./changes";
 import { debtRefusals, setDebtStatement } from "./debts";
@@ -362,23 +361,6 @@ export function draftFromVersion(
     changed.push(changeKey(id));
   }
   return { seq, changed, unchanged: [] };
-}
-
-/** The budget items whose drafts some changes make the plan, so that the day pages holding their
- *  stickers can be laid out again. */
-export function itemsInDraftsApplied(sql: SqlStorage, changes: readonly Change[]): string[] {
-  const drafts = changes.flatMap(({ change }) =>
-    change.case === "draftApply" ? [change.value.draftId] : [],
-  );
-  return drafts.flatMap((draftId) =>
-    sql
-      .exec<{ target_id: string }>(
-        "SELECT target_id FROM budget_draft_changes WHERE draft_id = ? AND target = 'item'",
-        draftId,
-      )
-      .toArray()
-      .map(({ target_id }) => target_id),
-  );
 }
 
 const targetNames: Partial<Record<BudgetDraftTarget, Target>> = {

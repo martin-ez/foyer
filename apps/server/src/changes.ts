@@ -24,7 +24,6 @@ import {
   createDraft,
   discardDraft,
   draftFromVersion,
-  itemsInDraftsApplied,
   renameDraft,
   undoDraftChange,
 } from "./budget-drafts";
@@ -89,9 +88,7 @@ export function applyPush(
   writerOf: WriterOf = nobodyWriting,
 ): PushOutcome {
   const outcome: PushOutcome = { results: [], changed: [], unchanged: [] };
-  const [items, stickers] = namedIn(push.changes);
-  const drafted = itemsInDraftsApplied(storage.sql, push.changes);
-  const dayPages = dayPagesHolding(storage.sql, [...items, ...drafted], stickers);
+  const dayPages = dayPagesHolding(storage.sql, ...namedIn(push.changes));
   for (const action of actionsOf(push.changes)) {
     const outcomes = applyAction(storage, memberId, action, now, writerOf);
     for (const [index, change] of action.entries()) {
