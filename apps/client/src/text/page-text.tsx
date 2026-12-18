@@ -142,6 +142,7 @@ function TextTarget({
     groupMovedTo(group, by, box, landed && editing.onGuides);
   const drag = useStickerDrag(
     {
+      lifted: () => feel("lift"),
       dragged: (by) => {
         const at = to(by, false);
         onDragging({ groupId: group.id, by: { x: at.x - group.x, y: at.y - group.y } });
@@ -157,6 +158,7 @@ function TextTarget({
       cancelled: () => onDragging(null),
     },
     editing.editable,
+    "once held",
   );
   const cut = group.y + height > box.height;
   return (
