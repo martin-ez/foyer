@@ -68,6 +68,7 @@ import {
 } from "../src/sync/household-sync";
 import { keptPages, recentPagesKept } from "../src/sync/kept-pages";
 import { reportEvents, syncAddress } from "../src/sync/socket";
+import { dayList, daySpaces, todayList } from "../src/tasks/task-lists";
 import { blocksIn } from "../src/text/text-groups";
 import { estimateTextHeight } from "../src/text/text-height";
 
@@ -479,12 +480,12 @@ describe("catching up", () => {
       date: "2026-12-22",
       paidByHand: true,
     };
-    const startWithDebt = () =>
+    const startWithDebt = (more: Partial<typeof debt> = {}) =>
       startUpToDate(
         [
           spaceRow(1, inbox),
           spaceRow(2, { ...budget, kind: SpaceKind.BUDGET, colour: "ochre" }),
-          { seq: 3n, row: { case: "item", value: debt } },
+          { seq: 3n, row: { case: "item", value: { ...debt, ...more } } },
         ],
         3,
       );
@@ -494,7 +495,7 @@ describe("catching up", () => {
       startWithDebt();
 
       sync.setAmount(card, 30_000n);
-      sync.setPaidByHand(card, false);
+      sync.setPaidByHand(card, false, "2026-12-18");
 
       const sent = household()
         .pushes()
@@ -504,6 +505,28 @@ describe("catching up", () => {
         { case: "itemSetPaidByHand", value: { itemId: card, paidByHand: false } },
       ]);
       expect(shown()).toMatchObject({ amount: 30_000n, paidByHand: false });
+    });
+
+    it("brings an automatic bill whose date has passed onto Today on its next due date once it's paid by hand, not overdue", () => {
+      startWithDebt({ date: "2026-10-22", paidByHand: false });
+      const today = "2026-12-18";
+
+      sync.setPaidByHand(card, true, today);
+
+      expect(
+        household()
+          .lastPush()
+          .changes.map(({ change }) => change),
+      ).toMatchObject([
+        { case: "itemSetDate", value: { itemId: card, date: "2026-12-22" } },
+        { case: "itemSetPaidByHand", value: { itemId: card, paidByHand: true } },
+      ]);
+      const state = sync.getState();
+      const spaces = daySpaces(state);
+      const none = new Set<string>();
+      expect(todayList(today, spaces, state.items.values(), none)).toEqual([]);
+      const onItsDay = dayList("2026-12-22", today, spaces, state.items.values(), none);
+      expect(onItsDay.map(({ id }) => id)).toEqual([card]);
     });
 
     it("changes how often an item comes, on its schedule, and when it's next due with it", () => {

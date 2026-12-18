@@ -57,8 +57,9 @@ export function latestStatements(statements: Iterable<DebtStatement>): DebtState
 }
 
 /** The changes, with no id or draft yet, that put `earlier` back over `plan` as of `today`: adds,
- *  with ids from `newId` and a Debt's latest statement; edits, but to due dates that only moved on;
- *  and removals, but of lines that go with their item. */
+ *  with ids from `newId` and a Debt's latest statement; edits, but to due dates that only moved on,
+ *  and a bill paid by hand again due from `today`; and removals, but of lines that go with their
+ *  item. */
 export function changesBackTo(
   plan: BudgetPlan,
   earlier: BudgetPlan,
@@ -130,7 +131,8 @@ function itemChanges(now: Item, then: Item, today: string): ItemFields | null {
   if (then.repeat !== now.repeat) item.repeat = then.repeat;
   if (then.paidByHand !== now.paidByHand) item.paidByHand = then.paidByHand;
   if (then.position !== now.position) item.position = then.position;
-  const from = now.date !== "" && now.date < today ? now.date : today;
+  const byHandAgain = then.paidByHand && !now.paidByHand;
+  const from = !byHandAgain && now.date !== "" && now.date < today ? now.date : today;
   const date = dueDateFrom(then.date, then.repeat, from);
   if (date !== now.date) item.date = date;
   return Object.keys(item).length > 0 ? item : null;

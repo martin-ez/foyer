@@ -116,6 +116,7 @@ import {
   type TextGroup,
   TextGroupSchema,
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
+import { dueOncePaidByHand } from "../budget/budget-item";
 import { layDraft } from "../budget/drafts";
 import { boundsOf } from "../ink/stroke-outline";
 import { guidesBefore, notebookPages, pagesOfNote, titleOf } from "../notebook/notes";
@@ -1205,11 +1206,17 @@ export class HouseholdSync {
   }
 
   /** Changes whether a budget item is paid by hand, which shows it on Today and the calendar on its
-   *  due dates to be ticked, or paid automatically. */
-  setPaidByHand(itemId: string, paidByHand: boolean): void {
-    const title = this.#state.items.get(itemId)?.title ?? "an item";
-    const value = { itemId, paidByHand };
-    this.#make(`changing how “${title}” is paid`, { case: "itemSetPaidByHand", value });
+   *  due dates to be ticked, or paid automatically. One paid automatically until then comes due on
+   *  its next due date from `today`, set with it as one action. */
+  setPaidByHand(itemId: string, paidByHand: boolean, today: string): void {
+    const item = this.#state.items.get(itemId);
+    const title = item?.title ?? "an item";
+    const date = paidByHand && item ? dueOncePaidByHand(item, today) : null;
+    this.#make(
+      `changing how “${title}” is paid`,
+      ...(date ? [{ case: "itemSetDate", value: { itemId, date } } as const] : []),
+      { case: "itemSetPaidByHand", value: { itemId, paidByHand } },
+    );
   }
 
   /** Changes how often a budget item comes, by `rule` from its own dates, and when it's next due

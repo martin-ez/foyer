@@ -450,7 +450,7 @@ describe("draftEditor", () => {
     const editor = draftEditor(sync, drafted);
     const weekly = { frequency: "weekly" as const, interval: 1, days: [] };
 
-    editor.setPaidByHand("Rent", false);
+    editor.setPaidByHand("Rent", false, "2026-12-18");
     editor.setRepeat("Rent", weekly);
     editor.setRepeat("Rent", weekly, "2026-12-08");
     editor.setKind("Rent", BudgetKind.SUBSCRIPTION, "");
@@ -464,6 +464,18 @@ describe("draftEditor", () => {
       { budgetKind: BudgetKind.SUBSCRIPTION },
       { budgetKind: BudgetKind.DEBT, date: "2026-12-20" },
     ]);
+  });
+
+  it("makes an automatic bill whose date has passed paid by hand from its next due date in the draft", () => {
+    const sync = { changeDraft: vi.fn() };
+    const automatic = bill("Water", { date: "2026-10-01", paidByHand: false });
+    const editor = draftEditor(sync, layDraft(planOf([automatic]), draft("Cheaper"), []));
+
+    editor.setPaidByHand("Water", true, "2026-12-18");
+    editor.setPaidByHand("Water", true, "2026-10-01");
+
+    const fields = sync.changeDraft.mock.calls.map(([, [made]]) => made.fields.value);
+    expect(fields).toEqual([{ paidByHand: true, date: "2027-01-01" }, { paidByHand: true }]);
   });
 
   it("makes typing in the list one action in the draft", () => {

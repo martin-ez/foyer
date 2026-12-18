@@ -1,6 +1,5 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
-  addDays,
   type BudgetKindName,
   budgetAmountProblem,
   canBePaidByHand,
@@ -8,10 +7,10 @@ import {
   type DebtWorkedOut,
   debtBalanceProblem,
   debtRateProblem,
+  dueDateFrom,
   hasDueDate,
   type MonthlyOn,
   monthlyAmount,
-  occurrenceAfter,
   parseRepeat,
   type RepeatRule,
   type Weekday,
@@ -84,12 +83,20 @@ export function paymentRows(
   return { name: item.kind === "income" ? "Pay" : "Payment", rows };
 }
 
+type DueFields = Pick<BudgetItemFields, "repeat" | "date" | "paidByHand">;
+
 /** When `item` is next due on `today`: a bill paid by hand on its due date until it's ticked, even
- *  once past, and one paid automatically on its rule's first date from `today`. */
-export function nextDue(item: BudgetItemFields, today: string): string {
-  if (item.date === "" || item.paidByHand || item.date >= today) return item.date;
-  const rule = parseRepeat(item.repeat);
-  return (rule && occurrenceAfter(rule, item.date, addDays(today, -1))) ?? item.date;
+ *  once past, and one paid automatically on its rule's first date from `today`, its date being only
+ *  where its rule starts. */
+export function nextDue(item: DueFields, today: string): string {
+  return item.paidByHand ? item.date : dueDateFrom(item.date, item.repeat, today);
+}
+
+/** The due date to set as `item`, paid automatically, becomes paid by hand on `today`: its next,
+ *  so the first one to tick isn't one paid automatically. Null when it keeps its own date. */
+export function dueOncePaidByHand(item: DueFields, today: string): string | null {
+  const due = nextDue(item, today);
+  return due === item.date ? null : due;
 }
 
 /** What a Debt's document says of it: its balance on the day of the statement that counts today,
