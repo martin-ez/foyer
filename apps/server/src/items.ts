@@ -68,6 +68,7 @@ export function createItem(
   memberId: string,
   setter: Setter,
   item: ItemCreate,
+  positionAtTop?: string,
 ): Applied {
   if (!isId(item.itemId)) return { refused: "An item's id must be a UUID version 7." };
   const kind = itemKinds[item.kind];
@@ -98,6 +99,8 @@ export function createItem(
   if (kind === "note" && item.date !== "") return { refused: noteHasNoDate };
   if (event && calendarTimeZone(sql, item.spaceId) === null) return { refused: eventNeedsCalendar };
   if (item.date !== "" && !isIsoDate(item.date)) return { refused: badDate };
+  const placeProblem = positionAtTop === undefined ? null : itemPositionProblem(positionAtTop);
+  if (placeProblem) return { refused: placeProblem };
 
   const seq = nextSeq(sql);
   insertItem(sql, {
@@ -113,6 +116,7 @@ export function createItem(
     setter,
     seq,
     budget,
+    ...(positionAtTop === undefined ? {} : { place: { parentId: null, position: positionAtTop } }),
   });
   return { seq, changed: [{ kind: "item", id: item.itemId }], unchanged: [] };
 }
