@@ -250,7 +250,7 @@ export function LineEditor({
     (line: Line, near: boolean) =>
     (words: TextStyle): ReactNode => {
       const named = line.text.trim() !== "" && slashQuery(line.text) === null;
-      if (line.kind === "task" && named && typing.opens(line.id)) {
+      if ((line.kind === "task" || line.kind === "budget") && named && typing.opens(line.id)) {
         return (
           <OpenBeside
             text={line.text}

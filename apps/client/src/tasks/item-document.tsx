@@ -1,20 +1,13 @@
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { type ReactNode, useMemo, useRef, useState } from "react";
-import {
-  type GestureResponderEvent,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type ViewProps,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BudgetItemDocument } from "../budget/budget-item-document";
 import { Button, PictureButton } from "../design/buttons";
 import { Picture } from "../design/pictures";
 import { text, useLayout } from "../design/styles";
-import { colours, documents, holdToLift, sizes, spacing, textStyle } from "../design/tokens";
+import { colours, documents, sizes, spacing, textStyle } from "../design/tokens";
 import { NotebookLayer } from "../notebook/notebook-layer";
 import { pagesOfNote, spokenNote, titleOf } from "../notebook/notes";
 import { memberColour } from "../people/members";
@@ -31,15 +24,16 @@ import {
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
-import { LineEditor, type LineLook, type LineLooks } from "../text/line-editor";
-import { liftSlop } from "../text/line-lifting";
-import type { Line, LineKind } from "../text/lines";
+import { LineEditor } from "../text/line-editor";
+import type { Line } from "../text/lines";
 import { holdingAnything } from "./document";
 import { useDocumentEditing } from "./document-editing";
+import { documentLooks } from "./document-looks";
 import { headLine } from "./item-head";
 import { ChangeSheet, type Changing } from "./item-sheets";
 import { ListOnLane, useListLive } from "./list-live";
 import { SecondLine } from "./list-row";
+import { usePullAtTop } from "./pull-at-top";
 import { rowDetails } from "./row-details";
 import { whoTicked } from "./task-lists";
 import { RingTick, useTickInk } from "./tick-ink";
@@ -47,13 +41,14 @@ import { useTick } from "./ticking";
 
 /** A task or an event opened as its document, in a layer: its head, each part tapped to change it,
  *  over its lines, typed as a space's list is, waiting for typing where it `waits`. A task turned
- *  into a note shows its notebook. */
+ *  into a note shows its notebook, and a budget item its own document. */
 export function ItemDocument({ itemId, waits }: { itemId: string; waits?: Waits }) {
   const { state } = useHousehold();
   const close = useCloseLayer();
   const item = state.items.get(itemId);
   if (!item) return <Gone onClose={close} />;
   if (item.kind === ItemKind.NOTE) return <NotebookLayer spaceId={item.spaceId} noteId={item.id} />;
+  if (item.kind === ItemKind.BUDGET) return <BudgetItemDocument item={item} />;
   return <Document item={item} waits={waits} />;
 }
 
@@ -370,30 +365,6 @@ function opens(layer: Opened | null, item: Item): boolean {
   return layer?.kind === "notebook" && layer.noteId === item.id;
 }
 
-type Touch = { x: number; y: number; at: number; moved: boolean };
-
-function usePullAtTop(handle: LayerHandle, atTop: { current: boolean }): ViewProps {
-  const touch = useRef<Touch | null>(null);
-  const takes = handle.props.onMoveShouldSetResponderCapture;
-  const heldStill = () => {
-    const now = touch.current;
-    return now !== null && !now.moved && Date.now() - now.at >= holdToLift;
-  };
-  return {
-    ...handle.props,
-    onTouchStart: ({ nativeEvent }: GestureResponderEvent) => {
-      touch.current = { x: nativeEvent.pageX, y: nativeEvent.pageY, at: Date.now(), moved: false };
-    },
-    onTouchMove: ({ nativeEvent }: GestureResponderEvent) => {
-      const now = touch.current;
-      if (!now || now.moved || heldStill()) return;
-      now.moved = Math.hypot(nativeEvent.pageX - now.x, nativeEvent.pageY - now.y) > liftSlop;
-    },
-    onMoveShouldSetResponderCapture: (event: GestureResponderEvent) =>
-      atTop.current && !heldStill() && (takes?.(event) ?? false),
-  };
-}
-
 function spokenTitle(item: Item): string {
   return item.kind === ItemKind.NOTE ? spokenNote(item) : item.title;
 }
@@ -401,56 +372,6 @@ function spokenTitle(item: Item): string {
 function nameOf(space: Space): string {
   return space.kind === SpaceKind.INBOX ? "Inbox" : space.name;
 }
-
-const lines = documents.lines;
-
-function lookOf({
-  look,
-  lineHeight,
-  above,
-}: {
-  look: Parameters<typeof textStyle>[0];
-  lineHeight: number;
-  above: number;
-}): LineLook {
-  const style = textStyle(look);
-  return {
-    size: look.size,
-    lineHeight,
-    bold: look.weight !== "regular",
-    weight: style.fontWeight,
-    above,
-    drop: 0,
-    colour: colours[look.colour],
-    family: style.fontFamily,
-    letterSpacing: style.letterSpacing,
-    capitals: look.capitals,
-  };
-}
-
-const kindLooks: Record<LineKind, LineLook> = {
-  paragraph: lookOf(lines.paragraph),
-  heading1: lookOf(lines.heading1),
-  heading2: lookOf(lines.heading2),
-  heading3: lookOf(lines.heading3),
-  task: lookOf(lines.task),
-  budget: lookOf(lines.task),
-  bulleted: lookOf(lines.listed),
-  numbered: lookOf(lines.listed),
-  note: lookOf(lines.task),
-  event: lookOf(lines.task),
-};
-
-const documentLooks: LineLooks = {
-  of: (kind) => kindLooks[kind],
-  colour: colours[lines.paragraph.look.colour],
-  family: textStyle(lines.paragraph.look).fontFamily ?? "",
-  step: lines.step,
-  marker: lines.column,
-  ring: lines.ring,
-  markerColour: colours[lines.marker.colour],
-  centredMarkers: true,
-};
 
 const underLook = textStyle(documents.head.under.look);
 const lineLook = textStyle(documents.head.line);

@@ -3,8 +3,11 @@ import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   afterPlan,
   type Box,
+  budgetKindName,
+  budgetRule,
   byPosition,
   calendarPageOf,
+  canBePaidByHand,
   type DayClock,
   type DayShowing,
   dayPageId,
@@ -16,6 +19,7 @@ import {
   formatRepeat,
   freeSpaceName,
   guidesNamed,
+  hasDueDate,
   isId,
   isSpaceColour,
   itemPageId,
@@ -59,7 +63,7 @@ import type {
   OtherCalendar,
   OtherEvent,
 } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
-import type { DebtStatement } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
+import { type DebtStatement, DebtStatementSchema } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import {
   type Input,
   type Stroke,
@@ -167,11 +171,13 @@ export type ListEdit =
 
 import { LiveLane } from "./live-lane";
 
-/** The household's Budget space, its budget items and the lines of its list, each by id. */
+/** The household's Budget space, its budget items, the lines of its list and its Debts'
+ *  statements, each by id. */
 export type BudgetState = {
   space: Space;
   items: ReadonlyMap<string, Item>;
   listLines: ReadonlyMap<string, ListLine>;
+  debtStatements: ReadonlyMap<string, DebtStatement>;
 };
 
 /** Where the device stands with the household. It stops connecting once `signed-out`, when the
@@ -194,8 +200,8 @@ export type SyncState = {
   /** The spaces the member sees that aren't archived, which every list and picker shows: their
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
   spaces: Space[];
-  /** The household's Budget space with its items and the lines of its list, or null until it
-   *  arrives. `spaces`, `listLines` and `debtStatements` leave it out. Its items and their ticks
+  /** The household's Budget space with its items, list lines and Debts' statements, or null until
+   *  it arrives. `spaces`, `listLines` and `debtStatements` leave it out. Its items and their ticks
    *  are also kept with the others, for the bills that Today and the calendar show. */
   budget: BudgetState | null;
   /** The archived spaces the member sees, in the same order. Their items, pages and stickers are
@@ -211,8 +217,8 @@ export type SyncState = {
   stickers: ReadonlyMap<string, Sticker>;
   /** The completions of the tasks the member sees, by id: one each time a task was ticked. */
   completions: ReadonlyMap<string, Completion>;
-  /** The statements of the Debts in the Budget space, by id, which say what each owed on a day.
-   *  Left out, with the Budget space's lines, until a view shows them. */
+  /** The statements of Debts outside the Budget space, by id, which say what each owed on a day:
+   *  none while budget items live only there. The Budget's are in `budget`. */
   debtStatements: ReadonlyMap<string, DebtStatement>;
   /** The lines of text in the lists of the spaces the member sees, between their items, by id. */
   listLines: ReadonlyMap<string, ListLine>;
@@ -934,6 +940,72 @@ export class HouseholdSync {
       changes.push(...this.#onCalendar(itemId, StickerKind.TASK, this.#taskOn(item, date)));
     }
     this.#make(`making “${title}” repeat`, ...changes);
+  }
+
+  /** Changes a budget item's amount, in the currency's minor units. */
+  setAmount(itemId: string, amount: bigint): void {
+    const title = this.#state.items.get(itemId)?.title ?? "an item";
+    this.#make(`changing “${title}”`, { case: "itemSetAmount", value: { itemId, amount } });
+  }
+
+  /** Changes whether a budget item is paid by hand, which shows it on Today and the calendar on its
+   *  due dates to be ticked, or paid automatically. */
+  setPaidByHand(itemId: string, paidByHand: boolean): void {
+    const title = this.#state.items.get(itemId)?.title ?? "an item";
+    const value = { itemId, paidByHand };
+    this.#make(`changing how “${title}” is paid`, { case: "itemSetPaidByHand", value });
+  }
+
+  /** Changes how often a budget item comes, by `rule` from its own dates, and when it's next due
+   *  with it, given a `date`, as one action. */
+  setBudgetRepeat(itemId: string, rule: RepeatRule, date?: string): void {
+    const title = this.#state.items.get(itemId)?.title ?? "an item";
+    const repeat = formatRepeat(rule);
+    const value = { itemId, repeat, repeatFrom: RepeatFromKind.SCHEDULE };
+    this.#make(
+      `changing how often “${title}” comes`,
+      ...(date ? [{ case: "itemSetDate", value: { itemId, date } } as const] : []),
+      { case: "itemSetRepeat", value },
+    );
+  }
+
+  /** Changes when a budget item is next due, and how often it comes with it, given a `rule`, as
+   *  one action. */
+  setBudgetDate(itemId: string, date: string, rule?: RepeatRule): void {
+    const title = this.#state.items.get(itemId)?.title ?? "an item";
+    const repeat = rule ? formatRepeat(rule) : null;
+    this.#make(
+      `changing when “${title}” is due`,
+      { case: "itemSetDate", value: { itemId, date } },
+      ...(repeat
+        ? [
+            {
+              case: "itemSetRepeat",
+              value: { itemId, repeat, repeatFrom: RepeatFromKind.SCHEDULE },
+            } as const,
+          ]
+        : []),
+    );
+  }
+
+  /** Changes what kind of budget item an item is. Income and a Budget are paid automatically, and
+   *  a Budget comes monthly with no due date; a Budget turning into another kind is next due on
+   *  `date`, which only it takes. */
+  setBudgetKind(itemId: string, budgetKind: BudgetKind, date = ""): void {
+    const title = this.#state.items.get(itemId)?.title ?? "an item";
+    const value = { itemId, budgetKind, date };
+    this.#make(`changing what “${title}” is`, { case: "itemSetBudgetKind", value });
+  }
+
+  /** Sets a Debt's balance on the day `on`, in minor units, and its yearly rate from then in
+   *  hundredths of a percent, or the rate before when `rate` is left out, by adding a statement. */
+  setDebtStatement(
+    itemId: string,
+    { on, balance, rate }: { on: string; balance: bigint; rate?: number },
+  ): void {
+    const title = this.#state.items.get(itemId)?.title ?? "a debt";
+    const value = { statementId: newId(), itemId, on, balance, rate };
+    this.#make(`setting “${title}”'s balance`, { case: "debtSetStatement", value });
   }
 
   /** Moves a task, with everything under it, to the end of another space's list, taking it out of
@@ -2659,6 +2731,41 @@ export class HouseholdSync {
           if (item) items.set(itemId, { ...item, position });
           break;
         }
+        case "itemSetAmount": {
+          const { itemId, amount } = change.change.value;
+          const item = items.get(itemId);
+          if (item?.kind === ItemKind.BUDGET) items.set(itemId, { ...item, amount });
+          break;
+        }
+        case "itemSetPaidByHand": {
+          const { itemId, paidByHand } = change.change.value;
+          const item = items.get(itemId);
+          const kind = item ? budgetKindName(item.budgetKind) : null;
+          if (item && kind && canBePaidByHand(kind)) items.set(itemId, { ...item, paidByHand });
+          break;
+        }
+        case "itemSetBudgetKind": {
+          const { itemId, budgetKind, date } = change.change.value;
+          const item = items.get(itemId);
+          const kind = budgetKindName(budgetKind);
+          if (item?.kind !== ItemKind.BUDGET || !kind) break;
+          const paidByHand = canBePaidByHand(kind) && item.paidByHand;
+          const due = hasDueDate(kind)
+            ? { date: date === "" ? item.date : date }
+            : { date: "", repeat: budgetRule, repeatFrom: RepeatFromKind.SCHEDULE };
+          items.set(itemId, { ...item, budgetKind, paidByHand, ...due });
+          break;
+        }
+        case "debtSetStatement": {
+          const { statementId, itemId, on, balance, rate } = change.change.value;
+          const fresh = !debtStatements.has(statementId);
+          if (fresh && items.has(itemId) && !this.#deleted.has(`debtStatement ${statementId}`)) {
+            const set = { setAt: at, setBy: this.#memberId };
+            const statement = { id: statementId, itemId, on, balance, rate, ...set };
+            debtStatements.set(statementId, create(DebtStatementSchema, statement));
+          }
+          break;
+        }
         case "itemSetParent": {
           const { itemId, parentId } = change.change.value;
           const item = items.get(itemId);
@@ -3086,11 +3193,16 @@ function takeOutBudget(
     budgetLines.set(id, line);
     listLines.delete(id);
   }
+  const statements = new Map<string, DebtStatement>();
   for (const [id, statement] of debtStatements) {
     const item = items.get(statement.itemId);
-    if (item && budgets.has(item.spaceId)) debtStatements.delete(id);
+    if (!item || !budgets.has(item.spaceId)) continue;
+    statements.set(id, statement);
+    debtStatements.delete(id);
   }
-  return space ? { space, items: budgetItems, listLines: budgetLines } : null;
+  return space
+    ? { space, items: budgetItems, listLines: budgetLines, debtStatements: statements }
+    : null;
 }
 
 function blockChangeOf(groupId: string, change: BlockChange): ChangeInit {

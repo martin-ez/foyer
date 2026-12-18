@@ -80,7 +80,12 @@ describe("cardPlaces", () => {
 
 describe("spacesWithCards", () => {
   it("adds the Budget space to the listed spaces once it has arrived", () => {
-    const ledger = { space: budget, items: new Map(), listLines: new Map() };
+    const ledger = {
+      space: budget,
+      items: new Map(),
+      listLines: new Map(),
+      debtStatements: new Map(),
+    };
 
     expect(spacesWithCards({ spaces: [inbox, home], budget: ledger })).toEqual([
       inbox,
