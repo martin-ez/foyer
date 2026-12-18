@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   describeEventTime,
   draftOf,
+  midnightOf,
   newEventDraft,
   nextHourDraft,
   timeFromDraft,
@@ -37,6 +38,13 @@ function event(title: string, time: { on?: [string, string]; at?: [string, strin
       : {}),
   });
 }
+
+describe("midnightOf", () => {
+  it("gives the moment a day starts in the device's time zone", () => {
+    expect(midnightOf("2026-12-19")).toBe(Date.parse("2026-12-19T00:00:00-04:00"));
+    expect(midnightOf("2027-01-01")).toBe(Date.parse("2027-01-01T00:00:00-04:00"));
+  });
+});
 
 describe("todayEvents", () => {
   const now = new Date("2026-11-20T16:00:00-04:00");

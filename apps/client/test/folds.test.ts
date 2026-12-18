@@ -262,3 +262,72 @@ describe("folded items in the browser", () => {
     expect(browser.readFolded("items", alex)).toBeUndefined();
   });
 });
+
+describe("opening the sections at the end of a space's list", () => {
+  const other = "019a8f4e-5c00-7000-8000-0000000000a2";
+
+  it("keeps every section folded until it's opened", async () => {
+    const app = await launchApp();
+
+    expect([...app.openSectionsOf(alex)]).toEqual([]);
+  });
+
+  it("opens a section, folds it again, and tells whoever listens each time", async () => {
+    const app = await launchApp();
+    const notes = app.sectionKey(space, "notes");
+    const heard = vi.fn();
+    app.onFoldsChanged(heard);
+
+    app.openSection(alex, notes, true);
+    expect([...app.openSectionsOf(alex)]).toEqual([notes]);
+
+    app.openSection(alex, notes, false);
+    expect([...app.openSectionsOf(alex)]).toEqual([]);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens only the section asked, of only the space asked", async () => {
+    const app = await launchApp();
+
+    app.openSection(alex, app.sectionKey(space, "notes"), true);
+
+    const opened = app.openSectionsOf(alex);
+    expect(opened.has(app.sectionKey(space, "notes"))).toBe(true);
+    expect(opened.has(app.sectionKey(space, "events"))).toBe(false);
+    expect(opened.has(app.sectionKey(other, "notes"))).toBe(false);
+  });
+
+  it("changes nothing when a section is already as asked", async () => {
+    const app = await launchApp();
+    const before = app.openSectionsOf(alex);
+    const heard = vi.fn();
+    app.onFoldsChanged(heard);
+
+    app.openSection(alex, app.sectionKey(space, "events"), false);
+
+    expect(app.openSectionsOf(alex)).toBe(before);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("is remembered by the device for each member apart, and each space's sections apart", async () => {
+    const app = await launchApp();
+    app.openSection(alex, app.sectionKey(space, "notes"), true);
+    app.openSection(sam, app.sectionKey(other, "events"), true);
+
+    await vi.waitFor(async () =>
+      expect([...(await launchApp()).openSectionsOf(alex)]).toEqual([
+        app.sectionKey(space, "notes"),
+      ]),
+    );
+    expect([...(await launchApp()).openSectionsOf(sam)]).toEqual([app.sectionKey(other, "events")]);
+  });
+
+  it.each(["not JSON", '{"notes":true}'])(
+    "starts with every section folded when the device kept %s",
+    async (kept) => {
+      unreadable.value = kept;
+
+      expect([...(await launchApp()).openSectionsOf(alex)]).toEqual([]);
+    },
+  );
+});

@@ -141,7 +141,9 @@ function momentOf(date: string, time: string): number | null {
   return new Date(year, month - 1, day, hours, minutes).getTime();
 }
 
-function midnightOf(date: string): number {
+/** The moment the day `date`, as `YYYY-MM-DD`, starts in the device's time zone, in milliseconds
+ *  since 1970. */
+export function midnightOf(date: string): number {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
   return new Date(year, month - 1, day).getTime();
 }

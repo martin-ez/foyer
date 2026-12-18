@@ -1,7 +1,7 @@
 # What does a space's list hold?
-Decided in #753, #772 and #876
+Decided in #753, #772, #876 and #810
 
-**Applies when:** storing, syncing, ordering or showing what a space's list holds beside its items, such as lines of text and headings, turning a line into a task or back, putting a line under an item, or what a task's or an event's document holds.
+**Applies when:** storing, syncing, ordering or showing what a space's list holds beside its items, such as lines of text and headings, turning a line into a task or back, putting a line under an item, what a task's or an event's document holds, or the Notes and Events sections a space's list ends with.
 
 **Answer:**
 - **A space's list is one document:** its tasks, notes and events, as `can-items-hold-other-items.md` says, and **lines** typed in place between them: text, headings H1 to H3, and bulleted and numbered lines. Today, the Calendar's days and the Inbox's list are not affected.
@@ -26,6 +26,11 @@ Decided in #753, #772 and #876
   - `ListLineToTask {line_id, title}`: the title is trimmed, and refused if blank or too long. Refused in the Budget space, which holds no tasks.
   - `TaskToListLine {item_id, markdown}`: only for a task with nothing to lose, with no completions, stickers, date, description, page, or items or lines under it. The household refuses any other, so a tick made on another device meanwhile is kept. The app offers it only for such a task, and dims it with a line saying why for any other.
 - **Bold and italic** apply only to text and headings: on a task's line they're dimmed, and titles stay plain text everywhere.
+- **Notes and Events:** every space's list, the Inbox's included, ends with two sections after its own lines, "Notes" and "Events", which only read, so all of a space's notes and events can be found from its list. They are worked out from the items, never stored or sent.
+  - Each is folded at first, with a count, and opens like a folded heading. A section with nothing in it isn't shown. Which are open is kept on each device for each member, as heading folds are, never synced.
+  - **Notes:** every note of the space, at any depth, the one changed last first. A note that holds a task shows here as well as in its line.
+  - **Events:** the events that haven't ended yet, at any depth, the soonest first. A repeating series shows once, at its next occurrence, marked as repeating. Past events stay on the Calendar.
+  - Tapping a row opens the note in its notebook, or the event's document, as a line does.
 - **Done tasks** show in a space's list unless the space hides them, the same for everyone in it (`what-is-a-space-and-who-can-see-it.md`). Lines never hide.
 
 **Why:**
@@ -34,6 +39,7 @@ Decided in #753, #772 and #876
 - Sections kept only by order leave nothing to fall out of step when two people move lines offline.
 - A turn the household makes in one change keeps the row's place on every device, and lets it refuse a turn that would lose a tick made meanwhile.
 - Titles are shown on stickers, on Today, in capture and in Google Calendar, which draw plain text.
+- A note or an event shows as a line only while it holds a task, so the list stays one of things to do; the sections at its end still let people find every note and coming event from the space they belong to, without leaving it for the notebook or the Calendar (#810).
 - `can-items-hold-other-items.md` turned down a depth limit; the list only draws three steps.
 
 **Rejected:**
