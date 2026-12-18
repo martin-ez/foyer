@@ -181,7 +181,7 @@ export async function restingBoxOf(page: Page, locator: Locator) {
 /** Whether a sticker sits in a day's column on a week page. */
 export async function isInColumn(page: Page, sticker: Locator, day: string): Promise<boolean> {
   await columnInView(page, day);
-  const label = await boxOf(dayLabel(page, day));
+  const label = await restingBoxOf(page, dayLabel(page, day));
   const box = await boxOf(sticker);
   const middle = box.x + box.width / 2;
   return middle > label.x && middle < label.x + label.width;
