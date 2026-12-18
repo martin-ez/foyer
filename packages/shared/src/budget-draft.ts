@@ -57,9 +57,8 @@ export function latestStatements(statements: Iterable<DebtStatement>): DebtState
 }
 
 /** The changes, with no id or draft yet, that put `earlier` back over `plan` as of `today`: adds,
- *  with ids from `newId` and a Debt's latest statement; edits, but to due dates that only moved on,
- *  and a bill paid by hand again due from `today`; and removals, but of lines that go with their
- *  item. */
+ *  with ids from `newId` and a Debt's latest statement; edits, but to due dates that only moved on;
+ *  and removals, but of lines that go with their item. */
 export function changesBackTo(
   plan: BudgetPlan,
   earlier: BudgetPlan,
