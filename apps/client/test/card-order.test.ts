@@ -1,7 +1,13 @@
 import { create } from "@bufbuild/protobuf";
 import { SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describe, expect, it } from "vitest";
-import { byCardOrder, cardPlaces, placeName, samePlace } from "../src/cards/card-order";
+import {
+  byCardOrder,
+  cardPlaces,
+  placeName,
+  samePlace,
+  spacesWithCards,
+} from "../src/cards/card-order";
 
 const alex = "019a8f4e-5c00-7000-8000-000000000001";
 const sam = "019a8f4e-5c00-7000-8000-000000000002";
@@ -19,6 +25,7 @@ const garden = space("019a8f4e-5c00-7000-8000-0000000000a3", SpaceKind.PERSONAL,
   ownerId: alex,
 });
 const christmas = space("019a8f4e-5c00-7000-8000-0000000000a4", SpaceKind.SHARED, "Christmas");
+const budget = space("019a8f4e-5c00-7000-8000-0000000000a5", SpaceKind.BUDGET, "Budget");
 
 describe("cardPlaces", () => {
   it("lays the Calendar and the Inbox first, then the shared spaces, then the member's own", () => {
@@ -46,6 +53,19 @@ describe("cardPlaces", () => {
     ]);
   });
 
+  it("lays the Budget after the Inbox and before the shared spaces, for every member", () => {
+    for (const member of [alex, sam]) {
+      const places = cardPlaces(member, [home, budget, inbox]);
+
+      expect(places).toEqual([
+        { kind: "calendar" },
+        { kind: "inbox" },
+        { kind: "space", spaceId: budget.id },
+        { kind: "space", spaceId: home.id },
+      ]);
+    }
+  });
+
   it("leaves out archived spaces and the personal spaces of others", () => {
     const archived = create(SpaceSchema, { ...home, archived: true });
     const samsOwn = space("019a8f4e-5c00-7000-8000-0000000000c0", SpaceKind.PERSONAL, "Sam's", {
@@ -58,11 +78,16 @@ describe("cardPlaces", () => {
   });
 });
 
-describe("byCardOrder", () => {
-  it("sorts the Inbox first, then the Budget space, the shared spaces, then personal ones, each as they were made", () => {
-    const budget = space("019a8f4e-5c00-7000-8000-0000000000a5", SpaceKind.BUDGET, "Budget");
+describe("spacesWithCards", () => {
+  it("adds the Budget space to the listed spaces once it has arrived", () => {
+    expect(spacesWithCards({ spaces: [inbox, home], budget })).toEqual([inbox, home, budget]);
+    expect(spacesWithCards({ spaces: [inbox, home], budget: null })).toEqual([inbox, home]);
+  });
+});
 
-    const sorted = [garden, christmas, budget, work, home, inbox].sort(byCardOrder);
+describe("byCardOrder", () => {
+  it("sorts the Inbox first, the Budget, then the shared spaces, then personal ones, each as they were made", () => {
+    const sorted = [garden, christmas, work, budget, home, inbox].sort(byCardOrder);
 
     expect(sorted.map(({ id }) => id)).toEqual([
       inbox.id,

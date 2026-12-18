@@ -9,7 +9,8 @@ import { addDays, daysIn, describeMonth, localToday, monthOf } from "../page/cal
 import { whoSees } from "../spaces/who-sees";
 import { doneTasks, spaceTree } from "../tasks/task-lists";
 
-/** A place in Foyer that has a card: the Calendar, the member's Inbox, or a space. */
+/** A place in Foyer that has a card: the Calendar, the member's Inbox, or a space, the Budget
+ *  space included. */
 export type Place = { kind: "calendar" } | { kind: "inbox" } | { kind: "space"; spaceId: string };
 
 /** An item a card lists: a task, beside its box, or a note. */
@@ -40,7 +41,8 @@ export type CardContents =
        *  order they were made. */
       items: CardItem[];
     }
-  | { kind: "space"; space: Space; seenBy: Member[]; open: number; notes: number };
+  | { kind: "space"; space: Space; seenBy: Member[]; open: number; notes: number }
+  | { kind: "budget"; space: Space; seenBy: Member[] };
 
 /** What the cards are worked out from: the signed-in member and what the device knows of their
  *  household. */
@@ -50,6 +52,7 @@ export type CardSource = {
   spaces: readonly Space[];
   items: ReadonlyMap<string, Item>;
   completions: ReadonlyMap<string, Completion>;
+  budget: Space | null;
 };
 
 /** What the card of `place` shows on `today`, from the spaces that aren't archived, or null for a
@@ -78,6 +81,10 @@ export function cardContents(
       };
     }
     case "space": {
+      const { budget } = source;
+      if (budget && place.spaceId === budget.id) {
+        return { kind: "budget", space: budget, seenBy: whoSees(budget, source.members) };
+      }
       const space = source.spaces.find(({ id }) => id === place.spaceId);
       if (!space || space.kind === SpaceKind.INBOX) return null;
       const inSpace = items.filter(({ spaceId }) => spaceId === space.id);
@@ -92,8 +99,8 @@ export function cardContents(
   }
 }
 
-/** What screen readers say for a card, such as "Calendar, December 2026" or "Home, 7 open, 9
- *  notes". */
+/** What screen readers say for a card, such as "Calendar, December 2026", "Home, 7 open, 9 notes"
+ *  or "Budget". */
 export function cardLabel(contents: CardContents, locale?: string): string {
   switch (contents.kind) {
     case "calendar":
@@ -102,6 +109,8 @@ export function cardLabel(contents: CardContents, locale?: string): string {
       return `Inbox, ${contents.waiting} to sort`;
     case "space":
       return `${contents.space.name}, ${contents.open} open, ${count(contents.notes, "note", "notes")}`;
+    case "budget":
+      return contents.space.name;
   }
 }
 

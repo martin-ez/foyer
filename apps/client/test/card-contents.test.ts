@@ -40,6 +40,13 @@ const garden = create(SpaceSchema, {
   name: "Garden plans",
 });
 
+const budget = create(SpaceSchema, {
+  id: "budget",
+  kind: SpaceKind.BUDGET,
+  name: "Budget",
+  colour: "ochre",
+});
+
 type ItemFields = MessageInitShape<typeof ItemSchema>;
 
 function task(id: string, spaceId: string, extra: ItemFields = {}) {
@@ -90,6 +97,7 @@ function source({
     spaces,
     items: new Map(items.map((item) => [item.id, item])),
     completions: new Map(completions.map((completion) => [completion.id, completion])),
+    budget,
   };
 }
 
@@ -263,6 +271,18 @@ describe("a space's card", () => {
   });
 });
 
+describe("the Budget's card", () => {
+  it("shows the chips of everyone in the household", () => {
+    const card = contentsOf(
+      "budget",
+      cardContents({ kind: "space", spaceId: budget.id }, source({}), today),
+    );
+
+    expect(card.space).toBe(budget);
+    expect(card.seenBy.map(({ name }) => name)).toEqual(["Alex", "Sam"]);
+  });
+});
+
 describe("cardLabel", () => {
   it("names the Calendar's card by its month, the Inbox's by what waits, and a space's by its counts", () => {
     const items = [task("a", inbox.id), note("n", home.id), task("b", home.id)];
@@ -275,5 +295,11 @@ describe("cardLabel", () => {
     expect(shown({ kind: "inbox" })).toBe("Inbox, 1 to sort");
     expect(shown({ kind: "space", spaceId: home.id })).toBe("Home, 1 open, 1 note");
     expect(shown({ kind: "space", spaceId: garden.id })).toBe("Garden plans, 0 open, 0 notes");
+  });
+
+  it("names the Budget's card by its name alone", () => {
+    const contents = cardContents({ kind: "space", spaceId: budget.id }, source({}), today);
+
+    expect(contents && cardLabel(contents, "en-US")).toBe("Budget");
   });
 });

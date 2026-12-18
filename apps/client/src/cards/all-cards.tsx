@@ -25,7 +25,7 @@ import { useHousehold } from "../shell/household";
 import { Account, AccountMenu } from "./account";
 import { Card } from "./card";
 import type { Place } from "./card-contents";
-import { cardPlaces, placeName, samePlace } from "./card-order";
+import { cardPlaces, placeName, samePlace, spacesWithCards } from "./card-order";
 import { ArchivedSheet, NewSpaceSheet } from "./space-sheets";
 import { usePointUnderFinger, useSlideUnderFinger } from "./use-row-under-finger";
 
@@ -68,8 +68,10 @@ export function AllCards({
   const { member, state, sync } = useHousehold();
   const layout = useLayout();
   const insets = useSafeAreaInsets();
-  const places = useMemo(() => cardPlaces(member.id, state.spaces), [member.id, state.spaces]);
-  const names = places.map((place) => placeName(place, state.spaces));
+  const { spaces, budget } = state;
+  const withCards = useMemo(() => spacesWithCards({ spaces, budget }), [spaces, budget]);
+  const places = useMemo(() => cardPlaces(member.id, withCards), [member.id, withCards]);
+  const names = places.map((place) => placeName(place, withCards));
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [toFront, setToFront] = useState<Place | null>(null);
   const [underHeader, setUnderHeader] = useState(0);

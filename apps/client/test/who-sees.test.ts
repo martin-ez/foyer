@@ -6,8 +6,9 @@ const alex = { id: "a", name: "Alex" };
 const sam = { id: "b", name: "Sam" };
 
 describe("whoSees", () => {
-  it("is every member for a shared space", () => {
+  it("is every member for a shared space and for the Budget space", () => {
     expect(whoSees({ kind: SpaceKind.SHARED, ownerId: "" }, [alex, sam])).toEqual([alex, sam]);
+    expect(whoSees({ kind: SpaceKind.BUDGET, ownerId: "" }, [alex, sam])).toEqual([alex, sam]);
   });
 
   it("is the owner alone for a personal space and for the Inbox", () => {
