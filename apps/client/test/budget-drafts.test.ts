@@ -1,5 +1,6 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { budgetRule, byPosition, type RepeatRule } from "@foyer/shared";
 import {
   type BudgetDraft,
   type BudgetDraftChange,
@@ -19,6 +20,7 @@ import {
 import { type ListLine, ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { describe, expect, it, vi } from "vitest";
+import { budgetDocument } from "../src/budget/budget-document";
 import { draftEditor, draftListChanges, planEditor } from "../src/budget/budget-editing";
 import {
   type BudgetPlanNow,
@@ -30,7 +32,7 @@ import {
   takenOutOf,
 } from "../src/budget/drafts";
 import { budgetNow, draftedOf, openDraft } from "../src/budget/open-draft";
-import type { BudgetState } from "../src/sync/household-sync";
+import type { AddedBudgetItem, BudgetState, HouseholdSync } from "../src/sync/household-sync";
 
 const space = create(SpaceSchema, { id: "budget", name: "Budget", kind: SpaceKind.BUDGET });
 
@@ -145,6 +147,29 @@ describe("layDraft", () => {
         ["Health", "added"],
       ]),
     );
+  });
+
+  it("counts the lines it adds under an item it adds with that item", () => {
+    const plan = planOf([bill("Rent")]);
+    const under = (id: string, parentId: string) =>
+      change(id, {
+        target: BudgetDraftTarget.LINE,
+        change: BudgetDraftChangeKind.ADD,
+        fields: { case: "line", value: { markdown: id, position: "a", parentId } },
+      });
+
+    const drafted = layDraft(plan, draft(), [
+      change("Gym", {
+        change: BudgetDraftChangeKind.ADD,
+        fields: { case: "item", value: { title: "Gym", budgetKind: BudgetKind.SUBSCRIPTION } },
+      }),
+      under("Mondays", "Gym"),
+      under("Thursdays", "Gym"),
+      under("Paid yearly", "Rent"),
+    ]);
+
+    expect(drafted.changes).toBe(2);
+    expect(drafted.listLines.get("Thursdays")?.parentId).toBe("Gym");
   });
 
   it("keeps the items the draft takes out, marked, and leaves out the lines it takes out", () => {
@@ -492,6 +517,115 @@ describe("draftEditor", () => {
   });
 });
 
+describe("adding a budget item", () => {
+  const trying = draft("trying");
+  const plan = planOf([bill("Rent", { position: "m" })]);
+  const drafted = layDraft(plan, trying, []);
+  const monthly: RepeatRule = { frequency: "monthly", interval: 1, on: null };
+  const internet: AddedBudgetItem = {
+    budgetKind: BudgetKind.EXPENSE,
+    amount: 4500n,
+    repeat: monthly,
+    date: "2026-12-20",
+    paidByHand: true,
+  };
+  const draftSync = () => ({ changeDraft: vi.fn<HouseholdSync["changeDraft"]>() });
+  const draftWith = (calls: Parameters<HouseholdSync["changeDraft"]>[]) =>
+    layDraft(
+      plan,
+      trying,
+      calls.flatMap(([draftId, made]) =>
+        made.map((each, index) =>
+          create(BudgetDraftChangeSchema, { ...each, id: `added ${index}`, draftId }),
+        ),
+      ),
+    );
+  const expensesOf = (now: ReturnType<typeof draftWith>) =>
+    budgetDocument(now.items.values(), now.listLines.values()).sections.find(
+      ({ kind }) => kind === "expense",
+    );
+
+  it("adds it to the plan with the plan's own action, and gives its id", () => {
+    const sync = {
+      addBudgetItem: vi.fn(() => "Internet"),
+      editList: vi.fn(),
+      setAmount: vi.fn(),
+      setPaidByHand: vi.fn(),
+      setBudgetRepeat: vi.fn(),
+      setBudgetDate: vi.fn(),
+      setBudgetKind: vi.fn(),
+      setDebtStatement: vi.fn(),
+    };
+
+    expect(planEditor(sync, space.id).addItem("Internet", internet)).toBe("Internet");
+    expect(sync.addBudgetItem).toHaveBeenCalledWith(space.id, "Internet", internet);
+  });
+
+  it("adds it to the draft at the end of its kind, with its details under it, as one action", () => {
+    const sync = draftSync();
+
+    const itemId = draftEditor(sync, drafted).addItem(" Internet ", {
+      ...internet,
+      words: "Fibre\n\n Switch in March ",
+    });
+
+    expect(sync.changeDraft).toHaveBeenCalledTimes(1);
+    expect(sync.changeDraft.mock.calls[0]?.[2]).toBe("adding “Internet” in “trying”");
+    const now = draftWith(sync.changeDraft.mock.calls);
+    expect(now.marks.get(itemId)).toBe("added");
+    expect(now.items.get(itemId)).toMatchObject({
+      title: "Internet",
+      budgetKind: BudgetKind.EXPENSE,
+      amount: 4500n,
+      repeat: "FREQ=MONTHLY",
+      date: "2026-12-20",
+      paidByHand: true,
+    });
+    expect(expensesOf(now)?.lines.map(({ id }) => id)).toEqual(["Rent", itemId]);
+    const details = [...now.listLines.values()]
+      .filter(({ parentId }) => parentId === itemId)
+      .sort(byPosition)
+      .map(({ markdown }) => markdown);
+    expect(details).toEqual(["Fibre", "Switch in March"]);
+  });
+
+  it("puts it where it's placed among its kind's lines", () => {
+    const sync = draftSync();
+
+    const itemId = draftEditor(sync, drafted).addItem("Water", { ...internet, position: "a" });
+
+    const now = draftWith(sync.changeDraft.mock.calls);
+    expect(expensesOf(now)?.lines.map(({ id }) => id)).toEqual([itemId, "Rent"]);
+  });
+
+  it("adds a Budget monthly, paid automatically and never due, and a Debt with its balance", () => {
+    const sync = draftSync();
+    const editor = draftEditor(sync, drafted);
+    const weekly: RepeatRule = { frequency: "weekly", interval: 1, days: [] };
+    const balance = { on: "2026-12-18", balance: 900_000n, rate: 450 };
+
+    const food = editor.addItem("Food", {
+      ...internet,
+      budgetKind: BudgetKind.BUDGET,
+      repeat: weekly,
+    });
+    const pay = editor.addItem("Pay", { ...internet, budgetKind: BudgetKind.INCOME });
+    const loan = editor.addItem("Car loan", {
+      ...internet,
+      budgetKind: BudgetKind.DEBT,
+      statement: balance,
+    });
+    const gym = editor.addItem("Gym", { ...internet, statement: balance });
+
+    const now = draftWith(sync.changeDraft.mock.calls);
+    expect(now.items.get(food)).toMatchObject({ repeat: budgetRule, date: "", paidByHand: false });
+    expect(now.items.get(pay)).toMatchObject({ date: "2026-12-20", paidByHand: false });
+    const statements = [...now.debtStatements.values()];
+    expect(statements).toEqual([expect.objectContaining({ itemId: loan, ...balance })]);
+    expect(statements.some(({ itemId }) => itemId === gym)).toBe(false);
+  });
+});
+
 describe("openDraft", () => {
   it("tells whoever listens when the device opens a draft or goes back to the plan, once each", () => {
     const heard: (string | null)[] = [];
@@ -541,6 +675,7 @@ describe("the draft open on the device", () => {
     const drafted = draftedOf(budget, "Cheaper");
     if (!drafted) throw new Error("No draft");
     const planSync = {
+      addBudgetItem: vi.fn(),
       editList: vi.fn(),
       setAmount: vi.fn(),
       setPaidByHand: vi.fn(),

@@ -1,10 +1,25 @@
-import { formatRepeat, type RepeatRule } from "@foyer/shared";
+import {
+  budgetKindName,
+  budgetRule,
+  canBePaidByHand,
+  formatRepeat,
+  hasDueDate,
+  newId,
+  positionAtEnd,
+  type RepeatRule,
+} from "@foyer/shared";
 import {
   BudgetDraftChangeKind,
   BudgetDraftTarget,
 } from "@foyer/shared/gen/foyer/budget/v1/budget_pb";
 import type { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import type { DraftChangeInit, HouseholdSync, ListEdit } from "../sync/household-sync";
+import type {
+  AddedBudgetItem,
+  DraftChangeInit,
+  HouseholdSync,
+  ListEdit,
+} from "../sync/household-sync";
+import { wordsAsLines } from "../tasks/document";
 import type { DraftedBudget } from "./drafts";
 
 /** A Debt's balance on the day `on`, in minor units, and its yearly rate from then in hundredths of
@@ -26,10 +41,14 @@ export type BudgetEditor = {
   /** What kind an item is, next due on `date` when a Budget turns into another kind. */
   setKind(itemId: string, kind: BudgetKind, date: string): void;
   setStatement(itemId: string, statement: BalanceOn): void;
+  /** Adds a budget item called `title` as one action, at the end of its kind unless `added` places
+   *  it, with any words starting its document, and returns its id. */
+  addItem(title: string, added: AddedBudgetItem): string;
 };
 
 type PlanSync = Pick<
   HouseholdSync,
+  | "addBudgetItem"
   | "editList"
   | "setAmount"
   | "setPaidByHand"
@@ -50,6 +69,7 @@ export function planEditor(sync: PlanSync, spaceId: string): BudgetEditor {
     setDate: (itemId, date, rule) => sync.setBudgetDate(itemId, date, rule),
     setKind: (itemId, kind, date) => sync.setBudgetKind(itemId, kind, date),
     setStatement: (itemId, statement) => sync.setDebtStatement(itemId, statement),
+    addItem: (title, added) => sync.addBudgetItem(spaceId, title, added),
   };
 }
 
@@ -79,6 +99,44 @@ export function draftEditor(
       item(itemId, "changing what", { budgetKind, ...(date ? { date } : {}) }),
     setStatement: (itemId, { on, balance, rate }) =>
       item(itemId, "setting the balance of", { statement: { on, balance, rate } }),
+    addItem: (title, added) => {
+      const itemId = newId();
+      const fields = addedItemFields(title.trim(), added, drafted);
+      const lines = wordsAsLines(added.words ?? "").map(({ lineId, position, markdown }) =>
+        lineChange(lineId, BudgetDraftChangeKind.ADD, { markdown, position, parentId: itemId }),
+      );
+      change(`adding “${fields.title}”`, [
+        {
+          targetId: itemId,
+          target: BudgetDraftTarget.ITEM,
+          change: BudgetDraftChangeKind.ADD,
+          fields: { case: "item", value: fields },
+        },
+        ...lines,
+      ]);
+      return itemId;
+    },
+  };
+}
+
+function addedItemFields(
+  title: string,
+  { budgetKind, amount, repeat, date, paidByHand, position, statement }: AddedBudgetItem,
+  drafted: DraftedBudget,
+): ItemFields {
+  const kind = budgetKindName(budgetKind);
+  const atTop = [...drafted.items.values(), ...drafted.listLines.values()]
+    .filter(({ parentId }) => parentId === "")
+    .map((each) => each.position);
+  return {
+    title,
+    budgetKind,
+    amount,
+    repeat: kind === "budget" ? budgetRule : formatRepeat(repeat),
+    date: kind !== null && hasDueDate(kind) ? date : "",
+    paidByHand: kind !== null && canBePaidByHand(kind) && paidByHand,
+    position: position ?? positionAtEnd(atTop),
+    ...(statement && kind === "debt" ? { statement } : {}),
   };
 }
 

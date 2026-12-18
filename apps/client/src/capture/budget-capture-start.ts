@@ -111,7 +111,8 @@ export function monthlyLine(
 }
 
 /** What the capture says once it has added `title` as an item of `kind`, such as "“Internet” is in
- *  Expenses". */
-export function addedToKind(title: string, kind: BudgetKindName): string {
-  return `“${title.trim()}” is in ${kindNames[kind]}`;
+ *  Expenses", or, added to the draft `draftName`, "“Internet” is in Expenses in “Move”". */
+export function addedToKind(title: string, kind: BudgetKindName, draftName?: string): string {
+  const said = `“${title.trim()}” is in ${kindNames[kind]}`;
+  return draftName === undefined ? said : `${said} in “${draftName}”`;
 }
