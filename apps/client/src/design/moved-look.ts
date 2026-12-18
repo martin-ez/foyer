@@ -5,10 +5,10 @@ import type { Curve, Pace } from "./tokens";
 export type Track = { at: readonly number[]; is: readonly number[] };
 
 /** How a view looks as a motion's value changes: how far it's moved, how much it's grown, every way
- *  or only in height, and how much it shows. Nothing else, so that a move never lays the page out
- *  or paints it again. */
+ *  or only in width or height, and how much it shows. Nothing else, so that a move never lays the
+ *  page out or paints it again. */
 export type MovedLook = Partial<
-  Record<"translateX" | "translateY" | "scale" | "scaleY" | "opacity", Track>
+  Record<"translateX" | "translateY" | "scale" | "scaleX" | "scaleY" | "opacity", Track>
 >;
 
 /** A look's style at one moment, as CSS writes it. */
@@ -37,11 +37,12 @@ export function trackAt({ at, is }: Track, value: number): number {
 
 /** How a view with `look` lies when its motion's value is `value`. */
 export function styleAt(look: MovedLook, value: number): MovedStyle {
-  const { translateX, translateY, scale, scaleY, opacity } = look;
+  const { translateX, translateY, scale, scaleX, scaleY, opacity } = look;
   const moves = [
     translateX && `translateX(${trackAt(translateX, value)}px)`,
     translateY && `translateY(${trackAt(translateY, value)}px)`,
     scale && `scale(${trackAt(scale, value)})`,
+    scaleX && `scaleX(${trackAt(scaleX, value)})`,
     scaleY && `scaleY(${trackAt(scaleY, value)})`,
   ].filter((move) => typeof move === "string");
   return {

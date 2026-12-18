@@ -17,6 +17,8 @@ describe("budgetColumn", () => {
 
       expect(column.width).toBe(list[device]);
       expect(column.left).toBeCloseTo((width - group) / 2);
+      expect(column.breakdown.left).toBeCloseTo(column.left + list[device] + gap[device]);
+      expect(column.breakdown.width).toBe(breakdown[device]);
     }
   });
 
@@ -30,6 +32,7 @@ describe("budgetColumn", () => {
     expect(column.left + column.width + gap.desktop + breakdown.desktop * scale).toBeCloseTo(
       width - desktop.margin,
     );
+    expect(column.breakdown.left + column.breakdown.width).toBeCloseTo(width - desktop.margin);
   });
 
   it("never lays the list closer to the left edge than the room kept before it", () => {

@@ -35,6 +35,17 @@ describe("styleAt", () => {
       transform: "scaleY(0.25)",
     });
   });
+
+  it("stretches a view's width and height apart, after moving it", () => {
+    const look = {
+      translateX: { at: [0, 1], is: [-100, 0] },
+      scaleX: { at: [0, 1], is: [0.5, 1] },
+      scaleY: { at: [0, 1], is: [0.5, 1] },
+    };
+    expect(styleAt(look, 0.5)).toEqual({
+      transform: "translateX(-50px) scaleX(0.75) scaleY(0.75)",
+    });
+  });
 });
 
 describe("valueOfRun", () => {

@@ -1,0 +1,214 @@
+import { type BudgetKindName, budgetKinds } from "@foyer/shared";
+import { readTypedText } from "../text/typed-text";
+import { type BudgetDocument, type BudgetSection, kindNames } from "./budget-document";
+
+/** What the breakdown has opened: the month, a kind of money going out, or headings within a
+ *  kind, each within the one before. */
+export type BreakdownStep = { readonly kind: BudgetKindName; readonly headings: readonly string[] };
+
+/** One cut of a strip, and its line beside it: a kind, a heading with how many items are under it,
+ *  or an item under no heading, with what it comes to in a month. Kinds and headings open. */
+export type BreakdownPart = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: BudgetKindName;
+  readonly amount: number;
+  readonly items: number | null;
+  readonly opens: boolean;
+};
+
+/** One step of the breakdown: what it breaks down, the parts its strip is cut into, the whole the
+ *  strip's width stands for, and the whole each part's share is of. The month's strip stands for
+ *  its income, or what goes out when that's more, and shares are of what goes out. */
+export type BreakdownLevel = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: BudgetKindName | null;
+  readonly amount: number;
+  readonly whole: number;
+  readonly shareOf: number;
+  readonly parts: readonly BreakdownPart[];
+};
+
+/** The steps from the month to `step`, the month first. A kind or a heading that's gone, or that
+ *  holds nothing, ends the steps where it would have been. */
+export function breakdownLevels(
+  document: BudgetDocument,
+  step: BreakdownStep | null,
+): BreakdownLevel[] {
+  const month = monthLevel(document);
+  if (!step) return [month];
+  const opened = month.parts.find(({ id }) => id === step.kind);
+  const section = document.sections.find(({ kind }) => kind === step.kind);
+  if (!opened?.opens || !section) return [month];
+  const levels = [month];
+  let group: Group = groupsOf(section);
+  levels.push(levelOf(step.kind, kindNames[step.kind], step.kind, group));
+  for (const headingId of step.headings) {
+    const next = group.groups.find(({ id }) => id === headingId);
+    if (!next || next.items === 0) break;
+    group = next;
+    levels.push(levelOf(next.id, next.name, step.kind, next));
+  }
+  return levels;
+}
+
+/** The kinds of money going out, in the strip's order. */
+export const kindsOut: readonly BudgetKindName[] = budgetKinds.filter((kind) => kind !== "income");
+
+function monthLevel(document: BudgetDocument): BreakdownLevel {
+  const sumOf = (kind: BudgetKindName) =>
+    document.sections.find((section) => section.kind === kind)?.sum ?? 0;
+  const income = sumOf("income");
+  const parts = kindsOut.map(
+    (kind): BreakdownPart => ({
+      id: kind,
+      name: kindNames[kind],
+      kind,
+      amount: sumOf(kind),
+      items: null,
+      opens: sumOf(kind) > 0,
+    }),
+  );
+  return {
+    id: "month",
+    name: "The month",
+    kind: null,
+    amount: document.out,
+    whole: Math.max(income, document.out),
+    shareOf: document.out,
+    parts,
+  };
+}
+
+type Group = {
+  readonly id: string;
+  readonly name: string;
+  readonly level: number;
+  readonly groups: Group[];
+  readonly loose: { id: string; name: string; amount: number }[];
+  amount: number;
+  items: number;
+};
+
+const headingLevels: Partial<Record<string, number>> = { heading2: 2, heading3: 3 };
+
+function groupsOf(section: BudgetSection): Group {
+  const top: Group = {
+    id: section.kind,
+    name: "",
+    level: 1,
+    groups: [],
+    loose: [],
+    amount: 0,
+    items: 0,
+  };
+  const open = [top];
+  for (const line of section.lines) {
+    const level = headingLevels[line.kind];
+    if (level !== undefined) {
+      while ((open.at(-1)?.level ?? 0) >= level) open.pop();
+      const group: Group = {
+        id: line.id,
+        name: plainText(line.text),
+        level,
+        groups: [],
+        loose: [],
+        amount: 0,
+        items: 0,
+      };
+      open.at(-1)?.groups.push(group);
+      open.push(group);
+      continue;
+    }
+    if (line.kind !== "budget") continue;
+    const amount = section.monthly.get(line.id) ?? 0;
+    open.at(-1)?.loose.push({ id: line.id, name: line.text.trim(), amount });
+    for (const group of open) {
+      group.amount += amount;
+      group.items += 1;
+    }
+  }
+  return top;
+}
+
+function levelOf(id: string, name: string, kind: BudgetKindName, group: Group): BreakdownLevel {
+  const headings = group.groups.map(
+    (each): BreakdownPart => ({
+      id: each.id,
+      name: each.name,
+      kind,
+      amount: each.amount,
+      items: each.items,
+      opens: each.amount > 0,
+    }),
+  );
+  const loose = group.loose.map(
+    (each): BreakdownPart => ({ ...each, kind, items: null, opens: false }),
+  );
+  const parts = [...headings, ...loose].filter(({ amount }) => amount > 0);
+  return {
+    id,
+    name,
+    kind,
+    amount: group.amount,
+    whole: group.amount,
+    shareOf: group.amount,
+    parts,
+  };
+}
+
+function plainText(typed: string): string {
+  return readTypedText(typed)
+    .map(({ text }) => text)
+    .join("")
+    .trim();
+}
+
+/** Where a strip's cuts lie across it, and its bare paper after them. */
+export type StripCuts = {
+  readonly cuts: readonly { readonly x: number; readonly width: number }[];
+  readonly bare: { readonly x: number; readonly width: number } | null;
+};
+
+/** Where cuts of `amounts` lie across a strip `width` points wide that stands for `whole`, `gap`
+ *  apart: each as long as its share of the whole, but at least `least`, with what's left of the
+ *  whole after them as bare paper. With nothing to cut, the strip is all bare paper. */
+export function stripCuts(
+  amounts: readonly number[],
+  whole: number,
+  width: number,
+  gap: number,
+  least: number,
+): StripCuts {
+  const cut = amounts.reduce((sum, amount) => sum + amount, 0);
+  const total = Math.max(whole, cut);
+  if (total <= 0) return { cuts: [], bare: { x: 0, width } };
+  const left = total - cut;
+  const lengths = left > 0 ? [...amounts, left] : [...amounts];
+  const room = Math.max(0, width - gap * (lengths.length - 1));
+  const sizes = shared(lengths, room, Math.min(least, room / lengths.length));
+  let x = 0;
+  const boxes = sizes.map((size) => {
+    const box = { x, width: size };
+    x += size + gap;
+    return box;
+  });
+  return left > 0
+    ? { cuts: boxes.slice(0, -1), bare: boxes.at(-1) ?? null }
+    : { cuts: boxes, bare: null };
+}
+
+function shared(lengths: readonly number[], room: number, least: number): number[] {
+  const fixed = new Set<number>();
+  for (;;) {
+    const free = lengths.reduce((sum, length, index) => (fixed.has(index) ? sum : sum + length), 0);
+    const freeRoom = room - fixed.size * least;
+    const sizes = lengths.map((length, index) =>
+      fixed.has(index) ? least : free > 0 ? (length / free) * freeRoom : 0,
+    );
+    const short = sizes.findIndex((size, index) => !fixed.has(index) && size < least);
+    if (short === -1) return sizes;
+    fixed.add(short);
+  }
+}

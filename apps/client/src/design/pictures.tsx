@@ -766,6 +766,54 @@ function hatchStyle(
   } as const;
 }
 
+/** Straight lines in dashes `dash` points long and as far apart, `stroke` wide in `colour`, each
+ *  from `[x1, y1]` to `[x2, y2]` in a box `width` by `height` points. Screen readers skip them. */
+export function DashedLines({
+  width,
+  height,
+  lines: drawn,
+  dash,
+  stroke,
+  colour,
+}: {
+  width: number;
+  height: number;
+  lines: readonly Line[];
+  dash: number;
+  stroke: number;
+  colour: string;
+}) {
+  const dashes = drawn.flatMap(([x1, y1, x2, y2]) => {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const count = Math.ceil(length / (2 * dash));
+    return Array.from({ length: count }, (_, index): Line => {
+      const [from, to] = [index * 2 * dash, Math.min(length, index * 2 * dash + dash)];
+      const at = (share: number) => [x1 + (x2 - x1) * share, y1 + (y2 - y1) * share] as const;
+      return [...at(from / length), ...at(to / length)];
+    });
+  });
+  return (
+    <View aria-hidden style={[styles.over, { width, height }]}>
+      {dashes.map((line) => (
+        <View key={line.join(" ")} style={dashStyle(line, stroke, colour)} />
+      ))}
+    </View>
+  );
+}
+
+function dashStyle([x1, y1, x2, y2]: Line, width: number, colour: string) {
+  const length = Math.hypot(x2 - x1, y2 - y1);
+  return {
+    position: "absolute",
+    left: (x1 + x2) / 2 - length / 2,
+    top: (y1 + y2) / 2 - width / 2,
+    width: length,
+    height: width,
+    backgroundColor: colour,
+    transform: [{ rotate: `${Math.atan2(y2 - y1, x2 - x1)}rad` }],
+  } as const;
+}
+
 /** A note's first page in small, `size` points tall: a sheet of paper with the start of its
  *  writing, a line in the Pencil's blue over two in its black. Screen readers skip it. */
 export function NotePicture({ size }: { size: number }) {

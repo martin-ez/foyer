@@ -693,6 +693,48 @@ export const budgetText = {
       title: { family: "typed", weight: "semiBold", size: 15, colour: "strong" },
     },
   },
+  /** The monthly breakdown: its parts `apart`, `above` the list on a phone and `below` the view's
+   *  title on a wide screen; its lines, under the strip on a wide screen; and the row that names an
+   *  opened kind, its back mark `before` its start, which lines the mark's chevron up with it. */
+  breakdown: {
+    apart: 8,
+    above: 10,
+    below: 16,
+    /** The strip: as tall as `height` says by screen and step, its cuts `gap` apart and at least
+     *  `least` wide, shaded `apart`, `strong` and `light` in turn or `faded` over an opened kind;
+     *  bare paper in a dashed outline; and an opened cut `ringed`, drawn out in dashes below it. */
+    strip: {
+      height: { phone: 50, wide: 64, over: 44, opened: 72 },
+      gap: 3,
+      least: 4,
+      corner: 5,
+      apart: 5,
+      shading: { strong: 0.42, light: 0.3, faded: 0.2 },
+      outline: { strong: 0.62, light: 0.5, faded: 0.4 },
+      bare: colours.outline,
+      ringed: { width: lines.stroke, around: 2, corner: 7 },
+      drawnOut: { height: 16, dash: 3, shading: 0.55 },
+    },
+    lines: {
+      above: 6,
+      row: 38,
+      gap: 10,
+      name: { family: "typed", weight: "regular", size: 15, colour: "black", lineHeight: 1.3 },
+      count: { family: "printed", weight: "light", size: 12.5, colour: "label", lineHeight: 1.2 },
+      countGap: 1,
+      amount: { family: "typed", weight: "regular", size: 14.5, colour: "black", lineHeight: 1.3 },
+      share: { family: "printed", weight: "regular", size: 13, colour: "label", lineHeight: 1.3 },
+      shareWidth: 40,
+      chevron: 14,
+    },
+    back: {
+      row: 32,
+      before: 6,
+      gap: 4,
+      name: { family: "printed", weight: "medium", size: 15, colour: "strong", lineHeight: 1.3 },
+      said: { family: "printed", weight: "regular", size: 15, colour: "label", lineHeight: 1.3 },
+    },
+  },
 } as const satisfies {
   kind: { name: TextLook; sum: TextLook; [key: string]: unknown };
   nothing: { look: TextLook; above: number; below: number };

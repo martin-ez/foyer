@@ -1,0 +1,177 @@
+import { create } from "@bufbuild/protobuf";
+import {
+  BudgetKind,
+  type Item,
+  ItemKind,
+  ItemSchema,
+} from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { type ListLine, ListLineSchema } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
+import { describe, expect, it } from "vitest";
+import { breakdownLevels, stripCuts } from "../src/budget/breakdown";
+import { budgetDocument } from "../src/budget/budget-document";
+
+const space = "budget";
+
+function item(
+  title: string,
+  position: string,
+  budgetKind: BudgetKind,
+  dollars: number,
+  repeat = "FREQ=MONTHLY",
+): Item {
+  return create(ItemSchema, {
+    id: title,
+    kind: ItemKind.BUDGET,
+    spaceId: space,
+    title,
+    position,
+    budgetKind,
+    amount: BigInt(dollars * 100),
+    repeat,
+    date: "2026-12-01",
+  });
+}
+
+function heading(id: string, position: string, markdown: string, budgetKind: BudgetKind): ListLine {
+  return create(ListLineSchema, {
+    id,
+    spaceId: space,
+    parentId: "",
+    position,
+    markdown,
+    budgetKind,
+  });
+}
+
+const { INCOME, EXPENSE, DEBT, SUBSCRIPTION, BUDGET } = BudgetKind;
+
+const items = [
+  item("Pay", "a", INCOME, 7208),
+  item("Phone", "a", EXPENSE, 85),
+  item("Rent", "c", EXPENSE, 2100),
+  item("Electricity", "d", EXPENSE, 120),
+  item("Water", "e", EXPENSE, 30),
+  item("Childcare", "g", EXPENSE, 900),
+  item("Car insurance", "i", EXPENSE, 90),
+  item("Car loan", "a", DEBT, 630),
+  item("Streaming", "a", SUBSCRIPTION, 75),
+  item("Groceries", "a", BUDGET, 1730),
+];
+const lines = [
+  heading("housing", "b", "## Housing", EXPENSE),
+  heading("kids", "f", "## Kids", EXPENSE),
+  heading("car", "h", "## **Car**", EXPENSE),
+];
+const document = budgetDocument(items, lines);
+
+const named = (level: { parts: readonly { name: string; amount: number }[] }) =>
+  level.parts.map(({ name, amount }) => [name, amount / 100]);
+
+describe("breakdownLevels", () => {
+  it("cuts the month's income into the four kinds of money going out, with shares of what goes out", () => {
+    const [month, ...more] = breakdownLevels(document, null);
+    expect(more).toEqual([]);
+    expect(named(month ?? { parts: [] })).toEqual([
+      ["Expenses", 3325],
+      ["Debt", 630],
+      ["Subscriptions", 75],
+      ["Budgets", 1730],
+    ]);
+    expect(month?.whole).toBe(720_800);
+    expect(month?.shareOf).toBe(576_000);
+    expect(month?.parts.every(({ opens, items }) => opens && items === null)).toBe(true);
+  });
+
+  it("lets the month's strip stand for what goes out when that's more than the income", () => {
+    const [month] = breakdownLevels(budgetDocument([item("Rent", "a", EXPENSE, 900)], []), null);
+    expect(month?.whole).toBe(90_000);
+    expect(month?.parts.map(({ opens }) => opens)).toEqual([true, false, false, false]);
+  });
+
+  it("opens a kind into its headings, with how many items each holds, then its items under no heading", () => {
+    const [, expenses] = breakdownLevels(document, { kind: "expense", headings: [] });
+    expect(expenses?.name).toBe("Expenses");
+    expect(expenses?.whole).toBe(332_500);
+    expect(named(expenses ?? { parts: [] })).toEqual([
+      ["Housing", 2250],
+      ["Kids", 900],
+      ["Car", 90],
+      ["Phone", 85],
+    ]);
+    expect(expenses?.parts.map(({ items, opens }) => [items, opens])).toEqual([
+      [3, true],
+      [1, true],
+      [1, true],
+      [null, false],
+    ]);
+  });
+
+  it("opens a heading into what's under it, a heading below it holding what follows it", () => {
+    const nested = budgetDocument(items, [
+      ...lines,
+      heading("water", "dd", "### Water and power", EXPENSE),
+    ]);
+    const [, expenses, housing] = breakdownLevels(nested, {
+      kind: "expense",
+      headings: ["housing"],
+    });
+    expect(named(expenses ?? { parts: [] })[0]).toEqual(["Housing", 2250]);
+    expect(named(housing ?? { parts: [] })).toEqual([
+      ["Water and power", 30],
+      ["Rent", 2100],
+      ["Electricity", 120],
+    ]);
+    expect(housing?.parts[0]?.items).toBe(1);
+  });
+
+  it("leaves out headings with nothing under them, and stops at a step that's gone", () => {
+    const withEmpty = budgetDocument(items, [...lines, heading("empty", "j", "## Later", EXPENSE)]);
+    const levels = breakdownLevels(withEmpty, { kind: "expense", headings: ["empty"] });
+    expect(levels.map(({ name }) => name)).toEqual(["The month", "Expenses"]);
+    expect(levels[1]?.parts.map(({ name }) => name)).not.toContain("Later");
+    const gone = breakdownLevels(document, { kind: "subscription", headings: ["housing"] });
+    expect(gone.map(({ name }) => name)).toEqual(["The month", "Subscriptions"]);
+  });
+
+  it("counts an item by what it comes to in a month", () => {
+    const weekly = budgetDocument([item("Lunch", "a", BUDGET, 30, "FREQ=WEEKLY")], []);
+    const [, budgets] = breakdownLevels(weekly, { kind: "budget", headings: [] });
+    expect(named(budgets ?? { parts: [] })).toEqual([["Lunch", 130]]);
+  });
+
+  it("doesn't open a kind with nothing in it", () => {
+    const levels = breakdownLevels(document, { kind: "income", headings: [] });
+    expect(levels.map(({ name }) => name)).toEqual(["The month"]);
+  });
+});
+
+describe("stripCuts", () => {
+  it("cuts the strip by the parts' shares of the whole, a gap apart, with what's left as bare paper", () => {
+    const { cuts, bare } = stripCuts([50, 30], 100, 106, 3, 4);
+    expect(cuts).toEqual([
+      { x: 0, width: 50 },
+      { x: 53, width: 30 },
+    ]);
+    expect(bare).toEqual({ x: 86, width: 20 });
+  });
+
+  it("gives a small part the least width and shares the rest", () => {
+    const { cuts, bare } = stripCuts([99, 1], 100, 103, 3, 4);
+    expect(cuts).toEqual([
+      { x: 0, width: 96 },
+      { x: 99, width: 4 },
+    ]);
+    expect(bare).toBeNull();
+  });
+
+  it("fills the strip when the parts come to more than the whole", () => {
+    const { cuts, bare } = stripCuts([60, 60], 100, 123, 3, 4);
+    expect(cuts.map(({ width }) => width)).toEqual([60, 60]);
+    expect(bare).toBeNull();
+  });
+
+  it("leaves the strip bare with nothing to cut", () => {
+    expect(stripCuts([], 0, 300, 3, 4)).toEqual({ cuts: [], bare: { x: 0, width: 300 } });
+    expect(stripCuts([], 500, 300, 3, 4)).toEqual({ cuts: [], bare: { x: 0, width: 300 } });
+  });
+});
