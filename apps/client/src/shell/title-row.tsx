@@ -377,6 +377,7 @@ const styles = StyleSheet.create({
     minHeight: sizes.touchTarget + spacing.extraSmall,
     paddingVertical: spacing.small,
     backgroundColor: colours.surface,
+    userSelect: "none",
   },
   contents: {
     flexDirection: "row",

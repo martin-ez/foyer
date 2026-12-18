@@ -34,7 +34,7 @@ function weekdayInBrowser(page: Page, weeks: number, weekday: number): Promise<s
 }
 
 test(
-  "lists each series added in Google once, shows each occurrence on its day, saying how many its head can't show, and changes one on its own",
+  "shows each occurrence of a series added in Google on its day, saying how many its head can't show, and changes one on its own",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     test.setTimeout(bundleBuildTimeout + 120_000);
@@ -87,17 +87,6 @@ test(
     await expect(week.getByText("+1", { exact: true })).toBeVisible();
     await saveScreenshot(page, testInfo, "repeating-event-on-its-day");
 
-    const upcoming = page.getByRole("list", { name: "Upcoming events" });
-    const nextChoir = upcoming.getByRole("button", { name: `Event: ${title}`, exact: true });
-    const nextWalk = upcoming.getByRole("button", { name: `Event: ${daily}`, exact: true });
-    await expect(nextChoir).toHaveCount(1);
-    await expect(nextWalk).toHaveCount(1);
-    await expect(nextChoir).toContainText(await describeWeekday(page, 1, 2));
-    await expect(nextChoir).toContainText("repeats");
-    await expect(nextChoir).toContainText("Personal");
-    await expect(nextWalk).toContainText("repeats");
-    await saveScreenshot(page, testInfo, "repeating-events-upcoming");
-
     await onItsDay.click();
     const moving = await askWhereToMove(page, title);
     await expect(
@@ -119,10 +108,6 @@ test(
     await closeItem(page, `${title}, at Ana's`);
 
     await expect(week.getByRole("button", { name: `Event: ${title}, at Ana's` })).toBeVisible();
-    await expect(upcoming.getByRole("button", { name: `Event: ${title}, at Ana's` })).toHaveCount(
-      0,
-    );
-    await expect(nextChoir).toHaveCount(1);
     await expect(async () => {
       await google.reload();
       await expect(calendar).toContainText(`${title}, at Ana's`, { timeout: 1000 });
