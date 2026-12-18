@@ -1,3 +1,4 @@
+import type { BudgetKindName } from "@foyer/shared";
 import {
   createContext,
   type ReactNode,
@@ -13,8 +14,14 @@ import { sizes, spacing } from "../design/tokens";
 import { useInFront } from "./in-front";
 import { usePaletteHeight } from "./palette-height";
 
-/** Where the capture starts: in a space, the Inbox when there's none, and dated a day, or not. */
-export type CaptureStart = { spaceId?: string; date?: string };
+/** Where the capture starts: in a space, the Inbox when there's none, and dated a day, or not. In
+ *  the Budget space, it can start on a kind of budget item, to land right after the line `after`
+ *  of its section, as Item here offers on a line. */
+export type CaptureStart = {
+  spaceId?: string;
+  date?: string;
+  budget?: { kind: BudgetKindName; after: string };
+};
 
 /** The capture, which the frame opens and closes, where its button is: in the frame's corner,
  *  unless the view in front puts it at the foot of its list, or puts a button of its own there,
@@ -22,6 +29,9 @@ export type CaptureStart = { spaceId?: string; date?: string };
 export type CapturePlace = {
   shown: boolean;
   toggle: () => void;
+  /** Opens the capture from `start`, rather than where the view in front starts it, until it
+   *  closes. */
+  openFrom: (start: CaptureStart) => void;
   /** Takes the capture button out of the corner while a view holds it elsewhere, or holds the
    *  corner for a button of its own, until the returned function lets it go. */
   holdCorner: () => () => void;
@@ -47,13 +57,20 @@ export type CornerHolds = {
 
 /** The frame's capture, opened with `shown`, whether a view in front holds its button out of the
  *  corner, and where the view in front starts it: the Inbox, with no date, unless it says. */
-export function useCapturePlace(): CapturePlace & { corner: CornerHolds; starts: CaptureStarts } {
-  const [shown, setShown] = useState(false);
+export function useCapturePlace(): CapturePlace & {
+  corner: CornerHolds;
+  starts: CaptureStarts;
+  /** Where the capture was opened from, when it was opened with `openFrom`. */
+  openedFrom: CaptureStart | null;
+} {
+  const [opened, setOpened] = useState<{ from: CaptureStart | null } | null>(null);
   const [{ corner, holdCorner }] = useState(cornerHoldsOfViews);
   const [{ starts, startFrom }] = useState(startsOfViews);
   return {
-    shown,
-    toggle: () => setShown((was) => !was),
+    shown: opened !== null,
+    toggle: () => setOpened((was) => (was ? null : { from: null })),
+    openFrom: (from) => setOpened({ from }),
+    openedFrom: opened?.from ?? null,
     holdCorner,
     startFrom,
     corner,

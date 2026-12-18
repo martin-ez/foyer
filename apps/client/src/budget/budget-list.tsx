@@ -1,5 +1,5 @@
 import { type BudgetKindName, monthlyAmount } from "@foyer/shared";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   budgetText,
@@ -10,6 +10,7 @@ import {
   listText,
   textStyle,
 } from "../design/tokens";
+import { CapturePlaceContext } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { useOpenItem } from "../shell/layers";
 import { Question } from "../shell/question";
@@ -68,6 +69,7 @@ export function BudgetList({
           out={document.out}
           planOut={plan.out}
           currency={space.currency}
+          spaceId={space.id}
           drafted={drafted}
           editor={editor}
           editable={editable}
@@ -85,6 +87,7 @@ function KindSection({
   out,
   planOut,
   currency,
+  spaceId,
   drafted,
   editor,
   editable,
@@ -96,6 +99,7 @@ function KindSection({
   out: number;
   planOut: number;
   currency: string;
+  spaceId: string;
   drafted: DraftedBudget | null;
   editor: BudgetEditor;
   editable: boolean;
@@ -104,6 +108,7 @@ function KindSection({
 }) {
   const { sync } = useHousehold();
   const openItem = useOpenItem();
+  const capture = use(CapturePlaceContext);
   const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
   const [asking, setAsking] = useState<BudgetWrite | null>(null);
   const latest = useRef(editor);
@@ -170,6 +175,19 @@ function KindSection({
         return still.length === were.length ? were : still;
       });
     },
+    adds: (lineId) =>
+      capture
+        ? [
+            {
+              name: "Item here",
+              picture: "next",
+              act: () => {
+                place.finish();
+                capture.openFrom({ spaceId, budget: { kind: section.kind, after: lineId } });
+              },
+            },
+          ]
+        : [],
     opens: (lineId) => section.stored.get(lineId)?.kind === "item",
     open: (lineId) => {
       drafts.flush();

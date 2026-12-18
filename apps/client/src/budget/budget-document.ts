@@ -114,6 +114,19 @@ export const budgetRules: LineRules = {
   nests: () => false,
 };
 
+/** Where an item lands right after the line `lineId` of `section`, among the lines stored there:
+ *  between it and the next, or after it at the end. Null when the line isn't stored in the section,
+ *  as once it's gone, for the item to land at the end of its kind. */
+export function positionAfter(section: BudgetSection, lineId: string): string | null {
+  if (!section.stored.has(lineId)) return null;
+  const at = section.lines.findIndex(({ id }) => id === lineId);
+  const next = section.lines.slice(at + 1).find(({ id }) => section.stored.has(id));
+  return orderBetween(
+    storedPosition(section, lineId),
+    next ? storedPosition(section, next.id) : null,
+  );
+}
+
 /** What writing a section's lines does: the edits that store them, the new headings left waiting
  *  until something is typed in them, and the items the edits delete. */
 export type BudgetWrite = {

@@ -149,6 +149,20 @@ export type AddedTask = {
   repeat?: { rule: RepeatRule | null; from: RepeatFrom };
 };
 
+/** A budget item as the capture adds it: its kind, amount in minor units, how often it comes, its
+ *  due date, empty for a Budget, and whether it's paid by hand. `words` start its document,
+ *  `position` places it among its kind's lines, and a Debt's `statement` sets its balance. */
+export type AddedBudgetItem = {
+  budgetKind: BudgetKind;
+  amount: bigint;
+  repeat: RepeatRule;
+  date: string;
+  paidByHand: boolean;
+  words?: string;
+  position?: string;
+  statement?: { on: string; balance: bigint; rate?: number };
+};
+
 /** Where an item lies: its space, the item it's under, or empty at the top of its space, and its
  *  position among those beside it. */
 export type ItemPlace = { spaceId: string; parentId: string; position: string };
@@ -719,10 +733,6 @@ export class HouseholdSync {
    *  space's list, each with the same `more`, as `addTask` adds one. Returns their ids. */
   addTasks(spaceId: string, titles: readonly string[], more?: AddedTask): string[] {
     const date = more?.date ?? "";
-    const words = (more?.words ?? "")
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line !== "");
     const time = more?.time ?? null;
     const rule = date !== "" ? (more?.repeat?.rule ?? null) : null;
     const calendar = date !== "" ? this.#calendarPlanner() : null;
@@ -734,14 +744,7 @@ export class HouseholdSync {
         case: "itemCreate",
         value: { itemId, kind: ItemKind.TASK, spaceId, title: title.trim(), date },
       };
-      let position: string | null = null;
-      const lines = words.map((text): ChangeInit => {
-        position = orderBetween(position, null);
-        const runs = [{ text, bold: false, italic: false }];
-        const markdown = writeBlockMarkdown({ kind: "paragraph", indent: 0, runs });
-        const value = { lineId: newId(), spaceId, parentId: itemId, position, markdown };
-        return { case: "listLineCreate", value };
-      });
+      const lines = wordLines(spaceId, itemId, more?.words ?? "");
       const timed: ChangeInit[] =
         date !== "" && time !== null
           ? [{ case: "itemSetTime", value: { itemId, time: timeOfDay(time) } }]
@@ -1259,6 +1262,41 @@ export class HouseholdSync {
     const title = this.#state.items.get(itemId)?.title ?? "a debt";
     const value = { statementId: newId(), itemId, on, balance, rate };
     this.#make(`setting “${title}”'s balance`, { case: "debtSetStatement", value });
+  }
+
+  /** Adds a budget item, its title trimmed, to the Budget space `spaceId` as one action: at the
+   *  end of its kind, or at `position` among its kind's lines, with any `words` starting its
+   *  document, and for a Debt the balance of a `statement`. Returns the item's id. */
+  addBudgetItem(spaceId: string, title: string, added: AddedBudgetItem): string {
+    const itemId = newId();
+    const { budgetKind, amount, repeat, date, paidByHand, words = "", position, statement } = added;
+    const kind = budgetKindName(budgetKind);
+    const value = {
+      itemId,
+      kind: ItemKind.BUDGET,
+      spaceId,
+      title: title.trim(),
+      budgetKind,
+      amount,
+      repeat: kind === "budget" ? budgetRule : formatRepeat(repeat),
+      date: kind !== null && hasDueDate(kind) ? date : "",
+      paidByHand: kind !== null && canBePaidByHand(kind) && paidByHand,
+    };
+    const placed: ChangeInit[] = position
+      ? [{ case: "itemSetPosition", value: { itemId, position } }]
+      : [];
+    const balance: ChangeInit[] =
+      statement && kind === "debt"
+        ? [{ case: "debtSetStatement", value: { statementId: newId(), itemId, ...statement } }]
+        : [];
+    this.#make(
+      `adding “${value.title}”`,
+      { case: "itemCreate", value },
+      ...placed,
+      ...wordLines(spaceId, itemId, words),
+      ...balance,
+    );
+    return itemId;
   }
 
   /** Why a draft of the Budget space can't be called `name`, or null if it can. */
@@ -2955,7 +2993,21 @@ export class HouseholdSync {
           if (!items.has(itemId)) {
             const { startsOn, endsOn, startsAt, endsAt } = change.change.value;
             const time = { startsOn, endsOn, startsAt, endsAt };
-            const item = { id: itemId, kind, spaceId, title, description, date, ...time };
+            const { budgetKind, amount, paidByHand, repeat } = change.change.value;
+            const budgeted =
+              kind === ItemKind.BUDGET
+                ? { budgetKind, amount, paidByHand, repeat, repeatFrom: RepeatFromKind.SCHEDULE }
+                : {};
+            const item = {
+              id: itemId,
+              kind,
+              spaceId,
+              title,
+              description,
+              date,
+              ...time,
+              ...budgeted,
+            };
             const created = { createdBy: this.#memberId, createdAt: at };
             const position = atEnd(spaceId, "", itemId);
             items.set(itemId, create(ItemSchema, { ...item, ...created, position }));
@@ -3559,6 +3611,21 @@ function takeOutBudget(
   return space
     ? { space, items: budgetItems, listLines: budgetLines, debtStatements: statements, ...drafting }
     : null;
+}
+
+function wordLines(spaceId: string, itemId: string, words: string): ChangeInit[] {
+  let position: string | null = null;
+  return words
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .map((text): ChangeInit => {
+      position = orderBetween(position, null);
+      const runs = [{ text, bold: false, italic: false }];
+      const markdown = writeBlockMarkdown({ kind: "paragraph", indent: 0, runs });
+      const value = { lineId: newId(), spaceId, parentId: itemId, position, markdown };
+      return { case: "listLineCreate", value };
+    });
 }
 
 type Drafting = {

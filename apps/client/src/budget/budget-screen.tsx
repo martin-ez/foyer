@@ -13,7 +13,7 @@ import { budgetName } from "../cards/card-order";
 import { reducingMotion } from "../design/motion";
 import { text, useLayout } from "../design/styles";
 import { budgetText, sizes, spacing } from "../design/tokens";
-import { CaptureAtFoot } from "../shell/capture-place";
+import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { useHousehold } from "../shell/household";
 import { ViewPlaceContext } from "../shell/in-front";
 import { Printed } from "../shell/printed";
@@ -139,6 +139,7 @@ function BudgetView() {
     </View>
   );
 
+  const capture = budget ? <CaptureFrom spaceId={budget.space.id} /> : null;
   if (!wide) {
     return (
       <View style={styles.fill}>
@@ -147,6 +148,7 @@ function BudgetView() {
           {draftBar ? <View style={{ paddingHorizontal: margin }}>{draftBar}</View> : null}
         </View>
         {list}
+        {capture}
       </View>
     );
   }
@@ -165,6 +167,7 @@ function BudgetView() {
         </View>
         {list}
         <CaptureAtFoot inset={margin} />
+        {capture}
       </View>
       {budget && width > 0 && titleHeight > 0 ? (
         <View

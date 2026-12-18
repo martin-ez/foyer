@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { BudgetKind, ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { describe, expect, it } from "vitest";
-import { billsInOrder, describeAmount, isBill } from "../src/budget/bills";
+import { billsInOrder, currencySymbol, describeAmount, isBill } from "../src/budget/bills";
 
 const budget = "019a8f4e-5c00-7000-8000-0000000000a4";
 
@@ -62,5 +62,16 @@ describe("describeAmount", () => {
 
   it("says a hundredth of the amount with no symbol for a code that isn't a currency's", () => {
     expect(describeAmount(12000n, "dollars", "en-US")).toBe("120");
+  });
+});
+
+describe("currencySymbol", () => {
+  it("gives the currency's symbol, and whether the place writes it before the amount", () => {
+    expect(currencySymbol("USD", "en-US")).toEqual({ symbol: "$", before: true });
+    expect(currencySymbol("EUR", "de-DE")).toEqual({ symbol: "€", before: false });
+  });
+
+  it("gives none until the household has a currency", () => {
+    expect(currencySymbol("", "en-US")).toBeNull();
   });
 });

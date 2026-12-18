@@ -802,7 +802,7 @@ function byMouse(event: PointerEvent): boolean {
 }
 
 function openFromHandle(menu: LineMenu): boolean {
-  return menu.kind === "line" || menu.from === "handle";
+  return menu.kind === "line" || menu.from === "handle" || menu.from === "add";
 }
 
 const unscaled = () => 1;
@@ -1070,7 +1070,8 @@ function EditedLine({
   };
   const { menu } = tools;
   const kinds = menu?.kind === "kinds" ? menu : null;
-  const fromHandle = menu !== null && (menu.kind === "line" || menu.from === "handle");
+  const fromHandle = menu !== null && openFromHandle(menu);
+  const adding = menu?.kind === "kinds" && menu.from === "add";
   const raised = isRaised(tools);
   return (
     <View
@@ -1119,8 +1120,9 @@ function EditedLine({
                         shown={tools.handle}
                         words={line.text}
                         open={menu?.kind === "line"}
+                        adding={adding}
                         grip={grip}
-                        onAdd={() => typing.addBelow(line.id)}
+                        onAdd={() => (adding ? typing.closeMenu() : typing.add(line.id))}
                         onGrip={() => {
                           if (moving.gripTapped()) return;
                           if (menu?.kind === "line") typing.closeMenu();

@@ -29,6 +29,19 @@ export function describeAmount(amount: bigint | number, currency: string, locale
     : new Intl.NumberFormat(locale, options).format(value);
 }
 
+/** A currency's symbol, as `describeAmount` sets it, such as "$", and whether it comes before the
+ *  number, or null without a currency or with a code that isn't one. */
+export function currencySymbol(
+  currency: string,
+  locale?: string,
+): { symbol: string; before: boolean } | null {
+  const parts = currency === "" ? [] : (currencyFormat(locale, currency)?.formatToParts(0) ?? []);
+  const at = parts.findIndex(({ type }) => type === "currency");
+  const number = parts.findIndex(({ type }) => type === "integer");
+  const symbol = parts[at]?.value;
+  return symbol === undefined ? null : { symbol, before: at < number };
+}
+
 function currencyFormat(
   locale: string | undefined,
   currency: string,
