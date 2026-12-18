@@ -27,6 +27,7 @@ import {
 const alex = "member@example.com";
 const sam = "housemate@example.com";
 const day = 24 * 60 * 60 * 1000;
+const startedAt = Date.parse("2036-11-15T09:00:00Z");
 
 const devices: Device[] = [];
 
@@ -364,7 +365,7 @@ describe("sticking a picture", () => {
 
 describe("deleting pictures no sticker shows", () => {
   it("deletes a picture's files at its first daily look 30 days after it was peeled off", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 18, 9) });
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
     const { device, token } = await connect(alex);
     const pageId = itemPageId(await noteIn(device, await sharedSpace(device)));
     const imageId = await upload(token, { pageId });
@@ -374,11 +375,11 @@ describe("deleting pictures no sticker shows", () => {
     await device.push(stickerRemove(idOf(place)));
 
     for (let days = 1; days <= 30; days++) {
-      vi.setSystemTime(Date.UTC(2026, 11, 18 + days, 9));
+      vi.setSystemTime(startedAt + days * day);
       await runAlarm();
     }
     const before = await fetchFile(imageId, "picture", bearer(token).headers);
-    vi.setSystemTime(Date.UTC(2026, 11, 18 + 31, 9));
+    vi.setSystemTime(startedAt + 31 * day);
     await runAlarm();
 
     expect(before.status).toBe(200);
@@ -386,8 +387,7 @@ describe("deleting pictures no sticker shows", () => {
   });
 
   it("keeps a picture a sticker shows, and deletes one never stuck", async () => {
-    const start = Date.UTC(2026, 11, 18, 9);
-    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
     const { device, token } = await connect(alex);
     const pageId = itemPageId(await noteIn(device, await sharedSpace(device)));
     const shown = await upload(token, { pageId });
@@ -395,7 +395,7 @@ describe("deleting pictures no sticker shows", () => {
     await device.push(stickPicture(pageId, shown));
 
     for (let days = 0; days <= 31; days++) {
-      vi.setSystemTime(start + days * day);
+      vi.setSystemTime(startedAt + days * day);
       await runAlarm();
     }
 
@@ -404,8 +404,7 @@ describe("deleting pictures no sticker shows", () => {
   });
 
   it("asks for the household's alarm once a day while it keeps pictures", async () => {
-    const start = Date.UTC(2026, 11, 18, 9);
-    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
     const { device, token } = await connect(alex);
     const pageId = itemPageId(await noteIn(device, await sharedSpace(device)));
     await upload(token, { pageId });
@@ -413,7 +412,7 @@ describe("deleting pictures no sticker shows", () => {
 
     const alarm = await runInDurableObject(theHousehold(), (_, { storage }) => storage.getAlarm());
 
-    expect(alarm).toBeLessThanOrEqual(start + day);
+    expect(alarm).toBeLessThanOrEqual(startedAt + day);
   });
 });
 
