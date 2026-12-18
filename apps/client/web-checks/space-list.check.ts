@@ -300,8 +300,7 @@ test("lists only a task's items under it, writes text under it in its document, 
   await expect(under).toContainText("Text and headings go in its document");
   await expect(under.getByRole("menuitem")).toHaveCount(2);
   await expect(under.getByRole("menuitem", { name: "Task", exact: true })).toBeVisible();
-  if (onPhone(page)) await expect(under).not.toContainText("⌘ Return");
-  else await expect(under).toContainText("⌘ Return");
+  await expect(under).toContainText("⌘ Return");
   await saveScreenshot(page, testInfo, "space-list-under-a-task");
   await under.getByRole("menuitem", { name: /^Open the task to write/ }).click();
 
@@ -343,6 +342,24 @@ test("lists only a task's items under it, writes text under it in its document, 
   await saveScreenshot(page, testInfo, "today-task-holding-text");
   await taskRow(page, bed).click();
   await expect(itemLayer(page, bed)).toBeVisible();
+});
+
+test("keeps the / menu under a line nested deep in the list whole on the screen", async ({
+  page,
+}) => {
+  await page.keyboard.type("- Garden");
+  for (const words of ["Beds", "Raised beds", "East bed", "Soil", "Compost"]) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(words);
+  }
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("/");
+
+  const heading = page.getByRole("menuitem", { name: "Heading 1", exact: true });
+  await expect(heading).toContainText("#");
+  await expect(heading).toBeInViewport({ ratio: 1 });
 });
 
 test("opens a task to write in it with ⌘Return from an empty line under it, leaving no line in the list", async ({

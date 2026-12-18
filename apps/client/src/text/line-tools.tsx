@@ -5,7 +5,7 @@ import { LiftedMenu, LiftedMenuItem } from "../design/menu";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
 import { Picture } from "../design/pictures";
-import { text, textState, useLayout } from "../design/styles";
+import { text, textState } from "../design/styles";
 import { boxShadow, colours, depth, paces, radii, sizes, spacing, weights } from "../design/tokens";
 import { useKeepFocus } from "./keep-focus";
 import type { LineChoice } from "./line-choices";
@@ -44,7 +44,7 @@ export function InScreenPoints({
 
 /** The menu of kinds open over the lines, to choose what the line `menu` names becomes, its
  *  highlighted choice the one Return takes, under the menu's heading and over its note, if any.
- *  A choice says its keys beside it, but not on a phone. */
+ *  A choice says its keys beside it. */
 export function KindsMenu({
   typing,
   menu,
@@ -53,7 +53,6 @@ export function KindsMenu({
   menu: Extract<LineMenu, { kind: "kinds" }>;
 }) {
   const keep = useKeepFocus();
-  const keys = useLayout().device !== "phone";
   const adding = (menu.from === "strip" || menu.from === "add") && menu.heading === undefined;
   return (
     <View {...keep}>
@@ -61,14 +60,14 @@ export function KindsMenu({
         label={adding ? "Add a line" : (menu.heading ?? "Turn into")}
         heading={adding ? undefined : (menu.heading ?? "Turn into")}
         note={menu.note}
-        wide={keys && menu.choices.some((choice) => "extra" in choice && choice.extra.shortcut)}
+        wide={menu.choices.some((choice) => "extra" in choice && choice.extra.shortcut)}
       >
         {menu.choices.map((choice, index) => (
           <LiftedMenuItem
             key={nameOf(choice)}
             title={nameOf(choice)}
             mark={"kind" in choice ? { text: choice.kind.mark } : { picture: choice.extra.picture }}
-            hint={hintOf(choice, keys)}
+            hint={hintOf(choice)}
             highlighted={index === menu.highlight}
             onPress={() => typing.choose(choice)}
           />
@@ -78,8 +77,8 @@ export function KindsMenu({
   );
 }
 
-function hintOf(choice: LineChoice, keys: boolean): string | undefined {
-  if ("extra" in choice) return keys ? choice.extra.shortcut?.said : undefined;
+function hintOf(choice: LineChoice): string | undefined {
+  if ("extra" in choice) return choice.extra.shortcut?.said;
   return choice.kind.start === "" ? undefined : choice.kind.start;
 }
 

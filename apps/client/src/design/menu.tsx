@@ -6,12 +6,14 @@ import {
   type StyleProp,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
 import { reducingMotion, useReduceMotion } from "./motion";
 import { Motion, MovedView } from "./motion-value";
 import type { MovedLook } from "./moved-look";
+import { shiftOntoScreen } from "./on-screen";
 import { Picture, type PictureName } from "./pictures";
 import { choice, sheet, text, textState } from "./styles";
 import {
@@ -299,8 +301,8 @@ export function Lifted({
 }
 
 /** A small menu lifted out of what opens it, such as the / menu under the caret or a line's own
- *  menu beside its grip, on sticker paper, named by `label` for screen readers, with a `heading`
- *  over its rows and a `note` under them where there's one, `wide` when its rows say their keys. */
+ *  menu beside its grip, on sticker paper, named by `label`, with a `heading` over its rows and a
+ *  `note` under them, `wide` when its rows say their keys, moved left to stay on the screen. */
 export function LiftedMenu({
   label,
   heading,
@@ -314,15 +316,30 @@ export function LiftedMenu({
   wide?: boolean;
   children: ReactNode;
 }) {
+  const place = useRef<HostInstance>(null);
+  const [shift, setShift] = useState(0);
+  const screen = useWindowDimensions().width;
+  const width = wide ? sizes.typing.menu.wide : sizes.typing.menu.width;
+  useLayoutEffect(() => {
+    place.current?.measureInWindow((left) =>
+      setShift(shiftOntoScreen(left, width, screen, spacing.large)),
+    );
+  });
   return (
-    <View
-      accessibilityRole="menu"
-      accessibilityLabel={label}
-      style={[styles.lifted, wide ? styles.wide : null]}
-    >
-      {heading ? <Text style={styles.liftedHeading}>{heading}</Text> : null}
-      {children}
-      {note ? <Text style={styles.liftedNote}>{note}</Text> : null}
+    <View ref={place}>
+      <View
+        accessibilityRole="menu"
+        accessibilityLabel={label}
+        style={[
+          styles.lifted,
+          { width },
+          shift === 0 ? null : { transform: [{ translateX: shift }] },
+        ]}
+      >
+        {heading ? <Text style={styles.liftedHeading}>{heading}</Text> : null}
+        {children}
+        {note ? <Text style={styles.liftedNote}>{note}</Text> : null}
+      </View>
     </View>
   );
 }
@@ -409,13 +426,11 @@ const styles = StyleSheet.create({
   fromBottom: { transformOrigin: "left bottom" },
   going: { pointerEvents: "none" },
   lifted: {
-    width: sizes.typing.menu.width,
     paddingBottom: spacing.extraSmall,
     backgroundColor: colours.sticker,
     borderRadius: radii.menu,
     boxShadow: boxShadow(depth.lifted),
   },
-  wide: { width: sizes.typing.menu.wide },
   liftedHeading: {
     ...text.label,
     paddingTop: spacing.small,
