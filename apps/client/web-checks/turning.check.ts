@@ -3,6 +3,7 @@ import { expectOnAnotherDevice } from "./another-device";
 import { oneViewport } from "./browser";
 import { openDayFromToday } from "./calendar-pages";
 import { connectAtFakeGoogle } from "./google-calendar";
+import { dayOnMonth, pickOnMonth } from "./month-picker";
 import { freshPage, noteMenu, notePage, openNotebookOf } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
@@ -10,6 +11,7 @@ import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  chooseRepeat,
   closeItem,
   detailsOf,
   documentLine,
@@ -19,12 +21,17 @@ import {
   openFromList,
   openSpace,
   openTaskDetails,
+  pickTaskWhen,
   taskRow,
   todayInBrowser,
 } from "./tasks";
 
 function whatChanges(page: Page) {
   return page.getByRole("list", { name: "What changes" });
+}
+
+function turnQuestion(page: Page) {
+  return page.getByRole("group", { name: "Turn into an event" });
 }
 
 async function eventsOnDay(page: Page, days: number, titles: string[]) {
@@ -58,8 +65,7 @@ test(
     await openSpace(page, "Inbox");
     const title = await addTask(page, `Gift ideas ${Date.now()}`);
     await openTaskDetails(page, title);
-    await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
-    await page.getByLabel("Time", { exact: true }).fill("09:00");
+    await pickTaskWhen(page, await todayInBrowser(page), "09:00");
     await page.getByRole("button", { name: "Save" }).click();
     await saved(page);
 
@@ -103,19 +109,19 @@ test(
     await upToDate(page);
     await connectAtFakeGoogle(page, /^Continue as /);
     const stamp = Date.now();
+    const today = await todayInBrowser(page);
     const tomorrow = await tomorrowInBrowser(page);
 
     await openSpace(page, "Personal");
     const dentist = await addTask(page, `Dentist ${stamp}`);
     await openTaskDetails(page, dentist);
-    await page.getByLabel("Date", { exact: true }).fill(tomorrow);
-    await page.getByLabel("Time", { exact: true }).fill("19:00");
+    await pickTaskWhen(page, tomorrow, "19:00");
     await page.getByRole("button", { name: "Save" }).click();
     await saved(page);
     await page.getByRole("button", { name: "Turn into an event" }).click();
-    await expect(page.getByLabel("First day")).toHaveValue(tomorrow);
-    await expect(page.getByLabel("Starts at")).toHaveValue("19:00");
-    await expect(page.getByLabel("Ends at")).toHaveValue("20:00");
+    await expect(await dayOnMonth(page, turnQuestion(page), tomorrow)).toBeChecked();
+    await expect(turnQuestion(page).getByLabel("Starts at")).toHaveValue("19:00");
+    await expect(turnQuestion(page).getByLabel("Ends at")).toHaveValue("20:00");
     await expect(whatChanges(page)).toContainText("It's added to the Google calendar of Personal.");
     await page.getByRole("button", { name: "Turn it into an event" }).scrollIntoViewIfNeeded();
     await saveScreenshot(page, testInfo, "turn-into-event");
@@ -128,8 +134,8 @@ test(
 
     const bins = await addTask(page, `Bins ${stamp}`);
     await openTaskDetails(page, bins);
-    await page.getByLabel("Date", { exact: true }).fill(tomorrow);
-    await page.getByRole("radio", { name: "Weekly" }).click();
+    await pickTaskWhen(page, tomorrow);
+    await chooseRepeat(page, /^Every week on /);
     await page.getByRole("button", { name: "Save" }).click();
     await saved(page);
     await page.getByRole("button", { name: "Turn into an event" }).click();
@@ -158,11 +164,16 @@ test(
     await openFromDocument(page, trip, packing);
     await openDetails(page, packing);
     await page.getByRole("button", { name: "Turn into an event" }).click();
-    await page.getByLabel("First day").fill("someday");
-    await expect(page.getByText("Days are dates, as in 2026-11-17.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Turn it into an event" })).toBeDisabled();
-    await page.getByLabel("First day").fill(tomorrow);
-    await page.getByLabel("Last day").fill(tomorrow);
+    await pickOnMonth(page, turnQuestion(page), tomorrow);
+    await turnQuestion(page)
+      .getByRole("button", { name: /^Last day: / })
+      .click();
+    await expect(turnQuestion(page).getByRole("heading", { name: "Last day" })).toBeVisible();
+    if (today.slice(0, 7) === tomorrow.slice(0, 7)) {
+      await expect(await dayOnMonth(page, turnQuestion(page), today)).toBeDisabled();
+    }
+    await pickOnMonth(page, turnQuestion(page), tomorrow);
+    await expect(turnQuestion(page).getByRole("heading", { name: "Last day" })).toBeHidden();
     await expect(whatChanges(page)).toContainText("The item under it stays.");
     await page.getByRole("button", { name: "Turn it into an event" }).click();
     await expect(page.getByText(`Under “${trip}”`)).toBeVisible();

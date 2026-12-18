@@ -201,10 +201,10 @@ describe("the editor's fields", () => {
     const draft = newEventDraft("2026-11-20");
 
     expect(timeFromDraft({ ...draft, startsOn: "20/11/2026" })).toEqual({
-      problem: "Days are dates, as in 2026-11-17.",
+      problem: "Pick the day it starts and the day it ends.",
     });
     expect(timeFromDraft({ ...draft, startTime: "7pm" })).toEqual({
-      problem: "Times are as in 19:00.",
+      problem: "Pick when it starts and when it ends, or All day.",
     });
     expect(timeFromDraft({ ...draft, startTime: "11:00" })).toEqual({
       problem: "An event can't end before it starts.",

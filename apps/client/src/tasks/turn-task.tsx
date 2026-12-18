@@ -2,8 +2,10 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { EventTimeFields, spacesWithCalendar } from "../calendar/event-editor";
+import { spacesWithCalendar } from "../calendar/event-editor";
 import { type EventTimeDraft, timeFromDraft } from "../calendar/events";
+import { useDayCounts } from "../capture/month-picker";
+import { EventWhenPanel } from "../capture/when-panel";
 import { Button } from "../design/buttons";
 import { text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
@@ -81,6 +83,7 @@ function TurnIntoEvent({
   const withCalendar = spacesWithCalendar(state.spaces);
   const staysInSpace = withCalendar.some(({ id }) => id === task.spaceId);
   const today = useToday();
+  const counts = useDayCounts();
   const [draft, setDraft] = useState<EventTimeDraft>(() => eventDraftOfTask(task, today));
   const [chosenSpace, setChosenSpace] = useState<string | null>(null);
   const chosen = withCalendar.find(({ id }) => id === chosenSpace) ?? withCalendar[0];
@@ -99,7 +102,7 @@ function TurnIntoEvent({
   return (
     <View style={styles.section} role="group" aria-label="Turn into an event">
       <Text style={styles.heading}>Turn this task into an event?</Text>
-      <EventTimeFields draft={draft} onChange={(changed) => setDraft({ ...draft, ...changed })} />
+      <EventWhenPanel draft={draft} today={today} counts={counts} lastDay onChange={setDraft} />
       {staysInSpace || withCalendar.length === 0 ? null : (
         <>
           <Text style={styles.line}>

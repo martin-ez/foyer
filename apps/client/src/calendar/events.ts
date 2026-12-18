@@ -120,14 +120,16 @@ export function draftOf(time: EventTime): EventTimeDraft {
  *  one an event can happen at. */
 export function timeFromDraft(draft: EventTimeDraft): EventTime | { problem: string } {
   if (!isIsoDate(draft.startsOn) || !isIsoDate(draft.endsOn)) {
-    return { problem: "Days are dates, as in 2026-11-17." };
+    return { problem: "Pick the day it starts and the day it ends." };
   }
   if (draft.allDay) {
     return readEventTime({ ...draft, startsAt: null, endsAt: null });
   }
   const startsAt = momentOf(draft.startsOn, draft.startTime);
   const endsAt = momentOf(draft.endsOn, draft.endTime);
-  if (startsAt === null || endsAt === null) return { problem: "Times are as in 19:00." };
+  if (startsAt === null || endsAt === null) {
+    return { problem: "Pick when it starts and when it ends, or All day." };
+  }
   return readEventTime({ startsOn: "", endsOn: "", startsAt, endsAt });
 }
 

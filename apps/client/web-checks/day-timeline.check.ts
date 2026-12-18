@@ -90,9 +90,6 @@ test("sticks a task without a date on a day page's timeline where it's double ta
 
   await timed(page, two).click();
   await openDetails(page, title);
-  await page.getByLabel("Time", { exact: true }).fill("4pm");
-  await expect(page.getByText("A time is hours and minutes, as in 19:00.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await page.getByLabel("Time", { exact: true }).fill("16:00");
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);

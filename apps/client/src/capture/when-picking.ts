@@ -178,9 +178,15 @@ export function eventStartingAt(draft: EventTimeDraft, time: string): EventTimeD
 }
 
 /** An event's days and times ending at `time` instead, on its first day, or on the next when that
- *  time isn't after its start, as an evening's event that ends past midnight. */
+ *  time isn't after its start, as an evening's event that ends past midnight. An event that lasts
+ *  more days, such as a trip, keeps its last day. */
 export function eventEndingAt(draft: EventTimeDraft, time: string): EventTimeDraft {
-  if (!isTimeOfDay(time) || !isTimeOfDay(draft.startTime) || !isIsoDate(draft.startsOn)) {
+  if (
+    !isTimeOfDay(time) ||
+    !isTimeOfDay(draft.startTime) ||
+    !isIsoDate(draft.startsOn) ||
+    lastsDays(draft)
+  ) {
     return { ...draft, endTime: time };
   }
   const overnight = minutesOf(time) <= minutesOf(draft.startTime);
@@ -189,6 +195,21 @@ export function eventEndingAt(draft: EventTimeDraft, time: string): EventTimeDra
     endsOn: overnight ? addDays(draft.startsOn, 1) : draft.startsOn,
     endTime: time,
   };
+}
+
+/** An event's days and times ending on `date` instead, the day it's last on, which is never
+ *  before its first. */
+export function eventEndingOn(draft: EventTimeDraft, date: string): EventTimeDraft {
+  return { ...draft, endsOn: date < draft.startsOn ? draft.startsOn : date };
+}
+
+/** Whether an event goes on past the day after its first, or into that day past the time it
+ *  started, more than an evening running past midnight does. */
+function lastsDays({ startsOn, endsOn, startTime, endTime }: EventTimeDraft): boolean {
+  if (!isIsoDate(endsOn)) return false;
+  const days = daysBetween(startsOn, endsOn);
+  if (days !== 1) return days > 1;
+  return isTimeOfDay(endTime) && minutesOf(endTime) > minutesOf(startTime);
 }
 
 const minutesInHour = 60;

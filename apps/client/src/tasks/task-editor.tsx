@@ -1,7 +1,9 @@
-import { isIsoDate, isTimeOfDay, limitItemTitle } from "@foyer/shared";
+import { limitItemTitle } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useDayCounts } from "../capture/month-picker";
+import { TaskWhenPanel } from "../capture/when-panel";
 import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text, textState } from "../design/styles";
@@ -11,18 +13,15 @@ import { useToday } from "../shell/today";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { ArchivedItem } from "./archived-item";
 import { Checkbox } from "./checkbox";
-import { RepeatPicker } from "./repeat-picker";
-import { firstDateOf, type RepeatChoice, repeatProblem } from "./repeats";
-import { changedFields, shownFields, shownRepeat, type TaskEdits } from "./task-edits";
+import { repeatProblem } from "./repeats";
+import { changedFields, pickWhen, shownFields, shownRepeat, type TaskEdits } from "./task-edits";
 import { DeleteTask, TaskNesting } from "./task-nesting";
 import { useTick } from "./ticking";
 import { TurnTask } from "./turn-task";
 
-type TaskFieldsAsText = Pick<TaskEdits, "title" | "date" | "time">;
-
-/** A task's fields and how it repeats, to edit and save without undoing changes made elsewhere,
- *  with ways to tick it, untick done occurrences, nest, turn it and delete it after asking, then
- *  `onDeleted`. Choosing how it repeats moves its date to the rule's first day. */
+/** A task's title, when it is and how it repeats, to edit and save without undoing changes made
+ *  elsewhere, with ways to tick it, untick done occurrences, nest, turn it and delete it after
+ *  asking, then `onDeleted`. */
 export function TaskEditor({
   task,
   done,
@@ -41,27 +40,14 @@ export function TaskEditor({
   const tick = useTick();
   const [edits, setEdits] = useState<TaskEdits>({});
   const today = useToday();
+  const counts = useDayCounts();
   const archived = archivedSpaceOf(state, task);
   if (archived) return <ArchivedItem item={task} space={archived} done={done} />;
   const { title, date, time } = shownFields(task, edits);
   const repeat = shownRepeat(task, edits);
   const changes = changedFields(task, edits);
-  const datedOrToday = isIsoDate(date) ? date : today;
-  const problems = {
-    title: sync.titleProblem(title),
-    date: date !== "" && !isIsoDate(date) ? "A date is a day, as in 2026-11-17." : null,
-    time: time !== "" && !isTimeOfDay(time) ? "A time is hours and minutes, as in 19:00." : null,
-    repeat: repeatProblem(repeat, date, today),
-  };
-  const problem = problems.title ?? problems.date ?? problems.time ?? problems.repeat;
-  const edit = (field: keyof TaskFieldsAsText, value: string) =>
-    setEdits((before) => ({ ...before, [field]: value }));
-  const chooseRepeat = (choice: RepeatChoice) =>
-    setEdits((before) => {
-      const shown = before.date ?? task.date;
-      const first = firstDateOf(choice, isIsoDate(shown) ? shown : "", today);
-      return { ...before, repeat: choice, ...(first && first !== shown ? { date: first } : {}) };
-    });
+  const problems = { title: sync.titleProblem(title), repeat: repeatProblem(repeat, date, today) };
+  const problem = problems.title ?? problems.repeat;
   const save = () => {
     if (problem) return;
     const { rule, from } = changes.repeat ?? {};
@@ -87,26 +73,15 @@ export function TaskEditor({
       <Field
         label="Title"
         value={title}
-        onChangeText={(text) => edit("title", limitItemTitle(text))}
+        onChangeText={(text) => setEdits((before) => ({ ...before, title: limitItemTitle(text) }))}
         problem={problems.title}
       />
-      <Field
-        label="Date"
-        value={date}
-        onChangeText={(text) => edit("date", text)}
-        placeholder="As in 2026-11-17"
-        problem={problems.date}
+      <TaskWhenPanel
+        when={{ date, time, repeat }}
+        today={today}
+        counts={counts}
+        onChange={(picked) => setEdits((before) => pickWhen(task, before, picked, today))}
       />
-      {date === "" ? null : (
-        <Field
-          label="Time"
-          value={time}
-          onChangeText={(text) => edit("time", text)}
-          placeholder="As in 19:00, or none"
-          problem={problems.time}
-        />
-      )}
-      <RepeatPicker choice={repeat} date={datedOrToday} onChange={chooseRepeat} />
       {problems.repeat ? <Text style={styles.problem}>{problems.repeat}</Text> : null}
       <View style={styles.row}>
         <Button

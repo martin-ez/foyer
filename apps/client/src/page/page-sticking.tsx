@@ -3,13 +3,16 @@ import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { EventTimeFields, spacesWithCalendar } from "../calendar/event-editor";
+import { spacesWithCalendar } from "../calendar/event-editor";
 import { type EventTimeDraft, nextHourDraft, timeFromDraft } from "../calendar/events";
+import { useDayCounts } from "../capture/month-picker";
+import { EventWhenPanel } from "../capture/when-panel";
 import { Button } from "../design/buttons";
 import { Motion } from "../design/motion-value";
 import { text } from "../design/styles";
 import { paces, spacing } from "../design/tokens";
 import { Sheet, SheetBody, SheetHeading } from "../shell/sheets";
+import { useToday } from "../shell/today";
 import { useOfferUndo } from "../shell/undo-message";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { BlankSticker, Sticking, StickList } from "./blank-sticker";
@@ -227,13 +230,15 @@ function NewEventTime({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<EventTimeDraft>(() => nextHourDraft());
+  const today = useToday();
+  const counts = useDayCounts();
   const time = timeFromDraft(draft);
   const problem = problemOf(title) ?? ("problem" in time ? time.problem : null);
   return (
     <Sheet label="When it happens" onClose={onClose}>
       <SheetHeading title={`When is “${title.trim()}”?`} onClose={onClose} />
       <SheetBody>
-        <EventTimeFields draft={draft} onChange={(changed) => setDraft({ ...draft, ...changed })} />
+        <EventWhenPanel draft={draft} today={today} counts={counts} lastDay onChange={setDraft} />
         {problem ? <Text style={text.detail}>{problem}</Text> : null}
         <View style={styles.row}>
           <Button

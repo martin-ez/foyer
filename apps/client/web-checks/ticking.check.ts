@@ -12,6 +12,7 @@ import {
   itemLayer,
   openSpaceOfItsOwn,
   openTaskDetails,
+  pickTaskWhen,
   sameMemberOnAnotherDevice,
   taskRow,
   todayInBrowser,
@@ -55,7 +56,7 @@ test(
   async ({ page }, testInfo) => {
     const title = await addTask(page);
     await openTaskDetails(page, title);
-    await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
+    await pickTaskWhen(page, await todayInBrowser(page));
     await page.getByRole("button", { name: "Save" }).click();
     await closeDetails(page, title);
 

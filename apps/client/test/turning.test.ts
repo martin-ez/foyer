@@ -214,13 +214,15 @@ describe("whyNotAnEvent", () => {
   it("refuses while no space has a Google calendar, whatever the time", () => {
     const refusal = "Events go in spaces with a Google calendar, and none has one yet.";
     expect(whyNotAnEvent([], allDay)).toBe(refusal);
-    expect(whyNotAnEvent([], { problem: "Times are as in 19:00." })).toBe(refusal);
+    expect(
+      whyNotAnEvent([], { problem: "Pick when it starts and when it ends, or All day." }),
+    ).toBe(refusal);
   });
 
   it("gives the time's problem once a space has a calendar", () => {
-    expect(whyNotAnEvent([personal], { problem: "Times are as in 19:00." })).toBe(
-      "Times are as in 19:00.",
-    );
+    expect(
+      whyNotAnEvent([personal], { problem: "Pick when it starts and when it ends, or All day." }),
+    ).toBe("Pick when it starts and when it ends, or All day.");
   });
 
   it("lets a task with a valid time become an event in a space with a calendar", () => {

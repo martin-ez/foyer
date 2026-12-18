@@ -17,12 +17,14 @@ import {
   createSpaceOfItsOwn,
   detailsOf,
   documentLine,
+  expectTaskDay,
   itemLayer,
   lyingStill,
   openDetails,
   openFromDocument,
   openFromList,
   openSpaceOfItsOwn,
+  pickTaskWhen,
   taskRow,
   todayInBrowser,
   viewTitle,
@@ -239,7 +241,7 @@ test("changes a task's details from its head, and opens them again from its date
   await openDetails(page, title);
   await saveScreenshot(page, testInfo, "item-details");
 
-  await detailsOf(page, title).getByLabel("Date", { exact: true }).fill("2031-03-14");
+  await pickTaskWhen(page, "2031-03-14");
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(
@@ -249,9 +251,7 @@ test("changes a task's details from its head, and opens them again from its date
   await itemLayer(page, title)
     .getByText(/ · any time$/)
     .click();
-  await expect(detailsOf(page, title).getByLabel("Date", { exact: true })).toHaveValue(
-    "2031-03-14",
-  );
+  await expectTaskDay(page, "2031-03-14");
   await closeItem(page, title);
   await saved(page);
 });

@@ -3,11 +3,14 @@ import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useDayCounts } from "../capture/month-picker";
+import { EventWhenPanel } from "../capture/when-panel";
 import { Button, RoundButton } from "../design/buttons";
 import { Field } from "../design/field";
 import { band, text, textState } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { useHousehold } from "../shell/household";
+import { useToday } from "../shell/today";
 import { archivedSpaceOf } from "../sync/household-sync";
 import { ArchivedItem } from "../tasks/archived-item";
 import { Checkbox } from "../tasks/checkbox";
@@ -56,6 +59,8 @@ export function EventEditor({
   const [edits, setEdits] = useState<EventEdits>({});
   const [picked, setPicked] = useState<string | null>(null);
   const last = useLastEventSpace(event === undefined);
+  const today = useToday();
+  const counts = useDayCounts();
   const archived = event && archivedSpaceOf(state, event);
   if (event && archived) return <ArchivedItem item={event} space={archived} />;
   const spaceId =
@@ -76,7 +81,6 @@ export function EventEditor({
     setEdits((before) => ({ ...before, ...more }));
     if (!event && more.title !== undefined) onTitle?.(more.title);
   };
-  const editTime = (more: Partial<EventTimeDraft>) => edit({ time: { ...draft, ...more } });
 
   const save = () => {
     if (problem || "problem" in chosen) return;
@@ -121,7 +125,13 @@ export function EventEditor({
         onChangeText={(text) => edit({ description: limitItemDescription(text) })}
         multiline
       />
-      <EventTimeFields draft={draft} onChange={editTime} />
+      <EventWhenPanel
+        draft={draft}
+        today={today}
+        counts={counts}
+        lastDay
+        onChange={(time) => edit({ time })}
+      />
       {event ? (
         <Text style={styles.line}>In {spaceOf?.name ?? "a space"}</Text>
       ) : (
@@ -194,60 +204,6 @@ export function useLastEventSpace(wanted: boolean): string | null {
     };
   }, [wanted]);
   return last;
-}
-
-/** The fields of an event's time: whether it's all day, its first and last days, and unless it's
- *  all day, when it starts and ends. */
-export function EventTimeFields({
-  draft,
-  onChange,
-}: {
-  draft: EventTimeDraft;
-  onChange: (changed: Partial<EventTimeDraft>) => void;
-}) {
-  return (
-    <>
-      <Checkbox checked={draft.allDay} label="All day" onChange={(allDay) => onChange({ allDay })}>
-        <Text style={styles.line}>All day</Text>
-      </Checkbox>
-      <View style={styles.row}>
-        <Field
-          label="First day"
-          style={styles.half}
-          value={draft.startsOn}
-          onChangeText={(startsOn) => onChange({ startsOn })}
-          placeholder="As in 2026-11-17"
-        />
-        {draft.allDay ? null : (
-          <Field
-            label="Starts at"
-            style={styles.half}
-            value={draft.startTime}
-            onChangeText={(startTime) => onChange({ startTime })}
-            placeholder="As in 19:00"
-          />
-        )}
-      </View>
-      <View style={styles.row}>
-        <Field
-          label="Last day"
-          style={styles.half}
-          value={draft.endsOn}
-          onChangeText={(endsOn) => onChange({ endsOn })}
-          placeholder="As in 2026-11-17"
-        />
-        {draft.allDay ? null : (
-          <Field
-            label="Ends at"
-            style={styles.half}
-            value={draft.endTime}
-            onChangeText={(endTime) => onChange({ endTime })}
-            placeholder="As in 20:00"
-          />
-        )}
-      </View>
-    </>
-  );
 }
 
 const styles = StyleSheet.create({

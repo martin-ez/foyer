@@ -13,6 +13,7 @@ import { type DayCounts, MonthPicker } from "./month-picker";
 import { TimeField } from "./time-field";
 import {
   eventEndingAt,
+  eventEndingOn,
   eventOnDay,
   eventStartingAt,
   offerOf,
@@ -121,20 +122,52 @@ export function TaskWhenPanel({
   );
 }
 
-/** When an event is, picked on Foyer's own month, with its start and end under it, or All day.
- *  Picking a day moves the event, moving its start moves its end with it, and an end that isn't
- *  after the start is on the next day. All day keeps it to the day picked. */
+/** When an event is, on Foyer's own month, with its start and end, or All day. Picking a day or a
+ *  start moves the whole event; an end not after the start is on the next day. `lastDay` adds a
+ *  month to pick its last day, no earlier than its first; without it, All day keeps to one day. */
 export function EventWhenPanel({
   draft,
   today,
   counts,
+  lastDay = false,
   onChange,
 }: {
   draft: EventTimeDraft;
   today: string;
   counts: DayCounts;
+  lastDay?: boolean;
   onChange: (draft: EventTimeDraft) => void;
 }) {
+  const [pane, setPane] = useState<"month" | "last">("month");
+
+  if (pane === "last") {
+    return (
+      <View>
+        <PaneHead
+          back={chipDay(draft.startsOn, today)}
+          backLabel="Back to the first day"
+          title="Last day"
+          onBack={() => setPane("month")}
+        />
+        <MonthPicker
+          picked={draft.endsOn}
+          today={today}
+          counts={counts}
+          earliest={draft.startsOn}
+          onPick={(date) => {
+            onChange(eventEndingOn(draft, date));
+            setPane("month");
+          }}
+        />
+      </View>
+    );
+  }
+  const allDay = (on: boolean): EventTimeDraft => {
+    if (lastDay) return { ...draft, allDay: on };
+    return on
+      ? { ...draft, allDay: on, endsOn: draft.startsOn }
+      : eventEndingAt({ ...draft, allDay: on }, draft.endTime);
+  };
   return (
     <View>
       <MonthPicker
@@ -161,18 +194,17 @@ export function EventWhenPanel({
             />
           </>
         )}
+        {lastDay ? (
+          <Button
+            title={`Until ${chipDay(draft.endsOn, today)}`}
+            accessibilityLabel={`Last day: ${chipDay(draft.endsOn, today)}`}
+            picture="calendar"
+            small
+            onPress={() => setPane("last")}
+          />
+        ) : null}
         <View style={styles.end}>
-          <Checkbox
-            checked={draft.allDay}
-            label="All day"
-            onChange={(allDay) =>
-              onChange(
-                allDay
-                  ? { ...draft, allDay, endsOn: draft.startsOn }
-                  : eventEndingAt({ ...draft, allDay }, draft.endTime),
-              )
-            }
-          >
+          <Checkbox checked={draft.allDay} label="All day" onChange={(on) => onChange(allDay(on))}>
             <Text style={text.smallButton}>All day</Text>
           </Checkbox>
         </View>

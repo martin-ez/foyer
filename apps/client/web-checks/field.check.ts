@@ -52,24 +52,22 @@ test("says under a space's new name why it would be refused, until it's changed"
 });
 
 test(
-  "says under each of a task's fields why it won't save",
+  "says under a task's title why it won't save",
   { tag: oneViewport },
   async ({ page }, testInfo) => {
     await openSpaceOfItsOwn(page);
     const title = await addTask(page);
     await openTaskDetails(page, title);
     const blank = page.getByText("A title can't be blank.");
-    const notADay = page.getByText("A date is a day, as in 2026-11-17.");
+    const save = page.getByRole("button", { name: "Save" });
 
     await page.getByRole("textbox", { name: "Title", exact: true }).fill("");
-    await page.getByRole("textbox", { name: "Date", exact: true }).fill("tomorrow");
     await expect(blank).toBeVisible();
-    await expect(notADay).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+    await expect(save).toBeDisabled();
     await saveScreenshot(page, testInfo, "field-task-refused");
 
-    await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill(`${title} too`);
     await expect(blank).toBeHidden();
-    await expect(notADay).toBeVisible();
+    await expect(save).toBeEnabled();
   },
 );

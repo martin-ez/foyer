@@ -3,6 +3,8 @@ import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { TimeField } from "../capture/time-field";
+import { eventEndingAt, eventStartingAt } from "../capture/when-picking";
 import { Button, RoundButton } from "../design/buttons";
 import { Field } from "../design/field";
 import { band, text, textState } from "../design/styles";
@@ -11,7 +13,7 @@ import { describeDay, describeTime } from "../page/calendar-date";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
 import { Checkbox } from "../tasks/checkbox";
 import { doneTasks } from "../tasks/task-lists";
-import { timeFromDraft } from "./events";
+import { type EventTimeDraft, timeFromDraft } from "./events";
 import { keepLastSpace, readLastSpace } from "./last-space";
 
 type Adding = "task" | "event";
@@ -38,11 +40,12 @@ export function AddToDay({
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [allDay, setAllDay] = useState(tapped === null);
-  const [times, setTimes] = useState(() =>
-    tapped === null
-      ? { startTime: "09:00", endTime: "10:00" }
-      : { startTime: timeOfDay(tapped), endTime: timeOfDay(Math.min(tapped + 60, 23 * 60 + 59)) },
-  );
+  const [draft, setDraft] = useState<EventTimeDraft>(() => {
+    const day = { allDay: false, startsOn: date, endsOn: date };
+    return tapped === null
+      ? { ...day, startTime: "09:00", endTime: "10:00" }
+      : eventStartingAt({ ...day, startTime: "", endTime: "" }, timeOfDay(tapped));
+  });
   const where = `${describeDay(date)}${tapped === null ? "" : ` at ${describeTime(tapped)}`}`;
   const [last, setLast] = useState<string | null>(null);
   useEffect(() => {
@@ -60,7 +63,7 @@ export function AddToDay({
     [picked, last].find((id) => spaces.some((space) => space.id === id)) ?? spaces[0]?.id ?? null;
   const time = allDay
     ? ({ allDay: true, startsOn: date, endsOn: date } as const)
-    : timeFromDraft({ allDay: false, startsOn: date, endsOn: date, ...times });
+    : timeFromDraft(draft);
   const titleProblem = sync.titleProblem(title);
   const otherProblem =
     ("problem" in time ? time.problem : null) ??
@@ -115,19 +118,18 @@ export function AddToDay({
             </Checkbox>
             {allDay ? null : (
               <>
-                <Field
+                <TimeField
                   label="Starts at"
-                  style={styles.time}
-                  value={times.startTime}
-                  onChangeText={(startTime) => setTimes({ ...times, startTime })}
-                  placeholder="As in 19:00"
+                  time={draft.startTime}
+                  onChange={(time) => setDraft(eventStartingAt(draft, time))}
                 />
-                <Field
+                <Text style={text.smallButton} aria-hidden>
+                  –
+                </Text>
+                <TimeField
                   label="Ends at"
-                  style={styles.time}
-                  value={times.endTime}
-                  onChangeText={(endTime) => setTimes({ ...times, endTime })}
-                  placeholder="As in 20:00"
+                  time={draft.endTime}
+                  onChange={(time) => setDraft(eventEndingAt(draft, time))}
                 />
               </>
             )}
@@ -197,6 +199,5 @@ const styles = StyleSheet.create({
   line: text.detail,
   title: text.entry,
   task: { paddingVertical: spacing.extraSmall },
-  time: { flex: 1, minWidth: 120 },
   problem: { ...text.detail, ...textState.alert },
 });

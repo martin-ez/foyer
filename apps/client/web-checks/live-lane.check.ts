@@ -29,6 +29,7 @@ import {
   openFromList,
   openSpace,
   openTaskDetails,
+  pickTaskWhen,
   stickerOf,
   taskLine,
   taskRow,
@@ -161,9 +162,7 @@ test("leaves the view's page while an item is open in front of it, and comes bac
   await openCard(alex.page, "Inbox");
   const title = await addTask(alex.page, `Shoes ${Date.now()}`);
   await openTaskDetails(alex.page, title);
-  await alex.page
-    .getByLabel("Date", { exact: true })
-    .fill(await dateOf(alex.page, dayOnlyTheLayersCheckDates));
+  await pickTaskWhen(alex.page, await dateOf(alex.page, dayOnlyTheLayersCheckDates));
   await alex.page.getByRole("button", { name: "Save" }).click();
   await closeItem(alex.page, title);
   await saved(alex.page);

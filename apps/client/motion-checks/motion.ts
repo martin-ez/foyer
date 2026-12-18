@@ -13,7 +13,14 @@ import {
   upToDateAmongTheCards,
 } from "../web-checks/moving";
 import { member } from "../web-checks/sign-in";
-import { boxOf, closeItem, dayInBrowser, openDetails, openFromList } from "../web-checks/tasks";
+import {
+  boxOf,
+  closeItem,
+  dayInBrowser,
+  openDetails,
+  openFromList,
+  pickTaskWhen,
+} from "../web-checks/tasks";
 import { type Motion, motionsIn, type TraceEvent, worstGapOf } from "./frames";
 
 /** The address of the motion checks' backend, which serves the web app as deploys export it. */
@@ -338,7 +345,7 @@ async function fill(page: Page) {
     await page.evaluate(stillFor, 300);
     await openDetails(page, title);
     await page.evaluate(stillFor, 300);
-    await page.getByLabel("Date", { exact: true }).fill((await dayInBrowser(page, days)).date);
+    await pickTaskWhen(page, (await dayInBrowser(page, days)).date);
     await page.getByRole("button", { name: "Save" }).click();
     await page.evaluate(stillFor, 300);
     await closeItem(page, title);
