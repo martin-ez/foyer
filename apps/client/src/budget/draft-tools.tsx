@@ -284,9 +284,6 @@ export function DraftBar({
   );
 }
 
-/** A field to name a draft, with `save` and Cancel, and why the household would refuse the name, as
- *  `problemWith` says, before it's saved. `onDone` is called once it's saved or cancelled; a name
- *  that doesn't change isn't sent. */
 function NameDraft({
   label,
   name,

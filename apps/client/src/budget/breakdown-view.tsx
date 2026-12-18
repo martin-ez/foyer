@@ -45,9 +45,7 @@ const strip = look.strip;
 
 /** The Budget's monthly breakdown: a strip of the month's income cut into the kinds of money going
  *  out, which opens a kind, then a heading, as a strip of its own. A wide screen adds a line per
- *  cut and keeps the strip an opened step came from above it. A draft's `document` is laid over
- *  the `plan`'s, whose figures it changes show struck through, and what it takes out is cut in
- *  dashes, unshaded. */
+ *  cut and keeps the strip an opened step came from above it. */
 export const Breakdown = memo(function Breakdown({
   document,
   plan,
@@ -56,6 +54,8 @@ export const Breakdown = memo(function Breakdown({
   wide,
 }: {
   document: BudgetDocument;
+  /** The plan a draft's `document` is laid over: the figures it changes show struck through, and
+   *  what it takes out is cut in dashes, unshaded. */
   plan?: BudgetDocument;
   currency: string;
   steps: BreakdownSteps;
@@ -515,7 +515,6 @@ function BackRow({
   );
 }
 
-/** The name of a part a draft takes out, with a line drawn through it in the Pencil's blue. */
 function TakenOutName({ name }: { name: string }) {
   const ink = useTickInk(budgetText.draft.ink);
   return <StruckTitle text={name} look={takenOutLook} ink={ink} numberOfLines={1} />;

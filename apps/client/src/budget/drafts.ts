@@ -87,7 +87,14 @@ export function layDraft(
         const { on, balance, rate } = statement;
         debtStatements.set(
           id,
-          create(DebtStatementSchema, { id, itemId: targetId, on, balance, rate, setAt: latest }),
+          create(DebtStatementSchema, {
+            id,
+            itemId: targetId,
+            on,
+            balance,
+            rate,
+            setAt: afterEveryStatement,
+          }),
         );
       }
     } else if (fields.case === "line") {
@@ -131,7 +138,6 @@ export function describeChanges(count: number): string {
   return count === 1 ? "1 change" : `${count} changes`;
 }
 
-/** The item a draft adds, with `fields` and nothing else, in the Budget space's list. */
 function addedItem(plan: BudgetPlanNow, id: string, fields: BudgetDraftItem): Item {
   return withItemFields(
     create(ItemSchema, {
@@ -144,8 +150,6 @@ function addedItem(plan: BudgetPlanNow, id: string, fields: BudgetDraftItem): It
   );
 }
 
-/** `item` with the fields a draft sets, and those its kind implies when the draft turns it into
- *  Income or a Budget, as the household does. */
 function withItemFields(item: Item, fields: BudgetDraftItem): Item {
   const next: Item = { ...item };
   if (fields.title !== undefined) next.title = fields.title;
@@ -182,8 +186,7 @@ function withLineFields(line: ListLine, fields: BudgetDraftLine): ListLine {
   return next;
 }
 
-/** A statement a draft sets counts after every statement of its day. */
-const latest = timestampFromMs(8_640_000_000_000_000);
+const afterEveryStatement = timestampFromMs(8_640_000_000_000_000);
 
 function byMade(a: BudgetDraft, b: BudgetDraft): number {
   return msOf(a.madeAt) - msOf(b.madeAt) || a.id.localeCompare(b.id);

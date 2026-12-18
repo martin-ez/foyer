@@ -3328,9 +3328,6 @@ type Drafting = {
   versions: ReadonlyMap<string, BudgetVersion>;
 };
 
-/** Applies a change to the Budget space's drafts, made by `memberId` and not yet saved, as the
- *  household would: a new draft, a draft renamed, thrown away or made the plan, and a change made
- *  or taken back in an open one. */
 function applyToDrafts(drafting: Drafting, made: Change, memberId: string): void {
   const { drafts, draftChanges } = drafting;
   const { at, change } = made;

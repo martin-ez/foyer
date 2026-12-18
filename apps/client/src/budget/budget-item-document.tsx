@@ -597,8 +597,6 @@ function RowWords({
   );
 }
 
-/** What the open draft does to the item, under its head: that it's in the draft, adds it, or takes
- *  it out, with a button to keep it in. */
 function DraftNote({
   name,
   mark,

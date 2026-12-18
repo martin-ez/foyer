@@ -113,8 +113,7 @@ export function PictureMenu({
 
 /** A title menu's items, listed under its dots, with a `heading` over them when it says whom they
  *  change things for, and a `note` under them when there's something to say about what the menu
- *  is for, such as where a space's calendar stands. `wide` as a panel, when its items say more
- *  than their titles. */
+ *  is for, such as where a space's calendar stands. */
 export function MenuItems({
   heading,
   note,
@@ -123,6 +122,7 @@ export function MenuItems({
 }: {
   heading?: string;
   note?: string;
+  /** As wide as a panel, for items that say more than their titles. */
   wide?: boolean;
   children: ReactNode;
 }) {

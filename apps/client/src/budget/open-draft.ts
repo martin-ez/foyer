@@ -2,8 +2,6 @@ import type { BudgetState } from "../sync/household-sync";
 import type { BudgetEditor } from "./budget-editing";
 import { type DraftedBudget, layDraft } from "./drafts";
 
-/** Which draft of the Budget space the device has open, if any: the device's own choice, which
- *  every view of the budget follows and nobody else sees. */
 class OpenDraft {
   #draftId: string | null = null;
   readonly #listeners = new Set<() => void>();
@@ -23,7 +21,8 @@ class OpenDraft {
   }
 }
 
-/** The draft the device has open. */
+/** Which draft of the Budget space the device has open, if any: the device's own choice, which
+ *  every view of the budget follows and nobody else sees. */
 export const openDraft = new OpenDraft();
 
 /** The draft the device has open, laid over `budget`'s plan, or null while none is, or the one
