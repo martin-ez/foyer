@@ -600,6 +600,7 @@ function TickTarget({
       cancelled: () => onPressing(false),
     },
     !fixed,
+    "never",
   );
   return (
     <View
