@@ -265,7 +265,7 @@ test("never puts the caret in a task a finger holds still and lets go, which wou
 
 test("scrolls a long list under a task a finger holds at its foot or its top, so the task lands at either end", async ({
   page,
-}) => {
+}, testInfo) => {
   const { space, boxes } = await packingList(page, 30);
   const held = boxes[1] ?? "";
   const last = taskLine(page, boxes[29] ?? "");
@@ -273,6 +273,8 @@ test("scrolls a long list under a task a finger holds at its foot or its top, so
   const down = await holdAndSlide(page, taskLine(page, held), (shelf) => shelf.y - 12);
   const foot = (await boxOf(tray(page))).y;
   await expect.poll(() => bottomOf(last)).toBeLessThan(foot);
+  await lyingStill(last);
+  await saveScreenshot(page, testInfo, "long-list-held-at-its-foot");
   await down.up();
 
   await expect(tray(page)).toBeHidden();
