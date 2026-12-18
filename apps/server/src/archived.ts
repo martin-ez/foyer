@@ -68,6 +68,7 @@ function spacesTouchedBy(change: Change["change"]): SpacesOf[] {
     case "draftRename":
     case "draftChange":
     case "draftUndoChange":
+    case "draftUndoStatement":
     case "draftDiscard":
     case "draftApply":
     case "draftFromVersion":

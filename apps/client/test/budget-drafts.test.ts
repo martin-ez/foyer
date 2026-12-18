@@ -438,7 +438,7 @@ describe("draftEditor", () => {
   ]);
 
   it("changes an item in the draft, as one action named after it", () => {
-    const sync = { changeDraft: vi.fn() };
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
 
     draftEditor(sync, drafted).setAmount("Rent", 900n);
 
@@ -457,7 +457,7 @@ describe("draftEditor", () => {
   });
 
   it("sets a Debt's balance and when an item is due in the draft", () => {
-    const sync = { changeDraft: vi.fn() };
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
     const editor = draftEditor(sync, drafted);
 
     editor.setStatement("Rent", { on: "2026-12-01", balance: 100n });
@@ -471,7 +471,7 @@ describe("draftEditor", () => {
   });
 
   it("sets who pays an item, how often it comes and its kind in the draft, its date with them when given", () => {
-    const sync = { changeDraft: vi.fn() };
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
     const editor = draftEditor(sync, drafted);
     const weekly = { frequency: "weekly" as const, interval: 1, days: [] };
 
@@ -492,7 +492,7 @@ describe("draftEditor", () => {
   });
 
   it("makes an automatic bill whose date has passed paid by hand from its next due date in the draft", () => {
-    const sync = { changeDraft: vi.fn() };
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
     const automatic = bill("Water", { date: "2026-10-01", paidByHand: false });
     const editor = draftEditor(sync, layDraft(planOf([automatic]), draft("Cheaper"), []));
 
@@ -504,7 +504,7 @@ describe("draftEditor", () => {
   });
 
   it("makes typing in the list one action in the draft", () => {
-    const sync = { changeDraft: vi.fn() };
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
 
     draftEditor(sync, drafted).editList([{ kind: "retitle", itemId: "Rent", title: "Home" }]);
 
@@ -521,10 +521,35 @@ describe("draftEditor", () => {
   });
 
   it("changes nothing in an item the draft takes out", () => {
-    const sync = { changeDraft: vi.fn() };
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
 
     draftEditor(sync, drafted).setAmount("Phone", 10n);
 
+    expect(sync.changeDraft).not.toHaveBeenCalled();
+  });
+
+  it("deletes only the statement the draft sets, taking back that alone", () => {
+    const card = bill("Card", { budgetKind: BudgetKind.DEBT });
+    const kept = create(DebtStatementSchema, { id: "kept", itemId: "Card", on: "2026-12-01" });
+    const plan = { ...planOf([card]), debtStatements: new Map([["kept", kept]]) };
+    const statement = { on: "2026-12-10", balance: 100n };
+    const setting = layDraft(plan, draft("Cheaper"), [
+      change("Card", {
+        draftId: "Cheaper",
+        ...itemFields({ case: "item", value: { amount: 5n, statement } }),
+      }),
+    ]);
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
+    const editor = draftEditor(sync, setting);
+    const [drafts] = [...setting.debtStatements.keys()].filter((id) => id !== "kept");
+    if (!drafts) throw new Error("No statement in the draft");
+
+    expect(editor.deletesStatement("kept")).toBe(false);
+    expect(editor.deletesStatement(drafts)).toBe(true);
+    editor.deleteStatement("Card", "kept");
+    editor.deleteStatement("Card", drafts);
+
+    expect(sync.undoDraftStatement.mock.calls).toEqual([["Cheaper", "Card"]]);
     expect(sync.changeDraft).not.toHaveBeenCalled();
   });
 });
@@ -541,7 +566,10 @@ describe("adding a budget item", () => {
     date: "2026-12-20",
     paidByHand: true,
   };
-  const draftSync = () => ({ changeDraft: vi.fn<HouseholdSync["changeDraft"]>() });
+  const draftSync = () => ({
+    changeDraft: vi.fn<HouseholdSync["changeDraft"]>(),
+    undoDraftStatement: vi.fn(),
+  });
   const draftWith = (calls: Parameters<HouseholdSync["changeDraft"]>[]) =>
     layDraft(
       plan,
@@ -667,7 +695,7 @@ describe("the draft open on the device", () => {
 
   it("gives what an editor changes: the plan, or the draft as it is now", () => {
     const budget = budgetWith(cheaper);
-    const sync = { changeDraft: vi.fn() };
+    const sync = { changeDraft: vi.fn(), undoDraftStatement: vi.fn() };
     const drafted = draftedOf(budget, "Cheaper");
     if (!drafted) throw new Error("No draft");
     const planSync = {
@@ -679,6 +707,7 @@ describe("the draft open on the device", () => {
       setBudgetDate: vi.fn(),
       setBudgetKind: vi.fn(),
       setDebtStatement: vi.fn(),
+      deleteDebtStatement: vi.fn(),
     };
 
     const since: BudgetState = {

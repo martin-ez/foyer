@@ -44,6 +44,11 @@ export type BudgetEditor = {
   /** What kind an item is, next due on `date` when a Budget turns into another kind. */
   setKind(itemId: string, kind: BudgetKind, date: string): void;
   setStatement(itemId: string, statement: BalanceOn): void;
+  /** Whether it can delete the statement `statementId`: any of the plan's, but in a draft only the
+   *  one the draft sets, since the plan's record what a lender said. */
+  deletesStatement(statementId: string): boolean;
+  /** Deletes the statement `statementId` of the Debt `itemId`, if it can. */
+  deleteStatement(itemId: string, statementId: string): void;
   /** Adds a budget item called `title` as one action, at the end of its kind unless `added` places
    *  it, with any words starting its document, and returns its id. */
   addItem(title: string, added: AddedBudgetItem): string;
@@ -59,6 +64,7 @@ type PlanSync = Pick<
   | "setBudgetDate"
   | "setBudgetKind"
   | "setDebtStatement"
+  | "deleteDebtStatement"
 >;
 
 /** Changes the plan of the Budget space `spaceId`. */
@@ -72,13 +78,15 @@ export function planEditor(sync: PlanSync, spaceId: string): BudgetEditor {
     setDate: (itemId, date, rule) => sync.setBudgetDate(itemId, date, rule),
     setKind: (itemId, kind, date) => sync.setBudgetKind(itemId, kind, date),
     setStatement: (itemId, statement) => sync.setDebtStatement(itemId, statement),
+    deletesStatement: () => true,
+    deleteStatement: (_itemId, statementId) => sync.deleteDebtStatement(statementId),
     addItem: (title, added) => sync.addBudgetItem(spaceId, title, added),
   };
 }
 
 /** Changes the open draft `drafted` lays over the plan, leaving alone what it takes out. */
 export function draftEditor(
-  sync: Pick<HouseholdSync, "changeDraft">,
+  sync: Pick<HouseholdSync, "changeDraft" | "undoDraftStatement">,
   drafted: DraftedBudget,
 ): BudgetEditor {
   const { draft } = drafted;
@@ -89,6 +97,8 @@ export function draftEditor(
     if (drafted.marks.get(itemId) === "removed") return;
     change(`${describe} “${titleOf(itemId)}”`, [itemChange(itemId, fields)]);
   };
+  const deletesStatement = (statementId: string) =>
+    drafted.debtStatements.has(statementId) && !drafted.plan.debtStatements.has(statementId);
   return {
     drafted,
     editList: (edits) => change("changing the list", draftListChanges(edits, drafted)),
@@ -106,6 +116,10 @@ export function draftEditor(
       item(itemId, "changing what", { budgetKind, ...(date ? { date } : {}) }),
     setStatement: (itemId, { on, balance, rate }) =>
       item(itemId, "setting the balance of", { statement: { on, balance, rate } }),
+    deletesStatement,
+    deleteStatement: (itemId, statementId) => {
+      if (deletesStatement(statementId)) sync.undoDraftStatement(draft.id, itemId);
+    },
     addItem: (title, added) => {
       const itemId = newId();
       const fields = addedItemFields(title.trim(), added, drafted);

@@ -4,6 +4,7 @@ import { DebtStatementSchema } from "@foyer/shared/gen/foyer/debt/v1/debt_pb";
 import { describe, expect, it } from "vitest";
 import {
   amountAsTyped,
+  askDeleting,
   type BudgetItemFields,
   balanceOn,
   comesMonthly,
@@ -15,6 +16,7 @@ import {
   howOftenChoices,
   howOftenOf,
   howOftenOn,
+  lastStatement,
   latestRate,
   latestStatement,
   nextDue,
@@ -187,13 +189,15 @@ describe("statementsOf", () => {
   });
 });
 
+const dated = [
+  statement("2026-12-01", 840_000, 1990),
+  statement("2026-12-10", 820_000, undefined, 1, "later"),
+  statement("2026-12-10", 810_000, undefined, 2, "last"),
+  statement("2027-01-01", 700_000, 2490),
+];
+
 describe("latestStatement and latestRate", () => {
-  const statements = [
-    statement("2026-12-01", 840_000, 1990),
-    statement("2026-12-10", 820_000, undefined, 1, "later"),
-    statement("2026-12-10", 810_000, undefined, 2, "last"),
-    statement("2027-01-01", 700_000, 2490),
-  ];
+  const statements = dated;
 
   it("count the latest on or before the day, of the same day the one set last", () => {
     expect(latestStatement(statements, today)?.id).toBe("last");
@@ -203,6 +207,32 @@ describe("latestStatement and latestRate", () => {
   it("count the earliest when all are after the day", () => {
     expect(latestStatement(statements, "2026-11-01")?.id).toBe("s-2026-12-01");
     expect(latestRate(statements, "2026-11-01")).toBe(1990);
+  });
+});
+
+describe("lastStatement", () => {
+  it("is the latest by its day, even after today, of the same day the one set last", () => {
+    const before = dated.slice(0, 3);
+
+    expect(lastStatement(dated)?.id).toBe("s-2027-01-01");
+    expect(lastStatement(before)?.id).toBe("last");
+    expect(lastStatement([])).toBeUndefined();
+  });
+});
+
+describe("askDeleting", () => {
+  it("names the statement, and the one the balance then comes from", () => {
+    const [first, , last, ahead] = dated;
+    if (!first || !last || !ahead) throw new Error("No statements");
+
+    expect(askDeleting(dated, ahead, "USD", today, null, locale)).toEqual({
+      question: "Delete the statement of $7,000 on Fri, 1 Jan 2027?",
+      detail: "The balance then comes from the statement of $8,100 on Thu 10 Dec.",
+    });
+    expect(askDeleting([first], first, "USD", today, "Lean month", locale)).toEqual({
+      question: "Delete the statement of $8,400 on Tue 1 Dec?",
+      detail: "It comes out of “Lean month”. The balance and yearly rate then read Not set.",
+    });
   });
 });
 

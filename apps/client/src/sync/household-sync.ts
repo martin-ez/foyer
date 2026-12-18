@@ -1273,6 +1273,15 @@ export class HouseholdSync {
     this.#make(`setting “${title}”'s balance`, { case: "debtSetStatement", value });
   }
 
+  /** Deletes the statement `statementId`, so a Debt's balance and rate come from the one before. */
+  deleteDebtStatement(statementId: string): void {
+    const statements = this.#state.budget?.debtStatements ?? this.#state.debtStatements;
+    const itemId = statements.get(statementId)?.itemId ?? "";
+    const title = this.#state.items.get(itemId)?.title ?? "a debt";
+    const value = { statementId };
+    this.#make(`deleting a statement of “${title}”`, { case: "debtDeleteStatement", value });
+  }
+
   /** Adds a budget item, its title trimmed, to the Budget space `spaceId` as one action: at the
    *  end of its kind, or at `position` among its kind's lines, with any `words` starting its
    *  document, and for a Debt the balance of a `statement`. Returns the item's id. */
@@ -1356,6 +1365,16 @@ export class HouseholdSync {
     const value = { draftId, targetId };
     this.#make(`taking back a change in “${this.#draftName(draftId)}”`, {
       case: "draftUndoChange",
+      value,
+    });
+  }
+
+  /** Takes back the statement an open draft sets for the Debt `itemId`, keeping its other changes
+   *  to it. */
+  undoDraftStatement(draftId: string, itemId: string): void {
+    const value = { draftId, itemId };
+    this.#make(`taking back a balance in “${this.#draftName(draftId)}”`, {
+      case: "draftUndoStatement",
       value,
     });
   }
@@ -3195,6 +3214,9 @@ export class HouseholdSync {
           }
           break;
         }
+        case "debtDeleteStatement":
+          debtStatements.delete(change.change.value.statementId);
+          break;
         case "itemSetParent": {
           const { itemId, parentId } = change.change.value;
           const item = items.get(itemId);
@@ -3374,6 +3396,7 @@ export class HouseholdSync {
         case "draftRename":
         case "draftChange":
         case "draftUndoChange":
+        case "draftUndoStatement":
         case "draftDiscard":
         case "draftApply":
         case "draftFromVersion":
@@ -3712,6 +3735,11 @@ function applyToDrafts(drafting: Drafting, made: Change, memberId: string): void
       if (open(draftId)) takeBackChange(draftChanges, draftId, targetId);
       return;
     }
+    case "draftUndoStatement": {
+      const { draftId, itemId } = change.value;
+      if (open(draftId)) takeBackStatement(draftChanges, draftId, itemId);
+      return;
+    }
     case "draftChange": {
       const { draftId, targetId, target, change: kind, fields } = change.value;
       if (!open(draftId)) return;
@@ -3828,6 +3856,21 @@ function takeBackChange(
       change.fields.value.parentId === targetId;
     if (under) changes.delete(id);
   }
+}
+
+function takeBackStatement(
+  changes: Map<string, BudgetDraftChange>,
+  draftId: string,
+  itemId: string,
+): void {
+  const taken = changeTo(changes, draftId, itemId);
+  if (taken?.fields.case !== "item" || !taken.fields.value.statement) return;
+  const value = { ...taken.fields.value, statement: undefined };
+  const left = Object.entries(value).some(
+    ([field, set]) => field !== "$typeName" && set !== undefined,
+  );
+  if (taken.change === BudgetDraftChangeKind.EDIT && !left) changes.delete(taken.id);
+  else changes.set(taken.id, { ...taken, fields: { case: "item", value } });
 }
 
 function mergedFields(

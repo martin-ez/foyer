@@ -427,6 +427,49 @@ describe("a budget draft", () => {
     expect(deletedIn(rows, RowKind.BUDGET_DRAFT_CHANGE)).toHaveLength(2);
   });
 
+  it("takes back only the statement it sets for a Debt, keeping its other changes", async () => {
+    const { device: alexDevice } = await connect(alex);
+    const { device: samDevice } = await connect(sam);
+    const budget = await budgetOf(alexDevice);
+    const card = await newItem(alexDevice, { spaceId: budget, ...car, title: "Card" });
+    const loan = await newItem(alexDevice, { spaceId: budget, ...car });
+    const draftId = await newDraft(alexDevice);
+    const addedId = newId();
+    const statement = { on: "2026-12-01", balance: 2_000_00n, rate: 1990 };
+    await pushed(alexDevice, edit(draftId, card, { amount: 50_00n, statement }));
+    await pushed(alexDevice, edit(draftId, loan, { statement }));
+    await pushed(alexDevice, add(draftId, addedId, { ...car, title: "Van", statement }));
+
+    const undo = (itemId: string) =>
+      draftChange({ case: "draftUndoStatement", value: { draftId, itemId } });
+    for (const itemId of [card, loan, addedId]) {
+      expect(await pushed(samDevice, undo(itemId))).toEqual({ committed: true });
+    }
+    expect(await pushed(samDevice, undo(card))).toEqual({ committed: true });
+    expect(await pushed(samDevice, undo(newId()))).toEqual({ committed: true });
+
+    const rows = await rowsOf(alexDevice);
+    const changes = of(rows, "budgetDraftChange");
+    expect(changes.map(({ targetId }) => targetId).sort()).toEqual([addedId, card].sort());
+    for (const { fields } of changes) {
+      expect(fields.case === "item" && fields.value.statement).toBeFalsy();
+    }
+    expect(changes.find(({ targetId }) => targetId === card)?.fields.value).toMatchObject({
+      amount: 50_00n,
+    });
+    expect(changes.find(({ targetId }) => targetId === addedId)).toMatchObject({
+      change: BudgetDraftChangeKind.ADD,
+      fields: { value: { title: "Van", amount: car.amount } },
+    });
+    expect(deletedIn(rows, RowKind.BUDGET_DRAFT_CHANGE)).toHaveLength(1);
+
+    expect(await pushed(alexDevice, apply(draftId))).toEqual({ committed: true });
+    expect(of(await rowsOf(alexDevice), "debtStatement")).toEqual([]);
+    expect(await pushed(alexDevice, undo(card))).toEqual({
+      refused: "This draft is already the plan, and changes no more.",
+    });
+  });
+
   it("is thrown away with its changes, changing nothing, but not once it's the plan", async () => {
     const { device } = await connect(alex);
     const budget = await budgetOf(device);

@@ -1,3 +1,4 @@
+import { addMonths } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
@@ -303,6 +304,55 @@ async function changeAmount(item: Locator, from: string, to: string) {
   await amount.fill(to);
   await amount.press("Enter");
 }
+
+test("deletes only the statement a draft sets, keeping the draft's other changes and the plan's statements", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const lastMonth = addMonths(await todayInBrowser(page), -1);
+  await addToBudget(page, [
+    {
+      kind: BudgetKind.DEBT,
+      title: "Card",
+      cents: 25_000n,
+      statement: { on: lastMonth, balance: 900_000n, rate: 1990 },
+    },
+  ]);
+  await openCard(page, "Budget");
+  await startDraft(page, "Cheaper");
+  const card = await openItem(page, "Debt", "Card");
+  const statement = card.getByRole("group", { name: "From a statement", exact: true });
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  await expect(statement.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  await expect(statement.getByRole("button", { name: "Delete last statement" })).toHaveCount(0);
+  await statement.getByRole("textbox", { name: "Balance", exact: true }).fill("8,400");
+  await statement.getByRole("button", { name: "Set it", exact: true }).click();
+  await changeAmount(card, "$250", "300");
+  await expect(
+    card.getByLabel(/^Balance: \$8,400 on .+, \$9,000 on .+ in the plan$/),
+  ).toBeVisible();
+
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  await statement.getByRole("button", { name: "Delete last statement", exact: true }).click();
+  const asking = page.getByRole("dialog", { name: /^Delete the statement of \$8,400 on / });
+  await expect(asking).toContainText("It comes out of “Cheaper”. The balance then comes from");
+  await asking.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(card.getByLabel(/^Balance: \$9,000 on \w+, \w+ \d+$/)).toBeVisible();
+  await expect(card.getByLabel("Amount: $300, $250 in the plan", { exact: true })).toBeVisible();
+  await saved(page);
+
+  await page.reload();
+  await upToDate(page);
+  await closeItem(page, "Card");
+  await budgetMenu(page).click();
+  await page.getByRole("menuitem", { name: /^Cheaper, by / }).click();
+  await expect(draftBar(page, "Cheaper")).toBeVisible();
+  const again = await openItem(page, "Debt", "Card");
+  await expect(again.getByLabel(/^Balance: \$9,000 on \w+, \w+ \d+$/)).toBeVisible();
+  await expect(again.getByLabel("Amount: $300, $250 in the plan", { exact: true })).toBeVisible();
+  await again.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  await expect(statement.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  await expect(statement.getByRole("button", { name: "Delete last statement" })).toHaveCount(0);
+});
 
 test("opens a bill from Today as its item's document, which shows and changes the plan while a draft is open in the Budget", async ({
   page,

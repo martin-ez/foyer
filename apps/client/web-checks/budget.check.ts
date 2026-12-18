@@ -615,6 +615,56 @@ test("changes a debt's balance and rate in place, and leaves them as they were w
   await expect(card.getByLabel("Yearly rate: 21.9%", { exact: true })).toBeVisible();
 });
 
+test("deletes a debt's last statement, asking first, so its balance comes from the one before, after a reload", async ({
+  page,
+}, testInfo) => {
+  const lastMonth = addMonths(await todayInBrowser(page), -1);
+  await addToBudget(page, [
+    {
+      kind: BudgetKind.DEBT,
+      title: "Card",
+      cents: 25000n,
+      statement: { on: lastMonth, balance: 900000n, rate: 1990 },
+    },
+  ]);
+  const card = await openFromBudget(page, "Debt", "Card");
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  const setting = card.getByRole("group", { name: "From a statement", exact: true });
+  await setting.getByRole("textbox", { name: "Balance", exact: true }).fill("8,400");
+  await setting.getByRole("button", { name: "Set it", exact: true }).click();
+  await expect(card.getByLabel(/^Balance: \$8,400 on /)).toBeVisible();
+
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  const statement = card.getByRole("group", { name: "From a statement", exact: true });
+  await saveScreenshot(page, testInfo, "budget-statement-delete");
+  await statement.getByRole("button", { name: "Delete last statement", exact: true }).click();
+  await expect(statement).toBeHidden();
+  const asking = page.getByRole("dialog", { name: /^Delete the statement of \$8,400 on / });
+  await expect(asking).toContainText("The balance then comes from the statement of $9,000 on");
+  await saveScreenshot(page, testInfo, "budget-statement-delete-asking");
+  await asking.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(asking).toBeHidden();
+  await expect(card.getByLabel(/^Balance: \$9,000 on /)).toBeVisible();
+  await saved(page);
+
+  await page.reload();
+  await upToDate(page);
+  await expect(card.getByLabel(/^Balance: \$9,000 on /)).toBeVisible();
+  await expect(card.getByLabel("Yearly rate: 19.9%", { exact: true })).toBeVisible();
+
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  await statement.getByRole("button", { name: "Delete last statement", exact: true }).click();
+  const last = page.getByRole("dialog", { name: /^Delete the statement of \$9,000 on / });
+  await expect(last).toContainText("The balance and yearly rate then read Not set.");
+  await last.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(card.getByLabel("Balance: Not set", { exact: true })).toBeVisible();
+  await expect(card.getByLabel("Yearly rate: Not set", { exact: true })).toBeVisible();
+
+  await card.getByRole("button", { name: "Set from a statement", exact: true }).click();
+  await expect(statement.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  await expect(statement.getByRole("button", { name: "Delete last statement" })).toHaveCount(0);
+});
+
 test("brings a bill paid automatically since weeks ago onto Today on its next due date once it's paid by hand, not overdue", async ({
   page,
 }, testInfo) => {
