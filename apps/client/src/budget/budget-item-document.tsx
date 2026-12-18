@@ -761,7 +761,6 @@ function StatementCard({
   statements: ReturnType<typeof statementsOf>;
   editor: BudgetEditor;
   onClose: () => void;
-  /** Asks to delete the Debt's last statement, or null when it can't be deleted from here. */
   onDelete: (() => void) | null;
 }) {
   const owed = balanceOn(fields, statements, today);
