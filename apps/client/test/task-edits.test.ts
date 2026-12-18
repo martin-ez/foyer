@@ -1,7 +1,7 @@
 import { parseRepeat } from "@foyer/shared";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { describe, expect, it } from "vitest";
-import { changedFields, shownFields, shownRepeat } from "../src/tasks/task-edits";
+import { changedFields, pickWhen, shownFields, shownRepeat } from "../src/tasks/task-edits";
 
 const fields = {
   title: "Buy milk",
@@ -97,6 +97,67 @@ describe("shownRepeat", () => {
     expect(shownRepeat(repeatingTask, { repeat: { rule: null, from: "schedule" } })).toEqual({
       rule: null,
       from: "schedule",
+    });
+  });
+});
+
+describe("pickWhen", () => {
+  const never = { rule: null, from: "schedule" as const };
+  const today = "2026-11-18";
+
+  it("edits only what was picked, so the other fields follow changes made elsewhere", () => {
+    expect(pickWhen(task, {}, { date: "2026-11-20", time: "", repeat: never }, today)).toEqual({
+      date: "2026-11-20",
+    });
+    expect(pickWhen(task, {}, { date: "2026-11-17", time: "19:00", repeat: never }, today)).toEqual(
+      { time: "19:00" },
+    );
+  });
+
+  it("keeps what the member already edited", () => {
+    const picked = { date: "2026-11-20", time: "", repeat: never };
+
+    expect(pickWhen(task, { title: "Buy milk and bread" }, picked, today)).toEqual({
+      title: "Buy milk and bread",
+      date: "2026-11-20",
+    });
+  });
+
+  it("moves the day to a newly chosen repeat's first day", () => {
+    const wednesday = { ...task, date: "2026-11-18" };
+    const repeat = { rule: weekly, from: "schedule" as const };
+
+    expect(pickWhen(wednesday, {}, { date: "2026-11-18", time: "", repeat }, today)).toEqual({
+      date: "2026-11-24",
+      repeat,
+    });
+  });
+
+  it("dates a task with no day from today once a repeat is chosen", () => {
+    const undated = { ...task, date: "" };
+    const repeat = { rule: weekly, from: "schedule" as const };
+
+    expect(pickWhen(undated, {}, { date: "", time: "", repeat }, today)).toEqual({
+      date: "2026-11-24",
+      repeat,
+    });
+  });
+
+  it("leaves the day picked when the repeat stays as it is", () => {
+    const repeat = { rule: weekly, from: "schedule" as const };
+
+    expect(pickWhen(repeatingTask, {}, { date: "2026-11-19", time: "", repeat }, today)).toEqual({
+      date: "2026-11-19",
+    });
+  });
+
+  it("takes the day, its time and the repeat away together once cleared", () => {
+    const timed = { ...repeatingTask, time: "19:00" };
+
+    expect(pickWhen(timed, {}, { date: "", time: "", repeat: never }, today)).toEqual({
+      date: "",
+      time: "",
+      repeat: never,
     });
   });
 });

@@ -18,10 +18,12 @@ import { saved, upToDate } from "./sync-status";
 import {
   addTask,
   bundleBuildTimeout,
+  chooseRepeat,
   closeItem,
   itemLayer,
   openSpaceOfItsOwn,
   openTaskDetails,
+  pickTaskWhen,
   sameMemberOnAnotherDevice,
   todayInBrowser,
   underViewTitle,
@@ -37,8 +39,7 @@ const tickThenWriting = 1_500;
 async function addTaskForToday(page: Page, time = "", days = 0): Promise<string> {
   const title = await addTask(page);
   await openTaskDetails(page, title);
-  await page.getByLabel("Date", { exact: true }).fill(await dayAfterToday(page, days));
-  if (time) await page.getByLabel("Time", { exact: true }).fill(time);
+  await pickTaskWhen(page, await dayAfterToday(page, days), time || undefined);
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);
   await saved(page);
@@ -262,8 +263,8 @@ test("puts a repeating task ticked on Today back on today when it's unticked the
   const space = await openSpaceOfItsOwn(page);
   const title = await addTask(page);
   await openTaskDetails(page, title);
-  await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
-  await page.getByRole("radio", { name: "Weekly" }).click();
+  await pickTaskWhen(page, await todayInBrowser(page));
+  await chooseRepeat(page, /^Every week on /);
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);
   await saved(page);

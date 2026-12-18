@@ -18,6 +18,7 @@ import {
   itemLayer,
   openSpaceOfItsOwn,
   openTaskDetails,
+  pickTaskWhen,
   todayInBrowser,
   viewTitle,
 } from "./tasks";
@@ -31,8 +32,7 @@ async function addTaskOnDay(page: Page, days: number, time = ""): Promise<string
   await openTaskDetails(page, title);
   const [year = 0, month = 1, day = 1] = (await todayInBrowser(page)).split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-  await page.getByLabel("Date", { exact: true }).fill(date);
-  if (time) await page.getByLabel("Time", { exact: true }).fill(time);
+  await pickTaskWhen(page, date, time || undefined);
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);
   await saved(page);

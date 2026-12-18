@@ -18,6 +18,7 @@ import {
   closeItem,
   openDetails,
   openSpaceOfItsOwn,
+  pickTaskWhen,
   stickerOf,
 } from "./tasks";
 
@@ -78,7 +79,7 @@ test("draws a task's sticker with its tick, its title and its date under it, tic
   await stickOnNotebookPage(page, notePage(page, jobs, 1), boiler, undefined, { x: 0.5, y: 0.8 });
   await stickerOf(page, plumber).click();
   await openDetails(page, plumber);
-  await page.getByLabel("Date", { exact: true }).fill(later.date);
+  await pickTaskWhen(page, later.date);
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, plumber);
 

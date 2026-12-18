@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
+import { dayOnMonth, pickOnMonth } from "./month-picker";
 import { allCardsHeading, card, onPhone, openCard, pullPaperOff, showAllCards } from "./moving";
 import { signIn } from "./sign-in";
 import { saved, upToDate } from "./sync-status";
@@ -198,6 +199,51 @@ export function detailsOf(page: Page, title: string): Locator {
   return page.getByRole("dialog", { name: new RegExp(`^(Task|Event): ${escaped(title)}$`) });
 }
 
+/** The details of the task open on a sheet, whatever its title. */
+export function taskDetails(page: Page): Locator {
+  return page.getByRole("dialog", { name: /^Task: / });
+}
+
+/** Picks `date`, as in 2026-12-15, on the month in the task's details open on a sheet, and
+ *  `time`, as in 19:00, under it if given. Save saves them. */
+export async function pickTaskWhen(page: Page, date: string, time?: string) {
+  const details = taskDetails(page);
+  await pickOnMonth(page, details, date);
+  if (time !== undefined) await details.getByLabel("Time", { exact: true }).fill(time);
+}
+
+/** The day `date`, as in 2026-12-15, on the month in the task's details open on a sheet, which
+ *  is checked while it's the day picked. */
+export function taskDay(page: Page, date: string): Promise<Locator> {
+  return dayOnMonth(page, taskDetails(page), date);
+}
+
+/** Expects `date`, as in 2026-12-15, to be the day picked on the month in the task's details
+ *  open on a sheet. */
+export async function expectTaskDay(page: Page, date: string) {
+  await expect(await taskDay(page, date)).toBeChecked();
+}
+
+/** Chooses `way` from the Repeat list under the month in the task's details open on a sheet,
+ *  such as "Every week on Tuesday" or "Never", which goes back to the month, or "Custom…", which
+ *  opens every way a task can repeat. */
+export async function chooseRepeat(page: Page, way: string | RegExp) {
+  const details = taskDetails(page);
+  await details.getByRole("button", { name: /^Repeat: / }).click();
+  await details
+    .getByRole("radiogroup", { name: "Repeat", exact: true })
+    .getByRole("radio", { name: way, exact: true })
+    .click();
+}
+
+/** Goes back to the month from Custom, in the task's details open on a sheet. */
+export async function backFromCustom(page: Page) {
+  const details = taskDetails(page);
+  await details.getByRole("button", { name: "Back to Repeat" }).click();
+  await details.getByRole("button", { name: "Back to the month" }).click();
+  await expect(details.getByRole("button", { name: /: show the year$/ })).toBeVisible();
+}
+
 /** Opens the details of the item `title`, open in front of the view, on a sheet: its fields, and
  *  ways to tick, nest, move, turn and delete it. */
 export async function openDetails(page: Page, title: string) {
@@ -366,8 +412,7 @@ export async function addDatedTask(
 ): Promise<string> {
   await addTask(page, title);
   await openTaskDetails(page, title);
-  await page.getByLabel("Date", { exact: true }).fill(date);
-  if (time) await page.getByLabel("Time", { exact: true }).fill(time);
+  await pickTaskWhen(page, date, time || undefined);
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);
   await saved(page);

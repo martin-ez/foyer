@@ -1,15 +1,7 @@
 import { limitItemDescription, limitItemTitle, newId } from "@foyer/shared";
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import {
-  type ComponentRef,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   type HostInstance,
@@ -22,7 +14,6 @@ import {
   type TextInputKeyPressEvent,
   View,
 } from "react-native";
-import { countsByDay } from "../calendar/day-stickers";
 import { useLastEventSpace } from "../calendar/event-editor";
 import { type EventTimeDraft, nextHourDraft, timeFromDraft } from "../calendar/events";
 import { keepLastSpace } from "../calendar/last-space";
@@ -56,6 +47,7 @@ import {
   whenProblem,
 } from "./capture-start";
 import { type SpaceChip, useLandings } from "./landings";
+import { useDayCounts } from "./month-picker";
 import { listenForPastes } from "./pastes";
 import { addedQuickly, asOneLine, changedBetween, listedLines, pastedLines } from "./sending";
 import { EventWhenPanel, TaskWhenPanel } from "./when-panel";
@@ -110,10 +102,7 @@ export function CaptureSheet({ start, onClose }: { start: CaptureStart; onClose:
   const lastLanded = useRef<string | null>(null);
   const lastEvent = useLastEventSpace(kind === "event");
   const { wide } = useLayout();
-  const counts = useMemo(
-    () => countsByDay(state.items.values(), state.stickers.values()),
-    [state.items, state.stickers],
-  );
+  const counts = useDayCounts();
   const line = useRef<ComponentRef<typeof TextInput>>(null);
   const detailsLine = useRef<ComponentRef<typeof TextInput>>(null);
   const sheetBox = useRef<HostInstance>(null);

@@ -8,6 +8,7 @@ import {
   dayInBrowser,
   openDetails,
   openFromList,
+  pickTaskWhen,
   stickerOf,
 } from "../web-checks/tasks";
 import { captureTasks, inView, openHousehold, restingBoxOf, test, untilStill } from "./motion";
@@ -34,8 +35,7 @@ test("glides a sticker someone else carries on the day's page", async ({
   await untilStill(page);
   await openDetails(page, carriedTask);
   await untilStill(page);
-  await page.getByLabel("Date", { exact: true }).fill((await dayInBrowser(page, 0)).date);
-  await page.getByLabel("Time", { exact: true }).fill("09:00");
+  await pickTaskWhen(page, (await dayInBrowser(page, 0)).date, "09:00");
   await page.getByRole("button", { name: "Save" }).click();
   await untilStill(page);
   await closeItem(page, carriedTask);

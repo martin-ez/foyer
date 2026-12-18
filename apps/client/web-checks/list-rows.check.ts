@@ -15,6 +15,7 @@ import {
   itemLayer,
   openSpace,
   openSpaceOfItsOwn,
+  pickTaskWhen,
   todayInBrowser,
 } from "./tasks";
 
@@ -96,7 +97,7 @@ test("changes a task's date from its row's second line, and its space from its r
   await expect(details).toBeVisible();
   await expect(itemLayer(page, dated)).toHaveCount(0);
   await saveScreenshot(page, testInfo, "list-row-details");
-  await details.getByLabel("Date", { exact: true }).fill(after.date);
+  await pickTaskWhen(page, after.date);
   await details.getByRole("button", { name: "Save" }).click();
   await closeDetails(page, dated);
   await expect(rowOf(page, space, dated)).toContainText(after.said);

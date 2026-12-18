@@ -198,8 +198,8 @@ export async function openWeekdayPage(
   return dayPage(page, await openDayInWeek(page, weeks, weekday));
 }
 
-/** A weekday of the week `weeks` weeks from this one, counted from Monday as 0, as a date field
- *  takes it, such as "2026-12-09", by the browser's clock. */
+/** A weekday of the week `weeks` weeks from this one, counted from Monday as 0, as an ISO date,
+ *  such as "2026-12-09", by the browser's clock. */
 export function weekdayDateInBrowser(page: Page, weeks: number, weekday: number): Promise<string> {
   return page.evaluate(
     ([ahead, day]) => {

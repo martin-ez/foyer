@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { outMilliseconds } from "../calendar/calendar-moves";
-import { describeCounts } from "../calendar/day-stickers";
+import { countsByDay, describeCounts } from "../calendar/day-stickers";
 import { Button } from "../design/buttons";
 import { letGo, moveAt, useReduceMotion } from "../design/motion";
 import { HandRing, Picture } from "../design/pictures";
@@ -19,6 +19,7 @@ import { colours, lines, paces, radii, sizes, spacing, travelPace } from "../des
 import { describeDay, describeMonth, monthOf } from "../page/calendar-date";
 import { pullAfterPoints } from "../page/paper-pull";
 import { ignoreTheClickAfterASwipe } from "../shell/click-after-swipe";
+import { useHousehold } from "../shell/household";
 import { pulledAway } from "../shell/sheet-place";
 import { Arrows } from "../shell/title-row";
 import {
@@ -37,6 +38,15 @@ const useNativeDriver = Platform.OS !== "web";
 /** How much is on each day, by its date, as `countsByDay` gives it. */
 export type DayCounts = ReadonlyMap<string, { tasks: number; events: number }>;
 
+/** How much the household has on each day, for the month's dots. */
+export function useDayCounts(): DayCounts {
+  const { state } = useHousehold();
+  return useMemo(
+    () => countsByDay(state.items.values(), state.stickers.values()),
+    [state.items, state.stickers],
+  );
+}
+
 type Zooming = { way: "out" | "in"; month: string };
 
 type Turning = { phase: "rest" | "held" | "out" | "in"; steps: number; heldAt: number };
@@ -48,11 +58,14 @@ export function MonthPicker({
   picked,
   today,
   counts,
+  earliest = "",
   onPick,
 }: {
   picked: string;
   today: string;
   counts: DayCounts;
+  /** Days before it are lighter and can't be picked. */
+  earliest?: string;
   onPick: (date: string) => void;
 }) {
   const reduceMotion = useReduceMotion();
@@ -292,6 +305,7 @@ export function MonthPicker({
               picked={picked}
               today={today}
               counts={counts}
+              earliest={earliest}
               onPick={onPick}
             />
           </Animated.View>
@@ -306,12 +320,14 @@ function MonthDays({
   picked,
   today,
   counts,
+  earliest,
   onPick,
 }: {
   month: string;
   picked: string;
   today: string;
   counts: DayCounts;
+  earliest: string;
   onPick: (date: string) => void;
 }) {
   const letters = useMemo(() => weekdayLetters(), []);
@@ -338,6 +354,7 @@ function MonthDays({
                   date={day}
                   picked={day === picked}
                   past={day < today}
+                  beforeEarliest={day < earliest}
                   today={day === today}
                   counts={counts.get(day)}
                   onPick={() => onPick(day)}
@@ -355,6 +372,7 @@ function Day({
   date,
   picked,
   past,
+  beforeEarliest,
   today,
   counts,
   onPick,
@@ -362,6 +380,7 @@ function Day({
   date: string;
   picked: boolean;
   past: boolean;
+  beforeEarliest: boolean;
   today: boolean;
   counts?: { tasks: number; events: number };
   onPick: () => void;
@@ -373,6 +392,7 @@ function Day({
       accessibilityRole="radio"
       aria-checked={picked}
       accessibilityLabel={[describeDay(date), ...said].join(", ")}
+      disabled={beforeEarliest}
       onPress={onPick}
       style={styles.day}
     >
@@ -383,7 +403,7 @@ function Day({
       <Text
         style={[
           text.pickerDay,
-          past ? textState.past : null,
+          past || beforeEarliest ? textState.past : null,
           today ? textState.alert : null,
           picked ? textState.reversed : null,
         ]}

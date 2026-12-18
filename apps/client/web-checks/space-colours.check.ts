@@ -11,6 +11,7 @@ import {
   openSpaceMenu,
   openSpaceOfItsOwn,
   openTaskDetails,
+  pickTaskWhen,
   todayInBrowser,
 } from "./tasks";
 
@@ -51,7 +52,7 @@ test("names each task's space in Today, beside its colour", async ({ page }, tes
   const space = await openSpaceOfItsOwn(page);
   const title = await addTask(page);
   await openTaskDetails(page, title);
-  await page.getByLabel("Date", { exact: true }).fill(await todayInBrowser(page));
+  await pickTaskWhen(page, await todayInBrowser(page));
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, title);
 

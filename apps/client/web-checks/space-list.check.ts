@@ -25,6 +25,7 @@ import {
   openSpace,
   openSpaceOfItsOwn,
   openTaskDetails,
+  pickTaskWhen,
   sameMemberOnAnotherDevice,
   taskLine,
   taskRow,
@@ -333,7 +334,7 @@ test("lists only a task's items under it, writes text under it in its document, 
   await closeItem(page, bed);
   const today = await todayInBrowser(page);
   await openTaskDetails(page, bed);
-  await page.getByLabel("Date", { exact: true }).fill(today);
+  await pickTaskWhen(page, today);
   await page.getByRole("button", { name: "Save" }).click();
   await closeItem(page, bed);
   await saved(page);
@@ -780,7 +781,7 @@ test("lists a space's tasks for today in Today in the order of its list", {
   const second = await addTask(page, `Feed the cat ${Date.now()}`);
   for (const title of [first, second]) {
     await openTaskDetails(page, title);
-    await page.getByLabel("Date", { exact: true }).fill(today);
+    await pickTaskWhen(page, today);
     await page.getByRole("button", { name: "Save" }).click();
     await closeItem(page, title);
   }

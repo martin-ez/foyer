@@ -6,6 +6,7 @@ import {
   dotsForDay,
   dotsForMonth,
   eventEndingAt,
+  eventEndingOn,
   eventOnDay,
   eventStartingAt,
   monthGrid,
@@ -329,6 +330,35 @@ describe("eventEndingAt", () => {
       endsOn: "2026-12-13",
       endTime: "00:30",
     });
+  });
+
+  it("keeps the last day of an event that lasts more days", () => {
+    const trip = { ...draft, endsOn: "2026-12-14", endTime: "18:00" };
+    const intoTheNextDay = { ...draft, endsOn: "2026-12-13", endTime: "20:00" };
+
+    expect(eventEndingAt(trip, "09:00")).toEqual({ ...trip, endTime: "09:00" });
+    expect(eventEndingAt(intoTheNextDay, "17:00")).toEqual({
+      ...intoTheNextDay,
+      endTime: "17:00",
+    });
+  });
+});
+
+describe("eventEndingOn", () => {
+  const draft: EventTimeDraft = {
+    allDay: true,
+    startsOn: "2026-12-12",
+    endsOn: "2026-12-12",
+    startTime: "09:00",
+    endTime: "10:00",
+  };
+
+  it("ends an event on the day picked", () => {
+    expect(eventEndingOn(draft, "2026-12-14")).toEqual({ ...draft, endsOn: "2026-12-14" });
+  });
+
+  it("never ends an event before its first day", () => {
+    expect(eventEndingOn(draft, "2026-12-10")).toEqual(draft);
   });
 });
 

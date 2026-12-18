@@ -34,8 +34,8 @@ export type ButtonLook = "ink" | "pencil" | "reversed" | "paper" | "bare" | "lin
 export type ButtonPicture = "add" | "close";
 
 /** What a button shows before its words: a plus or a cross, or a page with a plus, to add one,
- *  or a clock or the mark of repeating, for a time or how something repeats. */
-export type WordsPicture = ButtonPicture | "addPage" | "clock" | "repeat";
+ *  or a calendar, a clock or the mark of repeating, for a day, a time or how something repeats. */
+export type WordsPicture = ButtonPicture | "addPage" | "calendar" | "clock" | "repeat";
 
 /** A button named by its title: ink for the one thing to do where people look, such as Move it,
  *  and pencil, the default, for every other choice. A `small` one, such as Today among a view's
