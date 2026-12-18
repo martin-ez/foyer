@@ -17,8 +17,7 @@ test.beforeEach(async ({ page }) => {
 
 type Touch = { x: number; y: number };
 
-/** Where a finger touches to swipe `sheet` once it lies still: in the middle of what shows of it. */
-async function middleOf(page: Page, sheet: Locator): Promise<Touch> {
+async function restingMiddleOf(page: Page, sheet: Locator): Promise<Touch> {
   const box = await restingBoxOf(page, sheet);
   const screen = page.viewportSize() ?? { width: 0, height: 0 };
   const left = Math.max(box.x, 0);
@@ -26,13 +25,10 @@ async function middleOf(page: Page, sheet: Locator): Promise<Touch> {
   return { x: (left + right) / 2, y: box.y + Math.min(box.height, screen.height - box.y) / 2 };
 }
 
-/** Where a finger touches the screen's `side` edge, as high as `at`. */
 function edgeBeside(page: Page, side: "left" | "right", at: Touch): Touch {
   return { x: side === "left" ? 4 : (page.viewportSize()?.width ?? 0) - 4, y: at.y };
 }
 
-/** Swipes sideways with one finger from `from`, `shareOfWidth` of the screen's width, to the right
- *  when it's more than 0, slowly or as a flick, doing `meanwhile` before the finger lifts. */
 async function swipe(
   page: Page,
   from: Touch,
@@ -59,9 +55,7 @@ async function swipe(
   await touch.detach();
 }
 
-/** Swipes as `swipe` does, again if need be, until `brought` shows: a view's paper takes no swipe
- *  until it has come in, even where it lies still before then. */
-async function swipeUntil(page: Page, from: Touch, shareOfWidth: number, brought: Locator) {
+async function swipeUntilBrought(page: Page, from: Touch, shareOfWidth: number, brought: Locator) {
   await expect(async () => {
     await swipe(page, from, shareOfWidth);
     await expect(brought).toBeVisible({ timeout: 5_000 });
@@ -84,7 +78,7 @@ test("swipes the Calendar's day page along to the next day and back, the list pr
   const today = dayPage(page, await describeDayInBrowser(page, 0));
   await expect(today).toBeVisible();
   if (!phone) await expect(dayTasks(page, "today").getByText(task)).toBeVisible();
-  const middle = await middleOf(page, today);
+  const middle = await restingMiddleOf(page, today);
   const fromRight = phone ? edgeBeside(page, "right", middle) : middle;
 
   await swipe(page, fromRight, -0.25, {
@@ -119,7 +113,7 @@ test("catches the Calendar's day page under a finger as it goes along, so a quic
   else await show(page, "Day");
   const today = dayPage(page, await describeDayInBrowser(page, 0));
   await expect(today).toBeVisible();
-  const middle = await middleOf(page, today);
+  const middle = await restingMiddleOf(page, today);
 
   await swipe(page, phone ? edgeBeside(page, "right", middle) : middle, -0.6);
   await swipe(page, phone ? edgeBeside(page, "left", middle) : middle, 0.6);
@@ -135,9 +129,9 @@ test("swipes the Calendar's week and month along, to the next and back, from any
   await show(page, "Week");
   const week = page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true });
   await expect(week).toBeVisible();
-  const onWeek = await middleOf(page, week);
+  const onWeek = await restingMiddleOf(page, week);
   const nextWeek = page.getByLabel(await describeWeekInBrowser(page, 1), { exact: true });
-  await swipeUntil(page, phone ? edgeBeside(page, "right", onWeek) : onWeek, -0.6, nextWeek);
+  await swipeUntilBrought(page, phone ? edgeBeside(page, "right", onWeek) : onWeek, -0.6, nextWeek);
   await swipe(page, phone ? edgeBeside(page, "left", onWeek) : onWeek, 0.6);
   await expect(week).toBeVisible();
 
@@ -145,10 +139,15 @@ test("swipes the Calendar's week and month along, to the next and back, from any
   const month = page.getByLabel(await describeMonthInBrowser(page, 0), { exact: true });
   await expect(month).toBeVisible();
   const onMonth = phone
-    ? await middleOf(page, month)
-    : await middleOf(page, dayLabel(page, await describeDayInBrowser(page, 0)));
+    ? await restingMiddleOf(page, month)
+    : await restingMiddleOf(page, dayLabel(page, await describeDayInBrowser(page, 0)));
   const lastMonth = page.getByLabel(await describeMonthInBrowser(page, -1), { exact: true });
-  await swipeUntil(page, phone ? edgeBeside(page, "left", onMonth) : onMonth, 0.6, lastMonth);
+  await swipeUntilBrought(
+    page,
+    phone ? edgeBeside(page, "left", onMonth) : onMonth,
+    0.6,
+    lastMonth,
+  );
   await swipe(page, phone ? edgeBeside(page, "right", onMonth) : onMonth, -0.2, { flick: true });
   await expect(month).toBeVisible();
 });
@@ -163,7 +162,7 @@ test("on a phone, a swipe from the middle of the day's page first moves it to sh
   await layPaper(page, "Day page");
   const today = dayPage(page, await describeDayInBrowser(page, 0));
   await expect(today).toBeVisible();
-  const middle = await middleOf(page, today);
+  const middle = await restingMiddleOf(page, today);
 
   await swipe(page, middle, -0.6);
   await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));

@@ -35,10 +35,9 @@ export const tapSlop = 4;
 /** How far a finger can move, in screen points, while it holds a sticker still to lift it. */
 export const holdSlop = 6;
 
-/** Lets a finger drag or tap a sticker on a page iOS zooms. Until a finger that lifts it `once
- *  held` has held it, or ever where it lifts it `never`, the page can take the touch to turn or
- *  pull, and a pinch or a pan of a zoomed page takes it whenever iOS starts one. Returns the props
- *  for the sticker's view. */
+/** Lets a finger drag or tap a sticker on a page iOS zooms. The page can take the touch to turn or
+ *  pull until a finger lifting it `once held` has held it, or always if it lifts it `never`, and
+ *  iOS takes it for a pinch or a pan of a zoomed page. Returns the sticker's view's props. */
 export function useStickerDrag(
   gestures: StickerGestures,
   enabled: boolean,

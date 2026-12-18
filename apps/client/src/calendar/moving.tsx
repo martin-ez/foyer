@@ -105,7 +105,7 @@ export type Moves = {
   /** How far the paper a finger swipes lies to the right, in its own widths, with the papers before
    *  and after it lying beside it: -1 once the next has come into its place, 1 the one before. */
   swiped: Animated.Value;
-  /** The view of the paper a finger swipes along, until the paper it brought in lies in its place. */
+  /** The view of the paper a finger swipes along, until the paper it brought in lies in place. */
   swiping: CalendarView | null;
   /** What a finger swiping the paper along does. */
   swipe: Swipe;
@@ -147,10 +147,9 @@ const MovesContext = createContext<Moves | null>(null);
 
 const DeskPrintingContext = createContext<DeskPrinting | null>(null);
 
-/** Moves the Calendar from the view `shown` to the next one as `go` is told, in every view that
- *  lays its papers in `Moving` and `MovingPaper` under `moves`, and prints its day in
- *  `PrintedInPlace` as `printing` says, then calls `show` where the move says, or as `go`'s `how`
- *  says otherwise. */
+/** Moves the Calendar from the view `shown` to the next one as `go` is told, in the papers laid in
+ *  `Moving` and `MovingPaper` under `moves` and the day `PrintedInPlace` under `printing`, then
+ *  calls `show` where the move says, or as `go`'s `how` says otherwise. */
 export function useCalendarMoves(
   shown: CalendarView,
   wide: boolean,
@@ -278,7 +277,6 @@ class Mover {
     },
   };
 
-  /** Stops what moves on its own. */
   stop() {
     this.#stopLanding();
     this.#stopWaiting();
@@ -303,7 +301,6 @@ class Mover {
     this.#printAgain();
   }
 
-  /** Whether the paper a swipe brought in is still being drawn under its rules. */
   #landingSwiped() {
     return this.#arrivedBySwipe && this.#phase === "turned";
   }
@@ -331,8 +328,6 @@ class Mover {
     this.gone.to(0, paces.print);
   }
 
-  /** Covers the desk's printing, which shows again under the cover, so the next day's is drawn
-   *  before it prints. */
   #unprint() {
     this.#fading = false;
     this.#unprinted = true;
@@ -340,7 +335,6 @@ class Mover {
     this.gone.set(0);
   }
 
-  /** Prints the day the Calendar arrived on, once its paper starts to lie in its place. */
   #printArrived() {
     if (!this.#unprinted) return;
     this.#unprinted = false;
@@ -490,8 +484,6 @@ class Mover {
     this.#landing = setTimeout(() => this.#land(), landWithinMilliseconds);
   }
 
-  /** Shows `next`, whose paper a swipe brought in beside the shown one, under its rules while it's
-   *  drawn out of sight where the shown one lay, then lays it in their place as they fade. */
   #arriveSwiped(next: Going) {
     this.#arrivedBySwipe = true;
     this.turn.stopAnimation();
@@ -757,10 +749,9 @@ export function PrintedInPlace({ children }: { children: ReactNode }) {
   );
 }
 
-/** The Calendar's page of `view`, `children`, on a page of `size` whose days lie where `dayAt` says.
- *  It slides off and on as the view moves along, and coming from another span it grows out of its
- *  day's box there, or shrinks its day into where that page lay. A finger swipes it along, with the
- *  pages before and after it lying beside it, to show the one it brings in with `onView`. */
+/** The Calendar's page of `view`, `children`, on a page of `size` whose days lie where `dayAt`
+ *  says. It slides off and on as the view moves along, grows out of or shrinks into another span's
+ *  day, and follows a finger swiping it along to the page beside it, which `onView` then shows. */
 export function MovingPaper({
   view,
   onView,
@@ -931,9 +922,6 @@ export function MovingPaper({
   );
 }
 
-/** The blank page of `view`, as it's printed before anything is put on it, lying where `camera`
- *  says on a desk `width` by `height` points, `left` and `top` from the shown one's, the way a swipe
- *  brings it in, taking a touch with `catching`'s handlers. */
 const PaperBeside = memo(function PaperBeside({
   view,
   left,
@@ -968,8 +956,6 @@ const PaperBeside = memo(function PaperBeside({
   );
 });
 
-/** The view whose pages before and after it lie beside its paper, `view`'s, while a finger swipes
- *  it along, until the paper it brought in lies in its place. */
 function useBesides(moves: Moves | null, view: CalendarView): CalendarView | null {
   const swiping = moves?.swiping ?? null;
   return swiping && samePaper(swiping, view) ? swiping : null;
@@ -1002,11 +988,6 @@ type CalendarSwipes = {
   catching: GestureResponderHandlers | undefined;
 };
 
-/** How the Calendar's paper of `view` turns over to the next day as Foyer opens on a new day, and
- *  how a swipe moves it along to the one before or after, which `onView` shows: with the finger, as
- *  far as it goes, the paper's box `width` points wide sliding as a whole. `catching` takes a touch
- *  on the papers beside it, which show only as it moves, as one on the paper: it stops them where
- *  they are, or swipes along once they lie still. */
 function useCalendarSwipes(
   moves: Moves | null,
   view: CalendarView,
