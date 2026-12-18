@@ -1,0 +1,236 @@
+import { BudgetKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
+import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "./browser";
+import { addToBudget } from "./budget";
+import { onPhone, openCard } from "./moving";
+import { saveScreenshot } from "./screenshot";
+import { signIn } from "./sign-in";
+import { saved, upToDate } from "./sync-status";
+import { bundleBuildTimeout, clickWords, closeItem, itemLayer, listLines } from "./tasks";
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 120_000);
+  await signIn(page);
+  await upToDate(page);
+});
+
+function budgetMenu(page: Page) {
+  return page.getByRole("button", {
+    name: "The Budget space: its colour, drafts and earlier plans",
+    exact: true,
+  });
+}
+
+function draftBar(page: Page, name: string) {
+  return page.getByRole("region", { name: `Draft: ${name}`, exact: true });
+}
+
+function line(page: Page, kindName: string, words: string) {
+  return page
+    .getByRole("list", { name: kindName, exact: true })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("textbox") })
+    .filter({ hasText: words });
+}
+
+async function openItem(page: Page, kindName: string, title: string) {
+  await clickWords(line(page, kindName, title));
+  await page.getByRole("button", { name: `Open ${title}`, exact: true }).click();
+  const layer = itemLayer(page, title);
+  await expect(layer).toBeVisible();
+  return layer;
+}
+
+test("tries changes in a draft, leaving the plan as it is until the draft is made the plan, which can be put back", async ({
+  page,
+}, testInfo) => {
+  await addToBudget(page, [
+    { kind: BudgetKind.INCOME, title: "Pay", cents: 400_800n },
+    { kind: BudgetKind.EXPENSE, title: "Phone", cents: 8_500n },
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210_000n },
+    { kind: BudgetKind.SUBSCRIPTION, title: "Streaming", cents: 1_500n },
+    { kind: BudgetKind.SUBSCRIPTION, title: "Music", cents: 1_200n },
+  ]);
+  await openCard(page, "Budget");
+  await expect(page.getByText("$2,185 a month · 99%", { exact: true })).toBeVisible();
+
+  await budgetMenu(page).click();
+  await page.getByRole("menuitem", { name: "+ Try changes, a new draft, named" }).click();
+  await page.getByRole("textbox", { name: "The new draft's name", exact: true }).fill("Cheaper");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  const bar = draftBar(page, "Cheaper");
+  await expect(bar).toContainText("0 changes");
+  const makeIt = bar.getByRole("button", { name: "Make this the plan", exact: true });
+  await expect(makeIt).toBeDisabled();
+
+  const phone = await openItem(page, "Expenses", "Phone");
+  await phone.getByRole("button", { name: "Amount: $85", exact: true }).click();
+  const amount = phone.getByRole("textbox", { name: "Amount", exact: true });
+  await amount.fill("40");
+  await amount.press("Enter");
+  await expect(phone.getByLabel("Amount: $40, $85 in the plan", { exact: true })).toBeVisible();
+  await saveScreenshot(page, testInfo, "budget-draft-item");
+  await closeItem(page, "Phone");
+
+  await line(page, "Subscriptions", "Streaming").hover();
+  await page.getByRole("button", { name: "Move Streaming, or open its menu", exact: true }).click();
+  await page
+    .getByRole("menu", { name: "This line" })
+    .getByRole("menuitem", { name: "Delete" })
+    .click();
+  await expect.poll(() => listLines(page, "Subscriptions")).toEqual(["Streaming", "Music"]);
+  await expect(bar).toContainText("2 changes");
+  await expect(bar).toContainText("$2,212 → $2,152 going out a month");
+  await saved(page);
+  await page
+    .getByRole("group", { name: "The monthly breakdown", exact: true })
+    .getByRole("button", { name: /^Open Subscriptions, / })
+    .click();
+  const brokenDown = page.getByRole("list", { name: "Subscriptions, broken down", exact: true });
+  if (!onPhone(page)) await expect(brokenDown).toContainText("Streaming");
+  await saveScreenshot(page, testInfo, "budget-draft");
+
+  await page.reload();
+  await upToDate(page);
+  await expect(draftBar(page, "Cheaper")).toBeHidden();
+  await expect(page.getByText("$2,185 a month · 99%", { exact: true })).toBeVisible();
+  await budgetMenu(page).click();
+  const cheaper = page.getByRole("menuitem", {
+    name: /^Cheaper, by .* · 2 changes · \$2,152 out$/,
+  });
+  await expect(cheaper).toBeVisible();
+  await saveScreenshot(page, testInfo, "budget-drafts-menu");
+  await cheaper.click();
+  await expect(page.getByText("$2,185 $2,140 a month · 99%", { exact: true })).toBeVisible();
+
+  await makeIt.click();
+  const asking = page.getByRole("dialog", { name: "Change 2 items in the plan?" });
+  await asking.getByRole("button", { name: "Make it the plan", exact: true }).click();
+  await expect(bar).toBeHidden();
+  await expect(page.getByText("$2,140 a month · 99%", { exact: true })).toBeVisible();
+  await expect.poll(() => listLines(page, "Subscriptions")).toEqual(["Music"]);
+
+  await saved(page);
+  await budgetMenu(page).click();
+  await page
+    .getByRole("group", { name: "Earlier plans", exact: true })
+    .getByRole("menuitem", { name: /^Before “Cheaper”, / })
+    .click();
+  const before = draftBar(page, "Before “Cheaper”");
+  await expect(before).toContainText("2 changes");
+  await expect.poll(() => listLines(page, "Subscriptions")).toEqual(["Streaming", "Music"]);
+  await saveScreenshot(page, testInfo, "budget-earlier-plan");
+});
+
+function draftMenu(page: Page) {
+  return page.getByRole("button", {
+    name: "This draft: rename it, go back to the plan, open another draft or throw it away",
+    exact: true,
+  });
+}
+
+async function startDraft(page: Page, name: string) {
+  await budgetMenu(page).click();
+  await page.getByRole("menuitem", { name: "+ Try changes, a new draft, named" }).click();
+  await page.getByRole("textbox", { name: "The new draft's name", exact: true }).fill(name);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(draftBar(page, name)).toBeVisible();
+}
+
+test("keeps in an item a draft takes out, renames the draft, switches drafts, goes back to the plan and throws a draft away", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await addToBudget(page, [
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210_000n },
+    { kind: BudgetKind.SUBSCRIPTION, title: "Streaming", cents: 1_500n },
+  ]);
+  await openCard(page, "Budget");
+  await startDraft(page, "Cheaper");
+
+  await line(page, "Subscriptions", "Streaming").hover();
+  await page.getByRole("button", { name: "Move Streaming, or open its menu", exact: true }).click();
+  await page
+    .getByRole("menu", { name: "This line" })
+    .getByRole("menuitem", { name: "Delete" })
+    .click();
+  await expect(draftBar(page, "Cheaper")).toContainText("1 change");
+  const streaming = await openItem(page, "Subscriptions", "Streaming");
+  await expect(streaming.getByText("“Cheaper” takes it out of the plan.")).toBeVisible();
+  await streaming.getByRole("button", { name: "Keep it", exact: true }).click();
+  await expect(streaming.getByText("Changes here go to the draft “Cheaper”.")).toBeVisible();
+  await closeItem(page, "Streaming");
+  await expect(draftBar(page, "Cheaper")).toContainText("0 changes");
+
+  await draftMenu(page).click();
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
+  await page.getByRole("textbox", { name: "New name for Cheaper", exact: true }).fill("Leaner");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(draftBar(page, "Leaner")).toBeVisible();
+
+  await startDraft(page, "Bigger");
+  await draftMenu(page).click();
+  await page
+    .getByRole("group", { name: "Other drafts", exact: true })
+    .getByRole("menuitem", { name: /^Leaner, / })
+    .click();
+  await expect(draftBar(page, "Leaner")).toBeVisible();
+  await budgetMenu(page).click();
+  await expect(page.getByRole("menuitem", { name: /^Leaner, .*, open$/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Bigger, .* out$/ })).toBeVisible();
+  await budgetMenu(page).click();
+
+  await draftMenu(page).click();
+  await page.getByRole("menuitem", { name: /^Back to the plan, / }).click();
+  await expect(draftBar(page, "Leaner")).toBeHidden();
+  await budgetMenu(page).click();
+  await page.getByRole("menuitem", { name: /^Leaner, / }).click();
+
+  await draftMenu(page).click();
+  await page.getByRole("menuitem", { name: "Throw away", exact: true }).click();
+  const asking = page.getByRole("dialog", { name: "Throw away “Leaner”?" });
+  await asking.getByRole("button", { name: "Throw it away", exact: true }).click();
+  await expect(draftBar(page, "Leaner")).toBeHidden();
+  await saved(page);
+  await page.reload();
+  await upToDate(page);
+  await budgetMenu(page).click();
+  await expect(page.getByRole("menuitem", { name: /^Bigger, / })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Leaner, / })).toHaveCount(0);
+});
+
+test("says when a draft's change was dropped because its item was deleted from the plan", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await addToBudget(page, [
+    { kind: BudgetKind.EXPENSE, title: "Phone", cents: 8_500n },
+    { kind: BudgetKind.EXPENSE, title: "Rent", cents: 210_000n },
+  ]);
+  await openCard(page, "Budget");
+  await startDraft(page, "Cheaper");
+  const phone = await openItem(page, "Expenses", "Phone");
+  await phone.getByRole("button", { name: "Amount: $85", exact: true }).click();
+  const amount = phone.getByRole("textbox", { name: "Amount", exact: true });
+  await amount.fill("40");
+  await amount.press("Enter");
+  await closeItem(page, "Phone");
+  await draftMenu(page).click();
+  await page.getByRole("menuitem", { name: /^Back to the plan, / }).click();
+
+  await line(page, "Expenses", "Phone").hover();
+  await page.getByRole("button", { name: "Move Phone, or open its menu", exact: true }).click();
+  await page
+    .getByRole("menu", { name: "This line" })
+    .getByRole("menuitem", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Delete “Phone”?" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await budgetMenu(page).click();
+  await page.getByRole("menuitem", { name: /^Cheaper, / }).click();
+
+  const bar = draftBar(page, "Cheaper");
+  await expect(bar).toContainText("0 changes");
+  await expect(bar).toContainText("1 change dropped: its item was deleted from the plan");
+  await expect(bar.getByRole("button", { name: "Make this the plan" })).toBeDisabled();
+});

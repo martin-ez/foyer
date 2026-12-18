@@ -5,9 +5,11 @@ import { clipped } from "../design/styles";
 import { budgetKindColours, budgetText, lines, seeThrough } from "../design/tokens";
 
 /** A small square of a kind of budget item's shading, in its colour, as the list's headings and
- *  the breakdown show it. Screen readers skip it. */
-export function KindSwatch({ kind }: { kind: BudgetKindName }) {
-  const { swatch, corner, apart, shading, outline } = budgetText.kind;
+ *  the breakdown show it, faint and outlined in dashes for what a draft takes `out`. Screen readers
+ *  skip it. */
+export function KindSwatch({ kind, out = false }: { kind: BudgetKindName; out?: boolean }) {
+  const { swatch, corner, apart } = budgetText.kind;
+  const { shading, outline } = out ? budgetText.kind.out : budgetText.kind;
   const colour = budgetKindColours[kind];
   const pencil = seeThrough(colour, shading);
   return (
@@ -31,6 +33,7 @@ export function KindSwatch({ kind }: { kind: BudgetKindName }) {
             borderRadius: corner,
             borderWidth: lines.hairline,
             borderColor: seeThrough(colour, outline),
+            borderStyle: out ? "dashed" : "solid",
           },
         ]}
       />

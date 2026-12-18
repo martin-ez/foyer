@@ -18,6 +18,10 @@ import {
   stickerGap,
   weekPageSize,
 } from "@foyer/shared";
+import {
+  BudgetDraftChangeKind,
+  BudgetDraftTarget,
+} from "@foyer/shared/gen/foyer/budget/v1/budget_pb";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { Input, StrokeSchema, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { BudgetKind, ItemKind, RepeatFrom } from "@foyer/shared/gen/foyer/item/v1/item_pb";
@@ -607,6 +611,285 @@ describe("catching up", () => {
       const [change] = household().lastPush().changes;
       expect(change?.change.case === "debtSetStatement" && change.change.value.rate).toBe(
         undefined,
+      );
+    });
+  });
+
+  describe("the Budget space's drafts", () => {
+    const budget = { id: "019a8f4e-5c00-7000-8000-0000000000b4", name: "Budget" };
+    const rent = "019a8f4e-5c00-7000-8000-0000000000d1";
+    const card = "019a8f4e-5c00-7000-8000-0000000000d2";
+    const gym = "019a8f4e-5c00-7000-8000-0000000000d3";
+    const notes = "019a8f4e-5c00-7000-8000-0000000000e1";
+    const bill = (id: string, title: string, budgetKind = BudgetKind.EXPENSE) => ({
+      id,
+      spaceId: budget.id,
+      kind: ItemKind.BUDGET,
+      title,
+      budgetKind,
+      amount: 100_000n,
+      repeat: "FREQ=MONTHLY",
+      repeatFrom: RepeatFrom.SCHEDULE,
+      date: "2026-12-22",
+      paidByHand: true,
+    });
+    const startWithBills = (more: RowInit[] = []) =>
+      startUpToDate(
+        [
+          spaceRow(1, inbox),
+          spaceRow(2, { ...budget, kind: SpaceKind.BUDGET, colour: "ochre" }),
+          { seq: 3n, row: { case: "item", value: bill(rent, "Rent") } },
+          { seq: 4n, row: { case: "item", value: bill(card, "Credit card", BudgetKind.DEBT) } },
+          ...more,
+        ],
+        4 + more.length,
+      );
+    const kept = () => {
+      const state = sync.getState().budget;
+      if (!state) throw new Error("No Budget space");
+      return state;
+    };
+    const sent = () =>
+      household()
+        .lastPush()
+        .changes.map(({ change }) => change);
+    const edit = (targetId: string, fields: { amount?: bigint; title?: string }) => ({
+      targetId,
+      target: BudgetDraftTarget.ITEM,
+      change: BudgetDraftChangeKind.EDIT,
+      fields: { case: "item" as const, value: fields },
+    });
+    const remove = (targetId: string) => ({
+      targetId,
+      target: BudgetDraftTarget.ITEM,
+      change: BudgetDraftChangeKind.REMOVE,
+    });
+    const addGym = {
+      targetId: gym,
+      target: BudgetDraftTarget.ITEM,
+      change: BudgetDraftChangeKind.ADD,
+      fields: {
+        case: "item" as const,
+        value: { title: "Gym", budgetKind: BudgetKind.SUBSCRIPTION, amount: 4_000n },
+      },
+    };
+    const changesOf = (draftId: string) =>
+      [...kept().draftChanges.values()].filter((change) => change.draftId === draftId);
+
+    it("keeps the household's drafts, their changes and its earlier plans with the Budget", () => {
+      startWithBills([
+        {
+          seq: 5n,
+          row: { case: "budgetDraft", value: { id: "draft", name: "Cheaper", madeBy: housemate } },
+        },
+        {
+          seq: 6n,
+          row: {
+            case: "budgetDraftChange",
+            value: {
+              id: "change",
+              draftId: "draft",
+              targetId: rent,
+              target: BudgetDraftTarget.ITEM,
+              change: BudgetDraftChangeKind.REMOVE,
+            },
+          },
+        },
+        { seq: 7n, row: { case: "budgetVersion", value: { id: "version", draftName: "Move" } } },
+      ]);
+
+      expect(kept().drafts.get("draft")).toMatchObject({ name: "Cheaper", madeBy: housemate });
+      expect(kept().draftChanges.get("change")).toMatchObject({ targetId: rent });
+      expect(kept().versions.get("version")).toMatchObject({ draftName: "Move" });
+    });
+
+    it("opens a draft with its name trimmed and no changes, and shows it at once", () => {
+      startWithBills();
+
+      const draftId = sync.createDraft("  Move to Lyon ");
+
+      expect(sent()).toMatchObject([
+        { case: "draftCreate", value: { draftId, name: "Move to Lyon" } },
+      ]);
+      expect(kept().drafts.get(draftId)).toMatchObject({ name: "Move to Lyon", madeBy: me });
+      expect(changesOf(draftId)).toEqual([]);
+    });
+
+    it("sends nothing for a draft change that changes nothing", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+      const pushed = household().pushes().length;
+
+      sync.changeDraft(draftId, [], "changing the list");
+
+      expect(household().pushes()).toHaveLength(pushed);
+    });
+
+    it("says why a draft can't have a name", () => {
+      startWithBills();
+
+      expect(sync.draftNameProblem("   ")).not.toBeNull();
+      expect(sync.draftNameProblem("Cheaper")).toBeNull();
+    });
+
+    it("renames a draft, and throws one away with its changes", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+      sync.changeDraft(draftId, [remove(rent)], "taking out “Rent”");
+
+      sync.renameDraft(draftId, "Much cheaper");
+      expect(kept().drafts.get(draftId)?.name).toBe("Much cheaper");
+      sync.discardDraft(draftId);
+
+      expect(sent()).toMatchObject([{ case: "draftDiscard", value: { draftId } }]);
+      expect(kept().drafts.has(draftId)).toBe(false);
+      expect(changesOf(draftId)).toEqual([]);
+    });
+
+    it("makes changes in a draft as one action, each item's edits merged, leaving the plan as it is", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+
+      sync.changeDraft(
+        draftId,
+        [edit(rent, { amount: 90_000n }), edit(card, { title: "Card" })],
+        "changing the list",
+      );
+      sync.changeDraft(draftId, [edit(rent, { title: "Rent, new flat" })], "renaming “Rent”");
+
+      expect(
+        household()
+          .pushes()
+          .at(-2)
+          ?.changes.map(({ change }) => change),
+      ).toMatchObject([
+        { case: "draftChange", value: { draftId, targetId: rent } },
+        { case: "draftChange", value: { draftId, targetId: card } },
+      ]);
+      const [rentChange] = changesOf(draftId).filter(({ targetId }) => targetId === rent);
+      expect(changesOf(draftId)).toHaveLength(2);
+      expect(rentChange?.fields).toMatchObject({
+        case: "item",
+        value: { amount: 90_000n, title: "Rent, new flat" },
+      });
+      expect(kept().items.get(rent)).toMatchObject({ title: "Rent", amount: 100_000n });
+    });
+
+    it("takes back an item the draft adds when it takes it out, with the lines under it", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Gym");
+      const line = {
+        targetId: notes,
+        target: BudgetDraftTarget.LINE,
+        change: BudgetDraftChangeKind.ADD,
+        fields: { case: "line" as const, value: { markdown: "Near work", parentId: gym } },
+      };
+      sync.changeDraft(draftId, [addGym, line], "adding “Gym”");
+
+      sync.changeDraft(draftId, [remove(gym)], "taking out “Gym”");
+
+      expect(changesOf(draftId)).toEqual([]);
+    });
+
+    it("leaves an item the draft takes out as it is when the draft edits it", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+      sync.changeDraft(draftId, [remove(rent)], "taking out “Rent”");
+
+      sync.changeDraft(draftId, [edit(rent, { amount: 1n })], "changing “Rent”");
+
+      expect(changesOf(draftId)).toMatchObject([
+        { targetId: rent, change: BudgetDraftChangeKind.REMOVE },
+      ]);
+    });
+
+    it("takes back what a draft does to one item", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+      sync.changeDraft(draftId, [remove(rent), edit(card, { amount: 1n })], "changing the list");
+
+      sync.undoDraftChange(draftId, rent);
+
+      expect(sent()).toMatchObject([
+        { case: "draftUndoChange", value: { draftId, targetId: rent } },
+      ]);
+      expect(changesOf(draftId)).toMatchObject([{ targetId: card }]);
+    });
+
+    it("makes a draft the plan: its items added, changed and taken out, at once, and closes it", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Cheaper");
+      sync.changeDraft(
+        draftId,
+        [
+          addGym,
+          remove(card),
+          edit(rent, { amount: 90_000n }),
+          {
+            ...edit(card, {}),
+            fields: { case: "item", value: { statement: { on: "2026-12-01", balance: 1n } } },
+          },
+        ],
+        "changing the list",
+      );
+
+      sync.applyDraft(draftId);
+
+      expect(sent()).toMatchObject([{ case: "draftApply", value: { draftId } }]);
+      expect(kept().items.get(rent)?.amount).toBe(90_000n);
+      expect(kept().items.get(gym)).toMatchObject({ title: "Gym", spaceId: budget.id });
+      expect(kept().items.has(card)).toBe(false);
+      expect(kept().drafts.get(draftId)?.closedAt).toBeDefined();
+    });
+
+    it("makes a Debt's balance from a draft made the plan its latest statement", () => {
+      startWithBills();
+      const draftId = sync.createDraft("Paid down");
+      sync.changeDraft(
+        draftId,
+        [
+          {
+            ...edit(card, {}),
+            fields: { case: "item", value: { statement: { on: "2026-12-01", balance: 5_000n } } },
+          },
+        ],
+        "setting the balance of “Credit card”",
+      );
+
+      sync.applyDraft(draftId);
+
+      expect([...kept().debtStatements.values()]).toEqual([
+        expect.objectContaining({ itemId: card, on: "2026-12-01", balance: 5_000n, setBy: me }),
+      ]);
+    });
+
+    it("opens a draft that puts an earlier plan back, as of today", () => {
+      const earlier = {
+        id: "version",
+        draftName: "Cheaper",
+        plan: { items: [bill(rent, "Rent"), bill(gym, "Gym", BudgetKind.SUBSCRIPTION)] },
+      };
+      startWithBills([{ seq: 5n, row: { case: "budgetVersion", value: earlier } }]);
+
+      const draftId = sync.draftFromVersion("version", "Before “Cheaper”");
+
+      expect(sent()).toMatchObject([
+        {
+          case: "draftFromVersion",
+          value: { draftId, versionId: "version", name: "Before “Cheaper”", on: localToday() },
+        },
+      ]);
+      expect(kept().drafts.get(draftId)?.name).toBe("Before “Cheaper”");
+      const changes = changesOf(draftId);
+      expect(changes).toHaveLength(2);
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            change: BudgetDraftChangeKind.ADD,
+            fields: { case: "item", value: expect.objectContaining({ title: "Gym" }) },
+          }),
+          expect.objectContaining({ targetId: card, change: BudgetDraftChangeKind.REMOVE }),
+        ]),
       );
     });
   });

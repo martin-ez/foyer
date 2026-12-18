@@ -645,6 +645,8 @@ export const budgetText = {
     apart: 4,
     shading: 0.55,
     outline: 0.75,
+    /** The square of what a draft takes out: fainter, and outlined in dashes. */
+    out: { shading: 0.12, outline: 0.32 },
     gap: 10,
     above: 26,
     first: 8,
@@ -709,8 +711,8 @@ export const budgetText = {
       least: 4,
       corner: 5,
       apart: 5,
-      shading: { strong: 0.42, light: 0.3, faded: 0.2 },
-      outline: { strong: 0.62, light: 0.5, faded: 0.4 },
+      shading: { strong: 0.42, light: 0.3, faded: 0.2, out: 0.1 },
+      outline: { strong: 0.62, light: 0.5, faded: 0.4, out: 0.3 },
       bare: colours.outline,
       ringed: { width: lines.stroke, around: 2, corner: 7 },
       drawnOut: { height: 16, dash: 3, shading: 0.55 },
@@ -733,6 +735,29 @@ export const budgetText = {
       gap: 4,
       name: { family: "printed", weight: "medium", size: 15, colour: "strong", lineHeight: 1.3 },
       said: { family: "printed", weight: "regular", size: 15, colour: "label", lineHeight: 1.3 },
+    },
+  },
+  /** A draft laid over the plan, written in the Pencil's `ink`: what it adds or changes, the plan's
+   *  figure struck through in it beside what it changes, `smaller` beside an item's amount, and the
+   *  line through what it takes out, whose words fade to `out`. */
+  draft: {
+    ink: colours.blue,
+    struck: colours.faint,
+    out: colours.faint,
+    smaller: 13.5,
+    /** The bar over the list while a draft is open: sticker paper stuck to the surface, its pen
+     *  `pen` points before its `name`, over what it changes in `said`. */
+    bar: {
+      above: 12,
+      paddingLeft: 14,
+      paddingRight: 6,
+      paddingVertical: 10,
+      gap: 10,
+      corner: 3,
+      pen: 18,
+      name: { family: "typed", weight: "semiBold", size: 14.5, colour: "blue", lineHeight: 1.3 },
+      said: { family: "printed", weight: "regular", size: 12.5, colour: "label", lineHeight: 1.3 },
+      apart: 1,
     },
   },
 } as const satisfies {

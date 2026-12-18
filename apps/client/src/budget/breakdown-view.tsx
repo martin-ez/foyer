@@ -24,16 +24,19 @@ import {
   textStyle,
   travelPace,
 } from "../design/tokens";
+import { StruckTitle, useTickInk } from "../tasks/tick-ink";
 import { describeAmount } from "./bills";
 import {
   type BreakdownLevel,
   type BreakdownPart,
   type BreakdownStep,
   breakdownLevels,
+  type Drafted,
   stripCuts,
 } from "./breakdown";
 import type { BreakdownSteps } from "./breakdown-steps";
 import type { BudgetDocument } from "./budget-document";
+import { DraftedFigure } from "./drafted-figure";
 import { KindSwatch } from "./kind-swatch";
 import { formatShare } from "./share";
 
@@ -45,17 +48,21 @@ const strip = look.strip;
  *  cut and keeps the strip an opened step came from above it. */
 export const Breakdown = memo(function Breakdown({
   document,
+  plan,
   currency,
   steps,
   wide,
 }: {
   document: BudgetDocument;
+  /** The plan a draft's `document` is laid over: the figures it changes show struck through, and
+   *  what it takes out is cut in dashes, unshaded. */
+  plan?: BudgetDocument;
   currency: string;
   steps: BreakdownSteps;
   wide: boolean;
 }) {
   const step = useSyncExternalStore(steps.subscribe, steps.get, steps.get);
-  const levels = useMemo(() => breakdownLevels(document, step), [document, step]);
+  const levels = useMemo(() => breakdownLevels(document, step, plan), [document, step, plan]);
   const [width, setWidth] = useState(0);
   const reduce = useReduceMotion();
   const motion = useMemo(() => new Motion(1), []);
@@ -358,7 +365,13 @@ const Strip = memo(function Strip({
         const cut = cuts[index];
         if (!cut) return null;
         const tone =
-          faded && part.id !== ringed ? "faded" : oneKind && index % 2 ? "light" : "strong";
+          part.drafted.is === "removed"
+            ? "out"
+            : faded && part.id !== ringed
+              ? "faded"
+              : oneKind && index % 2
+                ? "light"
+                : "strong";
         const said = spoken ? spokenPart(part, level, currency) : undefined;
         const shading = (
           <Cut
@@ -437,7 +450,7 @@ function Cut({
   seed: string;
   width: number;
   height: number;
-  tone: "strong" | "light" | "faded";
+  tone: "strong" | "light" | "faded" | "out";
 }) {
   const colour = budgetKindColours[kind];
   const pencil = seeThrough(colour, strip.shading[tone]);
@@ -452,7 +465,13 @@ function Cut({
         faded={pencil}
         seed={seed}
       />
-      <View style={[styles.outline, { borderColor: seeThrough(colour, strip.outline[tone]) }]} />
+      <View
+        style={[
+          styles.outline,
+          tone === "out" ? styles.dashed : null,
+          { borderColor: seeThrough(colour, strip.outline[tone]) },
+        ]}
+      />
     </>
   );
 }
@@ -471,7 +490,6 @@ function BackRow({
   onBack: () => void;
 }) {
   const share = formatShare(level.amount, parent.shareOf);
-  const said = [describeAmount(level.amount, currency), ...(share ? [share] : [])].join(" · ");
   const backTo = parent.kind === null ? "all the money going out" : parent.name;
   return (
     <View style={styles.back}>
@@ -482,10 +500,24 @@ function BackRow({
         <Text role="heading" aria-level={3} style={styles.name}>
           {level.name}
         </Text>
-        {wide ? ` · ${said}` : null}
+        {wide ? (
+          <>
+            {" · "}
+            <DraftedFigure
+              figure={describeAmount(level.amount, currency)}
+              was={wasOf(level.drafted, currency)}
+            />
+            {share ? ` · ${share}` : null}
+          </>
+        ) : null}
       </Text>
     </View>
   );
+}
+
+function TakenOutName({ name }: { name: string }) {
+  const ink = useTickInk(budgetText.draft.ink);
+  return <StruckTitle text={name} look={takenOutLook} ink={ink} numberOfLines={1} />;
 }
 
 function Lines({
@@ -500,19 +532,35 @@ function Lines({
   return (
     <View style={styles.lines} role="list" aria-label={`${level.name}, broken down`}>
       {level.parts.map((part) => {
-        const share = formatShare(part.amount, level.shareOf);
+        const out = part.drafted.is === "removed";
+        const added = part.drafted.is === "added";
+        const share = out ? null : formatShare(part.amount, level.shareOf);
         const words: ReactNode = (
           <>
-            <KindSwatch kind={part.kind} />
+            <KindSwatch kind={part.kind} out={out} />
             <View style={styles.lineName}>
-              <Text style={styles.partName} numberOfLines={1}>
-                {part.name}
-              </Text>
+              {out ? (
+                <TakenOutName name={part.name} />
+              ) : (
+                <Text style={[styles.partName, added ? styles.drafted : null]} numberOfLines={1}>
+                  {part.name}
+                </Text>
+              )}
               {part.items === null ? null : (
                 <Text style={styles.count}>{itemsCount(part.items)}</Text>
               )}
             </View>
-            <Text style={styles.amount}>{describeAmount(part.amount, currency)}</Text>
+            <Text style={[styles.amount, out ? styles.outAmount : null]}>
+              {out ? (
+                describeAmount(part.amount, currency)
+              ) : (
+                <DraftedFigure
+                  figure={describeAmount(part.amount, currency)}
+                  was={wasOf(part.drafted, currency)}
+                  added={added}
+                />
+              )}
+            </Text>
             <Text style={styles.share}>{share ?? ""}</Text>
             <View style={styles.chevron}>
               {part.opens ? (
@@ -545,10 +593,20 @@ function Lines({
 }
 
 function spokenPart(part: BreakdownPart, level: BreakdownLevel, currency: string): string {
-  const share = formatShare(part.amount, level.shareOf);
   const items = part.items === null ? [] : [itemsCount(part.items)];
   const amount = `${describeAmount(part.amount, currency)} a month`;
-  return [part.name, ...items, amount, ...(share ? [share] : [])].join(", ");
+  if (part.drafted.is === "removed") {
+    return [part.name, ...items, amount, "taken out in the draft"].join(", ");
+  }
+  const share = formatShare(part.amount, level.shareOf);
+  const was = wasOf(part.drafted, currency);
+  const drafted =
+    part.drafted.is === "added" ? ["added in the draft"] : was ? [`${was} in the plan`] : [];
+  return [part.name, ...items, amount, ...(share ? [share] : []), ...drafted].join(", ");
+}
+
+function wasOf(drafted: Drafted, currency: string): string | null {
+  return drafted.is === "changed" ? describeAmount(drafted.was, currency) : null;
 }
 
 function itemsCount(items: number): string {
@@ -556,6 +614,7 @@ function itemsCount(items: number): string {
 }
 
 const lines = look.lines;
+const takenOutLook = { ...textStyle(lines.name), color: budgetText.draft.out };
 
 const styles = StyleSheet.create({
   breakdown: { gap: look.apart },
@@ -568,6 +627,9 @@ const styles = StyleSheet.create({
     borderRadius: strip.corner,
     borderWidth: lineWidths.hairline,
   },
+  dashed: { borderStyle: "dashed" },
+  drafted: { color: budgetText.draft.ink },
+  outAmount: { color: budgetText.draft.out },
   bare: {
     borderRadius: strip.corner,
     borderWidth: lineWidths.hairline,

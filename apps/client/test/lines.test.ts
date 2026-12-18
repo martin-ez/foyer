@@ -19,6 +19,7 @@ import {
   pickLines,
   pressReturn,
   stepIn,
+  strikes,
   type Typing,
   toggleStyle,
   turnInto,
@@ -304,6 +305,17 @@ describe("canStep", () => {
     expect(canStep(typing, rulesWith(), 1, "l2")).toBe(true);
     expect(canStep(typing, rulesWith(), 1, "l1")).toBe(false);
     expect(canStep(typing, rulesWith(), -1, "l2")).toBe(false);
+  });
+});
+
+describe("strikes", () => {
+  it("strikes through tasks and budget items, and nothing else", () => {
+    const line = (kind: LineKind): Line => ({ id: "l", kind, depth: 0, text: "Rent" });
+    expect(strikes(line("task"))).toBe(true);
+    expect(strikes(line("budget"))).toBe(true);
+    expect(allKinds.filter((kind) => kind !== "task").some((kind) => strikes(line(kind)))).toBe(
+      false,
+    );
   });
 });
 
