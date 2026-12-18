@@ -287,9 +287,9 @@ export class LiveLane {
     if (this.#pointer) this.#queuePoint({ ...this.#pointer, stickerId: "" });
   }
 
-  /** Enters the device's page again once the household has been sent what makes it, one of
-   *  `pageIds`, with the line its person writes in there: until then the household leaves the
-   *  device off it, as a notebook's fresh page before its note is made. */
+  /** Enters the device's page again, with the line its person writes in there, once the household
+   *  has been sent what makes it, one of `pageIds`, such as the note a notebook's fresh page
+   *  becomes: until then the household leaves the device off it. */
   pagesMade(pageIds: readonly string[]): void {
     if (this.#pageId === null || !pageIds.includes(this.#pageId) || !this.#isAt("page")) return;
     this.#sendPlace();

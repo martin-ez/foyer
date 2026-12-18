@@ -2023,14 +2023,20 @@ describe("the live lane", () => {
     expect(household().entered()).toEqual(["day:2026-11-17"]);
   });
 
-  it("enters a fresh page again once its note is sent, which the household puts it on", () => {
+  it.each<[string, (noteId: string) => void]>([
+    [
+      "something put on its page",
+      (noteId) => sync.addText(itemPageId(noteId), { x: 40, y: 40 }, 300, "Seeds to swap"),
+    ],
+    ["its title", (noteId) => sync.setTitle(noteId, "Seeds to swap")],
+  ])("enters a fresh page again once its note is sent, made by %s", (_, make) => {
     startUpToDate();
     const noteId = newId();
     const pageId = itemPageId(noteId);
     sync.startFreshNote({ noteId, spaceId: home.id });
     sync.live.enter(pageId);
 
-    sync.addText(pageId, { x: 40, y: 40 }, 300, "Seeds to swap");
+    make(noteId);
     sync.addText(pageId, { x: 40, y: 200 }, 300, "Bulbs");
 
     expect(household().entered()).toEqual([pageId, pageId]);

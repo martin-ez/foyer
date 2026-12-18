@@ -831,6 +831,19 @@ describe("the space's list the device is in", () => {
     lane.write(null);
     expect(sentSince()).toEqual([["enter", { pageId: "", listSpaceId: garden }]]);
   });
+
+  it("enters its page again with its list once what makes the page is sent, locking no list line", () => {
+    const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+    lane.connected();
+    lane.enterList(home);
+    lane.enter(today);
+    lane.write(seeds, "list");
+    sentSince();
+
+    lane.pagesMade([today]);
+
+    expect(sentSince()).toEqual([["enter", { pageId: today, listSpaceId: home }]]);
+  });
 });
 
 describe("what the device's person types", () => {
