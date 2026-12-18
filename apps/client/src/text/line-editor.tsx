@@ -1,8 +1,10 @@
 import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import {
   type ComponentRef,
-  Fragment,
+  createContext,
+  memo,
   type ReactNode,
+  use,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -59,7 +61,7 @@ import { useLineLift } from "./line-lift";
 import type { LineLift, WindowPoint } from "./line-lifting";
 import { useLineSwipe } from "./line-swipe";
 import { InScreenPoints, KindsMenu, LineHandle, LineMenuOf, WordsStrip } from "./line-tools";
-import type { LineMenu, LineTyping } from "./line-typing";
+import type { FocusRequest, LineMenu, LineTyping } from "./line-typing";
 import { isTyped, type Line, type LineKind, liftedWith, strikes, takesStyles } from "./lines";
 import { listMarkers } from "./text-groups";
 import { useTypingStrip } from "./typing-strip";
@@ -220,6 +222,12 @@ export function LineEditor({
   const { lines, caretLineId, menu, selecting } = typing;
   const [hovered, setHovered] = useState<string | null>(null);
   const phone = useLayout().device === "phone";
+  const typingNow = useRef(typing);
+  typingNow.current = typing;
+  const scaleNow = useRef(scale);
+  scaleNow.current = scale;
+  const [scaled] = useState(() => () => scaleNow.current());
+  const [hands] = useState(() => new Map<string, LineHands>());
   useTypingStrip(typing, editable && typing.focused && caretLineId !== null);
   const markers = markersOf(lines);
   const seen = useRef<ReadonlySet<string> | null>(null);
@@ -235,6 +243,9 @@ export function LineEditor({
   }, 0);
   useLayoutEffect(() => {
     seen.current = new Set(lines.map(({ id }) => id));
+    for (const lineId of hands.keys()) {
+      if (!seen.current.has(lineId)) hands.delete(lineId);
+    }
   });
   const partOf = (line: Line, index: number): Part | null => {
     if (firstFresh < 0 || index < firstFresh) return null;
@@ -274,25 +285,46 @@ export function LineEditor({
         </BesideWords>
       );
     };
-  const toolsOf = (line: Line): LineTools => ({
-    scale: toolScale,
-    handle:
+  const toolsOf = (line: Line): LineTools | null => {
+    const handle =
       editable &&
       !writers.byLine.has(line.id) &&
       !selecting &&
       (lifted === null || lifted.lineId === line.id) &&
       (menu?.lineId === line.id
         ? openFromHandle(menu)
-        : line.id === hovered || (line.id === caretLineId && !phone)),
-    menu:
+        : line.id === hovered || (line.id === caretLineId && !phone));
+    const lineMenu =
       lifted === null &&
       menu?.lineId === line.id &&
       !writers.byLine.has(line.id) &&
       !(menu.kind === "kinds" && menu.from === "strip")
         ? menu
-        : null,
-    words: lifted === null && selecting && menu === null && line.id === caretLineId,
-  });
+        : null;
+    const words = lifted === null && selecting && menu === null && line.id === caretLineId;
+    return handle || lineMenu !== null || words ? { handle, menu: lineMenu, words, typing } : null;
+  };
+  const handsOf = (lineId: string): LineHands => {
+    const kept = hands.get(lineId);
+    if (kept) return kept;
+    const made: LineHands = {
+      lift: lifting.liftOf(lineId),
+      gripTapped: lifting.gripTapped,
+      onLaidOut: (laidOut) => lifting.laidOut.set(lineId, laidOut),
+      onView: (view) => {
+        if (view) lifting.views.set(lineId, view);
+        else lifting.views.delete(lineId);
+      },
+      onHover: (over) => setHovered((was) => (over ? lineId : was === lineId ? null : was)),
+    };
+    hands.set(lineId, made);
+    return made;
+  };
+  const closingOf = (lineId: string): MovedLook => {
+    const folds = folding.has(lineId);
+    if (fold.reduce) return folds ? fading : unmoved;
+    return folding.size === 0 ? unmoved : closingLook(closing.by.get(lineId) ?? 0, folds);
+  };
   return (
     <View>
       {lines.map((line, index) => {
@@ -300,66 +332,59 @@ export function LineEditor({
         const writer = writers.byLine.get(line.id) ?? null;
         const typedLive = writer === null ? null : live(line);
         const shown = typedLive?.line ?? line;
+        const followed = after(line);
+        const request = typing.focusRequest;
         return (
-          <Fragment key={line.id}>
+          <SlotsContext
+            key={line.id}
+            value={{
+              below: below(line),
+              after: followed,
+              beside: besideOf(shown, line.id === hovered || line.id === caretLineId),
+            }}
+          >
             {around(
               line,
-              <EditedLine
+              <KeptLine
                 line={shown}
                 liveCaret={typedLive?.caret ?? null}
                 first={index === 0}
                 marker={markers[index] ?? null}
                 part={partOf(line, index)}
                 looks={looks}
-                typing={typing}
+                typing={typingNow}
                 editable={editable}
                 writer={writer}
-                writers={writers}
-                scale={scale}
+                writers={writer === null ? noWriters : writers}
+                scale={scaled}
                 done={strikes(line) ? doneBy(line.id) : null}
                 wordsInk={inkOf(line.id)}
-                below={below(line)}
-                after={after(line)}
-                beside={besideOf(shown, line.id === hovered || line.id === caretLineId)}
+                followed={followed !== null}
                 tucked={tucks.get(line.id) ?? null}
                 over={tuck?.under === line.id}
                 fold={fold.motion}
-                closing={
-                  fold.reduce
-                    ? folding.has(line.id)
-                      ? fading
-                      : unmoved
-                    : closingLook(closing.by.get(line.id) ?? 0, folding.has(line.id))
-                }
+                closing={closingOf(line.id)}
                 listed={listed}
                 handwriting={handwriting}
                 placeholder={index === 0 && lines.length === 1 ? placeholder : undefined}
+                toolScale={toolScale}
                 tools={tools}
-                moving={{
-                  lift: lifting.liftOf(line.id),
-                  shift: shifts.get(line.id) ?? 0,
-                  now: lifted === null || lifted.phase === "settling",
-                  hidden: hidden.includes(line.id),
-                  onLaidOut: (laidOut) => lifting.laidOut.set(line.id, laidOut),
-                  onView: (view) => {
-                    if (view) lifting.views.set(line.id, view);
-                    else lifting.views.delete(line.id);
-                  },
-                  gripTapped: lifting.gripTapped,
-                }}
-                onHover={(over) =>
-                  setHovered((was) => (over ? line.id : was === line.id ? null : was))
-                }
+                picked={typing.picked.has(line.id)}
+                focusRequest={request?.lineId === line.id ? request : null}
+                shift={shifts.get(line.id) ?? 0}
+                shiftNow={lifted === null || lifted.phase === "settling"}
+                hidden={hidden.includes(line.id)}
+                hands={handsOf(line.id)}
               />,
-              isRaised(tools),
+              tools !== null,
             )}
-          </Fragment>
+          </SlotsContext>
         );
       })}
       {foot ? (
         <MovedView
           motion={fold.motion}
-          look={fold.reduce ? unmoved : closingLook(closing.total, false)}
+          look={fold.reduce || folding.size === 0 ? unmoved : closingLook(closing.total, false)}
         >
           {foot}
         </MovedView>
@@ -500,6 +525,8 @@ type LineLifting = {
   at: { x: Motion; y: Motion };
   laidOut: Map<string, LaidOut>;
   views: Map<string, HostInstance>;
+  /** How the line `lineId` lifts. It reaches the editor only through refs, so a line can keep the
+   *  first it's given. */
   liftOf(lineId: string): LineLift;
   gripTapped(): boolean;
 };
@@ -802,22 +829,45 @@ function LiftedOver({
   );
 }
 
+/** A line's tools while any is out: its handle, its menu and the strip over its selected words,
+ *  with the typing they act on as it is now. */
 type LineTools = {
-  scale: number;
   handle: boolean;
   menu: LineMenu | null;
   words: boolean;
+  typing: LineTyping;
 };
 
-type LineMoving = {
+/** What a line hands the editor, kept for as long as the line is there. */
+type LineHands = {
   lift: LineLift;
-  shift: number;
-  now: boolean;
-  hidden: boolean;
+  gripTapped: () => boolean;
   onLaidOut: (laidOut: LaidOut) => void;
   onView: (view: HostInstance | null) => void;
-  gripTapped: () => boolean;
+  onHover: (over: boolean) => void;
 };
+
+/** What a line shows that its place draws: under its words, after it, and beside its words. They
+ *  reach the line through context, so that a line renders again only when what it holds changes. */
+type LineSlots = {
+  below: ReactNode;
+  after: ReactNode;
+  beside: (words: TextStyle) => ReactNode;
+};
+
+const SlotsContext = createContext<LineSlots>({ below: null, after: null, beside: () => null });
+
+function Below() {
+  return use(SlotsContext).below;
+}
+
+function After() {
+  return use(SlotsContext).after;
+}
+
+function Beside({ words }: { words: TextStyle }) {
+  return use(SlotsContext).beside(words);
+}
 
 function byMouse(event: PointerEvent): boolean {
   return event.nativeEvent.pointerType === "mouse";
@@ -836,9 +886,6 @@ const nothingBeside = () => null;
 
 const asItIs = (_line: Line, shown: ReactNode) => shown;
 
-function isRaised(tools: LineTools): boolean {
-  return tools.handle || tools.menu !== null || tools.words;
-}
 const along: MovedLook = { translateX: { at: [0, 1], is: [0, 1] } };
 const across: MovedLook = { translateY: { at: [0, 1], is: [0, 1] } };
 const showing: MovedLook = { opacity: { at: [0, 1], is: [0, 1] } };
@@ -846,6 +893,72 @@ const sizing: MovedLook = { scale: { at: [0, 1], is: [0, 1] } };
 const drawingDown: MovedLook = { scaleY: { at: [0, 1], is: [0, 1] } };
 
 type Swiping = { from: number; taken: number; across: number };
+
+type EditedLineProps = {
+  line: Line;
+  liveCaret: number | null;
+  first: boolean;
+  marker: string | null;
+  part: Part | null;
+  looks: LineLooks;
+  /** The typing as it is now, for what the line does when touched or typed in. */
+  typing: { readonly current: LineTyping };
+  editable: boolean;
+  writer: string | null;
+  writers: Writers;
+  scale: () => number;
+  done: string | null;
+  wordsInk: string | null;
+  /** Whether something follows the line among the others. */
+  followed: boolean;
+  tucked: Tucked | null;
+  over: boolean;
+  fold: Motion;
+  closing: MovedLook;
+  listed: boolean;
+  handwriting: boolean;
+  placeholder: string | undefined;
+  toolScale: number;
+  tools: LineTools | null;
+  picked: boolean;
+  focusRequest: FocusRequest | null;
+  shift: number;
+  shiftNow: boolean;
+  hidden: boolean;
+  hands: LineHands;
+};
+
+/** A line that renders again only when what it shows changes, such as its own task ticked, rather
+ *  than with every change to the household. Lines and their partings come as new objects with each
+ *  change, so they're compared by what they hold. */
+const KeptLine = memo(EditedLine, (was, now) => {
+  for (const key of Object.keys(now) as (keyof EditedLineProps)[]) {
+    if (
+      key === "line"
+        ? !sameLine(was.line, now.line)
+        : key === "part"
+          ? !samePart(was.part, now.part)
+          : !Object.is(was[key], now[key])
+    ) {
+      return false;
+    }
+  }
+  return true;
+});
+
+function sameLine(one: Line, other: Line): boolean {
+  return (
+    one.id === other.id &&
+    one.kind === other.kind &&
+    one.depth === other.depth &&
+    one.text === other.text
+  );
+}
+
+function samePart(one: Part | null, other: Part | null): boolean {
+  if (one === null || other === null) return one === other;
+  return one.key === other.key && one.fresh === other.fresh && one.by === other.by;
+}
 
 function EditedLine({
   line,
@@ -861,9 +974,7 @@ function EditedLine({
   scale,
   done,
   wordsInk,
-  below,
-  after,
-  beside,
+  followed,
   tucked,
   over,
   fold,
@@ -871,37 +982,15 @@ function EditedLine({
   listed,
   handwriting,
   placeholder,
+  toolScale,
   tools,
-  moving,
-  onHover,
-}: {
-  line: Line;
-  liveCaret: number | null;
-  first: boolean;
-  marker: string | null;
-  part: Part | null;
-  looks: LineLooks;
-  typing: LineTyping;
-  editable: boolean;
-  writer: string | null;
-  writers: Writers;
-  scale: () => number;
-  done: string | null;
-  wordsInk: string | null;
-  below: ReactNode;
-  after: ReactNode;
-  beside: (words: TextStyle) => ReactNode;
-  tucked: Tucked | null;
-  over: boolean;
-  fold: Motion;
-  closing: MovedLook;
-  listed: boolean;
-  handwriting: boolean;
-  placeholder: string | undefined;
-  tools: LineTools;
-  moving: LineMoving;
-  onHover: (over: boolean) => void;
-}) {
+  picked,
+  focusRequest,
+  shift,
+  shiftNow,
+  hidden,
+  hands,
+}: EditedLineProps) {
   const look = looks.of(line.kind);
   const editable = placeEditable && writer === null;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -925,7 +1014,7 @@ function EditedLine({
   const [moves] = useState(() => ({
     along: new Motion(0),
     parting: new Motion(0),
-    shift: new Motion(moving.shift),
+    shift: new Motion(shift),
     showing: new Motion(1),
     sizing: new Motion(1),
     marking: new Motion(1),
@@ -937,8 +1026,8 @@ function EditedLine({
   const typed = isTyped(line.kind);
   const marked = line.kind === "task" || !typed || marker !== null;
   const start = line.depth * looks.step + (marked ? looks.marker : 0);
-  const asking =
-    line.kind === "task" && tools.menu?.kind === "kinds" && tools.menu.from === "slash";
+  const menu = tools?.menu ?? null;
+  const asking = line.kind === "task" && menu?.kind === "kinds" && menu.from === "slash";
   const threads = looks.thread?.threaded(line.kind) ? line.depth : 0;
   const swiping = useRef<Swiping | null>(null);
   const depth = useRef(line.depth);
@@ -1031,16 +1120,15 @@ function EditedLine({
     }
   }, [tuckSerial]);
 
-  const shifted = useRef(moving.shift);
+  const shifted = useRef(shift);
   useLayoutEffect(() => {
-    const { shift, now } = moving;
     if (shift === shifted.current) return;
     shifted.current = shift;
-    if (now || reducingMotion()) moves.shift.set(shift);
+    if (shiftNow || reducingMotion()) moves.shift.set(shift);
     else moves.shift.to(shift, paces.settle);
   });
 
-  const request = typing.focusRequest;
+  const request = focusRequest;
   useEffect(() => {
     if (!request || request.lineId !== line.id) return;
     const node = input.current as unknown as {
@@ -1064,7 +1152,7 @@ function EditedLine({
         const settled = depth.current === now.from + now.taken;
         if (settled && want !== now.taken) {
           const by = want > now.taken ? 1 : -1;
-          if (typing.step(line.id, by)) {
+          if (typing.current.step(line.id, by)) {
             now.taken += by;
             feel("step");
           }
@@ -1076,22 +1164,23 @@ function EditedLine({
         moves.along.to(0, paces.touch);
       },
     },
-    editable && !moving.hidden,
+    editable && !hidden,
   );
   const [kept] = useState(() => new FocusKeptFromLift(focusGivenBackAfterLetGoMs));
   const lift: LineLift = {
-    ...moving.lift,
+    ...hands.lift,
     lifted: (at) => {
-      kept.lifted(line.id, typing.focused ? typing.caret() : null);
-      moving.lift.lifted(at);
+      const now = typing.current;
+      kept.lifted(line.id, now.focused ? now.caret() : null);
+      hands.lift.lifted(at);
     },
     dropped: (at) => {
       kept.letGo(Date.now());
-      moving.lift.dropped(at);
+      hands.lift.dropped(at);
     },
     cancelled: () => {
       kept.letGo(Date.now());
-      moving.lift.cancelled();
+      hands.lift.cancelled();
     },
   };
   const hold = useLineLift(lift, editable, "hold");
@@ -1106,16 +1195,15 @@ function EditedLine({
     textTransform: undefined,
     ...(looks.centredMarkers ? { width: looks.ring, textAlign: "center" } : null),
   };
-  const { menu } = tools;
   const kinds = menu?.kind === "kinds" ? menu : null;
   const fromHandle = menu !== null && openFromHandle(menu);
   const adding = menu?.kind === "kinds" && menu.from === "add";
-  const raised = isRaised(tools);
+  const raised = tools !== null;
   return (
     <View
-      ref={moving.onView}
+      ref={hands.onView}
       onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-        moving.onLaidOut({ height: layout.height, width: layout.width })
+        hands.onLaidOut({ height: layout.height, width: layout.width })
       }
       style={[{ marginTop: first ? 0 : look.above }, raised || over ? styles.raised : null]}
     >
@@ -1127,7 +1215,7 @@ function EditedLine({
                 style={[
                   { paddingBottom: look.below ?? 0 },
                   over && looks.paper ? { backgroundColor: looks.paper } : null,
-                  moving.hidden ? styles.hidden : null,
+                  hidden ? styles.hidden : null,
                 ]}
               >
                 <View {...hold} style={raised ? styles.raised : null}>
@@ -1138,58 +1226,62 @@ function EditedLine({
                       thread={looks.thread}
                       drawing={moves.threading}
                       above={first ? 0 : look.above}
-                      below={after === null ? (look.below ?? 0) : 0}
+                      below={followed ? 0 : (look.below ?? 0)}
                     />
                   ) : null}
                   <View
                     {...swipe}
                     role={listed ? "listitem" : undefined}
-                    onPointerEnter={(event) => byMouse(event) && onHover(true)}
-                    onPointerLeave={(event) => byMouse(event) && onHover(false)}
-                    style={[styles.line, typing.picked.has(line.id) ? styles.picked : null]}
+                    onPointerEnter={(event) => byMouse(event) && hands.onHover(true)}
+                    onPointerLeave={(event) => byMouse(event) && hands.onHover(false)}
+                    style={[styles.line, picked ? styles.picked : null]}
                   >
                     {writer !== null ? <WriterMark memberId={writer} writers={writers} /> : null}
                     <InScreenPoints
                       left={line.depth * looks.step}
                       top={lineHeight / 2}
-                      scale={tools.scale}
+                      scale={toolScale}
                     >
                       <LineHandle
-                        shown={tools.handle}
+                        shown={tools?.handle ?? false}
                         words={line.text}
                         open={menu?.kind === "line"}
                         adding={adding}
                         grip={grip}
-                        onAdd={() => (adding ? typing.closeMenu() : typing.add(line.id))}
+                        onAdd={() =>
+                          adding ? typing.current.closeMenu() : typing.current.add(line.id)
+                        }
                         onGrip={() => {
-                          if (moving.gripTapped()) return;
-                          if (menu?.kind === "line") typing.closeMenu();
-                          else typing.openLineMenu(line.id);
+                          if (hands.gripTapped()) return;
+                          if (menu?.kind === "line") typing.current.closeMenu();
+                          else typing.current.openLineMenu(line.id);
                         }}
-                        onMove={(by) => typing.moveLine(line.id, by)}
+                        onMove={(by) => typing.current.moveLine(line.id, by)}
                       />
                     </InScreenPoints>
-                    <InScreenPoints left={start} top={0} scale={tools.scale} under={false}>
-                      <Lifted shown={tools.words} from="above">
-                        <WordsStrip
-                          typing={typing}
-                          turns={typing.turns(line.id)}
-                          styles={takesStyles(line.kind)}
-                        />
+                    <InScreenPoints left={start} top={0} scale={toolScale} under={false}>
+                      <Lifted shown={tools?.words ?? false} from="above">
+                        {tools?.words ? (
+                          <WordsStrip
+                            typing={tools.typing}
+                            turns={tools.typing.turns(line.id)}
+                            styles={takesStyles(line.kind)}
+                          />
+                        ) : null}
                       </Lifted>
                     </InScreenPoints>
                     <InScreenPoints
                       left={fromHandle ? line.depth * looks.step : start}
                       top={Math.max(height, lineHeight)}
-                      scale={tools.scale}
+                      scale={toolScale}
                       level={1}
                     >
                       <View style={fromHandle ? styles.fromGrip : null}>
                         <Lifted shown={menu !== null} from="below" style={styles.menu}>
-                          {kinds ? (
-                            <KindsMenu typing={typing} menu={kinds} />
-                          ) : menu ? (
-                            <LineMenuOf typing={typing} lineId={line.id} />
+                          {tools && kinds ? (
+                            <KindsMenu typing={tools.typing} menu={kinds} />
+                          ) : tools && menu ? (
+                            <LineMenuOf typing={tools.typing} lineId={line.id} />
                           ) : null}
                         </Lifted>
                       </View>
@@ -1227,7 +1319,7 @@ function EditedLine({
                                 size={looks.ring}
                                 height={lineHeight}
                                 ink={ink}
-                                onTick={() => typing.tick(line.id)}
+                                onTick={() => typing.current.tick(line.id)}
                               />
                             </View>
                           ) : !typed ? (
@@ -1247,7 +1339,7 @@ function EditedLine({
                             accessibilityRole="button"
                             accessibilityLabel={`${lineKindNames[line.kind]}: ${line.text}`}
                             accessibilityHint="Opens it"
-                            onPress={() => typing.open(line.id)}
+                            onPress={() => typing.current.open(line.id)}
                           >
                             <Text style={words}>{line.text}</Text>
                           </Pressable>
@@ -1258,7 +1350,7 @@ function EditedLine({
                             text={line.text}
                             look={words}
                             onWritten={
-                              editable ? (text) => typing.writeIn(line.id, text) : undefined
+                              editable ? (text) => typing.current.writeIn(line.id, text) : undefined
                             }
                           >
                             <TextInput
@@ -1273,16 +1365,16 @@ function EditedLine({
                               }
                               placeholderTextColor={colours.outline}
                               accessibilityLabel={lineKindNames[line.kind]}
-                              onChangeText={(text) => typing.change(line.id, text)}
+                              onChangeText={(text) => typing.current.change(line.id, text)}
                               onFocus={() => {
                                 const goes = kept.focused(Date.now());
-                                if (goes === "stays") typing.focus(line.id);
-                                else if (goes) typing.caretAt(goes.lineId, goes.selection);
+                                if (goes === "stays") typing.current.focus(line.id);
+                                else if (goes) typing.current.caretAt(goes.lineId, goes.selection);
                                 else input.current?.blur();
                               }}
-                              onBlur={() => typing.leave(line.id)}
+                              onBlur={() => typing.current.leave(line.id)}
                               onSelectionChange={({ nativeEvent }) =>
-                                typing.select(line.id, nativeEvent.selection)
+                                typing.current.select(line.id, nativeEvent.selection)
                               }
                               onKeyPress={(event) => {
                                 const press = event.nativeEvent as KeyPress & {
@@ -1293,7 +1385,7 @@ function EditedLine({
                                 if (key === null) return;
                                 const typesItself = key === "return" || key === "stepIn";
                                 if (Platform.OS !== "web" && typesItself) return;
-                                if (typing.press(key)) event.preventDefault();
+                                if (typing.current.press(key)) event.preventDefault();
                               }}
                               onLayout={({ nativeEvent }) => {
                                 if (nativeEvent.layout.width === laidWidth.current) return;
@@ -1324,13 +1416,13 @@ function EditedLine({
                             height={lineHeight}
                           />
                         ) : null}
-                        {beside(words)}
-                        {below}
+                        <Beside words={words} />
+                        <Below />
                       </MovedView>
                     </MovedView>
                   </View>
                 </View>
-                {after}
+                <After />
               </View>
             </MovedView>
           </MovedView>
