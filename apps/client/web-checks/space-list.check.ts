@@ -571,6 +571,12 @@ test("shows another device's change to the line of a task's document the caret i
   const task = await addTask(page, `Plant the beds ${Date.now()}`);
   await openFromList(page, task);
   await addUnderOpenTask(page, task, "Bark");
+  await (await documentLine(page, task, "Bark")).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("Spread it thin");
+  await page.keyboard.press("Escape");
   await saved(page);
   const other = await sameMemberOnAnotherDevice(page, space);
   await openFromList(other, task);
@@ -594,6 +600,25 @@ test("shows another device's change to the line of a task's document the caret i
   await page.keyboard.press("Escape");
   await saved(page);
   await expectOnAnotherDevice(theirs).toHaveValue("Pine Bark schips");
+
+  const text = await documentLine(page, task, "Spread it thin");
+  await expect(text).toHaveAccessibleName("Text");
+  await text.click();
+  await page.keyboard.press("End");
+  const theirText = await documentLine(other, task, "Spread it thin");
+  await theirText.click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(" under the hedge");
+  await other.keyboard.press("Escape");
+  await saved(other);
+
+  await expectOnAnotherDevice(text).toHaveValue("Spread it thin under the hedge");
+  await expect(text).toBeFocused();
+  expect(await caretOf(text)).toBe("Spread it thin".length);
+  await page.keyboard.type(",");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expectOnAnotherDevice(theirText).toHaveValue("Spread it thin, under the hedge");
 });
 
 test("keeps what's typed in a line as it's saved, spaces at its end and all", {
