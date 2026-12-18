@@ -4,6 +4,7 @@ import {
   a4Portrait,
   calendarStickerSize,
   dayColumn,
+  fullPageStep,
   imageStickerSize,
   itemPageId,
   itemStickerSize,
@@ -164,12 +165,12 @@ describe("spotOnPage", () => {
     });
   });
 
-  it("takes the lowest spot on a full page", () => {
+  it("takes the lowest spot on a full page, a step right of the sticker already there", () => {
     const low = a4Portrait.height - pageMargin - itemStickerSize.height;
     const stickers = [sticker("a", { pageId: body, y: low })];
 
     expect(spotOnPage(body, StickerKind.TASK, made, stickers, a4Portrait).at).toEqual({
-      x: pageMargin,
+      x: pageMargin + fullPageStep,
       y: low,
     });
   });

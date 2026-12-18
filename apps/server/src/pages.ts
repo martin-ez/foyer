@@ -272,22 +272,27 @@ export function markWrittenOn(
 export function stickersOnPage(sql: SqlStorage, pageId: string): StickerOnPage[] {
   return sql
     .exec<{
+      x: number;
       y: number;
       kind: StickerKindName | "image";
       caption: string;
       image_width: number;
       image_height: number;
-    }>("SELECT y, kind, caption, image_width, image_height FROM stickers WHERE page_id = ?", pageId)
+    }>(
+      "SELECT x, y, kind, caption, image_width, image_height FROM stickers WHERE page_id = ?",
+      pageId,
+    )
     .toArray()
-    .map(({ y, kind, caption, image_width, image_height }) =>
+    .map(({ x, y, kind, caption, image_width, image_height }) =>
       kind === "image"
         ? {
+            x,
             y,
             kind: null,
             height: imageStickerSize({ width: image_width, height: image_height }, caption !== "")
               .height,
           }
-        : { y, kind },
+        : { x, y, kind },
     );
 }
 

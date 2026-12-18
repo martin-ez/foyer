@@ -1,10 +1,12 @@
 import {
   a4Portrait,
+  fullPageStep,
   itemStickerSize,
   nextStickerSpot,
   noteHeadRoom,
   noteStickerSize,
   pageMargin,
+  type StickerOnPage,
   stickerGap,
   stickerSizeOf,
   stickerSpotOnPage,
@@ -14,6 +16,8 @@ import { describe, expect, it } from "vitest";
 
 const top = { x: pageMargin, y: pageMargin };
 const lastThatFits = a4Portrait.height - pageMargin - itemStickerSize.height;
+const writtenToFoot = [{ x: 40, y: 600, width: 300, height: a4Portrait.height - 600 }];
+const full = { writing: writtenToFoot };
 
 describe("stickerSizeOf", () => {
   it("gives tasks and events their stickers' size, notes a slip's, and a kind unknown a default size", () => {
@@ -31,9 +35,9 @@ describe("nextStickerSpot", () => {
 
   it("goes below the lowest sticker, whatever order they come in", () => {
     const stickers = [
-      { y: 300, kind: "task" as const },
-      { y: 400, kind: null },
-      { y: 100, kind: "task" as const },
+      { x: pageMargin, y: 300, kind: "task" as const },
+      { x: pageMargin, y: 400, kind: null },
+      { x: pageMargin, y: 100, kind: "task" as const },
     ];
 
     expect(nextStickerSpot(a4Portrait, stickers, "task")).toEqual({
@@ -48,13 +52,17 @@ describe("nextStickerSpot", () => {
       y: noteHeadRoom,
     });
     expect(
-      nextStickerSpot(a4Portrait, [{ y: 20, kind: "task" }], "task", { top: noteHeadRoom }),
+      nextStickerSpot(a4Portrait, [{ x: pageMargin, y: 20, kind: "task" }], "task", {
+        top: noteHeadRoom,
+      }),
     ).toEqual({
       x: pageMargin,
       y: noteHeadRoom,
     });
     expect(
-      nextStickerSpot(a4Portrait, [{ y: 100, kind: "task" }], "task", { top: noteHeadRoom }),
+      nextStickerSpot(a4Portrait, [{ x: pageMargin, y: 100, kind: "task" }], "task", {
+        top: noteHeadRoom,
+      }),
     ).toEqual({
       x: pageMargin,
       y: 100 + itemStickerSize.height + stickerGap,
@@ -71,7 +79,9 @@ describe("nextStickerSpot", () => {
       x: pageMargin,
       y: 240 + stickerGap,
     });
-    expect(nextStickerSpot(a4Portrait, [{ y: 220, kind: "task" }], "task", { writing })).toEqual({
+    expect(
+      nextStickerSpot(a4Portrait, [{ x: pageMargin, y: 220, kind: "task" }], "task", { writing }),
+    ).toEqual({
       x: pageMargin,
       y: 220 + itemStickerSize.height + stickerGap,
     });
@@ -95,7 +105,7 @@ describe("nextStickerSpot", () => {
   });
 
   it("goes below a note's slip by its own height", () => {
-    expect(nextStickerSpot(a4Portrait, [{ y: 100, kind: "note" }], "task")).toEqual({
+    expect(nextStickerSpot(a4Portrait, [{ x: pageMargin, y: 100, kind: "note" }], "task")).toEqual({
       x: pageMargin,
       y: 100 + noteStickerSize.height + stickerGap,
     });
@@ -104,17 +114,23 @@ describe("nextStickerSpot", () => {
   it("takes the last spot that fits above the bottom margin, and none below it", () => {
     const above = lastThatFits - stickerGap - itemStickerSize.height;
 
-    expect(nextStickerSpot(a4Portrait, [{ y: above, kind: "task" }], "task")).toEqual({
+    expect(
+      nextStickerSpot(a4Portrait, [{ x: pageMargin, y: above, kind: "task" }], "task"),
+    ).toEqual({
       x: pageMargin,
       y: lastThatFits,
     });
-    expect(nextStickerSpot(a4Portrait, [{ y: lastThatFits, kind: "task" }], "task")).toBeNull();
+    expect(
+      nextStickerSpot(a4Portrait, [{ x: pageMargin, y: lastThatFits, kind: "task" }], "task"),
+    ).toBeNull();
   });
 });
 
 describe("stickerSpotOnPage", () => {
   it("goes in the next free spot below the last sticker", () => {
-    expect(stickerSpotOnPage(a4Portrait, [{ y: 100, kind: "task" }], "task")).toEqual({
+    expect(
+      stickerSpotOnPage(a4Portrait, [{ x: pageMargin, y: 100, kind: "task" }], "task"),
+    ).toEqual({
       x: pageMargin,
       y: 100 + itemStickerSize.height + stickerGap,
     });
@@ -127,20 +143,88 @@ describe("stickerSpotOnPage", () => {
     });
   });
 
-  it("takes the lowest spot on a full page", () => {
-    expect(stickerSpotOnPage(a4Portrait, [{ y: lastThatFits, kind: "task" }], "task")).toEqual({
+  it("takes the lowest spot on a page written to its bottom", () => {
+    expect(stickerSpotOnPage(a4Portrait, [], "task", { writing: writtenToFoot })).toEqual({
       x: pageMargin,
       y: lastThatFits,
     });
   });
 
-  it("takes the lowest spot on a page written to its bottom", () => {
-    const writing = [{ x: 40, y: 600, width: 300, height: a4Portrait.height - 600 }];
+  it("steps each sticker added in turn to a full page right of the last, so each one's edge shows", () => {
+    const stickers: StickerOnPage[] = [];
+    for (let turn = 0; turn < 3; turn++) {
+      stickers.push({ ...stickerSpotOnPage(a4Portrait, stickers, "task", full), kind: "task" });
+    }
 
-    expect(stickerSpotOnPage(a4Portrait, [], "task", { writing })).toEqual({
-      x: pageMargin,
+    expect(stickers.map(({ x, y }) => ({ x, y }))).toEqual([
+      { x: pageMargin, y: lastThatFits },
+      { x: pageMargin + fullPageStep, y: lastThatFits },
+      { x: pageMargin + 2 * fullPageStep, y: lastThatFits },
+    ]);
+  });
+
+  it("steps past each sticker at the lowest spot it would cover in turn, whatever order they come in", () => {
+    const further = pageMargin + 2 * fullPageStep + itemStickerSize.width - 10;
+    const stickers = [
+      { x: further, y: lastThatFits, kind: "task" as const },
+      { x: pageMargin + fullPageStep, y: lastThatFits, kind: "task" as const },
+      { x: pageMargin, y: lastThatFits, kind: "task" as const },
+    ];
+
+    expect(stickerSpotOnPage(a4Portrait, stickers, "task", full)).toEqual({
+      x: further + fullPageStep,
       y: lastThatFits,
     });
+  });
+
+  it("steps aside from stickers of every height at the lowest spot, a note's slip and a picture", () => {
+    const slip = a4Portrait.height - pageMargin - noteStickerSize.height;
+    const stickers = [
+      { x: pageMargin, y: slip, kind: "note" as const },
+      {
+        x: pageMargin + fullPageStep,
+        y: a4Portrait.height - pageMargin - 130,
+        kind: null,
+        height: 130,
+      },
+    ];
+
+    expect(stickerSpotOnPage(a4Portrait, stickers, "task", full)).toEqual({
+      x: pageMargin + 2 * fullPageStep,
+      y: lastThatFits,
+    });
+    expect(stickerSpotOnPage(a4Portrait, stickers.slice(0, 1), "note", full)).toEqual({
+      x: pageMargin + fullPageStep,
+      y: slip,
+    });
+  });
+
+  it("steps over no sticker it wouldn't cover at the lowest spot, nor any above it", () => {
+    const stickers = [
+      { x: pageMargin, y: lastThatFits, kind: "task" as const },
+      { x: pageMargin + fullPageStep, y: lastThatFits - 100, kind: "task" as const },
+      { x: 340, y: lastThatFits, kind: "task" as const },
+    ];
+
+    expect(stickerSpotOnPage(a4Portrait, stickers, "task", full)).toEqual({
+      x: pageMargin + fullPageStep,
+      y: lastThatFits,
+    });
+  });
+
+  it("steps no further than the page's width allows, then lies on the last there", () => {
+    const furthest = Math.floor(
+      (a4Portrait.width - 2 * pageMargin - itemStickerSize.width) / fullPageStep,
+    );
+    const stickers: StickerOnPage[] = [];
+    for (let turn = 0; turn <= furthest + 1; turn++) {
+      stickers.push({ ...stickerSpotOnPage(a4Portrait, stickers, "task", full), kind: "task" });
+    }
+    const last = { x: pageMargin + furthest * fullPageStep, y: lastThatFits };
+
+    expect(stickers.at(-2)).toEqual({ ...last, kind: "task" });
+    expect(stickers.at(-1)).toEqual({ ...last, kind: "task" });
+    expect(last.x + itemStickerSize.width).toBeLessThanOrEqual(a4Portrait.width - pageMargin);
   });
 
   it("puts it at the top of a page too short to fit it between the margins", () => {
