@@ -3,7 +3,7 @@ import type { ListLine } from "@foyer/shared/gen/foyer/lists/v1/lists_pb";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useCovered, useInFront } from "../shell/in-front";
 import type { HouseholdSync, SyncState } from "../sync/household-sync";
-import type { HeldLine, LiveLine } from "../sync/live-lane";
+import { type HeldLine, type ListWriter, type LiveLine, writerInList } from "../sync/live-lane";
 import { useLiveList } from "../sync/use-live-page";
 import { lineOf, markdownOf } from "../text/line-blocks";
 import type { LineTyping } from "../text/line-typing";
@@ -91,6 +91,20 @@ export function useListLive(
       lines.current = typed;
     },
   };
+}
+
+/** Who else writes the title of `item` in its space's list, or in a document there, while a view
+ *  showing that list or document has put the device in it, and what they've typed of it: or null.
+ *  Renders only when either changes. */
+export function useTitleWriter(
+  sync: HouseholdSync,
+  item: { id: string; spaceId: string },
+): ListWriter | null {
+  const { id, spaceId } = item;
+  const writer = () => writerInList(sync.live.getListState(), spaceId, id);
+  const memberId = useSyncExternalStore(sync.live.subscribe, () => writer()?.memberId ?? null);
+  const typed = useSyncExternalStore(sync.live.subscribe, () => writer()?.typed ?? null);
+  return memberId === null ? null : { memberId, typed };
 }
 
 /** Puts the device in the list `live` follows while the view showing its lines is in front and

@@ -60,6 +60,20 @@ export type ListOnLane = Pick<
   "listSpaceId" | "inList" | "listHeld" | "limited" | "liveLines"
 >;
 
+/** Someone else writing in a line of the device's list: their member, and what they've typed there
+ *  that isn't saved yet, or null before they type. */
+export type ListWriter = { memberId: string; typed: string | null };
+
+/** Who else writes in the line `lineId` of the list of the space `spaceId`, as `list` says, while
+ *  the device is in that list, or null. */
+export function writerInList(list: ListOnLane, spaceId: string, lineId: string): ListWriter | null {
+  if (list.listSpaceId !== spaceId) return null;
+  const memberId = list.listHeld.find((held) => held.lineId === lineId)?.memberId;
+  if (memberId === undefined) return null;
+  const live = list.liveLines.get(lineId);
+  return { memberId, typed: live?.memberId === memberId ? live.text : null };
+}
+
 /** The shortest time between two positions the device sends, and between two typings. */
 export const pointInterval = 1000 / pointsPerSecond;
 

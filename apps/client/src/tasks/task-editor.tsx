@@ -13,6 +13,7 @@ import { useToday } from "../shell/today";
 import { archivedSpaceOf, type HouseholdSync, type SyncState } from "../sync/household-sync";
 import { ArchivedItem } from "./archived-item";
 import { Checkbox } from "./checkbox";
+import { useTitleWriter } from "./list-live";
 import { repeatProblem } from "./repeats";
 import { changedFields, pickWhen, shownFields, shownRepeat, type TaskEdits } from "./task-edits";
 import { DeleteTask, TaskNesting } from "./task-nesting";
@@ -20,8 +21,8 @@ import { useTick } from "./ticking";
 import { TurnTask } from "./turn-task";
 
 /** A task's title, when it is and how it repeats, to edit and save without undoing changes made
- *  elsewhere, with ways to tick it, untick done occurrences, nest, turn it and delete it after
- *  asking, then `onDeleted`. */
+ *  elsewhere, the title left to whoever else writes it in the list the device is in, with ways to
+ *  tick it, untick done occurrences, nest, turn it and delete it after asking, then `onDeleted`. */
 export function TaskEditor({
   task,
   done,
@@ -41,12 +42,22 @@ export function TaskEditor({
   const [edits, setEdits] = useState<TaskEdits>({});
   const today = useToday();
   const counts = useDayCounts();
+  const writer = useTitleWriter(sync, task);
+  if (writer && edits.title !== undefined) {
+    const { title: _, ...kept } = edits;
+    setEdits(kept);
+  }
   const archived = archivedSpaceOf(state, task);
   if (archived) return <ArchivedItem item={task} space={archived} done={done} />;
-  const { title, date, time } = shownFields(task, edits);
+  const shown = shownFields(task, edits);
+  const { date, time } = shown;
+  const title = writer ? (writer.typed ?? task.title) : shown.title;
   const repeat = shownRepeat(task, edits);
   const changes = changedFields(task, edits);
-  const problems = { title: sync.titleProblem(title), repeat: repeatProblem(repeat, date, today) };
+  const problems = {
+    title: writer ? null : sync.titleProblem(title),
+    repeat: repeatProblem(repeat, date, today),
+  };
   const problem = problems.title ?? problems.repeat;
   const save = () => {
     if (problem) return;
@@ -75,6 +86,7 @@ export function TaskEditor({
         value={title}
         onChangeText={(text) => setEdits((before) => ({ ...before, title: limitItemTitle(text) }))}
         problem={problems.title}
+        writer={writer && { memberId: writer.memberId, members: state.members }}
       />
       <TaskWhenPanel
         when={{ date, time, repeat }}
