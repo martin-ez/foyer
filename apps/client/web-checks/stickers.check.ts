@@ -12,6 +12,8 @@ import {
   noteWithTask,
   openNotebookOf,
   stickOnNotebookPage,
+  toTheFoot,
+  typeOn,
 } from "./notes";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
@@ -231,6 +233,50 @@ test("springs a task's sticker back to its place on the first page of the note i
   await lyingStill(sticker);
   expect(await boxOf(sticker)).toEqual(stuck);
   await saveScreenshot(page, testInfo, "sticker-sprung-back");
+  await saved(page);
+});
+
+test("opens a task whose tick lies under the next one stepped aside at a full note page's foot when its edge is tapped, rather than ticking it", async ({
+  page,
+}, testInfo) => {
+  const tasks: string[] = [];
+  for (const name of ["Balloons", "Candles", "Cake"])
+    tasks.push(await addTask(page, `${name} ${Date.now()}`));
+  const [first = "", second = "", top = ""] = tasks;
+  await openNotebookOf(page, space);
+  const note = `Party ${Date.now()}`;
+  await newNote(page, note, async () => {
+    await toTheFoot(page, freshPage(page));
+    await typeOn(page, freshPage(page), "Guests", { x: 0.4, y: 0.92 });
+  });
+  await openSpace(page, space);
+  for (const task of tasks) {
+    await openTaskDetails(page, task);
+    await page.getByLabel("Put it under another item").fill(note);
+    await page.getByRole("button", { name: `Put under “${note}”` }).click();
+    await closeItem(page, task);
+  }
+  await saved(page);
+  await openNotebookOf(page, space);
+  await expect(notePage(page, note, 1)).toBeVisible();
+  const done = (title: string) => page.getByRole("checkbox", { name: `Done: ${title}` });
+  await lyingStill(stickerOf(page, top));
+
+  await expect(done(first)).toHaveCount(0);
+  await expect(done(second)).toHaveCount(0);
+  await expect(done(top)).toBeVisible();
+  const edge = await boxOf(stickerOf(page, first));
+  const covering = await boxOf(stickerOf(page, second));
+  await saveScreenshot(page, testInfo, "tasks-stepped-aside");
+  await page.mouse.click((edge.x + covering.x) / 2, edge.y + edge.height / 2);
+
+  await expect(itemLayer(page, first)).toBeVisible();
+  const doneInLayer = itemLayer(page, first).getByRole("checkbox", { name: `Done: ${first}` });
+  await expect(doneInLayer).not.toBeChecked();
+  await closeItem(page, first);
+  await done(top).click();
+  await expect(done(top)).toBeChecked();
+  await expect(stickerOf(page, first)).not.toHaveAccessibleName(/, done\b/);
   await saved(page);
 });
 
