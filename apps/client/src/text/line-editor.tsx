@@ -525,8 +525,6 @@ type LineLifting = {
   at: { x: Motion; y: Motion };
   laidOut: Map<string, LaidOut>;
   views: Map<string, HostInstance>;
-  /** How the line `lineId` lifts. It reaches the editor only through refs, so a line can keep the
-   *  first it's given. */
   liftOf(lineId: string): LineLift;
   gripTapped(): boolean;
 };
@@ -829,8 +827,6 @@ function LiftedOver({
   );
 }
 
-/** A line's tools while any is out: its handle, its menu and the strip over its selected words,
- *  with the typing they act on as it is now. */
 type LineTools = {
   handle: boolean;
   menu: LineMenu | null;
@@ -838,7 +834,6 @@ type LineTools = {
   typing: LineTyping;
 };
 
-/** What a line hands the editor, kept for as long as the line is there. */
 type LineHands = {
   lift: LineLift;
   gripTapped: () => boolean;
@@ -847,8 +842,6 @@ type LineHands = {
   onHover: (over: boolean) => void;
 };
 
-/** What a line shows that its place draws: under its words, after it, and beside its words. They
- *  reach the line through context, so that a line renders again only when what it holds changes. */
 type LineSlots = {
   below: ReactNode;
   after: ReactNode;
@@ -901,7 +894,6 @@ type EditedLineProps = {
   marker: string | null;
   part: Part | null;
   looks: LineLooks;
-  /** The typing as it is now, for what the line does when touched or typed in. */
   typing: { readonly current: LineTyping };
   editable: boolean;
   writer: string | null;
@@ -909,7 +901,6 @@ type EditedLineProps = {
   scale: () => number;
   done: string | null;
   wordsInk: string | null;
-  /** Whether something follows the line among the others. */
   followed: boolean;
   tucked: Tucked | null;
   over: boolean;
@@ -928,9 +919,6 @@ type EditedLineProps = {
   hands: LineHands;
 };
 
-/** A line that renders again only when what it shows changes, such as its own task ticked, rather
- *  than with every change to the household. Lines and their partings come as new objects with each
- *  change, so they're compared by what they hold. */
 const KeptLine = memo(EditedLine, (was, now) => {
   for (const key of Object.keys(now) as (keyof EditedLineProps)[]) {
     if (
