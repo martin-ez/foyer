@@ -1,7 +1,7 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { HouseholdMessageSchema } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LiveLane, letGoWait, pointInterval } from "../src/sync/live-lane";
+import { LiveLane, letGoWait, pointInterval, writerInList } from "../src/sync/live-lane";
 
 const today = "day:2026-11-17";
 const tomorrow = "day:2026-11-18";
@@ -991,6 +991,54 @@ describe("what others type", () => {
     typed(kim, "Bulbs", 5);
     lane.leaveList(home);
     expect(lane.getState().liveLines.size).toBe(0);
+  });
+});
+
+describe("who else writes in a line of the device's list", () => {
+  const home = "019a8f4e-5c00-7000-8000-0000000000c1";
+  const garden = "019a8f4e-5c00-7000-8000-0000000000c2";
+  const seeds = "019a8f4e-5c00-7000-8000-0000000000d1";
+  const bulbs = "019a8f4e-5c00-7000-8000-0000000000d2";
+
+  beforeEach(() => {
+    lane.connected();
+    lane.enterList(home);
+  });
+
+  it("is the member holding the line, before they type", () => {
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+
+    expect(writerInList(lane.getListState(), home, seeds)).toEqual({ memberId: sam, typed: null });
+  });
+
+  it("comes with what they've typed in the line", () => {
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+    say({ case: "typed", value: { memberId: sam, lineId: seeds, text: "Seeds", caret: 5 } });
+
+    expect(writerInList(lane.getListState(), home, seeds)).toEqual({
+      memberId: sam,
+      typed: "Seeds",
+    });
+  });
+
+  it("is nobody in a line nobody else holds", () => {
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+
+    expect(writerInList(lane.getListState(), home, bulbs)).toBeNull();
+  });
+
+  it("is nobody in another space's list, whose locks the device doesn't hear", () => {
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+
+    expect(writerInList(lane.getListState(), garden, seeds)).toBeNull();
+  });
+
+  it("is nobody once the device leaves the list", () => {
+    say({ case: "locks", value: { listSpaceId: home, lines: [{ lineId: seeds, memberId: sam }] } });
+
+    lane.leaveList(home);
+
+    expect(writerInList(lane.getListState(), home, seeds)).toBeNull();
   });
 });
 

@@ -17,6 +17,7 @@ import {
   describeDayOfMonth,
   describeWeekday,
   openDayInMonth,
+  openToday,
   openWeek,
   restingBoxOf,
   weekdayDateInBrowser,
@@ -40,8 +41,10 @@ import {
   openTaskDetails,
   pickTaskWhen,
   stickerOf,
+  taskDetails,
   taskLine,
   taskRow,
+  todayInBrowser,
 } from "./tasks";
 
 const bundleBuildTimeout = 120_000;
@@ -289,6 +292,79 @@ test("shows what someone else types in a shared space's list as they type, and k
   await saved(alex.page);
   expect(kinds(alex.sent).slice(typedAlone)).not.toContain("typing");
 
+  await alex.page.context().close();
+});
+
+test("shows who else writes a task's title in its details over the list, and not from Today", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 120_000);
+  const baseURL = testInfo.project.use.baseURL;
+  const space = `Shed ${Date.now()}`;
+  const alex = await openAs(browser, baseURL, member);
+  await createSpace(alex.page, space, "shared");
+  await openSpace(alex.page, space);
+  const task = await addDatedTask(alex.page, await todayInBrowser(alex.page), {
+    title: "Oil the hinges",
+    time: "10:00",
+  });
+
+  const sam = await openAs(browser, baseURL, housemate);
+  await openSpace(sam.page, space);
+  await expectOnAnotherDevice.poll(() => lastHereInList(alex)).toBe(1);
+
+  await openTaskDetails(alex.page, task);
+  const details = taskDetails(alex.page);
+  const title = details.getByRole("textbox", { name: "Title", exact: true });
+  await title.fill("Oil the gate");
+  await taskLine(sam.page, task).click();
+  await sam.page.keyboard.press("End");
+  await sam.page.keyboard.type(" and locks", { delay: 60 });
+
+  const renamed = "Oil the hinges and locks";
+  await expectOnAnotherDevice(title).toHaveValue(renamed);
+  await expect(details.getByLabel(`${nameOf(housemate)} is writing here`)).toBeVisible();
+  await expect(title).not.toBeEditable();
+  await saveScreenshot(alex.page, testInfo, "details-title-written-in-list");
+
+  await sam.page.keyboard.press("Shift+Home");
+  await sam.page.keyboard.press("Backspace");
+  await expectOnAnotherDevice(title).toHaveValue("");
+  const save = details.getByRole("button", { name: "Save" });
+  await details.getByLabel("Time", { exact: true }).fill("11:00");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(save).toBeDisabled();
+  await sam.page.keyboard.type(renamed, { delay: 30 });
+  await expectOnAnotherDevice(title).toHaveValue(renamed);
+
+  await sam.page.keyboard.press("Escape");
+  await saved(sam.page);
+  await expectOnAnotherDevice(details.getByLabel(/ is writing here$/)).toHaveCount(0);
+  await expect(title).toBeEditable();
+  await expect(title).toHaveValue(renamed);
+  await expect(save).toBeDisabled();
+  await expect(alex.page.getByText("Someone else is writing here.")).toHaveCount(0);
+  await closeItem(alex.page, renamed);
+
+  await openToday(alex.page);
+  await alex.page
+    .getByRole("listitem")
+    .filter({ hasText: renamed })
+    .getByRole("button", { name: /11:00/ })
+    .click();
+  await taskLine(sam.page, renamed).click();
+  await sam.page.keyboard.press("End");
+  await sam.page.keyboard.type(" again", { delay: 60 });
+  await title.fill("Oil the gate");
+  await expect(details.getByLabel(/ is writing here$/)).toHaveCount(0);
+  await save.click();
+  await expect(alex.page.getByText("Someone else is writing here.")).toBeVisible();
+  await saveScreenshot(alex.page, testInfo, "details-title-refused-from-today");
+
+  await sam.page.keyboard.press("Escape");
+  await saved(sam.page);
+  await sam.page.context().close();
   await alex.page.context().close();
 });
 
@@ -554,7 +630,11 @@ function firstLineOf(page: Page, space: string) {
 }
 
 function writerOf(page: Page, email: string) {
-  return page.getByLabel(`${email.split("@")[0]} is writing here`);
+  return page.getByLabel(`${nameOf(email)} is writing here`);
+}
+
+function nameOf(email: string) {
+  return email.split("@")[0];
 }
 
 function markerOf(page: Page, email: string) {

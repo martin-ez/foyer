@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772 and #812
+Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812 and #852
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page or in a space's list, or deciding what happens when two people edit the same text.
 
@@ -31,6 +31,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772 and #812
     - The household sends `Locks {page_id | list_space_id, lines[]}`, each line with its member, to every device on the page or in the list whenever a lock starts or ends there, and to a device that enters where someone is writing. A device never hears of its own member's locks.
     - The household refuses another member's change to a held line: "Someone else is writing here." On a page, to a block's text, deleting it or its group, or moving it to another group; moving it within its group, and moving or widening its group, still work. In a list, to a line's text, turning it into a task, deleting it or moving it under an item; to a task's title, turning it into a line or deleting it, alone or with others, all or none; moving it within the list, ticking it, and its dates and stickers still work.
     - Others see the line washed in the writer's colour, with their chip at its start, and can't change it.
+    - A task's details show the same on their title field, with what the writer types, wherever the device already hears that space's locks: opened over its list, or over a task's or an event's document in it. Anything typed there and not yet saved gives way. Opened from Today or the Calendar, the household's refusal is the answer. Nothing more is sent for them.
   - **Live text:** while someone else is on the same page or in the same list, the writer's device sends `Typing {line_id, text, caret}` as its person types or moves the caret, at most 4 a second, the latest last. `text` is the line's whole Markdown, or a task's title, at most 10,000 Unicode code points; `caret` counts the code points before the caret in the line as typed, without its prefix and escapes, with its stars.
     - The household passes it on as `Typed {member_id, line_id, text, caret}` to the other members' devices there, only from a member who holds the line or can take it, and never stores it. It takes or renews the line's lock, so a device that sends it sends no `Lock` meanwhile. Faster or longer ones are dropped.
     - Others see the words as typed and the writer's caret in their colour, until the saved text arrives. Saving is unchanged: the text is sent after a second's pause and when the writer leaves the line.
@@ -54,6 +55,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772 and #812
 - Every message counts against the free plan's daily requests, so typing is sent on a pause.
 - Merging simultaneous edits to the same text is the hard part of collaborative editing; for a household, locks avoid it at almost no cost.
 - Locks don't cover a rename made outside the line, a lock that ended after 10 seconds without typing, or the same member's other device. A line that kept showing what it held before would send it back with the next edit, silently undoing the other change.
+- A rename started in a task's details while someone writes its title is refused once sent. Where the device already hears the list's locks, saying so before costs nothing more.
 - Seeing the words as they're typed makes two people writing one list or page feel like paper they both write on. The whole line each time puts right anything a lost message missed, and the lock means nobody else's change needs merging into it.
 - Ten seconds without typing frees a line someone walked away from soon after, and saying so again every 5 seconds keeps it through typing without a pause, which sends no text, for one request at most every 5 seconds.
 
@@ -70,3 +72,4 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772 and #812
 - A lock lasting 30 seconds without typing, or until its holder leaves the line: a line left with the caret in it stays locked (#51).
 - A task's title typed in a list saved on a pause without a lock or live text (#769): two people could rename the same task at once, one silently losing.
 - Locks also heard on the week showing a day's page (#51): nobody types on Calendar pages since #770, so no one on a week edits a day's text.
+- A task's details opened from Today or the Calendar joining its space's list while they're open, to hear its locks (#852): others in the list would see that member there, in a list they never opened.
