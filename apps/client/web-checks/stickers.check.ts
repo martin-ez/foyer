@@ -236,7 +236,7 @@ test("springs a task's sticker back to its place on the first page of the note i
   await saved(page);
 });
 
-test("opens a task whose tick lies under the next one stepped aside at a full note page's foot when its edge is tapped, rather than ticking it", async ({
+test("opens a task on a note's page whose tick lies under another sticker, stepped aside or dragged over it, when its edge is tapped, rather than ticking it", async ({
   page,
 }, testInfo) => {
   const tasks: string[] = [];
@@ -267,8 +267,9 @@ test("opens a task whose tick lies under the next one stepped aside at a full no
   await expect(done(top)).toBeVisible();
   const edge = await boxOf(stickerOf(page, first));
   const covering = await boxOf(stickerOf(page, second));
+  const atEdge = { x: (edge.x + covering.x) / 2, y: edge.y + edge.height / 2 };
   await saveScreenshot(page, testInfo, "tasks-stepped-aside");
-  await page.mouse.click((edge.x + covering.x) / 2, edge.y + edge.height / 2);
+  await page.mouse.click(atEdge.x, atEdge.y);
 
   await expect(itemLayer(page, first)).toBeVisible();
   const doneInLayer = itemLayer(page, first).getByRole("checkbox", { name: `Done: ${first}` });
@@ -277,6 +278,16 @@ test("opens a task whose tick lies under the next one stepped aside at a full no
   await done(top).click();
   await expect(done(top)).toBeChecked();
   await expect(stickerOf(page, first)).not.toHaveAccessibleName(/, done\b/);
+
+  const onTop = await boxOf(stickerOf(page, top));
+  await page.mouse.move(atEdge.x, atEdge.y);
+  await page.mouse.down();
+  await page.mouse.move(atEdge.x + onTop.x - edge.x, atEdge.y, { steps: 8 });
+  await page.mouse.up();
+  await lyingStill(stickerOf(page, first));
+
+  await expect(done(top)).toHaveCount(0);
+  await expect(done(first)).toBeVisible();
   await saved(page);
 });
 
