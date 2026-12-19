@@ -5126,6 +5126,48 @@ describe("calendar stickers", () => {
     expect(days(task.id)).toEqual(onDays(today));
   });
 
+  it("leaves a repeating task as it was when its done sticker is dropped on its day", () => {
+    const bins = { ...task, date: today, time: "10:00", repeat: "FREQ=WEEKLY;BYDAY=TU" };
+    startUpToDate(
+      [spaceRow(1, inbox), itemRow(2, { ...bins, repeatFrom: RepeatFrom.SCHEDULE })],
+      2,
+    );
+    sync.setDate(task.id, today);
+    sync.tickTask(task.id);
+    const done = onDayPage(task.id, dayPageId(today))?.id ?? "";
+    const stickers = onCalendar(task.id);
+    const before = household().pushes().length;
+
+    for (const time of [9 * 60, 11 * 60, null]) {
+      sync.moveOnDayPage(done, time);
+
+      expect(sync.getState().items.get(task.id)).toMatchObject({
+        date: "2026-11-24",
+        time: "10:00",
+      });
+      expect(onCalendar(task.id)).toEqual(stickers);
+    }
+    expect(household().pushes()).toHaveLength(before);
+  });
+
+  it("leaves a repeating task as it was when its done sticker is moved to another day", () => {
+    const bins = { ...task, date: today, time: "10:00", repeat: "FREQ=WEEKLY;BYDAY=TU" };
+    startUpToDate(
+      [spaceRow(1, inbox), itemRow(2, { ...bins, repeatFrom: RepeatFrom.SCHEDULE })],
+      2,
+    );
+    sync.setDate(task.id, today);
+    sync.tickTask(task.id);
+    const stickers = onCalendar(task.id);
+    const before = household().pushes().length;
+
+    sync.moveToDay(onDayPage(task.id, dayPageId(today))?.id ?? "", "2026-11-19", 9 * 60);
+
+    expect(sync.getState().items.get(task.id)).toMatchObject({ date: "2026-11-24", time: "10:00" });
+    expect(onCalendar(task.id)).toEqual(stickers);
+    expect(household().pushes()).toHaveLength(before);
+  });
+
   it("changes a task's time when its sticker is dropped on the timeline, and takes it off in the head", () => {
     startUpToDate([spaceRow(1, inbox), itemRow(2, { ...task, date, time: "07:00" })], 2);
     sync.setDate(task.id, date);

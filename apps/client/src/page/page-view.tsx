@@ -1,12 +1,11 @@
 import { type Box, dropOnCalendar, type PageSize, textBlockProblem } from "@foyer/shared";
-import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { type Sticker, StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { TextBlock } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Skia } from "react-native-skia";
 import { type BorrowedSticker, drawnOnPage } from "../calendar/day-stickers";
-import { type DroppedOn, moveToDayQuestion } from "../calendar/moving-to-day";
+import { type DroppedOn, movesItsItem, moveToDayQuestion } from "../calendar/moving-to-day";
 import { spaceName } from "../capture/capture-start";
 import { MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
@@ -376,14 +375,14 @@ function ShownPage({
       sync.moveSticker(stickerId, to.x, to.y);
       return;
     }
+    const item = state.items.get(sticker.itemId);
+    if (!item || !movesItsItem(item, sticker.occurrence)) return;
     const dropped = dropOnCalendar(pageId, size, { ...to, ...sizeOfSticker(sticker, pageId) });
     if (!dropped) return;
     if (dropped.date === sticker.occurrence) {
       sync.moveOnDayPage(stickerId, dropped.time);
       return;
     }
-    const item = state.items.get(sticker.itemId);
-    if (!item || (item.kind !== ItemKind.EVENT && item.date !== sticker.occurrence)) return;
     askedAbout.current = stickerId;
     setAskingMove({ stickerId, at: to, ...dropped });
   };

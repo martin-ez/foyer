@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { ItemKind, ItemSchema } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { moveToDayQuestion } from "../src/calendar/moving-to-day";
+import { movesItsItem, moveToDayQuestion } from "../src/calendar/moving-to-day";
 
 const zone = process.env.TZ;
 
@@ -91,5 +91,18 @@ describe("moveToDayQuestion", () => {
       question: "Move “Bins out” to Thursday 3 at 8:00 AM?",
       detail: "It's on Wednesday 2 at 7:00 PM.",
     });
+  });
+});
+
+describe("movesItsItem", () => {
+  it("moves a task only from the sticker on its date, not a done occurrence's", () => {
+    expect(movesItsItem(bins, "2026-12-02")).toBe(true);
+    expect(movesItsItem(bins, "2026-11-25")).toBe(false);
+  });
+
+  it("moves an event from the sticker on any of its days", () => {
+    const visit = event({ title: "Gran staying", startsOn: "2026-12-02", endsOn: "2026-12-04" });
+
+    expect(movesItsItem(visit, "2026-12-03")).toBe(true);
   });
 });
