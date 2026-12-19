@@ -11,6 +11,7 @@ import { CalendarState, SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/s
 import { StickerSchema } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import { CompletionSchema } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { describe, expect, it } from "vitest";
+import { localToday } from "../src/page/calendar-date";
 import {
   canMoveTo,
   dayList,
@@ -857,6 +858,17 @@ describe("parentsFor", () => {
       "nextWeek",
       "yesterday",
       "lastWeek",
+    ]);
+  });
+
+  it("counts an all-day event as not over until its last day ends", () => {
+    const moving = item("m", { title: "Wine" });
+    const today = localToday(new Date(now));
+    const household = known(moving, event("tonight", 6), allDay("today", today, today));
+
+    expect(ids(parentsFor(moving, "Party", household, anywhere, now))).toEqual([
+      "today",
+      "tonight",
     ]);
   });
 
