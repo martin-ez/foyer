@@ -296,6 +296,17 @@ export async function itemGone(page: Page, title: string) {
   await expect(layer).toHaveCount(0);
 }
 
+/** The items the address names as open in front of the view, bottom to top. The app writes them
+ *  once the page is still, so a layer just closed stays named a moment after it's gone. */
+export function openInAddress(page: Page): string[] {
+  return new URL(page.url()).searchParams.getAll("open");
+}
+
+/** Waits until the address names no item open, so that a reload opens none again. */
+export async function noneOpenInAddress(page: Page) {
+  await expect.poll(() => openInAddress(page)).toEqual([]);
+}
+
 /** The line of the document of the item `title`, open in front of the view, that holds `words`,
  *  such as a task under it, once it does. */
 export async function documentLine(page: Page, title: string, words: string): Promise<Locator> {

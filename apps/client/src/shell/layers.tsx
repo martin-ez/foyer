@@ -23,6 +23,7 @@ import {
 import { RoundButton } from "../design/buttons";
 import { afterNextPaint, letGo, moveAt, useReduceMotion } from "../design/motion";
 import { PaperDrag } from "../design/paper-drag";
+import { holdMoving, whenStill } from "../design/stillness";
 import { clipped, useLayout } from "../design/styles";
 import {
   boxShadow,
@@ -224,7 +225,6 @@ function useLayersInAddress(store: LayersStore, inFront: string) {
     return ids.length > 0 ? { place: inFront, ids } : null;
   });
   const caughtUp = state.status === "up-to-date";
-  useHoldsReload(waiting !== null || [...all.values()].some((layers) => layers.length > 0));
   useEffect(() => {
     if (!waiting || !caughtUp) return;
     store.reopen(waiting.place, reopened(waiting.ids, state.items));
@@ -237,8 +237,13 @@ function useLayersInAddress(store: LayersStore, inFront: string) {
       .filter(({ closing }) => !closing)
       .map(({ opened }) => itemIn(opened)),
   ];
+  const written = sameOpen(open, openIn(params));
+  useHoldsReload(
+    waiting !== null || !written || [...all.values()].some((layers) => layers.length > 0),
+  );
   useEffect(() => {
-    if (!sameOpen(open, openIn(params))) router.setParams(layersParams(open));
+    if (written) return;
+    return whenStill(() => router.setParams(layersParams(open)));
   });
 }
 
@@ -413,6 +418,7 @@ function LayerStack({
   onGone: (id: number) => void;
 }) {
   const { wide } = useLayout();
+  const inFront = use(PlaceContext) === place;
   const stackRef = useRef<HostInstance>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
@@ -445,6 +451,7 @@ function LayerStack({
                 layer={layer}
                 depth={index}
                 top={layer === top}
+                inFront={inFront}
                 view={size}
                 wide={wide}
                 from={inStack(shrinksInto(layer), offset)}
@@ -514,6 +521,7 @@ function OpenLayer({
   layer,
   depth,
   top,
+  inFront,
   view,
   wide,
   from,
@@ -530,6 +538,7 @@ function OpenLayer({
   layer: Layer;
   depth: number;
   top: boolean;
+  inFront: boolean;
   view: Size;
   wide: boolean;
   from: Box | Point | null;
@@ -564,6 +573,10 @@ function OpenLayer({
   const [grownIn, setGrownIn] = useState(false);
   const boxRef = useRef<HostInstance>(null);
   useSheetsOverList(boxRef, top && grownIn);
+  const travelling = inFront && (layer.closing || !grownIn);
+  useEffect(() => {
+    if (travelling) return holdMoving();
+  }, [travelling]);
 
   useEffect(() => {
     if (!painted && !layer.closing) return;

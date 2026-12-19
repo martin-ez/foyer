@@ -1,6 +1,6 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { type HostInstance, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
 import { ShareCalendarReminder } from "../calendar/google-calendar-views";
 import type { Place } from "../cards/card-contents";
@@ -74,7 +74,7 @@ function SpacePlace({ spaceId, children }: { spaceId: string; children: ReactNod
   return <ViewPlaceContext value={place}>{children}</ViewPlaceContext>;
 }
 
-function SpaceScreen({ spaceId }: { spaceId: string }) {
+const SpaceScreen = memo(function SpaceScreen({ spaceId }: { spaceId: string }) {
   const { member, state, sync } = useHousehold();
   const layout = useLayout();
   const { wide, margin } = layout;
@@ -219,7 +219,7 @@ function SpaceScreen({ spaceId }: { spaceId: string }) {
       />
     </>
   );
-}
+});
 
 function SpaceTasks({
   spaceId,
