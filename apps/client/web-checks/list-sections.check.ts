@@ -12,6 +12,7 @@ import {
   bundleBuildTimeout,
   itemLayer,
   lyingStill,
+  noneOpenInAddress,
   openSpace,
   openSpaceOfItsOwn,
 } from "./tasks";
@@ -53,6 +54,7 @@ test("ends a space's list with its notes, folded, opens one in its notebook, and
   await expect(notePage(page, "Seed list", 1)).toBeVisible();
   await page.getByRole("button", { name: `Close ${space} notebook`, exact: true }).click();
   await expect(notebookLayer(page, space)).toBeHidden();
+  await noneOpenInAddress(page);
 
   await page.reload();
   await upToDate(page);

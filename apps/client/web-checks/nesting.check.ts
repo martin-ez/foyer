@@ -12,6 +12,7 @@ import {
   itemLayer,
   listLines,
   noDocumentLine,
+  noneOpenInAddress,
   openDetails,
   openFromDocument,
   openFromList,
@@ -148,6 +149,7 @@ test(
 
     await expect(list.getByRole("button", { name: balloons })).toBeVisible();
     await saveScreenshot(page, testInfo, "unfolded-for-item-put-under");
+    await noneOpenInAddress(page);
     await page.reload();
     await upToDate(page);
     await expect(list.getByRole("button", { name: balloons })).toBeVisible();

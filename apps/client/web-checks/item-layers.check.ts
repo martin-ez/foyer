@@ -23,6 +23,7 @@ import {
   openDetails,
   openFromDocument,
   openFromList,
+  openInAddress,
   openSpaceOfItsOwn,
   pickTaskWhen,
   taskRow,
@@ -160,10 +161,6 @@ test("ticks a task under one from its document", async ({ page }) => {
   await expect(await documentLine(page, parent, title)).toBeVisible();
   await saved(page);
 });
-
-function openInAddress(page: Page): string[] {
-  return new URL(page.url()).searchParams.getAll("open");
-}
 
 test("keeps the items open in front of a view in its address, so a reload opens them again in their order", async ({
   page,
