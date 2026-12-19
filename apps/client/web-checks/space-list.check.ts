@@ -31,6 +31,7 @@ import {
   taskRow,
   todayInBrowser,
 } from "./tasks";
+import { showTouchKeyboard } from "./touch-keyboard";
 
 let space = "";
 
@@ -360,6 +361,46 @@ test("keeps the / menu under a line nested deep in the list whole on the screen"
   const heading = page.getByRole("menuitem", { name: "Heading 1", exact: true });
   await expect(heading).toContainText("#");
   await expect(heading).toBeInViewport({ ratio: 1 });
+  const kinds = page.getByRole("menu").filter({ has: heading });
+  await lyingStill(kinds);
+  const caret = await boxOf(caretField(page));
+  expect((await boxOf(kinds)).y).toBeGreaterThanOrEqual(caret.y + caret.height);
+});
+
+test("opens the / menu over a line at the foot of a long list, clear of a touch keyboard and its strip", async ({
+  page,
+}, testInfo) => {
+  for (let line = 1; line <= 30; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  await showTouchKeyboard(page, onPhone(page) ? 300 : 360);
+  const strip = page.getByRole("toolbar", { name: "Typing" });
+  await expect(strip).toBeVisible();
+  const foot = (await boxOf(strip)).y;
+  const title = await boxOf(page.getByRole("heading", { name: space, level: 1 }));
+  await page.mouse.move(title.x + title.width / 2, title.y + title.height + 60);
+  await expect
+    .poll(async () => {
+      const caret = await boxOf(caretField(page));
+      const over = caret.y + caret.height + 8 - foot;
+      if (over > 0) await page.mouse.wheel(0, over);
+      return over;
+    })
+    .toBeLessThanOrEqual(0);
+  await page.keyboard.type("/");
+
+  const kinds = page.getByRole("menu", { name: "Turn into", exact: true });
+  await lyingStill(kinds);
+  await saveScreenshot(page, testInfo, "space-list-slash-menu-at-the-foot");
+  const menu = await boxOf(kinds);
+  const caret = await boxOf(caretField(page));
+  const highlighted = await boxOf(kinds.getByRole("menuitem").first());
+  expect(menu.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(highlighted.y + highlighted.height).toBeLessThanOrEqual(foot);
+  if (menu.height <= caret.y - (title.y + title.height)) {
+    expect(menu.y + menu.height).toBeLessThanOrEqual(caret.y);
+  }
 });
 
 test("opens a task to write in it with ⌘Return from an empty line under it, leaving no line in the list", async ({

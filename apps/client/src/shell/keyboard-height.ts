@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dimensions, Keyboard, type KeyboardEvent, LayoutAnimation } from "react-native";
+import { shownOfWindow } from "./window-shown";
 
 /** How far the keyboard reaches up over the foot of the window, in points: 0 while it's hidden or
  *  floats elsewhere. What's laid out from it moves with the keyboard as it comes and goes. */
@@ -25,4 +26,10 @@ export function useKeyboardHeight(): number {
     };
   }, []);
   return height;
+}
+
+/** How tall the window is, and how far the keyboard reaches up over its foot, now, in points. */
+export function keyboardNow(): { window: number; keyboard: number } {
+  const window = Dimensions.get("window").height;
+  return { window, keyboard: Math.max(0, window - shownOfWindow().bottom) };
 }

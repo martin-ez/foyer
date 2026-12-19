@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, type TestInfo, test } from "@playwrigh
 import { fingerOn, middleOf, onPhone } from "./moving";
 import { blankSticker, expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
 import { saveScreenshot } from "./screenshot";
-import { boxOf, bundleBuildTimeout, openSpaceOfItsOwn } from "./tasks";
+import { boxOf, bundleBuildTimeout, lyingStill, openSpaceOfItsOwn } from "./tasks";
 import { showTouchKeyboard } from "./touch-keyboard";
 
 test.beforeEach(() => {
@@ -73,6 +73,38 @@ test("the / menu turns a new line into the kind typed after it, and a notebook p
   await expect(blankSticker(page)).toBeFocused();
   await expect(blankSticker(page)).toHaveValue("");
   await expect(page.getByText("/stick", { exact: true })).toHaveCount(0);
+});
+
+test("the / menu opens over a line low on a notebook page, whole on the screen, and under a line higher up", async ({
+  page,
+}, testInfo) => {
+  const space = await openSpaceOfItsOwn(page);
+  await openNotebookOf(page, space);
+  await page.getByRole("button", { name: "New note" }).click();
+  await expectOnFreshPage(page);
+  await tapThePaper(page, freshPage(page), { x: 0.15, y: 0.67 });
+  const low = await boxOf(line(page, "Text"));
+
+  await page.keyboard.type("/");
+  const kinds = kindsMenu(page);
+  await expect(kinds.getByRole("menuitem", { name: "Stick something" })).toBeInViewport({
+    ratio: 1,
+  });
+  await lyingStill(kinds);
+  await saveScreenshot(page, testInfo, "typing-slash-menu-low");
+  if (!onPhone(page)) {
+    const over = await boxOf(kinds);
+    expect(over.y + over.height).toBeLessThanOrEqual(low.y);
+  }
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await tapThePaper(page, freshPage(page), { x: 0.15, y: 0.1 });
+  const high = await boxOf(line(page, "Text"));
+  await page.keyboard.type("/");
+  await lyingStill(kinds);
+  const under = await boxOf(kinds);
+  expect(under.y).toBeGreaterThan(high.y);
 });
 
 test("the margin handle adds a line below, and its grip turns the line into another kind or deletes it", async ({

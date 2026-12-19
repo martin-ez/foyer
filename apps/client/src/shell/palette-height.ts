@@ -34,3 +34,8 @@ function subscribe(listener: () => void) {
 export function usePaletteHeight(): number {
   return useSyncExternalStore(subscribe, () => height);
 }
+
+/** How far iPadOS's palette reaches up over the foot of the window now, in points. */
+export function paletteHeightNow(): number {
+  return height;
+}

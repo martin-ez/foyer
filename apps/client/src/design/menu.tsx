@@ -10,10 +10,12 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import type { Shown } from "./edge-scroll";
+import { measureNow } from "./measure-now";
 import { reducingMotion, useReduceMotion } from "./motion";
 import { Motion, MovedView } from "./motion-value";
 import type { MovedLook } from "./moved-look";
-import { shiftOntoScreen } from "./on-screen";
+import { type BesideLine, besideLine, shiftOntoScreen } from "./on-screen";
 import { Picture, type PictureName } from "./pictures";
 import { choice, sheet, text, textState } from "./styles";
 import {
@@ -257,15 +259,17 @@ export function MenuPanel({
 
 /** What lifts out of where it's called while `shown`, such as the / menu: it rises at Touch from
  *  `from` its place and goes at Put away, taking no touches and hidden from screen readers
- *  meanwhile, or with Reduce Motion on only fades. */
+ *  meanwhile, or with Reduce Motion on only fades. While `waiting`, it's laid out but doesn't rise. */
 export function Lifted({
   shown,
   from,
+  waiting = false,
   style,
   children,
 }: {
   shown: boolean;
   from: "below" | "above";
+  waiting?: boolean;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
@@ -275,15 +279,20 @@ export function Lifted({
   if (shown) last.current = children;
   if (shown && !kept) setKept(true);
   const reduce = useReduceMotion();
+  const rising = shown && !waiting;
   useLayoutEffect(() => {
-    if (shown) {
+    if (rising) {
       motion.to(1, paces.touch);
+      return;
+    }
+    if (shown) {
+      motion.set(0);
       return;
     }
     motion.to(0, paces.putAway, ({ finished }) => {
       if (finished) setKept(false);
     });
-  }, [shown, motion]);
+  }, [shown, rising, motion]);
   if (!kept) return null;
   return (
     <MovedView
@@ -292,11 +301,78 @@ export function Lifted({
       style={[
         style,
         from === "below" ? styles.fromTop : styles.fromBottom,
-        shown ? null : styles.going,
+        rising ? null : styles.going,
       ]}
     >
-      <View aria-hidden={!shown}>{last.current}</View>
+      <View aria-hidden={!rising}>{last.current}</View>
     </MovedView>
+  );
+}
+
+/** What lifts out from under a line while `shown`, such as the / menu, `gap` from the line: under
+ *  it, laid out from its foot, or over it, `line` points tall, when it would end past the part of
+ *  the window `room` hears it may lie in, then moved only as far as it needs to stay in it. */
+export function LiftedFromLine({
+  shown,
+  line,
+  gap,
+  room,
+  children,
+}: {
+  shown: boolean;
+  line: number;
+  gap: number;
+  room: (then: (room: Shown) => void) => void;
+  children: ReactNode;
+}) {
+  const anchor = useRef<HostInstance>(null);
+  const menu = useRef<HostInstance>(null);
+  const [place, setPlace] = useState<BesideLine | null>(null);
+  const [opened, setOpened] = useState(shown);
+  if (shown !== opened) {
+    setOpened(shown);
+    if (shown) setPlace(null);
+  }
+  useLayoutEffect(() => {
+    const from = anchor.current;
+    const lifted = menu.current;
+    if (!shown || !from || !lifted) return;
+    room((free) =>
+      measureNow(from, (foot) =>
+        measureNow(lifted, (_top, height) => {
+          if (height === 0) return;
+          const edge = spacing.large;
+          setPlace((was) => {
+            const now = besideLine({
+              foot,
+              line,
+              height,
+              gap,
+              top: free.top + edge,
+              bottom: free.bottom - edge,
+              was: was?.side,
+            });
+            return was?.side === now.side && was.shift === now.shift ? was : now;
+          });
+        }),
+      ),
+    );
+  });
+  const above = place?.side === "above";
+  const shift = place?.shift ?? 0;
+  return (
+    <View ref={anchor}>
+      <Lifted
+        shown={shown}
+        waiting={place === null}
+        from={above ? "above" : "below"}
+        style={
+          above ? [styles.overLine, { bottom: line + gap - shift }] : { marginTop: gap + shift }
+        }
+      >
+        <View ref={menu}>{children}</View>
+      </Lifted>
+    </View>
   );
 }
 
@@ -425,6 +501,7 @@ const styles = StyleSheet.create({
   fromTop: { transformOrigin: "left top" },
   fromBottom: { transformOrigin: "left bottom" },
   going: { pointerEvents: "none" },
+  overLine: { position: "absolute", left: 0 },
   lifted: {
     paddingBottom: spacing.extraSmall,
     backgroundColor: colours.sticker,
