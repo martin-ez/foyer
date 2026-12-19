@@ -104,7 +104,7 @@ test(
     await closeAllCards(page);
     await openSpace(page, own);
     await openTaskDetails(page, ownTask);
-    await page.getByLabel("Put it under another task").fill(title);
+    await page.getByLabel("Put it under another item").fill(title);
     await expect(page.getByRole("button", { name: /^Put under/ })).toHaveCount(0);
     await closeItem(page, ownTask);
 

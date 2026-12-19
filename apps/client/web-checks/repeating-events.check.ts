@@ -96,12 +96,12 @@ test(
     await moving.getByRole("button", { name: "Close", exact: true }).click();
     await openDetails(page, title);
     await expect(page.getByText("Repeats. Changes here are to this day only")).toBeVisible();
-    await page.getByLabel("Put it under a task").fill(title);
+    await page.getByLabel("Put it under another item").fill(title);
     await expect(page.getByRole("button", { name: `Put under “${sameSpace}”` })).toBeVisible();
     await expect(
       page.getByRole("button", { name: `Put under “${elsewhere}” in ${otherSpace}` }),
     ).toHaveCount(0);
-    await page.getByLabel("Put it under a task").fill("");
+    await page.getByLabel("Put it under another item").fill("");
     await page.getByLabel("Title").fill(`${title}, at Ana's`);
     await saveScreenshot(page, testInfo, "repeating-event-editor");
     await page.getByRole("button", { name: "Save" }).click();

@@ -98,7 +98,7 @@ test(
     const title = `Ideas ${Date.now()}`;
     await newNote(page, title);
     await chooseFromNoteMenu(page, "Put under another item");
-    await page.getByLabel("Put it under a task or note").fill(task);
+    await page.getByLabel("Put it under another item").fill(task);
     await page.getByRole("button", { name: `Put under “${task}”` }).click();
     await expect(page.getByText(`Under “${task}”`)).toBeVisible();
     await saved(page);
@@ -182,7 +182,7 @@ test(
 
     await openSpace(page, space);
     await openTaskDetails(page, task);
-    await page.getByLabel("Put it under another task").fill(title);
+    await page.getByLabel("Put it under another item").fill(title);
     await page.getByRole("button", { name: `Put under “${title}”` }).click();
     await expect(page.getByText(`Under “${title}”`)).toBeVisible();
     await saved(page);
@@ -217,7 +217,7 @@ test("deletes an empty page without asking, takes a note out, moves it, opens it
   await expect(page.getByRole("menuitem", { name: "Delete this page" })).toBeHidden();
 
   await chooseFromNoteMenu(page, "Put under another item");
-  await page.getByLabel("Put it under a task or note").fill(task);
+  await page.getByLabel("Put it under another item").fill(task);
   await page.getByRole("button", { name: `Put under “${task}”` }).click();
   await page.getByRole("button", { name: `Take it out of “${task}”` }).click();
   await expect(page.getByText(`Under “${task}”`)).toBeHidden();

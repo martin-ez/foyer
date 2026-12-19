@@ -411,7 +411,7 @@ test(
     const itsDay = await openWeekdayPage(page, 31, 3);
     await itsDay.getByRole("button", { name: `Event: ${dinner}` }).click();
     await openDetails(page, dinner);
-    await page.getByLabel("Put it under a task").fill(party);
+    await page.getByLabel("Put it under another item").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
     await closeItem(page, dinner);
     await saved(page);

@@ -1,4 +1,5 @@
 import { create } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { itemPageId } from "@foyer/shared";
 import {
   BudgetKind,
@@ -18,6 +19,7 @@ import {
   itemsUnder,
   listedItems,
   openTasksUnder,
+  parentsFor,
   shownTree,
   spaceList,
   spaceTree,
@@ -742,5 +744,134 @@ describe("whyItStays", () => {
     expect(whyItStays(visit, notes.id, tree(visit), spaces)).toBe(
       "A repeating event moves with its series, in Google Calendar.",
     );
+  });
+});
+
+describe("parentsFor", () => {
+  const space = (id: string, calendarState: CalendarState) =>
+    create(SpaceSchema, { id, kind: SpaceKind.SHARED, calendarState });
+  const garden = space("019a8f4e-5c00-7000-8000-0000000000b1", CalendarState.SYNCING);
+  const notes = space("019a8f4e-5c00-7000-8000-0000000000b2", CalendarState.NONE);
+  const archived = space("019a8f4e-5c00-7000-8000-0000000000b3", CalendarState.SYNCING);
+  const spaces = [garden, notes];
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  const hour = 3_600_000;
+  const item = (
+    id: string,
+    { kind = ItemKind.TASK, title = `Party ${id}`, parentId = "", spaceId = garden.id } = {},
+  ) => create(ItemSchema, { id, kind, spaceId, title, parentId });
+  const event = (id: string, startsIn: number, title = `Party ${id}`) =>
+    create(ItemSchema, {
+      id,
+      kind: ItemKind.EVENT,
+      spaceId: garden.id,
+      title,
+      startsAt: timestampFromMs(now + startsIn * hour),
+      endsAt: timestampFromMs(now + (startsIn + 2) * hour),
+    });
+  const allDay = (id: string, startsOn: string, endsOn: string) =>
+    create(ItemSchema, {
+      id,
+      kind: ItemKind.EVENT,
+      spaceId: garden.id,
+      title: `Party ${id}`,
+      startsOn,
+      endsOn,
+    });
+  const known = (...items: ReturnType<typeof item>[]) => ({
+    items: new Map(items.map((each) => [each.id, each])),
+    spaces,
+  });
+  const anywhere = () => true;
+  const ids = (found: { id: string }[]) => found.map(({ id }) => id);
+
+  it("offers the tasks, notes and events whose names hold the search, ignoring case", () => {
+    const moving = item("m", { title: "Wine" });
+    const household = known(
+      moving,
+      item("t"),
+      item("n", { kind: ItemKind.NOTE }),
+      event("e", 24),
+      item("x", { title: "Groceries" }),
+    );
+
+    expect(ids(parentsFor(moving, "  PARTY ", household, anywhere, now))).toEqual(["t", "n", "e"]);
+  });
+
+  it("offers nothing until something is searched for", () => {
+    const moving = item("m", { title: "Wine" });
+
+    expect(parentsFor(moving, " ", known(moving, item("t")), anywhere, now)).toEqual([]);
+  });
+
+  it("leaves out the item, its parent, the items under it, and the Budget's items", () => {
+    const moving = item("m", { parentId: "p" });
+    const household = known(
+      item("p"),
+      moving,
+      item("c", { parentId: "m" }),
+      item("g", { parentId: "c" }),
+      create(ItemSchema, { id: "b", kind: ItemKind.BUDGET, spaceId: budget.id, title: "Party" }),
+      item("o"),
+    );
+
+    expect(
+      ids(
+        parentsFor(moving, "Party", { ...household, spaces: [...spaces, budget] }, anywhere, now),
+      ),
+    ).toEqual(["o"]);
+  });
+
+  it("leaves out the items of spaces not given, such as one archived, and of those it can't go in", () => {
+    const moving = item("m", { title: "Wine" });
+    const household = known(
+      moving,
+      item("a", { spaceId: archived.id }),
+      item("n", { spaceId: notes.id }),
+      item("g"),
+    );
+
+    expect(ids(parentsFor(moving, "Party", household, (id) => id !== notes.id, now))).toEqual([
+      "g",
+    ]);
+  });
+
+  it("lists events after tasks and notes: those not over soonest first, then those over latest first", () => {
+    const moving = item("m", { title: "Wine" });
+    const household = known(
+      moving,
+      event("lastWeek", -168),
+      event("nextWeek", 168),
+      event("yesterday", -24),
+      event("now", -1),
+      allDay("tomorrow", "2026-12-21", "2026-12-21"),
+      item("t"),
+      event("tonight", 6),
+    );
+
+    expect(ids(parentsFor(moving, "Party", household, anywhere, now, 10))).toEqual([
+      "t",
+      "now",
+      "tonight",
+      "tomorrow",
+      "nextWeek",
+      "yesterday",
+      "lastWeek",
+    ]);
+  });
+
+  it("offers at most the number asked for, tasks and notes first", () => {
+    const moving = item("m", { title: "Wine" });
+    const household = known(
+      moving,
+      ...[1, 2, 3, 4].map((day) => event(`e${day}`, day * 24, "Choir")),
+      item("t", { title: "Choir practice" }),
+    );
+
+    expect(ids(parentsFor(moving, "choir", household, anywhere, now, 3))).toEqual([
+      "t",
+      "e1",
+      "e2",
+    ]);
   });
 });

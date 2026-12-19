@@ -215,7 +215,7 @@ test("springs a task's sticker back to its place on the first page of the note i
   await newNote(page, note);
   await openSpace(page, space);
   await openTaskDetails(page, title);
-  await page.getByLabel("Put it under another task").fill(note);
+  await page.getByLabel("Put it under another item").fill(note);
   await page.getByRole("button", { name: `Put under “${note}”` }).click();
   await closeItem(page, title);
   await saved(page);

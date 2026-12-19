@@ -68,7 +68,7 @@ test(
 
     await eventSticker(page, dinner).click();
     await openDetails(page, dinner);
-    await page.getByLabel("Put it under a task").fill(party);
+    await page.getByLabel("Put it under another item").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
 
     await expect(page.getByText(`Under “${party}”`)).toBeVisible();
@@ -89,7 +89,7 @@ test(
     await openSpace(page, "Personal");
     await openTaskDetails(page, party);
     await expect(page.getByRole("button", { name: "Delete task" })).toBeVisible();
-    await page.getByLabel("Put it under another task").fill(String(stamp));
+    await page.getByLabel("Put it under another item").fill(String(stamp));
     await expect(
       page.getByRole("button", { name: `Put under “${weeding}” in ${garden}` }),
     ).toBeVisible();
@@ -97,7 +97,7 @@ test(
       page.getByRole("button", { name: `Put under “${errand}” in the Inbox` }),
     ).toBeHidden();
     await saveScreenshot(page, testInfo, "task-holding-event-offers");
-    await page.getByLabel("Put it under another task").fill("");
+    await page.getByLabel("Put it under another item").fill("");
     await closeItem(page, party);
     await openFromList(page, party);
     moving = await askWhereToMove(page, party);
@@ -156,7 +156,7 @@ test("offers to open an event to write in it from a line under it in its space's
   await addEventOnItsDay(page, dinner, "Personal");
   await eventSticker(page, dinner).click();
   await openDetails(page, dinner);
-  await page.getByLabel("Put it under a task").fill(party);
+  await page.getByLabel("Put it under another item").fill(party);
   await page.getByRole("button", { name: `Put under “${party}”` }).click();
   await expect(page.getByText(`Under “${party}”`)).toBeVisible();
   await closeItem(page, dinner);

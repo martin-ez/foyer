@@ -1448,9 +1448,9 @@ export class HouseholdSync {
     this.#make(`moving “${titleOf(item)}” in its list`, ...changes);
   }
 
-  /** Puts an item at the end of the items under a task or a note, with its sticker going to that
-   *  item's first page unless one is there already, or back at the end of its space's list when
-   *  `parentId` is null. Under an item in another space, it moves there with what's under it. */
+  /** Puts an item at the end of the items under another, with its sticker going to a note's first
+   *  page unless one is there already, or back at the end of its space's list when `parentId` is
+   *  null. Under an item in another space, it moves there with what's under it. */
   putUnder(itemId: string, parentId: string | null): void {
     const item = this.#state.items.get(itemId);
     if (!item || item.parentId === (parentId ?? "")) return;
