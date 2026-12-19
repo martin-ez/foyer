@@ -68,7 +68,7 @@ test(
 
     await eventSticker(page, dinner).click();
     await openDetails(page, dinner);
-    await page.getByLabel("Put it under a task").fill(party);
+    await page.getByLabel("Put it under another item").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
 
     await expect(page.getByText(`Under “${party}”`)).toBeVisible();
@@ -89,7 +89,7 @@ test(
     await openSpace(page, "Personal");
     await openTaskDetails(page, party);
     await expect(page.getByRole("button", { name: "Delete task" })).toBeVisible();
-    await page.getByLabel("Put it under another task").fill(String(stamp));
+    await page.getByLabel("Put it under another item").fill(String(stamp));
     await expect(
       page.getByRole("button", { name: `Put under “${weeding}” in ${garden}` }),
     ).toBeVisible();
@@ -97,7 +97,7 @@ test(
       page.getByRole("button", { name: `Put under “${errand}” in the Inbox` }),
     ).toBeHidden();
     await saveScreenshot(page, testInfo, "task-holding-event-offers");
-    await page.getByLabel("Put it under another task").fill("");
+    await page.getByLabel("Put it under another item").fill("");
     await closeItem(page, party);
     await openFromList(page, party);
     moving = await askWhereToMove(page, party);
@@ -140,6 +140,46 @@ test(
   },
 );
 
+test(
+  "puts a task under an event from its details, naming the event's day, and lists it in the event's document",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    test.setTimeout(bundleBuildTimeout + 120_000);
+    await signIn(page);
+    await upToDate(page);
+    await connectAtFakeGoogle(page, /^Continue as /);
+    const stamp = Date.now();
+    await openSpace(page, "Personal");
+    const wine = await addTask(page, `Wine ${stamp}`);
+    const dinner = `Dinner ${stamp}`;
+    await addEventOnItsDay(page, dinner, "Personal");
+    const itsDay = await page.evaluate(
+      (date) =>
+        new Intl.DateTimeFormat(undefined, {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+        }).format(new Date(`${date}T00:00`)),
+      await weekdayDateInBrowser(page, itsWeeks, 3),
+    );
+
+    await openSpace(page, "Personal");
+    await openTaskDetails(page, wine);
+    await page.getByLabel("Put it under another item").fill(String(stamp));
+    const putUnder = page.getByRole("button", { name: `Put under “${dinner}” on ${itsDay}` });
+    await expect(putUnder).toBeVisible();
+    await saveScreenshot(page, testInfo, "task-offered-an-event");
+    await putUnder.click();
+
+    await expect(page.getByText(`Under “${dinner}”`)).toBeVisible();
+    await page.getByRole("button", { name: `Open “${dinner}”` }).click();
+    await expect(itemLayer(page, dinner)).toBeVisible();
+    await expect(await documentLine(page, dinner, wine)).toBeVisible();
+    await saveScreenshot(page, testInfo, "task-in-event-document");
+    await saved(page);
+  },
+);
+
 test("offers to open an event to write in it from a line under it in its space's list, never text there, and lists a task typed there under it", {
   tag: oneViewport,
 }, async ({ page }) => {
@@ -156,7 +196,7 @@ test("offers to open an event to write in it from a line under it in its space's
   await addEventOnItsDay(page, dinner, "Personal");
   await eventSticker(page, dinner).click();
   await openDetails(page, dinner);
-  await page.getByLabel("Put it under a task").fill(party);
+  await page.getByLabel("Put it under another item").fill(party);
   await page.getByRole("button", { name: `Put under “${party}”` }).click();
   await expect(page.getByText(`Under “${party}”`)).toBeVisible();
   await closeItem(page, dinner);

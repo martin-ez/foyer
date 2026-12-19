@@ -447,7 +447,7 @@ test("offers only a task under a note in its list, its text going on the note's 
   await newNote(page, ideas);
   await openSpace(page, space);
   await openTaskDetails(page, cake);
-  await page.getByLabel("Put it under another task").fill(ideas);
+  await page.getByLabel("Put it under another item").fill(ideas);
   await page.getByRole("button", { name: `Put under “${ideas}”` }).click();
   await closeItem(page, cake);
 
@@ -775,7 +775,7 @@ test("lists a note holding tasks at its place, which opens it", async ({ page },
   await newNote(page, ideas);
   await openSpace(page, space);
   await openTaskDetails(page, cake);
-  await page.getByLabel("Put it under another task").fill(ideas);
+  await page.getByLabel("Put it under another item").fill(ideas);
   await page.getByRole("button", { name: `Put under “${ideas}”` }).click();
   await expect(page.getByText(`Under “${ideas}”`)).toBeVisible();
   await closeItem(page, cake);

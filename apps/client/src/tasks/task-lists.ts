@@ -1,10 +1,12 @@
-import { byPosition } from "@foyer/shared";
+import { addDays, byPosition } from "@foyer/shared";
 import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { CalendarState, type Space, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Sticker } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
 import type { Completion } from "@foyer/shared/gen/foyer/task/v1/task_pb";
 import { billsInOrder, isBill } from "../budget/bills";
+import { midnightOf, timeOf } from "../calendar/events";
 import { byCardOrder } from "../cards/card-order";
+import { titleOf } from "../notebook/notes";
 import { currentOccurrence } from "./repeats";
 
 /** Whether an item is ticked as a task is: a task, or a bill paid by hand. */
@@ -174,6 +176,47 @@ export function whyItStays(
   if (space && space.calendarState !== CalendarState.NONE) return null;
   const name = !space ? "that space" : space.kind === SpaceKind.INBOX ? "the Inbox" : space.name;
   return `Events go in spaces with a Google calendar, and ${name} has none.`;
+}
+
+/** The tasks, notes and events whose names hold `search`, ignoring case, that an item could go
+ *  under in the spaces given that `canGoIn` allows, at most `limit`: tasks and notes first, then
+ *  events not over by `now` soonest first, then those over latest first. */
+export function parentsFor(
+  item: Item,
+  search: string,
+  known: { items: ReadonlyMap<string, Item>; spaces: readonly { id: string }[] },
+  canGoIn: (spaceId: string) => boolean,
+  now = Date.now(),
+  limit = 5,
+): Item[] {
+  const wanted = search.trim().toLowerCase();
+  if (wanted === "") return [];
+  const excluded = new Set([item.id, item.parentId, ...itemsUnder(item.id, known.items.values())]);
+  const seen = new Set(known.spaces.map(({ id }) => id));
+  const found = [...known.items.values()].filter(
+    (each) =>
+      (each.kind === ItemKind.TASK ||
+        each.kind === ItemKind.NOTE ||
+        each.kind === ItemKind.EVENT) &&
+      !excluded.has(each.id) &&
+      seen.has(each.spaceId) &&
+      canGoIn(each.spaceId) &&
+      titleOf(each).toLowerCase().includes(wanted),
+  );
+  const events = found.flatMap((each) => {
+    const time = timeOf(each);
+    if (!time) return [];
+    const [starts, ends] = time.allDay
+      ? [midnightOf(time.startsOn), midnightOf(addDays(time.endsOn, 1))]
+      : [time.startsAt, time.endsAt];
+    return [{ event: each, starts, over: ends <= now }];
+  });
+  const coming = events.filter(({ over }) => !over).sort((a, b) => a.starts - b.starts);
+  const over = events.filter(({ over }) => over).sort((a, b) => b.starts - a.starts);
+  return [
+    ...found.filter(({ kind }) => kind !== ItemKind.EVENT),
+    ...[...coming, ...over].map(({ event }) => event),
+  ].slice(0, limit);
 }
 
 /** The tasks under an item, at any depth, that aren't done. `done` holds the ids of the tasks that

@@ -3,20 +3,23 @@ import { type Item, ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { timeOf } from "../calendar/events";
 import { Button } from "../design/buttons";
 import { Field } from "../design/field";
 import { text } from "../design/styles";
 import { spacing } from "../design/tokens";
 import { titleOf } from "../notebook/notes";
+import { localToday } from "../page/calendar-date";
 import { useHousehold } from "../shell/household";
 import { Question } from "../shell/question";
 import type { HouseholdSync, ItemsUnderDeleted, SyncState } from "../sync/household-sync";
 import { unfold } from "./folds";
-import { canMoveTo, itemsUnder } from "./task-lists";
+import { shortDay } from "./row-details";
+import { canMoveTo, parentsFor } from "./task-lists";
 
-/** Where a task sits among others: the task it's under, which can be opened, with a way to take it
- *  out, a way to add a task under it, which unfolds it in lists, and a search for another task to
- *  put it under, in a space the household lets it move to with what's under it. */
+/** Where a task sits among other items: the item it's under, which can be opened, with a way to
+ *  take it out, a way to add a task under it, which unfolds it in lists, and a search for another
+ *  item to put it under, in a space the household lets it move to with what's under it. */
 export function TaskNesting({
   task,
   state,
@@ -53,19 +56,13 @@ export function TaskNesting({
         />
         <Button title="Add under it" disabled={blocked} onPress={add} />
       </View>
-      <PutUnderTask
-        item={task}
-        state={state}
-        sync={sync}
-        label="Put it under another task"
-        canGoIn={(spaceId) => canMoveTo(task, spaceId, state.items, state.spaces)}
-      />
+      <PutUnder item={task} state={state} sync={sync} />
     </View>
   );
 }
 
 /** Where a note sits among other items: the item it's under, which can be opened, with a way to
- *  take it out, and a search for a task or note to put it under, in a space the household lets it
+ *  take it out, and a search for another item to put it under, in a space the household lets it
  *  move to with what's under it. */
 export function NoteNesting({
   note,
@@ -81,13 +78,7 @@ export function NoteNesting({
   return (
     <View style={styles.section}>
       <ParentOf item={note} state={state} sync={sync} onOpenTask={onOpenItem} />
-      <PutUnderTask
-        item={note}
-        state={state}
-        sync={sync}
-        label="Put it under a task or note"
-        canGoIn={(spaceId) => canMoveTo(note, spaceId, state.items, state.spaces)}
-      />
+      <PutUnder item={note} state={state} sync={sync} />
     </View>
   );
 }
@@ -98,9 +89,9 @@ export function repeats(event: Item): boolean {
   return event.seriesId !== "";
 }
 
-/** Where an event sits among tasks: the task it's under, which can be opened, with a way to take
- *  it out, and a search for a task to put it under, in its own space or one with a Google
- *  calendar, where an event can go. */
+/** Where an event sits among other items: the item it's under, which can be opened, with a way to
+ *  take it out, and a search for another item to put it under, in its own space or one with a
+ *  Google calendar, where an event can go. */
 export function EventNesting({
   event,
   state,
@@ -115,13 +106,7 @@ export function EventNesting({
   return (
     <View style={styles.section}>
       <ParentOf item={event} state={state} sync={sync} onOpenTask={onOpenTask} />
-      <PutUnderTask
-        item={event}
-        state={state}
-        sync={sync}
-        label="Put it under a task"
-        canGoIn={(spaceId) => canMoveTo(event, spaceId, state.items, state.spaces)}
-      />
+      <PutUnder item={event} state={state} sync={sync} />
     </View>
   );
 }
@@ -156,36 +141,13 @@ function ParentOf({
   );
 }
 
-function PutUnderTask({
-  item,
-  state,
-  sync,
-  label,
-  canGoIn = () => true,
-}: {
-  item: Item;
-  state: SyncState;
-  sync: HouseholdSync;
-  label: string;
-  canGoIn?: (spaceId: string) => boolean;
-}) {
+function PutUnder({ item, state, sync }: { item: Item; state: SyncState; sync: HouseholdSync }) {
   const { member } = useHousehold();
   const [search, setSearch] = useState("");
-  const excluded = new Set([item.id, item.parentId, ...itemsUnder(item.id, state.items.values())]);
-  const wanted = search.trim().toLowerCase();
-  const matches =
-    wanted === ""
-      ? []
-      : [...state.items.values()]
-          .filter(
-            (task) =>
-              (task.kind === ItemKind.TASK || task.kind === ItemKind.NOTE) &&
-              !excluded.has(task.id) &&
-              state.spaces.some(({ id }) => id === task.spaceId) &&
-              canGoIn(task.spaceId) &&
-              titleOf(task).toLowerCase().includes(wanted),
-          )
-          .slice(0, 5);
+  const matches = parentsFor(item, search, state, (spaceId) =>
+    canMoveTo(item, spaceId, state.items, state.spaces),
+  );
+  const label = "Put it under another item";
 
   return (
     <>
@@ -196,16 +158,20 @@ function PutUnderTask({
         onChangeText={setSearch}
         placeholder={label}
       />
-      {matches.map((task) => {
+      {matches.map((parent) => {
+        const time = timeOf(parent);
+        const on = time
+          ? ` on ${shortDay(time.allDay ? time.startsOn : localToday(new Date(time.startsAt)))}`
+          : "";
         const elsewhere =
-          task.spaceId !== item.spaceId ? ` in ${spaceName(state, task.spaceId)}` : "";
+          parent.spaceId !== item.spaceId ? ` in ${spaceName(state, parent.spaceId)}` : "";
         return (
           <Button
-            key={task.id}
-            title={`Put under “${titleOf(task)}”${elsewhere}`}
+            key={parent.id}
+            title={`Put under “${titleOf(parent)}”${on}${elsewhere}`}
             onPress={() => {
-              sync.putUnder(item.id, task.id);
-              unfold(member.id, task.id, state.items);
+              sync.putUnder(item.id, parent.id);
+              unfold(member.id, parent.id, state.items);
               setSearch("");
             }}
           />

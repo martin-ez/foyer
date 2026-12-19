@@ -50,7 +50,7 @@ test("puts a task under another and takes it out again, in and out of its docume
   const cake = await addTask(page, `Cake ${Date.now()}`);
   await openTaskDetails(page, cake);
 
-  await page.getByLabel("Put it under another task").fill(party);
+  await page.getByLabel("Put it under another item").fill(party);
   await page.getByRole("button", { name: `Put under “${party}”` }).click();
 
   await expect(page.getByText(`Under “${party}”`)).toBeVisible();
@@ -142,7 +142,7 @@ test(
 
     await list.getByRole("button", { name: `Hide the 2 items in ${party}` }).click();
     await openTaskDetails(page, balloons);
-    await page.getByLabel("Put it under another task").fill(party);
+    await page.getByLabel("Put it under another item").fill(party);
     await page.getByRole("button", { name: `Put under “${party}”` }).click();
     await closeItem(page, balloons);
 

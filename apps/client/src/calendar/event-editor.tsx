@@ -30,7 +30,7 @@ type EventEdits = { title?: string; description?: string; time?: EventTimeDraft 
 export type NewEventStart = { title?: string; time?: EventTimeDraft; spaceId?: string };
 
 /** A new event's fields, from `start`, else in the space last picked for events on this device,
- *  to add it to one of `spaces`; or an event's, to save, put under a task or delete; then
+ *  to add it to one of `spaces`; or an event's, to save, put under another item or delete; then
  *  `onClose`. An occurrence changes on its own. `onSheet`, it lies on a sheet, not in a panel. */
 export function EventEditor({
   event,
