@@ -8,6 +8,12 @@ import { timeOf } from "./events";
 /** The day a sticker is dropped on, with the time on its timeline, or null in its head. */
 export type DroppedOn = { date: string; time: number | null };
 
+/** Whether dragging an item's sticker on a calendar page moves the item: an event's always does,
+ *  and a task's only on the task's date, as a done occurrence's stays on the day it was ticked. */
+export function movesItsItem(item: Item, occurrence: string): boolean {
+  return item.kind === ItemKind.EVENT || item.date === occurrence;
+}
+
 /** What the Calendar asks before moving an item to another day, as its question and what it says
  *  of where the item is now and what moves with it. */
 export function moveToDayQuestion(

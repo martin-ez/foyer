@@ -119,6 +119,7 @@ import {
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { dueOncePaidByHand } from "../budget/budget-item";
 import { layDraft } from "../budget/drafts";
+import { movesItsItem } from "../calendar/moving-to-day";
 import { boundsOf } from "../ink/stroke-outline";
 import { guidesBefore, notebookPages, pagesOfNote, titleOf } from "../notebook/notes";
 import { localToday, minutesIntoLocalDay, momentInLocalDay } from "../page/calendar-date";
@@ -1657,11 +1658,11 @@ export class HouseholdSync {
 
   /** Moves the item of a sticker on its day's page to a time on its timeline, or to none in its
    *  head: a task takes that time, or none and leaves the page; an event starts then, keeping its
-   *  length, or an hour when it was all day, or happens all day. */
+   *  length, or an hour when it was all day, or happens all day. A done occurrence's stays. */
   moveOnDayPage(stickerId: string, time: number | null): void {
     const sticker = this.#state.stickers.get(stickerId);
     const item = sticker && this.#state.items.get(sticker.itemId);
-    if (!sticker || !item) return;
+    if (!sticker || !item || !movesItsItem(item, sticker.occurrence)) return;
     if (item.kind === ItemKind.EVENT) {
       const before = eventTimeOf(item);
       const after = before && retimeEvent(before, sticker.occurrence, sticker.occurrence, time);
@@ -1679,6 +1680,7 @@ export class HouseholdSync {
     const sticker = this.#state.stickers.get(stickerId);
     const item = sticker && this.#state.items.get(sticker.itemId);
     if (!sticker || !item || date === sticker.occurrence) return;
+    if (!movesItsItem(item, sticker.occurrence)) return;
     if (item.kind === ItemKind.EVENT) {
       const before = eventTimeOf(item);
       const after = before && retimeEvent(before, sticker.occurrence, date, time);
