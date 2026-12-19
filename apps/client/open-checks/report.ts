@@ -29,6 +29,7 @@ function summary(opens: Opened[]) {
   return {
     network: first?.network,
     open: first?.open,
+    "first paint": median((open) => open.firstPaint),
     "Capture shows": median((open) => open.capture),
     "can add a task": median((open) => open.canAdd),
     "CanvasKit loaded": median((open) => open.canvasKit),

@@ -1,13 +1,18 @@
 import "expo";
 import { LoadSkiaWeb } from "react-native-skia/lib/module/web";
 import { keepAppFiles } from "./src/shell/app-files";
+import { loadFirstView, openHomeAddress } from "./src/shell/first-view";
 
-/** Starts the web app once CanvasKit, which Skia draws with, has loaded and is marked so, then
- *  keeps its files on the device for the next open. The app comes in a split bundle, which only
- *  loads because Expo's setup is imported first. */
+/** Starts the web app on its address's view once CanvasKit, which Skia draws with, has loaded and
+ *  is marked so, and the view's files have loaded, loading fonts meanwhile. Then keeps its files
+ *  for the next open. Its split bundle only loads because Expo's setup is imported first. */
 export async function startWebApp() {
-  await LoadSkiaWeb({ locateFile: (file) => `/${file}` });
+  openHomeAddress();
+  const canvasKit = LoadSkiaWeb({ locateFile: (file) => `/${file}` });
+  import("./src/design/fonts").then(({ loadViewFonts }) => loadViewFonts());
+  await canvasKit;
   performance.mark("CanvasKit loaded");
+  await loadFirstView();
   await import("./src/register-app");
   keepAppFiles();
 }

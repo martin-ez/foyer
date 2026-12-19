@@ -14,6 +14,7 @@ On each network, it signs in with nothing kept and makes three opens, one after 
 
 In each, it opens the capture as soon as the Capture button shows, types a task's title, and waits for CanvasKit if it hasn't loaded yet. It does this three times, each from a new sign-in, and the table at the end gives the median of each open, in milliseconds from asking for the page:
 
+- **first paint:** until the page first paints anything, which is the surface's colour that `public/index.html` gives the page before the app's code runs.
 - **Capture shows:** until the Capture button is on the page.
 - **can add a task:** until the capture's Add button can add the typed title.
 - **CanvasKit loaded:** until CanvasKit, which Skia draws with, has loaded, from the `CanvasKit loaded` mark that `index.web.tsx` sets.
