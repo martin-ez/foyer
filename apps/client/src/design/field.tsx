@@ -21,9 +21,8 @@ export type FieldWriter = {
 };
 
 /** A line to write on under its `label`, which also names it for screen readers, who alone hear it
- *  when it's `labelHidden`. It's black while written on, red with the reason under it given a
- *  `problem`, and washed with a `writer`'s chip, who alone changes it meanwhile. `style` lays it
- *  out, such as its width in a row, and `ref` reaches its text input. */
+ *  when it's `labelHidden`. It's black while written on, and red with the reason under it given a
+ *  `problem`. `style` lays it out, such as its width in a row, and `ref` reaches its text input. */
 export function Field({
   label,
   labelHidden = false,
@@ -46,6 +45,8 @@ export function Field({
   /** The kind of text written in it. */
   look?: "entry" | "capture" | "note" | "amount";
   problem?: string | null;
+  /** Someone else writing in it: their colour washes its line, their chip sits at its start, and
+   *  nobody else changes it meanwhile. */
   writer?: FieldWriter | null;
   style?: StyleProp<ViewStyle>;
 }) {
