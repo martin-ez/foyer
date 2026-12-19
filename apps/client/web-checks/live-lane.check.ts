@@ -327,26 +327,38 @@ test("shows who else writes a task's title in its details over the list, and not
   await expect(title).not.toBeEditable();
   await saveScreenshot(alex.page, testInfo, "details-title-written-in-list");
 
+  await sam.page.keyboard.press("Shift+Home");
+  await sam.page.keyboard.press("Backspace");
+  await expectOnAnotherDevice(title).toHaveValue("");
+  const save = details.getByRole("button", { name: "Save" });
+  await details.getByLabel("Time", { exact: true }).fill("11:00");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(save).toBeDisabled();
+  await sam.page.keyboard.type(renamed, { delay: 30 });
+  await expectOnAnotherDevice(title).toHaveValue(renamed);
+
   await sam.page.keyboard.press("Escape");
   await saved(sam.page);
   await expectOnAnotherDevice(details.getByLabel(/ is writing here$/)).toHaveCount(0);
   await expect(title).toBeEditable();
   await expect(title).toHaveValue(renamed);
-  await expect(details.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(save).toBeDisabled();
+  await expect(alex.page.getByText("Someone else is writing here.")).toHaveCount(0);
   await closeItem(alex.page, renamed);
 
   await openToday(alex.page);
   await alex.page
     .getByRole("listitem")
     .filter({ hasText: renamed })
-    .getByRole("button", { name: /10:00/ })
+    .getByRole("button", { name: /11:00/ })
     .click();
   await taskLine(sam.page, renamed).click();
   await sam.page.keyboard.press("End");
   await sam.page.keyboard.type(" again", { delay: 60 });
   await title.fill("Oil the gate");
   await expect(details.getByLabel(/ is writing here$/)).toHaveCount(0);
-  await details.getByRole("button", { name: "Save" }).click();
+  await save.click();
   await expect(alex.page.getByText("Someone else is writing here.")).toBeVisible();
   await saveScreenshot(alex.page, testInfo, "details-title-refused-from-today");
 
