@@ -47,8 +47,9 @@ export type LinePlace = {
   type(line: Line): void;
   /** Saves what's typed in a line now, as the caret leaves it. */
   leave(lineId: string): void;
-  /** Whether the line `line`, as typed, is behind what's stored, as once another device changed it:
-   *  nothing typed in it waits to be sent, yet saving it would change what's stored. */
+  /** Whether the line `line`, as typed or as a change left it, is behind what's stored, as once
+   *  another device changed it: nothing typed in it waits to be sent, yet saving it would change
+   *  what's stored. */
   behind(line: Line): boolean;
   /** Hears where the caret is, as it moves or its line is typed in. Neither this nor `type` hears
    *  what's typed after a / while its menu of kinds is open, nor the / itself: that waits for a
@@ -279,7 +280,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
     }
     setOpened(null);
     const typingIn = onlyTextOf(before, next);
-    undo.keep(before, typed ? typingIn : null, Date.now());
+    undo.keep(before, next.lines, typed ? typingIn : null, Date.now());
     if (typingIn !== null) {
       const line = next.lines.find(({ id }) => id === typingIn);
       if (!line) return true;
@@ -316,8 +317,8 @@ export function useLineTyping(place: LinePlace): LineTyping {
     );
   };
   const undoLast = (before: Typing | null) => {
-    const back = before && undo.undo(before, rules.newId);
-    if (!back || !place.editable || changesHeld(before, back, place.held)) return;
+    const back = before && place.editable && undo.undo(before, rules.newId, place);
+    if (!back) return;
     write(back.lines);
     show(back);
   };
@@ -519,7 +520,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
       if (!before || !place.editable) return;
       const next = writeText(before, rules, lineId, text);
       if (next === before || changesHeld(before, next, place.held)) return;
-      if (caretLineId !== null) undo.keep(before, null, Date.now());
+      if (caretLineId !== null) undo.keep(before, next.lines, null, Date.now());
       write(next.lines);
     },
     press: (key) => {
@@ -638,7 +639,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
       if (!place.editable || changesHeld(before, next, place.held)) return;
       setOpened(null);
       setPicked(null);
-      undo.keep(before, null, Date.now());
+      undo.keep(before, landed, null, Date.now());
       write(landed);
       if (focused) requestFocus(before.caret);
     },

@@ -583,6 +583,45 @@ test("shows another device's change to the line the caret is in, the caret where
   await expectOnAnotherDevice(lineOf(other, "Text")).toHaveValue("Seeds first");
 });
 
+test("takes back what was typed with ⌘Z, leaving another device's change since as it is", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await lineOf(page, "Text").click();
+  await page.keyboard.type("Seeds");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  const task = await addTask(page, `Order compost ${Date.now()}`);
+  const other = await sameMemberOnAnotherDevice(page, space);
+  const mine = lineOf(page, "Task");
+  const text = lineOf(page, "Text");
+
+  await mine.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" now");
+  await text.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and bulbs");
+  await expectOnAnotherDevice(lineOf(other, "Task")).toHaveValue(`${task} now`);
+  await openTaskDetails(other, `${task} now`);
+  const renamed = `${task} and mulch`;
+  await other.getByLabel("Title").fill(renamed);
+  await other.getByRole("button", { name: "Save" }).click();
+  await closeItem(other, renamed);
+  await saved(other);
+  await expectOnAnotherDevice(mine).toHaveValue(renamed);
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveValue("Seeds");
+  await expect(text).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expect(mine).toHaveValue(renamed);
+  await expect(text).toHaveValue("Seeds");
+  await expectOnAnotherDevice(lineOf(other, "Text")).toHaveValue("Seeds");
+  await expect(lineOf(other, "Task")).toHaveValue(renamed);
+});
+
 test("shows another device's change to the line of a task's document the caret is in", {
   tag: oneViewport,
 }, async ({ page }) => {
