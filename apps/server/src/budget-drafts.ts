@@ -8,6 +8,7 @@ import {
   changesBackTo,
   debtBalanceProblem,
   debtRateProblem,
+  dueDateFrom,
   formatRepeat,
   hasDueDate,
   isId,
@@ -278,8 +279,8 @@ export function discardDraft(sql: SqlStorage, change: DraftDiscard): Applied {
 }
 
 /** Makes an open draft the plan and closes it, keeping the plan before as an earlier plan. Its
- *  changes apply by the member at `now`, all or none, but those to what was deleted since. Making
- *  a closed draft the plan, or one thrown away, has no effect. */
+ *  changes apply by the member at `now`, all or none, but those to what was deleted since, a bill
+ *  it makes paid by hand due from `on`. A closed draft, or one thrown away, is left as it is. */
 export function applyDraft(
   sql: SqlStorage,
   memberId: string,
@@ -287,6 +288,7 @@ export function applyDraft(
   change: DraftApply,
   now: number,
 ): Applied {
+  if (change.on !== "" && !isIsoDate(change.on)) return { refused: todayRefusal };
   const found = draftFor(sql, change.draftId);
   if (!("draft" in found)) return found.applied;
   const key = draftKey(change.draftId);
@@ -298,7 +300,7 @@ export function applyDraft(
   const rows = changeRowsOf(sql, change.draftId);
   const of = (target: Target, kind: Kind) =>
     rows.filter((row) => row.target === target && row.change === kind);
-  const by = { sql, memberId, setter, budget, now };
+  const by = { sql, memberId, setter, budget, now, today: change.on };
   const steps = [
     ...of("item", "add").map((row) => () => addItem(by, row)),
     ...of("item", "edit").map((row) => () => editItem(by, row)),
@@ -353,8 +355,7 @@ export function draftFromVersion(
 ): Applied {
   const name = change.name.trim();
   const problem =
-    newDraftProblem(sql, change.draftId, name) ??
-    (isIsoDate(change.on) ? null : "Today must be a day, as in “2026-12-18”.");
+    newDraftProblem(sql, change.draftId, name) ?? (isIsoDate(change.on) ? null : todayRefusal);
   if (problem) return { refused: problem };
   const [version] = sql
     .exec<{ plan: ArrayBuffer }>("SELECT plan FROM budget_versions WHERE id = ?", change.versionId)
@@ -388,6 +389,8 @@ export function draftFromVersion(
   }
   return { seq, changed, unchanged: [] };
 }
+
+const todayRefusal = "Today must be a day, as in “2026-12-18”.";
 
 const targetNames: Partial<Record<BudgetDraftTarget, Target>> = {
   [BudgetDraftTarget.ITEM]: "item",
@@ -794,6 +797,7 @@ type By = {
   setter: Setter;
   budget: string;
   now: number;
+  today: string;
 };
 
 function addItem({ sql, memberId, setter, budget }: By, row: ChangeRow): Applied[] {
@@ -815,17 +819,27 @@ function addItem({ sql, memberId, setter, budget }: By, row: ChangeRow): Applied
   return [created, setStatement(sql, memberId, setter, row.target_id, fields)];
 }
 
-function editItem({ sql, memberId, setter }: By, row: ChangeRow): Applied[] {
+function editItem({ sql, memberId, setter, today }: By, row: ChangeRow): Applied[] {
   const fields = JSON.parse(row.fields) as StoredItemFields;
   const id = row.target_id;
   const [current] = sql
-    .exec<{ title: string; budget_kind: BudgetKindName | null }>(
-      "SELECT title, budget_kind FROM items WHERE id = ?",
-      id,
-    )
+    .exec<{
+      title: string;
+      budget_kind: BudgetKindName | null;
+      repeat: string | null;
+      date: string | null;
+      paid_by_hand: number;
+    }>("SELECT title, budget_kind, repeat, date, paid_by_hand FROM items WHERE id = ?", id)
     .toArray();
   if (!current) return [];
   const applied: Applied[] = [];
+  const drafted = fields.date ?? current.date ?? "";
+  const byHandNow = fields.paid_by_hand === true && current.paid_by_hand === 0;
+  const date =
+    byHandNow && today !== ""
+      ? dueDateFrom(drafted, fields.repeat ?? current.repeat ?? "", today)
+      : drafted;
+  const setsDate = fields.date !== undefined || date !== (current.date ?? "");
   let kind = current.budget_kind;
   let dated = false;
   if (fields.budget_kind && fields.budget_kind !== kind) {
@@ -833,7 +847,7 @@ function editItem({ sql, memberId, setter }: By, row: ChangeRow): Applied[] {
     const change = create(ItemSetBudgetKindSchema, {
       itemId: id,
       budgetKind: budgetKindNamed(fields.budget_kind),
-      date: gainsDate ? (fields.date ?? "") : "",
+      date: gainsDate ? date : "",
     });
     applied.push(setItemBudgetKind(sql, memberId, setter, change));
     kind = fields.budget_kind;
@@ -856,8 +870,8 @@ function editItem({ sql, memberId, setter }: By, row: ChangeRow): Applied[] {
     });
     applied.push(setItemRepeat(sql, memberId, setter, repeat));
   }
-  if (fields.date !== undefined && !dated && kind !== null && hasDueDate(kind)) {
-    applied.push(setItemField(sql, memberId, setter, id, "date", fields.date));
+  if (setsDate && !dated && kind !== null && hasDueDate(kind)) {
+    applied.push(setItemField(sql, memberId, setter, id, "date", date));
   }
   if (fields.paid_by_hand !== undefined) {
     const paid = create(ItemSetPaidByHandSchema, { itemId: id, paidByHand: fields.paid_by_hand });

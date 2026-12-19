@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901, #957 and #959
+Decided in #876, #877, #878, #884, #890, #901, #957, #959 and #967
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -27,6 +27,7 @@ Decided in #876, #877, #878, #884, #890, #901, #957 and #959
     - A bill paid by hand is due on its `date` until it's ticked, even once past, and ticking moves it on.
     - An item paid automatically is never ticked, so its `date` is only where its rule starts. Devices show its next due date as its rule's first date on or after their today, counted from `date`, and nothing is stored or synced as its dates pass.
     - When an item paid automatically becomes paid by hand, the device sends `ItemSetDate` with that next due date beside `ItemSetPaidByHand`, as one action, or puts it in the same change of a draft. Then the first one to tick is the next, not every one paid automatically since `date`.
+    - A draft can stay open past that date. When it's made the plan, each bill it makes paid by hand, from paid automatically, whose date is before the device's today moves on to its rule's first date on or after that today, as `dueDateFrom` in `@foyer/shared` works it out, in the same action. A bill the draft adds keeps the date it was given.
   - `paid_by_hand`: whether someone pays it, rather than it being paid automatically. Only an Expense, a Debt or a Subscription can be paid by hand; Income and Budgets never are.
   - Its words are its document: lines under it, as for a task (`can-items-hold-other-items.md`). It has no `description`, no time of day and no stickers. It stays at the top of the list, and nothing but lines goes under it.
   - Each field keeps the time and id of the change that set it last, and the change made last wins.
@@ -59,7 +60,7 @@ Decided in #876, #877, #878, #884, #890, #901, #957 and #959
   - A draft is a row of `budget_drafts`: `id`, made by the device; `name`, trimmed, never blank and at most 100 characters; `made_by` and `made_at`; and `closed_at`, set when it's made the plan. Several can be open at once, and every member sees and changes each of them.
   - It holds only its changes, never a copy of the plan: one row of `budget_draft_changes` for each item or line it adds, changes or removes, with `target` (`item` or `line`), `target_id`, `change` (`add`, `edit` or `remove`) and only the fields it sets. Each field keeps the time and id of the change that set it last, and the change made last wins. An added item or line takes `target_id` as its id when the draft is made the plan.
   - Devices lay a draft over the plan as it is now, so a draft whose plan changed under it is kept. Where the plan changed a field the draft changes too, the draft's value shows with the plan's struck through beside it. A change to an item or line deleted since is dropped, and the draft says so.
-  - The plan, Today and the calendar don't change until a draft is made the plan. Then its changes are applied together as the changes they stand for, as if a member made them, and the draft is closed, keeping its changes. If one of them is refused, nothing is applied and the draft stays open. Other open drafts stay open over the new plan.
+  - The plan, Today and the calendar don't change until a draft is made the plan. Then its changes are applied together as the changes they stand for, as if a member made them that day, and the draft is closed, keeping its changes. If one of them is refused, nothing is applied and the draft stays open. Other open drafts stay open over the new plan.
   - A draft thrown away is deleted with its changes, and changes nothing.
 - **Every earlier plan is kept,** as a row of `budget_versions`: the plan as it was just before a draft was made the plan, with `draft_id`, `draft_name`, `made_by` and `made_at`. `plan` holds its budget items, its lines and each Debt's latest statement, with the one before that gives a rate when the latest keeps the rate before. Putting one back opens a new draft of the differences:
   - What the plan no longer has is added again, with new ids; what it has that the earlier plan didn't is removed; and what both have but differs is changed.
@@ -79,7 +80,7 @@ Decided in #876, #877, #878, #884, #890, #901, #957 and #959
   - `ListLineCreate`'s `budget_kind`, as above.
   - `DebtSetStatement {statement_id, item_id, on, balance, rate}`, with `rate` left out to keep the one before. A device changing only the rate from a day sends the balance it works out for that day.
   - `DebtDeleteStatement {statement_id}`, whoever set it.
-  - `DraftCreate {draft_id, name}`, `DraftRename {draft_id, name}`, `DraftDiscard {draft_id}` and `DraftApply {draft_id}`.
+  - `DraftCreate {draft_id, name}`, `DraftRename {draft_id, name}`, `DraftDiscard {draft_id}` and `DraftApply {draft_id, on}`, with `on` the device's today. A `DraftApply` without `on`, from a device not yet updated, leaves every due date as the draft has it.
   - `DraftChange {draft_id, target_id, target, change, fields}`, merging into what the draft already does to that item or line, and `DraftUndoChange {draft_id, target_id}`, which takes it back.
   - `DraftUndoStatement {draft_id, item_id}`, which takes back only the statement a draft sets for a Debt and keeps the rest of what it does to the item. An edit left setting nothing is taken back whole, and an item the draft adds stays added. A draft never deletes the plan's statements: they record what a lender said.
   - `DraftFromVersion {draft_id, version_id, name, on}`, with `on` the device's today.
@@ -98,7 +99,7 @@ Decided in #876, #877, #878, #884, #890, #901, #957 and #959
 - A household plans changes together and over days, such as a move or a new job, while the bills keep being paid. A draft that holds only its changes stays right as the plan moves under it, and keeping the plan unchanged until it's made the plan keeps Today and the calendar true meanwhile.
 - Keeping every earlier plan, and putting one back through a draft, lets the household undo a change to the plan as deliberately as it made it.
 - Interest at a twelfth of the yearly rate a month is simple enough to follow by hand, and the item's document says it's "worked out monthly".
-- Nothing marks an automatic payment's dates paid, and every device can work out the next one from its rule, as each works out Today. Once someone pays it by hand, the ones before were paid automatically, so the first to tick is the next.
+- Nothing marks an automatic payment's dates paid, and every device can work out the next one from its rule, as each works out Today. Once someone pays it by hand, the ones before were paid automatically, so the first to tick is the next. That holds from the day the change reaches the plan, however long its draft was open.
 - A paid-off Debt takes nothing from the month, so counting it would overstate what goes out. Today and the calendar show bills as the household set them up, without working out what a Debt owes, so one paid by hand stays there until someone changes it.
 
 **Rejected:**
@@ -117,3 +118,5 @@ Decided in #876, #877, #878, #884, #890, #901, #957 and #959
 - Requiring a statement when a Debt is made: the owner wants its balance set now or later, from its document.
 - A daily job that moves each automatic item's `date` to its next due date: a write and a sync for every item each time one comes due, for a date every device can work out.
 - Leaving a paid-off Debt paid by hand off Today and the calendar after its last payment: the owner wants it to keep coming due until someone deletes it or makes it paid automatically.
+- The device moving a draft's due dates on with `DraftChange` just before `DraftApply`: making a draft the plan would take two actions instead of one.
+- Leaving the date a draft gave a bill it makes paid by hand, however late it's made the plan: the bill would come onto Today overdue, with every due date since to tick.

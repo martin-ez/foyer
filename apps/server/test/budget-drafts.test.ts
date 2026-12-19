@@ -128,7 +128,8 @@ const removal = (draftId: string, targetId: string, target = BudgetDraftTarget.I
     value: { draftId, targetId, target, change: BudgetDraftChangeKind.REMOVE },
   });
 
-const apply = (draftId: string) => draftChange({ case: "draftApply", value: { draftId } });
+const apply = (draftId: string, on?: string) =>
+  draftChange({ case: "draftApply", value: { draftId, on } });
 
 const car = {
   title: "Car loan",
@@ -654,6 +655,91 @@ describe("making a draft the plan", () => {
     expect(of(rows, "debtStatement")).toEqual([
       expect.objectContaining({ itemId: card, ...statement }),
     ]);
+  });
+
+  it("moves on a bill it makes paid by hand whose date has passed, from the device's today", async () => {
+    const { device } = await connect(alex);
+    const budget = await budgetOf(device);
+    const weekly = { spaceId: budget, repeat: "FREQ=WEEKLY", date: "2026-12-01" };
+    const water = await newItem(device, { ...weekly, title: "Water" });
+    const power = await newItem(device, { ...weekly, title: "Power" });
+    const phone = await newItem(device, { ...weekly, title: "Phone" });
+    const rent = await newItem(device, { ...weekly, title: "Rent", paidByHand: true });
+    const food = await newItem(device, {
+      spaceId: budget,
+      title: "Food",
+      budgetKind: BudgetKind.BUDGET,
+      date: "",
+    });
+    const draftId = await newDraft(device, "Pay by hand");
+    const gas = newId();
+    for (const change of [
+      edit(draftId, water, { paidByHand: true, date: "2026-12-22" }),
+      edit(draftId, power, { paidByHand: true }),
+      edit(draftId, phone, { paidByHand: true, date: "2027-01-12" }),
+      edit(draftId, rent, { date: "2026-12-22" }),
+      edit(draftId, food, {
+        budgetKind: BudgetKind.EXPENSE,
+        repeat: "FREQ=WEEKLY",
+        date: "2026-12-22",
+        paidByHand: true,
+      }),
+      add(draftId, gas, {
+        title: "Gas",
+        budgetKind: BudgetKind.EXPENSE,
+        amount: 30_00n,
+        repeat: "FREQ=WEEKLY",
+        date: "2026-12-22",
+        paidByHand: true,
+      }),
+    ]) {
+      expect(await pushed(device, change)).toEqual({ committed: true });
+    }
+
+    expect(await pushed(device, apply(draftId, "2027-01-10"))).toEqual({ committed: true });
+
+    const dates = new Map(of(await rowsOf(device), "item").map(({ id, date }) => [id, date]));
+    expect(dates.get(water)).toBe("2027-01-12");
+    expect(dates.get(power)).toBe("2027-01-12");
+    expect(dates.get(phone)).toBe("2027-01-12");
+    expect(dates.get(rent)).toBe("2026-12-22");
+    expect(dates.get(food)).toBe("2027-01-12");
+    expect(dates.get(gas)).toBe("2026-12-22");
+  });
+
+  it("keeps a bill's date when it's made the plan before that date, or by a device without a today", async () => {
+    const { device } = await connect(alex);
+    const budget = await budgetOf(device);
+    const weekly = { spaceId: budget, repeat: "FREQ=WEEKLY", date: "2026-12-01" };
+    const water = await newItem(device, { ...weekly, title: "Water" });
+    const power = await newItem(device, { ...weekly, title: "Power" });
+    const early = await newDraft(device, "Early");
+    const old = await newDraft(device, "From an older device");
+    await pushed(device, edit(early, water, { paidByHand: true, date: "2026-12-22" }));
+    await pushed(device, edit(old, power, { paidByHand: true, date: "2026-12-22" }));
+
+    expect(await pushed(device, apply(early, "2026-12-22"))).toEqual({ committed: true });
+    expect(await pushed(device, apply(old))).toEqual({ committed: true });
+
+    const items = of(await rowsOf(device), "item");
+    expect(items.find(({ id }) => id === water)).toMatchObject({
+      date: "2026-12-22",
+      paidByHand: true,
+    });
+    expect(items.find(({ id }) => id === power)).toMatchObject({
+      date: "2026-12-22",
+      paidByHand: true,
+    });
+  });
+
+  it("refuses a today that isn't a day", async () => {
+    const { device } = await connect(alex);
+    const draftId = await newDraft(device);
+
+    expect(await pushed(device, apply(draftId, "10 January"))).toEqual({
+      refused: "Today must be a day, as in “2026-12-18”.",
+    });
+    expect(of(await rowsOf(device), "budgetDraft")[0]?.closedAt).toBeUndefined();
   });
 
   it("is refused as a whole when the plan no longer fits one of its changes", async () => {

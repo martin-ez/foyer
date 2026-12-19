@@ -1049,6 +1049,39 @@ describe("catching up", () => {
       expect(kept().drafts.get(draftId)?.closedAt).toBeDefined();
     });
 
+    it("makes a draft the plan as of today, moving on a bill it makes paid by hand", () => {
+      const water = "019a8f4e-5c00-7000-8000-0000000000d4";
+      const weekly = { repeat: "FREQ=WEEKLY", date: "2026-12-01", paidByHand: false };
+      startWithBills([
+        { seq: 5n, row: { case: "item", value: { ...bill(water, "Water"), ...weekly } } },
+      ]);
+      const draftId = sync.createDraft("By hand");
+      sync.changeDraft(
+        draftId,
+        [
+          {
+            ...edit(water, {}),
+            fields: { case: "item", value: { paidByHand: true, date: "2026-12-22" } },
+          },
+          {
+            ...addGym,
+            fields: {
+              case: "item",
+              value: { ...addGym.fields.value, ...weekly, date: "2026-12-22", paidByHand: true },
+            },
+          },
+        ],
+        "paying “Water” by hand",
+      );
+      vi.setSystemTime(Date.UTC(2027, 0, 10, 12));
+
+      sync.applyDraft(draftId);
+
+      expect(sent()).toMatchObject([{ case: "draftApply", value: { draftId, on: "2027-01-10" } }]);
+      expect(kept().items.get(water)).toMatchObject({ paidByHand: true, date: "2027-01-12" });
+      expect(kept().items.get(gym)?.date).toBe("2026-12-22");
+    });
+
     it("makes a Debt's balance from a draft made the plan its latest statement", () => {
       startWithBills();
       const draftId = sync.createDraft("Paid down");

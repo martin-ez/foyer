@@ -17,6 +17,7 @@ import {
   daysBetween,
   daysShowing,
   defaultSpaceColour,
+  dueDateFrom,
   type EventTime,
   encodeSamples,
   eventTimeFields,
@@ -118,7 +119,7 @@ import {
   TextGroupSchema,
 } from "@foyer/shared/gen/foyer/text/v1/text_pb";
 import { dueOncePaidByHand } from "../budget/budget-item";
-import { layDraft } from "../budget/drafts";
+import { type BudgetPlanNow, layDraft } from "../budget/drafts";
 import { movesItsItem } from "../calendar/moving-to-day";
 import { boundsOf } from "../ink/stroke-outline";
 import { guidesBefore, notebookPages, pagesOfNote, titleOf } from "../notebook/notes";
@@ -1345,7 +1346,7 @@ export class HouseholdSync {
 
   /** Makes an open draft the plan, closing it and keeping the plan before as an earlier plan. */
   applyDraft(draftId: string): void {
-    const value = { draftId };
+    const value = { draftId, on: this.#today() };
     this.#make(`making “${this.#draftName(draftId)}” the plan`, { case: "draftApply", value });
   }
 
@@ -3785,7 +3786,7 @@ function applyToDrafts(drafting: Drafting, made: Change, memberId: string): void
             if (under.parentId === id) drafting.listLines.delete(lineId);
           }
         } else if (mark === "removed") drafting.listLines.delete(id);
-        else if (item) drafting.items.set(id, item);
+        else if (item) drafting.items.set(id, asMadeThePlan(item, plan, change.value.on));
         else if (line) drafting.listLines.set(id, line);
       }
       for (const [id, statement] of drafted.debtStatements) {
@@ -3817,6 +3818,12 @@ function applyToDrafts(drafting: Drafting, made: Change, memberId: string): void
       return;
     }
   }
+}
+
+function asMadeThePlan(item: Item, plan: BudgetPlanNow, on: string): Item {
+  const byHandNow = item.paidByHand && plan.items.get(item.id)?.paidByHand === false;
+  if (!byHandNow || on === "") return item;
+  return { ...item, date: dueDateFrom(item.date, item.repeat, on) };
 }
 
 function budgetPlanNow(drafting: Drafting, space: Space) {
