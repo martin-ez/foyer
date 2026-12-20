@@ -4,6 +4,7 @@ import {
   codePointsBefore,
   indexAfterCodePoints,
   readTypedText,
+  selectionKeptIn,
   typedTextOf,
   wordsIndexOf,
   wrapSelection,
@@ -110,5 +111,77 @@ describe("codePointsBefore and indexAfterCodePoints", () => {
     expect(codePointsBefore("milk", -2)).toBe(0);
     expect(codePointsBefore("milk", 99)).toBe(4);
     expect(indexAfterCodePoints("milk", 99)).toBe(4);
+  });
+});
+
+describe("selectionKeptIn", () => {
+  const caret = (at: number) => ({ start: at, end: at });
+
+  it("keeps the caret beside the same words when words come before it", () => {
+    const now = selectionKeptIn("Bark chips", "Pine Bark chips", caret("Bark ".length));
+    expect(now).toEqual(caret("Pine Bark ".length));
+  });
+
+  it("keeps the caret beside the same words when words before it go", () => {
+    const now = selectionKeptIn("Pine Bark chips", "Bark chips", caret("Pine Bark ".length));
+    expect(now).toEqual(caret("Bark ".length));
+  });
+
+  it("keeps the caret where it was when words come or go after it", () => {
+    expect(selectionKeptIn("Bark chips", "Bark chips and mulch", caret(4))).toEqual(caret(4));
+    expect(selectionKeptIn("Bark chips and mulch", "Bark chips", caret(4))).toEqual(caret(4));
+  });
+
+  it("keeps the caret where it was when words come right at it", () => {
+    expect(selectionKeptIn("Bark chips", "Bark pine chips", caret("Bark ".length))).toEqual(
+      caret("Bark ".length),
+    );
+    expect(selectionKeptIn("Bark chips", "Pine Bark chips", caret(0))).toEqual(caret(0));
+  });
+
+  it("keeps the caret at the end of the line when words before it change", () => {
+    const now = selectionKeptIn(
+      "Spread it thin",
+      "Spread it thickly",
+      caret("Spread it thin".length),
+    );
+    expect(now).toEqual(caret("Spread it thickly".length));
+  });
+
+  it("moves the caret among words that were replaced to the end of the new ones", () => {
+    const now = selectionKeptIn("Bark chips today", "Bark mulch today", caret("Bark ch".length));
+    expect(now).toEqual(caret("Bark mulch".length));
+  });
+
+  it("moves the caret among words that went to where they were", () => {
+    const now = selectionKeptIn("Seeds and bulbs now", "Seeds", caret("Seeds and".length));
+    expect(now).toEqual(caret("Seeds".length));
+  });
+
+  it("keeps each end of a selection across the change beside its own words", () => {
+    const now = selectionKeptIn("Bark chips and mulch", "Bark pine chips and mulch", {
+      start: 1,
+      end: "Bark chips and".length,
+    });
+    expect(now).toEqual({ start: 1, end: "Bark pine chips and".length });
+  });
+
+  it("moves a selection among the words replaced to the end of the new ones", () => {
+    const now = selectionKeptIn("Bark chips today", "Bark mulch today", { start: 6, end: 8 });
+    expect(now).toEqual(caret("Bark mulch".length));
+  });
+
+  it("keeps the caret where it was when nothing changed", () => {
+    expect(selectionKeptIn("Bark chips", "Bark chips", { start: 2, end: 7 })).toEqual({
+      start: 2,
+      end: 7,
+    });
+  });
+
+  it("never puts the caret inside a character outside the Basic Multilingual Plane", () => {
+    expect(selectionKeptIn("ab🐀", "🀀", caret(1))).toEqual(caret("🀀".length));
+    expect(selectionKeptIn("Seeds 😀", "Seeds 😁", caret("Seeds 😀".length))).toEqual(
+      caret("Seeds 😁".length),
+    );
   });
 });

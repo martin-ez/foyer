@@ -156,7 +156,7 @@ test("keeps the line someone else is writing in as theirs, and shows who it is",
   await other.close();
 });
 
-test("shows another device's change to the line the caret is in, once what was typed there is saved", {
+test("shows another device's change to the line the caret is in, once what was typed there is saved, the caret beside the same words", {
   tag: oneViewport,
 }, async ({ page }) => {
   const { space, sheet } = await openFreshNotePage(page);
@@ -184,6 +184,24 @@ test("shows another device's change to the line the caret is in, once what was t
   await page.keyboard.type(" and market");
   await finishWithEscape(page);
   await expectOnAnotherDevice(textGroupNamed(other, "Shopping and market")).toBeVisible();
+
+  await textGroupNamed(page, "Shopping and market").click();
+  await page.keyboard.press("End");
+  for (const _ of "market") await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => caretOf(mine)).toBe("Shopping and ".length);
+  await textGroupNamed(other, "Shopping and market").click();
+  await other.keyboard.press("Home");
+  await other.keyboard.type("Weekly ");
+  await finishWithEscape(other);
+
+  await expectOnAnotherDevice(mine).toHaveValue("Weekly Shopping and market");
+  await expect(mine).toBeFocused();
+  expect(await caretOf(mine)).toBe("Weekly Shopping and ".length);
+  await page.keyboard.type("the ");
+  await finishWithEscape(page);
+  await expectOnAnotherDevice(
+    textGroupNamed(other, "Weekly Shopping and the market"),
+  ).toBeVisible();
 });
 
 test("nests, moves, picks and undoes lines with the keys, and stops at Escape", async ({

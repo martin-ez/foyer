@@ -29,7 +29,7 @@ import {
   typeText,
   writeText,
 } from "./lines";
-import type { Selection } from "./typed-text";
+import { type Selection, selectionKeptIn } from "./typed-text";
 
 /** Where typed lines are kept, such as a page's text or a space's list, and what it does with
  *  them. The editor knows nothing else of it. */
@@ -331,11 +331,7 @@ export function useLineTyping(place: LinePlace): LineTyping {
     if (was?.lineId !== stored.id || was.text === stored.text || typed.text === stored.text) return;
     if (slash?.held && slash.lineId === stored.id) return;
     if (!place.behind({ ...stored, text: typed.text })) return;
-    const { start, end } = selection.current;
-    const kept = {
-      start: Math.min(start, stored.text.length),
-      end: Math.min(end, stored.text.length),
-    };
+    const kept = selectionKeptIn(typed.text, stored.text, selection.current);
     setTyped({ lineId: stored.id, text: stored.text });
     keepSelection(kept);
     if (focused) requestFocus({ lineId: stored.id, selection: kept });

@@ -90,6 +90,43 @@ export function typedTextOf(runs: readonly TextRun[]): string {
 /** A selection in typed text, from its start to its end. */
 export type Selection = { start: number; end: number };
 
+/** Where a selection in the text `was` lies once it reads `now`, beside the same words: each end
+ *  after what changed keeps its distance from the end, one before it or right at it its distance
+ *  from the start, and one among the words replaced goes to the end of the new ones. */
+export function selectionKeptIn(was: string, now: string, selection: Selection): Selection {
+  const { from, wasTo, nowTo } = changedStretch(was, now);
+  const kept = (at: number) => {
+    if (at <= from) return at;
+    if (at < wasTo) return nowTo;
+    return now.length - Math.max(0, was.length - at);
+  };
+  return { start: kept(selection.start), end: kept(selection.end) };
+}
+
+/** The stretch of `was` that changed to read `now`, from `from` to `wasTo`, and the stretch of
+ *  `now` that replaced it, from `from` to `nowTo`, both whole characters. */
+function changedStretch(was: string, now: string): { from: number; wasTo: number; nowTo: number } {
+  const shortest = Math.min(was.length, now.length);
+  let from = 0;
+  while (from < shortest && was.charCodeAt(from) === now.charCodeAt(from)) from += 1;
+  if (splitsCharacter(was, from)) from -= 1;
+  let after = 0;
+  while (
+    after < shortest - from &&
+    was.charCodeAt(was.length - 1 - after) === now.charCodeAt(now.length - 1 - after)
+  ) {
+    after += 1;
+  }
+  if (splitsCharacter(was, was.length - after)) after -= 1;
+  return { from, wasTo: was.length - after, nowTo: now.length - after };
+}
+
+function splitsCharacter(text: string, at: number): boolean {
+  const before = text.charCodeAt(at - 1);
+  const next = text.charCodeAt(at);
+  return before >= 0xd800 && before <= 0xdbff && next >= 0xdc00 && next <= 0xdfff;
+}
+
 /** Typed text with a style's stars around the selection, leaving out spaces at its ends, and the
  *  selection inside them. With nothing selected, the stars go at the cursor, with it between. */
 export function wrapSelection(
