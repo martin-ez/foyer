@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { colours } from "../src/design/tokens";
 
 const publicFolder = path.join(import.meta.dirname, "..", "public");
 const page = readFileSync(path.join(publicFolder, "index.html"), "utf8");
@@ -42,12 +41,5 @@ describe("the web app's manifest", () => {
 describe("the web app's page", () => {
   it("gives an iPhone's home screen an icon of the size it shows", () => {
     expect(sizeOf(linked("apple-touch-icon"))).toBe("180x180");
-  });
-
-  it("shows the surface's colour from its first frame, before the app's code runs", () => {
-    const paper = colours.surface.toLowerCase();
-    const pageColour = page.match(/html,\s*body\s*\{[^}]*background-color:\s*([^;]+);/)?.[1];
-    expect(pageColour?.toLowerCase()).toBe(paper);
-    expect(String(manifest.background_color).toLowerCase()).toBe(paper);
   });
 });

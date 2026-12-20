@@ -1,6 +1,7 @@
 import { App, GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { CalendarState, SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { addressBeforeConnecting } from "../src/calendar/address-before-connecting.web";
 import { connectGoogleCalendar as connectOnIPad } from "../src/calendar/connect-google";
 import { connectGoogleCalendar, problemFromConnecting } from "../src/calendar/connect-google.web";
 import {
@@ -12,6 +13,10 @@ import {
 } from "../src/calendar/google-calendar";
 
 vi.mock("expo-router", () => ({ router: { setParams: vi.fn() } }));
+vi.mock(
+  "../src/calendar/address-before-connecting",
+  () => import("../src/calendar/address-before-connecting.web"),
+);
 vi.mock("expo-web-browser", () => ({
   openAuthSessionAsync: vi.fn(async () => ({ type: "success", url: "foyer://google-calendar" })),
 }));
@@ -154,8 +159,13 @@ describe("problemReturnedTo", () => {
 });
 
 function openWebAppAt(address: string) {
+  const kept = new Map<string, string>();
   const browser = {
-    location: { href: address, assign: vi.fn() },
+    location: Object.assign(new URL(address), { assign: vi.fn() }),
+    sessionStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+    },
   };
   vi.stubGlobal("window", browser);
   return browser;
@@ -191,6 +201,18 @@ describe("connectGoogleCalendar on the web", () => {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       otherCalendars: false,
     });
+  });
+
+  it("remembers the view it left, to come back to it from Google", async () => {
+    const browser = openWebAppAt("http://localhost:8787/spaces/019a8f4e?page=2");
+    const startConnecting = vi.fn(async () => ({
+      address: "http://localhost:8787/auth/dev/google",
+    }));
+
+    void connectGoogleCalendar({ startConnecting } as never);
+
+    await vi.waitFor(() => expect(browser.location.assign).toHaveBeenCalled());
+    expect(addressBeforeConnecting()).toBe("/spaces/019a8f4e?page=2");
   });
 
   it("asks to see the member's other calendars too when they choose to show them", async () => {

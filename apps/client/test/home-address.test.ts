@@ -74,6 +74,18 @@ describe("openHomeAddress", () => {
 });
 
 describe("addressBeforeConnecting on the web", () => {
+  it("has no address to come back to when the browser keeps nothing", () => {
+    const failing = () => {
+      throw new DOMException("The browser keeps nothing", "SecurityError");
+    };
+    browser.sessionStorage = { getItem: failing, setItem: failing } as unknown as Storage;
+    openAt("/budget");
+
+    keepAddressBeforeConnecting();
+
+    expect(addressBeforeConnecting()).toBeNull();
+  });
+
   it("comes back only to an address of the app's own", () => {
     browser.location = new URL("http://localhost:8787//elsewhere.example/calendar");
     keepAddressBeforeConnecting();
