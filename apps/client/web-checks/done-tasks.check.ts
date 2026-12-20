@@ -130,9 +130,11 @@ test("hides a space's done tasks from its menu, folds one ticked once the list i
   await drawnStill(page.getByRole("listitem").filter({ has: tick(page, "Measure the east bed") }));
   await saveScreenshot(page, testInfo, "done-tasks-ticked");
 
-  await expect(foot(page, 4)).toBeVisible({ timeout: 10_000 });
+  await expect
+    .poll(() => listLines(page, space), { timeout: 10_000 })
+    .toEqual(hidden.toSpliced(2, 1));
+  await expect(foot(page, 4)).toBeVisible();
   await expect(taskLine(page, "Measure the east bed")).toBeHidden();
-  await expect.poll(() => listLines(page, space)).toEqual(hidden.toSpliced(2, 1));
   await liesUnder(taskLine(page, "Build the raised bed"), taskLine(page, "Tomato cages"));
   await saveScreenshot(page, testInfo, "done-tasks-hidden");
 
@@ -217,12 +219,10 @@ test("keeps a task unticked before it folds, folds the ticked ones as the list i
   await expect(tick(page, "Order bulbs")).toBeChecked();
   await tick(page, "Order bulbs").click();
   await tick(page, "Tomato cages").click();
-  await expect(page.getByRole("button", { name: "Show the done task" })).toBeVisible({
-    timeout: 10_000,
-  });
   await expect
-    .poll(() => listLines(page, space))
+    .poll(() => listLines(page, space), { timeout: 10_000 })
     .toEqual(["[ ] Order bulbs", "[ ] Build the raised bed"]);
+  await expect(page.getByRole("button", { name: "Show the done task" })).toBeVisible();
 
   await tick(page, "Build the raised bed").click();
   await openToday(page);
