@@ -3,6 +3,7 @@ import {
   createContext,
   memo,
   type ReactNode,
+  startTransition,
   use,
   useEffect,
   useMemo,
@@ -25,7 +26,7 @@ import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
 import { PaperDrag } from "../design/paper-drag";
 import { holdMoving } from "../design/stillness";
-import { clipped } from "../design/styles";
+import { clipped, useLayout } from "../design/styles";
 import { colours, letGoPoints, paces, travelPace } from "../design/tokens";
 import { addDays } from "../page/calendar-date";
 import { DeskDrawing } from "../page/desk-drawing";
@@ -36,14 +37,18 @@ import {
   type PageFitting,
   usePageFitting,
 } from "../page/page-fit";
+import { SheetRoom, SheetScale } from "../page/page-scale";
 import {
   type PageTurning,
   PageTurningContext,
   UnderTheLeaf,
   usePageTurning,
 } from "../page/page-turning";
-import type { Camera } from "../page/sheet-camera";
+import { type Camera, roomBeside } from "../page/sheet-camera";
 import { useHousehold } from "../shell/household";
+import { useToday } from "../shell/today";
+import { AroundCalendarPage } from "./around-page";
+import { CalendarLabels } from "./calendar-labels";
 import {
   type CalendarMove,
   calendarMove,
@@ -865,24 +870,36 @@ export function MovingPaper({
   );
   const scale = fitted && size.width > 0 ? fitted.width / size.width : 0;
   const { left: pageLeft = 0, top: pageTop = 0, deskHeight = 0 } = fitted ?? {};
-  const papersBeside = useMemo(
-    () =>
-      besides && scale > 0
-        ? ([-1, 1] as const).map((way) => (
-            <PaperBeside
-              key={way}
-              view={stepCalendar(besides, way)}
-              left={way * width}
-              top={height - deskHeight}
-              width={width}
-              height={deskHeight}
-              camera={{ x: pageLeft, y: pageTop, scale }}
-              catching={swiping.catching}
-            />
-          ))
-        : null,
-    [besides, scale, width, height, deskHeight, pageLeft, pageTop, swiping.catching],
-  );
+  const { aside, margin } = outer;
+  const papersBeside = useMemo(() => {
+    if (!besides || scale <= 0) return null;
+    const camera = { x: pageLeft, y: pageTop, scale };
+    const room = roomBeside(camera, { width, height: deskHeight, aside, margin });
+    return ([-1, 1] as const).map((way) => (
+      <PaperBeside
+        key={way}
+        view={stepCalendar(besides, way)}
+        left={way * width}
+        top={height - deskHeight}
+        width={width}
+        height={deskHeight}
+        camera={camera}
+        room={room}
+        catching={swiping.catching}
+      />
+    ));
+  }, [
+    besides,
+    scale,
+    width,
+    height,
+    deskHeight,
+    pageLeft,
+    pageTop,
+    aside,
+    margin,
+    swiping.catching,
+  ]);
   const content = (
     <PageTurningContext value={turning}>
       <PageFitContext value={fitting}>{children}</PageFitContext>
@@ -929,6 +946,7 @@ const PaperBeside = memo(function PaperBeside({
   width,
   height,
   camera,
+  room,
   catching,
 }: {
   view: CalendarView;
@@ -937,21 +955,48 @@ const PaperBeside = memo(function PaperBeside({
   width: number;
   height: number;
   camera: Camera;
+  room: { width: number; at: number };
   catching: GestureResponderHandlers | undefined;
 }) {
   const { state } = useHousehold();
+  const { wide } = useLayout();
+  const today = useToday();
   const page = calendarPage(view);
   const pageId = pageIdOf(page);
   const { width: pageWidth, height: pageHeight } = sizeOf(page, state.pages);
   const size = useMemo(() => ({ width: pageWidth, height: pageHeight }), [pageWidth, pageHeight]);
-  const ruling = useMemo(() => calendarLayout(pageId, size)?.ruling, [pageId, size]);
+  const layout = useMemo(() => calendarLayout(pageId, size), [pageId, size]);
+  const ruling = layout?.ruling;
   const drawing = useMemo(
     () => <DeskDrawing page={size} ruling={ruling} camera={camera} bare />,
     [size, ruling, camera],
   );
+  const [painted, setPainted] = useState(false);
+  useEffect(() => {
+    afterNextPaint(() => startTransition(() => setPainted(true)));
+  }, []);
+  const onCamera = {
+    width: size.width,
+    height: size.height,
+    transform: [{ translateX: camera.x }, { translateY: camera.y }, { scale: camera.scale }],
+  };
   return (
     <View aria-hidden {...catching} style={[styles.beside, { left, top, width, height }]}>
       <Canvas style={styles.fill}>{drawing}</Canvas>
+      {layout && painted ? (
+        <View style={[styles.printed, onCamera]}>
+          <CalendarLabels layout={layout} today={today} still />
+          <SheetScale value={camera.scale}>
+            <SheetRoom value={room}>
+              <AroundCalendarPage
+                layout={layout}
+                picked={view.span === "month" ? view.date : undefined}
+                held={view.span === "week" && !wide}
+              />
+            </SheetRoom>
+          </SheetScale>
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -1071,6 +1116,7 @@ const styles = StyleSheet.create({
   clipped,
   over: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
   beside: { position: "absolute" },
+  printed: { position: "absolute", left: 0, top: 0, transformOrigin: "0 0", pointerEvents: "none" },
   unprinted: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colours.surface,

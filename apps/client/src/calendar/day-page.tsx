@@ -13,7 +13,6 @@ import { useHousehold } from "../shell/household";
 import { AroundCalendarPage } from "./around-page";
 import { CalendarLabels } from "./calendar-labels";
 import type { CalendarView } from "./calendar-view";
-import { allDayOn, countOnDay, moreInHead } from "./day-stickers";
 import { useDayStickingRules } from "./day-sticking";
 import { dayBesideMonthWidth } from "./month-layout";
 import { Moving, MovingPaper, useAhead } from "./moving";
@@ -196,16 +195,7 @@ function DayPage({
       onPointed={onPointed}
     >
       {layout ? <PaintedEvents layout={layout} /> : null}
-      {layout ? (
-        <CalendarLabels
-          layout={layout}
-          today={today}
-          countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
-          allDayOn={(date) => allDayOn(date, state.stickers.values())}
-          moreOn={(date) => moreInHead(date, state.stickers.values())}
-          onOpenDay={onShow}
-        />
-      ) : null}
+      {layout ? <CalendarLabels layout={layout} today={today} onOpenDay={onShow} /> : null}
     </PageView>
   );
 }

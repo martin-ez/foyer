@@ -1,11 +1,20 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { dayLabel, dayPage, layPaper, putPaperBack, restingBoxOf, show } from "./calendar-pages";
+import {
+  dayLabel,
+  dayPage,
+  layPaper,
+  putPaperBack,
+  restingBoxOf,
+  show,
+  weekdayDateInBrowser,
+} from "./calendar-pages";
 import { fingerOn, middleOf, onPhone, openCard } from "./moving";
 import {
   dayTitleInBrowser,
   describeDayInBrowser,
   describeMonthInBrowser,
   describeWeekInBrowser,
+  weekdayInBrowser,
 } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { addTaskOnDay, bundleBuildTimeout, openApp, openSpaceOfItsOwn, viewTitle } from "./tasks";
@@ -66,7 +75,7 @@ function dayTasks(page: Page, day: string) {
   return page.getByRole("list", { name: `Tasks for ${day}` });
 }
 
-test("swipes the Calendar's day page along to the next day and back, the list printing the day it shows, and lets it fall back when let go early", async ({
+test("swipes the Calendar's day page along to the next day and back, the next day's page coming in with its date, the list printing the day it shows, and lets it fall back when let go early", async ({
   page,
 }, testInfo) => {
   const phone = onPhone(page);
@@ -81,8 +90,12 @@ test("swipes the Calendar's day page along to the next day and back, the list pr
   const middle = await restingMiddleOf(page, today);
   const fromRight = phone ? edgeBeside(page, "right", middle) : middle;
 
+  const tomorrowsWeekday = page.getByText(await weekdayInBrowser(page, 1), { exact: true });
   await swipe(page, fromRight, -0.25, {
-    meanwhile: () => saveScreenshot(page, testInfo, "calendar-swipe-day"),
+    meanwhile: async () => {
+      await expect(tomorrowsWeekday).toBeVisible();
+      await saveScreenshot(page, testInfo, "calendar-swipe-day");
+    },
   });
   await expect(today).toBeVisible();
   await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
@@ -121,7 +134,7 @@ test("catches the Calendar's day page under a finger as it goes along, so a quic
   await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
 });
 
-test("swipes the Calendar's week and month along, to the next and back, from anywhere on them, a day's date too", async ({
+test("swipes the Calendar's week and month along, to the next and back, from anywhere on them, a day's date too, the next week coming in with its dates on an iPad", async ({
   page,
 }) => {
   const phone = onPhone(page);
@@ -130,6 +143,13 @@ test("swipes the Calendar's week and month along, to the next and back, from any
   const week = page.getByLabel(await describeWeekInBrowser(page, 0), { exact: true });
   await expect(week).toBeVisible();
   const onWeek = await restingMiddleOf(page, week);
+  if (!phone) {
+    const nextMonday = String(Number((await weekdayDateInBrowser(page, 1, 0)).slice(8)));
+    await swipe(page, onWeek, -0.25, {
+      meanwhile: () => expect(page.getByText(nextMonday, { exact: true })).toBeVisible(),
+    });
+    await expect(week).toBeVisible();
+  }
   const nextWeek = page.getByLabel(await describeWeekInBrowser(page, 1), { exact: true });
   await swipeUntilBrought(page, phone ? edgeBeside(page, "right", onWeek) : onWeek, -0.6, nextWeek);
   await swipe(page, phone ? edgeBeside(page, "left", onWeek) : onWeek, 0.6);

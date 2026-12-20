@@ -5,41 +5,39 @@ import {
   dayColumn,
   monthSquare,
 } from "@foyer/shared";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { stuck, text, textState, useLayout } from "../design/styles";
 import { calendarPrint, colours, type TextLook, textStyle } from "../design/tokens";
 import { describeDay, weekdayOf } from "../page/calendar-date";
 import { usePageTurning } from "../page/page-turning";
 import { useStickerDrag } from "../page/sticker-drag";
+import { useHousehold } from "../shell/household";
 import { useInFront } from "../shell/in-front";
-import { describeCounts } from "./day-stickers";
+import { allDayOn, countsByDay, describeCounts, moreInHead } from "./day-stickers";
+import { otherEventsByDay } from "./painted-blocks";
 import { FadingRing, TodayRing, useFirstLook } from "./today-ring";
 
-/** What a calendar page prints in words for each day, in its points: its date, which opens the day
- *  from a week or a month, its weekday on a day or a week, how many tasks and events it has on a
- *  week or a month, and its all-day events past its last slot. `DayHead` and `MonthDay` say how.
- *  Where a month has `onPickDay`, its date picks any other day of the month than the one `picked`,
- *  which it opens. */
+/** What a calendar page prints in words for each day, in its points, as `DayHead` and `MonthDay`
+ *  say: its date, which `onOpenDay` opens, or `onPickDay` picks on a month unless it's `picked`,
+ *  its weekday, how many tasks and events it has, and its all-day events past its last slot. */
 export function CalendarLabels({
   layout,
   today,
-  countOn,
-  allDayOn,
-  moreOn,
   picked,
   onPickDay,
   onOpenDay,
+  still = false,
 }: {
   layout: CalendarLayout;
   today: string;
-  countOn?: (date: string) => { tasks: number; events: number };
-  allDayOn?: (date: string) => number;
-  moreOn?: (date: string) => number;
   picked?: string;
   onPickDay?: (date: string) => void;
-  onOpenDay: (date: string) => void;
+  onOpenDay?: (date: string) => void;
+  /** Rings today as it rests, without its first look, as on a paper beside the shown one. */
+  still?: boolean;
 }) {
+  const { state } = useHousehold();
   const { wide } = useLayout();
   const onDayPage = layout.head !== null;
   const onMonthPage = !onDayPage && layout.band === null;
@@ -47,10 +45,29 @@ export function CalendarLabels({
   const place = onDayPage ? "day" : onMonthPage ? "month" : "week";
   const inFront = useInFront();
   const turning = usePageTurning()?.moving === true;
-  const shown = inFront && !turning;
+  const shown = inFront && !turning && !still;
   const before = useFirstLook(place, shown ? today : null);
   const ringOf = (date: string): Ring =>
     date === today ? (before ? "drawn" : "still") : date === before ? "fading" : null;
+  const { items, stickers, otherEvents } = state;
+  const counts = useMemo(
+    () => (onDayPage ? noCounts : countsByDay(items.values(), stickers.values())),
+    [onDayPage, items, stickers],
+  );
+  const others = useMemo(
+    () =>
+      onMonthPage
+        ? otherEventsByDay(
+            otherEvents.values(),
+            layout.days.map(({ date }) => date),
+          )
+        : noOthers,
+    [onMonthPage, otherEvents, layout],
+  );
+  const countOn = (date: string) => {
+    const { tasks, events } = counts.get(date) ?? nothingOn;
+    return { tasks, events: events + (others.get(date) ?? 0) };
+  };
   return (
     <>
       {layout.days.map(({ date, label, box, otherMonth }) =>
@@ -64,10 +81,10 @@ export function CalendarLabels({
             past={date < today}
             muted={otherMonth === true}
             small={small}
-            counts={countOn?.(date) ?? { tasks: 0, events: 0 }}
-            allDay={small && (allDayOn?.(date) ?? 0) > 0}
+            counts={countOn(date)}
+            allDay={small && allDayOn(date, stickers.values()) > 0}
             picks={onPickDay !== undefined && date !== picked && otherMonth !== true}
-            onOpen={() => onOpenDay(date)}
+            onOpen={onOpenDay && (() => onOpenDay(date))}
             onPick={() => onPickDay?.(date)}
           />
         ) : (
@@ -77,24 +94,30 @@ export function CalendarLabels({
             label={label}
             ring={ringOf(date)}
             past={date < today}
-            tasks={onDayPage ? null : (countOn?.(date).tasks ?? 0)}
-            onOpen={onDayPage ? undefined : () => onOpenDay(date)}
+            tasks={onDayPage ? null : countOn(date).tasks}
+            onOpen={onDayPage || !onOpenDay ? undefined : () => onOpenDay(date)}
           />
         ),
       )}
-      {moreOn && !small
-        ? layout.days.map(({ date, box }) => {
-            const more = moreOn(date);
+      {small
+        ? null
+        : layout.days.map(({ date, box }) => {
+            const more = moreInHead(date, stickers.values());
             return more === 0 ? null : (
               <View key={date} style={[styles.label, styles.more, at(beside(box, onMonthPage))]}>
                 <Text style={text.detail}>+{more}</Text>
               </View>
             );
-          })
-        : null}
+          })}
     </>
   );
 }
+
+const nothingOn = { tasks: 0, events: 0 };
+
+const noCounts: ReadonlyMap<string, typeof nothingOn> = new Map();
+
+const noOthers: ReadonlyMap<string, number> = new Map();
 
 function beside(day: Box, inSquare: boolean): Box {
   const slot = inSquare
@@ -170,7 +193,7 @@ function MonthDay({
   counts: { tasks: number; events: number };
   allDay: boolean;
   picks: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onPick: () => void;
 }) {
   const prints = small ? calendarPrint.smallSquare : calendarPrint.square;

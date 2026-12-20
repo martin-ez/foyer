@@ -14,7 +14,7 @@ import { CalendarLabels } from "./calendar-labels";
 import { calendarTitle } from "./calendar-title";
 import { CalendarTitleRow } from "./calendar-title-row";
 import { type CalendarView, calendarPage } from "./calendar-view";
-import { allDayOn, countOnDay, moreInHead, weekDayColumns, weekStickers } from "./day-stickers";
+import { weekDayColumns, weekStickers } from "./day-stickers";
 import { MovingPaper } from "./moving";
 import { PaintedEvents } from "./painted-events";
 import { PinchesBetweenPapers } from "./paper-pinch";
@@ -73,9 +73,6 @@ export function CalendarWeek({
         <CalendarLabels
           layout={layout}
           today={today}
-          countOn={(date) => countOnDay(date, state.items.values(), state.stickers.values())}
-          allDayOn={(date) => allDayOn(date, state.stickers.values())}
-          moreOn={(date) => moreInHead(date, state.stickers.values())}
           onOpenDay={(date) => onView({ span: "day", date })}
         />
       ) : null}
