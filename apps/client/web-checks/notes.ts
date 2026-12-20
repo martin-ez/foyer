@@ -190,10 +190,24 @@ export function stickList(page: Page): Locator {
   return page.getByRole("menu", { name: "What to stick" });
 }
 
-/** Types `text` on the open notebook page, `sheet`, after a tap on its paper near its top, finishes
- *  with Escape and waits until it's saved. */
-export async function typeOn(page: Page, sheet: Locator, text: string) {
-  await tapThePaper(page, sheet);
+/** Turns the wheel over the open notebook page `sheet` until its foot shows, as on a wide screen,
+ *  where the page is taller than the view. */
+export async function toTheFoot(page: Page, sheet: Locator) {
+  await lyingStill(sheet);
+  const box = await boxOf(sheet);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let turn = 0; turn < 10; turn++) await page.mouse.wheel(0, 200);
+}
+
+/** Types `text` on the open notebook page, `sheet`, after a tap on its paper near its top, or `at`
+ *  a share of its width and height, finishes with Escape and waits until it's saved. */
+export async function typeOn(
+  page: Page,
+  sheet: Locator,
+  text: string,
+  at?: { x: number; y: number },
+) {
+  await tapThePaper(page, sheet, at);
   await page.keyboard.type(text);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: text, exact: true })).toBeVisible();

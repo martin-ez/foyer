@@ -236,4 +236,19 @@ describe("ticksUnderStickers", () => {
 
     expect(ticksUnderStickers(stickers, tick)).toEqual(new Set(["task"]));
   });
+
+  it("finds the tasks under those stepped aside on a full note page, but not the top one", () => {
+    const foot = a4Portrait.height - pageMargin - itemStickerSize.height;
+    const stickers = [0, 1, 2].map((index) =>
+      lying(`task ${index}`, {
+        at: { x: pageMargin + index * fullPageStep, y: foot },
+        size: itemStickerSize,
+        level: index + 1,
+      }),
+    );
+
+    expect(ticksUnderStickers(stickers, sizes.sticker.twoLines.tick)).toEqual(
+      new Set(["task 0", "task 1"]),
+    );
+  });
 });

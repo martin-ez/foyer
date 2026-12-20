@@ -122,19 +122,17 @@ export function PageStickers({
   const oneLine = calendar !== null;
   const upAndDown = calendar?.kind === "day";
   const today = useToday();
-  const under = oneLine
-    ? ticksUnderStickers(
-        stickers.map((sticker) => ({
-          id: sticker.id,
-          kind: sticker.kind,
-          at: placeOf(sticker),
-          size: sizeOfSticker(sticker, pageId, waiting(sticker)),
-          reach: reachOf(sticker),
-          level: levelOf(sticker),
-        })),
-        sizes.sticker.oneLine.tick,
-      )
-    : null;
+  const under = ticksUnderStickers(
+    stickers.map((sticker) => ({
+      id: sticker.id,
+      kind: sticker.kind,
+      at: placeOf(sticker),
+      size: sizeOfSticker(sticker, pageId, waiting(sticker)),
+      reach: reachOf(sticker),
+      level: levelOf(sticker),
+    })),
+    (oneLine ? sizes.sticker.oneLine : sizes.sticker.twoLines).tick,
+  );
   return stickers.map((sticker) => {
     const ticked = tickedBy(sticker);
     return (
@@ -148,7 +146,7 @@ export function PageStickers({
         ticked={ticked}
         fixed={isFixed(sticker)}
         pinned={isPinned(sticker)}
-        tickable={!under?.has(sticker.id)}
+        tickable={!under.has(sticker.id)}
         size={sizeOfSticker(sticker, pageId, waiting(sticker))}
         oneLine={oneLine}
         today={today}
