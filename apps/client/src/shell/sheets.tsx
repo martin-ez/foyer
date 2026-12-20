@@ -97,8 +97,6 @@ class SheetsStore {
     });
   }
 
-  /** Closes what the sheet in front has open, or else that sheet: the last opened that's neither
-   *  leaving nor away. */
   escape() {
     this.#snapshot.sheets.findLast((shown) => !shown.leaving && !shown.away)?.escape();
   }
