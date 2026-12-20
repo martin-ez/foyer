@@ -20,8 +20,7 @@ import { FadingRing, TodayRing, useFirstLook } from "./today-ring";
 
 /** What a calendar page prints in words for each day, in its points, as `DayHead` and `MonthDay`
  *  say: its date, which `onOpenDay` opens, or `onPickDay` picks on a month unless it's `picked`,
- *  its weekday, how many tasks and events it has, and its all-day events past its last slot.
- *  `still` rings today as it rests, without its first look, as on a paper beside the shown one. */
+ *  its weekday, how many tasks and events it has, and its all-day events past its last slot. */
 export function CalendarLabels({
   layout,
   today,
@@ -35,6 +34,7 @@ export function CalendarLabels({
   picked?: string;
   onPickDay?: (date: string) => void;
   onOpenDay?: (date: string) => void;
+  /** Rings today as it rests, without its first look, as on a paper beside the shown one. */
   still?: boolean;
 }) {
   const { state } = useHousehold();
