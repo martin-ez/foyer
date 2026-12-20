@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { onPhone, openCard, pullPaperOff } from "./moving";
 import { blankSticker, stickList } from "./notes";
-import { describeDayInBrowser } from "./pages";
+import { describeDayInBrowser, describeWeekInBrowser } from "./pages";
 import { boxOf } from "./tasks";
 
 /** Shows the Calendar's day, week or month, through its switch on a wide screen. On a phone, the
@@ -79,13 +79,18 @@ export function capturedEventDay(page: Page): Promise<number> {
   return page.evaluate(() => (new Date().getHours() >= 23 ? 1 : 0));
 }
 
-/** Opens the week page `weeks` weeks from this one. */
-export async function openWeek(page: Page, weeks: number) {
+/** Opens the week page `weeks` weeks from this one, and gives it once it has come into its place,
+ *  since a week coming in lies still off the screen until it's drawn, and only then slides in. */
+export async function openWeek(page: Page, weeks: number): Promise<Locator> {
   await show(page, "Week");
   await backToToday(page);
   for (let step = 0; step < weeks; step += 1) {
     await page.getByRole("button", { name: "Next week", exact: true }).click();
   }
+  const week = page.getByLabel(await describeWeekInBrowser(page, weeks), { exact: true });
+  await expect(week).toBeInViewport();
+  await restingBoxOf(page, week);
+  return week;
 }
 
 /** A weekday of the week `weeks` weeks from this one, counted from Monday as 0, as the app
@@ -160,22 +165,30 @@ export async function wheelSideways(page: Page, points: number) {
   await page.mouse.wheel(points * pixelRatio, 0);
 }
 
-/** Where `locator` lies once it has stopped moving, as a page sliding or growing into place comes
- *  to rest. */
+/** Where `locator` lies once it shows and has stopped moving, as a page sliding or growing into
+ *  place comes to rest. It isn't still while it's unseen or has no box, as a page can be just
+ *  before it grows into place. */
 export async function restingBoxOf(page: Page, locator: Locator) {
-  const seen = { last: null as Awaited<ReturnType<typeof boxOf>> | null };
+  const seen = { last: "" };
   await expect
     .poll(async () => {
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
       );
-      const box = await boxOf(locator);
-      const { last } = seen;
-      seen.last = box;
-      return last !== null && box.x === last.x && box.y === last.y;
+      const box = (await shows(locator)) ? await locator.boundingBox() : null;
+      const now = box ? JSON.stringify(box) : "";
+      const still = now !== "" && now === seen.last;
+      seen.last = now;
+      return still;
     })
     .toBe(true);
   return boxOf(locator);
+}
+
+function shows(locator: Locator): Promise<boolean> {
+  return locator.evaluate((element) =>
+    element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+  );
 }
 
 /** Whether a sticker sits in a day's column on a week page. */
