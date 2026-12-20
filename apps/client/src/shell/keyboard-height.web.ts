@@ -7,8 +7,7 @@ export function useKeyboardHeight(): number {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const measure = () =>
-      setHeight(Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop));
+    const measure = () => setHeight(keyboardNow().keyboard);
     viewport.addEventListener("resize", measure);
     viewport.addEventListener("scroll", measure);
     return () => {
@@ -17,4 +16,13 @@ export function useKeyboardHeight(): number {
     };
   }, []);
   return height;
+}
+
+/** How tall the window is, and how far a phone's keyboard reaches up over its foot, now, in points. */
+export function keyboardNow(): { window: number; keyboard: number } {
+  const viewport = window.visualViewport;
+  const keyboard = viewport
+    ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+    : 0;
+  return { window: window.innerHeight, keyboard };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shiftOntoScreen } from "../src/design/on-screen";
+import { besideLine, shiftOntoScreen } from "../src/design/on-screen";
 
 const screen = 390;
 const edge = 16;
@@ -26,5 +26,40 @@ describe("shiftOntoScreen", () => {
 
   it("never moves anything right", () => {
     expect(shiftOntoScreen(-50, 220, screen, edge)).toBe(0);
+  });
+});
+
+describe("besideLine", () => {
+  const screen = { gap: 4, top: 16, bottom: 800 - 16, line: 30, height: 200 };
+
+  it("opens under a line while it ends inside the screen's foot", () => {
+    expect(besideLine({ ...screen, foot: 300 })).toEqual({ side: "below", shift: 0 });
+    expect(besideLine({ ...screen, foot: 580 })).toEqual({ side: "below", shift: 0 });
+  });
+
+  it("opens over a line it would otherwise run off the screen's foot under", () => {
+    expect(besideLine({ ...screen, foot: 581 })).toEqual({ side: "above", shift: 0 });
+    expect(besideLine({ ...screen, foot: 760 })).toEqual({ side: "above", shift: 0 });
+  });
+
+  it("stays over a line while it fits there, though it would fit under it now", () => {
+    expect(besideLine({ ...screen, foot: 400, was: "above" })).toEqual({ side: "above", shift: 0 });
+  });
+
+  it("goes back under a line once it no longer fits over it", () => {
+    expect(besideLine({ ...screen, foot: 200, was: "above" })).toEqual({ side: "below", shift: 0 });
+  });
+
+  it("opens on the side with more room when it fits on neither, moved onto the screen", () => {
+    const tall = { ...screen, height: 500 };
+    expect(besideLine({ ...tall, foot: 300 })).toEqual({ side: "below", shift: -20 });
+    expect(besideLine({ ...tall, foot: 540 })).toEqual({ side: "above", shift: 10 });
+  });
+
+  it("keeps its top on the screen when it's taller than the screen", () => {
+    expect(besideLine({ ...screen, height: 900, foot: 300 })).toEqual({
+      side: "below",
+      shift: 16 - 304,
+    });
   });
 });

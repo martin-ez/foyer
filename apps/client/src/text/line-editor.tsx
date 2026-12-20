@@ -5,6 +5,7 @@ import {
   memo,
   type ReactNode,
   use,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -23,7 +24,8 @@ import {
   View,
 } from "react-native";
 import { useCarrying } from "../cards/space-tray";
-import { Lifted } from "../design/menu";
+import type { Shown } from "../design/edge-scroll";
+import { Lifted, LiftedFromLine } from "../design/menu";
 import { feel, reducingMotion, useReduceMotion } from "../design/motion";
 import { Motion, MovedView } from "../design/motion-value";
 import type { MovedLook } from "../design/moved-look";
@@ -59,6 +61,7 @@ import { slashQuery } from "./line-choices";
 import { type KeyPress, lineKeyOf } from "./line-keys";
 import { useLineLift } from "./line-lift";
 import type { LineLift, WindowPoint } from "./line-lifting";
+import { roomForLines } from "./line-room";
 import { useLineSwipe } from "./line-swipe";
 import { InScreenPoints, KindsMenu, LineHandle, LineMenuOf, WordsStrip } from "./line-tools";
 import type { FocusRequest, LineMenu, LineTyping } from "./line-typing";
@@ -228,6 +231,11 @@ export function LineEditor({
   scaleNow.current = scale;
   const [scaled] = useState(() => () => scaleNow.current());
   const [hands] = useState(() => new Map<string, LineHands>());
+  const scroller = useDragScroll();
+  const room = useCallback(
+    (then: (room: Shown) => void) => roomForLines(scroller, then),
+    [scroller],
+  );
   useTypingStrip(typing, editable && typing.focused && caretLineId !== null);
   const markers = markersOf(lines);
   const seen = useRef<ReadonlySet<string> | null>(null);
@@ -368,6 +376,7 @@ export function LineEditor({
                 handwriting={handwriting}
                 placeholder={index === 0 && lines.length === 1 ? placeholder : undefined}
                 toolScale={toolScale}
+                room={room}
                 tools={tools}
                 picked={typing.picked.has(line.id)}
                 focusRequest={request?.lineId === line.id ? request : null}
@@ -910,6 +919,7 @@ type EditedLineProps = {
   handwriting: boolean;
   placeholder: string | undefined;
   toolScale: number;
+  room: (then: (room: Shown) => void) => void;
   tools: LineTools | null;
   picked: boolean;
   focusRequest: FocusRequest | null;
@@ -971,6 +981,7 @@ function EditedLine({
   handwriting,
   placeholder,
   toolScale,
+  room,
   tools,
   picked,
   focusRequest,
@@ -1265,13 +1276,18 @@ function EditedLine({
                       level={1}
                     >
                       <View style={fromHandle ? styles.fromGrip : null}>
-                        <Lifted shown={menu !== null} from="below" style={styles.menu}>
+                        <LiftedFromLine
+                          shown={menu !== null}
+                          line={Math.max(height, lineHeight) * toolScale}
+                          gap={sizes.typing.handle.gap / 2}
+                          room={room}
+                        >
                           {tools && kinds ? (
                             <KindsMenu typing={tools.typing} menu={kinds} />
                           ) : tools && menu ? (
                             <LineMenuOf typing={tools.typing} lineId={line.id} />
                           ) : null}
-                        </Lifted>
+                        </LiftedFromLine>
                       </View>
                     </InScreenPoints>
                     {gone ? (
@@ -1519,7 +1535,6 @@ const styles = StyleSheet.create({
   folds: { transformOrigin: "left top" },
   lifted: { position: "absolute", zIndex: 2, pointerEvents: "none" },
   raised: { zIndex: 1 },
-  menu: { marginTop: sizes.typing.handle.gap / 2 },
   fromGrip: { marginLeft: -(sizes.typing.handle.grip + sizes.typing.handle.gap) },
   picked: { backgroundColor: colours.picked },
   row: { flexDirection: "row" },

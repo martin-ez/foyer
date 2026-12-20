@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { edgeReach, listScrolled, type Shown, towardsEdge } from "../design/edge-scroll";
+import { measureNow } from "../design/measure-now";
 import { useKeyboardHeight } from "./keyboard-height";
 import { shownOfWindow } from "./window-shown";
 
@@ -26,8 +27,12 @@ export type ScrollingDrag = {
 };
 
 /** Lets something dragged in a list scroll it: `scrolled` hears each time it scrolls, so the drag
- *  can follow the finger that holds still over the list as it moves. */
-export type DragScroll = { start(scrolled: () => void): ScrollingDrag };
+ *  can follow the finger that holds still over the list as it moves. `shows` hears where the list
+ *  lies in the window, in its points. */
+export type DragScroll = {
+  start(scrolled: () => void): ScrollingDrag;
+  shows(then: (box: Shown) => void): void;
+};
 
 const DragScrollContext = createContext<DragScroll | null>(null);
 
@@ -137,6 +142,14 @@ class ScrolledList implements DragScroll {
   #roomForDrag(points: number) {
     this.#dragRoom = points;
     this.#roomFor(points);
+  }
+
+  shows(then: (box: Shown) => void) {
+    if (!this.view) {
+      then({ top: Number.NEGATIVE_INFINITY, bottom: Number.POSITIVE_INFINITY });
+      return;
+    }
+    measureNow(this.view, (top, height) => then({ top, bottom: top + height }));
   }
 
   start(scrolled: () => void): ScrollingDrag {
