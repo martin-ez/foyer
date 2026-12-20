@@ -67,9 +67,9 @@ export type BreakdownLevel = {
 
 const same: Drafted = { is: "same" };
 
-/** The steps from the month to `step`, the month first, laid over the steps of `plan` when the
- *  document is a draft's. A kind or a heading that's gone, or that holds nothing, ends the steps
- *  where it would have been. */
+/** The steps from the month to `step`, the month first, laid over `plan`'s when the document is a
+ *  draft's, each item over the plan's wherever the plan has it in the kind. A kind or a heading
+ *  that's gone, or that holds nothing, ends the steps where it would have been. */
 export function breakdownLevels(
   document: BudgetDocument,
   step: BreakdownStep | null,
@@ -78,25 +78,33 @@ export function breakdownLevels(
   const levels = levelsOf(document, step);
   if (!plan) return levels;
   const planned = levelsOf(plan, step);
+  const plannedItems = new Map(
+    (planned[1]?.parts ?? []).flatMap(itemsOf).map((item) => [item.id, item] as const),
+  );
   return levels.map((level, index) => {
     const was = planned[index];
     const wasParts = new Map(
       was?.id === level.id ? was.parts.map((part) => [part.id, part] as const) : [],
     );
-    const wasItems = new Map(
-      [...wasParts.values()]
-        .flatMap((part) => (part.under.length > 0 ? part.under : [part]))
-        .map((item) => [item.id, item] as const),
-    );
+    const wasPart = (part: BreakdownPart) =>
+      level.kind !== null && isItem(part) ? plannedItems.get(part.id) : wasParts.get(part.id);
     return {
       ...level,
       drafted: was?.id === level.id ? draftedFrom(level.amount, was.amount) : { is: "added" },
       parts: level.parts.map((part) => {
-        const under = part.under.map((item) => laidOver(item, wasItems.get(item.id)));
-        return { ...laidOver(part, wasParts.get(part.id)), under };
+        const under = part.under.map((item) => laidOver(item, plannedItems.get(item.id)));
+        return { ...laidOver(part, wasPart(part)), under };
       }),
     };
   });
+}
+
+function isItem(part: BreakdownPart): boolean {
+  return part.items === null;
+}
+
+function itemsOf(part: BreakdownPart): readonly BreakdownPart[] {
+  return isItem(part) ? [part] : part.under;
 }
 
 function laidOver(part: BreakdownPart, was: BreakdownPart | undefined): BreakdownPart {
