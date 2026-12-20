@@ -29,12 +29,13 @@ export const repeats = Number(process.env.OPEN_REPEATS ?? 3);
  *  and from what it keeps without a connection. */
 export type Open = "first open" | "re-open" | "offline open";
 
-/** One open, as `opensFile` keeps it: milliseconds from asking for the page until the Capture
- *  button showed, until the capture could add a typed task, and until CanvasKit had loaded; and
- *  the kilobytes the page downloaded by then. */
+/** One open, as `opensFile` keeps it: milliseconds from asking for the page until it first
+ *  painted, until the Capture button showed, until the capture could add a typed task, and until
+ *  CanvasKit had loaded; and the kilobytes the page downloaded by then. */
 export type Opened = {
   network: string;
   open: Open;
+  firstPaint: number;
   capture: number;
   canAdd: number;
   canvasKit: number;
@@ -107,12 +108,14 @@ function reached() {
 function milestones() {
   const marks = Reflect.get(window, "foyerOpenMarks") as { capture: number; canAdd: number };
   const canvasKit = performance.getEntriesByName("CanvasKit loaded")[0] as PerformanceMark;
+  const firstPaint = performance.getEntriesByName("first-paint")[0];
   const entries = [
     ...performance.getEntriesByType("navigation"),
     ...performance.getEntriesByType("resource"),
   ] as PerformanceResourceTiming[];
   const downloaded = entries.reduce((sum, entry) => sum + entry.transferSize, 0);
   return {
+    firstPaint: Math.round(firstPaint?.startTime ?? Number.NaN),
     capture: marks.capture,
     canAdd: marks.canAdd,
     canvasKit: Math.round(canvasKit.startTime),

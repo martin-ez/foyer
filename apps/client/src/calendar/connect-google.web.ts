@@ -1,9 +1,9 @@
 import { App } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
 import { router } from "expo-router";
+import { keepAddressBeforeConnecting } from "./address-before-connecting";
 import { type Calendars, describeConnectingError, deviceTimeZone } from "./google-calendar";
 
 const errorParameter = "google-calendar-error";
-const addressKey = "foyer.address-before-connecting";
 
 /** Leaves the web app for Google, which returns to the app's first page once the backend has kept
  *  the access, remembering in the tab the view it left; `otherCalendars` also asks to read the
@@ -17,28 +17,9 @@ export async function connectGoogleCalendar(
     timeZone: deviceTimeZone(),
     otherCalendars,
   });
-  try {
-    window.sessionStorage.setItem(addressKey, window.location.pathname + window.location.search);
-  } catch {}
+  keepAddressBeforeConnecting();
   window.location.assign(address);
   return new Promise(() => {});
-}
-
-/** The address of the view the tab left from to connect Google Calendar, if it just came back. */
-export function addressBeforeConnecting(): string | null {
-  try {
-    const address = window.sessionStorage.getItem(addressKey);
-    return address?.startsWith("/") && !address.startsWith("//") ? address : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Forgets the address the tab left from, once it has come back to it. */
-export function forgetAddressBeforeConnecting() {
-  try {
-    window.sessionStorage.removeItem(addressKey);
-  } catch {}
 }
 
 /** Why connecting just returned to the web app without connecting, if it did. Reading it removes
