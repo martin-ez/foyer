@@ -574,7 +574,7 @@ test(
   },
 );
 
-test("shows another device's change to the line the caret is in, the caret where it was or at the end", {
+test("shows another device's change to the line the caret is in, the caret beside the same words", {
   tag: oneViewport,
 }, async ({ page }) => {
   await lineOf(page, "Text").click();
@@ -622,6 +622,24 @@ test("shows another device's change to the line the caret is in, the caret where
   await page.keyboard.press("Escape");
   await saved(page);
   await expectOnAnotherDevice(lineOf(other, "Text")).toHaveValue("Seeds first");
+
+  await text.click();
+  await page.keyboard.press("End");
+  for (const _ of "first") await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => caretOf(text)).toBe("Seeds ".length);
+  await lineOf(other, "Text").click();
+  await other.keyboard.press("Home");
+  await other.keyboard.type("Buy ");
+  await other.keyboard.press("Escape");
+  await saved(other);
+
+  await expectOnAnotherDevice(text).toHaveValue("Buy Seeds first");
+  await expect(text).toBeFocused();
+  expect(await caretOf(text)).toBe("Buy Seeds ".length);
+  await page.keyboard.type("and bulbs ");
+  await page.keyboard.press("Escape");
+  await saved(page);
+  await expectOnAnotherDevice(lineOf(other, "Text")).toHaveValue("Buy Seeds and bulbs first");
 });
 
 test("takes back what was typed with ⌘Z, leaving another device's change since as it is", {
@@ -684,6 +702,8 @@ test("shows another device's change to the line of a task's document the caret i
   await page.keyboard.press("End");
   await page.keyboard.type(" chips");
   await saved(page);
+  for (const _ of "chips") await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => caretOf(mine)).toBe("Bark ".length);
   const theirs = await documentLine(other, task, "Bark chips");
   await theirs.click();
   await other.keyboard.press("Home");
@@ -693,11 +713,11 @@ test("shows another device's change to the line of a task's document the caret i
 
   await expectOnAnotherDevice(mine).toHaveValue("Pine Bark chips");
   await expect(mine).toBeFocused();
-  expect(await caretOf(mine)).toBe("Bark chips".length);
-  await page.keyboard.type("s");
+  expect(await caretOf(mine)).toBe("Pine Bark ".length);
+  await page.keyboard.type("wood ");
   await page.keyboard.press("Escape");
   await saved(page);
-  await expectOnAnotherDevice(theirs).toHaveValue("Pine Bark schips");
+  await expectOnAnotherDevice(theirs).toHaveValue("Pine Bark wood chips");
 
   const text = await documentLine(page, task, "Spread it thin");
   await expect(text).toHaveAccessibleName("Text");

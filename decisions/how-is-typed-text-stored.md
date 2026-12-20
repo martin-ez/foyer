@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812 and #852
+Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852 and #910
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page or in a space's list, or deciding what happens when two people edit the same text.
 
@@ -36,7 +36,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812 and #852
     - The household passes it on as `Typed {member_id, line_id, text, caret}` to the other members' devices there, only from a member who holds the line or can take it, and never stores it. It takes or renews the line's lock, so a device that sends it sends no `Lock` meanwhile. Faster or longer ones are dropped.
     - Others see the words as typed and the writer's caret in their colour, until the saved text arrives. Saving is unchanged: the text is sent after a second's pause and when the writer leaves the line.
     - It counts towards the day's live limit; once that's reached, others see the saves only. Alone, a device sends none.
-  - **Changes from elsewhere:** a change saved on another device, such as a task renamed in its details or by the same member's other device, shows at once in the line the caret is in, with the caret where it was, or at the end of a line that got shorter. Only text typed there and not yet sent keeps the line as typed, and is sent as usual.
+  - **Changes from elsewhere:** a change saved on another device, such as a task renamed in its details or by the same member's other device, shows at once in the line the caret is in, with the caret beside the words it was next to: the same distance from the line's end when the change came before it, the same from its start otherwise, and at the end of the new words when it was among those replaced. Only text typed there and not yet sent keeps the line as typed, and is sent as usual.
   - A group that grows past the page's bottom is cut off there and marked; people move, narrow or split it.
 - **Drawing:**
   - Text keeps its size on the page, like paper, and people zoom to read it. It ignores the system's text size, which would break identical layout. A screen reader reads each group through an accessibility element over it.
