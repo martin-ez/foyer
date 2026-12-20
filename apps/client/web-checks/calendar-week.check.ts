@@ -58,9 +58,8 @@ test("shows each day's ink in its column of the week as it's written, and puts a
     { samples: line({ x: 40, y: 300 }, { x: 500, y: 300 }), tool: Tool.MONOLINE, size: 12 },
   ]);
 
-  await openWeek(page, weeks);
+  const week = await openWeek(page, weeks);
   await columnInView(page, await describeWeekday(page, weeks, 2));
-  const week = page.getByLabel(await describeWeekInBrowser(page, weeks), { exact: true });
   await expect.poll(() => inkPixels(page, week)).toBeGreaterThan(20);
   const onWednesday = await inkPixels(page, week);
   await iPad.addStrokes(wednesday, [
@@ -207,8 +206,7 @@ test(
     tag: oneViewport,
   },
   async ({ page }, testInfo) => {
-    await openWeek(page, 1);
-    const week = page.getByLabel(await describeWeekInBrowser(page, 1), { exact: true });
+    const week = await openWeek(page, 1);
     for (let weekday = 0; weekday < 7; weekday += 1) {
       const day = await describeWeekday(page, 1, weekday);
       await expect(dayLabel(page, day)).toBeInViewport({ ratio: 0.9 });
