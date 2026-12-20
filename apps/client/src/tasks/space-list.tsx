@@ -149,6 +149,7 @@ export function SpaceList({
   const rules = listRules(document, holding);
   const [waiting, setWaiting] = useState<readonly WaitingLine[]>([]);
   const [firstId] = useState(newId);
+  const [laidOut, setLaidOut] = useState(false);
   const folds = useSyncExternalStore(onFoldsChanged, () => headingFoldsOf(member.id));
   const [tuck, setTuck] = useState<LineTuck | null>(null);
   const tucks = useRef(0);
@@ -371,7 +372,7 @@ export function SpaceList({
 
   const begun = useRef(false);
   useEffect(() => {
-    if (begun.current || !editable || !settled) return;
+    if (begun.current || !editable || !settled || !laidOut) return;
     begun.current = true;
     if (document.lines.length === 0) typing.caretAt(firstId, { start: 0, end: 0 });
   });
@@ -427,6 +428,13 @@ export function SpaceList({
   return (
     <View
       style={styles.list}
+      onLayout={
+        laidOut
+          ? undefined
+          : ({ nativeEvent }) => {
+              if (nativeEvent.layout.height > 0) setLaidOut(true);
+            }
+      }
       onStartShouldSetResponderCapture={() => {
         touched();
         return false;
