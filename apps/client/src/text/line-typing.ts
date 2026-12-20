@@ -324,8 +324,13 @@ export function useLineTyping(place: LinePlace): LineTyping {
   };
   const seen = useRef<{ lineId: string; text: string } | null>(null);
   useLayoutEffect(() => {
-    const stored = typed && place.lines.find(({ id }) => id === typed.lineId);
-    if (!typed || !stored) return;
+    if (typed === null) {
+      const shown = place.lines.find(({ id }) => id === caretLineId);
+      if (shown) setTyped({ lineId: shown.id, text: shown.text });
+      return;
+    }
+    const stored = place.lines.find(({ id }) => id === typed.lineId);
+    if (!stored) return;
     const was = seen.current;
     seen.current = { lineId: stored.id, text: stored.text };
     if (was?.lineId !== stored.id || was.text === stored.text || typed.text === stored.text) return;
