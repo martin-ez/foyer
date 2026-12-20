@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { errors, expect, type Locator, type Page } from "@playwright/test";
 import { captureField, captureSheet, closeCapture, openCapture } from "./capture";
 import { dayOnMonth, pickOnMonth } from "./month-picker";
 import { allCardsHeading, card, onPhone, openCard, pullPaperOff, showAllCards } from "./moving";
@@ -164,24 +164,44 @@ export async function clickWords(line: Locator) {
 }
 
 /** The lines of the space `space`'s list, in order: a task's title after "[ ] ", or "[x] " once
- *  it's done, a note's or an event's title, and any other line's words as typed. */
+ *  it's done, a note's or an event's title, and any other line's words as typed. Reads the list
+ *  again when a line comes or goes while it reads, such as a done task folding away. */
 export async function listLines(page: Page, space: string): Promise<string[]> {
-  const lines: string[] = [];
-  for (const item of await page.getByRole("list", { name: space }).getByRole("listitem").all()) {
-    const words = await wordsOfLine(item);
-    const tick = item.getByRole("checkbox");
-    if ((await tick.count()) === 0) lines.push(words);
-    else lines.push(`${(await tick.first().isChecked()) ? "[x]" : "[ ]"} ${words}`);
+  const items = page.getByRole("list", { name: space }).getByRole("listitem");
+  for (;;) {
+    const lines = await linesUnlessChanged(items);
+    if (lines !== undefined) return lines;
   }
-  return lines;
+}
+
+const lineGoneTimeout = 1_000;
+
+async function linesUnlessChanged(items: Locator): Promise<string[] | undefined> {
+  const lines: string[] = [];
+  try {
+    for (const item of await items.all()) lines.push(await lineOf(item));
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) return undefined;
+    throw error;
+  }
+  return lines.length === (await items.count()) ? lines : undefined;
+}
+
+async function lineOf(item: Locator): Promise<string> {
+  const words = await wordsOfLine(item);
+  const tick = item.getByRole("checkbox");
+  if ((await tick.count()) === 0) return words;
+  const done = await tick.first().isChecked({ timeout: lineGoneTimeout });
+  return `${done ? "[x]" : "[ ]"} ${words}`;
 }
 
 async function wordsOfLine(line: Locator): Promise<string> {
+  const timeout = lineGoneTimeout;
   const field = line.getByRole("textbox");
-  if ((await field.count()) > 0) return field.first().inputValue();
+  if ((await field.count()) > 0) return field.first().inputValue({ timeout });
   const title = line.getByRole("button", { name: /^(Note|Event): / });
-  if ((await title.count()) > 0) return (await title.first().textContent()) ?? "";
-  return (await line.textContent()) ?? "";
+  if ((await title.count()) > 0) return (await title.first().textContent({ timeout })) ?? "";
+  return (await line.textContent({ timeout })) ?? "";
 }
 
 /** A task's sticker on the open page, a note's or a calendar's. */
