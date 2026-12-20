@@ -198,11 +198,7 @@ export function BudgetCapture({
     if (key === "Enter" && withCommand(event.nativeEvent)) {
       event.preventDefault();
       addAndOpen();
-      return;
     }
-    if (key !== "Escape") return;
-    if (opened) setOpened(null);
-    else onClose();
   };
   const choose = (chosen: BudgetKindName) => {
     setOpened(null);
@@ -243,6 +239,7 @@ export function BudgetCapture({
       width="capture"
       besideCloses
       onClose={onClose}
+      closeOpened={opened ? () => setOpened(null) : null}
       above={
         opened === "kinds" ? (
           <KindsMenu kinds={kindChoices} chosen={kind} onChoose={choose} />

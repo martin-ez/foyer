@@ -116,8 +116,9 @@ test("takes an added item back with Undo, and adds nothing until it has a name a
 
   await nameField(page).fill("Water");
   await chip(page, /^How often: /).click();
+  await expect(chip(page, /^How often: /)).toBeFocused();
   await expect(page.getByRole("radiogroup", { name: "How often" })).toBeVisible();
-  await nameField(page).press("Escape");
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("radiogroup", { name: "How often" })).toBeHidden();
   await expect(captureSheet(page)).toBeVisible();
   await nameField(page).press("Escape");

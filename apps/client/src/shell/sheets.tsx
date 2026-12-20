@@ -41,6 +41,7 @@ import {
 import { fingerOf } from "../design/touches";
 import type { Box } from "../page/beside-list";
 import type { Size } from "../page/sheet-camera";
+import { useUntakenEscape } from "./escape-key";
 import { useCovered, useInFront } from "./in-front";
 import { useKeyboardHeight } from "./keyboard-height";
 import { usePaletteHeight } from "./palette-height";
@@ -57,6 +58,7 @@ type Shown = {
   asking: boolean;
   besideCloses: boolean;
   close: () => void;
+  escape: () => void;
   content: ReactNode;
   above: ReactNode;
   below: ReactNode;
@@ -93,6 +95,10 @@ class SheetsStore {
     this.#set({
       sheets: this.#snapshot.sheets.map((was) => (was.id === id ? { ...was, leaving: true } : was)),
     });
+  }
+
+  escape() {
+    this.#snapshot.sheets.findLast((shown) => !shown.leaving && !shown.away)?.escape();
   }
 
   remove(id: string) {
@@ -147,6 +153,7 @@ export function Sheet({
   besideCloses = false,
   aside = false,
   onClose,
+  closeOpened = null,
   above = null,
   below = null,
   children,
@@ -161,8 +168,12 @@ export function Sheet({
   /** Goes down while it's true, such as under a page opened from it, keeping what it holds, and
    *  comes back once it's not. */
   aside?: boolean;
-  /** Closes it, by its Close button, or on a phone by pulling it down or tapping beside it. */
+  /** Closes it, by its Close button, Escape or VoiceOver's escape, or on a phone by pulling it
+   *  down or tapping beside it. */
   onClose: () => void;
+  /** Closes what it has open, such as a menu or a panel, which Escape and VoiceOver's escape
+   *  close before the sheet. Null while nothing is open. */
+  closeOpened?: (() => void) | null;
   /** Lies over its top edge and moves with it, such as a menu lifted out of it. */
   above?: ReactNode;
   /** On a phone, lies across the foot of the screen under it, in the keyboard's place, and the
@@ -176,8 +187,8 @@ export function Sheet({
   const covered = useCovered();
   const inFront = useInFront() && !covered;
   const away = use(AwayContext);
-  const latestClose = useRef(onClose);
-  latestClose.current = onClose;
+  const latest = useRef({ onClose, closeOpened });
+  latest.current = { onClose, closeOpened };
   useHoldsReload(true);
   useLayoutEffect(() => {
     if (inFront)
@@ -187,7 +198,8 @@ export function Sheet({
         width,
         asking,
         besideCloses,
-        close: () => latestClose.current(),
+        close: () => latest.current.onClose(),
+        escape: () => (latest.current.closeOpened ?? latest.current.onClose)(),
         content: children,
         above,
         below,
@@ -287,6 +299,10 @@ export function SheetLayer() {
   const [layer, setLayer] = useState<Size>({ width: 0, height: 0 });
   const overList = sheets.some((shown) => shown.inView && !shown.away && !shown.leaving);
   const { box: listBox, measure: measureList } = useHeldList(layerRef, overList);
+  useUntakenEscape(
+    () => store.escape(),
+    sheets.some((shown) => !shown.away && !shown.leaving),
+  );
 
   return (
     <View
@@ -477,6 +493,7 @@ function PlacedSheet({
         aria-label={shown.label}
         aria-modal={blocking}
         aria-hidden={down}
+        onAccessibilityEscape={down ? undefined : shown.escape}
         onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
         style={[
           styles.placed,

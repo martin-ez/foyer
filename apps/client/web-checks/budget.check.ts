@@ -753,6 +753,10 @@ test("changes a budget item's amount, who pays it, when it's next due, how often
 
   await rent.getByRole("button", { name: /^Next due: / }).click();
   const due = page.getByRole("dialog", { name: "When “Rent” is next due" });
+  await expect(due).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(due).toBeHidden();
+  await rent.getByRole("button", { name: /^Next due: / }).click();
   await due.getByRole("radio", { name: /^\w+, \w+ 15, \d{4}/ }).click();
   await expect(due).toBeHidden();
   await expect(rent.getByLabel(/^Next due: \w+, \w+ 15/)).toBeVisible();
