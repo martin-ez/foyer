@@ -103,8 +103,6 @@ export function selectionKeptIn(was: string, now: string, selection: Selection):
   return { start: kept(selection.start), end: kept(selection.end) };
 }
 
-/** The stretch of `was` that changed to read `now`, from `from` to `wasTo`, and the stretch of
- *  `now` that replaced it, from `from` to `nowTo`, both whole characters. */
 function changedStretch(was: string, now: string): { from: number; wasTo: number; nowTo: number } {
   const shortest = Math.min(was.length, now.length);
   let from = 0;
