@@ -7,6 +7,8 @@ import type { MovedLook } from "../design/moved-look";
 import { Picture } from "../design/pictures";
 import { text, textState } from "../design/styles";
 import { boxShadow, colours, depth, paces, radii, sizes, spacing, weights } from "../design/tokens";
+import { inertOnWeb } from "../shell/inert";
+import type { HandleFit } from "./handle-room";
 import { useKeepFocus } from "./keep-focus";
 import type { LineChoice } from "./line-choices";
 import type { LineMenu, LineTyping } from "./line-typing";
@@ -114,11 +116,12 @@ export function LineMenuOf({ typing, lineId }: { typing: LineTyping; lineId: str
   );
 }
 
-/** The handle in a line's margin while `shown`, named by `words`: + adds below, its menu open while
- *  `adding`, and the grip opens the line's menu, lifts it as `grip` lets it, or moves it for a
- *  screen reader. Fades in at Fade, out at Fade out, then takes no touches. */
+/** The handle in a line's margin while `shown`, as wide as `fit` says, named by `words`: + adds
+ *  below, its menu open while `adding`, and the grip opens the line's menu, lifts it as `grip` lets
+ *  it, or moves it for a screen reader. Fades in at Fade, out at Fade out, then takes no touches. */
 export function LineHandle({
   shown,
+  fit,
   words,
   open,
   adding,
@@ -128,6 +131,7 @@ export function LineHandle({
   onMove,
 }: {
   shown: boolean;
+  fit: HandleFit;
   words: string;
   open: boolean;
   adding: boolean;
@@ -143,14 +147,18 @@ export function LineHandle({
   }, [shown, showing]);
   const named = words.trim() === "" ? "this line" : words;
   return (
-    <MovedView motion={showing} look={fadingIn} style={[styles.handle, shown ? null : styles.away]}>
+    <MovedView
+      motion={showing}
+      look={fadingIn}
+      style={[styles.handle, { paddingRight: fit.gap }, shown ? null : styles.away]}
+    >
       <View {...keep} aria-hidden={!shown} style={styles.handleRow}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add a line below ${named}`}
           aria-expanded={adding || undefined}
           onPress={onAdd}
-          style={styles.add}
+          style={[styles.add, { width: fit.add }]}
         >
           <Picture picture="add" size={sizes.icon.round} colour={colours.faint} />
         </Pressable>
@@ -166,9 +174,11 @@ export function LineHandle({
             aria-haspopup="menu"
             aria-expanded={open}
             onPress={onGrip}
-            style={styles.grip}
+            style={[styles.grip, { width: fit.grip }]}
           >
-            <Picture picture="grip" size={sizes.icon.large} colour={colours.faint} />
+            <View {...inertOnWeb(true)} style={styles.past}>
+              <Picture picture="grip" size={sizes.icon.large} colour={colours.faint} />
+            </View>
           </Pressable>
         </View>
       </View>
@@ -264,19 +274,14 @@ const styles = StyleSheet.create({
   handle: {
     position: "absolute",
     right: 0,
-    paddingRight: handle.gap,
     top: -handle.height / 2,
     height: handle.height,
   },
   away: { pointerEvents: "none" },
+  past: { pointerEvents: "none" },
   handleRow: { flexDirection: "row", alignItems: "center" },
-  add: { width: handle.add, height: handle.height, alignItems: "center", justifyContent: "center" },
-  grip: {
-    width: handle.grip,
-    height: handle.height,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  add: { height: handle.height, alignItems: "center", justifyContent: "center" },
+  grip: { height: handle.height, alignItems: "center", justifyContent: "center" },
   words: {
     position: "absolute",
     left: 0,

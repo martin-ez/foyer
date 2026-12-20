@@ -367,6 +367,44 @@ test("keeps the / menu under a line nested deep in the list whole on the screen"
   expect((await boxOf(kinds)).y).toBeGreaterThanOrEqual(caret.y + caret.height);
 });
 
+test("shows a top-level line's + and grip whole beside it to a mouse, with its menu whole on the screen", async ({
+  page,
+}, testInfo) => {
+  await page.keyboard.type("Seeds to buy");
+  await page.keyboard.press("Escape");
+  const seeds = lineOf(page, "Text");
+  const add = page.getByRole("button", { name: "Add a line below Seeds to buy", exact: true });
+  const grip = page.getByRole("button", {
+    name: "Move Seeds to buy, or open its menu",
+    exact: true,
+  });
+  const menu = page.getByRole("menu", { name: "This line", exact: true });
+  const shown = page.viewportSize();
+  const windows = onPhone(page) || !shown ? [shown] : [shown, { width: 1440, height: 900 }];
+  for (const window of windows) {
+    if (window) await page.setViewportSize(window);
+    await page.mouse.move(0, 0);
+    await seeds.hover();
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await expect(grip).toBeInViewport({ ratio: 1 });
+    const [plus, held, line] = await Promise.all([boxOf(add), boxOf(grip), boxOf(seeds)]);
+    expect(plus.x + plus.width).toBeLessThanOrEqual(held.x + 0.5);
+    expect(held.x + held.width).toBeLessThanOrEqual(line.x + 0.5);
+    await saveScreenshot(page, testInfo, `space-list-handle-${window?.width ?? "shown"}`);
+
+    await grip.click();
+    await lyingStill(menu);
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await grip.click();
+    await expect(menu).toBeHidden();
+  }
+
+  await seeds.hover();
+  await add.click();
+  await expect(caretField(page)).toHaveValue("");
+  expect((await boxOf(caretField(page))).y).toBeGreaterThan((await boxOf(seeds)).y);
+});
+
 test("opens the / menu over a line at the foot of a long list, clear of a touch keyboard and its strip", async ({
   page,
 }, testInfo) => {

@@ -26,6 +26,7 @@ import {
 import { useToday } from "../shell/today";
 import { SpaceTab } from "../spaces/space-tab";
 import { archivedSpaceOf, type SyncState } from "../sync/household-sync";
+import { HandleRoom } from "../text/handle-room";
 import { LineEditor } from "../text/line-editor";
 import type { Line } from "../text/lines";
 import { holdingAnything } from "./document";
@@ -163,20 +164,24 @@ function Document({ item, waits }: { item: Item; waits: Waits | undefined }) {
             atTop.current = nativeEvent.contentOffset.y <= 0;
           }}
         >
-          <LineEditor
-            typing={editing.typing}
-            handwriting
-            looks={documentLooks}
-            editable={editing.editable}
-            writers={live.writers}
-            live={live.live}
-            doneBy={inkOf}
-            more={(lineId) => holding.has(lineId)}
-            below={underLine}
-            placeholder={
-              item.kind === ItemKind.TASK ? "A subtask, or a few words on it" : "A few words on it"
-            }
-          />
+          <HandleRoom value={across}>
+            <LineEditor
+              typing={editing.typing}
+              handwriting
+              looks={documentLooks}
+              editable={editing.editable}
+              writers={live.writers}
+              live={live.live}
+              doneBy={inkOf}
+              more={(lineId) => holding.has(lineId)}
+              below={underLine}
+              placeholder={
+                item.kind === ItemKind.TASK
+                  ? "A subtask, or a few words on it"
+                  : "A few words on it"
+              }
+            />
+          </HandleRoom>
         </DragScrollView>
       </View>
       {changing && changed ? (

@@ -1,5 +1,5 @@
 import { a4Portrait, type PageSize } from "@foyer/shared";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   type HostInstance,
@@ -47,6 +47,10 @@ import { type StepWidths, spreadOf, stepSlop, widthAt } from "./zoom-steps";
  *  there and beside the list, `spread`; or over the title row, `edge`, on its way to edge to edge,
  *  at it or closer. */
 export type Spread = "beside" | "spread" | "edge";
+
+/** How many points of desk lie before the column of a list beside a page on a wide screen, past
+ *  its side margin, and none where the list isn't beside a page. */
+export const DeskBeforeList = createContext(0);
 
 /** A view's page, `children`, beside its list on a wide screen, under its bar, with sheets over
  *  the list. It zooms in steps, over the list and then edge to edge. Otherwise, the title, the list
@@ -167,7 +171,9 @@ export function PageBesideList({
     [lies, aside, margin, pageSpreading],
   );
 
-  const at = lies === "beside" && view ? besideList(view, page ?? a4Portrait, layout, aside) : null;
+  const laid =
+    lies !== "stacked" && view ? besideList(view, page ?? a4Portrait, layout, aside) : null;
+  const at = lies === "beside" ? laid : null;
   const measure = ({ nativeEvent }: LayoutChangeEvent) =>
     setView({ width: nativeEvent.layout.width, height: nativeEvent.layout.height });
   const edgeTop = fitted?.top ?? 0;
@@ -205,7 +211,7 @@ export function PageBesideList({
                       : styles.fill
                   }
                 >
-                  {list}
+                  <DeskBeforeList value={Math.max(0, laid?.list.left ?? 0)}>{list}</DeskBeforeList>
                 </View>
               </View>
             </View>

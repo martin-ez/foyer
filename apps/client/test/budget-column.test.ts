@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { budgetColumn, handleRoom } from "../src/budget/budget-column";
+import { budgetColumn } from "../src/budget/budget-column";
 import { layoutFor, sizes } from "../src/design/tokens";
+import { handleWidth } from "../src/text/handle-room";
 
 const desktop = layoutFor(1440, "web");
 const iPad = layoutFor(1194, "iPad");
@@ -24,11 +25,11 @@ describe("budgetColumn", () => {
 
   it("narrows the list and the breakdown's room alike where they don't fit, keeping the margins", () => {
     const width = 1000;
-    const column = budgetColumn(width, desktop, handleRoom);
+    const column = budgetColumn(width, desktop, handleWidth);
     const { list, breakdown, gap } = sizes.budget;
     const scale = column.width / list.desktop;
 
-    expect(column.left).toBe(handleRoom);
+    expect(column.left).toBe(handleWidth);
     expect(column.left + column.width + gap.desktop + breakdown.desktop * scale).toBeCloseTo(
       width - desktop.margin,
     );
@@ -36,7 +37,7 @@ describe("budgetColumn", () => {
   });
 
   it("never lays the list closer to the left edge than the room kept before it", () => {
-    expect(budgetColumn(1260, desktop, handleRoom).left).toBeGreaterThanOrEqual(handleRoom);
-    expect(budgetColumn(500, desktop, handleRoom).left).toBe(handleRoom);
+    expect(budgetColumn(1260, desktop, handleWidth).left).toBeGreaterThanOrEqual(handleWidth);
+    expect(budgetColumn(500, desktop, handleWidth).left).toBe(handleWidth);
   });
 });

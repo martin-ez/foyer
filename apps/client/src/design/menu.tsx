@@ -378,7 +378,7 @@ export function LiftedFromLine({
 
 /** A small menu lifted out of what opens it, such as the / menu under the caret or a line's own
  *  menu beside its grip, on sticker paper, named by `label`, with a `heading` over its rows and a
- *  `note` under them, `wide` when its rows say their keys, moved left to stay on the screen. */
+ *  `note` under them, `wide` when its rows say their keys, moved to stay on the screen. */
 export function LiftedMenu({
   label,
   heading,

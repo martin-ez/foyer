@@ -1,10 +1,5 @@
 import { type Layout, sizes } from "../design/tokens";
 
-/** How much room a list on a wide screen keeps before its lines, for the handles that add a line
- *  below one and move it. */
-export const handleRoom =
-  sizes.typing.handle.add + sizes.typing.handle.grip + sizes.typing.handle.gap;
-
 /** Where the list lies across a wide view `width` points wide, with `before` points kept before
  *  it and the view's side margin after the breakdown beside it, and where the breakdown lies: each
  *  as wide as the device's at most and, together, in the middle of the view where they fit. */

@@ -42,6 +42,7 @@ import { type WaitingLine, withWaiting } from "../tasks/list-document";
 import { ListOnLane, useListLive } from "../tasks/list-live";
 import { usePullAtTop } from "../tasks/pull-at-top";
 import { BlockDrafts } from "../text/block-drafts";
+import { HandleRoom } from "../text/handle-room";
 import { markdownOf } from "../text/line-blocks";
 import { LineEditor } from "../text/line-editor";
 import { type LinePlace, useLineTyping } from "../text/line-typing";
@@ -308,14 +309,16 @@ export function BudgetItemDocument({ item }: { item: Item }) {
             />
           ) : null}
           {shown ? (
-            <Description
-              item={item}
-              listLines={shown.listLines}
-              state={state}
-              sync={sync}
-              editor={editor}
-              editable={state.status === "up-to-date" && !removed}
-            />
+            <HandleRoom value={across}>
+              <Description
+                item={item}
+                listLines={shown.listLines}
+                state={state}
+                sync={sync}
+                editor={editor}
+                editable={state.status === "up-to-date" && !removed}
+              />
+            </HandleRoom>
           ) : null}
           {rowsOf(payment)}
           {debt ? (

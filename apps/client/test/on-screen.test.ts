@@ -19,13 +19,15 @@ describe("shiftOntoScreen", () => {
     expect(shiftOntoScreen(60, 380, screen, edge)).toBe(-44);
   });
 
-  it("never moves what already starts nearer the screen's left than the edge", () => {
-    expect(shiftOntoScreen(10, 400, screen, edge)).toBe(0);
-    expect(shiftOntoScreen(-20, 420, screen, edge)).toBe(0);
+  it("moves right until it starts at the edge what starts nearer the screen's left", () => {
+    expect(shiftOntoScreen(-10, 220, screen, edge)).toBe(26);
+    expect(shiftOntoScreen(2, 220, screen, edge)).toBe(14);
   });
 
-  it("never moves anything right", () => {
-    expect(shiftOntoScreen(-50, 220, screen, edge)).toBe(0);
+  it("starts at the edge on the screen's left what's wider than the screen allows", () => {
+    expect(shiftOntoScreen(10, 400, screen, edge)).toBe(6);
+    expect(shiftOntoScreen(-20, 420, screen, edge)).toBe(36);
+    expect(shiftOntoScreen(16, 420, screen, edge)).toBe(0);
   });
 });
 

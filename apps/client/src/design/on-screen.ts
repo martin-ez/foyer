@@ -1,10 +1,10 @@
 /** How far to move something `width` wide, whose left end is `left` across a screen `screen`
- *  wide, to keep its right end `edge` inside the screen's: left only, and never past `edge` in
- *  from the screen's left, so it never moves at all when it already starts that near it. */
+ *  wide, to keep it `edge` inside the screen's sides: right until it starts there, or left until
+ *  it ends there, but never past `edge` in from the screen's left. */
 export function shiftOntoScreen(left: number, width: number, screen: number, edge: number): number {
+  if (left < edge) return edge - left;
   const over = left + width - (screen - edge);
-  if (over <= 0) return 0;
-  return Math.max(-over, Math.min(0, edge - left));
+  return over > 0 ? Math.max(-over, edge - left) : 0;
 }
 
 /** Which side of a line a menu opens on, and how far it then moves down, or up when less than 0,
