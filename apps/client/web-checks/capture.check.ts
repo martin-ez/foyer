@@ -905,7 +905,7 @@ test("takes back every task of a paste with one Undo, offering no Open for them"
   for (const line of lines) await expect(inbox.getByRole("button", { name: line })).toHaveCount(0);
 });
 
-test("asks once before adding several pasted lines as tasks, or keeps them as one line", async ({
+test("asks once before adding several pasted lines as tasks, or keeps them as one line, as Escape does", async ({
   page,
 }, testInfo) => {
   await open(page);
@@ -921,6 +921,14 @@ test("asks once before adding several pasted lines as tasks, or keeps them as on
 
   await expect(question).toBeHidden();
   await expect(captureField(page)).toHaveValue(lines.join(" "));
+
+  await captureField(page).fill("");
+  await paste(page, lines.join("\n"));
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toBeHidden();
+  await expect(captureField(page)).toHaveValue(lines.join(" "));
+  await expect(captureSheet(page)).toBeVisible();
 
   await captureField(page).fill("");
   await paste(page, `${lines.join("\n")}\n`);
@@ -1012,7 +1020,9 @@ test("adds a task with the send button", async ({ page }) => {
   await expect(list.getByRole("button", { name: title })).toBeVisible();
 });
 
-test("closes the capture when the view beside it is tapped, or with Escape", async ({ page }) => {
+test("closes the capture when the view beside it is tapped, or with Escape from its line or a chip, which closes an open panel first", async ({
+  page,
+}) => {
   await open(page);
 
   await captureButton(page, false).click();
@@ -1027,6 +1037,17 @@ test("closes the capture when the view beside it is tapped, or with Escape", asy
   await captureField(page).press("Escape");
   await expect(captureSheet(page)).toBeHidden();
   await expect(captureButton(page, false)).toBeVisible();
+
+  await captureButton(page, false).click();
+  await captureField(page).pressSequentially("Water the plants");
+  await whenChip(page).click();
+  await expect(whenChip(page)).toBeFocused();
+  await expect(whenChip(page)).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(whenChip(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(captureSheet(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(captureSheet(page)).toBeHidden();
 });
 
 test("closes the capture when it's pulled down, on a phone", async ({ page }, testInfo) => {

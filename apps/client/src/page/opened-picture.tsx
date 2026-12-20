@@ -39,8 +39,8 @@ import {
   travelPace,
 } from "../design/tokens";
 import { fingerOf } from "../design/touches";
+import { useEscapeKey } from "../shell/escape-key";
 import { useHousehold } from "../shell/household";
-import { useEscapeKey } from "./escape-key";
 import { usePictureSource } from "./picture-source";
 import {
   doubleTapped,

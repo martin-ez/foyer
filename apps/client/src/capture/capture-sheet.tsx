@@ -369,11 +369,7 @@ function TaskCapture({ start, onClose }: { start: CaptureStart; onClose: () => v
     if (key === "Enter" && withCommand(event.nativeEvent)) {
       event.preventDefault();
       addAndOpen();
-      return;
     }
-    if (key !== "Escape") return;
-    if (opened) setOpened(null);
-    else onClose();
   };
 
   const whenPanel =
@@ -404,6 +400,7 @@ function TaskCapture({ start, onClose }: { start: CaptureStart; onClose: () => v
       besideCloses
       aside={aside}
       onClose={onClose}
+      closeOpened={opened ? () => setOpened(null) : null}
       above={
         opened === "kinds" ? (
           <KindsMenu
