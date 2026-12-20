@@ -191,6 +191,10 @@ message DraftDiscard {
 // Other drafts stay open. Making it the plan again, or one thrown away, has no effect.
 message DraftApply {
   string draft_id = 1;
+  // The device's today, as a plain ISO 8601 date: a bill the draft makes paid by hand, from paid
+  // automatically, whose due date is before it moves on to its next due date on or after it. Empty
+  // from a device that doesn't send it, which leaves every due date as the draft has it.
+  string on = 2;
 }
 
 // Opens a new draft that puts an earlier plan back: it adds again, with new ids, what the plan
