@@ -392,6 +392,28 @@ export async function lyingStill(locator: Locator) {
     .toBe(true);
 }
 
+/** Hovers the typed line `line`, holding `words`, and expects its + and grip whole on the screen,
+ *  inside `paper` when it's given, and before the line, and the menu its grip opens whole too. */
+export async function expectHandleWhole(page: Page, line: Locator, words: string, paper?: Locator) {
+  const add = page.getByRole("button", { name: `Add a line below ${words}`, exact: true });
+  const grip = page.getByRole("button", { name: `Move ${words}, or open its menu`, exact: true });
+  const menu = page.getByRole("menu", { name: "This line", exact: true });
+  await page.mouse.move(0, 0);
+  await line.hover();
+  await expect(add).toBeInViewport({ ratio: 1 });
+  await expect(grip).toBeInViewport({ ratio: 1 });
+  const [plus, held, text] = await Promise.all([boxOf(add), boxOf(grip), boxOf(line)]);
+  if (paper) expect(plus.x).toBeGreaterThanOrEqual((await boxOf(paper)).x - 0.5);
+  expect(plus.x + plus.width).toBeLessThanOrEqual(held.x + 0.5);
+  expect(held.x + held.width).toBeLessThanOrEqual(text.x + 0.5);
+
+  await grip.click();
+  await lyingStill(menu);
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await grip.click();
+  await expect(menu).toBeHidden();
+}
+
 /** Drags a sticker by this many screen pixels, from its centre as it is just before the drag, and
  *  returns where it was then. */
 export async function drag(page: Page, sticker: Locator, by: { x: number; y: number }) {
