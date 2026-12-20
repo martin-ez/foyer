@@ -258,6 +258,49 @@ describe("breakdownLevels", () => {
       ["Water", { is: "removed" }],
     ]);
   });
+
+  it("marks an item the draft moves out of a heading by what the draft does to it, not as added", () => {
+    const drafted = budgetDocument(
+      items.map((each) => {
+        if (each.id === "Rent") return { ...each, position: "a5" };
+        if (each.id === "Water") return { ...each, position: "a6", amount: 4_000n };
+        return each;
+      }),
+      lines,
+    );
+
+    const [, expenses] = breakdownLevels(drafted, { kind: "expense", headings: [] }, document);
+
+    expect(expenses?.parts.map(({ name, drafted }) => [name, drafted])).toEqual([
+      ["Phone", { is: "same" }],
+      ["Rent", { is: "same" }],
+      ["Water", { is: "changed", was: 3_000 }],
+      ["Housing", { is: "changed", was: 225_000 }],
+      ["Kids", { is: "same" }],
+      ["Car", { is: "same" }],
+    ]);
+  });
+
+  it("marks an opened heading's items by where the plan had them in the kind, under a heading the draft adds too", () => {
+    const drafted = budgetDocument(
+      items.map((each) => (each.id === "Phone" ? { ...each, position: "ga" } : each)),
+      [...lines, heading("home", "bb", "## Home", EXPENSE)],
+    );
+
+    const [, , home] = breakdownLevels(drafted, { kind: "expense", headings: ["home"] }, document);
+    const [, , kids] = breakdownLevels(drafted, { kind: "expense", headings: ["kids"] }, document);
+
+    expect(home?.drafted).toEqual({ is: "added" });
+    expect(home?.parts.map(({ name, drafted }) => [name, drafted])).toEqual([
+      ["Rent", { is: "same" }],
+      ["Electricity", { is: "same" }],
+      ["Water", { is: "same" }],
+    ]);
+    expect(kids?.parts.map(({ name, drafted }) => [name, drafted])).toEqual([
+      ["Childcare", { is: "same" }],
+      ["Phone", { is: "same" }],
+    ]);
+  });
 });
 
 describe("stripParts", () => {
