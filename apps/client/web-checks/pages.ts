@@ -19,6 +19,16 @@ export function describeDayInBrowser(page: Page, days: number): Promise<string> 
   }, days);
 }
 
+/** The weekday `days` days from today, by the browser's clock and time zone, as a day's page prints
+ *  it, such as "Sunday" in American English. */
+export function weekdayInBrowser(page: Page, days: number): Promise<string> {
+  return page.evaluate((offset) => {
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    return new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(day);
+  }, days);
+}
+
 /** The month `months` months from this one, by the browser's clock and time zone, as the app
  *  describes it, such as "November 2026" in American English. */
 export function describeMonthInBrowser(page: Page, months: number): Promise<string> {

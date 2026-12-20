@@ -11,7 +11,7 @@ import {
 } from "../web-checks/calendar-pages";
 import { penOn } from "../web-checks/ink";
 import { fingerOn, onPhone } from "../web-checks/moving";
-import { describeDayInBrowser } from "../web-checks/pages";
+import { describeDayInBrowser, describeMonthInBrowser } from "../web-checks/pages";
 import {
   boxOf,
   closeItem,
@@ -93,6 +93,28 @@ test("swipes the Calendar's day page along to the next day", async ({ page, meas
       const { width, height } = await sizeOf(page);
       from = { x: onPhone(page) ? width - 4 : width * 0.92, y: height * 0.6 };
       to = { x: width * (onPhone(page) ? 0.3 : 0.52), y: from.y };
+    },
+    act: async () => slide(page, await fingerOn(page), from, to),
+    arrived: () => expect(viewTitle(page)).not.toHaveText(before),
+  });
+});
+
+test("swipes the Calendar's month along to the next month", async ({ page, measure }) => {
+  let months = 0;
+  let from = { x: 0, y: 0 };
+  let to = { x: 0, y: 0 };
+  let before = "";
+  await show(page, "Month");
+  await measure("swipes the month to the next month", {
+    prepare: async () => {
+      const month = page.getByLabel(await describeMonthInBrowser(page, months), { exact: true });
+      const box = await restingBoxOf(page, month);
+      months += 1;
+      before = (await viewTitle(page).textContent()) ?? "";
+      const { width } = await sizeOf(page);
+      const y = box.y + box.height / 2;
+      from = { x: Math.min(box.x + box.width, width) - 8, y };
+      to = { x: Math.max(box.x, 0) + 8, y };
     },
     act: async () => slide(page, await fingerOn(page), from, to),
     arrived: () => expect(viewTitle(page)).not.toHaveText(before),

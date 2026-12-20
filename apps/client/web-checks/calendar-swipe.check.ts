@@ -6,6 +6,7 @@ import {
   describeDayInBrowser,
   describeMonthInBrowser,
   describeWeekInBrowser,
+  weekdayInBrowser,
 } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { addTaskOnDay, bundleBuildTimeout, openApp, openSpaceOfItsOwn, viewTitle } from "./tasks";
@@ -66,7 +67,7 @@ function dayTasks(page: Page, day: string) {
   return page.getByRole("list", { name: `Tasks for ${day}` });
 }
 
-test("swipes the Calendar's day page along to the next day and back, the list printing the day it shows, and lets it fall back when let go early", async ({
+test("swipes the Calendar's day page along to the next day and back, the next day's page coming in with its date, the list printing the day it shows, and lets it fall back when let go early", async ({
   page,
 }, testInfo) => {
   const phone = onPhone(page);
@@ -81,8 +82,12 @@ test("swipes the Calendar's day page along to the next day and back, the list pr
   const middle = await restingMiddleOf(page, today);
   const fromRight = phone ? edgeBeside(page, "right", middle) : middle;
 
+  const tomorrowsWeekday = page.getByText(await weekdayInBrowser(page, 1), { exact: true });
   await swipe(page, fromRight, -0.25, {
-    meanwhile: () => saveScreenshot(page, testInfo, "calendar-swipe-day"),
+    meanwhile: async () => {
+      await expect(tomorrowsWeekday).toBeVisible();
+      await saveScreenshot(page, testInfo, "calendar-swipe-day");
+    },
   });
   await expect(today).toBeVisible();
   await expect(viewTitle(page)).toHaveText(await dayTitleInBrowser(page, 0));
