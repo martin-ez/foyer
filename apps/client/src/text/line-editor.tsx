@@ -47,6 +47,7 @@ import { KindMark } from "../tasks/list-row";
 import { OpenBeside } from "../tasks/open-button";
 import { RingTick, StrikeThrough, type TickInk, useTickInk } from "../tasks/tick-ink";
 import { fieldWidth, wordsHeight } from "./field-height";
+import { HandleRoom, handleFit } from "./handle-room";
 import { FocusKeptFromLift } from "./lift-focus";
 import {
   type LaidOutLine,
@@ -992,6 +993,7 @@ function EditedLine({
 }: EditedLineProps) {
   const look = looks.of(line.kind);
   const editable = placeEditable && writer === null;
+  const fit = handleFit(use(HandleRoom) + line.depth * looks.step * toolScale);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [height, setHeight] = useState(0);
   const laidWidth = useRef(0);
@@ -1243,6 +1245,7 @@ function EditedLine({
                     >
                       <LineHandle
                         shown={tools?.handle ?? false}
+                        fit={fit}
                         words={line.text}
                         open={menu?.kind === "line"}
                         adding={adding}
@@ -1275,7 +1278,7 @@ function EditedLine({
                       scale={toolScale}
                       level={1}
                     >
-                      <View style={fromHandle ? styles.fromGrip : null}>
+                      <View style={fromHandle ? { marginLeft: -(fit.grip + fit.gap) } : null}>
                         <LiftedFromLine
                           shown={menu !== null}
                           line={Math.max(height, lineHeight) * toolScale}
@@ -1535,7 +1538,6 @@ const styles = StyleSheet.create({
   folds: { transformOrigin: "left top" },
   lifted: { position: "absolute", zIndex: 2, pointerEvents: "none" },
   raised: { zIndex: 1 },
-  fromGrip: { marginLeft: -(sizes.typing.handle.grip + sizes.typing.handle.gap) },
   picked: { backgroundColor: colours.picked },
   row: { flexDirection: "row" },
   words: { flex: 1, transformOrigin: "left top" },

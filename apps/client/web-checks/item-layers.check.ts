@@ -17,6 +17,7 @@ import {
   createSpaceOfItsOwn,
   detailsOf,
   documentLine,
+  expectHandleWhole,
   expectTaskDay,
   itemLayer,
   lyingStill,
@@ -160,6 +161,19 @@ test("ticks a task under one from its document", async ({ page }) => {
   await expect(layer.getByRole("checkbox", { name: `Done: ${title}` })).toBeChecked();
   await expect(await documentLine(page, parent, title)).toBeVisible();
   await saved(page);
+});
+
+test("shows a line's + and grip whole on a task's document to a mouse, with its menu whole on the screen", async ({
+  page,
+}, testInfo) => {
+  const { parent } = await taskWithOneUnder(page);
+  await openFromList(page, parent);
+  const layer = itemLayer(page, parent);
+  await lyingStill(layer);
+
+  const words = "Gran brings the candles";
+  await expectHandleWhole(page, await documentLine(page, parent, words), words, layer);
+  await saveScreenshot(page, testInfo, "item-document-handle");
 });
 
 test("keeps the items open in front of a view in its address, so a reload opens them again in their order", async ({

@@ -18,6 +18,7 @@ import {
   closeItem,
   dayInBrowser,
   documentLine,
+  expectHandleWhole,
   itemLayer,
   listLines,
   lyingStill,
@@ -365,6 +366,26 @@ test("keeps the / menu under a line nested deep in the list whole on the screen"
   await lyingStill(kinds);
   const caret = await boxOf(caretField(page));
   expect((await boxOf(kinds)).y).toBeGreaterThanOrEqual(caret.y + caret.height);
+});
+
+test("shows a top-level line's + and grip whole beside it to a mouse, with its menu whole on the screen", async ({
+  page,
+}, testInfo) => {
+  await page.keyboard.type("Seeds to buy");
+  await page.keyboard.press("Escape");
+  const seeds = lineOf(page, "Text");
+  const shown = page.viewportSize();
+  const windows = onPhone(page) || !shown ? [shown] : [shown, { width: 1440, height: 900 }];
+  for (const window of windows) {
+    if (window) await page.setViewportSize(window);
+    await expectHandleWhole(page, seeds, "Seeds to buy");
+    await saveScreenshot(page, testInfo, `space-list-handle-${window?.width ?? "shown"}`);
+  }
+
+  await seeds.hover();
+  await page.getByRole("button", { name: "Add a line below Seeds to buy", exact: true }).click();
+  await expect(caretField(page)).toHaveValue("");
+  expect((await boxOf(caretField(page))).y).toBeGreaterThan((await boxOf(seeds)).y);
 });
 
 test("opens the / menu over a line at the foot of a long list, clear of a touch keyboard and its strip", async ({

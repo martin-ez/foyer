@@ -1,6 +1,15 @@
 import type { Item } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import { memo, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  type RefObject,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type HostInstance, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
 import { ShareCalendarReminder } from "../calendar/google-calendar-views";
 import type { Place } from "../cards/card-contents";
@@ -11,7 +20,7 @@ import { NotebookCard } from "../notebook/notebook-card";
 import { NewNote, NotebookOnPhone, SpreadNotebookTitle } from "../notebook/notebook-screen";
 import { describeNotebook } from "../notebook/notes";
 import { useNotebook } from "../notebook/use-notebook";
-import { PageBesideList, type Spread } from "../page/page-beside-list";
+import { DeskBeforeList, PageBesideList, type Spread } from "../page/page-beside-list";
 import { CaptureAtFoot, CaptureFrom } from "../shell/capture-place";
 import { DragScrollView } from "../shell/drag-scroll";
 import { useHousehold } from "../shell/household";
@@ -28,6 +37,7 @@ import { SpaceList } from "../tasks/space-list";
 import { TaskList } from "../tasks/task-list";
 import { spaceTree, tickedSinceShown, whoTicked } from "../tasks/task-lists";
 import { useTick } from "../tasks/ticking";
+import { HandleRoom, reachForHandle } from "../text/handle-room";
 import { spaceCoverColour } from "./space-colours";
 import { SpaceChips, SpaceMenu } from "./space-tools";
 
@@ -130,14 +140,11 @@ const SpaceScreen = memo(function SpaceScreen({ spaceId }: { spaceId: string }) 
   const list = (
     <Printed>
       {archived ? null : <ShareCalendarReminder space={shownSpace} />}
-      <DragScrollView
+      <ListScroller
         ref={scroller}
-        contentContainerStyle={[
-          styles.list,
-          { paddingHorizontal: margin },
-          { paddingBottom: wide ? margin * 2 + sizes.capture.wide : clearOfPile },
-        ]}
-        scrollEnabled={!holding}
+        margin={margin}
+        bottom={wide ? margin * 2 + sizes.capture.wide : clearOfPile}
+        holding={holding}
       >
         {shownSpace.kind === SpaceKind.INBOX ? (
           <>
@@ -159,7 +166,7 @@ const SpaceScreen = memo(function SpaceScreen({ spaceId }: { spaceId: string }) 
             showDone={shownSpace.showDone}
           />
         )}
-      </DragScrollView>
+      </ListScroller>
     </Printed>
   );
 
@@ -220,6 +227,38 @@ const SpaceScreen = memo(function SpaceScreen({ spaceId }: { spaceId: string }) 
     </>
   );
 });
+
+function ListScroller({
+  ref,
+  margin,
+  bottom,
+  holding,
+  children,
+}: {
+  ref: RefObject<ScrollViewInstance | null>;
+  margin: number;
+  bottom: number;
+  holding: boolean;
+  children: ReactNode;
+}) {
+  const reach = reachForHandle(margin, use(DeskBeforeList));
+  return (
+    <HandleRoom value={margin + reach}>
+      <DragScrollView
+        ref={ref}
+        style={{ marginLeft: -reach }}
+        contentContainerStyle={[
+          styles.list,
+          { paddingLeft: margin + reach, paddingRight: margin, paddingBottom: bottom },
+          { maxWidth: sizes.column + reach },
+        ]}
+        scrollEnabled={!holding}
+      >
+        {children}
+      </DragScrollView>
+    </HandleRoom>
+  );
+}
 
 function SpaceTasks({
   spaceId,

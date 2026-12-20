@@ -21,9 +21,10 @@ import { useSheetsOverList } from "../shell/sheets";
 import { TitleRow } from "../shell/title-row";
 import { useToday } from "../shell/today";
 import { SpaceChips } from "../spaces/space-tools";
+import { HandleRoom, handleWidth } from "../text/handle-room";
 import { BreakdownSteps } from "./breakdown-steps";
 import { Breakdown } from "./breakdown-view";
-import { budgetColumn, handleRoom } from "./budget-column";
+import { budgetColumn } from "./budget-column";
 import { budgetDocument } from "./budget-document";
 import { BudgetList } from "./budget-list";
 import { BudgetMenu, DraftBar } from "./draft-tools";
@@ -53,7 +54,7 @@ function BudgetView() {
   const scroller = useRef<ScrollViewInstance>(null);
   useSheetsOverList(column, wide);
   const { budget } = state;
-  const gutter = Math.max(margin, handleRoom);
+  const gutter = Math.max(margin, handleWidth);
   const steps = useMemo(() => new BreakdownSteps(), []);
   const items = budget?.items;
   const listLines = budget?.listLines;
@@ -133,14 +134,16 @@ function BudgetView() {
           </View>
         )}
         {editor ? (
-          <BudgetList
-            budget={budget}
-            document={document}
-            plan={plan}
-            drafted={drafted}
-            editor={editor}
-            onOpenKind={openKind}
-          />
+          <HandleRoom value={wide ? gutter : margin}>
+            <BudgetList
+              budget={budget}
+              document={document}
+              plan={plan}
+              drafted={drafted}
+              editor={editor}
+              onOpenKind={openKind}
+            />
+          </HandleRoom>
         ) : null}
       </ScrollView>
     </Printed>

@@ -20,8 +20,11 @@ import {
   bundleBuildTimeout,
   clickWords,
   closeItem,
+  documentLine,
+  expectHandleWhole,
   itemLayer,
   listLines,
+  lyingStill,
   openApp,
   todayInBrowser,
 } from "./tasks";
@@ -568,6 +571,26 @@ test("opens a debt from the Budget as its document, sets it from a statement and
   await expect(card.getByRole("textbox").first()).toHaveValue("Ends in 4242");
 
   await closeItem(page, "Card");
+});
+
+test("shows a line's + and grip whole in the Budget's list and on an item's document to a mouse, with its menu whole on the screen", async ({
+  page,
+}, testInfo) => {
+  await addToBudget(page, [{ kind: BudgetKind.EXPENSE, title: "Phone", cents: 8500n }]);
+  await openCard(page, "Budget");
+  await expectHandleWhole(page, line(page, "Expenses", "Phone").getByRole("textbox"), "Phone");
+  await saveScreenshot(page, testInfo, "budget-list-handle");
+
+  const phone = await openItem(page, "Expenses", "Phone");
+  await lyingStill(phone);
+  await phone.getByRole("textbox").first().click();
+  await page.keyboard.type("Paid on the 3rd");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("The bill comes by email");
+  await page.keyboard.press("Escape");
+  const words = "The bill comes by email";
+  await expectHandleWhole(page, await documentLine(page, "Phone", words), words, phone);
+  await saveScreenshot(page, testInfo, "budget-item-handle");
 });
 
 test("reads a debt paid off before this month as Paid off, counting it in no sum", {
