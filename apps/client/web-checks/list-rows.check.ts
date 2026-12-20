@@ -1,7 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "./browser";
-import { openToday } from "./calendar-pages";
-import { chooseFromNoteMenu, newNote, notebookLayer, notePage, openNotebookOf } from "./notes";
+import { doubleTapOnTimeline, openToday } from "./calendar-pages";
+import {
+  blankSticker,
+  chooseFromNoteMenu,
+  newNote,
+  notebookLayer,
+  notePage,
+  openNotebookOf,
+} from "./notes";
+import { describeDayInBrowser } from "./pages";
 import { saveScreenshot } from "./screenshot";
 import { saved } from "./sync-status";
 import {
@@ -118,6 +126,27 @@ test("changes a task's date from its row's second line, and its space from its r
   await expect(move).toBeHidden();
   await expect(rowOf(page, "Tasks", today)).toContainText(other);
   await saved(page);
+});
+
+test("leaves Escape to a sticker being stuck on the page beside a row's sheet, then closes the sheet with the next, on an iPad", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "ipad", "Only a wide screen leaves the page beside a sheet.");
+  const today = await addDatedTask(page, await todayInBrowser(page));
+  await openToday(page);
+  await rowOf(page, "Tasks", today)
+    .getByRole("button", { name: `In ${space}` })
+    .click();
+  const move = page.getByRole("dialog", { name: `Move “${today}”` });
+  await expect(move).toBeVisible();
+
+  await doubleTapOnTimeline(page, await describeDayInBrowser(page, 0), 9 * 60);
+  await page.keyboard.type("Seed");
+  await page.keyboard.press("Escape");
+  await expect(blankSticker(page)).toHaveCount(0);
+  await expect(move).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(move).toBeHidden();
 });
 
 test("closes the details a row opened once its task is deleted from them", {
