@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876 and #959
+Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #1036 and #1081
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -41,6 +41,17 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876 and #959
   - `show_done`, true unless someone hid the space's done tasks, with `show_done_at` and `show_done_change_id`.
 - **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}`, `SpaceSetShowDone {space_id, show_done}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour, whether done tasks show and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived`, `colour` and `show_done`, and the Budget space with the household's `currency`.
 
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), as `foyer.documents.v1.Space`:
+- **A space is an item without a parent,** with a kind (an ordinary space, an Inbox or the Budget), an owner, a colour, and whether it's shared, archived and shows done tasks. Its name is the item's title. Ordinary spaces aren't personal or shared by kind: each starts private, and says whether it's shared.
+- **Sharing a private space** shows everyone all of it, and only its owner can. It can go back to private only while nothing is in it. An Inbox is never shared.
+- **Joining** gives a member only their Inbox. Nobody starts with a space called "Personal", so a new household has just the Inbox and the Budget until someone makes a space. The ones people have today move over like any other space.
+- **Sharing a space whose name another space has numbers it,** as in "Garden 2", for everyone, its owner included. Private spaces the owner can't see count too, so the number can hint that someone has one. For making and renaming a space, names are checked as today.
+- **Sharing rewrites nothing inside the space.** Its row records when it was shared, and a device that last caught up before then fetches the whole space, without what's deleted.
+- **Any member** can rename, recolour, archive or restore a shared space, or show or hide its done tasks, and only its owner a private one, as today.
+- **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.
+- **A link to something a member can't see** stays in the line's text. The household never says what it leads to, and refuses changes to it as it does for something that doesn't exist.
+- The Inbox and the Budget keep their fixed rules, but there's no Google calendar for each space.
+
 **Why:**
 - One rule per container is easier to understand and enforce than permissions on each item.
 - In a household of a few people, "shared" means the household. A shared space's audience never changes, so sync never sends a space's history to someone new or takes it back from someone removed.
@@ -52,6 +63,8 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876 and #959
 - Done tasks are shown or hidden for a whole space, so everyone who shares it sees the same list, and a long list of chores can stay short without losing the record of what got done.
 - Archiving tidies lists without loss, and can be undone. Read-only keeps a restore exact, stickers on the calendar keep its history, and counting archived names means restoring never renames.
 
+- In the new app, sharing always works, as making a space does, and nobody sees two spaces with one name because of it. Without a "Personal" space for each person, the names most likely to clash aren't there, and the Inbox is already a private place to start.
+
 **Rejected:**
 - Visibility for each item: it may be useful later, but adds complexity now.
 - Chosen members for each shared space: every change of members sends or removes a whole space on their devices. It can come later as an optional field, where no list means everyone, with no migration.
@@ -61,7 +74,9 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876 and #959
 - Transparent ink layers for each space: more scope.
 - Duplicate names: the owner wants them unique among what each person sees.
 - Refusing a create whose name clashes: it would also refuse the items added to it offline.
-- Checking names against every member's personal spaces: it reveals that a private name exists.
+- Checking names against every member's personal spaces, but for sharing in the new app: it reveals that a private name exists.
+- Refusing to share a space whose name is taken: it says outright that someone has a private space with that name.
+- A "Personal" space that can't be shared, in the new app: it would be one more kind of space, with rules of its own.
 - A limit of 60 characters, or none.
 - Deleting a space for good: it cannot be undone. It can come later, beside archiving.
 - An archived space that can still change: changes nobody sees in any list.

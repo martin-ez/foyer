@@ -1,5 +1,5 @@
 # What does a space's list hold?
-Decided in #753, #772, #876 and #810
+Decided in #753, #772, #876, #810, #1032 and #1036
 
 **Applies when:** storing, syncing, ordering or showing what a space's list holds beside its items, such as lines of text and headings, turning a line into a task or back, putting a line under an item, what a task's or an event's document holds, or the Notes and Events sections a space's list ends with.
 
@@ -32,6 +32,8 @@ Decided in #753, #772, #876 and #810
   - **Events:** the events that haven't ended yet, at any depth, the soonest first. A repeating series shows once, at its next occurrence, marked as repeating. Past events stay on the Calendar.
   - Tapping a row opens the note in its notebook, or the event's document, as a line does.
 - **Done tasks** show in a space's list unless the space hides them, the same for everyone in it (`what-is-a-space-and-who-can-see-it.md`). Lines never hide.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), a space's list is its document, like any other item's, so this record's rules for lines are those in `how-is-typed-text-stored.md` and `can-items-hold-other-items.md`. A line can go in any item, a line and an item turn into each other with the same id and place, and there are no Notes and Events sections.
 
 **Why:**
 - People plan in a list the way they write a page: a heading, a few notes, the tasks under them. One order for lines and items lets dragging, ⌥↑ and ⌥↓, and Tab move either the same way, and moving one changes only its own position.

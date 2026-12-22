@@ -1,5 +1,5 @@
 # What is an item?
-Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753, #772 and #876
+Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753, #772, #876, #1032 and #1036
 
 **Applies when:** storing, syncing or changing tasks, events, notes or budget items, adding a field or a kind of item, or turning an item into another kind.
 
@@ -46,6 +46,13 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753,
   - **Into an event:** the app asks when, starting from the task: at its time for an hour, all day on its date, or all day today if undated. It needs exactly one pair of time fields. Its repeat rule and time are cleared, so a repeating task becomes one event on its next date, and the household sets its date in its calendar's time zone. It is refused in a space with `calendar_state` `none`, so in the same push the device first moves the task, with everything under it, to a space with a Google calendar, which the app asks for. Its children and lines stay under it, out of Google. Its calendar stickers move to the event's days, and the household writes it to Google as a new event.
 - Devices receive items as `Item {id, kind, space_id, title, description, date, created_by, created_at, repeat, repeat_from, parent_id, starts_on, ends_on, starts_at, ends_at, time, series_id, position, budget_kind, amount, paid_by_hand}`.
 
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), as `foyer.documents.v1.Item`:
+- **There's one kind of item.** Whether it's a task, when it is, how it repeats and its icon are values set on it, so nothing turns into another kind. A budget item is an item in the Budget with a kind and an amount (`how-does-the-budget-work.md`), and a space is an item without a parent (`what-is-a-space-and-who-can-see-it.md`).
+- **A title can be empty** on any item, and is still at most 500 characters. No item has a description: its words are the lines in it (`how-is-typed-text-stored.md`).
+- **When** is one value: a start, and an end or none, each a day or a day and a time (`how-are-dates-and-times-stored.md`). An item with a date can have no `position`: it belongs to its document without being a row of it, as something added on the calendar does.
+- **A tick** is a row of its own, for one occurrence of a repeating task. The household works out a repeating task's next date from the day it's ticked on, which the device sends, and unticking brings the date back unless someone changed it since.
+- **Turning an item back into text:** once a person leaves an item with nothing in it, their device asks, and the household decides, since only it knows of links from spaces they can't see. It does nothing, without saying so, for a task, a space or a budget item, and for one with a date, an icon, past ticks, stored ink, anything in it, or a link to it. An item without a title is deleted.
+- **A line and an item share their ids.** A change to an item that has turned back into text makes it the item again, as does putting something in it or linking to it, so nothing a person did is lost to a turn they hadn't seen.
 
 **Why:**
 - Turning an item changes only `kind`, so its id, stickers and children stay (#52).

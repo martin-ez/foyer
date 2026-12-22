@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852 and #910
+Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, #1032 and #1036
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page or in a space's list, or deciding what happens when two people edit the same text.
 
@@ -43,6 +43,12 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852 and #91
   - Skia lays text out once, in page points, and only scales the drawing to zoom (#3).
   - Text sits on rows as far apart as a notebook page's guides, 18 points, on every page and on blank paper too. Each line takes whole rows, two for a first or second heading and one for anything else, with its baseline on the guide at their foot, and blocks have no space of their own between them. On a page printed with a notebook's guides, new text starts at the left margin and runs to the right one, and a group moved or narrowed lands on the guides' rows and columns, never past the margin. The rows decide layout only: nothing stored changed when they came in, so text already typed moved onto them and ink beside it stayed where it was.
   - Text is drawn in IBM Plex Sans and emoji in Noto Color Emoji, both bundled with the apps (emoji loaded only when a page has some) and under the SIL Open Font License, so emoji lay out the same everywhere. Which fonts is a design choice.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), as `foyer.documents.v1.Line`:
+- **Text is lines in an item's document,** with no groups or pages. A line has a kind beside its text: text, a heading, a small heading, a bullet, a number or a picture. A picture's caption is its line's text.
+- **The text** holds only `**bold**`, `*italic*`, `***both***` and marks, written `[words](mark)`, with everything else escaped, and is still at most 10,000 characters. A mark is a web or mail address, or `item:` and an item's id, whose words are left empty, since the app shows that item's title.
+- **An app keeps a kind of line or a mark it doesn't know,** and shows its words, so an app that hasn't been updated yet never loses what a newer one wrote.
+- **The rules that turn an action into changes** are in `@foyer/shared/documents`, not in the app's screens, such as where a new line goes, what it copies from the line before, and what becomes the title when a line turns into an item. Agents will use the same ones.
 
 **Why:**
 - Markdown keeps text simple and portable, and blocks make switching a line's type easy.

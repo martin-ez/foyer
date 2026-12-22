@@ -74,7 +74,7 @@ export {
   tapOnCalendar,
   zoneClock,
 } from "./calendar-stickers";
-export { addDays, addMonths, daysBetween, daysIn, monthOf } from "./dates";
+export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "./dates";
 export {
   type DebtPayoff,
   type DebtStatementOn,
@@ -109,8 +109,6 @@ export {
   imageSticker,
   imageStickerSize,
   imagesStorageLimit,
-  isSameShape,
-  jpegSize,
   limitImageCaption,
 } from "./image";
 export {
@@ -124,7 +122,6 @@ export {
   strokeSizeLimit,
 } from "./ink";
 export {
-  byPosition,
   itemDescriptionLimit,
   itemDescriptionProblem,
   itemPositionProblem,
@@ -133,16 +130,15 @@ export {
   limitItemDescription,
   limitItemTitle,
   noteTitleProblem,
-  positionAtEnd,
-  positionsInOrder,
 } from "./item";
+export { isSameShape, jpegSize } from "./jpeg";
 export { listLinePositionProblem, listLineProblem } from "./list";
 export { liveLimitLiftsAt, lockRenewal, lockSilence, pointsPerSecond } from "./live";
+export { byPosition, orderBetween, positionAtEnd, positionsInOrder } from "./order";
 export {
   a4Portrait,
   dayPageId,
   firstDayOfWeek,
-  isIsoDate,
   isIsoMonth,
   isWeekStart,
   itemPageId,
@@ -212,7 +208,6 @@ export {
 export { signedOutCloseCode, syncPath } from "./sync";
 export {
   mergeRuns,
-  orderBetween,
   plainTextOf,
   readBlockMarkdown,
   type TextBlockContent,

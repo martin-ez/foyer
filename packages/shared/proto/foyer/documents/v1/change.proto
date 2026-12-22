@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "foyer/documents/v1/budget.proto";
+import "foyer/documents/v1/document.proto";
+import "foyer/documents/v1/draft.proto";
+import "foyer/documents/v1/household.proto";
+import "foyer/documents/v1/item.proto";
+import "foyer/documents/v1/line.proto";
+import "foyer/documents/v1/space.proto";
+import "google/protobuf/timestamp.proto";
+
+// A change a device makes to the household. Members change only what they see, and nothing in an
+// archived space. A change to something deleted has no effect, and one to something the member
+// can't see is refused as if it weren't there.
+message Change {
+  // A UUID version 7, made by the device. The household remembers what became of it, so sending it
+  // again gives the same answer and changes nothing.
+  string change_id = 1;
+  // The id of what the person did, shared by the changes it took. The changes of an action next to
+  // each other in a push apply all or none. Empty for a change on its own.
+  string action_id = 2;
+  // When the person made it, by their device's clock. One after the household's clock counts as
+  // made when it arrived.
+  google.protobuf.Timestamp at = 3;
+  oneof change {
+    ItemCreate item_create = 4;
+    ItemSetTitle item_set_title = 5;
+    ItemSetTask item_set_task = 6;
+    ItemSetWhen item_set_when = 7;
+    ItemSetRepeat item_set_repeat = 8;
+    ItemSetIcon item_set_icon = 9;
+    ItemTick item_tick = 10;
+    ItemUntick item_untick = 11;
+    ItemTurnIntoText item_turn_into_text = 12;
+    LineCreate line_create = 13;
+    LineSetText line_set_text = 14;
+    LineSetKind line_set_kind = 15;
+    LineTurnIntoItem line_turn_into_item = 16;
+    Move move = 17;
+    Delete delete = 18;
+    Restore restore = 19;
+    SpaceCreate space_create = 20;
+    SpaceSetShared space_set_shared = 21;
+    SpaceSetColour space_set_colour = 22;
+    SpaceSetArchived space_set_archived = 23;
+    SpaceSetShowDone space_set_show_done = 24;
+    SpaceSetPosition space_set_position = 25;
+    PaintSet paint_set = 26;
+    BudgetSetAmount budget_set_amount = 27;
+    BudgetSetKind budget_set_kind = 28;
+    DebtSetStatement debt_set_statement = 29;
+    DebtDeleteStatement debt_delete_statement = 30;
+    DraftCreate draft_create = 31;
+    DraftRename draft_rename = 32;
+    DraftChange draft_change = 33;
+    DraftUndoChange draft_undo_change = 34;
+    DraftUndoStatement draft_undo_statement = 35;
+    DraftDiscard draft_discard = 36;
+    DraftApply draft_apply = 37;
+    DraftFromVersion draft_from_version = 38;
+  }
+}
+
+// Changes a device sends together, which apply in order.
+message Push {
+  repeated Change changes = 1;
+}
+
+// What became of each change of a push, in the same order.
+message PushReply {
+  repeated ChangeResult results = 1;
+}
+
+// What became of a change.
+message ChangeResult {
+  string change_id = 1;
+  oneof result {
+    // The number the household gave the change, whether or not it had an effect.
+    int64 seq = 2;
+    // Why the household refused it, as a sentence for the person who made it.
+    string refused = 3;
+  }
+}

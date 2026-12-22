@@ -1,4 +1,4 @@
-import { isIsoDate } from "./page";
+import { isIsoDate } from "./dates";
 
 /** When an event happens: all day, from its first day to its last, both plain ISO 8601 dates, or
  *  from one moment to another, in milliseconds since 1970. */

@@ -1,5 +1,5 @@
 # How do devices stay in sync with the household?
-Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334 and #772
+Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334, #772, #1032 and #1036
 
 **Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or row, making one action send several changes, deciding which devices receive something, changing how devices connect, catch up or send changes, or changing what a device does after the household is restored. What devices store themselves is in `what-do-devices-keep-offline.md`.
 
@@ -38,6 +38,12 @@ Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334 and 
   - `member_id` names the session's member. A device that holds another member's data, such as a tab left open while someone else signed in on the same browser, stops without sending anything and opens again as the new member: the web app reloads, the iPad checks its session. The first member's unsent changes stay kept for them.
   - `generation` changes at each restore (`how-is-the-households-data-backed-up.md`). A device keeps the last one it saw, none counting as empty. When `Welcome`'s differs, it drops everything it received, ink and cursors included, keeps its unsent changes, catches up from the start, sends those changes again, and keeps the new generation.
   - When a session ends, the household closes its connections with code 4401, and the device stops connecting until someone signs in. After any other drop, the device connects again, waiting longer after each failure, up to 30 seconds, then catches up and sends its unsent changes again as the same changes.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), whose store is a second Durable Object class, `Documents`:
+- **The rules above for changes, conflicts and pulls hold.** The times a row's values were set are kept together in its `set_at`.
+- **The changes of one action,** next to each other in a push with the same `action_id`, are made together or not at all.
+- **What's gone** is one table, `gone`, which says who each row went for: everyone, one member, or everyone but one.
+- **A pull can be for one space,** `Pull {cursor, space_id}`, for a space that was shared since the device last caught up.
 
 **Why:**
 - Catch-up grows with what exists, not with everything ever done, and a new device downloads the household as it is now.

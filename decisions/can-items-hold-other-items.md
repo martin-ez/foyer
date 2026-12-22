@@ -1,5 +1,5 @@
 # Can items hold other items?
-Decided in #29, #60, #80, #332, #334, #419, #753, #772 and #810
+Decided in #29, #60, #80, #332, #334, #419, #753, #772, #810, #1032 and #1036
 
 **Applies when:** putting an item under another, showing items that hold others, opening a task or an event, ticking, moving or deleting a parent, or adding a kind of item.
 
@@ -15,6 +15,12 @@ Decided in #29, #60, #80, #332, #334, #419, #753, #772 and #810
 - **Ticking** a parent with open tasks under it asks first whether to tick them too. Each task ticked gets its own completion (`how-do-tasks-work.md`).
 - **Deleting** a parent with items under it asks first: delete them too, move them up to the parent's own parent, or move them to the end of the space's list. The lines of text under it go with it.
 - **Storing:** each item has an optional `parent_id`. `ItemSetParent {item_id, parent_id}` puts an item under a parent, or back at the top of its space when `parent_id` is empty, at the end of the list it joins; the change made last wins. The household refuses putting an item under itself or one of its descendants, a loop two offline devices could otherwise make.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **Any item can hold lines and items, and lines go in any item.** A document is what's in an item, in one order, at any depth. A space is one too, so everything but a space has a parent.
+- **A move takes everything inside along,** ticks and stored ink included, to any document the member sees. A move to a private space takes it out of others' sight.
+- **Deleting takes everything inside too,** hidden at once and kept for 30 days. Undo brings back exactly what that change deleted, with the same ids, so links to it still work. After 30 days the household erases it, and nothing can take its id.
+- **The Budget** holds only budget items, lines in their documents, and headings in its sections, and nothing moves in or out of it.
 
 **Why:**
 - Breaking a task into steps, next to a note of ideas about it, is how people plan in Notion and Todoist.

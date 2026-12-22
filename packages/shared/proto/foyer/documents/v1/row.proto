@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "foyer/documents/v1/budget.proto";
+import "foyer/documents/v1/draft.proto";
+import "foyer/documents/v1/household.proto";
+import "foyer/documents/v1/ink.proto";
+import "foyer/documents/v1/item.proto";
+import "foyer/documents/v1/line.proto";
+import "foyer/documents/v1/space.proto";
+
+// One thing the household stores, as it is now, or that it's gone.
+message Row {
+  // The number of the last change to it. Numbers only grow.
+  int64 seq = 1;
+  oneof row {
+    Household household = 2;
+    Member member = 3;
+    Item item = 4;
+    Line line = 5;
+    Tick tick = 6;
+    SpacePosition space_position = 7;
+    DebtStatement debt_statement = 8;
+    BudgetDraft budget_draft = 9;
+    BudgetDraftChange budget_draft_change = 10;
+    BudgetVersion budget_version = 11;
+    Drawing drawing = 12;
+    Gone gone = 13;
+  }
+}
+
+// Something the member no longer has: deleted, or moved where they can't see it. An item goes with
+// its ticks, statements and drawings, and a space with everything in it.
+message Gone {
+  RowKind kind = 1;
+  string id = 2;
+  // The member who deleted it, for an item or a line, which can still be brought back for 30 days.
+  // Empty for anything else, and for something that moved out of the member's sight.
+  string deleted_by = 3;
+}
+
+// The kinds of row that can go.
+enum RowKind {
+  ROW_KIND_UNSPECIFIED = 0;
+  // An item, or a space.
+  ROW_KIND_ITEM = 1;
+  ROW_KIND_LINE = 2;
+  ROW_KIND_TICK = 3;
+  ROW_KIND_DEBT_STATEMENT = 4;
+  ROW_KIND_BUDGET_DRAFT = 5;
+  ROW_KIND_BUDGET_DRAFT_CHANGE = 6;
+}
+
+// Asks for what changed after a cursor.
+message Pull {
+  // The cursor of the reply before, or 0 at first.
+  int64 cursor = 1;
+  // A space to pull everything in, leaving out what's deleted, as a device does for one shared
+  // after its last pull. Such a pull has cursors of its own, from 0. Empty for the whole household.
+  string space_id = 2;
+}
+
+// Some of what a pull asked for, in the order it changed. A device pulls again until it's done.
+message PullReply {
+  repeated Row rows = 1;
+  // Where the next pull goes on from.
+  int64 cursor = 2;
+  // Whether there was nothing more.
+  bool done = 3;
+}
+
+// A document's stored ink, or a space's own.
+message Ink {
+  repeated Drawing drawings = 1;
+  repeated Stroke strokes = 2;
+}

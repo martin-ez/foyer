@@ -1,3 +1,5 @@
+import { isPosition, positionLimit } from "./order";
+
 /** What a text block is: a paragraph, a heading of one of three levels, or a list item. */
 export type TextBlockKind =
   | "paragraph"
@@ -14,62 +16,16 @@ export type TextRun = { text: string; bold: boolean; italic: boolean };
  *  its text, as runs in their styles. */
 export type TextBlockContent = { kind: TextBlockKind; indent: number; runs: readonly TextRun[] };
 
+/** The longest a block's order can be. */
+export const textOrderLimit = positionLimit;
+
 /** The most characters a block's Markdown can have, counted as Unicode code points. */
 export const textBlockLimit = 10_000;
 
-/** The longest a block's order can be. Adding blocks one after another at the end or the start
- *  of a group lengthens their orders by a character about every 30 blocks. */
-export const textOrderLimit = 1_000;
-
-const orderDigits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-/** An order that sorts after `before` and before `after`, compared character by character, where
- *  null means the start or the end of the group. Throws when `before` doesn't sort before `after`,
- *  or either isn't an order. */
-export function orderBetween(before: string | null, after: string | null): string {
-  for (const order of [before, after]) {
-    if (order !== null && textOrderProblem(order)) throw new Error(`“${order}” isn't an order.`);
-  }
-  if (before !== null && after !== null && before >= after) {
-    throw new Error(`“${before}” doesn't sort before “${after}”.`);
-  }
-  return midpoint(before ?? "", after);
-}
-
-function midpoint(low: string, high: string | null): string {
-  const last = orderDigits.length - 1;
-  if (high === null && low !== "") {
-    const from = orderDigits.indexOf(low.charAt(0));
-    if (from < last) return orderDigits.charAt(from + 1);
-    return orderDigits.charAt(last) + midpoint(low.slice(1), null);
-  }
-  if (low === "" && high !== null) {
-    const to = orderDigits.indexOf(high.charAt(0));
-    if (to > 1) return orderDigits.charAt(to - 1);
-  }
-  if (high !== null) {
-    let shared = 0;
-    while (shared < high.length && (low[shared] ?? "0") === high[shared]) shared += 1;
-    if (shared > 0) return high.slice(0, shared) + midpoint(low.slice(shared), high.slice(shared));
-  }
-  const from = low === "" ? 0 : orderDigits.indexOf(low.charAt(0));
-  const to = high === null ? orderDigits.length : orderDigits.indexOf(high.charAt(0));
-  if (to - from > 1) return orderDigits.charAt(Math.round((from + to) / 2));
-  if (high !== null && high.length > 1) return high.charAt(0);
-  return orderDigits.charAt(from) + midpoint(low.slice(1), null);
-}
-
 /** Why this can't be a block's order, as a sentence, or null if it can. */
 export function textOrderProblem(order: string): string | null {
-  if (
-    order === "" ||
-    order.length > textOrderLimit ||
-    order.endsWith("0") ||
-    [...order].some((character) => !orderDigits.includes(character))
-  ) {
-    return "A block's order must be made of 0-9, A-Z and a-z, not end in 0, and be at most 1,000 characters.";
-  }
-  return null;
+  if (isPosition(order)) return null;
+  return "A block's order must be made of 0-9, A-Z and a-z, not end in 0, and be at most 1,000 characters.";
 }
 
 /** Why a block can't hold this Markdown, as a sentence, or null if it can: one line of at most

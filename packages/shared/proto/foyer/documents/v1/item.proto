@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "foyer/documents/v1/budget.proto";
+import "foyer/documents/v1/space.proto";
+import "google/protobuf/timestamp.proto";
+
+// The one kind of thing Foyer keeps: a task, a note, an event, a bill and a space are items with
+// different things set. Every item is a document, which holds the lines and items whose parent it
+// is, in one order. Its space decides who sees it and can change it.
+message Item {
+  // A UUID version 7, made by the device that made it. An item turned into a line of text, or a
+  // line turned into an item, keeps its id.
+  string id = 1;
+  // The item it's in. Empty only for a space.
+  string parent_id = 2;
+  // The space it's in, at the top of the items it's under. A space's is its own id.
+  string space_id = 3;
+  // Where it is among the lines and items beside it, which sort together by position, then by id.
+  // Made of 0-9, A-Z and a-z, never ending in 0, and compared character by character. Empty for a
+  // space, and for something with a date that belongs to its document without being a row in it.
+  string position = 4;
+  // Plain text, trimmed, and at most 500 Unicode code points. It can be empty. An Inbox and the
+  // Budget have none, and devices name them.
+  string title = 5;
+  // Whether it's a task, which can be ticked. Its ticks are kept while it isn't one. Never set on a
+  // space.
+  bool task = 6;
+  // When it is, or unset for no date. Never set on a space.
+  When when = 7;
+  // The rule it repeats by, as an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=TU", or empty when it
+  // doesn't. Something that repeats has a date, but for a Budget in the Budget: a task's is its
+  // current occurrence.
+  string repeat = 8;
+  // Where a repeating task's next date comes from. Unspecified when it doesn't repeat.
+  RepeatFrom repeat_from = 9;
+  // For one occurrence of something that repeats, changed on its own: the item it's an occurrence
+  // of, and the day it was, as a plain ISO 8601 date. Both are empty for everything else.
+  string series_id = 10;
+  string occurrence = 11;
+  // The name of the icon someone picked for it, such as "bicycle", or empty when nobody has.
+  string icon = 12;
+  // The member who made it, and when, by their device's clock. Empty and unset for the Budget.
+  string created_by = 13;
+  google.protobuf.Timestamp created_at = 14;
+  // What only a space has, set on every item with no parent and on no other.
+  Space space = 15;
+  // What only a budget item has, set on every item in the Budget and on no other.
+  BudgetItem budget = 16;
+}
+
+// When something is: a day or more, with or without a time.
+message When {
+  // The day it starts, as a plain ISO 8601 date such as "2026-12-22", or the day and the time, as
+  // "2026-12-22T19:00".
+  string starts = 1;
+  // Its last day, when it has more than one, or the day and the time it ends, written as `starts`
+  // is. Empty when it ends the day it starts, at no time given.
+  string ends = 2;
+  // The IANA time zone its times are in, such as "Europe/Madrid", which makes them fixed moments.
+  // Empty for times that stay as written wherever you are, and when it has no time.
+  string time_zone = 3;
+}
+
+// Where a repeating task's next date comes from when it's ticked.
+enum RepeatFrom {
+  REPEAT_FROM_UNSPECIFIED = 0;
+  // The rule's own dates, whenever it was ticked, such as bins every Tuesday.
+  REPEAT_FROM_SCHEDULE = 1;
+  // The day it was ticked, such as watering the plants 3 days after the last watering.
+  REPEAT_FROM_TICK = 2;
+}
+
+// A record that a task was done. A task is done while it has one for its current occurrence. Ticks
+// reach the members who see their item, move with it and go with it.
+message Tick {
+  // A UUID version 7, made by the device that ticked it.
+  string id = 1;
+  string item_id = 2;
+  // The day it was for, as a plain ISO 8601 date: a repeating task's own, or the one that the
+  // nearest repeating item it's inside was on. Empty when nothing repeats.
+  string occurrence = 3;
+  // The member who ticked it, and when, by their device's clock.
+  string done_by = 4;
+  google.protobuf.Timestamp done_at = 5;
+}
+
+// Makes an item. In the Budget, it makes a budget item, at the top.
+message ItemCreate {
+  // A new UUID version 7, made by the device, which no item or line has had.
+  string item_id = 1;
+  // The item it goes in, which can be a space. A line of text it names becomes an item to hold it.
+  string parent_id = 2;
+  // As Item.position describes. Empty puts something with a date off the rows of its document, and
+  // anything else at the end.
+  string position = 3;
+  // Trimmed, then refused if over 500 Unicode code points.
+  string title = 4;
+  bool task = 5;
+  When when = 6;
+  // As ItemSetRepeat describes. A budget item always has a rule.
+  string repeat = 7;
+  RepeatFrom repeat_from = 8;
+  string icon = 9;
+  // Required in the Budget, and refused anywhere else.
+  BudgetItem budget = 10;
+}
+
+// Changes an item's title, which for a space is its name. Each value's change made last wins, by
+// the device's clock, so changes to different values never conflict.
+message ItemSetTitle {
+  string item_id = 1;
+  // Trimmed, then refused if over 500 Unicode code points. A space's name is refused if it's blank,
+  // over 120, or another space the member sees has it. An Inbox and the Budget can't be named.
+  string title = 2;
+}
+
+// Makes an item a task, or something that isn't one, which hides its ticks and keeps them. In the
+// Budget, a task is a bill paid by hand: refused for Income and a Budget. The change made last wins.
+message ItemSetTask {
+  string item_id = 1;
+  bool task = 2;
+}
+
+// Changes when an item is, as one value. The change made last wins. Something off the rows of its
+// document goes to their end when it loses its date.
+message ItemSetWhen {
+  string item_id = 1;
+  // Unset to clear it, which is refused while it repeats.
+  When when = 2;
+}
+
+// Changes how an item repeats, and where a task's next date comes from. The change made last wins.
+message ItemSetRepeat {
+  string item_id = 1;
+  // An iCalendar RRULE Foyer can count, or empty to stop. Refused for something without a date.
+  string repeat = 2;
+  // Required with a rule.
+  RepeatFrom repeat_from = 3;
+}
+
+// Picks an item's icon, or with an empty one, goes back to none. The change made last wins.
+message ItemSetIcon {
+  string item_id = 1;
+  // Lowercase letters, digits and hyphens, at most 40.
+  string icon = 2;
+}
+
+// Ticks a task for an occurrence, unless it's ticked already, and moves a repeating one on to its
+// next date. Against an untick of the same occurrence, the change made last wins.
+message ItemTick {
+  // A new UUID version 7, made by the device.
+  string tick_id = 1;
+  string item_id = 2;
+  // As Tick.occurrence describes.
+  string occurrence = 3;
+  // The device's today, as a plain ISO 8601 date, which a repeating task's next date is after.
+  string today = 4;
+}
+
+// Unticks a task for an occurrence, whoever ticked it. A repeating task the tick moved on goes back
+// to where it was, unless its date was changed since.
+message ItemUntick {
+  string item_id = 1;
+  string occurrence = 2;
+}
+
+// Asks for an item to go back to being a line of text, which a device does when a person leaves one
+// with nothing in it. The household decides, because only it sees everything that links to it: when
+// the item has to stay one, this has no effect and doesn't say why.
+message ItemTurnIntoText {
+  string item_id = 1;
+}

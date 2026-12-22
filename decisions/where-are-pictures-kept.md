@@ -1,5 +1,5 @@
 # Where are pictures kept, and how large may they be?
-Decided in #917
+Decided in #917, #1032 and #1036
 
 **Applies when:** making, uploading, storing, serving or deleting the files of a picture stuck on a page, or changing their sizes. What a picture's sticker is, is in `what-is-a-sticker.md`.
 
@@ -14,6 +14,11 @@ Decided in #917
 - **Fetching:** devices fetch a thumbnail when they show its sticker, and the picture when it's opened, from the household's web addresses for them (`how-do-the-apps-and-the-backend-talk.md`).
 - **Deleting:** the household deletes an image's files once no sticker has shown it for 30 days, looking once a day in its alarm: a picture peeled off, one whose page or note was deleted, and one uploaded but never stuck.
 - **Backups:** each weekly copy holds every picture, as a file of its own when it's over 64 KB (`how-is-the-households-data-backed-up.md`).
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **A picture is a line of a document,** with its id and size, and its caption as the line's text. Its two files keep the limits above, in the new store's own `pictures` table.
+- **Whoever sees a line that shows a picture** can fetch its files, and nobody else.
+- **Files go 30 days after they were uploaded or later,** once no line shows them. A deleted line counts until it's erased, so Undo brings its picture back too.
 
 **Why:**
 - Within Cloudflare's free plan, the database's 5 GB is the only storage the household has; 1.5 GB of pictures, about 3,000 of them, leaves the rest for ink and everything else. A picture and its thumbnail fit in one row, and seeing its page is what lets a member see it, which the household already checks.

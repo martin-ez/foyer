@@ -1,3 +1,15 @@
+/** Whether a value is a plain ISO 8601 date, such as "2026-11-14", of a day that exists. */
+export function isIsoDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
 /** The ISO 8601 date `days` days after `date`, or before it when `days` is negative. */
 export function addDays(date: string, days: number): string {
   const [year, month, day] = partsOf(date);

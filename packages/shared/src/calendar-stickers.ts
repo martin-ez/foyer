@@ -10,14 +10,13 @@ import {
   type Timeline,
   timeAtHeight,
 } from "./calendar-layout";
-import { addDays, daysBetween, monthOf } from "./dates";
+import { addDays, daysBetween, isIsoDate, monthOf } from "./dates";
 import { dayIn, type EventTime } from "./event";
 import { newId } from "./id";
 import {
   a4Portrait,
   dayPageId,
   firstDayOfWeek,
-  isIsoDate,
   monthPageId,
   type PageSize,
   pageSizeFor,

@@ -1,0 +1,264 @@
+import { defaultPaint, newId } from "@foyer/shared/documents";
+import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+
+/** A change to the store's tables: SQL statements, or a function for one that SQL alone can't make.
+ *  A function must make the same change whenever it runs. */
+export type Migration = string | ((sql: SqlStorage) => void);
+
+/** Changes to the store's tables, numbered by their place from 1. Add new ones at the end, and
+ *  never change, reorder or remove one that has been merged. */
+export const migrations: readonly Migration[] = [
+  (sql) => {
+    sql.exec(`
+      CREATE TABLE household (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        last_seq INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT '',
+        paint TEXT NOT NULL,
+        set_at TEXT NOT NULL DEFAULT '{}',
+        seq INTEGER NOT NULL
+      );
+      CREATE TABLE members (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        colour TEXT NOT NULL,
+        seq INTEGER NOT NULL
+      );
+
+      CREATE TABLE items (
+        id TEXT PRIMARY KEY,
+        parent_id TEXT,
+        space_id TEXT NOT NULL,
+        position TEXT NOT NULL,
+        title TEXT NOT NULL,
+        task INTEGER NOT NULL DEFAULT 0,
+        starts TEXT NOT NULL DEFAULT '',
+        ends TEXT NOT NULL DEFAULT '',
+        time_zone TEXT NOT NULL DEFAULT '',
+        repeat TEXT NOT NULL DEFAULT '',
+        repeat_from INTEGER NOT NULL DEFAULT 0,
+        series_id TEXT NOT NULL DEFAULT '',
+        occurrence TEXT NOT NULL DEFAULT '',
+        icon TEXT NOT NULL DEFAULT '',
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        deleted_at INTEGER,
+        deleted_by TEXT,
+        deletion_id TEXT,
+        set_at TEXT NOT NULL DEFAULT '{}',
+        seq INTEGER NOT NULL,
+        CHECK ((parent_id IS NULL) = (space_id = id))
+      );
+      CREATE INDEX items_by_seq ON items (seq);
+      CREATE INDEX items_by_parent ON items (parent_id);
+      CREATE INDEX items_by_space ON items (space_id, seq);
+      CREATE INDEX deleted_items ON items (deleted_at) WHERE deleted_at IS NOT NULL;
+
+      CREATE TABLE spaces (
+        item_id TEXT PRIMARY KEY REFERENCES items (id),
+        kind INTEGER NOT NULL,
+        owner_id TEXT REFERENCES members (id),
+        shared INTEGER NOT NULL,
+        shared_seq INTEGER NOT NULL DEFAULT 0,
+        colour TEXT NOT NULL,
+        archived INTEGER NOT NULL DEFAULT 0,
+        show_done INTEGER NOT NULL DEFAULT 1,
+        CHECK (owner_id IS NOT NULL OR shared = 1)
+      );
+      CREATE UNIQUE INDEX one_inbox_each ON spaces (owner_id) WHERE kind = ${SpaceKind.INBOX};
+      CREATE UNIQUE INDEX one_budget ON spaces (kind) WHERE kind = ${SpaceKind.BUDGET};
+      CREATE TABLE space_positions (
+        member_id TEXT NOT NULL,
+        space_id TEXT NOT NULL,
+        position TEXT NOT NULL,
+        set_at TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        PRIMARY KEY (member_id, space_id)
+      );
+
+      CREATE TABLE lines (
+        id TEXT PRIMARY KEY,
+        parent_id TEXT NOT NULL,
+        space_id TEXT NOT NULL,
+        position TEXT NOT NULL,
+        kind INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        picture_id TEXT,
+        width INTEGER,
+        height INTEGER,
+        budget_kind INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        deleted_at INTEGER,
+        deleted_by TEXT,
+        deletion_id TEXT,
+        set_at TEXT NOT NULL DEFAULT '{}',
+        seq INTEGER NOT NULL
+      );
+      CREATE INDEX lines_by_seq ON lines (seq);
+      CREATE INDEX lines_by_parent ON lines (parent_id);
+      CREATE INDEX lines_by_space ON lines (space_id, seq);
+      CREATE INDEX lines_by_picture ON lines (picture_id) WHERE picture_id IS NOT NULL;
+      CREATE INDEX deleted_lines ON lines (deleted_at) WHERE deleted_at IS NOT NULL;
+
+      CREATE TABLE ticks (
+        id TEXT PRIMARY KEY,
+        item_id TEXT NOT NULL,
+        occurrence TEXT NOT NULL,
+        done_by TEXT NOT NULL,
+        done_at INTEGER NOT NULL,
+        change_id TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        UNIQUE (item_id, occurrence)
+      );
+      CREATE INDEX ticks_by_seq ON ticks (seq);
+      CREATE TABLE last_ticks (
+        item_id TEXT NOT NULL,
+        occurrence TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        change_id TEXT NOT NULL,
+        PRIMARY KEY (item_id, occurrence)
+      );
+
+      CREATE TABLE budget_items (
+        item_id TEXT PRIMARY KEY,
+        kind INTEGER NOT NULL,
+        amount INTEGER NOT NULL
+      );
+      CREATE TABLE debt_statements (
+        id TEXT PRIMARY KEY,
+        item_id TEXT NOT NULL,
+        on_day TEXT NOT NULL,
+        balance INTEGER NOT NULL,
+        rate INTEGER,
+        set_by TEXT NOT NULL,
+        set_at INTEGER NOT NULL,
+        seq INTEGER NOT NULL
+      );
+      CREATE INDEX debt_statements_by_seq ON debt_statements (seq);
+      CREATE INDEX debt_statements_by_item ON debt_statements (item_id);
+      CREATE TABLE budget_drafts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        made_by TEXT NOT NULL,
+        made_at INTEGER NOT NULL,
+        closed_at INTEGER,
+        set_at TEXT NOT NULL DEFAULT '{}',
+        seq INTEGER NOT NULL
+      );
+      CREATE TABLE budget_draft_changes (
+        id TEXT PRIMARY KEY,
+        draft_id TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        target TEXT NOT NULL CHECK (target IN ('item', 'line')),
+        change INTEGER NOT NULL,
+        fields BLOB NOT NULL,
+        set_at TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        UNIQUE (draft_id, target_id)
+      );
+      CREATE INDEX budget_draft_changes_by_seq ON budget_draft_changes (seq);
+      CREATE TABLE budget_versions (
+        id TEXT PRIMARY KEY,
+        draft_id TEXT NOT NULL,
+        draft_name TEXT NOT NULL,
+        made_by TEXT NOT NULL,
+        made_at INTEGER NOT NULL,
+        plan BLOB NOT NULL,
+        seq INTEGER NOT NULL
+      );
+
+      CREATE TABLE drawings (
+        id TEXT PRIMARY KEY,
+        item_id TEXT,
+        space_id TEXT NOT NULL,
+        width REAL NOT NULL,
+        height REAL NOT NULL,
+        guides TEXT NOT NULL,
+        date TEXT NOT NULL,
+        under TEXT NOT NULL,
+        seq INTEGER NOT NULL
+      );
+      CREATE INDEX drawings_by_item ON drawings (item_id);
+      CREATE INDEX drawings_by_seq ON drawings (seq);
+      CREATE TABLE strokes (
+        id TEXT PRIMARY KEY,
+        drawing_id TEXT NOT NULL,
+        drawn_by TEXT NOT NULL,
+        drawn_at INTEGER NOT NULL,
+        input INTEGER NOT NULL,
+        tool INTEGER NOT NULL,
+        colour INTEGER NOT NULL,
+        size REAL NOT NULL,
+        samples BLOB NOT NULL
+      );
+      CREATE INDEX strokes_by_drawing ON strokes (drawing_id);
+
+      CREATE TABLE pictures (
+        id TEXT PRIMARY KEY,
+        uploaded_by TEXT NOT NULL,
+        uploaded_at INTEGER NOT NULL,
+        picture BLOB NOT NULL,
+        thumbnail BLOB NOT NULL
+      );
+
+      CREATE TABLE gone (
+        kind INTEGER NOT NULL,
+        id TEXT NOT NULL,
+        seq INTEGER NOT NULL,
+        member_id TEXT,
+        all_but INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (kind, id, seq)
+      );
+      CREATE INDEX gone_by_seq ON gone (seq);
+      CREATE TABLE changes (
+        id TEXT PRIMARY KEY,
+        received_at INTEGER NOT NULL,
+        seq INTEGER NOT NULL,
+        refused TEXT
+      );
+      CREATE INDEX changes_by_receipt ON changes (received_at)`);
+
+    const budget = newId();
+    sql.exec(
+      "INSERT INTO household (id, last_seq, paint, seq) VALUES (1, 1, ?, 1)",
+      JSON.stringify(defaultPaint),
+    );
+    sql.exec(
+      `INSERT INTO items (id, space_id, position, title, created_by, created_at, seq)
+       VALUES (?, ?, '', '', '', 0, 1)`,
+      budget,
+      budget,
+    );
+    sql.exec(
+      "INSERT INTO spaces (item_id, kind, shared, colour) VALUES (?, ?, 1, 'sage')",
+      budget,
+      SpaceKind.BUDGET,
+    );
+  },
+];
+
+/** Runs, in order, each migration the storage hasn't run yet, in its own transaction. One that
+ *  fails is undone and stops the rest, with an error that names it by its number. */
+export function migrate(storage: DurableObjectStorage): void {
+  const { sql } = storage;
+  sql.exec(
+    "CREATE TABLE IF NOT EXISTS migrations (number INTEGER PRIMARY KEY, ran_at INTEGER NOT NULL)",
+  );
+  const { last } = sql
+    .exec<{ last: number }>("SELECT coalesce(max(number), 0) AS last FROM migrations")
+    .one();
+  migrations.slice(last).forEach((migration, index) => {
+    const number = last + index + 1;
+    try {
+      storage.transactionSync(() => {
+        if (typeof migration === "string") sql.exec(migration);
+        else migration(sql);
+        sql.exec("INSERT INTO migrations (number, ran_at) VALUES (?, ?)", number, Date.now());
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`The new store's migration ${number} failed: ${reason}`, { cause: error });
+    }
+  });
+}
