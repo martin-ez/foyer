@@ -29,12 +29,22 @@ describe("check-design-values", () => {
     expect(passed).toBe(true);
   });
 
-  it("passes the values written in the design folder", () => {
-    const { passed } = check({
-      "design/tokens.ts":
-        'export const colours = { page: "#FBF8F1" };\nexport const gap = { gap: 8 };',
+  it.each(["design/tokens.ts", "documents/design/tokens.ts"])(
+    "passes the values written in %s, a design folder",
+    (tokens) => {
+      const { passed } = check({
+        [tokens]: 'export const colours = { page: "#FBF8F1" };\nexport const gap = { gap: 8 };',
+      });
+      expect(passed).toBe(true);
+    },
+  );
+
+  it("fails on a value the new app writes outside its design folder", () => {
+    const { passed, report } = check({
+      "documents/new-app.tsx": 'const page = { backgroundColor: "#FBF8F1" };',
     });
-    expect(passed).toBe(true);
+    expect(passed).toBe(false);
+    expect(report).toContain("documents/new-app.tsx:1 writes a colour");
   });
 
   it("fails on each colour, font, type size, spacing, corner and line width a view writes", () => {

@@ -1,6 +1,8 @@
 # What is a sticker?
 Decided in #10, #17, #29, #52, #72, #80, #82, #130, #316, #333, #334, #772 and #917
 
+**Holds only for today's app.** It's replaced in the new one, which has no stickers (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** showing an item or a picture on a page, storing or syncing stickers, deciding what tapping or ticking one does, or showing a page to someone who cannot see all of it. Where stickers go is in `what-does-a-stickers-position-mean.md`, and where pictures' files are kept in `where-are-pictures-kept.md`.
 
 **Answer:**

@@ -17,7 +17,9 @@ export function checksHousehold(): string {
 }
 
 /** Signs in to the checks' backend without Google, as `email`, in the check's own household, which
- *  returns to the web app. A check that needs two people signs both in, to the same household. */
-export async function signIn(page: Page, email = member) {
-  await page.goto(`/auth/dev?email=${encodeURIComponent(email)}&household=${checksHousehold()}`);
+ *  returns to the web app at `address`. A check that needs two people signs both in, to the same
+ *  household. */
+export async function signIn(page: Page, email = member, address = "/") {
+  const query = new URLSearchParams({ email, household: checksHousehold(), return: address });
+  await page.goto(`/auth/dev?${query}`);
 }

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { openChecksBackend } from "./open-checks/open";
+import { openChecksBackend } from "./open-checks/measure";
 import { browser } from "./web-checks/browser";
 import { checksHouseholdMembers } from "./web-checks/sign-in";
 

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { type MotionOptions, motionChecksBackend } from "./motion-checks/motion";
+import { type MotionOptions, motionChecksBackend } from "./motion-checks/measure";
 import { browser } from "./web-checks/browser";
 import { checksHouseholdMembers } from "./web-checks/sign-in";
 

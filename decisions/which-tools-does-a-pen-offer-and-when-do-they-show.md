@@ -1,6 +1,8 @@
 # Which tools does a pen offer, and when do they show?
 Decided in #761
 
+**Holds only for today's app.** It's replaced in the new one, which keeps ink but has no pen (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** changing what the Apple Pencil or another pen can choose to write with, where people choose it, when those controls show, or which iPads Foyer runs on.
 
 **Answer:**

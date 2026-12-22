@@ -12,7 +12,7 @@ On each network, it signs in with nothing kept and makes three opens, one after 
 - **re-open:** from the files the service worker keeps and the member the app keeps, as an installed app opens.
 - **offline open:** the same, with no connection.
 
-In each, it opens the capture as soon as the Capture button shows, types a task's title, and waits for CanvasKit if it hasn't loaded yet. It does this three times, each from a new sign-in, and the table at the end gives the median of each open, in milliseconds from asking for the page:
+In each, it opens today's app's capture as soon as the Capture button shows, types a task's title, and waits for CanvasKit if it hasn't loaded yet. It does this three times, each from a new sign-in, and the table at the end gives the median of each open, in milliseconds from asking for the page:
 
 - **first paint:** until the page first paints anything, which is the surface's colour that `public/index.html` gives the page before the app's code runs.
 - **Capture shows:** until the Capture button is on the page.
@@ -21,6 +21,12 @@ In each, it opens the capture as soon as the Capture button shows, types a task'
 - **downloaded KB:** what the page downloaded by then, compressed as it came. Files the service worker answers with count nothing.
 
 An open that doesn't get there within two minutes fails, with the page's errors. Each open is kept as a line of `results/opens.jsonl`. `OPEN_REPEATS=5` makes each open five times. Arguments go to `playwright test`, such as `--grep "weak signal"`.
+
+## The new app
+
+`documents/opening.open.ts` opens the new app at its own address, and its table comes after today's app's. The new app keeps no files yet, so it makes only the first open, and times one thing past the first paint: **page shows**, until the member's page is there. Run only it with `check-open open-checks/documents`.
+
+`measure.ts` makes and times an app's opens, and knows neither app: what's particular to today's app is in `open.ts`.
 
 ## What it doesn't see
 

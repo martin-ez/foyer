@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import { expectOnFreshPage, freshPage, openNotebookOf, putNotebookBack } from "../web-checks/notes";
 import { openedPicture, stickPicture } from "../web-checks/pictures";
-import { openHousehold, restingMiddleOf, tap, test, untilStill } from "./motion";
+import { test, untilStill } from "./measure";
+import { openHousehold, restingMiddleOf, tap } from "./motion";
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);

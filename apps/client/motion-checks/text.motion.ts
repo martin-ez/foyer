@@ -3,15 +3,8 @@ import { fingerOn } from "../web-checks/moving";
 import { expectOnFreshPage, freshPage, openNotebookOf, putNotebookBack } from "../web-checks/notes";
 import { boxOf } from "../web-checks/tasks";
 import { showTouchKeyboard } from "../web-checks/touch-keyboard";
-import {
-  openHousehold,
-  restingBoxOf,
-  restingMiddleOf,
-  slide,
-  tap,
-  test,
-  untilStill,
-} from "./motion";
+import { test, untilStill } from "./measure";
+import { openHousehold, restingBoxOf, restingMiddleOf, slide, tap } from "./motion";
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);

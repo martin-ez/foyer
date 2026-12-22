@@ -130,15 +130,17 @@ export async function signInWithGoogle(
   claims: GoogleClaims,
   options: {
     app?: "ipad";
+    page?: string;
     tamper?: (callback: URL) => void;
     keepCookie?: boolean;
     googleStatus?: number;
     acceptLanguage?: string;
   } = {},
 ) {
-  const start = await requestBackend(
-    `${backendUrl}/auth/google${options.app ? `?app=${options.app}` : ""}`,
-  );
+  const query = new URLSearchParams();
+  if (options.app) query.set("app", options.app);
+  if (options.page) query.set("return", options.page);
+  const start = await requestBackend(`${backendUrl}/auth/google?${query}`);
   const google = new URL(start.headers.get("Location") ?? "");
   const pending = cookiesSetBy(start).find((cookie) => cookie.startsWith("foyer_sign_in="));
 

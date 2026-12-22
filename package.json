@@ -13,7 +13,8 @@
     }
   },
   "scripts": {
-    "check": "pnpm typecheck && biome check . && pnpm --filter @foyer/shared lint-contracts && pnpm --filter @foyer/client check-design-values",
+    "check": "pnpm typecheck && biome check . && pnpm check-apps-apart && pnpm --filter @foyer/shared lint-contracts && pnpm --filter @foyer/client check-design-values",
+    "check-apps-apart": "node scripts/check-apps-apart.mjs",
     "typecheck": "pnpm generate && pnpm -r typecheck",
     "format": "biome check --write . && pnpm --filter @foyer/shared format-contracts",
     "generate": "pnpm --filter @foyer/shared generate",

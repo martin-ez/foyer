@@ -11,7 +11,8 @@ import {
   pickTaskWhen,
   stickerOf,
 } from "../web-checks/tasks";
-import { captureTasks, inView, openHousehold, restingBoxOf, test, untilStill } from "./motion";
+import { test, untilStill } from "./measure";
+import { captureTasks, inView, openHousehold, restingBoxOf } from "./motion";
 
 const carriedTask = "Carry the shopping in";
 

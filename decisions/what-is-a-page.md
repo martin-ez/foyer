@@ -1,6 +1,8 @@
 # What is a page?
 Decided in #10, #16, #17, #23, #24, #29, #30, #40, #64, #80, #327, #333, #334, #335, #345, #414, #523, #770 and #772
 
+**Holds only for today's app.** It's replaced in the new one, which has no pages (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** building any view people write on, storing or syncing pages, placing anything on a page, or choosing a page's size or guides.
 
 **Answer:**

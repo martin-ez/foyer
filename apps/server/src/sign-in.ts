@@ -32,11 +32,15 @@ type SignInError = "not-in-household" | "failed";
 const startedSignInCookieName = "foyer_sign_in";
 const startedSignInLifetimeSeconds = 10 * 60;
 
-type StartedSignIn = { state?: string; codeVerifier?: string; app: App };
+const longestPageAddress = 1000;
+
+type Opener = { app: App; page: string };
+
+type StartedSignIn = { state?: string; codeVerifier?: string; opener: Opener };
 
 /** Answers the browser navigations under `/auth/` that sign people in, with Google or, locally,
- *  without it. They return to the web app with a session cookie, or, opened with `?app=ipad`, to
- *  `foyer://signed-in` with a one-time code. Someone who isn't let in returns with an error. */
+ *  without it. They return to the web app with a session cookie, at the page `?return=` names, or,
+ *  with `?app=ipad`, to `foyer://signed-in` with a one-time code, or with why they weren't let in. */
 export async function handleSignIn(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const local = url.pathname === "/auth/dev" || url.pathname.startsWith("/auth/dev/");
@@ -64,9 +68,9 @@ export async function handleSignIn(request: Request): Promise<Response> {
 }
 
 async function startGoogleSignIn(url: URL): Promise<Response> {
-  const app = appIn(url);
+  const opener = openerIn(url);
   const client = googleClient();
-  if (!client) return returnToApp(url, app, { error: "failed" });
+  if (!client) return returnToApp(opener, { error: "failed" });
 
   const state = newSecret();
   const codeVerifier = newSecret();
@@ -75,21 +79,21 @@ async function startGoogleSignIn(url: URL): Promise<Response> {
     state,
     codeChallenge: toBase64Url(await sha256(codeVerifier)),
   });
-  return redirect(address, [startedSignInCookie(url, { state, codeVerifier, app })]);
+  return redirect(address, [startedSignInCookie(url, { state, codeVerifier, opener })]);
 }
 
 async function finishGoogleSignIn(request: Request, url: URL): Promise<Response> {
   if (isConnecting(url)) return finishConnecting(url, householdOf(request.headers, url));
-  const { state, codeVerifier, app } = startedSignIn(request);
+  const { state, codeVerifier, opener } = startedSignIn(request, url);
   const done = cookie(startedSignInCookieName, "", { path: callbackPath, maxAge: 0, url });
 
   if (url.searchParams.get("error") === "access_denied") {
-    return returnToApp(url, app, {}, [done]);
+    return returnToApp(opener, {}, [done]);
   }
   const code = url.searchParams.get("code");
   const client = googleClient();
   if (!client || !code || !state || !codeVerifier || url.searchParams.get("state") !== state) {
-    return returnToApp(url, app, { error: "failed" }, [done]);
+    return returnToApp(opener, { error: "failed" }, [done]);
   }
 
   try {
@@ -100,25 +104,25 @@ async function finishGoogleSignIn(request: Request, url: URL): Promise<Response>
     });
     const languages = request.headers.get("Accept-Language");
     const member = account.emailVerified ? await theHousehold().join(account, languages) : null;
-    return await signIn(url, app, member, { cookies: [done] });
+    return await signIn(url, opener, member, { cookies: [done] });
   } catch (error) {
     console.error(`Signing in with Google failed: ${error}`);
-    return returnToApp(url, app, { error: "failed" }, [done]);
+    return returnToApp(opener, { error: "failed" }, [done]);
   }
 }
 
 async function signInWithoutGoogle(request: Request, url: URL): Promise<Response> {
   const named = url.searchParams.get("household");
   if (named !== null && !isHouseholdName(named)) return notAHouseholdName();
-  const app = appIn(url);
-  if (named !== null && app === "ipad") {
+  const opener = openerIn(url);
+  if (named !== null && opener.app === "ipad") {
     return new Response("The iPad app signs in to the one household.", { status: 400 });
   }
   const household = named ?? theHouseholdName;
   const email = url.searchParams.get("email") ?? "";
   const languages = request.headers.get("Accept-Language");
   const member = await householdNamed(household).joinWithoutGoogle(email, languages);
-  return signIn(url, app, member, { household });
+  return signIn(url, opener, member, { household });
 }
 
 async function strokesToRecord(url: URL, household: string): Promise<Response> {
@@ -165,14 +169,14 @@ function notAHouseholdName(): Response {
 
 async function signIn(
   url: URL,
-  app: App,
+  opener: Opener,
   member: Member | null,
   { household = theHouseholdName, cookies = [] }: { household?: string; cookies?: string[] } = {},
 ): Promise<Response> {
-  if (!member) return returnToApp(url, app, { error: "not-in-household" }, cookies);
-  if (app === "ipad") {
+  if (!member) return returnToApp(opener, { error: "not-in-household" }, cookies);
+  if (opener.app === "ipad") {
     const code = await householdNamed(household).issueSignInCode(member.id);
-    return returnToApp(url, app, { code }, cookies);
+    return returnToApp(opener, { code }, cookies);
   }
   const token = await householdNamed(household).startSession(member.id);
   const named = isDevelopment(url)
@@ -182,16 +186,15 @@ async function signIn(
           : householdCookie(household, url),
       ]
     : [];
-  return returnToApp(url, app, {}, [...cookies, sessionCookie(token, url), ...named]);
+  return returnToApp(opener, {}, [...cookies, sessionCookie(token, url), ...named]);
 }
 
 function returnToApp(
-  url: URL,
-  app: App,
+  { app, page }: Opener,
   result: { code?: string; error?: SignInError },
   cookies: string[] = [],
 ): Response {
-  const address = new URL(app === "ipad" ? "foyer://signed-in" : `${url.origin}/`);
+  const address = new URL(app === "ipad" ? "foyer://signed-in" : page);
   if (result.code) address.searchParams.set("code", result.code);
   if (result.error) {
     address.searchParams.set(app === "ipad" ? "error" : "sign-in-error", result.error);
@@ -205,26 +208,41 @@ function redirect(address: string, cookies: string[]): Response {
   return new Response(null, { status: 302, headers });
 }
 
-function startedSignInCookie(url: URL, started: Required<StartedSignIn>): string {
+function startedSignInCookie(
+  url: URL,
+  { state, codeVerifier, opener }: Required<StartedSignIn>,
+): string {
   return cookie(
     startedSignInCookieName,
-    [started.state, started.codeVerifier, started.app].join("."),
+    [state, codeVerifier, opener.app, encodeURIComponent(opener.page)].join("."),
     { path: callbackPath, maxAge: startedSignInLifetimeSeconds, url },
   );
 }
 
-function startedSignIn(request: Request): StartedSignIn {
-  const [state, codeVerifier, app] =
+function startedSignIn(request: Request, url: URL): StartedSignIn {
+  const [state, codeVerifier, app, ...page] =
     readCookie(request.headers, startedSignInCookieName)?.split(".") ?? [];
-  return { state, codeVerifier, app: app === "ipad" ? "ipad" : "web" };
+  const opener = openerNamed(app, decodeURIComponent(page.join(".")), url);
+  return { state, codeVerifier, opener };
 }
 
 function isDevelopment(url: URL): boolean {
   return env.DEV_SIGN_IN === "1" && isLocalAddress(url);
 }
 
-function appIn(url: URL): App {
-  return url.searchParams.get("app") === "ipad" ? "ipad" : "web";
+function openerIn(url: URL): Opener {
+  return openerNamed(url.searchParams.get("app"), url.searchParams.get("return"), url);
+}
+
+function openerNamed(app: string | null | undefined, page: string | null, url: URL): Opener {
+  return { app: app === "ipad" ? "ipad" : "web", page: pageOnThisSite(page ?? "", url) };
+}
+
+function pageOnThisSite(address: string, { origin }: URL): string {
+  const page = URL.canParse(address, origin) ? new URL(address, origin) : null;
+  return page?.origin === origin && page.href.length <= longestPageAddress
+    ? page.href
+    : `${origin}/`;
 }
 
 function callbackAddress(url: URL): string {
