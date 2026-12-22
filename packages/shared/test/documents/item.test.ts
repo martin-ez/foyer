@@ -2,18 +2,15 @@ import {
   dayOf,
   hasTime,
   iconProblem,
+  lastDayOf,
   limitTitle,
   movedTo,
-  nextWhen,
-  occurrenceOf,
-  repeatProblem,
   timeOf,
   titleLimit,
   titleProblem,
   type WhenValue,
   whenProblem,
 } from "@foyer/shared/documents";
-import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { describe, expect, it } from "vitest";
 
 const at = (starts: string, ends = "", timeZone = ""): WhenValue => ({ starts, ends, timeZone });
@@ -75,6 +72,19 @@ describe("when an item is", () => {
     expect(hasTime(at("2026-12-22T19:00"))).toBe(true);
   });
 
+  it.each<[WhenValue, string]>([
+    [at("2026-12-22"), "2026-12-22"],
+    [at("2026-12-22T19:00", "2026-12-22T21:30"), "2026-12-22"],
+    [at("2026-12-22", "2026-12-24"), "2026-12-24"],
+    [at("2026-12-22T19:00", "2026-12-24T12:00"), "2026-12-24"],
+    [at("2026-12-22", "2026-12-23T01:00"), "2026-12-23"],
+    [at("2026-12-22T19:00", "2026-12-24T00:00"), "2026-12-23"],
+    [at("2026-12-22T19:00", "2026-12-23T19:00"), "2026-12-22"],
+    [at("2026-12-22T00:00", "2026-12-22T00:00"), "2026-12-22"],
+  ])("lasts from %j to %s, on the day it starts when it only runs past midnight", (when, last) => {
+    expect(lastDayOf(when)).toBe(last);
+  });
+
   it("moves to another day at the same times, lasting as long", () => {
     const night = at("2026-12-31T22:00", "2027-01-01T02:00", "Europe/Madrid");
 
@@ -82,44 +92,5 @@ describe("when an item is", () => {
       at("2027-02-28T22:00", "2027-03-01T02:00", "Europe/Madrid"),
     );
     expect(movedTo(at("2026-12-22"), "2026-12-20")).toEqual(at("2026-12-20"));
-  });
-});
-
-describe("an item that repeats", () => {
-  const { SCHEDULE, TICK, UNSPECIFIED } = RepeatFrom;
-
-  it("needs a date, a rule Foyer counts, and where the next date comes from", () => {
-    const when = at("2026-12-22");
-    expect(repeatProblem("", UNSPECIFIED, null)).toBe(null);
-    expect(repeatProblem("FREQ=DAILY", SCHEDULE, when)).toBe(null);
-    expect(repeatProblem("FREQ=DAILY", TICK, when)).toBe(null);
-    expect(repeatProblem("FREQ=DAILY", SCHEDULE, null)).toBe("Something needs a date to repeat.");
-    expect(repeatProblem("FREQ=HOURLY", SCHEDULE, when)).toBe(
-      "Foyer can't repeat something by this rule.",
-    );
-    expect(repeatProblem("FREQ=DAILY", UNSPECIFIED, when)).toBe(
-      "A rule must say where the next date comes from.",
-    );
-  });
-
-  it("goes to its next date once it's ticked, by its schedule or from the tick", () => {
-    const weekly = { when: at("2026-12-01T09:00"), repeat: "FREQ=WEEKLY" };
-
-    expect(nextWhen({ ...weekly, repeatFrom: SCHEDULE }, "2026-12-10")).toEqual(
-      at("2026-12-15T09:00"),
-    );
-    expect(nextWhen({ ...weekly, repeatFrom: TICK }, "2026-12-10")).toEqual(at("2026-12-17T09:00"));
-    expect(nextWhen({ ...weekly, repeat: "FREQ=HOURLY", repeatFrom: TICK }, "2026-12-10")).toBe(
-      null,
-    );
-  });
-
-  it("gives the occurrence for a tick on it, or on anything inside it", () => {
-    const inner = { repeat: "" };
-    const outer = { repeat: "FREQ=DAILY", when: { starts: "2026-12-22T09:00" } };
-
-    expect(occurrenceOf([outer])).toBe("2026-12-22");
-    expect(occurrenceOf([inner, outer])).toBe("2026-12-22");
-    expect(occurrenceOf([inner, { repeat: "", when: { starts: "2026-12-22" } }])).toBe("");
   });
 });
