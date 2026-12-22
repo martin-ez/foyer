@@ -74,20 +74,22 @@ export class Sync {
   readonly #outbox = new Outbox();
   readonly #seqs = new Map<string, number>();
   readonly #pictures = new Map<string, PictureState>();
+  readonly #files = new Map<string, PictureFiles>();
   readonly #listeners = new Set<() => void>();
   #copy: CopyState = emptyCopy("");
   #known: Rows = noRows;
   #welcomed = false;
   #caughtUp = false;
   #asking: Asking | null = null;
-  #spaceCursor = 0;
+  #inSpace = { spaceId: "", cursor: 0 };
   #company = { others: false, own: false };
   #showsFrom = 0;
   #writers = new Map<string, HeldLine>();
   #writersTimer: ReturnType<typeof setTimeout> | undefined;
   #restTimer: ReturnType<typeof setTimeout> | undefined;
   #writing: Writing | null = null;
-  #letGoOf: string | null = null;
+  #held: string | null = null;
+  #letsGo = false;
   #stopped = false;
   #state: SyncState = {
     loaded: false,
@@ -151,20 +153,22 @@ export class Sync {
       (change) => needsConnection(change, inPlan) || this.#changesWordsThere(change),
     );
     if (refused && !this.#isOnline()) return false;
-    this.#add(changes.map((change) => this.#sayingWhatItReplaces(change)));
+    this.#put(changes.map((change) => this.#sayingWhatItReplaces(change)));
     return true;
   }
 
   /** Makes changes that add a line for a picture, whose files are sent first. */
   makePicture(files: PictureFiles, ...changes: ChangeValue[]): void {
     this.#pictures.set(files.pictureId, "waiting");
+    this.#files.set(files.pictureId, files);
     this.#storage.keepPicture({ ...files, uploaded: false });
-    this.#add(changes);
+    this.#put(changes);
   }
 
   /** The files of a picture that isn't in the household yet, or null for any other. */
   async pictureFiles(pictureId: string): Promise<PictureFiles | null> {
-    return this.#pictures.has(pictureId) ? this.#storage.readPicture(pictureId) : null;
+    if (!this.#pictures.has(pictureId)) return null;
+    return this.#files.get(pictureId) ?? this.#storage.readPicture(pictureId);
   }
 
   /** Sends a picture that failed again. */
@@ -186,11 +190,11 @@ export class Sync {
     const writing: Writing = new Writing(
       {
         rows: () => this.#state.rows,
-        save: (change) => this.#add([change]),
+        save: (change) => this.#put([change]),
         hold: (lineId) => this.#hold(lineId),
         show: (lineId, text, caret) => this.#show(lineId, text, caret),
-        letGo: (lineId) => {
-          this.#letGoOf = lineId;
+        letGo: () => {
+          this.#letsGo = true;
           this.#letGo();
         },
         keptAs: (lineId) => this.#outbox.wordsKeptAs(lineId),
@@ -249,6 +253,7 @@ export class Sync {
       this.#asking = null;
       this.#company = { others: false, own: false };
       this.#writers = new Map();
+      this.#held = null;
       this.#outbox.sendAgain();
       this.#writing?.dropped();
     }
@@ -364,7 +369,8 @@ export class Sync {
       this.#asking = { for: "push" };
       this.#connection.send({ case: "push", value: { changes } });
     } else if (spaceId !== undefined) {
-      this.#pull(spaceId, this.#spaceCursor);
+      const { cursor } = this.#inSpace;
+      this.#pull(spaceId, this.#inSpace.spaceId === spaceId ? cursor : 0);
     }
     this.#letGo();
     this.#writing?.hold();
@@ -379,6 +385,7 @@ export class Sync {
     this.#copy = emptyCopy(generation);
     this.#known = noRows;
     this.#seqs.clear();
+    this.#inSpace = { spaceId: "", cursor: 0 };
     this.#caughtUp = false;
     this.#storage.startCopy(generation);
   }
@@ -402,17 +409,18 @@ export class Sync {
     }
     this.#known = editor.rows;
     if (spaceId !== "") {
-      this.#spaceCursor = done ? 0 : Number(cursor);
+      this.#inSpace = { spaceId: done ? "" : spaceId, cursor: Number(cursor) };
       if (done) spacesToPull.delete(spaceId);
     }
+    const from = this.#copy.cursor;
     this.#copy = {
       ...this.#copy,
-      cursor: spaceId === "" ? Math.max(this.#copy.cursor, Number(cursor)) : this.#copy.cursor,
+      cursor: spaceId === "" ? Math.max(from, Number(cursor)) : from,
       complete: this.#copy.complete || (spaceId === "" && done),
       lacksRows,
       spacesToPull: [...spacesToPull].filter((id) => this.#known.item.has(id)),
     };
-    this.#storage.keepCopy(this.#copy, kept);
+    this.#storage.keepCopy(this.#copy, from, kept);
   }
 
   #cameIntoSight(row: Row["row"]): row is Extract<Row["row"], { case: "item" }> {
@@ -423,7 +431,7 @@ export class Sync {
     return complete || (cursor > 0 && Number(sharedSeq) > cursor);
   }
 
-  #add(changes: readonly ChangeValue[]): void {
+  #put(changes: readonly ChangeValue[]): void {
     this.#keepDifference(this.#outbox.add(changes, Date.now()));
     const shown = this.#outbox.pictures();
     for (const pictureId of [...this.#pictures.keys()]) {
@@ -500,11 +508,11 @@ export class Sync {
     if (pictureId === undefined) return;
     this.#pictures.set(pictureId, "sending");
     this.#publish();
-    const kept = await this.#storage.readPicture(pictureId);
-    const has = kept !== null && (await this.#options.uploadPicture(kept).catch(() => false));
+    const files = await this.pictureFiles(pictureId);
+    const has = files !== null && (await this.#options.uploadPicture(files).catch(() => false));
     if (this.#pictures.has(pictureId)) {
       this.#pictures.set(pictureId, has ? "sent" : this.#isOnline() ? "failed" : "waiting");
-      if (has) this.#storage.keepPicture({ ...kept, uploaded: true });
+      if (has) this.#storage.keepPicture({ ...files, uploaded: true });
       this.#publish();
     }
     this.#next();
@@ -512,29 +520,38 @@ export class Sync {
   }
 
   #forgetPicture(pictureId: string): void {
+    this.#files.delete(pictureId);
     if (this.#pictures.delete(pictureId)) this.#storage.forgetPicture(pictureId);
   }
 
+  #canHold(lineId: string): boolean {
+    if (!this.#isOnline() || this.#writers.has(lineId)) return false;
+    if (this.#outbox.hasUnsentMaking(lineId)) return false;
+    return this.#held === null || this.#held === lineId || !this.#outbox.hasUnsent(this.#held);
+  }
+
   #hold(lineId: string): boolean {
-    if (!this.#isOnline() || this.#outbox.hasUnsentMaking(lineId)) return false;
-    this.#letGoOf = null;
+    if (!this.#canHold(lineId)) return false;
+    this.#held = lineId;
+    this.#letsGo = false;
     return this.#connection.send({ case: "hold", value: { lineId } });
   }
 
   #show(lineId: string, text: string, caret: number): boolean {
-    if (!this.#isOnline() || this.#outbox.hasUnsentMaking(lineId)) return false;
-    if (Date.now() < this.#showsFrom) return false;
+    if (!this.#canHold(lineId) || Date.now() < this.#showsFrom) return false;
     const { item, line } = this.#state.rows;
     const spaceId = (item.get(lineId) ?? line.get(lineId))?.spaceId ?? "";
     const isShared = item.get(spaceId)?.space?.shared === true;
     if (!this.#company.own && !(this.#company.others && isShared)) return false;
-    this.#letGoOf = null;
+    this.#held = lineId;
+    this.#letsGo = false;
     return this.#connection.send({ case: "typing", value: { lineId, text, caret } });
   }
 
   #letGo(): void {
-    if (this.#letGoOf === null || this.#outbox.hasUnsent(this.#letGoOf)) return;
-    this.#letGoOf = null;
+    if (!this.#letsGo || this.#held === null || this.#outbox.hasUnsent(this.#held)) return;
+    this.#held = null;
+    this.#letsGo = false;
     this.#connection.send({ case: "letGo", value: {} });
   }
 
@@ -572,6 +589,7 @@ export class Sync {
       );
     }
     if (freed) this.#outbox.tryHeld();
+    if (this.#writing && writers.has(this.#writing.id)) this.#writing.lost();
     this.#publish();
     if (freed) this.#next();
   }

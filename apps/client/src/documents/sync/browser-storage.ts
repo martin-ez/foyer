@@ -5,6 +5,7 @@ import {
   type KeptChange,
   type KeptPicture,
   type KeptRow,
+  reaches,
   type Storage,
   type Unsent,
 } from "./storage";
@@ -19,12 +20,14 @@ type StoredChange = KeptChange & { tab: string };
 
 const copyKey = "state";
 
+const goneKeptFor = 10_000;
+
 /** What the web app keeps for a member, in an IndexedDB database of their own, which the browser's
  *  tabs share. Each tab sends the changes made in it, and those of tabs that have closed. In a
  *  browser that keeps nothing, as some private windows do, nothing is kept. */
 export function browserStorage(memberId: string): Storage {
   const tab = newId();
-  const release = holdLock(tab);
+  let lock: ReturnType<typeof holdLock> | null = null;
   let database: Promise<IDBDatabase | null> | null = null;
   const name = `foyer-documents-${memberId}`;
 
@@ -35,7 +38,7 @@ export function browserStorage(memberId: string): Storage {
     work: (store: (name: StoreName) => IDBObjectStore) => () => T,
   ): Promise<T> => {
     database ??= openDatabase(name, () => {
-      database = null;
+      database = Promise.resolve(null);
     });
     const opened = await database;
     if (!opened) return fallback;
@@ -53,7 +56,8 @@ export function browserStorage(memberId: string): Storage {
   };
 
   const adopt = async (): Promise<Unsent> => {
-    await release.held;
+    lock ??= holdLock(tab);
+    await lock.held;
     const open = await openTabs();
     return run(["changes", "pictures"], "readwrite", { changes: [], pictures: [] }, (store) => {
       const changes: KeptChange[] = [];
@@ -83,6 +87,27 @@ export function browserStorage(memberId: string): Storage {
       return () => undefined;
     });
 
+  const forgetCopy = () =>
+    run(["copy", "rows"], "readwrite", undefined, (store) => {
+      store("rows").clear();
+      store("copy").clear();
+      return () => undefined;
+    });
+
+  const forgetLongGone = ({ copy, rows }: { copy: CopyState | null; rows: KeptRow[] }) => {
+    const before = (copy?.cursor ?? 0) - goneKeptFor;
+    const longGone = rows.filter(({ row, seq }) => row === null && seq < before);
+    if (longGone.length === 0) return;
+    run(["rows"], "readwrite", undefined, (store) => {
+      for (const { key } of longGone) {
+        whenKept(store("rows"), key, (kept) => {
+          if (kept?.row === null) store("rows").delete(key);
+        });
+      }
+      return () => undefined;
+    });
+  };
+
   return {
     async load() {
       const nothing = { copy: null, rows: [] };
@@ -96,27 +121,26 @@ export function browserStorage(memberId: string): Storage {
           return () => ({ copy: copy.result ?? null, rows: rows.result });
         },
       );
+      forgetLongGone(kept);
       return { ...kept, ...(await adopt()) };
     },
     adopt,
-    keepCopy(copy, rows) {
-      run(["copy", "rows"], "readwrite", undefined, (store) => {
+    async keepCopy(copy, from, rows) {
+      const kept = await run(["copy", "rows"], "readwrite", false, (store) => {
         const before = store("copy").get(copyKey);
         before.onsuccess = () => {
-          const kept = before.result as CopyState | undefined;
-          if (kept?.generation !== copy.generation) return;
-          if (copy.cursor >= kept.cursor) store("copy").put(copy, copyKey);
+          const last = before.result as CopyState | undefined;
+          if (last?.generation !== copy.generation) return;
+          if (reaches(last, from, copy)) store("copy").put(copy, copyKey);
           for (const row of rows) {
-            const older = store("rows").get(row.key);
-            older.onsuccess = () => {
-              if (((older.result as KeptRow | undefined)?.seq ?? -1) <= row.seq) {
-                store("rows").put(row);
-              }
-            };
+            whenKept(store("rows"), row.key, (older) => {
+              if ((older?.seq ?? -1) <= row.seq) store("rows").put(row);
+            });
           }
         };
-        return () => undefined;
+        return () => true;
       });
+      if (!kept) await forgetCopy();
     },
     startCopy,
     keepChanges(changes) {
@@ -151,16 +175,11 @@ export function browserStorage(memberId: string): Storage {
         return () => undefined;
       });
     },
-    forgetCopy: () =>
-      run(["copy", "rows"], "readwrite", undefined, (store) => {
-        store("rows").clear();
-        store("copy").clear();
-        return () => undefined;
-      }),
+    forgetCopy,
     async forgetAll() {
       const opened = await database;
       opened?.close();
-      database = null;
+      database = Promise.resolve(null);
       await new Promise<void>((resolve) => {
         try {
           const request = indexedDB.deleteDatabase(name);
@@ -176,10 +195,19 @@ export function browserStorage(memberId: string): Storage {
       await run(written, "readwrite", undefined, () => () => undefined);
       const opened = await database;
       opened?.close();
-      database = null;
-      release.now();
+      database = Promise.resolve(null);
+      lock?.release();
     },
   };
+}
+
+function whenKept(
+  rows: IDBObjectStore,
+  key: string,
+  then: (row: KeptRow | undefined) => void,
+): void {
+  const request = rows.get(key);
+  request.onsuccess = () => then(request.result as KeptRow | undefined);
 }
 
 function openDatabase(name: string, closed: () => void): Promise<IDBDatabase | null> {
@@ -210,20 +238,20 @@ function openDatabase(name: string, closed: () => void): Promise<IDBDatabase | n
 
 const lockOf = (tab: string) => `foyer-documents-tab-${tab}`;
 
-function holdLock(tab: string): { held: Promise<void>; now(): void } {
-  let now = () => {};
+function holdLock(tab: string): { held: Promise<void>; release(): void } {
+  let release = () => {};
   const held = new Promise<void>((resolve) => {
     if (!navigator.locks) return resolve();
     navigator.locks
       .request(lockOf(tab), () => {
         resolve();
         return new Promise<void>((letGo) => {
-          now = letGo;
+          release = letGo;
         });
       })
       .catch(() => resolve());
   });
-  return { held, now: () => now() };
+  return { held, release: () => release() };
 }
 
 async function openTabs(): Promise<Set<string>> {

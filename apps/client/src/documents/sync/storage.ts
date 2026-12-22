@@ -22,6 +22,12 @@ export function emptyCopy(generation: string): CopyState {
   return { generation, cursor: 0, complete: false, lacksRows: false, spacesToPull: [] };
 }
 
+/** Whether a kept copy gets as far as another once it has the rows after a cursor, and wasn't further
+ *  already. */
+export function reaches(kept: CopyState, from: number, next: CopyState): boolean {
+  return kept.cursor >= from && next.cursor >= kept.cursor;
+}
+
 /** A change that isn't answered yet, by its id, as it's sent. Those with a lower `order` were made
  *  before. */
 export type KeptChange = { changeId: string; order: number; change: Uint8Array };
@@ -49,9 +55,10 @@ export type Storage = {
   load(): Promise<{ copy: CopyState | null; rows: KeptRow[] } & Unsent>;
   /** Takes over what tabs that have closed since didn't send. */
   adopt(): Promise<Unsent>;
-  /** Keeps rows and how far the copy has got, together, unless the copy is of another store by now.
-   *  A row never replaces a newer one, and a tab that's behind another's leaves how far it got. */
-  keepCopy(copy: CopyState, rows: readonly KeptRow[]): void;
+  /** Keeps rows, and how far the copy has got with them from the cursor `from`, unless the copy is of
+   *  another store by now. A row never replaces a newer one, and the copy never says it has rows it
+   *  doesn't, whichever tabs share it. */
+  keepCopy(copy: CopyState, from: number, rows: readonly KeptRow[]): void;
   /** Forgets the copy, and starts one of another store. */
   startCopy(generation: string): void;
   /** Keeps changes, each in place of the one with its id. */
@@ -88,12 +95,12 @@ export function memoryStorage(): Storage {
       };
     },
     adopt: async () => ({ changes: [], pictures: [] }),
-    keepCopy(next, received) {
+    keepCopy(next, from, received) {
       if (copy?.generation !== next.generation) return;
       for (const row of received) {
         if ((rows.get(row.key)?.seq ?? -1) <= row.seq) rows.set(row.key, row);
       }
-      if (next.cursor >= copy.cursor) copy = next;
+      if (reaches(copy, from, next)) copy = next;
     },
     startCopy(generation) {
       rows.clear();

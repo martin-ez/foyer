@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, #1032 and #1036
+Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, #1032, #1036 and #1038
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page or in a space's list, or deciding what happens when two people edit the same text.
 
@@ -49,6 +49,11 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, 
 - **The text** holds only `**bold**`, `*italic*`, `***both***` and marks, written `[words](mark)`, with everything else escaped, and is still at most 10,000 characters. A mark is a web or mail address, or `item:` and an item's id, whose words are left empty, since the app shows that item's title.
 - **An app keeps a kind of line or a mark it doesn't know,** and shows its words, so an app that hasn't been updated yet never loses what a newer one wrote.
 - **The rules that turn an action into changes** are in `@foyer/shared/documents`, not in the app's screens, such as where a new line goes, what it copies from the line before, and what becomes the title when a line turns into an item. Agents will use the same ones.
+- **One person writes in a line at a time.** The line, or the item's title, is held by the device its person types in, not by the member, so the same member elsewhere can't replace words being typed. Ticking, moving, dating and opening it stay open to everyone.
+  - It's held from when the caret comes in until they leave it, or until a minute without typing.
+  - A dropped connection lets go of it. What was typed then is sent once it's back, and kept beside what someone wrote meanwhile, as `how-do-devices-stay-in-sync.md` says.
+  - Deleting it, or turning it into an item, waits until it's free. Nobody is refused.
+- **Words are saved** after a second's pause, at least every 10 seconds of typing without one, on leaving the line, and when the app goes out of sight.
 
 **Why:**
 - Markdown keeps text simple and portable, and blocks make switching a line's type easy.
@@ -64,6 +69,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, 
 - A rename started in a task's details while someone writes its title is refused once sent. Where the device already hears the list's locks, saying so before costs nothing more.
 - Seeing the words as they're typed makes two people writing one list or page feel like paper they both write on. The whole line each time puts right anything a lost message missed, and the lock means nobody else's change needs merging into it.
 - Ten seconds without typing frees a line someone walked away from soon after, and saying so again every 5 seconds keeps it through typing without a pause, which sends no text, for one request at most every 5 seconds.
+- In the new app a line is held for a minute, not 10 seconds: its hold is renewed by what's typed and saved, never by messages of its own, and people stop to think. Changing words that someone moved or deleted no longer refuses them, so a longer hold costs others only a wait.
 
 **Rejected:**
 - A flowing, scrolling document with ink on top: ink drifts from the text it refers to.

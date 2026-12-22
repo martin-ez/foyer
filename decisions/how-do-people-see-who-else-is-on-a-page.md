@@ -1,5 +1,5 @@
 # How do people see who else is on a page?
-Decided in #15, #38, #51, #58, #341, #769 and #913
+Decided in #15, #38, #51, #58, #341, #769, #913 and #1038
 
 **Applies when:** showing who else is on a page or in a space's list, or where they point, changing how a person is shown live, or sending anything short-lived between devices that is not stored, such as presence, text locks, live sticker drags or live strokes.
 
@@ -32,6 +32,13 @@ Decided in #15, #38, #51, #58, #341, #769 and #913
 
 Not built yet: following the hovering Pencil, #126.
 
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), there are no pages, so nobody is shown for reading, only for writing:
+- **Devices hear who is writing in which line,** as `Holds {lines[]}`, the whole list each time it changes, and what they type there, as `Typed {line_id, member_id, text, caret}`, wherever they are in the app. How a line is held is in `how-is-typed-text-stored.md`.
+- **Only devices whose member sees the line** are told, the writer's own other devices included.
+- **A device sends** `Hold {line_id}`, `Typing {line_id, text, caret}`, at most 4 a second, and `LetGo {}`. It sends `Typing` only while someone could see it: `Company {others, own}` says whether other members or other devices of its own are connected.
+- **Every `Hold` and `Typing` counts** towards the same 33,333 a day. Past it, `LiveLimit {}` tells every device, words show once they're saved, and holding goes on.
+- The household keeps all of this with the connections, never stored, but for the day's count, in `live_updates`.
+
 **Why:**
 - Presence is the first taste of Foyer's multiplayer feel, before live sticker drags (#38) and live strokes (#43), so it shows where people are, not only that they are there.
 - A draft is laid over the plan on each device that opens it, and the live lane knows only the space, so a lock or typing sent from a draft would show on the plan's line on others' devices, and the other way round. Leaving drafts off the lane needs nothing new sent, and a draft's changes still reach the others once saved.
@@ -59,4 +66,5 @@ Not built yet: following the hovering Pencil, #126.
 - Faster drags, such as 10 positions a second: too costly, as for markers (#38).
 - Keeping a sticker from others while someone carries it: a lock for something that lasts a second, which the move made last already settles (#38).
 - A sticker that jumps when its move arrives, with only the marker moving meanwhile (#38).
+- Saying in the new app who has a document open (#1038): it costs messages each time someone opens one, to show that nothing is happening.
 - Passing locks and typing only between devices in the same budget draft: `Enter` would need the draft's id (#913).

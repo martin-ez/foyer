@@ -43,12 +43,10 @@ export class Live {
     this.#ctx = ctx;
   }
 
-  /** Takes in a new connection. An older one of the same device is closed, and passes on the line it
-   *  held. */
+  /** Takes in a new connection, which goes on holding the line an older one of its device held. */
   open(socket: WebSocket, from: ConnectedDevice, now: number): void {
-    const older = this.#devices().filter(({ connection }) => connection.deviceId === from.deviceId);
-    const writing = older[0]?.connection.writing ?? null;
-    for (const each of older) this.#end(each, syncCloseCodes.replaced, "Connected again.", now);
+    const older = this.#devices().find(({ connection }) => connection.deviceId === from.deviceId);
+    const writing = older?.connection.writing ?? null;
     this.#ctx.acceptWebSocket(socket);
     const uncounted = { day: utcDay(now), updates: 0 };
     socket.serializeAttachment({
@@ -60,12 +58,17 @@ export class Live {
     } satisfies Connection);
   }
 
-  /** Tells a device that was just welcomed who writes where, and every device whose company it
-   *  changed. */
+  /** Closes a welcomed device's older connections, and tells it who writes where, and every device
+   *  whose company it changed. */
   welcomed(socket: WebSocket, now: number): void {
-    this.#tellCompany();
     const device = this.#device(socket);
     if (!device) return;
+    const { deviceId } = device.connection;
+    for (const other of this.#devices()) {
+      if (other.socket === socket || other.connection.deviceId !== deviceId) continue;
+      this.#end(other, syncCloseCodes.replaced, "Connected again.", now);
+    }
+    this.#tellCompany();
     this.#tellHolds(device, now);
     if (this.updatesToday(now) >= dailyLiveLimit) send(socket, { case: "liveLimit", value: {} });
   }
@@ -90,8 +93,9 @@ export class Live {
   hold(socket: WebSocket, lineId: string, now: number): void {
     const device = this.#device(socket);
     if (!device) return;
+    const heldBefore = heldBy(device.connection, now);
     this.#count(device, now);
-    if (this.#take(device, lineId, now)) this.#tellAllHolds(now);
+    if (this.#take(device, lineId, now) || heldBefore) this.#tellAllHolds(now);
     else this.#tellHolds(device, now);
   }
 
@@ -100,14 +104,12 @@ export class Live {
   typing(socket: WebSocket, { lineId, text, caret }: Typing, now: number): void {
     const device = this.#device(socket);
     if (!device) return;
-    const heldBefore = device.connection.writing;
+    const heldBefore = heldBy(device.connection, now);
     this.#count(device, now);
     const line = this.#take(device, lineId, now);
-    if (!line) {
-      this.#tellHolds(device, now);
-      return;
-    }
-    if (heldBefore?.lineId !== lineId || heldBefore.until <= now) this.#tellAllHolds(now);
+    if (heldBefore !== (line && lineId)) this.#tellAllHolds(now);
+    else if (!line) this.#tellHolds(device, now);
+    if (!line) return;
 
     const used = this.updatesToday(now);
     if (used >= dailyLiveLimit) {

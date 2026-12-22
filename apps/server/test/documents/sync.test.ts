@@ -1,9 +1,10 @@
 import { reset, runInDurableObject } from "cloudflare:test";
-import { newId } from "@foyer/shared/documents";
+import { newId, picturePath } from "@foyer/shared/documents";
+import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../client/src/documents/sync/storage";
-import { change, itemCreate, lineCreate, theStore } from "./device";
+import { type ChangeInit, change, itemCreate, jpeg, lineCreate, theStore } from "./device";
 import { closeApps, OpenApp, request, type SignedIn, signIn } from "./open-app";
 
 const minute = 60 * 1000;
@@ -39,6 +40,20 @@ async function bothShow(parentId: string, words: string[]): Promise<void> {
     await app.sent();
   }
 }
+
+function holds(app: OpenApp) {
+  const { item, line, tick, spacePosition } = app.state.rows;
+  return [item, line, tick, spacePosition].map((rows) =>
+    [...rows].sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+}
+
+const ticked = (itemId: string) => ({
+  tickId: newId(),
+  itemId,
+  occurrence: "",
+  today: "2026-12-22",
+});
 
 function inboxOf(app: OpenApp): string {
   const inbox = [...app.state.rows.item.values()].find(
@@ -109,6 +124,19 @@ describe("two devices", () => {
     await phone.sent();
     expect(phone.words(home)).toEqual([]);
     expect(phone.words(inboxOf(phone))).toEqual(["Eggs"]);
+  });
+});
+
+describe("a change the household refuses", () => {
+  it("is taken back, and said why, with the rest of what was done at once", async () => {
+    const eggs = newId();
+
+    phone.make(lineCreate(eggs, home, "Eggs"), change("paintSet", { paint: { strength: 2 } }));
+    expect(phone.words(home)).toEqual(["Milk", "Eggs"]);
+
+    await phone.sent();
+    expect(phone.words(home)).toEqual(["Milk"]);
+    expect(phone.refused).toHaveLength(2);
   });
 });
 
@@ -216,6 +244,15 @@ describe("writing in a line", () => {
     await phone.shows(({ writing: mine }) => expect(mine?.text).toBe("Oat milk, three"));
   });
 
+  it("saves what was typed as soon as the app is out of sight", async () => {
+    phone.write(milk).type("Oat milk", 8);
+
+    phone.sync.setInSight(false);
+
+    expect(phone.words(home)).toEqual(["Oat milk"]);
+    await laptop.shows(() => expect(laptop.words(home)).toEqual(["Oat milk"]));
+  });
+
   it("goes on after the connection drops, with the line still held", async () => {
     const writing = phone.write(milk);
     writing.type("Oat", 3);
@@ -253,6 +290,99 @@ describe("without a connection", () => {
     await bothShow(home, ["Bins", "Milk", "Six eggs"]);
     await laptop.shows(({ rows }) => expect(rows.tick.size).toBe(1));
     expect(phone.refused).toEqual([]);
+  });
+
+  it.each<[string, (ids: { bins: string; garden: string }) => ChangeInit[]]>([
+    [
+      "making an item, a line and a space",
+      ({ bins }) => {
+        const spaceId = newId();
+        return [
+          itemCreate(newId(), bins, { title: " Glass ", task: true }),
+          itemCreate(newId(), bins, { title: "Party", when: { starts: "2026-12-24" } }),
+          lineCreate(newId(), bins, "Behind the shed", { kind: LineKind.BULLET }),
+          change("spaceCreate", { spaceId, name: " Trips ", colour: "teal" }),
+          lineCreate(newId(), spaceId, "Porto"),
+        ];
+      },
+    ],
+    [
+      "ticking a task that repeats",
+      ({ bins }) => [
+        change("itemSetWhen", { itemId: bins, when: { starts: "2026-12-21" } }),
+        change("itemSetRepeat", { itemId: bins, repeat: "FREQ=WEEKLY", repeatFrom: 1 }),
+        change("itemTick", { ...ticked(bins), occurrence: "2026-12-21", today: "2026-12-22" }),
+      ],
+    ],
+    [
+      "ticking and unticking one that doesn't",
+      ({ bins, garden }) => [
+        change("itemSetTask", { itemId: garden, task: true }),
+        change("itemTick", ticked(garden)),
+        change("itemTick", ticked(bins)),
+        change("itemSetIcon", { itemId: bins, icon: "leaf" }),
+        change("itemUntick", { itemId: bins, occurrence: "" }),
+      ],
+    ],
+    [
+      "putting a date on something, and taking it off",
+      ({ bins }) => [
+        change("itemSetWhen", { itemId: bins, when: { starts: "2026-12-24" } }),
+        change("itemSetWhen", { itemId: bins }),
+      ],
+    ],
+    [
+      "moving an item with what's in it",
+      ({ bins, garden }) => [
+        lineCreate(newId(), bins, "Behind the shed"),
+        change("move", { id: bins, parentId: garden }),
+        change("move", { id: garden, parentId: inboxOf(phone) }),
+      ],
+    ],
+    [
+      "deleting an item with what's in it",
+      ({ bins }) => [
+        lineCreate(newId(), bins, "Behind the shed"),
+        change("itemTick", ticked(bins)),
+        change("delete", { id: bins }),
+      ],
+    ],
+    [
+      "turning a line into an item, or into another kind",
+      ({ garden }) => {
+        const line = newId();
+        return [
+          change("lineTurnIntoItem", { lineId: milk, title: "Oat milk", task: true }),
+          lineCreate(line, garden, "Seeds"),
+          change("lineSetKind", { lineId: line, kind: LineKind.HEADING }),
+        ];
+      },
+    ],
+    [
+      "changing how a space looks",
+      ({ garden }) => [
+        change("spaceSetColour", { spaceId: home, colour: "teal" }),
+        change("spaceSetShowDone", { spaceId: home, showDone: true }),
+        change("spaceSetPosition", { spaceId: home, position: "V" }),
+        change("delete", { id: garden }),
+      ],
+    ],
+  ])("shows %s as the household then makes it", async (_, changes) => {
+    const [bins, garden] = [newId(), newId()];
+    phone.make(itemCreate(bins, home, { title: "Bins", task: true }));
+    phone.make(itemCreate(garden, home, { title: "Garden" }));
+    await phone.sent();
+    phone.goOffline();
+
+    for (const each of changes({ bins, garden })) expect(phone.make(each)).toBe(true);
+    const foreseen = holds(phone);
+    phone.goOnline();
+    await phone.sent();
+
+    expect(phone.refused).toEqual([]);
+    expect(holds(phone)).toEqual(foreseen);
+    const fresh = await OpenApp.open(alex);
+    await fresh.shows(() => expect(holds(fresh)).toEqual(foreseen));
   });
 
   it("leaves words already there, the Budget's plan and sharing for later", async () => {
@@ -411,6 +541,93 @@ describe("words typed when the connection dropped", () => {
   });
 });
 
+describe("a picture", () => {
+  const size = { width: 1600, height: 1200 };
+  const files = () => ({
+    pictureId: newId(),
+    picture: jpeg(size.width, size.height),
+    thumbnail: jpeg(512, 384),
+  });
+  const lineOf = (pictureId: string, id = newId()) =>
+    lineCreate(id, home, "The view", {
+      kind: LineKind.PICTURE,
+      picture: { pictureId, ...size },
+    });
+  const seenBy = async ({ token }: SignedIn, pictureId: string) =>
+    (await request(picturePath(pictureId, "picture"), token)).status;
+
+  it("is sent before its line, which others see with its files there", async () => {
+    const picture = files();
+
+    phone.makePicture(picture, lineOf(picture.pictureId));
+    expect(phone.state.pictures.get(picture.pictureId)).toBe("sending");
+    expect(phone.words(home)).toEqual(["Milk", "The view"]);
+
+    await bothShow(home, ["Milk", "The view"]);
+    expect(phone.state.pictures.size).toBe(0);
+    expect(await seenBy(sam, picture.pictureId)).toBe(200);
+  });
+
+  it("waits without a connection with its files, across a restart", async () => {
+    const disk = memoryStorage();
+    const before = await OpenApp.open(alex, { disk });
+    await before.shows(() => expect(before.words(home)).toEqual(["Milk"]));
+    before.goOffline();
+    const picture = files();
+    before.makePicture(picture, lineOf(picture.pictureId));
+    before.make(lineCreate(newId(), home, "Eggs"));
+    await before.close();
+
+    const after = await OpenApp.open(alex, { disk, connected: false });
+    expect(after.state.pictures.get(picture.pictureId)).toBe("waiting");
+    expect(await after.sync.pictureFiles(picture.pictureId)).toMatchObject(picture);
+    after.goOnline();
+
+    await after.sent();
+    await bothShow(home, ["Milk", "Eggs", "The view"]);
+    expect(await seenBy(sam, picture.pictureId)).toBe(200);
+  });
+
+  it("that can't be sent holds back only its own line, and goes once it's tried again", async () => {
+    const picture = files();
+    phone.failUploads = true;
+    phone.makePicture(picture, lineOf(picture.pictureId));
+    phone.make(lineCreate(newId(), home, "Eggs"));
+    await phone.shows(({ pictures }) => expect(pictures.get(picture.pictureId)).toBe("failed"));
+    await laptop.shows(() => expect(laptop.words(home)).toEqual(["Milk", "Eggs"]));
+    expect(phone.state.waiting.count).toBe(1);
+
+    phone.failUploads = false;
+    phone.sync.tryPictureAgain(picture.pictureId);
+
+    await phone.sent();
+    await laptop.shows(() => expect(laptop.words(home)).toHaveLength(3));
+  });
+
+  it("is sent from a browser that keeps nothing", async () => {
+    const disk = { ...memoryStorage(), readPicture: async () => null };
+    const app = await OpenApp.open(alex, { disk });
+    await app.shows(() => expect(app.words(home)).toEqual(["Milk"]));
+    const picture = files();
+
+    app.makePicture(picture, lineOf(picture.pictureId));
+
+    await laptop.shows(() => expect(laptop.words(home)).toEqual(["Milk", "The view"]));
+  });
+
+  it("is forgotten when its line is deleted before it was sent", async () => {
+    phone.goOffline();
+    const picture = files();
+    const line = newId();
+    phone.makePicture(picture, lineOf(picture.pictureId, line));
+
+    phone.make(change("delete", { id: line }));
+
+    expect(phone.state.pictures.size).toBe(0);
+    expect(await phone.sync.pictureFiles(picture.pictureId)).toBeNull();
+  });
+});
+
 describe("a daily limit of the free plan", () => {
   it("makes changes wait on the device until limits start again", async () => {
     const evening = Date.UTC(2026, 11, 22, 21);
@@ -455,5 +672,36 @@ describe("the end of a session", () => {
     await phone.shows(({ connection }) => expect(connection).toBe("ended"));
     expect(phone.ended).toBe(true);
     expect(laptop.state.connection).toBe("open");
+  });
+
+  it("stops a device whose browser someone else signed in on, sending nothing as them", async () => {
+    const disk = memoryStorage();
+    const before = await OpenApp.open(alex, { disk });
+    await before.shows(() => expect(before.words(home)).toEqual(["Milk"]));
+    before.goOffline();
+    before.make(lineCreate(newId(), home, "Eggs"));
+    await before.close();
+
+    const after = await OpenApp.open({ ...alex, token: sam.token }, { disk });
+
+    await after.shows(({ connection }) => expect(connection).toBe("ended"));
+    expect(after.state.waiting.count).toBe(1);
+    expect(laptop.words(home)).toEqual(["Milk"]);
+  });
+});
+
+describe("an app out of sight", () => {
+  it("lets its connection rest after a minute, and catches up once it's back", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: Date.now() });
+    phone.sync.setInSight(false);
+    vi.advanceTimersByTime(minute);
+    expect(phone.state.connection).toBe("opening");
+    laptop.make(lineCreate(newId(), home, "Eggs"));
+    await laptop.sent();
+    expect(phone.words(home)).toEqual(["Milk"]);
+
+    phone.sync.setInSight(true);
+
+    await phone.shows(() => expect(phone.words(home)).toEqual(["Milk", "Eggs"]));
   });
 });

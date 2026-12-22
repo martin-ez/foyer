@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { idsChangedBy, type PictureFile, syncCloseCodes } from "@foyer/shared/documents";
 import {
+  type ChangeResult,
   type Push,
   type PushReply,
   PushReplySchema,
@@ -239,8 +240,12 @@ export class Documents extends DurableObject<Env> {
     const now = Date.now();
     const before = latestSeq(this.#sql);
     const held = this.#live.heldElsewhere(socket, now);
-    const results = applyChanges(this.ctx.storage, memberId, changes, now, held);
-    this.#sendUpdates(before);
+    let results: ChangeResult[];
+    try {
+      results = applyChanges(this.ctx.storage, memberId, changes, now, held);
+    } finally {
+      this.#sendUpdates(before);
+    }
     const ids = changes.flatMap(({ change }) => idsChangedBy(change));
     this.#live.changed(socket, ids, now);
     await this.#eraseLater();

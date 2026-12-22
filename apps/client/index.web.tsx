@@ -18,5 +18,5 @@ export async function startWebApp() {
   keepAppFiles();
 }
 
-if (isNewAppAddress(window.location.pathname)) import("./src/documents/start");
+if (isNewAppAddress(window.location.pathname)) import("./src/documents/start").then(keepAppFiles);
 else startWebApp();

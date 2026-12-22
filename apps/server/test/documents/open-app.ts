@@ -9,7 +9,7 @@ import { expect, vi } from "vitest";
 import type { OpenSocket, SocketEvents } from "../../../client/src/documents/sync/connection";
 import type { RefusedChange } from "../../../client/src/documents/sync/outbox";
 import { memoryStorage, type Storage } from "../../../client/src/documents/sync/storage";
-import { Sync, type SyncState } from "../../../client/src/documents/sync/sync";
+import { type PictureFiles, Sync, type SyncState } from "../../../client/src/documents/sync/sync";
 import type { Writing } from "../../../client/src/documents/sync/writing";
 import { type ChangeInit, change } from "./device";
 
@@ -26,10 +26,14 @@ export async function signIn(email: string): Promise<SignedIn> {
   return { memberId: member.id, token: await household.startSession(member.id) };
 }
 
-/** Makes a request to the backend with a session. */
-export function request(path: string, token: string, init: RequestInit = {}): Promise<Response> {
+/** Makes a request to the backend with a session's token, or with none. */
+export function request(
+  path: string,
+  token: string | null,
+  init: RequestInit = {},
+): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${token}`);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   return exports.default.fetch(
     new Request(`${backend}${path}`, { ...init, headers, redirect: "manual" }),
   );
@@ -47,7 +51,10 @@ export async function closeApps(): Promise<void> {
 export class OpenApp {
   readonly sync: Sync;
   readonly refused: RefusedChange[] = [];
+  /** Whether the app's person was told that nobody is signed in any more. */
   ended = false;
+  /** Whether uploading a picture fails for now, though the network is there. */
+  failUploads = false;
   #connected: boolean;
   #hears = true;
   readonly #token: string;
@@ -91,6 +98,11 @@ export class OpenApp {
     return this.sync.make(
       ...changes.map((value) => create(ChangeSchema, { change: value }).change),
     );
+  }
+
+  /** Adds a line for a picture, with its files. */
+  makePicture(files: PictureFiles, line: ChangeInit): void {
+    this.sync.makePicture(files, create(ChangeSchema, { change: line }).change);
   }
 
   /** Makes a space, and gives its id. */
@@ -199,8 +211,8 @@ export class OpenApp {
     };
   };
 
-  async #upload(files: { pictureId: string; picture: Uint8Array; thumbnail: Uint8Array }) {
-    if (!this.#connected) return false;
+  async #upload(files: PictureFiles): Promise<boolean> {
+    if (!this.#connected || this.failUploads) return false;
     const transport = createConnectTransport({
       baseUrl: backend,
       useBinaryFormat: true,

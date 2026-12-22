@@ -1,11 +1,19 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colours, radii, sizes, spacing, text } from "./design/tokens";
 import { signInWithGoogle, useSession } from "./session";
+import type { Sync } from "./sync/sync";
+import { useSync } from "./sync/use-sync";
+
+declare global {
+  /** What the new app's checks call in development builds, which production builds have none of. */
+  var foyerDocuments: { sync: Sync; signOut: () => Promise<void> } | undefined;
+}
 
 /** The new app: an empty page for whoever is signed in, or the way to sign in. */
 export function NewApp() {
-  const { session, check } = useSession();
+  const { session, check, signOut } = useSession();
+  const [round, setRound] = useState(0);
   switch (session.status) {
     case "checking":
       return <Page />;
@@ -26,12 +34,35 @@ export function NewApp() {
       );
     case "signed-in":
       return (
-        <Page>
-          <Title />
-          <Text style={text.text}>Nothing here yet.</Text>
-        </Page>
+        <Household
+          key={`${session.member.id} ${round}`}
+          memberId={session.member.id}
+          onEnded={() => check().then(() => setRound((before) => before + 1))}
+          signOut={signOut}
+        />
       );
   }
+}
+
+function Household({
+  memberId,
+  onEnded,
+  signOut,
+}: {
+  memberId: string;
+  onEnded: () => void;
+  signOut: () => Promise<void>;
+}) {
+  const { sync } = useSync(memberId, onEnded);
+  useEffect(() => {
+    if (__DEV__) globalThis.foyerDocuments = { sync, signOut };
+  }, [sync, signOut]);
+  return (
+    <Page>
+      <Title />
+      <Text style={text.text}>Nothing here yet.</Text>
+    </Page>
+  );
 }
 
 function Page({ children }: { children?: ReactNode }) {

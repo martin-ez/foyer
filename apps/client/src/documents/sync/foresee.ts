@@ -167,7 +167,8 @@ class Foresight {
       case "spaceCreate": {
         const { spaceId, name, colour } = change.value;
         if (this.#has(spaceId)) return;
-        const space = { kind: SpaceKind.ORDINARY, ownerId: this.#memberId, colour };
+        const ownerId = this.#memberId;
+        const space = { kind: SpaceKind.ORDINARY, ownerId, colour, showDone: true };
         const values = { id: spaceId, spaceId, title: name.trim(), space };
         const made = { createdBy: this.#memberId, createdAt: timestampFromMs(at) };
         this.#editor.set("item", spaceId, create(ItemSchema, { ...values, ...made }));

@@ -26,8 +26,8 @@ export type WritingHost = {
   hold(id: string): boolean;
   /** Shows what's typed to anyone who could see it. False when nobody could, or it can't be sent. */
   show(id: string, text: string, caret: number): boolean;
-  /** Tells the household this device left the line, once what was typed there is sent. */
-  letGo(id: string): void;
+  /** Tells the household this device left the line it held, once what was typed there is sent. */
+  letGo(): void;
   /** The line that keeps the words of a change to these that has no answer yet, or null. */
   keptAs(id: string): string | null;
   /** Says that the line, or what it says, isn't what was typed. */
@@ -108,7 +108,7 @@ export class Writing {
   /** Saves what was typed and lets go of the line. */
   leave(): void {
     this.stop();
-    this.#host.letGo(this.id);
+    this.#host.letGo();
     this.#host.left();
   }
 
@@ -122,6 +122,11 @@ export class Writing {
    *  Called again when it couldn't be told before. */
   hold(): void {
     if (!this.#holds && !this.#idle) this.#holds = this.#host.hold(this.id);
+  }
+
+  /** Notes that someone else holds the line now, as after a minute without typing. */
+  lost(): void {
+    this.#holds = false;
   }
 
   /** Notes that the connection dropped, which lets go of the line, and saves what was typed, to send
@@ -167,7 +172,7 @@ export class Writing {
       this.save();
       this.#idle = true;
       this.#holds = false;
-      this.#host.letGo(this.id);
+      this.#host.letGo();
     }, holdLifetime);
   }
 

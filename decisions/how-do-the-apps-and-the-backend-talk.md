@@ -1,5 +1,5 @@
 # How do the apps and the backend talk to each other?
-Decided in #6, #22, #62 and #917
+Decided in #6, #22, #62, #917 and #1038
 
 **Applies when:** adding or changing a message, field or call the apps and the backend send or store, or deciding how an app asks the backend for something or changes household data.
 
@@ -12,6 +12,10 @@ Decided in #6, #22, #62 and #917
 - **Changes to household data go through sync** (`how-do-devices-stay-in-sync.md`), even when they look like a request, such as a capture in the app. The answer is the change committed or refused, not a reply.
   - The one exception is a capture from an iOS Shortcut, `foyer.capture.v1.CaptureService.Capture`, which the household turns into a change as if the member's device had pushed it (`how-does-capture-work.md`).
 - **Pictures' files are fetched from web addresses,** `GET /images/<image_id>/thumbnail` and `GET /images/<image_id>/picture`, with the session's cookie on the web or its bearer token on the iPad: the one exception to calls using Connect. They answer the JPEG with `Cache-Control: private, max-age=31536000, immutable`, and 404 when there's no such image or the member doesn't see its page. Uploading them is a call, `foyer.image.v1.ImageService.Upload`, in binary (`where-are-pictures-kept.md`).
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **Its contracts are in `foyer.documents.v1`,** and its addresses under `/new`.
+- **Uploading a picture** is `foyer.documents.v1.PictureService.Upload {picture_id, picture, thumbnail}`, and its files are at `/new/pictures/<picture_id>/picture` and `/thumbnail`, for whoever sees a line that shows it.
 
 **Why:**
 - The iPad app is reinstalled at most every 7 days, so it can run behind the backend. The breaking-change check catches what an older app or stored data cannot read.

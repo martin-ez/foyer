@@ -63,15 +63,25 @@ test("the new app says why signing in didn't work", { tag: oneViewport }, async 
 test("the new app tries again when the backend couldn't be reached", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await signIn(page, member, newAppAddress);
-  await expect(emptyPage(page)).toBeVisible({ timeout: bundleBuildTimeout });
   await page.route("**/foyer.session.v1.SessionService/*", (route) => route.abort());
-  await page.reload();
+  await signIn(page, member, newAppAddress);
   const tryAgain = page.getByRole("button", { name: "Try again" });
-  await expect(tryAgain).toBeVisible();
+  await expect(tryAgain).toBeVisible({ timeout: bundleBuildTimeout });
 
   await page.unroute("**/foyer.session.v1.SessionService/*");
   await tryAgain.click();
 
   await expect(emptyPage(page)).toBeVisible();
+});
+
+test("the new app opens as whoever was signed in when the backend can't be reached", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await signIn(page, member, newAppAddress);
+  await expect(emptyPage(page)).toBeVisible({ timeout: bundleBuildTimeout });
+  await page.route("**/foyer.session.v1.SessionService/*", (route) => route.abort());
+
+  await page.reload();
+
+  await expect(emptyPage(page)).toBeVisible({ timeout: bundleBuildTimeout });
 });
