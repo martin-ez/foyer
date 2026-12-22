@@ -48,6 +48,37 @@ export function textOf(words: string): string {
   return writeText([{ text: words, bold: false, italic: false, marks: [] }]);
 }
 
+/** Two texts as one, the words of `text` right after those of `before`. */
+export function joinTexts(before: string, text: string): string {
+  return writeText([...readText(before), ...readText(text)]);
+}
+
+/** What a text says from its word character `at` on, with its styles and marks. */
+export function textFrom(text: string, at: number): string {
+  return writeText(splitRuns(readText(text), at)[1]);
+}
+
+/** Runs cut in two at the word character `at`. */
+export function splitRuns(runs: readonly TextRun[], at: number): [TextRun[], TextRun[]] {
+  const first: TextRun[] = [];
+  const rest: TextRun[] = [];
+  const length = runs.reduce((sum, { text }) => sum + text.length, 0);
+  let start = 0;
+  for (const run of runs) {
+    const cut = at - start;
+    start += run.text.length;
+    if (cut >= run.text.length && (cut > 0 || at === length)) {
+      first.push(run);
+    } else if (cut > 0) {
+      first.push({ ...run, text: run.text.slice(0, cut) });
+      rest.push({ ...run, text: run.text.slice(cut) });
+    } else {
+      rest.push(run);
+    }
+  }
+  return [first, rest];
+}
+
 /** The mark of a link to a web address, or null when it isn't one Foyer links to: `https`, `http`
  *  or `mailto`. */
 export function webMark(address: string): string | null {

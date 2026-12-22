@@ -20,6 +20,7 @@ export {
 } from "./actions";
 export { isNewAppAddress, newAppAddress } from "./address";
 export { asBudgetKind, type BudgetItemValue, budgetItemProblem, budgetKindName } from "./budget";
+export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
 export {
   changesBackTo,
   draftNameLimit,
@@ -93,6 +94,7 @@ export {
 export {
   itemMark,
   itemsLinkedIn,
+  joinTexts,
   linkedItem,
   plainText,
   readText,
@@ -105,3 +107,28 @@ export {
   writeText,
 } from "./text";
 export { shownIn } from "./time-zone";
+export {
+  endingOn,
+  lasting,
+  lengthOf,
+  startingAt,
+  startingOn,
+  usualLength,
+  withoutTime,
+} from "./when";
+export {
+  addRow,
+  type DocumentRows,
+  holdsWords,
+  joinToAbove,
+  leaveRow,
+  moveToEnd,
+  openLine,
+  putInside,
+  type RowKind,
+  stopTask,
+  takeOut,
+  turnRow,
+  typedStart,
+  type Written,
+} from "./writing";
