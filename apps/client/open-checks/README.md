@@ -24,7 +24,7 @@ An open that doesn't get there within two minutes fails, with the page's errors.
 
 ## The new app
 
-`documents/opening.open.ts` opens the new app at its own address, and its table comes after today's app's. The new app keeps no files yet, so it makes only the first open, and times one thing past the first paint: **page shows**, until the member's page is there. Run only it with `check-open open-checks/documents`.
+`documents/opening.open.ts` opens the new app at its own address, and its table comes after today's app's. It makes the same three opens, and times one thing past the first paint: **page shows**, until the member's page is there. Run only it with `check-open open-checks/documents`.
 
 `measure.ts` makes and times an app's opens, and knows neither app: what's particular to today's app is in `open.ts`.
 

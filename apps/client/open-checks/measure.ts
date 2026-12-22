@@ -46,12 +46,9 @@ export type AppToOpen = {
   untilOpen: (page: Page) => Promise<Milestones>;
 };
 
-/** Declares a check for each network that signs in with nothing kept, then makes the opens of
- *  `app` that `opens` asks for, `repeats` times. */
-export function measureOpens(
-  app: AppToOpen,
-  opens: (open: (open: Open) => Promise<Page>) => Promise<void>,
-) {
+/** Declares a check for each network that signs in with nothing kept, then makes every open of
+ *  `app`, `repeats` times. */
+export function measureOpens(app: AppToOpen) {
   for (const network of networks) {
     test(`opens ${app.name} on ${network.name}`, async ({ browser }, testInfo) => {
       for (let time = 1; time <= repeats; time++) {
@@ -59,11 +56,21 @@ export function measureOpens(
         await context.request.get(
           `/auth/dev?email=${encodeURIComponent(member)}&household=${checksHousehold()}`,
         );
-        await opens((open) => measureOpen(context, network, open, app));
+        await allOpens((open) => measureOpen(context, network, open, app));
         await context.close();
       }
     });
   }
+}
+
+async function allOpens(open: (open: Open) => Promise<Page>): Promise<void> {
+  const first = await open("first open");
+  await first.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+    timeout: 300_000,
+  });
+  await first.close();
+  await (await open("re-open")).close();
+  await (await open("offline open")).close();
 }
 
 async function measureOpen(
