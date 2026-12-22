@@ -59,6 +59,8 @@ Usage, in the account menu, shows how much of Cloudflare's free plan the account
 
 Set both on the household's Worker, in its settings in the Cloudflare dashboard, or with `pnpm --filter @foyer/server exec wrangler secret put CLOUDFLARE_ANALYTICS_TOKEN`, then the same for `CLOUDFLARE_ACCOUNT_ID`. Set them in the previews' base configuration too, as the next section shows, for the preview to show them. Locally, `apps/server/.dev.vars` can set them, and the local backend then reads the account's numbers.
 
+In a cloud session, the local backend can't read them even with both set, because the local Workers runtime doesn't send its requests through the session's proxy. Usage then shows only the real-time updates. To try the query in `apps/server/src/usage.ts` there, send it with `curl`, which goes through the proxy.
+
 The numbers are the whole account's, the preview's included, since the free plan's limits are. Usage shows the preview's part apart: from the Worker's requests marked as the preview's, and from the Durable Object namespaces that served the preview in the last month.
 
 ## Backups
@@ -79,6 +81,8 @@ Only the owner restores, from the command line, never from the app. A restore is
 3. Run one of:
    - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it.
    - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, or `--copy latest` for the newest. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
+
+To try loading a copy into the local household, set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`. The local household copies itself every week too, but it can't roll back to a moment: the local Workers runtime doesn't support it.
 
 The script asks before restoring; `--yes` skips the question. While a copy loads, the household refuses to sync and answers calls with an error, and nobody is signed out.
 
