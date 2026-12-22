@@ -6,6 +6,7 @@ import { ItemName } from "../design/item-name";
 import { ItemMark, type Mark, SpaceTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
+import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "./frame-context";
 import { PagePartsContext } from "./parts";
@@ -67,13 +68,15 @@ export function ItemRow({
     };
   }, [rows, place, id]);
   const ticked = tickedBy ? { tickedBy } : {};
+  const open = onOpen ?? (() => places.open(id, way, place));
   return (
     <View ref={row}>
       <Pressable
         ref={opens}
         role="link"
         onPressIn={onOpen ? undefined : () => prepare(id, way)}
-        onPress={onOpen ?? (() => places.open(id, way, place))}
+        onPress={open}
+        {...opensWithEnter(open)}
         style={styles.row}
       >
         <ItemMark ref={markView} mark={mark} hue={hue} ticking={ticking.motion} {...ticked} />
@@ -109,7 +112,7 @@ export function SpaceRow({
 }) {
   const styles = useStyles();
   return (
-    <Pressable role="link" onPress={onOpen} style={styles.row}>
+    <Pressable role="link" onPress={onOpen} {...opensWithEnter(onOpen)} style={styles.row}>
       <View style={styles.tab}>
         <SpaceTab hue={hue} tall />
       </View>

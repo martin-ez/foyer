@@ -262,10 +262,10 @@ function sameMove(one: Move, other: Move): boolean {
   );
 }
 
-function focusOnRowOfOrTitle(left: string, { page, rows, title }: PageParts) {
+function focusOnRowOfOrTitle(left: string, { page, rows, heading }: PageParts) {
   if (page?.contains(document.activeElement)) return;
   const row = [...rows.values()].find(({ id }) => id === left);
-  (row?.opens ?? title.name)?.focus({ preventScroll: true });
+  (row?.opens ?? heading)?.focus({ preventScroll: true });
 }
 
 const styles = StyleSheet.create({

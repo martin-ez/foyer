@@ -141,6 +141,26 @@ test("the menu opens with the page's edge in view, and closes with Escape, Back 
   await expect(titleOf(page, "Today")).toBeVisible();
 });
 
+test("with a keyboard, Enter opens an item and Escape comes back to its row", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const row = rowOf(page, "Order the goose");
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(titleOf(page, "Order the goose")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+});
+
+test("an item's page leads to the space it's in", { tag: oneViewport }, async ({ page }) => {
+  await rowOf(page, "Order the goose").click();
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+  await page.getByRole("button", { name: "Christmas" }).click();
+  await expect(titleOf(page, "Christmas")).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+});
+
 test("a swipe from the left edge goes back, and opens the menu on a place", async ({ page }) => {
   await rowOf(page, "Order the goose").click();
   await expect(titleOf(page, "Order the goose")).toBeVisible();
@@ -188,15 +208,28 @@ test("moves are instant for someone who asked for less motion", {
 });
 
 test("everything grows with the text someone set", async ({ page }, testInfo) => {
+  const usual = await sizesOf(page);
   const session = await page.context().newCDPSession(page);
   await session.send("Page.setFontSizes", { fontSizes: { standard: 24 } });
   await page.reload();
   await expect(titleOf(page, "Today")).toBeVisible();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-large-text");
-  const add = await page.getByRole("button", { name: "Add something" }).boundingBox();
-  expect(add?.width).toBeCloseTo(87);
+  const large = await sizesOf(page);
+  for (const [name, size] of Object.entries(usual)) expect(large[name], name).toBeGreaterThan(size);
 });
+
+async function sizesOf(page: Page): Promise<Record<string, number>> {
+  const things = {
+    title: titleOf(page, "Today"),
+    row: rowOf(page, "Order the goose"),
+    button: page.getByRole("button", { name: "Add something" }),
+  };
+  const sizes = Object.entries(things).map(async ([name, thing]) => {
+    return [name, (await thing.boundingBox())?.height ?? 0] as const;
+  });
+  return Object.fromEntries(await Promise.all(sizes));
+}
 
 async function swipeSlowly(page: Page, from: number, to: number) {
   const touch = await fingerOn(page);

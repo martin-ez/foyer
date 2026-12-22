@@ -1,7 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
-import { bundleBuildTimeout, goTo, openNewApp, titleOf, untilNothingMoves } from "./new-app";
+import {
+  bundleBuildTimeout,
+  goTo,
+  menuOf,
+  openMenu,
+  openNewApp,
+  rowOf,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
@@ -54,6 +63,41 @@ test("signing out asks first when changes would be lost, and anything else is a 
   await page.goBack();
   await expect(question).toBeHidden();
   await expect(titleOf(page, "Settings")).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await question.getByRole("button", { name: "Stay signed in" }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await question.getByRole("button", { name: "Sign out anyway" }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("Signing out isn’t built yet");
+});
+
+test("an item ticked on its page is ticked in its list, and counts no more in the menu", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openMenu(page);
+  const today = menuOf(page).getByRole("button", { name: "Today" });
+  await expect(today).toHaveText("Today7");
+  await page.keyboard.press("Escape");
+
+  await rowOf(page, "Order the goose").click();
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+  await untilNothingMoves(page);
+  await page.getByRole("button", { name: "Tick Order the goose" }).click();
+  await expect(page.getByRole("button", { name: "Untick Order the goose" })).toBeVisible();
+  await page.goBack();
+  const untick = page.getByRole("button", { name: "Untick Order the goose" });
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await untilNothingMoves(page);
+  await openMenu(page);
+  await expect(today).toHaveText("Today6");
+
+  await page.keyboard.press("Escape");
+  await untick.click();
+  await openMenu(page);
+  await expect(today).toHaveText("Today7");
 });
 
 test("losing the network says so, and being back takes the sign away", {
@@ -65,6 +109,25 @@ test("losing the network says so, and being back takes the sign away", {
   await expect(sign).toBeVisible();
   await context.setOffline(false);
   await expect(sign).toBeHidden();
+});
+
+test("search shows what was opened lately, says when it finds nothing, and closes", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Search" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await expect(search).toContainText("Opened lately");
+  await expect(search.getByRole("link").first()).toBeVisible();
+  await expect(search.getByRole("textbox")).toBeFocused();
+
+  await search.getByRole("textbox").fill("no such words");
+  await expect(search).toContainText("Nothing has those words.");
+  await expect(search.getByRole("link")).toHaveCount(0);
+
+  await search.getByRole("button", { name: "Close" }).click();
+  await expect(search).toBeHidden();
+  await expect(titleOf(page, "Today")).toBeVisible();
 });
 
 test("search finds a page where it lives", { tag: oneViewport }, async ({ page }) => {

@@ -1,4 +1,4 @@
-import type { ViewStyle } from "react-native";
+import type { ViewProps, ViewStyle } from "react-native";
 
 /** Clips what's in a view to it. Unlike "hidden", nothing can scroll a view with it, not even the
  *  browser bringing something inside it into sight. */
@@ -17,4 +17,14 @@ export const scrollsDown = { touchAction: "pan-y" } as unknown as ViewStyle;
  *  readers from reading it. */
 export function inertWhen(inert: boolean): { inert?: true } {
   return inert ? { inert: true } : {};
+}
+
+/** Opens with Enter what has the role of a link. React Native for Web leaves the key to the
+ *  browser there, which only follows real links. */
+export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {
+  return {
+    onKeyDown: ({ nativeEvent }) => {
+      if (nativeEvent.key === "Enter") open();
+    },
+  };
 }

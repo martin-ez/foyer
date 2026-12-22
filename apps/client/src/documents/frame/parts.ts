@@ -24,6 +24,8 @@ export type PageParts = {
   /** The bar along the top. */
   bar: HTMLElement | null;
   title: MarkAndName;
+  /** The page's title as a heading, which takes the focus as the page opens. */
+  heading: HTMLElement | null;
   /** What fades in once the page opens: everything but its title. */
   fading: Set<HTMLElement>;
   rows: Map<string, RowParts>;
@@ -37,6 +39,7 @@ export function emptyParts(): PageParts {
     scroll: null,
     bar: null,
     title: { mark: null, name: null },
+    heading: null,
     fading: new Set(),
     rows: new Map(),
   };

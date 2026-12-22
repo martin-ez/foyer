@@ -47,6 +47,7 @@ export function PlacePage({
         <View
           ref={(view) => {
             parts.title.name = view && elementOf(view);
+            parts.heading = parts.title.name;
           }}
           role="heading"
           aria-level={1}
@@ -115,7 +116,15 @@ export function ItemPage({
             />
           ) : null}
         </View>
-        <View role="heading" aria-level={1} style={styles.itemName}>
+        <View
+          ref={(view) => {
+            parts.heading = view && elementOf(view);
+          }}
+          role="heading"
+          aria-level={1}
+          tabIndex={-1}
+          style={[styles.itemName, styles.quiet]}
+        >
           <ItemName
             ref={(view) => {
               parts.title.name = view && elementOf(view);
