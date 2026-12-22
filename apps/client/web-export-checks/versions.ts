@@ -1,11 +1,12 @@
 import { copyFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { expect } from "@playwright/test";
+import { checksBackendAt } from "../web-checks/addresses";
 
 const versionsFolder = path.join(__dirname, "versions");
 
 /** The address of the export checks' backend. */
-export const exportChecksBackend = "http://localhost:8789";
+export const exportChecksBackend = checksBackendAt(8789);
 
 /** The folder the export checks' backend serves as the web app's files, as the deployed Worker
  *  serves a deploy's. `deploy` replaces what's in it. */
