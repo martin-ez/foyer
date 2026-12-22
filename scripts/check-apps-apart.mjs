@@ -27,6 +27,7 @@ const runningTheChecks = [
   "apps/client/motion-checks/frames",
   "apps/client/motion-checks/measure",
   "apps/client/open-checks/measure",
+  "apps/client/web-checks/addresses",
   "apps/client/web-checks/browser",
   "apps/client/web-checks/screenshot",
   "apps/client/web-checks/sign-in",

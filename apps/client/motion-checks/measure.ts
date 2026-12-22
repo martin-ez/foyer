@@ -1,10 +1,11 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test as base, chromium, expect, type Page } from "@playwright/test";
+import { checksBackendAt } from "../web-checks/addresses";
 import { type Motion, motionsIn, type TraceEvent, worstGapOf } from "./frames";
 
 /** The address of the motion checks' backend, which serves the web app as deploys export it. */
-export const motionChecksBackend = "http://localhost:8790";
+export const motionChecksBackend = checksBackendAt(8790);
 
 /** Where the motion checks write each move's trace, which Chrome's DevTools open, and the numbers
  *  of every move they measured, one line each. */

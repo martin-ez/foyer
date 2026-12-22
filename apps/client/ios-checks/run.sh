@@ -5,6 +5,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+backend="${EXPO_PUBLIC_BACKEND_URL:-http://localhost:8787}"
+expo_server="http://localhost:${RCT_METRO_PORT:-8081}"
+
 fail() {
   echo "$1" >&2
   echo "docs/development.md explains how to run the iPad app on the simulator." >&2
@@ -20,10 +23,10 @@ open_foyer_links_without_asking() {
 }
 
 xcrun simctl list devices booted | grep -q "iPad" || fail "No iPad simulator is booted."
-curl -s -o /dev/null --max-time 5 http://localhost:8787 ||
-  fail "The local backend doesn't answer at http://localhost:8787."
-curl -s -o /dev/null --max-time 5 http://localhost:8081/status ||
-  fail "Expo's development server doesn't answer at http://localhost:8081."
+curl -s -o /dev/null --max-time 5 "$backend" ||
+  fail "The local backend doesn't answer at $backend."
+curl -s -o /dev/null --max-time 5 "$expo_server/status" ||
+  fail "Expo's development server doesn't answer at $expo_server."
 
 open_foyer_links_without_asking
 
@@ -31,7 +34,8 @@ rm -rf ios-checks/results ios-checks/screenshots
 [ $# -gt 0 ] || set -- ios-checks
 status=0
 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
-  maestro test --test-output-dir ios-checks/results "$@" || status=$?
+  maestro test --test-output-dir ios-checks/results \
+  -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" "$@" || status=$?
 mkdir -p ios-checks/screenshots
 find ios-checks/results -path "*/takeScreenshot/*.png" -exec cp {} ios-checks/screenshots/ \;
 exit "$status"
