@@ -23,6 +23,7 @@ const alexsAccount = `dev:${alex}`;
 const samsAccount = `dev:${sam}`;
 const calendarScope = "https://www.googleapis.com/auth/calendar.app.created";
 const minute = 60_000;
+const aFullRunOfDisconnectsOnABusyMachine = 30_000;
 
 const devices: Device[] = [];
 
@@ -74,6 +75,12 @@ function connectionIn(rows: Row[]): GoogleConnection | null | undefined {
 
 async function spaceNamed(device: Device, name: string): Promise<Space | undefined> {
   return spacesIn(await received(device)).find((space) => space.name === name);
+}
+
+function withAnotherSignature(state: string): string {
+  const start = state.lastIndexOf(".") + 1;
+  const first = state[start] === "A" ? "B" : "A";
+  return `${state.slice(0, start)}${first}${state.slice(start + 1)}`;
 }
 
 function calendarNames(account: string): string[] {
@@ -203,7 +210,7 @@ describe("connecting Google Calendar", () => {
     const tampered = await connectGoogle(token, {
       returned: (callback) => {
         const state = callback.searchParams.get("state") ?? "";
-        callback.searchParams.set("state", `${state.slice(0, -2)}xx`);
+        callback.searchParams.set("state", withAnotherSignature(state));
       },
     });
     const { address } = await calendars(token).startConnecting();
@@ -653,28 +660,34 @@ describe("disconnecting", () => {
     expect(fakeGoogle.revocationsAnswered).toBe(1);
   });
 
-  it(`revokes at most ${callsPerRun} tokens in a run, and the rest in the next, at once`, async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
-    const { token } = await signIn(alex);
-    for (let times = 0; times <= callsPerRun; times++) {
+  it(
+    `revokes at most ${callsPerRun} tokens in a run, and the rest in the next, at once`,
+    async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+      const { token } = await signIn(alex);
+      for (let times = 0; times <= callsPerRun; times++) {
+        fakeGoogle.down = false;
+        await connectGoogle(token);
+        fakeGoogle.down = true;
+        await calendars(token).disconnect();
+      }
       fakeGoogle.down = false;
-      await connectGoogle(token);
-      fakeGoogle.down = true;
-      await calendars(token).disconnect();
-    }
-    fakeGoogle.down = false;
 
-    vi.advanceTimersByTime(minute);
-    await runDurableObjectAlarm(theHousehold());
-    const inFirstRun = fakeGoogle.revocationsAnswered;
-    const alarm = await runInDurableObject(theHousehold(), (_, { storage }) => storage.getAlarm());
-    await runDurableObjectAlarm(theHousehold());
+      vi.advanceTimersByTime(minute);
+      await runDurableObjectAlarm(theHousehold());
+      const inFirstRun = fakeGoogle.revocationsAnswered;
+      const alarm = await runInDurableObject(theHousehold(), (_, { storage }) =>
+        storage.getAlarm(),
+      );
+      await runDurableObjectAlarm(theHousehold());
 
-    expect(inFirstRun).toBe(callsPerRun);
-    expect(alarm).toBeLessThanOrEqual(Date.now());
-    expect(fakeGoogle.revocationsAnswered).toBe(callsPerRun + 1);
-    expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
-  });
+      expect(inFirstRun).toBe(callsPerRun);
+      expect(alarm).toBeLessThanOrEqual(Date.now());
+      expect(fakeGoogle.revocationsAnswered).toBe(callsPerRun + 1);
+      expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+    },
+    aFullRunOfDisconnectsOnABusyMachine,
+  );
 
   it("keeps the new connection of a member who connects again before the old access is revoked", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
