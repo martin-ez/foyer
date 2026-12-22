@@ -34,6 +34,12 @@ export default {
 async function signOut(request: Request): Promise<Response> {
   const session = await sessionIn(request).catch(() => null);
   const answer = await handleCall(request);
-  if (session && answer.ok) await documentsOf(request).endSession(session.sessionId);
+  if (session && answer.ok) {
+    await documentsOf(request)
+      .endSession(session.sessionId)
+      .catch((error) =>
+        console.error(`Closing a signed-out session's connections failed: ${error}`),
+      );
+  }
   return answer;
 }

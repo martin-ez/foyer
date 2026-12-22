@@ -1,13 +1,17 @@
 import { reset, runInDurableObject } from "cloudflare:test";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { Code, createClient } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-web";
 import {
   deviceParameter,
   newId,
   picturePath,
   syncCloseCodes,
   syncPath,
+  textLimit,
 } from "@foyer/shared/documents";
+import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import {
   DeviceMessageSchema,
@@ -17,7 +21,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectionLifetime } from "../../src/documents/documents";
 import { dailyLiveLimit, uncountedLimit } from "../../src/documents/live";
-import { type ChangeInit, change, lineCreate, theStore } from "./device";
+import { type ChangeInit, change, jpeg, lineCreate, theStore } from "./device";
 import { request, type SignedIn, signIn } from "./open-app";
 
 const minute = 60 * 1000;
@@ -33,6 +37,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const connection of open.splice(0)) connection.close();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await reset();
 });
 
@@ -124,6 +129,15 @@ async function lineInSharedSpace(connection: Connection): Promise<string> {
   return lineId;
 }
 
+async function failStorage(problem: string): Promise<void> {
+  vi.spyOn(console, "error").mockReturnValue();
+  await runInDurableObject(theStore(), (_, { storage }) => {
+    vi.spyOn(storage.sql, "exec").mockImplementation(() => {
+      throw new Error(problem);
+    });
+  });
+}
+
 describe("opening a connection", () => {
   it("welcomes a member, who is in the new store from then on", async () => {
     const connection = await connect(alex);
@@ -151,6 +165,26 @@ describe("opening a connection", () => {
       Origin: "https://elsewhere.test",
     });
     expect(fromAnotherSite.status).toBe(403);
+  });
+
+  it("takes the web app's cookie from Foyer's own site", async () => {
+    const answer = await ask(null, newId(), {
+      Cookie: `foyer_session=${alex.token}`,
+      Origin: "https://foyer.test",
+    });
+
+    if (!answer.webSocket) throw new Error("The connection didn't open.");
+    const connection = new Connection(answer.webSocket);
+    expect(await connection.next("welcome")).toMatchObject({ memberId: alex.memberId });
+  });
+
+  it("closes at once while a daily limit is reached, saying so", async () => {
+    await connectWelcomed(alex);
+    await failStorage("Exceeded allowed rows read in Durable Objects free tier.");
+
+    const connection = await connect(alex);
+
+    expect(await connection.closes()).toBe(syncCloseCodes.limitReached);
   });
 
   it("takes the place of the same device's older one, and its hold of a line", async () => {
@@ -184,15 +218,29 @@ describe("opening a connection", () => {
 
     expect(await connection.closes()).toBe(1007);
   });
+
+  it("closes when the household can't answer, so the device tries again", async () => {
+    const connection = await connectWelcomed(alex);
+    await failStorage("The disk is on fire.");
+
+    connection.send({ case: "pull", value: { cursor: 0n } });
+
+    expect(await connection.closes()).toBe(1011);
+  });
 });
+
+async function writtenInByAlex() {
+  const phone = await connectWelcomed(alex);
+  const lineId = await lineInSharedSpace(phone);
+  const laptop = await connectWelcomed(sam);
+  phone.send({ case: "hold", value: { lineId } });
+  await vi.waitFor(() => expect(laptop.all("holds").at(-1)?.lines).toHaveLength(1));
+  return { lineId, phone, laptop };
+}
 
 describe("a change to a line someone writes in", () => {
   it("waits, with what builds on it, and is made once it's sent again after they left", async () => {
-    const phone = await connectWelcomed(alex);
-    const lineId = await lineInSharedSpace(phone);
-    const laptop = await connectWelcomed(sam);
-    phone.send({ case: "hold", value: { lineId } });
-    await vi.waitFor(() => expect(laptop.all("holds").at(-1)?.lines).toHaveLength(1));
+    const { lineId, phone, laptop } = await writtenInByAlex();
     const held = [
       madeNow(change("delete", { id: lineId })),
       madeNow(change("restore", { id: lineId })),
@@ -209,12 +257,40 @@ describe("a change to a line someone writes in", () => {
     expect(made.results.map(({ result }) => result.case)).toEqual(["seq", "seq"]);
   });
 
-  it("waits when it replaces the words without saying which", async () => {
+  it.each<[string, (lineId: string) => ChangeInit]>([
+    ["turns it into an item", (lineId) => change("lineTurnIntoItem", { lineId, title: "Milk" })],
+    ["puts something in it", (lineId) => lineCreate(newId(), lineId, "Two bottles")],
+    [
+      "dates it",
+      (lineId) => change("itemSetWhen", { itemId: lineId, when: { starts: "2026-12-22" } }),
+    ],
+  ])("waits when it %s", async (_, changeOf) => {
+    const { lineId, laptop } = await writtenInByAlex();
+
+    laptop.push(changeOf(lineId));
+
+    const { results } = await laptop.next("pushReply");
+    expect(results.map(({ result }) => result.case)).toEqual(["held"]);
+  });
+
+  it("waits when it deletes what the line is in", async () => {
     const phone = await connectWelcomed(alex);
     const lineId = await lineInSharedSpace(phone);
+    const inside = newId();
+    phone.push(lineCreate(inside, lineId, "Two bottles"));
+    await phone.next("pushReply", 1);
     const laptop = await connectWelcomed(sam);
-    phone.send({ case: "hold", value: { lineId } });
+    phone.send({ case: "hold", value: { lineId: inside } });
     await vi.waitFor(() => expect(laptop.all("holds").at(-1)?.lines).toHaveLength(1));
+
+    laptop.push(change("delete", { id: lineId }));
+
+    const { results } = await laptop.next("pushReply");
+    expect(results.map(({ result }) => result.case)).toEqual(["held"]);
+  });
+
+  it("waits when it replaces the words without saying which", async () => {
+    const { lineId, phone, laptop } = await writtenInByAlex();
 
     laptop.push(change("lineSetText", { lineId, text: "Oat milk" }));
     phone.push(change("lineSetText", { lineId, text: "Whole milk", was: "Milk" }));
@@ -264,6 +340,17 @@ describe("live updates", () => {
     await late.next("liveLimit");
   });
 
+  it("leave out words too long to be a line's", async () => {
+    const phone = await connectWelcomed(alex);
+    const lineId = await lineInSharedSpace(phone);
+    const laptop = await connectWelcomed(sam);
+
+    phone.send({ case: "typing", value: { lineId, text: "a".repeat(textLimit + 1), caret: 0 } });
+    phone.send({ case: "typing", value: { lineId, text: "Oat", caret: 3 } });
+
+    expect(await laptop.next("typed")).toMatchObject({ text: "Oat" });
+  });
+
   it("go to nobody for a line their writer can't see", async () => {
     const phone = await connectWelcomed(alex);
     const laptop = await connectWelcomed(sam);
@@ -281,6 +368,31 @@ describe("live updates", () => {
 
     expect(laptop.all("typed")).toEqual([]);
     expect(laptop.all("holds").at(-1)?.lines ?? []).toEqual([]);
+  });
+});
+
+describe("uploading a picture", () => {
+  const upload = ({ token }: SignedIn, picture: Uint8Array) => {
+    const transport = createConnectTransport({
+      baseUrl: "https://foyer.test",
+      useBinaryFormat: true,
+      fetch: (input, init) => request(new URL(input.toString()).pathname, token, init),
+    });
+    const files = { pictureId: newId(), picture, thumbnail: jpeg(512, 384) };
+    return createClient(PictureService, transport).upload(files);
+  };
+
+  it("needs a session", async () => {
+    const uploading = upload({ memberId: "", token: "not-a-session" }, jpeg(1600, 1200));
+
+    await expect(uploading).rejects.toMatchObject({ code: Code.Unauthenticated });
+  });
+
+  it("is refused, saying why, when it's too large", async () => {
+    await expect(upload(alex, jpeg(4000, 3000))).rejects.toMatchObject({
+      code: Code.InvalidArgument,
+      rawMessage: "A picture can't be more than 1920 pixels on its longest side.",
+    });
   });
 });
 

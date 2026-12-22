@@ -49,7 +49,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, 
 - **The text** holds only `**bold**`, `*italic*`, `***both***` and marks, written `[words](mark)`, with everything else escaped, and is still at most 10,000 characters. A mark is a web or mail address, or `item:` and an item's id, whose words are left empty, since the app shows that item's title.
 - **An app keeps a kind of line or a mark it doesn't know,** and shows its words, so an app that hasn't been updated yet never loses what a newer one wrote.
 - **The rules that turn an action into changes** are in `@foyer/shared/documents`, not in the app's screens, such as where a new line goes, what it copies from the line before, and what becomes the title when a line turns into an item. Agents will use the same ones.
-- **One person writes in a line at a time.** The line, or the item's title, is held by the device its person types in, not by the member, so the same member elsewhere can't replace words being typed. Ticking, moving, dating and opening it stay open to everyone.
+- **One person writes in a line at a time.** The line, or the item's title, is held by the device its person types in, not by the member, so the same member elsewhere can't replace words being typed. Ticking, moving and opening it stay open to everyone.
   - It's held from when the caret comes in until they leave it, or until a minute without typing.
   - A dropped connection lets go of it. What was typed then is sent once it's back, and kept beside what someone wrote meanwhile, as `how-do-devices-stay-in-sync.md` says.
   - Deleting it, or turning it into an item, waits until it's free. Nobody is refused.

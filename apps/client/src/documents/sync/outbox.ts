@@ -223,6 +223,8 @@ export class Outbox {
   }
 
   #fold(value: ChangeValue, now: number): KeptDifference | null {
+    if (value.case === "lineSetText" || value.case === "itemSetTitle")
+      return this.#foldWords(value, now);
     const [id = ""] = idsChangedBy(value);
     const about = this.#entries.filter(({ change }) => buildsOn(change.change, new Set([id])));
     const last = about.at(-1);
@@ -244,9 +246,16 @@ export class Outbox {
       );
       return first && makes(first.change.change, id) && onlyHere ? this.#takeBack(about) : null;
     }
-    const folded = withWordsOf(value, change);
+    return null;
+  }
+
+  #foldWords(value: ChangeValue, now: number): KeptDifference | null {
+    const [id = ""] = idsChangedBy(value);
+    const last = this.#entries.findLast(({ change }) => idsChangedBy(change.change).includes(id));
+    if (!last || last.everSent || last.change.actionId !== "") return null;
+    const folded = withWordsOf(value, last.change.change);
     if (!folded) return null;
-    const at = makes(change, id) ? last.change.at : timestampFromMs(now);
+    const at = makes(folded, id) ? last.change.at : timestampFromMs(now);
     last.change = create(ChangeSchema, { ...last.change, at, change: folded });
     return { keep: [last], forget: [] };
   }

@@ -4,6 +4,8 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../client/src/documents/sync/storage";
+import { Documents } from "../../src/documents/documents";
+import { dailyLiveLimit } from "../../src/documents/live";
 import { type ChangeInit, change, itemCreate, jpeg, lineCreate, theStore } from "./device";
 import { closeApps, OpenApp, request, type SignedIn, signIn } from "./open-app";
 
@@ -42,10 +44,11 @@ async function bothShow(parentId: string, words: string[]): Promise<void> {
 }
 
 function holds(app: OpenApp) {
-  const { item, line, tick, spacePosition } = app.state.rows;
-  return [item, line, tick, spacePosition].map((rows) =>
+  const { household, item, line, tick, spacePosition } = app.state.rows;
+  const sorted = [item, line, tick, spacePosition].map((rows) =>
     [...rows].sort(([a], [b]) => (a < b ? -1 : 1)),
   );
+  return { paint: household?.paint, sorted };
 }
 
 const ticked = (itemId: string) => ({
@@ -92,6 +95,20 @@ describe("two devices", () => {
     phone.make(change("spaceSetShared", { spaceId: plans, shared: true }));
 
     await bothShow(plans, ["Paint", "Brushes"]);
+  });
+
+  it("tell their listeners of each change, until they stop listening", async () => {
+    const seen: string[][] = [];
+    const stopListening = laptop.sync.subscribe(() => seen.push(laptop.words(home)));
+    phone.make(lineCreate(newId(), home, "Eggs"));
+    await laptop.shows(() => expect(laptop.words(home)).toEqual(["Milk", "Eggs"]));
+    expect(seen.at(-1)).toEqual(["Milk", "Eggs"]);
+
+    stopListening();
+    phone.make(lineCreate(newId(), home, "Bread"));
+
+    await laptop.shows(() => expect(laptop.words(home)).toHaveLength(3));
+    expect(seen.at(-1)).toEqual(["Milk", "Eggs"]);
   });
 
   it("keep a kind of line they don't know when its words change", async () => {
@@ -244,6 +261,55 @@ describe("writing in a line", () => {
     await phone.shows(({ writing: mine }) => expect(mine?.text).toBe("Oat milk, three"));
   });
 
+  it("saves after a second's pause, and every 10 seconds without one", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: Date.now() });
+    const writing = phone.write(milk);
+    writing.type("Oat", 3);
+    vi.advanceTimersByTime(900);
+    expect(phone.words(home)).toEqual(["Milk"]);
+    vi.advanceTimersByTime(100);
+    expect(phone.words(home)).toEqual(["Oat"]);
+
+    for (let letters = 1; letters <= 20; letters += 1) {
+      writing.type("a".repeat(letters), letters);
+      vi.advanceTimersByTime(500);
+    }
+
+    expect(phone.words(home)).toEqual(["a".repeat(20)]);
+  });
+
+  it("sends nothing as it's typed while nobody else could see it", async () => {
+    const plans = phone.makeSpace("Plans", false);
+    const paint = newId();
+    phone.make(lineCreate(paint, plans, "Paint"));
+    await phone.sent();
+    const before = await theStore().liveUpdatesToday();
+
+    const writing = phone.write(paint);
+    writing.type("Paint, white", 12);
+    writing.leave();
+
+    await phone.sent();
+    expect((await theStore().liveUpdatesToday()) - before).toBe(1);
+  });
+
+  it("shows the words once they're saved after the day's limit of live updates", async () => {
+    await runInDurableObject(theStore(), (_, { storage }) => {
+      const day = new Date().toISOString().slice(0, 10);
+      storage.sql.exec("INSERT INTO live_updates VALUES (?, ?)", day, dailyLiveLimit);
+    });
+    const tablet = await OpenApp.open(alex);
+    await tablet.shows(() => expect(tablet.words(home)).toEqual(["Milk"]));
+
+    const writing = tablet.write(milk);
+    writing.type("Oat milk", 8);
+    await laptop.shows(({ writers }) => expect(writers.has(milk)).toBe(true));
+    expect(laptop.state.writers.get(milk)?.typed).toBeNull();
+    writing.leave();
+
+    await laptop.shows(() => expect(laptop.words(home)).toEqual(["Oat milk"]));
+  });
+
   it("saves what was typed as soon as the app is out of sight", async () => {
     phone.write(milk).type("Oat milk", 8);
 
@@ -359,6 +425,13 @@ describe("without a connection", () => {
       },
     ],
     [
+      "putting a space away, and changing the paint",
+      () => [
+        change("paintSet", { paint: { strength: 0.5, edges: 0.2, colours: 1, variety: 0 } }),
+        change("spaceSetArchived", { spaceId: home, archived: true }),
+      ],
+    ],
+    [
       "changing how a space looks",
       ({ garden }) => [
         change("spaceSetColour", { spaceId: home, colour: "teal" }),
@@ -413,6 +486,49 @@ describe("without a connection", () => {
 
     expect(phone.state.waiting.count).toBe(0);
     expect(phone.words(home)).toEqual(["Milk"]);
+  });
+
+  it("forgets a tick that's taken back before it was sent", async () => {
+    const bins = newId();
+    phone.make(itemCreate(bins, home, { title: "Bins", task: true }));
+    await phone.sent();
+    phone.goOffline();
+    phone.make(change("itemTick", ticked(bins)));
+    expect(phone.state.waiting.count).toBe(1);
+
+    phone.make(change("itemUntick", { itemId: bins, occurrence: "" }));
+
+    expect(phone.state.waiting.count).toBe(0);
+    expect(phone.state.rows.tick.size).toBe(0);
+  });
+
+  it("changes the title of what was added as part of adding it", async () => {
+    phone.goOffline();
+    const [spaceId, trip] = [newId(), newId()];
+    phone.make(change("spaceCreate", { spaceId, name: "Trips", colour: "teal" }));
+    phone.make(itemCreate(trip, spaceId, { title: "Trip" }));
+
+    phone.make(change("itemSetTitle", { itemId: spaceId, title: "Travel" }));
+    const writing = phone.write(trip);
+    writing.type("Porto", 5);
+    writing.leave();
+
+    expect(phone.state.waiting.count).toBe(2);
+    phone.goOnline();
+    await phone.sent();
+    expect(phone.state.rows.item.get(spaceId)?.title).toBe("Travel");
+    expect(phone.words(spaceId)).toEqual(["Porto"]);
+  });
+
+  it("sends a long day's worth in the order it was done", async () => {
+    phone.goOffline();
+    const lines = Array.from({ length: 120 }, (_, index) => `Line ${index}`);
+    for (const text of lines) phone.make(lineCreate(newId(), home, text));
+    expect(phone.state.waiting.count).toBe(120);
+
+    phone.goOnline();
+
+    await bothShow(home, ["Milk", ...lines]);
   });
 
   it("takes the last change when two people moved the same line", async () => {
@@ -662,16 +778,28 @@ describe("a daily limit of the free plan", () => {
 });
 
 describe("the end of a session", () => {
+  const signOut = ({ token }: SignedIn) =>
+    request("/foyer.session.v1.SessionService/SignOut", token, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+
   it("closes its connections, and leaves other sessions'", async () => {
-    const path = "/foyer.session.v1.SessionService/SignOut";
-    const headers = { "Content-Type": "application/json" };
+    expect((await signOut(alex)).status).toBe(200);
 
-    const answer = await request(path, alex.token, { method: "POST", headers, body: "{}" });
-
-    expect(answer.status).toBe(200);
     await phone.shows(({ connection }) => expect(connection).toBe("ended"));
     expect(phone.ended).toBe(true);
     expect(laptop.state.connection).toBe("open");
+  });
+
+  it("ends even when its connections can't be closed", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    vi.spyOn(Documents.prototype, "endSession").mockImplementation(() => {
+      throw new Error("Exceeded allowed duration in Durable Objects free tier.");
+    });
+
+    expect((await signOut(alex)).status).toBe(200);
   });
 
   it("stops a device whose browser someone else signed in on, sending nothing as them", async () => {

@@ -1,7 +1,7 @@
 import { newAppAddress, newId } from "@foyer/shared/documents";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
-import { member, signIn } from "../sign-in";
+import { housemate, member, signIn } from "../sign-in";
 
 const bundleBuildTimeout = 120_000;
 const timeToConnectAgain = 40_000;
@@ -206,6 +206,26 @@ test("a session that ends elsewhere leaves only what wasn't sent, until its memb
   await signIn(page, member, newAppAddress);
   await openNewApp(page);
 
+  await shows(page, "lines", ["Eggs", "Milk"]);
+  await shows(page, "waiting", 0);
+});
+
+test("someone else signing in on the browser neither sees nor sends what its last member did", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const connection = await household(page);
+  const spaceId = await signedInWithASpace(page);
+  await connection.goOffline();
+  await addLine(page, spaceId, "Eggs");
+  await connection.letThrough();
+
+  await signIn(page, housemate, newAppAddress);
+  await openNewApp(page);
+  await shows(page, "connection", "open");
+  expect(await look(page)).toMatchObject({ lines: [], waiting: 0 });
+
+  await signIn(page, member, newAppAddress);
+  await openNewApp(page);
   await shows(page, "lines", ["Eggs", "Milk"]);
   await shows(page, "waiting", 0);
 });
