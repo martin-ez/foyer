@@ -147,8 +147,10 @@ export function changeDraft(act: Act, change: DraftChange): void {
   if (target.case === "item") {
     const before = existing ? itemFields(existing) : create(BudgetDraftItemSchema);
     const item = planned?.item ?? null;
-    const values = withImpliedByKind(act, item, before, target.value);
-    const merged = create(BudgetDraftItemSchema, { ...before, ...winning(act, setAt, values) });
+    const won = winning(act, setAt, valuesSet(target.value));
+    const implied = impliedByKind(act, item, before, won);
+    winning(act, setAt, implied);
+    const merged = create(BudgetDraftItemSchema, { ...before, ...won, ...implied });
     refuseFor(itemProblem(act, item, merged));
     fields = toBinary(BudgetDraftItemSchema, merged);
   } else {
@@ -435,12 +437,7 @@ function whenDue(due: string): BudgetItemValue["when"] {
   return due === "" ? null : { starts: due, ends: "", timeZone: "" };
 }
 
-function withImpliedByKind(
-  act: Act,
-  item: StoredItem | null,
-  before: BudgetDraftItem,
-  incoming: BudgetDraftItem,
-): Partial<BudgetDraftItem> {
+function valuesSet(incoming: BudgetDraftItem): Partial<BudgetDraftItem> {
   const values: Partial<BudgetDraftItem> = {};
   for (const name of itemValues) {
     if (incoming[name] !== undefined) Object.assign(values, { [name]: incoming[name] });
@@ -448,13 +445,23 @@ function withImpliedByKind(
   if (values.title !== undefined) values.title = values.title.trim();
   const rule = values.repeat === undefined ? null : parseRepeat(values.repeat);
   if (rule) values.repeat = formatRepeat(rule);
-  if (values.kind === undefined) return values;
-  const was = valueWith(act.sql, item, before);
-  const now = asBudgetKind(was, values.kind, "");
-  if (values.task === undefined && was.task !== now.task) values.task = now.task;
-  if (values.due === undefined && was.when && !now.when) values.due = "";
-  if (values.repeat === undefined && was.repeat !== now.repeat) values.repeat = now.repeat;
   return values;
+}
+
+function impliedByKind(
+  act: Act,
+  item: StoredItem | null,
+  before: BudgetDraftItem,
+  won: Partial<BudgetDraftItem>,
+): Partial<BudgetDraftItem> {
+  if (won.kind === undefined) return {};
+  const was = valueWith(act.sql, item, before);
+  const now = asBudgetKind(was, won.kind, "");
+  const implied: Partial<BudgetDraftItem> = {};
+  if (won.task === undefined && was.task !== now.task) implied.task = now.task;
+  if (won.due === undefined && was.when && !now.when) implied.due = "";
+  if (won.repeat === undefined && was.repeat !== now.repeat) implied.repeat = now.repeat;
+  return implied;
 }
 
 function itemProblem(act: Act, item: StoredItem | null, fields: BudgetDraftItem): string | null {
@@ -552,8 +559,14 @@ function editItem(act: Act, change: StoredChange, today: string): void {
   const fields = itemFields(change);
   naming(fields.title ?? item.title, () => {
     const setAt = setAtOf(item);
-    const { statement: _, due, position, ...rest } = fields;
-    const won = winning(act, setAt, { ...rest, when: due, place: position });
+    const { title, amount, kind, task, repeat, due, position } = fields;
+    const wonKind = winning(act, setAt, { kind });
+    const keepsKind = kind !== undefined && wonKind.kind === undefined;
+    const won = {
+      ...wonKind,
+      ...winning(act, setAt, { title, amount, place: position }),
+      ...(keepsKind ? {} : winning(act, setAt, { task, repeat, when: due })),
+    };
     const value = valueWith(act.sql, item, { ...won, due: won.when });
     if (value.task && item.task === 0 && value.when) {
       value.when = whenDue(dueFrom(value.when.starts, value.repeat, today));

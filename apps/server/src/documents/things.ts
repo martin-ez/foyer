@@ -220,7 +220,7 @@ export function turnItemIntoLine(act: Act, item: StoredItem): void {
   insert(act.sql, "lines", {
     ...placeOf(item),
     kind: LineKind.TEXT,
-    text: textOf(item.title),
+    text: textOf(item.title.replace(/\s*[\n\r]+\s*/g, " ")),
     seq: act.seq,
   });
 }
@@ -253,7 +253,9 @@ function lineAsItem(act: Act, line: StoredLine): StoredItem | null {
 
 function placeOf(thing: StoredItem | StoredLine) {
   const { id, parent_id, space_id, position, created_by, created_at } = thing;
-  return { id, parent_id, space_id, position, created_by, created_at };
+  const { place } = setAtOf(thing);
+  const set_at = JSON.stringify(place ? { place } : {});
+  return { id, parent_id, space_id, position, created_by, created_at, set_at };
 }
 
 /** Whether an item or a line the member saw is gone for good. */

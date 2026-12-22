@@ -32,10 +32,9 @@ export function move(act: Act, change: Move): void {
   const thing = thingFor(act, change.id);
   if (!thing) return;
   const { table, row } = thing;
+  if (change.parentId === row.id) refuse(insideItself);
   const parent = parentFor(act, change.parentId);
-  if (table === "items" && isInside(act.sql, parent.id, row.id)) {
-    refuse("Something can't go inside itself.");
-  }
+  if (isInside(act.sql, parent.id, row.id)) refuse(insideItself);
   const inBudget = [row, parent].some(({ space_kind }) => space_kind === SpaceKind.BUDGET);
   if (inBudget && parent.id !== row.parent_id) refuse(refusals.inBudget);
 
@@ -134,6 +133,8 @@ export function erase(sql: SqlStorage, now: number): void {
   sql.exec("DELETE FROM lines WHERE deleted_at <= ?", before);
 }
 
+const insideItself = "Something can't go inside itself.";
+
 type Found = { table: "items"; row: StoredItem } | { table: "lines"; row: StoredLine };
 
 function thingFor(act: Act, id: string): Found | null {
@@ -147,12 +148,13 @@ function thingFor(act: Act, id: string): Found | null {
 }
 
 function insideOf(sql: SqlStorage, { table, row }: Found): { items: string[]; lines: string[] } {
-  if (table === "lines") return { items: [], lines: [row.id] };
-  const items = itemsInside(sql, row.id);
+  const inside = itemsInside(sql, row.id);
   const lines = sql
-    .exec<{ id: string }>(`SELECT id FROM lines WHERE parent_id ${inJson}`, JSON.stringify(items))
-    .toArray();
-  return { items, lines: lines.map(({ id }) => id) };
+    .exec<{ id: string }>(`SELECT id FROM lines WHERE parent_id ${inJson}`, JSON.stringify(inside))
+    .toArray()
+    .map(({ id }) => id);
+  if (table === "items") return { items: inside, lines };
+  return { items: inside.filter((id) => id !== row.id), lines: [row.id, ...lines] };
 }
 
 function itemsInside(sql: SqlStorage, id: string): string[] {

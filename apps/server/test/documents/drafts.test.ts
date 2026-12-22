@@ -483,6 +483,29 @@ describe("making a draft the plan", () => {
     });
   });
 
+  it("leaves what a kind means alone when a later change of the kind won", async () => {
+    const rent = await inPlan("Rent", { task: true });
+    const [draftId, applied] = [await newDraft(), await newDraft()];
+    await alex.make(
+      itemChange(draftId, rent, { kind: BudgetKind.DEBT }),
+      itemChange(applied, rent, { kind: BudgetKind.INCOME }),
+    );
+    for (const kind of [BudgetKind.INCOME, BudgetKind.BUDGET]) {
+      expect(await sam.makeAt(Date.now() - minute, itemChange(draftId, rent, { kind }))).toBe(null);
+    }
+    await alex.make(change("budgetSetKind", { itemId: rent, kind: BudgetKind.SUBSCRIPTION }));
+    expect(await sam.makeAt(Date.now() - minute, apply(applied))).toBe(null);
+
+    await alex.sync();
+    expect(changesIn(alex, draftId)[0]?.target.value).toMatchObject({ kind: BudgetKind.DEBT });
+    expect(changesIn(alex, draftId)[0]?.target.value).not.toHaveProperty("task", false);
+    expect(changesIn(alex, draftId)[0]?.target.value).not.toHaveProperty("due", "");
+    expect(alex.items.get(rent)).toMatchObject({
+      task: true,
+      budget: { kind: BudgetKind.SUBSCRIPTION },
+    });
+  });
+
   it("moves on a bill it makes paid by hand whose date has passed", async () => {
     const weekly = { repeat: "FREQ=WEEKLY", due: "2026-12-01" };
     const [water, phone] = [await inPlan("Water", weekly), await inPlan("Phone", weekly)];

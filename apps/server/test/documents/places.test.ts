@@ -128,6 +128,44 @@ describe("moving something", () => {
     expect(alex.rowsOf(second)).toEqual([]);
   });
 
+  it("keeps the move made last when a line turned into an item since, or back", async () => {
+    const [id, other] = [newId(), newId()];
+    await alex.make(itemCreate(other, home), lineCreate(id, home, "Bins"));
+    await alex.make(move(id, other), change("lineTurnIntoItem", { lineId: id, title: "Bins" }));
+    await sam.makeAt(Date.now() - minute, move(id, home));
+    await sam.sync();
+    expect(sam.items.get(id)?.parentId).toBe(other);
+
+    await alex.make(change("itemTurnIntoText", { itemId: id }));
+    await sam.makeAt(Date.now() - minute, move(id, home));
+    await sam.sync();
+    expect(sam.lines.get(id)?.parentId).toBe(other);
+  });
+
+  it("takes along what was deleted inside an item that became text", async () => {
+    const personal = alex.space("Personal");
+    const [id, inside] = [newId(), newId()];
+    await alex.make(itemCreate(id, home), lineCreate(inside, id, "Secret"), remove(inside));
+    await alex.make(change("itemTurnIntoText", { itemId: id }), move(id, personal));
+
+    expect(await alex.make(restore(inside))).toEqual([null]);
+
+    await syncBoth();
+    expect(alex.lines.get(inside)).toMatchObject({ parentId: id, spaceId: personal });
+    expect(sam.has(id)).toBe(false);
+    expect(sam.has(inside)).toBe(false);
+  });
+
+  it("refuses a line into itself, which stays a line", async () => {
+    const id = newId();
+    await alex.make(lineCreate(id, home, "Bins"));
+
+    expect(await alex.make(move(id, id))).toEqual(["Something can't go inside itself."]);
+
+    await alex.sync();
+    expect(alex.lines.has(id)).toBe(true);
+  });
+
   it("keeps something off the rows of a document off them, until it's dropped in one", async () => {
     const [dinner, trip] = [newId(), newId()];
     await alex.make(

@@ -433,6 +433,14 @@ describe("turning an item back into text", () => {
     }
   });
 
+  it("puts a title of several lines on one", async () => {
+    const id = newId();
+    await alex.make(itemCreate(id, home, { title: "Milk\nEggs" }), turn(id));
+
+    await alex.sync();
+    expect(alex.lines.get(id)?.text).toBe("Milk Eggs");
+  });
+
   it("deletes one without a title, which can still be brought back", async () => {
     const id = newId();
     await alex.make(itemCreate(id, home, { title: "" }), turn(id));

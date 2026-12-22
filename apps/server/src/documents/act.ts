@@ -47,7 +47,10 @@ export function first<Row extends Record<string, SqlStorageValue>>(
 
 /** Whether a query finds anything. */
 export function finds(sql: SqlStorage, query: string, ...values: SqlStorageValue[]): boolean {
-  return first(sql, query, ...values) !== null;
+  const { found } = sql
+    .exec<{ found: number }>(`SELECT EXISTS (${query}) AS found`, ...values)
+    .one();
+  return found !== 0;
 }
 
 /** Adds a row to a table. */
