@@ -1,8 +1,7 @@
-import { addDays, daysIn } from "./dates";
+import { addDays, daysIn, isIsoDate } from "./dates";
 import {
   a4Portrait,
   firstDayOfWeek,
-  isIsoDate,
   isIsoMonth,
   monthSquares,
   type PageSize,

@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// What only a budget item has, beside what every item does: money the household plans for. Its date
+// is when it's next due, its rule says how often it comes, and being a task means it's paid by hand
+// rather than automatically. Everything but a Budget has a date, and none has a time.
+message BudgetItem {
+  BudgetKind kind = 1;
+  // How much it comes to each time, in the currency's minor units, such as cents: at most
+  // 10,000,000,000,000, or 0 while nobody has said, which counts as nothing.
+  int64 amount = 2;
+}
+
+// What a budget item is. The Budget's document shows the kinds as sections, in this order.
+enum BudgetKind {
+  BUDGET_KIND_UNSPECIFIED = 0;
+  // Money coming in, such as pay. Never paid by hand.
+  BUDGET_KIND_INCOME = 1;
+  // A bill or another cost, such as rent.
+  BUDGET_KIND_EXPENSE = 2;
+  // A payment towards a debt, such as a credit card.
+  BUDGET_KIND_DEBT = 3;
+  // A subscription, such as a streaming service.
+  BUDGET_KIND_SUBSCRIPTION = 4;
+  // A monthly limit for spending on something, such as groceries, or for saving towards a goal. It
+  // always comes monthly, has no date and is never paid by hand.
+  BUDGET_KIND_BUDGET = 5;
+}
+
+// Changes how much a budget item comes to each time. The change made last wins.
+message BudgetSetAmount {
+  string item_id = 1;
+  // As BudgetItem.amount describes.
+  int64 amount = 2;
+}
+
+// Changes what a budget item is, and so its section. The change made last wins. Income and a Budget
+// stop being paid by hand, and a Budget loses its date and comes monthly.
+message BudgetSetKind {
+  string item_id = 1;
+  BudgetKind kind = 2;
+  // When it's next due, as a plain ISO 8601 date, for a Budget that becomes another kind, which
+  // needs one. Refused unless empty otherwise.
+  string due = 3;
+}
+
+// A Debt's balance on a day, and its yearly rate from then, as a lender's statement gives them.
+// Every one is kept, and devices work a Debt out from its latest on or before a day. A Debt that
+// becomes another kind keeps its statements.
+message DebtStatement {
+  // A UUID version 7, made by the device that set it, or by the household from a draft.
+  string id = 1;
+  string item_id = 2;
+  // The day the balance was true, as a plain ISO 8601 date such as "2026-12-01". Payments due on it
+  // are already taken off the balance.
+  string on = 3;
+  // What was owed at the end of that day, in the currency's minor units: at least 0 and at most
+  // 10,000,000,000,000.
+  int64 balance = 4;
+  // The yearly rate from that day on, in hundredths of a percent, so 1990 is 19.9%: at least 0 and
+  // at most 100,000. Unset to keep the rate of the statement before.
+  optional int32 rate = 5;
+  // The member who set it, and when, by their device's clock. Of two statements on the same day,
+  // the one set later counts, then the one with the larger id.
+  string set_by = 6;
+  google.protobuf.Timestamp set_at = 7;
+}
+
+// Sets a Debt's balance on a day, and if it changed, its yearly rate, by adding a statement.
+message DebtSetStatement {
+  // A new UUID version 7, made by the device, which no statement has had.
+  string statement_id = 1;
+  // A Debt. Refused for any other item.
+  string item_id = 2;
+  // The rest as DebtStatement describes them.
+  string on = 3;
+  int64 balance = 4;
+  optional int32 rate = 5;
+}
+
+// Deletes a statement, whoever set it. Deleting it again has no effect.
+message DebtDeleteStatement {
+  string statement_id = 1;
+}

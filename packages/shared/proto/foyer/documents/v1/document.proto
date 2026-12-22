@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+// Changes to where things are and whether they're there, the same for an item and a line. The
+// household finds which one an id is, since a line can turn into an item and back.
+
+// Moves an item, with everything inside it, or a line, to a place in a document, which can be in
+// another space. Its document and its place change together, and the move made last wins, by the
+// device's clock. Refused for a space, into itself, and into or out of the Budget.
+message Move {
+  // An item or a line.
+  string id = 1;
+  // As ItemCreate.parent_id describes.
+  string parent_id = 2;
+  // As Item.position describes. Empty for the end, or for something that isn't a row of its
+  // document, to stay so.
+  string position = 3;
+}
+
+// Deletes an item, with everything inside it, or a line. It's hidden from everyone at once, and
+// erased after 30 days. Deleting it again has no effect. Refused for a space.
+message Delete {
+  // An item or a line.
+  string id = 1;
+}
+
+// Brings back something deleted in the last 30 days, with what was deleted along with it. Refused,
+// saying why, once it's erased, or when what it was in is deleted. Bringing back something that
+// isn't deleted has no effect.
+message Restore {
+  // An item or a line.
+  string id = 1;
+}

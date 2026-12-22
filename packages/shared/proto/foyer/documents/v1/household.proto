@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+// Someone in the household, as every member sees them.
+message Member {
+  // A UUID version 7, the same one their sessions name.
+  string id = 1;
+  string name = 2;
+  // The name of the colour their ticks and carets are in, such as "blue".
+  string colour = 3;
+}
+
+// What the household shares that isn't in a document.
+message Household {
+  // Its one currency, as an ISO 4217 code such as "USD", or empty until it has one. No device
+  // changes it.
+  string currency = 1;
+  // How its watercolours are mixed, the same for everyone.
+  Paint paint = 2;
+}
+
+// A mix of paint. Each number is from 0 to 1, but for `shuffle`.
+message Paint {
+  // How strong the colours are.
+  double strength = 1;
+  // How far the edges bleed, from crisp.
+  double edges = 2;
+  // How many colours it holds, from one.
+  double colours = 3;
+  // How much one thing's paint differs from another's.
+  double variety = 4;
+  // Which way everything is painted, which shuffling changes: any number, 0 at first.
+  uint32 shuffle = 5;
+}
+
+// Changes the household's mix of paint, as one value. The change made last wins.
+message PaintSet {
+  // As Paint describes.
+  Paint paint = 1;
+}

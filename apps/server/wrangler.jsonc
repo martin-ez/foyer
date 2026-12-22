@@ -12,12 +12,16 @@
   // Off when deployed. The local backend turns them on in .dev.vars, which overrides them.
   "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "" },
   "durable_objects": {
-    "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }]
+    "bindings": [
+      { "name": "HOUSEHOLD", "class_name": "Household" },
+      { "name": "DOCUMENTS", "class_name": "Documents" }
+    ]
   },
   // Where the household's weekly copies are kept. Deploys fail unless the bucket exists.
   "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }],
   "exports": {
-    "Household": { "type": "durable-object", "storage": "sqlite" }
+    "Household": { "type": "durable-object", "storage": "sqlite" },
+    "Documents": { "type": "durable-object", "storage": "sqlite" }
   },
   "previews": {
     "observability": { "enabled": true },
@@ -26,7 +30,10 @@
     // makes copies only with BACKUPS, which previews don't have.
     "r2_buckets": [{ "binding": "COPIES", "bucket_name": "foyer-backups" }],
     "durable_objects": {
-      "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }]
+      "bindings": [
+        { "name": "HOUSEHOLD", "class_name": "Household" },
+        { "name": "DOCUMENTS", "class_name": "Documents" }
+      ]
     }
   }
 }

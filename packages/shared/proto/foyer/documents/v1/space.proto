@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+// What only a space has, beside what every item does. A space is an item with no parent.
+message Space {
+  SpaceKind kind = 1;
+  // The member it's private to, or who made it if it's shared. Empty for the Budget.
+  string owner_id = 2;
+  // Whether everyone in the household sees it, or only its owner.
+  bool shared = 3;
+  // When it was shared: the number of the change that shared it, or 0 if it never was. A device
+  // whose last pull ended before then has none of what's in it, and pulls the whole space.
+  int64 shared_seq = 4;
+  // The name of its colour, such as "sage". Empty for an Inbox.
+  string colour = 5;
+  // Whether it's archived: nothing in it can change until it's restored.
+  bool archived = 6;
+  // Whether its document shows done tasks.
+  bool show_done = 7;
+}
+
+// What a space is. The Inbox and the Budget have fixed rules: neither is renamed, shared, archived
+// or made by a device.
+enum SpaceKind {
+  SPACE_KIND_UNSPECIFIED = 0;
+  // A space someone made, or the one each member starts with.
+  SPACE_KIND_ORDINARY = 1;
+  // Where a member's captures land. Every member has one, which nobody else ever sees.
+  SPACE_KIND_INBOX = 2;
+  // What the household earns, spends and owes, which everyone sees. There's one, and it holds only
+  // budget items, their documents and headings.
+  SPACE_KIND_BUDGET = 3;
+}
+
+// Where a space is in a member's own order. Only that member receives it. A space without one goes
+// after those that have one.
+message SpacePosition {
+  string space_id = 1;
+  // Made as Item.position is.
+  string position = 2;
+}
+
+// Makes a space, private to the member who makes it.
+message SpaceCreate {
+  // A new UUID version 7, made by the device, which no item or line has had.
+  string space_id = 1;
+  // As ItemSetTitle.title describes, but a name another space has is numbered, as in "Garden 2".
+  string name = 2;
+  // As Space.colour describes.
+  string colour = 3;
+}
+
+// Shares a private space with everyone, or makes a shared one private again. Only its owner can,
+// and it's private again only while it holds nothing. Refused for an Inbox and the Budget.
+message SpaceSetShared {
+  string space_id = 1;
+  bool shared = 2;
+}
+
+// Changes a space's colour, for everyone who sees it. The change made last wins. Refused for an
+// Inbox, which has none.
+message SpaceSetColour {
+  string space_id = 1;
+  string colour = 2;
+}
+
+// Archives a space, which leaves the menu and can't change, or restores it. The change made last
+// wins. Refused for an Inbox and the Budget.
+message SpaceSetArchived {
+  string space_id = 1;
+  bool archived = 2;
+}
+
+// Shows or hides the done tasks in a space's document, for everyone who sees it. The change made
+// last wins. Refused for an Inbox and the Budget.
+message SpaceSetShowDone {
+  string space_id = 1;
+  bool show_done = 2;
+}
+
+// Changes where a space is in the member's own order, which nobody else sees. The change made last
+// wins.
+message SpaceSetPosition {
+  string space_id = 1;
+  // As SpacePosition.position describes.
+  string position = 2;
+}

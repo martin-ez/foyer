@@ -1,0 +1,197 @@
+import { create } from "@bufbuild/protobuf";
+import { timestampMs } from "@bufbuild/protobuf/wkt";
+import { isId, paintProblem } from "@foyer/shared/documents";
+import {
+  type Change,
+  type ChangeResult,
+  ChangeResultSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/change_pb";
+import type { PaintSet } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
+import { type Act, first, Refusal, refuse, refuseFor, wins } from "./act";
+import { deleteStatement, setAmount, setBudgetKind, setStatement } from "./budget";
+import {
+  applyDraft,
+  changeDraft,
+  createDraft,
+  discardDraft,
+  draftFromVersion,
+  renameDraft,
+  undoDraftChange,
+  undoDraftStatement,
+} from "./drafts";
+import {
+  createItem,
+  setIcon,
+  setRepeat,
+  setTask,
+  setTitle,
+  setWhen,
+  tick,
+  turnIntoText,
+  untick,
+} from "./items";
+import { createLine, setKind, setText, turnIntoItem } from "./lines";
+import { move, remove, restore } from "./places";
+import {
+  createSpace,
+  nextSeq,
+  setArchived,
+  setColour,
+  setPosition,
+  setShared,
+  setShowDone,
+} from "./spaces";
+import { setAtOf } from "./things";
+
+const day = 24 * 60 * 60 * 1000;
+
+/** How long the household remembers what became of a change, to answer it the same way again. */
+export const changesRemembered = 90 * day;
+
+/** Applies a member's changes in order, each on its own, or with those of the same action next to
+ *  it, all or none, and says what became of each. One sent before gets the same answer again. */
+export function applyChanges(
+  storage: DurableObjectStorage,
+  memberId: string,
+  changes: readonly Change[],
+  now: number,
+): ChangeResult[] {
+  const { sql } = storage;
+  sql.exec("DELETE FROM changes WHERE received_at <= ?", now - changesRemembered);
+  return actionsIn(changes).flatMap((action) => {
+    const answered = action.map(({ changeId }) => outcomeOf(sql, changeId));
+    if (answered.every((outcome) => outcome !== null)) return answered;
+    try {
+      return storage.transactionSync(() =>
+        action.map((change, index) => answered[index] ?? applyOne(sql, memberId, change, now)),
+      );
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return storage.transactionSync(() =>
+        action.map(
+          ({ changeId }, index) =>
+            answered[index] ?? remember(sql, changeId, now, { refused: error.message }),
+        ),
+      );
+    }
+  });
+}
+
+function actionsIn(changes: readonly Change[]): Change[][] {
+  const actions: Change[][] = [];
+  for (const change of changes) {
+    const last = actions.at(-1);
+    if (last && change.actionId !== "" && last[0]?.actionId === change.actionId) last.push(change);
+    else actions.push([change]);
+  }
+  return actions;
+}
+
+function applyOne(sql: SqlStorage, memberId: string, change: Change, now: number): ChangeResult {
+  const { changeId, at } = change;
+  if (!isId(changeId)) refuse("A change's id must be a UUID version 7.");
+  if (!at) return refuse("A change must say when it was made.");
+  const seq = nextSeq(sql);
+  const act = { sql, memberId, at: Math.min(timestampMs(at), now), changeId, now, seq };
+  applyValue(act, change.change);
+  return remember(sql, changeId, now, { seq });
+}
+
+function outcomeOf(sql: SqlStorage, changeId: string): ChangeResult | null {
+  const known = first<{ seq: number; refused: string | null }>(
+    sql,
+    "SELECT seq, refused FROM changes WHERE id = ?",
+    changeId,
+  );
+  if (!known) return null;
+  return resultOf(changeId, known.refused === null ? known : { refused: known.refused });
+}
+
+type Outcome = { seq: number } | { refused: string };
+
+function remember(sql: SqlStorage, id: string, now: number, outcome: Outcome): ChangeResult {
+  if (isId(id)) {
+    const refused = "refused" in outcome ? outcome.refused : null;
+    const seq = "seq" in outcome ? outcome.seq : 0;
+    sql.exec(
+      "INSERT OR IGNORE INTO changes (id, received_at, seq, refused) VALUES (?, ?, ?, ?)",
+      id,
+      now,
+      seq,
+      refused,
+    );
+  }
+  return resultOf(id, outcome);
+}
+
+function resultOf(changeId: string, outcome: Outcome): ChangeResult {
+  return create(ChangeResultSchema, {
+    changeId,
+    result:
+      "seq" in outcome
+        ? { case: "seq", value: BigInt(outcome.seq) }
+        : { case: "refused", value: outcome.refused },
+  });
+}
+
+type Known = Extract<Change["change"], { case: string }>;
+
+const appliers: { [Each in Known as Each["case"]]: (act: Act, change: Each["value"]) => void } = {
+  itemCreate: createItem,
+  itemSetTitle: setTitle,
+  itemSetTask: setTask,
+  itemSetWhen: setWhen,
+  itemSetRepeat: setRepeat,
+  itemSetIcon: setIcon,
+  itemTick: tick,
+  itemUntick: untick,
+  itemTurnIntoText: turnIntoText,
+  lineCreate: createLine,
+  lineSetText: setText,
+  lineSetKind: setKind,
+  lineTurnIntoItem: turnIntoItem,
+  move: move,
+  delete: remove,
+  restore: restore,
+  spaceCreate: createSpace,
+  spaceSetShared: setShared,
+  spaceSetColour: setColour,
+  spaceSetArchived: setArchived,
+  spaceSetShowDone: setShowDone,
+  spaceSetPosition: setPosition,
+  paintSet: setPaint,
+  budgetSetAmount: setAmount,
+  budgetSetKind: setBudgetKind,
+  debtSetStatement: setStatement,
+  debtDeleteStatement: deleteStatement,
+  draftCreate: createDraft,
+  draftRename: renameDraft,
+  draftChange: changeDraft,
+  draftUndoChange: undoDraftChange,
+  draftUndoStatement: undoDraftStatement,
+  draftDiscard: discardDraft,
+  draftApply: applyDraft,
+  draftFromVersion: draftFromVersion,
+};
+
+function applyValue(act: Act, change: Change["change"]): void {
+  if (change.case === undefined) refuse("The household doesn't know this kind of change.");
+  const apply = appliers[change.case] as (act: Act, value: Known["value"]) => void;
+  apply(act, change.value);
+}
+
+function setPaint(act: Act, change: PaintSet): void {
+  const { paint } = change;
+  if (!paint) refuse("A mix of paint has five numbers.");
+  const { strength, edges, colours, variety, shuffle } = paint;
+  const value = { strength, edges, colours, variety, shuffle };
+  refuseFor(paintProblem(value));
+  const setAt = setAtOf(act.sql.exec<{ set_at: string }>("SELECT set_at FROM household").one());
+  if (!wins(act, setAt, "paint")) return;
+  act.sql.exec(
+    "UPDATE household SET paint = ?, set_at = ?, seq = ?",
+    JSON.stringify(value),
+    JSON.stringify(setAt),
+    act.seq,
+  );
+}

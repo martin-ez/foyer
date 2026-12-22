@@ -5,12 +5,17 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const repeatsBudgetAndIds = [
+const rulesOfBoth = [
   "packages/shared/src/budget",
   "packages/shared/src/dates",
   "packages/shared/src/debt",
   "packages/shared/src/id",
+  "packages/shared/src/jpeg",
+  "packages/shared/src/order",
   "packages/shared/src/repeat",
+  "packages/shared/src/space-colour",
+  "packages/shared/src/space-name",
+  "packages/shared/src/time",
 ];
 
 const signingIn = [
@@ -32,12 +37,7 @@ const runningTheChecks = [
   "apps/client/web-checks/sign-in",
 ];
 
-const shared = [
-  ...repeatsBudgetAndIds,
-  ...signingIn,
-  ...readingCloudflaresUsage,
-  ...runningTheChecks,
-];
+const shared = [...rulesOfBoth, ...signingIn, ...readingCloudflaresUsage, ...runningTheChecks];
 
 const usesBoth = [
   "apps/client/index",

@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "foyer/documents/v1/budget.proto";
+import "foyer/documents/v1/item.proto";
+import "foyer/documents/v1/line.proto";
+import "google/protobuf/timestamp.proto";
+
+// A draft of the Budget: changes the household tries without changing the plan, which devices lay
+// over the plan as it is now. Every member sees and changes each one. Making it the plan closes it,
+// and throwing it away deletes it with its changes.
+message BudgetDraft {
+  // A UUID version 7, made by the device that made it.
+  string id = 1;
+  // Trimmed, never blank, and at most 100 Unicode code points.
+  string name = 2;
+  // The member who made it, and when, by their device's clock.
+  string made_by = 3;
+  google.protobuf.Timestamp made_at = 4;
+  // When it was made the plan, by the clock of the device that made it so, or unset while it's
+  // open. A closed draft keeps its changes, and changes no more.
+  google.protobuf.Timestamp closed_at = 5;
+}
+
+// What a draft changes in one item or line of the Budget, or one it adds. A draft has at most one
+// for each item or line.
+message BudgetDraftChange {
+  // A UUID version 7, made by the household.
+  string id = 1;
+  string draft_id = 2;
+  // The item or line it changes, or for one the draft adds, the id it takes when the draft is made
+  // the plan. While what it changes is deleted from the plan, it's left out of what the draft does.
+  string target_id = 3;
+  BudgetDraftChangeKind change = 4;
+  // What it adds or changes, with only the values the draft sets. A removal says which with one
+  // that sets none.
+  oneof target {
+    BudgetDraftItem item = 5;
+    BudgetDraftLine line = 6;
+  }
+}
+
+// What a draft does to an item or a line.
+enum BudgetDraftChangeKind {
+  BUDGET_DRAFT_CHANGE_KIND_UNSPECIFIED = 0;
+  // Adds a new one, which the plan doesn't have.
+  BUDGET_DRAFT_CHANGE_KIND_ADD = 1;
+  // Changes some of its values.
+  BUDGET_DRAFT_CHANGE_KIND_EDIT = 2;
+  // Takes it out of the plan, with what's under it.
+  BUDGET_DRAFT_CHANGE_KIND_REMOVE = 3;
+}
+
+// The values of a budget item that a draft sets, as Item and BudgetItem describe them. One the
+// draft leaves as the plan has it is unset.
+message BudgetDraftItem {
+  optional string title = 1;
+  // Becoming Income or a Budget sets `task` too, and becoming a Budget, `due` and `repeat`, as
+  // BudgetSetKind does.
+  optional BudgetKind kind = 2;
+  optional int64 amount = 3;
+  optional string repeat = 4;
+  // When it's next due, as a plain ISO 8601 date, or empty for a Budget, which has none.
+  optional string due = 5;
+  optional bool task = 6;
+  optional string position = 7;
+  // For a Debt: what becomes a new statement of it when the draft is made the plan.
+  BudgetDraftStatement statement = 8;
+}
+
+// A Debt's balance on a day, and its yearly rate from then, as DebtStatement describes them.
+message BudgetDraftStatement {
+  string on = 1;
+  int64 balance = 2;
+  optional int32 rate = 3;
+}
+
+// The values of a line that a draft sets, as Line describes them. One the draft leaves as the plan
+// has it is unset.
+message BudgetDraftLine {
+  optional LineKind kind = 1;
+  optional string text = 2;
+  optional string position = 3;
+  // Only for a line the draft adds, which never moves: the budget item whose document it's in, or
+  // empty for the top of the Budget, with the kind whose section it's in.
+  string parent_id = 4;
+  BudgetKind budget_kind = 5;
+}
+
+// An earlier plan: the Budget as it was just before a draft was made the plan. Every one is kept,
+// and putting one back opens a new draft of the differences to it.
+message BudgetVersion {
+  // A UUID version 7, made by the household.
+  string id = 1;
+  // The draft that was made the plan, and its name then.
+  string draft_id = 2;
+  string draft_name = 3;
+  // The member who made the draft the plan, and when, by their device's clock.
+  string made_by = 4;
+  google.protobuf.Timestamp made_at = 5;
+  BudgetPlan plan = 6;
+}
+
+// The Budget's plan at a moment: its items, its lines, at its top and in its items' documents, and
+// each Debt's latest statement, with the one before that gives a rate when the latest keeps the
+// rate before.
+message BudgetPlan {
+  repeated Item items = 1;
+  repeated Line lines = 2;
+  repeated DebtStatement statements = 3;
+}
+
+// Opens a new draft over the plan, with no changes yet.
+message DraftCreate {
+  // A new UUID version 7, made by the device, which no draft has had.
+  string draft_id = 1;
+  // Trimmed, then refused if blank or over 100 Unicode code points.
+  string name = 2;
+}
+
+// Renames an open draft. The change made last wins. Renaming one thrown away has no effect.
+message DraftRename {
+  string draft_id = 1;
+  // As DraftCreate.name describes.
+  string name = 2;
+}
+
+// Adds, changes or removes an item or a line in an open draft, merging into what the draft already
+// does to it: each value's change made last wins. Refused in a draft that was made the plan, and
+// with no effect in one thrown away.
+message DraftChange {
+  string draft_id = 1;
+  // An item or a line of the Budget, or for an add, a new UUID version 7, made by the device, which
+  // none has had. Removing what the draft adds takes the add back.
+  string target_id = 2;
+  BudgetDraftChangeKind change = 3;
+  // As BudgetDraftChange.target describes. What the draft makes of it must be something the Budget
+  // can hold.
+  oneof target {
+    BudgetDraftItem item = 4;
+    BudgetDraftLine line = 5;
+  }
+}
+
+// Takes back what an open draft does to an item or a line, so the draft leaves it as the plan has
+// it. An add is taken back with the lines the draft adds under it.
+message DraftUndoChange {
+  string draft_id = 1;
+  string target_id = 2;
+}
+
+// Takes back only the statement an open draft sets for a Debt.
+message DraftUndoStatement {
+  string draft_id = 1;
+  string item_id = 2;
+}
+
+// Throws an open draft away, deleting it and its changes. Refused for one that was made the plan.
+message DraftDiscard {
+  string draft_id = 1;
+}
+
+// Makes an open draft the plan and closes it, keeping the plan before as an earlier plan. Its
+// changes apply all or none, but for those to what was deleted since. Making it the plan again, or
+// one thrown away, has no effect.
+message DraftApply {
+  string draft_id = 1;
+  // The device's today, as a plain ISO 8601 date: a bill the draft makes paid by hand, whose due
+  // date is before it, moves on to its next one on or after it.
+  string today = 2;
+}
+
+// Opens a new draft that puts an earlier plan back: it adds again, with new ids, what the plan
+// lost, removes what it gained, and changes what differs, but for due dates that only moved on by
+// their rule. A Debt's statements come back only when it's added again.
+message DraftFromVersion {
+  // As DraftCreate's.
+  string draft_id = 1;
+  string version_id = 2;
+  string name = 3;
+  // As DraftApply.today describes: due dates the earlier plan has before it move on.
+  string today = 4;
+}
