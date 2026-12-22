@@ -320,8 +320,31 @@ export class Calendars {
       .toArray();
     for (const { refresh_token, tries } of due) {
       if (this.#budget.left <= 0) break;
-      this.#afterRevoking(refresh_token, tries, await this.#ask(() => revokeAccess(refresh_token)));
+      const revoked = await this.#revokeUnlessConnectedAgain(refresh_token);
+      this.#afterRevoking(refresh_token, tries, revoked);
     }
+  }
+
+  async #revokeUnlessConnectedAgain(
+    refreshToken: string,
+  ): Promise<GoogleAnswer<null> | OutOfCalls> {
+    if (this.#connectedMembers().length > 0) {
+      const client = calendarClient();
+      if (!client) return { failed: "Google isn't set up" };
+      const held = await this.#ask(() => refreshAccess(client, refreshToken));
+      if (!("ok" in held)) return held;
+      if (this.#isConnected(held.ok.subject)) return { ok: null };
+    }
+    return this.#ask(() => revokeAccess(refreshToken));
+  }
+
+  #isConnected(googleSubject: string | null): boolean {
+    const connected = this.#storage.sql.exec(
+      `SELECT 1 FROM google_connections JOIN members ON members.id = google_connections.member_id
+       WHERE members.google_subject = ? AND google_connections.state = 'connected'`,
+      googleSubject,
+    );
+    return connected.toArray().length > 0;
   }
 
   #afterRevoking(

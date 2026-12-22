@@ -135,11 +135,12 @@ export async function grantedAccessFor(
  *  access, or that it failed for another reason, which may pass. */
 export type GoogleAnswer<T> = { ok: T } | { revoked: true } | { failed: string };
 
-/** A new access token for the access a refresh token holds, or that Google no longer accepts it. */
+/** A new access token for the access a refresh token holds, with Google's id for the account that
+ *  gave it when Google says, or that Google no longer accepts it. */
 export async function refreshAccess(
   client: GoogleClient,
   refreshToken: string,
-): Promise<GoogleAnswer<{ accessToken: string; expiresAt: number }>> {
+): Promise<GoogleAnswer<{ accessToken: string; expiresAt: number; subject: string | null }>> {
   const response = await askGoogleSafely(
     new Request(tokenEndpoint, {
       method: "POST",
@@ -159,10 +160,13 @@ export async function refreshAccess(
     if (error === "invalid_grant") return { revoked: true };
   }
   if (!ok.ok) return { failed: `Google answered ${ok.status} to a refresh` };
-  return { ok: accessIn((await ok.json()) as TokenAnswer) };
+  const refreshed = (await ok.json()) as TokenAnswer;
+  const { sub } = typeof refreshed.id_token === "string" ? readIdToken(refreshed.id_token) : {};
+  return { ok: { ...accessIn(refreshed), subject: typeof sub === "string" ? sub : null } };
 }
 
-/** Revokes a token and the access it belongs to, so Google stops accepting any of its tokens. */
+/** Revokes all the access a token's account gave Foyer, so Google stops accepting every token it
+ *  gave for that account so far, those of a newer connection included. */
 export async function revokeAccess(token: string): Promise<GoogleAnswer<null>> {
   const response = await askGoogleSafely(
     new Request(revocationEndpoint, {

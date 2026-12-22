@@ -62,6 +62,8 @@ export class FakeGoogle {
   down = false;
   /** While true, Google refuses every event it's asked to create or change as invalid. */
   refusingEvents = false;
+  /** While true, Google refreshes access without saying whose it is. */
+  refreshingWithoutAccount = false;
   /** How many revocations Google has answered since the last reset. */
   revocationsAnswered = 0;
   readonly #grants = new Map<string, Holder>();
@@ -74,7 +76,8 @@ export class FakeGoogle {
   }
 
   /** Stops accepting every access given to an account so far, as when its owner removes Foyer's
-   *  access in their Google account: only the access given to `household` when it's named. */
+   *  access in their Google account or any one of its tokens is revoked: only the access given to
+   *  `household` when it's named. */
   revokeAccessOf(subject: string, household?: string): void {
     for (const [grant, holder] of this.#grants) {
       if (gaveTo(holder, subject, household)) this.#revoked.add(grant);
@@ -224,6 +227,7 @@ export class FakeGoogle {
     this.#revoked.clear();
     this.down = false;
     this.refusingEvents = false;
+    this.refreshingWithoutAccount = false;
     this.revocationsAnswered = 0;
   }
 
@@ -301,17 +305,13 @@ export class FakeGoogle {
       if (!granted) return Response.json({ error: "invalid_grant" }, { status: 400 });
       const grant = newId();
       this.#grants.set(grant, granted);
-      const idToken = [{ alg: "none" }, idClaims(granted.subject, form.get("client_id") ?? "")]
-        .map((part) => encode(JSON.stringify(part)))
-        .concat("fake-signature")
-        .join(".");
       return Response.json({
         access_token: token("access", granted, grant),
         expires_in: accessLifetimeSeconds,
         refresh_token: token("refresh", granted, grant),
         scope: granted.scope,
         token_type: "Bearer",
-        id_token: idToken,
+        id_token: idToken(granted.subject, form.get("client_id") ?? ""),
       });
     }
     if (form.get("grant_type") === "refresh_token") {
@@ -321,6 +321,9 @@ export class FakeGoogle {
         access_token: token("access", held, held.grant),
         expires_in: accessLifetimeSeconds,
         token_type: "Bearer",
+        ...(!this.refreshingWithoutAccount && {
+          id_token: idToken(held.subject, form.get("client_id") ?? ""),
+        }),
       });
     }
     return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
@@ -333,6 +336,7 @@ export class FakeGoogle {
       return Response.json({ error: "invalid_token" }, { status: 400 });
     }
     this.#revoked.add(read.grant);
+    this.revokeAccessOf(read.subject, read.household);
     return new Response(null, { status: 200 });
   }
 
@@ -879,6 +883,13 @@ function notFound(): Response {
 
 function invalid(message: string): Response {
   return Response.json({ error: { code: 400, message } }, { status: 400 });
+}
+
+function idToken(subject: string, clientId: string): string {
+  return [{ alg: "none" }, idClaims(subject, clientId)]
+    .map((part) => encode(JSON.stringify(part)))
+    .concat("fake-signature")
+    .join(".");
 }
 
 function idClaims(subject: string, clientId: string) {
