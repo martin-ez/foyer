@@ -30,6 +30,26 @@ After that:
 - `pnpm update-golden-images` saves the current page drawings as the new golden images, for when a drawing changes on purpose.
 - `pnpm --filter @foyer/client check-web`, `pnpm --filter @foyer/client check-web-export`, `pnpm --filter @foyer/client check-motion`, `pnpm --filter @foyer/client check-ios-bundle` and `pnpm --filter @foyer/client check-ios-simulator` check the app as a whole, as [Checking the app](#checking-the-app) explains.
 
+## Adding packages
+
+How to add a package depends on whether its version has to fit the app's Expo SDK:
+
+- **A package that needs React Native or the Expo SDK,** such as `expo-crypto`, is added to the app with `expo install`, which picks the version that works with the app's SDK:
+
+  ```bash
+  pnpm --filter @foyer/client exec expo install expo-crypto
+  ```
+
+- **Any other package,** such as Vitest, a development tool, or `@connectrpc/connect`, which the app and the backend share, goes in the catalog in `pnpm-workspace.yaml`, so that the whole workspace uses one version. This adds it to the catalog, unless it's already there, and to the package's `package.json` as `catalog:`:
+
+  ```bash
+  pnpm --filter @foyer/server add --save-catalog --save-dev vitest
+  ```
+
+  Leave out `--save-dev` for a package the code uses as it runs. To update one, change its version in `pnpm-workspace.yaml` and run `pnpm install`.
+
+When Expo's SDK also names a version of a package in the catalog, as it does for TypeScript, add the package to `expo.install.exclude` in `apps/client/package.json`, so that `expo install --check` doesn't ask for the SDK's version instead of the catalog's.
+
 ## Checking the app
 
 The tests check pieces of code on their own. More checks look at the app as a whole, to check your work before asking for review. CI runs none of them: they're tools to use when a change calls for one, as `AGENTS.md` and [the web checks' README](../apps/client/web-checks/README.md) say.
