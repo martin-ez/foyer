@@ -6,7 +6,7 @@ appId: io.github.martin-ez.foyer
 - launchApp:
     clearState: true
     arguments:
-      --initialUrl: http://localhost:8081
+      --initialUrl: ${EXPO_SERVER}
       -EXDevMenuIsOnboardingFinished: true
       -EXDevMenuShowsAtLaunch: false
       -EXDevMenuShowFloatingActionButton: false

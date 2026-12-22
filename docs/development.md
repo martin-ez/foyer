@@ -19,7 +19,7 @@ After that:
 - `pnpm --filter @foyer/client web` runs Expo's development server for the web app. Open the web app at the local backend's address, `http://localhost:8787`, which forwards the app's pages to Expo, so that the web app and the backend share one address as they do when deployed.
 - `pnpm --filter @foyer/client export-web` exports the web app as static files, into `apps/client/dist`, as deploys do, with the service worker that keeps them on each device, as [Deploying](deploying.md#the-web-app) explains. To try the export at the local backend's address, remove `WEB_APP_DEV_SERVER` from `.dev.vars` and run `pnpm --filter @foyer/server exec wrangler dev`, which serves the export as the deployed Worker does. The browser then keeps the export's files: once the backend forwards to Expo's development server again, the next open shows the export for a moment, then reloads into the development server's app.
 - `pnpm --filter @foyer/client ios` builds the iPad app and runs it on a simulator. It needs Xcode and CocoaPods, as [The iPad simulator](#the-ipad-simulator) explains. The iPad app calls the local backend unless `EXPO_PUBLIC_BACKEND_URL` names another one.
-- `pnpm generate` writes the TypeScript for the contracts again, unless what's in `src/gen/` was written from the same contracts, Buf configuration and generator versions, so scripts that start at the same moment on up-to-date code, such as `dev` and `web`, leave it untouched. To write it afresh anyway, delete `packages/shared/src/gen/`. `pnpm install` only generates it when it has dependencies to install, so after pulling or switching branches it can be stale. The scripts that run, check or ship the code generate it first, so they never use stale code: `pnpm typecheck` and `pnpm check`; each package's `test` and the app's `update-golden-images`, whether run from the root or with `--filter`; the scripts that start the backend and the app, `dev`, `web`, `start` and `ios`; the iPad bundle check; and the `preview` and `deploy` scripts. Run it yourself when a `.proto` file changes while the servers are already running, or for your editor. There is nothing to commit.
+- `pnpm generate` writes the TypeScript for the contracts again, unless what's in `src/gen/` was written from the same contracts, Buf configuration and generator versions, so scripts that start at the same moment on up-to-date code, such as `dev` and `web`, leave it untouched. To write it afresh anyway, delete `packages/shared/src/gen/`. `pnpm install` only generates it when it has dependencies to install, so after pulling or switching branches it can be stale. The scripts that run, check or ship the code generate it first, so they never use stale code: `pnpm typecheck` and `pnpm check`; each package's `typecheck` and `test`, and the app's `update-golden-images`, whether run from the root or with `--filter`; the scripts that start the backend and the app, `dev`, `web`, `start` and `ios`; the iPad bundle check; and the `preview` and `deploy` scripts. Run it yourself when a `.proto` file changes while the servers are already running, or for your editor. There is nothing to commit.
 - `pnpm check` runs the type checks, linting and formatting checks that CI runs, including Buf's on the contracts, the check that the app's design values are written only where they belong, and the one that keeps the two apps apart.
 - `pnpm check-apps-apart` fails when today's app uses the new app's code or the new app uses today's, and names each line that does. The parts both may use, such as signing in, are listed at the top of `scripts/check-apps-apart.mjs`.
 - `pnpm --filter @foyer/shared check-breaking` checks that changes to the contracts don't break apps or data made with the contracts on your local `main` branch. CI runs it against `main` for every pull request.
@@ -39,7 +39,7 @@ The tests check pieces of code on their own. More checks look at the app as a wh
   - `check-web web-checks/documents` runs only the new app's checks, and `check-motion motion-checks/documents` and `check-open open-checks/documents` do the same for its moves and its opening.
   - A check whose behaviour doesn't depend on the screen, such as how a change syncs or what a form refuses, is tagged `oneViewport`, from `web-checks/browser.ts`, and runs in the iPad's viewport only. `CHECK_EVERY_VIEWPORT=1` runs those in the phone's viewport too, such as for a screenshot.
   - It generates the contracts' TypeScript first, so the two servers it starts find it up to date and neither replaces it while the other reads it. Then it starts Expo's development server, or reuses one already running, and a backend of its own at `http://localhost:8788`, which keeps a household for each check, empty when the check starts. It never reuses the backend at `http://localhost:8787`, so the household you try the app in stays as it was. The checks' backend keeps its storage in `apps/server/.wrangler/web-checks`, which it empties when it starts, and forwards the app's pages to Expo's server as the usual backend does, so the two can share it.
-  - Playwright waits until `http://localhost:8788` answers 200, which it does only once Expo's server is up, and stops the servers it started when it's done. A run fails at the start, saying `http://localhost:8788 is already used`, if something else already listens on 8788, such as another run.
+  - Playwright waits until `http://localhost:8788` answers 200, which it does only once Expo's server is up, and stops the servers it started when it's done. A run fails at the start, saying `http://localhost:8788 is already used`, if something else already listens on 8788, such as another run. Another checkout's run needs [ports of its own](#beside-another-checkout).
   - A run that's stopped before it's done, such as a command that ran out of time, can leave the servers it started running. The next run reuses Expo's server, but fails at the start on the checks' backend. Stop the checks' backend, then check that nothing listens on 8788 any more. The brackets keep `pkill` from matching the shell it runs in, whose own command line holds the pattern:
 
     ```bash
@@ -77,6 +77,36 @@ The tests check pieces of code on their own. More checks look at the app as a wh
 - **The iPad app's bundle:** `pnpm --filter @foyer/client check-ios-bundle` builds the JavaScript the iPad app runs, compiled for Hermes, into a temporary folder that it deletes afterwards. It fails on code that doesn't build for iOS, such as a broken import in a file only the iPad app uses, and needs no Mac. It takes about 30 seconds.
 
 - **On the iPad simulator:** `pnpm --filter @foyer/client check-ios-simulator` runs the Maestro flows in `apps/client/ios-checks/` on the iPad simulator. It needs a Mac, as [The iPad simulator](#the-ipad-simulator) explains.
+
+### Beside another checkout
+
+Another checkout on the same computer, such as another session's worktree, can already hold the usual ports. The web checks and the iPad simulator's use whichever Expo server answers, so they would run that checkout's code instead of yours, with no sign of it, and the checks' own backends can't start. `curl -si http://localhost:8081/status` names the folder that the server there runs, as `X-React-Native-Project-Root`. Give your checkout ports of its own with these variables:
+
+- **`RCT_METRO_PORT`** is the port of Expo's development server, 8081 unless it's set. Expo reads it too: `web`, `start` and `ios` start the server there, and never move to another port by themselves.
+- **`CHECKS_BACKEND_PORT`** is the port of the backend that `check-web`, `check-web-export`, `check-motion` or `check-open` starts for itself, 8788 to 8791 in that order unless it's set.
+- **`EXPO_PUBLIC_BACKEND_URL`** is the address of the local backend that the iPad app calls, `http://localhost:8787` unless it's set. The iPad simulator's checks use the same one.
+
+The web checks need the first two, and the checks of the exported app only the second:
+
+```bash
+RCT_METRO_PORT=8091 CHECKS_BACKEND_PORT=8798 pnpm --filter @foyer/client check-web capture
+```
+
+The iPad simulator's checks need the first and the last, for Expo's server and for the checks alike, and a simulator of their own, since each has one Foyer installed. Start the backend, then the app, then run the checks:
+
+```bash
+pnpm --filter @foyer/server dev --port 8797
+```
+
+```bash
+RCT_METRO_PORT=8091 EXPO_PUBLIC_BACKEND_URL=http://localhost:8797 pnpm --filter @foyer/client ios --device <udid>
+```
+
+```bash
+RCT_METRO_PORT=8091 EXPO_PUBLIC_BACKEND_URL=http://localhost:8797 pnpm --filter @foyer/client check-ios-simulator --device <udid> ios-checks
+```
+
+To open the web app at that backend's address too, start the backend with `--var WEB_APP_DEV_SERVER:http://localhost:8091` as well.
 
 ## The iPad simulator
 

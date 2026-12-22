@@ -1,11 +1,11 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
+import { checksBackendAt, expoServerAddress } from "./web-checks/addresses";
 import { browser, viewports } from "./web-checks/browser";
 import { checksHouseholdMembers } from "./web-checks/sign-in";
 
-const checksBackendPort = 8788;
-const backend = `http://localhost:${checksBackendPort}`;
-const webDevServer = "http://localhost:8081";
+const backend = checksBackendAt(8788);
+const webDevServer = expoServerAddress();
 
 const checksStorage = ".wrangler/web-checks";
 const checksSettings = {
@@ -19,9 +19,9 @@ const checksVars = Object.entries(checksSettings)
   .map(([name, value]) => `--var '${name}:${value}'`)
   .join(" ");
 
-/** Checks the web app in a browser, in an iPad's and a phone's viewport, against a backend of the
- *  checks' own that keeps an empty household for each check, of the checks' members, with its own
- *  settings whatever `.dev.vars` says. Starts Expo's server, or reuses one already running. */
+/** Checks the web app in an iPad's and a phone's viewport, against a backend of the checks' own,
+ *  with an empty household for each check and its own settings whatever `.dev.vars` says. Starts
+ *  Expo's server on `RCT_METRO_PORT`, which Expo reads too, or reuses the one already there. */
 export default defineConfig({
   testDir: "web-checks",
   testMatch: "*.check.ts",
@@ -37,7 +37,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `rm -rf ${checksStorage} && pnpm dev --port ${checksBackendPort} --persist-to ${checksStorage} ${checksVars}`,
+      command: `rm -rf ${checksStorage} && pnpm dev --port ${new URL(backend).port} --persist-to ${checksStorage} ${checksVars}`,
       cwd: path.join(__dirname, "../server"),
       url: backend,
       reuseExistingServer: false,
