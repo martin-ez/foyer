@@ -25,16 +25,25 @@ if (unset.length > 0) {
   );
 }
 
-/** Runs the backend's tests in the Workers runtime. Wrangler still loads .dev.vars and says so, but
- *  every setting the backend reads is set here and overrides it, so the tests never use its values. */
+/** Runs the backend's tests in the Workers runtime, and its scripts' tests in Node. Wrangler still
+ *  loads .dev.vars and says so, but every setting the backend reads is set here and overrides it, so
+ *  the tests never use its values. */
 export default defineConfig({
-  plugins: [
-    cloudflareTest({
-      wrangler: { configPath: wranglerConfigPath },
-      miniflare: {
-        assets: { directory: "./test/web-app" },
-        bindings: settingsInPlaceOfDevVars,
+  test: {
+    projects: [
+      {
+        plugins: [
+          cloudflareTest({
+            wrangler: { configPath: wranglerConfigPath },
+            miniflare: {
+              assets: { directory: "./test/web-app" },
+              bindings: settingsInPlaceOfDevVars,
+            },
+          }),
+        ],
+        test: { name: "backend", include: ["test/**/*.test.ts"] },
       },
-    }),
-  ],
+      { test: { name: "scripts", include: ["scripts/**/*.test.mjs"] } },
+    ],
+  },
 });
