@@ -81,10 +81,9 @@ message LineSetText {
   // What the line said, on this device, when its person changed it. These words come too late when
   // it says something else by now, is deleted, or another device holds it.
   optional string was = 3;
-  // Where words that come too late are kept: a new UUID version 7, made by the device, for a line
-  // under this one, inside it if it has become an item, or in the member's Inbox when there's no
-  // such place left. Once that line is there, later changes with this id are to it. Empty to have
-  // them refused instead.
+  // A new UUID version 7, made by the device, for a line that keeps words that come too late: under
+  // this one, inside it if it's an item by now, or in the member's Inbox when neither is left. Later
+  // changes with this id are to that line. Empty to have late words refused instead.
   string kept_as_id = 4;
 }
 

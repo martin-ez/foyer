@@ -62,10 +62,9 @@ message Company {
   bool own = 2;
 }
 
-// This device's person is writing in a line, or in an item's title, which is then theirs until
-// they've typed nothing for a minute. Sent when the caret comes in, and again on typing after a
-// minute without. Saving the line holds it for another minute, as this does. A device holds one
-// line at a time. The household answers with Holds, and one another device holds isn't taken.
+// This device's person is writing in a line, or in an item's title: the one line it holds, until
+// they've typed and saved nothing for a minute. Sent when the caret comes in, and on typing after
+// it was let go. Doesn't take a line another device holds. The household answers with Holds.
 message Hold {
   string line_id = 1;
 }

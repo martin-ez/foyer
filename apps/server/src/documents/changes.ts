@@ -49,9 +49,8 @@ const day = 24 * 60 * 60 * 1000;
 export const changesRemembered = 90 * day;
 
 /** Applies a member's changes in order, each on its own, or with those of the same action next to
- *  it, all or none, and says what became of each. One sent before gets the same answer again. Those
- *  that would touch what's written in a line another device holds wait, with those that build on
- *  them. */
+ *  it, all or none, and says what became of each. One sent before gets the same answer again. One
+ *  that needs a line another device holds waits, with those that build on it. */
 export function applyChanges(
   storage: DurableObjectStorage,
   memberId: string,

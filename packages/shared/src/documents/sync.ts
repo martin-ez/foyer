@@ -42,10 +42,9 @@ export function pictureAt(path: string): { pictureId: string; file: PictureFile 
   return pictureId && file ? { pictureId, file: file as PictureFile } : null;
 }
 
-/** Whether a change can't wait on the device for a connection: sharing a space, and changing the
- *  Budget's plan, but for ticking its bills. `inPlan` says whether an item or a line is at the top
- *  of the Budget. Changing words that are already there needs one too, which a device knows from
- *  what it hasn't sent. */
+/** Whether a change can't wait on the device for a connection, whatever else waits there: sharing a
+ *  space, and changing the Budget's plan, but for ticking its bills. `inPlan` says whether an item
+ *  or a line is at the top of the Budget. */
 export function needsConnection(change: ChangeValue, inPlan: (id: string) => boolean): boolean {
   switch (change.case) {
     case "itemTick":
