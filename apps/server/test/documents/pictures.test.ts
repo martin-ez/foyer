@@ -33,7 +33,6 @@ afterEach(async () => {
   await reset();
 });
 
-/** A file the store takes for a JPEG of a size. */
 function jpeg(width: number, height: number, bytes = 64): Uint8Array {
   const file = new Uint8Array(bytes);
   file.set([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 8, height >> 8, height & 0xff]);

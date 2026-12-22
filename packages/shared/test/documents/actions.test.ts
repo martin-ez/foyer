@@ -26,7 +26,6 @@ const line = (id: string, position: string, kind = LineKind.TEXT, text = id): Li
 
 const rowsOf = (items: Item[], lines: Line[]) => documentRows(home, items, lines);
 
-/** The order of a document's rows once some changes to it are made. */
 function orderAfter(rows: readonly DocumentRow[], changes: readonly ChangeValue[]): string[] {
   const positions = new Map(rows.map(({ id, position }) => [id, position]));
   for (const { case: kind, value } of changes) {

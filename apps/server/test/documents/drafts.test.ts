@@ -52,7 +52,6 @@ type Values = {
   due?: string;
 };
 
-/** Adds a budget item to the plan: an Expense of 100 a month unless it says otherwise. */
 async function inPlan(title: string, values: Values = {}): Promise<string> {
   const {
     kind = BudgetKind.EXPENSE,

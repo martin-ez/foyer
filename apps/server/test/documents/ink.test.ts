@@ -35,7 +35,6 @@ afterEach(async () => {
   await reset();
 });
 
-/** Stores a drawing with one stroke in an item's document, or in a space when there's no item. */
 async function draw(spaceId: string, itemId = "") {
   const drawing = {
     id: newId(),

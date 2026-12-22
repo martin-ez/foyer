@@ -43,7 +43,6 @@ const remove = (id: string) => change("delete", { id });
 
 const restore = (id: string) => change("restore", { id });
 
-/** Makes a task with a tick, and in it a line and an item that holds another line. */
 async function makeTree(device: Device, parentId: string) {
   const [task, line, inner, innerLine] = [newId(), newId(), newId(), newId()];
   const made = [
