@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { addToBudget, householdMonth } from "../web-checks/budget";
-import { inView, openHousehold, restingMiddleOf, tap, test } from "./motion";
+import { test } from "./measure";
+import { inView, openHousehold, restingMiddleOf, tap } from "./motion";
 
 let filled = false;
 

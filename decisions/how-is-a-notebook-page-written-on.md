@@ -1,6 +1,8 @@
 # How is a notebook page written on?
 Decided in #762, #763, #770, #823 and #917
 
+**Holds only for today's app.** It's replaced in the new one, which has no notebooks (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** changing what a finger, a mouse, a pen or a keyboard does on a notebook page or a Calendar day page, or putting controls on or around one.
 
 **Answer:**

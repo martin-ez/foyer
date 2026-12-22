@@ -1,6 +1,8 @@
 # How do people move around Foyer?
 Decided in #334, #336, #355, #358, #359, #361, #440, #446, #447, #454, #469, #573, #579, #580, #581, #606, #619, #620, #622, #623, #640, #669, #763, #766, #770, #773 and #880
 
+**Holds only for today's app.** It's replaced in the new one, which has no cards (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** building a view or a way into or out of one, opening or closing anything, moving between cards, days or pages, adding a gesture, or showing changes from other devices.
 
 **Answer:**

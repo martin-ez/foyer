@@ -1,6 +1,8 @@
 # What does the Notebook show?
 Decided in #29, #329, #335, #362, #588 and #590
 
+**Holds only for today's app.** It's replaced in the new one, where a note is a document like any other and there are no notebooks (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** building a space's or the Inbox's notebook, listing notes anywhere, or deciding where a new note goes and which page a notebook opens on.
 
 **Answer:**

@@ -1,6 +1,8 @@
 # Where do calendar events live?
 Decided in #13, #25, #26, #56, #60, #72, #155, #163, #165, #230, #329, #732 and #772
 
+**Holds only for today's app.** It's replaced in the new one, which has one Foyer calendar in each person's own Google account instead of one for each space (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** showing, creating, moving or storing events, reading repeating events, keeping events in step with Google, archiving or restoring a space, asking Google for access, showing a member's other calendars, or handling a member who leaves the household.
 
 **Answer:**

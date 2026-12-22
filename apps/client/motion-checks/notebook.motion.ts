@@ -15,7 +15,8 @@ import {
   stickOnNotebookPage,
 } from "../web-checks/notes";
 import { stickerOf } from "../web-checks/tasks";
-import { openHousehold, restingBoxOf, spaces, tap, test, untilStill } from "./motion";
+import { test, untilStill } from "./measure";
+import { openHousehold, restingBoxOf, spaces, tap } from "./motion";
 
 test.beforeEach(async ({ page }) => {
   await openHousehold(page);

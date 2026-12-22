@@ -26,14 +26,25 @@ pnpm --filter @foyer/client check-web-export             # check the web app as 
 pnpm --filter @foyer/client check-motion                 # measure how smoothly the web app moves
 pnpm --filter @foyer/client check-ios-bundle             # build the iPad app's bundle
 pnpm --filter @foyer/client check-ios-simulator          # check the iPad app on the simulator, on a Mac
-pnpm check                                               # type checks, lint, formatting and design values
+pnpm check                                               # type checks, lint, formatting, design values and the two apps apart
 pnpm format                                              # fix formatting and import order
 pnpm update-golden-images                                # save page drawings that changed on purpose
 ```
 
 Run `pnpm check` before declaring any task done.
 
+## Two apps
+
+The new app is built beside today's, as the root `AGENTS.md` explains. This file is about today's app, except where it says otherwise. What it says of Expo, of Skia, of moving smoothly, of the web and of tests holds for both.
+
+- **The new app's code** is in `src/documents/`, with its tests in `test/documents/` and its checks in `documents/` under `web-checks/`, `motion-checks/` and `open-checks/`.
+- **It starts on its own.** `index.web.tsx` starts one app or the other by the page's address, and loads only that one. Nothing in today's app links to the new one.
+- **It uses none of today's app,** its design and its helpers for checks included. When it needs something today's app has, write it again for the new app, as its boards show it. A part goes on the list in `scripts/check-apps-apart.mjs` only when it fits both as it is, such as working out repeats, and never when it's a view, a store or sync. A shared part never uses the new app's code.
+- **It imports from the shared package** through `@foyer/shared/documents`, which also passes on the shared parts it needs.
+
 ## Where things are
+
+These are the folders of today's app.
 
 - `src/app/`: Expo Router's routes. Every file there is a screen and `_layout.tsx` files define navigators; keep everything else out. Import `Link`, `router` and `useLocalSearchParams` from `expo-router`.
 - `src/shell/`: the frame around the views, shown by `src/app/(household)/_layout.tsx`, and what every view shares, such as layers, sheets and today.
@@ -55,6 +66,8 @@ A file with a `.web.ts` or `.web.tsx` sibling runs only on the iPad, so the web 
 ## The design
 
 Views follow the design's boards, which the root `AGENTS.md` says where to find.
+
+The new app's `src/documents/design/` is to it what `src/design/` is to today's app: the only place a value is written, which `pnpm check` checks in both. The rest of this section is about today's app.
 
 - `src/design/` is the only place a colour, a font, a type size, a spacing, a corner, a line width or a move's duration, curve or spring is written. A value the boards add goes into `tokens.ts` first, under a name that says what it's for, and only when no token is close. Layout, such as a field's least width or a panel's share of the window, stays in its view. `pnpm check` fails on values written anywhere else (`scripts/check-design-values.mjs`).
 - Text takes one of the kinds in `text` from `styles.ts`, which fixes its family, weight, size and colour; `textState` changes one of them for text that's done, an alert, chosen or reversed.

@@ -8,6 +8,8 @@ CI doesn't run the web checks, and no change needs them to pass: they're a tool,
 
 Each file is named after the part of the app it checks, such as `capture`, `notebook` or `calendar-month`, and each check's name says what it does, such as "moves a task in its list by dragging it". Search the checks for the words of the flow you changed, such as `grep -n "repeat" apps/client/web-checks/*.check.ts`, and run only what you find, by file name or with `--grep "<name>"`. Never run them all: that takes over 20 minutes, longer than a command may run in a cloud session's foreground.
 
+The new app's checks are in `documents/`, and open it at its own address, `/new`. They use `browser.ts`, `screenshot.ts` and `sign-in.ts`, and none of the other helpers, which know today's app. Run only them with `check-web web-checks/documents`.
+
 ## When a check fails
 
 If it fails because your change changed its flow on purpose, update the check, or delete it if the flow is gone, in the same pull request. If it fails on something your change doesn't touch, the check may be out of date or flaky: search the open issues for its name, file it if it isn't there, and carry on, rather than fix it on the spot or rerun it until it passes.
@@ -24,6 +26,7 @@ Add one only for a flow that's easy to break unnoticed and hard to confirm any o
 - **Tasks:** a check that adds tasks can work on a personal space of its own, made by `openSpaceOfItsOwn` from `tasks.ts`. `sameMemberOnAnotherDevice` opens the same space in another tab.
 - **Another device:** what another tab shows after a change goes through `expectOnAnotherDevice` from `another-device.ts`, which waits longer than Playwright's default. If it still times out, look at its trace, kept with `--trace retain-on-failure`: a delay that long is a bug to file, not a timing to wait out.
 - **Who is on a page:** a check that counts them meets on a page no other check opens, such as a day page a year ahead: every check opens on the Calendar's day and is counted there.
+- **Waiting for a change to be saved:** wait on what shows it, with Playwright's own `expect`, or with `expect.poll` and short, even `intervals`, such as `[100]`. Its usual intervals grow to a second, so each wait can lose up to that long.
 - **Something moving,** such as a marker gliding: record until it has arrived and ask for one position on the way, not a number of frames: a busy machine draws fewer.
 - **Finding things:** by role and text, as a person would, such as `getByRole("button", { name: "Sign out" })`, never by the page's structure or styles, which change as views follow the design. A list's rows are list items. The view under an open layer is hidden from screen readers, so `getByRole` finds only the top layer's buttons.
 - **Screenshots:** save what a check shows with `saveScreenshot` from `screenshot.ts`, into `screenshots/`.

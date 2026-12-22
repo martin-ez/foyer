@@ -20,7 +20,7 @@ Each move's trace is kept in `results/<viewport>/<move>.json`: load it in Chrome
 
 ## Budgets
 
-A move whose worst gap passes its budget fails. The budget is `gapBudget` in `motion.ts`, 50 ms, past which a person sees the page jump. A move that stutters more today has a budget of its own for the viewport where it does, in its `budget`: a debt to pay off. A move's worst gap moves by up to a fifth from one run to the next, and further when its stutter is one long task that lands inside the move or just after it, so set a budget a fifth above the most it has measured in two runs. Lower it when a change makes the move smoother, and take it away once the move keeps to 50 ms. Never raise a budget to let a change through: find what the change made slower.
+A move whose worst gap passes its budget fails. The budget is `gapBudget` in `measure.ts`, 50 ms, past which a person sees the page jump. A move that stutters more today has a budget of its own for the viewport where it does, in its `budget`: a debt to pay off. A move's worst gap moves by up to a fifth from one run to the next, and further when its stutter is one long task that lands inside the move or just after it, so set a budget a fifth above the most it has measured in two runs. Lower it when a change makes the move smoother, and take it away once the move keeps to 50 ms. Never raise a budget to let a change through: find what the change made slower.
 
 The budgets hold where the browser draws on the computer's GPU, as phones and iPads do, which the report names first. Without a GPU, as in a cloud session, Chromium draws WebGL in software, where copying a page's Skia canvas to the screen takes tens of milliseconds, about twenty times a GPU's: there, compare a change against `main` instead.
 
@@ -40,6 +40,10 @@ It opens a tab of its own in the phone's Chrome, at its own speed, and closes it
 
 ## Writing a move
 
-`measure(name, { prepare, act, arrived })` from `motion.ts` measures one. `prepare` sets the move up, untimed, such as opening the view it starts from, and `act` makes it with the touch or the finger's moves that start it and nothing else, so the move's time is the app's alone. `arrived` expects where the move ends, so a move that went nowhere fails rather than measuring nothing. `tap` and `slide` touch as a finger does.
+`measure(name, { prepare, act, arrived })`, from the `test` in `measure.ts`, measures one. `prepare` sets the move up, untimed, such as opening the view it starts from, and `act` makes it with the touch or the finger's moves that start it and nothing else, so the move's time is the app's alone. `arrived` expects where the move ends, so a move that went nowhere fails rather than measuring nothing. `tap` and `slide` from `motion.ts` touch as a finger does.
 
 Every move in a viewport works on the same household, filled once at the start with the spaces and tasks in `spaces`, so a move that changes it, such as ticking a task, uses its own tasks.
+
+## The new app's moves
+
+The new app's moves are in `documents/`, measured in the same viewports with the same budget, and open it at its own address. They use `measure.ts` and never `motion.ts`, which knows today's app: move what both need into `measure.ts`. Run only them with `check-motion motion-checks/documents`.

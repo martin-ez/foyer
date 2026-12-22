@@ -22,17 +22,15 @@ import {
   stickerOf,
   viewTitle,
 } from "../web-checks/tasks";
+import { sizeOf, test, untilStill } from "./measure";
 import {
   captureTasks,
   inView,
   openHousehold,
   restingBoxOf,
   restingMiddleOf,
-  sizeOf,
   slide,
   tap,
-  test,
-  untilStill,
 } from "./motion";
 
 test.beforeEach(async ({ page }) => {

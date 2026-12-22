@@ -1,6 +1,8 @@
 # What does a sticker's position mean?
 Decided in #10, #27, #28, #60, #148, #152, #320, #333, #345, #434, #436, #528, #558, #724, #770, #772, #825 and #955
 
+**Holds only for today's app.** It's replaced in the new one, which has no stickers (`how-is-foyer-being-rebuilt-around-documents.md`).
+
 **Applies when:** placing, moving or laying out stickers on any page, or drawing the calendar's days, weeks and months.
 
 **Answer:**

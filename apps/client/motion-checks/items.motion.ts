@@ -20,18 +20,16 @@ import {
   spaceMenu,
   taskLine,
 } from "../web-checks/tasks";
+import { sizeOf, test, untilStill } from "./measure";
 import {
   inView,
   openHousehold,
   restingBoxOf,
   restingMiddleOf,
   showCards,
-  sizeOf,
   slide,
   spaces,
   tap,
-  test,
-  untilStill,
 } from "./motion";
 
 const task = spaces.House[0];

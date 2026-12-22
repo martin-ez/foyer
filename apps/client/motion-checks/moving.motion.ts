@@ -9,16 +9,15 @@ import {
   titleHandle,
 } from "../web-checks/moving";
 import { viewTitle } from "../web-checks/tasks";
+import { sizeOf, test } from "./measure";
 import {
   inView,
   openHousehold,
   restingBoxOf,
   restingMiddleOf,
   showCards,
-  sizeOf,
   slide,
   tap,
-  test,
 } from "./motion";
 
 test.beforeEach(async ({ page }) => {

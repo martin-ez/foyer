@@ -1,4 +1,5 @@
 import "expo";
+import { isNewAppAddress } from "@foyer/shared/documents";
 import { LoadSkiaWeb } from "react-native-skia/lib/module/web";
 import { keepAppFiles } from "./src/shell/app-files";
 import { loadFirstView, openHomeAddress } from "./src/shell/first-view";
@@ -17,4 +18,5 @@ export async function startWebApp() {
   keepAppFiles();
 }
 
-startWebApp();
+if (isNewAppAddress(window.location.pathname)) import("./src/documents/start");
+else startWebApp();

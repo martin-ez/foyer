@@ -74,6 +74,45 @@ describe("signing in with Google", () => {
     expect(session.member).toMatchObject({ name: "Alex" });
   });
 
+  it.each(["/new", "/new/calendar?span=week.1&date=2026-12-22"])(
+    "returns to the web app's page %s when it's asked to, with a session cookie",
+    async (page) => {
+      const { returned } = await signInWithGoogle(member, { page });
+
+      expect(locationOf(returned).toString()).toBe(`${backendUrl}${page}`);
+      expect(sessionCookieSetBy(returned)).toBeDefined();
+    },
+  );
+
+  it.each([
+    "https://elsewhere.example/new",
+    "//elsewhere.example/new",
+    "/\\elsewhere.example/new",
+    "javascript:alert(1)",
+    `/${"a".repeat(2000)}`,
+  ])("returns to the web app's first page rather than to %s", async (page) => {
+    const { returned } = await signInWithGoogle(member, { page });
+
+    expect(locationOf(returned).toString()).toBe(`${backendUrl}/`);
+  });
+
+  it("stays on its own site for a page whose path looks like another site", async () => {
+    const { returned } = await signInWithGoogle(member, { page: "/.//elsewhere.example" });
+
+    expect(locationOf(returned).origin).toBe(backendUrl);
+  });
+
+  it("returns to the page it was asked to with why it refused someone", async () => {
+    const { returned } = await signInWithGoogle(
+      { ...member, email: "someone@example.com" },
+      { page: "/new" },
+    );
+
+    expect(locationOf(returned).toString()).toBe(
+      `${backendUrl}/new?sign-in-error=not-in-household`,
+    );
+  });
+
   it("returns to the iPad app with a one-time code it exchanges for a session token", async () => {
     const { returned } = await signInWithGoogle(member, { app: "ipad" });
     const redirect = locationOf(returned);
@@ -234,6 +273,14 @@ describe("signing in without Google, on the local backend", () => {
     expect(cookieSetBy(returned, "foyer_session")?.secure).toBeUndefined();
     const session = await sessionClient().getSession({}, { headers: { Cookie: cookie } });
     expect(session.member).toMatchObject({ name: "member" });
+  });
+
+  it("returns to the web app's page it's asked to", async () => {
+    const returned = await requestBackend(
+      `${localBackendUrl}/auth/dev?email=member@example.com&return=/new`,
+    );
+
+    expect(locationOf(returned).toString()).toBe(`${localBackendUrl}/new`);
   });
 
   it("returns to the iPad app with a one-time code", async () => {
