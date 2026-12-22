@@ -11,7 +11,7 @@
   "scripts": {
     "generate": "node scripts/generate.mjs",
     "postinstall": "node scripts/generate.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "pnpm run generate && tsc --noEmit",
     "lint-contracts": "buf lint && buf format --diff --exit-code",
     "format-contracts": "buf format --write",
     "check-breaking": "buf breaking --against '../../.git#branch=main,subdir=packages/shared'",
