@@ -1,0 +1,51 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Messages, named } from "../../src/documents/frame/messages";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("Messages", () => {
+  it("shows a message for five seconds", () => {
+    const messages = new Messages();
+    messages.say("It's in Home");
+    vi.advanceTimersByTime(4900);
+    expect(messages.shown.get()?.words).toBe("It's in Home");
+    vi.advanceTimersByTime(200);
+    expect(messages.shown.get()).toBeNull();
+  });
+
+  it("shows a new message in place of the last, for as long as any", () => {
+    const messages = new Messages();
+    messages.say("One");
+    vi.advanceTimersByTime(4000);
+    messages.say("Two");
+    vi.advanceTimersByTime(4000);
+    expect(messages.shown.get()?.words).toBe("Two");
+  });
+
+  it("puts back what the message is about, once", () => {
+    const messages = new Messages();
+    const undo = vi.fn();
+    messages.say("It's in Home", undo);
+    messages.undo();
+    messages.undo();
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(messages.shown.get()).toBeNull();
+  });
+});
+
+describe("named", () => {
+  it("quotes a name", () => {
+    expect(named("Buy ribbon")).toBe("“Buy ribbon”");
+  });
+
+  it("cuts a long one", () => {
+    expect(named("Ask the insurance company whether the leak is covered")).toBe(
+      "“Ask the insurance compan…”",
+    );
+  });
+});

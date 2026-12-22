@@ -1,0 +1,193 @@
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { syncCloseCodes } from "@foyer/shared/documents";
+import {
+  DeviceMessageSchema,
+  type HouseholdMessage,
+  HouseholdMessageSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  Connection,
+  type ConnectionState,
+  type SocketEvents,
+} from "../../src/documents/sync/connection";
+
+const second = 1000;
+const minute = 60 * second;
+const hour = 60 * minute;
+const evening = Date.UTC(2026, 11, 22, 21);
+
+let sockets: FakeSocket[];
+let states: ConnectionState[];
+let received: HouseholdMessage["message"]["case"][];
+let connection: Connection;
+
+class FakeSocket {
+  readonly sent: (string | Uint8Array)[] = [];
+  closed = false;
+
+  constructor(readonly events: SocketEvents) {}
+
+  welcome(): void {
+    const value = { memberId: "alex", generation: "one" };
+    const welcome = create(HouseholdMessageSchema, { message: { case: "welcome", value } });
+    this.events.opened();
+    this.events.received(toBinary(HouseholdMessageSchema, welcome));
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: evening });
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  sockets = [];
+  states = [];
+  received = [];
+  const openSocket = (_: string, events: SocketEvents) => {
+    const socket = new FakeSocket(events);
+    sockets.push(socket);
+    return {
+      send: (data: string | Uint8Array) => socket.sent.push(data),
+      close: () => {
+        socket.closed = true;
+      },
+    };
+  };
+  connection = new Connection("phone", openSocket, {
+    received: (message) => received.push(message.case),
+    changed: (state) => states.push(state),
+  });
+  connection.open();
+});
+
+afterEach(() => {
+  connection.end();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function latest(): FakeSocket {
+  const socket = sockets.at(-1);
+  if (!socket) throw new Error("No connection was opened.");
+  return socket;
+}
+
+describe("a connection", () => {
+  it("is open once the household welcomes the device, and carries messages both ways", () => {
+    expect(connection.send({ case: "letGo", value: {} })).toBe(false);
+
+    latest().welcome();
+
+    expect(states).toEqual(["open"]);
+    expect(received).toEqual(["welcome"]);
+    expect(connection.send({ case: "hold", value: { lineId: "milk" } })).toBe(true);
+    const sent = fromBinary(DeviceMessageSchema, latest().sent[0] as Uint8Array);
+    expect(sent.message).toMatchObject({ case: "hold", value: { lineId: "milk" } });
+  });
+
+  it("is opened again when it drops, waiting longer each time, up to half a minute", () => {
+    const waits = [1, 2, 4, 8, 16, 30, 30].map((wait) => wait * second);
+    for (const [tries, wait] of waits.entries()) {
+      latest().events.closed(1006);
+      expect(connection.state).toBe("lost");
+      vi.advanceTimersByTime(wait - 1);
+      expect(sockets).toHaveLength(tries + 1);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(tries + 2);
+    }
+  });
+
+  it("starts again from short waits only after it has lasted", () => {
+    latest().events.closed(1006);
+    vi.advanceTimersByTime(second);
+    latest().welcome();
+    latest().events.closed(1006);
+    vi.advanceTimersByTime(2 * second - 1);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    latest().welcome();
+    vi.advanceTimersByTime(30 * second);
+
+    latest().events.closed(1006);
+    vi.advanceTimersByTime(second);
+
+    expect(sockets).toHaveLength(4);
+  });
+
+  it("is tried at once when asked, instead of after the wait", () => {
+    latest().events.closed(1006);
+
+    connection.open();
+
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(10 * second);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("is given up when the household doesn't answer in time", () => {
+    vi.advanceTimersByTime(15 * second);
+
+    expect(latest().closed).toBe(true);
+    expect(connection.state).toBe("lost");
+  });
+
+  it("is given up when the household goes silent, but not while it answers", () => {
+    latest().welcome();
+    for (let passed = 0; passed < 5; passed += 1) {
+      vi.advanceTimersByTime(30 * second);
+      expect(latest().sent.at(-1)).toBe("ping");
+      latest().events.received("pong");
+    }
+    expect(connection.state).toBe("open");
+
+    vi.advanceTimersByTime(90 * second);
+
+    expect(sockets[0]?.closed).toBe(true);
+    expect(connection.state).toBe("lost");
+  });
+
+  it("isn't opened again once nobody is signed in", () => {
+    latest().events.closed(syncCloseCodes.signedOut);
+
+    connection.open();
+    vi.advanceTimersByTime(hour);
+
+    expect(connection.state).toBe("ended");
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("rests until it's asked to open, whatever its old socket still says", () => {
+    const old = latest();
+    old.welcome();
+
+    connection.rest();
+    old.events.closed(1006);
+    vi.advanceTimersByTime(hour);
+
+    expect(old.closed).toBe(true);
+    expect(sockets).toHaveLength(1);
+    connection.open();
+    expect(sockets).toHaveLength(2);
+  });
+});
+
+describe("a daily limit", () => {
+  it("is waited out until midnight UTC", () => {
+    latest().welcome();
+    latest().events.closed(syncCloseCodes.limitReached);
+    expect(connection.state).toBe("limited");
+
+    vi.advanceTimersByTime(3 * hour - 1);
+    expect(sockets).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("is tried again in minutes when it hasn't lifted just after midnight", () => {
+    vi.setSystemTime(evening + 3 * hour + minute);
+    latest().events.closed(syncCloseCodes.limitReached);
+
+    vi.advanceTimersByTime(5 * minute);
+
+    expect(sockets).toHaveLength(2);
+  });
+});

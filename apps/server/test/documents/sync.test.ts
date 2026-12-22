@@ -44,8 +44,8 @@ async function bothShow(parentId: string, words: string[]): Promise<void> {
 }
 
 function holds(app: OpenApp) {
-  const { household, item, line, tick, spacePosition } = app.state.rows;
-  const sorted = [item, line, tick, spacePosition].map((rows) =>
+  const { household, item, line, tick, occurrence, spacePosition } = app.state.rows;
+  const sorted = [item, line, tick, occurrence, spacePosition].map((rows) =>
     [...rows].sort(([a], [b]) => (a < b ? -1 : 1)),
   );
   return { paint: household?.paint, sorted };
@@ -425,6 +425,43 @@ describe("without a connection", () => {
       },
     ],
     [
+      "ticking a task again and again until its dates run out, and unticking the last",
+      ({ bins }) => [
+        change("itemSetWhen", { itemId: bins, when: { starts: "2026-12-22" } }),
+        change("itemSetRepeat", { itemId: bins, repeat: "FREQ=DAILY;COUNT=3", repeatFrom: 1 }),
+        change("itemTick", { ...ticked(bins), occurrence: "2026-12-22" }),
+        change("itemTick", { ...ticked(bins), occurrence: "2026-12-23", today: "2026-12-23" }),
+        change("itemUntick", { itemId: bins, occurrence: "2026-12-22" }),
+        change("itemTick", { ...ticked(bins), occurrence: "2026-12-24", today: "2026-12-24" }),
+      ],
+    ],
+    [
+      "moving, skipping and putting back single dates",
+      ({ garden }) => [
+        change("itemSetWhen", { itemId: garden, when: { starts: "2026-12-22" } }),
+        change("itemSetRepeat", { itemId: garden, repeat: "FREQ=WEEKLY", repeatFrom: 1 }),
+        change("occurrenceSet", {
+          itemId: garden,
+          occurrence: "2026-12-29",
+          when: { starts: "2026-12-30" },
+        }),
+        change("occurrenceSet", { itemId: garden, occurrence: "2027-01-05", skipped: true }),
+        change("occurrenceSet", { itemId: garden, occurrence: "2027-01-05" }),
+      ],
+    ],
+    [
+      "making one date an item of its own, and deleting what it's a date of",
+      ({ garden }) => {
+        const own = { seriesId: garden, occurrence: "2026-12-29" };
+        return [
+          change("itemSetWhen", { itemId: garden, when: { starts: "2026-12-22" } }),
+          change("itemSetRepeat", { itemId: garden, repeat: "FREQ=WEEKLY", repeatFrom: 1 }),
+          itemCreate(newId(), home, { title: "Prune", when: { starts: "2026-12-29" }, ...own }),
+          change("delete", { id: garden }),
+        ];
+      },
+    ],
+    [
       "putting a space away, and changing the paint",
       () => [
         change("paintSet", { paint: { strength: 0.5, edges: 0.2, colours: 1, variety: 0 } }),
@@ -518,6 +555,55 @@ describe("without a connection", () => {
     await phone.sent();
     expect(phone.state.rows.item.get(spaceId)?.title).toBe("Travel");
     expect(phone.words(spaceId)).toEqual(["Porto"]);
+  });
+
+  it("keeps a date that became an item, whatever then happens to what it's a date of", async () => {
+    phone.goOffline();
+    const [swimming, own] = [newId(), newId()];
+    const when = { starts: "2026-12-22" };
+    phone.make(
+      itemCreate(swimming, home, { title: "Swim", when, repeat: "FREQ=WEEKLY", repeatFrom: 1 }),
+    );
+    const oneDate = { seriesId: swimming, occurrence: "2026-12-29" };
+    phone.make(
+      itemCreate(own, home, { title: "Race", when: { starts: "2026-12-29" }, ...oneDate }),
+    );
+
+    phone.make(change("itemSetTitle", { itemId: swimming, title: "Swimming" }));
+    const title = (app: OpenApp, id: string) => app.state.rows.item.get(id)?.title;
+    expect([swimming, own].map((id) => title(phone, id))).toEqual(["Swimming", "Race"]);
+    phone.make(change("delete", { id: swimming }));
+
+    phone.goOnline();
+    await phone.sent();
+    expect(phone.refused).toEqual([]);
+    await laptop.shows(() => expect(title(laptop, own)).toBe("Race"));
+    expect(title(laptop, swimming)).toBeUndefined();
+  });
+
+  it("skips a date for good when the item it became is deleted before it's sent", async () => {
+    const swimming = newId();
+    const when = { starts: "2026-12-22" };
+    phone.make(
+      itemCreate(swimming, home, { title: "Swim", when, repeat: "FREQ=WEEKLY", repeatFrom: 1 }),
+    );
+    await phone.sent();
+    phone.goOffline();
+    const own = newId();
+    const oneDate = { seriesId: swimming, occurrence: "2026-12-29" };
+    phone.make(
+      itemCreate(own, home, { title: "Race", when: { starts: "2026-12-29" }, ...oneDate }),
+    );
+
+    phone.make(change("delete", { id: own }));
+
+    phone.goOnline();
+    await phone.sent();
+    await laptop.shows(({ rows }) =>
+      expect([...rows.occurrence.values()]).toMatchObject([
+        { itemId: swimming, occurrence: "2026-12-29", skipped: true },
+      ]),
+    );
   });
 
   it("sends a long day's worth in the order it was done", async () => {

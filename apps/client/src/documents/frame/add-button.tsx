@@ -1,0 +1,36 @@
+import { Pressable } from "react-native";
+import { stylesFrom } from "../design/design";
+import { Picture } from "../design/picture";
+import { inertWhen, unseen } from "../design/views";
+
+/** The button that adds something, which stays where it is as pages move under it. */
+export function AddButton({ shown, onPress }: { shown: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      {...inertWhen(!shown)}
+      role="button"
+      aria-label="Add something"
+      onPress={onPress}
+      style={({ pressed }) => [styles.add, pressed && styles.pressed, !shown && unseen]}
+    >
+      <Picture icon="add" line="strong" tone="onInk" />
+    </Pressable>
+  );
+}
+
+const useStyles = stylesFrom(({ colours, edges, grow, sizes, spacing }) => ({
+  add: {
+    position: "absolute",
+    right: spacing.page,
+    bottom: edges.bottom,
+    width: sizes.add,
+    height: sizes.add,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: sizes.add,
+    backgroundColor: colours.ink,
+    boxShadow: `0 ${grow(3)}px ${grow(10)}px ${colours.shadow}`,
+  },
+  pressed: { transform: [{ scale: 0.96 }] },
+}));

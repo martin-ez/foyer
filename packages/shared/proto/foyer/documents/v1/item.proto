@@ -30,13 +30,14 @@ message Item {
   // When it is, or unset for no date. Never set on a space.
   When when = 7;
   // The rule it repeats by, as an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=TU", or empty when it
-  // doesn't. Something that repeats has a date, but for a Budget in the Budget: a task's is its
-  // current occurrence.
+  // doesn't. Something that repeats has a date, the first it's on, but for a Budget in the Budget. A
+  // task's moves on as it's ticked, and the dates its rule counts go down with it.
   string repeat = 8;
   // Where a repeating task's next date comes from. Unspecified when it doesn't repeat.
   RepeatFrom repeat_from = 9;
-  // For one occurrence of something that repeats, changed on its own: the item it's an occurrence
-  // of, and the day it was, as a plain ISO 8601 date. Both are empty for everything else.
+  // For one occurrence of something that repeats, made an item of its own, which the other skips: the
+  // item it's an occurrence of, which may be gone, and the day that one's rule has it on, as a plain
+  // ISO 8601 date. Both are empty for everything else.
   string series_id = 10;
   string occurrence = 11;
   // The name of the icon someone picked for it, such as "bicycle", or empty when nobody has.
@@ -61,6 +62,19 @@ message When {
   // The IANA time zone its times are in, such as "Europe/Madrid", which makes them fixed moments.
   // Empty for times that stay as written wherever you are, and when it has no time.
   string time_zone = 3;
+}
+
+// One occurrence of something that repeats, moved or skipped on its own, or put back when it's
+// neither. It has no effect while the rule doesn't fall on its day. Occurrences reach the members who
+// see their item, move with it and go with it.
+message Occurrence {
+  string item_id = 1;
+  // The day the item's rule has it on, as a plain ISO 8601 date, which is what names it.
+  string occurrence = 2;
+  // When it is instead. Unset when it wasn't moved.
+  When when = 3;
+  // Whether it doesn't happen, or happens as an item of its own.
+  bool skipped = 4;
 }
 
 // Where a repeating task's next date comes from when it's ticked.
@@ -105,6 +119,11 @@ message ItemCreate {
   string icon = 9;
   // Required in the Budget, and refused anywhere else.
   BudgetItem budget = 10;
+  // Makes one occurrence of something that repeats this item instead, as Item.series_id and
+  // Item.occurrence describe, and skips it there. It can't repeat, and an occurrence has one such item
+  // at a time.
+  string series_id = 11;
+  string occurrence = 12;
 }
 
 // Changes an item's title, which for a space is its name. Each value's change made last wins, by
@@ -139,10 +158,23 @@ message ItemSetWhen {
 // Changes how an item repeats, and where a task's next date comes from. The change made last wins.
 message ItemSetRepeat {
   string item_id = 1;
-  // An iCalendar RRULE Foyer can count, or empty to stop. Refused for something without a date.
+  // An iCalendar RRULE Foyer can count, or empty to stop. Refused for something without a date, and
+  // for one occurrence of something else.
   string repeat = 2;
   // Required with a rule.
   RepeatFrom repeat_from = 3;
+}
+
+// Moves or skips one occurrence of something that repeats, or with neither, puts it back. The change
+// made last wins. Refused in the Budget, for a day the item doesn't repeat on, and for an occurrence
+// that is an item of its own.
+message OccurrenceSet {
+  string item_id = 1;
+  // As Occurrence.occurrence describes.
+  string occurrence = 2;
+  // When it is instead. Refused with `skipped`.
+  When when = 3;
+  bool skipped = 4;
 }
 
 // Picks an item's icon, or with an empty one, goes back to none. The change made last wins.

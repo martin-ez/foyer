@@ -15,7 +15,7 @@ import type {
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import type { Household, Member } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
 import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
-import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import {
   type Ink,
@@ -70,6 +70,8 @@ export class Device {
   readonly items = new Map<string, Item>();
   readonly lines = new Map<string, Line>();
   readonly ticks = new Map<string, Tick>();
+  /** The dates changed on their own, by their item's id and their day. */
+  readonly occurrences = new Map<string, Occurrence>();
   readonly spacePositions = new Map<string, SpacePosition>();
   readonly statements = new Map<string, DebtStatement>();
   readonly drafts = new Map<string, BudgetDraft>();
@@ -154,6 +156,7 @@ export class Device {
       items: sorted(this.items),
       lines: sorted(this.lines),
       ticks: sorted(this.ticks),
+      occurrences: sorted(this.occurrences),
       spacePositions: sorted(this.spacePositions),
       statements: sorted(this.statements),
       drafts: sorted(this.drafts),
@@ -200,6 +203,9 @@ export class Device {
       case "tick":
         this.ticks.set(row.value.id, row.value);
         return;
+      case "occurrence":
+        this.occurrences.set(`${row.value.itemId} ${row.value.occurrence}`, row.value);
+        return;
       case "spacePosition":
         this.spacePositions.set(row.value.spaceId, row.value);
         return;
@@ -241,7 +247,7 @@ export class Device {
       }
     }
     for (const lostId of lost) this.items.delete(lostId);
-    for (const each of [this.ticks, this.statements, this.drawings]) {
+    for (const each of [this.ticks, this.occurrences, this.statements, this.drawings]) {
       for (const [key, { itemId }] of each) if (lost.has(itemId)) each.delete(key);
     }
   }

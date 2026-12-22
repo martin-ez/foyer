@@ -1,0 +1,237 @@
+import { type ReactNode, use, useCallback, useRef } from "react";
+import {
+  type HostInstance,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
+import type { Hue, Pen } from "../design/colours";
+import { stylesFrom, useDesign } from "../design/design";
+import { ItemName } from "../design/item-name";
+import { ItemMark, type Mark } from "../design/marks";
+import { elementOf } from "../design/moved-view";
+import { ItemDab, PlacePaint } from "../design/paint";
+import { movesAreInstant } from "../design/reduced-motion";
+import { useTicking } from "../design/ticking";
+import { scrollsDown } from "../design/views";
+import { Words } from "../design/words";
+import { Bar } from "./bar";
+import { PagePartsContext, useFading } from "./parts";
+import { Store } from "./store";
+import { TickButton } from "./tick-button";
+
+/** The page of a place or a space: its name in large letters under its watercolour, whose shapes
+ *  `seed` decides, with what's beside the name, such as the day, and what's on the page. */
+export function PlacePage({
+  seed,
+  name,
+  hue,
+  beside,
+  children,
+}: {
+  seed: string;
+  name: string;
+  hue: Hue;
+  beside?: string;
+  children: ReactNode;
+}) {
+  const parts = use(PagePartsContext);
+  const styles = useStyles();
+  const paint = { seed, hue };
+  return (
+    <Page name={name} paint={paint} behind={<PlacePaint {...paint} />}>
+      <View style={styles.placeTitle}>
+        <View
+          ref={(view) => {
+            parts.title.name = view && elementOf(view);
+            parts.heading = parts.title.name;
+          }}
+          role="heading"
+          aria-level={1}
+          tabIndex={-1}
+          style={styles.quiet}
+        >
+          <Words kind="placeTitle">{name}</Words>
+        </View>
+        {beside ? <Words kind="besideTitle">{beside}</Words> : null}
+      </View>
+      {children}
+    </Page>
+  );
+}
+
+/** The page of an item: its mark and name grown from its row, one pale dab of its colour in the
+ *  corner, the line that says when it is and where it lives, and what's on the page. */
+export function ItemPage({
+  id,
+  name,
+  hue,
+  mark,
+  tickedBy,
+  onTick,
+  facts,
+  children,
+}: {
+  id: string;
+  name: string;
+  hue: Hue;
+  mark: Mark;
+  tickedBy?: Pen;
+  /** Ticks the item, or unticks it, when it's a task. */
+  onTick?: () => void;
+  facts?: ReactNode;
+  children: ReactNode;
+}) {
+  const parts = use(PagePartsContext);
+  const fading = useFading();
+  const styles = useStyles();
+  const ticking = useTicking(tickedBy !== undefined);
+  return (
+    <Page
+      name={name}
+      paint={null}
+      behind={<ItemDab seed={id} hue={hue} done={tickedBy !== undefined} />}
+    >
+      <View style={styles.itemTitle}>
+        <View style={styles.titleMark}>
+          <ItemMark
+            ref={(view) => {
+              parts.title.mark = view && elementOf(view);
+            }}
+            mark={mark}
+            hue={hue}
+            large
+            ticking={ticking.motion}
+            {...(tickedBy ? { tickedBy } : {})}
+          />
+          {onTick ? (
+            <TickButton
+              name={name}
+              ticked={tickedBy !== undefined}
+              onPress={onTick}
+              style={styles.titleTick}
+            />
+          ) : null}
+        </View>
+        <View
+          ref={(view) => {
+            parts.heading = view && elementOf(view);
+          }}
+          role="heading"
+          aria-level={1}
+          tabIndex={-1}
+          style={[styles.itemName, styles.quiet]}
+        >
+          <ItemName
+            ref={(view) => {
+              parts.title.name = view && elementOf(view);
+            }}
+            name={name}
+            kind="itemTitle"
+            ticking={ticking}
+            {...(tickedBy ? { tickedBy } : {})}
+          />
+        </View>
+      </View>
+      <View ref={fading} style={styles.rest}>
+        {facts}
+        {children}
+      </View>
+    </Page>
+  );
+}
+
+const titleGoneAfter = 44;
+
+function Page({
+  name,
+  paint,
+  behind,
+  children,
+}: {
+  name: string;
+  paint: { seed: string; hue: Hue } | null;
+  behind: ReactNode;
+  children: ReactNode;
+}) {
+  const parts = use(PagePartsContext);
+  const { edges, grow, sizes, spacing } = useDesign();
+  const fadingPaint = useFading();
+  const fadingBar = useFading();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const titleGone = useRef(new Store(false)).current;
+  const scroll = useCallback(
+    (view: ScrollViewInstance | null) => {
+      scroller.current = view;
+      parts.scroll = view ? elementOf(view.getScrollableNode() as unknown as HostInstance) : null;
+    },
+    [parts],
+  );
+  const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
+    titleGone.set(nativeEvent.contentOffset.y > grow(titleGoneAfter));
+  const paper = {
+    paddingTop: edges.top + sizes.bar + sizes.underBar,
+    paddingBottom: edges.bottom + spacing.pageEnd,
+  };
+  return (
+    <View
+      ref={(view) => {
+        parts.moved = view && elementOf(view);
+      }}
+      style={StyleSheet.absoluteFill}
+    >
+      <ScrollView
+        ref={scroll}
+        onScroll={scrolled}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        style={[StyleSheet.absoluteFill, scrollsDown]}
+        contentContainerStyle={paper}
+      >
+        <View ref={fadingPaint} style={styles.behind}>
+          {behind}
+        </View>
+        {children}
+      </ScrollView>
+      <View ref={fadingBar} style={styles.bar}>
+        <Bar
+          name={name}
+          paint={paint}
+          titleGone={titleGone}
+          onTop={() => scroller.current?.scrollTo({ y: 0, animated: !movesAreInstant() })}
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  behind: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
+  bar: { position: "absolute", left: 0, right: 0, top: 0 },
+});
+
+const useStyles = stylesFrom(({ grow, spacing }) => ({
+  placeTitle: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: spacing.beside,
+    paddingHorizontal: spacing.page,
+    paddingBottom: spacing.heading,
+  },
+  quiet: { outlineWidth: 0 },
+  itemTitle: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.largeMark,
+    paddingTop: spacing.close - 2,
+    paddingHorizontal: spacing.page,
+  },
+  titleMark: { paddingTop: grow(6), marginHorizontal: grow(-1) },
+  titleTick: { left: grow(-10), top: grow(-4) },
+  itemName: { flex: 1, minWidth: 0 },
+  rest: { flexGrow: 1 },
+}));

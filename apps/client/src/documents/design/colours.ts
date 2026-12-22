@@ -1,0 +1,141 @@
+/** One colour as the light and the dark draw it. */
+export type Pair = readonly [light: string, dark: string];
+
+/** What a place, a space or a person is known by, whose paint, marks and panels take its colour. */
+export type Hue =
+  | "terracotta"
+  | "sage"
+  | "berry"
+  | "slate"
+  | "ochre"
+  | "plum"
+  | "teal"
+  | "moss"
+  | "today"
+  | "calendar"
+  | "inbox";
+
+/** Who ticked a task, as the colour of their pen. */
+export type Pen = "blue" | "orange" | "green";
+
+const paperAndInk = {
+  /** Under the page, and the menu. */
+  desk: ["#ECE6DA", "#161411"],
+  /** Every document. */
+  paper: ["#FBF8F1", "#211E1A"],
+  /** Fields and cards. */
+  card: ["#FFFDF8", "#2D2924"],
+  /** Around cards, and between a page and the desk. */
+  edge: ["#D8CDBA", "#40392F"],
+  /** Lines that divide. */
+  rule: ["#DDD5C7", "#37322A"],
+  /** The row someone is on. */
+  chosen: ["#DAD3C2", "#3A342C"],
+  /** Titles, items and main buttons. */
+  ink: ["#1F1D1A", "#EFE8DA"],
+  /** What's written on ink. */
+  onInk: ["#FFFDF8", "#2D2924"],
+  /** Longer text. */
+  strong: ["#3D3830", "#D2C9B9"],
+  /** Details, and items that are done. */
+  label: ["#625B50", "#ADA392"],
+  /** What's barely there, such as the name of something without one. */
+  faint: ["#8C8477", "#958B7B"],
+  /** Under words that open something. */
+  underline: ["#B9B1A3", "#625A4D"],
+  /** What needs someone's attention. */
+  red: ["#B0302A", "#E67C70"],
+  /** Around what the keyboard is on. */
+  focus: ["#3A6EA5", "#7FA9DB"],
+  /** Under what lies over the page. */
+  shadow: ["rgba(60,48,30,.34)", "rgba(0,0,0,.34)"],
+  /** Under what barely lies over the page, or close to it. */
+  closeShadow: ["rgba(60,48,30,.14)", "rgba(0,0,0,.14)"],
+  /** Over the page behind a question. */
+  dim: ["rgba(60,48,30,.34)", "rgba(0,0,0,.34)"],
+} satisfies Record<string, Pair>;
+
+const paints: Record<Hue, Pair> = {
+  terracotta: ["#C46A3F", "#D98459"],
+  sage: ["#6F9461", "#8BB07D"],
+  berry: ["#A8434A", "#CF7076"],
+  slate: ["#5B6E88", "#879BB7"],
+  ochre: ["#C9A25E", "#D9B677"],
+  plum: ["#7A4769", "#B07BA1"],
+  teal: ["#2F7A78", "#56A5A2"],
+  moss: ["#696A2A", "#9C9D55"],
+  today: ["#C4674A", "#DA8569"],
+  calendar: ["#C08A3E", "#D5A45D"],
+  inbox: ["#A39B8E", "#7D7466"],
+};
+
+const deeperMarks: Partial<Record<Hue, Pair>> = {
+  ochre: ["#A67E33", "#D9B677"],
+  inbox: ["#8C8477", "#958B7B"],
+};
+
+const pens: Record<Pen, Pair> = {
+  blue: ["#2255AA", "#8DB2EE"],
+  orange: ["#D6702C", "#EA9054"],
+  green: ["#5A9A44", "#84BD6E"],
+};
+
+/** The colours of a hue: its own, that of thin lines drawn in it, and those of a panel that's
+ *  about it, what's open in the panel, and the panel's edge. */
+export type HueColours = {
+  own: string;
+  mark: string;
+  panel: string;
+  open: string;
+  panelEdge: string;
+};
+
+/** Every colour, in the light or in the dark. */
+export type Colours = Record<keyof typeof paperAndInk, string> & {
+  hues: Record<Hue, HueColours>;
+  pens: Record<Pen, string>;
+};
+
+/** `share` of `over` mixed into `under`, both as `#RRGGBB`. */
+export function mixed(under: string, over: string, share: number): string {
+  const channel = (at: number) => {
+    const [from, to] = [under, over].map((colour) => Number.parseInt(colour.slice(at, at + 2), 16));
+    const value = Math.round((from ?? 0) * (1 - share) + (to ?? 0) * share);
+    return value.toString(16).padStart(2, "0");
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+/** The colours views are drawn in, in the dark or not. */
+export function coloursIn(dark: boolean): Colours {
+  const pick = ([light, inTheDark]: Pair) => (dark ? inTheDark : light);
+  const plain = eachOf(paperAndInk, pick);
+  const hues = eachOf(paints, (paint, hue) => {
+    const own = pick(paint);
+    const under = dark ? plain.desk : plain.paper;
+    return {
+      own,
+      mark: pick(deeperMarks[hue] ?? paint),
+      panel: mixed(under, own, dark ? 0.08 : 0.14),
+      open: mixed(under, own, 0.28),
+      panelEdge: mixed(under, own, dark ? 0.28 : 0.4),
+    };
+  });
+  return { ...plain, hues, pens: eachOf(pens, pick) };
+}
+
+/** The colour the watercolour of `hue` is mixed from, which is the same in the dark. */
+export function pigmentOf(hue: Hue): string {
+  return paints[hue][0];
+}
+
+function eachOf<Name extends string, From, To>(
+  values: Record<Name, From>,
+  change: (value: From, name: Name) => To,
+): Record<Name, To> {
+  const names = Object.keys(values) as Name[];
+  return Object.fromEntries(names.map((name) => [name, change(values[name], name)])) as Record<
+    Name,
+    To
+  >;
+}

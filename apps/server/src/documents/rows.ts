@@ -21,6 +21,7 @@ import {
 } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
 import {
   ItemSchema,
+  OccurrenceSchema,
   type RepeatFrom,
   TickSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -97,7 +98,7 @@ export function rowsInSpace(sql: SqlStorage, spaceId: string): Row["row"][] {
       sql
         .exec<Stored>(
           `SELECT ${source.columns} FROM ${source.from}
-           WHERE ${source.inSpace} = ? AND ${source.live} ORDER BY ${source.table}.id`,
+           WHERE ${source.inSpace} = ? AND ${source.live} ORDER BY ${source.key}`,
           spaceId,
         )
         .toArray()
@@ -111,6 +112,7 @@ type Source = {
   table: string;
   from: string;
   columns: string;
+  key: string;
   seen: string;
   inSpace: string | null;
   live: string;
@@ -295,6 +297,33 @@ const sources: readonly Source[] = [
       }),
     }),
   }),
+  source<{
+    item_id: string;
+    occurrence: string;
+    starts: string;
+    ends: string;
+    time_zone: string;
+    skipped: number;
+  }>({
+    table: "occurrences",
+    from: `occurrences JOIN items ON items.id = occurrences.item_id
+      JOIN spaces AS home ON home.item_id = items.space_id`,
+    columns: `occurrences.item_id, occurrences.occurrence, occurrences.starts, occurrences.ends,
+      occurrences.time_zone, occurrences.skipped`,
+    key: "occurrences.item_id, occurrences.occurrence",
+    seen: `${seenHome} AND items.deleted_at IS NULL`,
+    inSpace: "items.space_id",
+    live: "items.deleted_at IS NULL",
+    toRow: ({ item_id, occurrence, starts, ends, time_zone, skipped }) => ({
+      case: "occurrence",
+      value: create(OccurrenceSchema, {
+        itemId: item_id,
+        occurrence,
+        ...(starts === "" ? {} : { when: { starts, ends, timeZone: time_zone } }),
+        skipped: skipped !== 0,
+      }),
+    }),
+  }),
   source<{ space_id: string; position: string }>({
     table: "space_positions",
     columns: "space_id, position",
@@ -423,7 +452,8 @@ function source<Values extends Stored>(
   >,
 ): Source {
   const { table, toRow } = values;
-  const defaults = { from: table, seen: everyone, inSpace: null, live: always };
+  const key = `${table}.id`;
+  const defaults = { from: table, key, seen: everyone, inSpace: null, live: always };
   return { ...defaults, ...values, toRow: (stored) => toRow(stored as Values) };
 }
 

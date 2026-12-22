@@ -1,0 +1,190 @@
+import type { Ref } from "react";
+import { type HostInstance, StyleSheet, View } from "react-native";
+import type { Hue, Pen } from "./colours";
+import { stylesFrom, useDesign } from "./design";
+import { Drawing } from "./drawing";
+import { type ItemIcon, itemIcons } from "./icons";
+import type { Motion } from "./motion";
+import { Revealed } from "./revealed";
+import { tickDrawn } from "./ticking";
+import { families, lines, sizes } from "./tokens";
+import { fromCorner } from "./views";
+
+/** What stands in front of an item: a task's ring, a document's page, a leaf with the day of
+ *  something that has one, or the picture someone chose. */
+export type Mark =
+  | { kind: "ring" }
+  | { kind: "page" }
+  | { kind: "day"; day: number }
+  | { kind: "icon"; icon: ItemIcon };
+
+/** Says there's something on an item's page, at the end of its row. */
+export function MoreInside() {
+  const { colours, grow } = useDesign();
+  const styles = useStyles();
+  return (
+    <View role="img" aria-label="More inside" style={styles.more}>
+      <Drawing width={grow(13)} height={grow(10)} box={[13, 10]}>
+        <path d="M1 1.5h11M1 5h11M1 8.5h6" stroke={colours.label} strokeWidth={lines.moreInside} />
+      </Drawing>
+    </View>
+  );
+}
+
+/** An item's mark, in the colour of the space it's in, as large as in a list or as in front of
+ *  its title. A ring takes the tick of whoever `tickedBy` says, in the colour of their pen, as
+ *  `ticking` draws it. */
+export function ItemMark({
+  mark,
+  hue,
+  large = false,
+  ticking,
+  tickedBy,
+  ref,
+}: {
+  mark: Mark;
+  hue: Hue;
+  large?: boolean;
+  ticking?: Motion;
+  tickedBy?: Pen;
+  ref?: Ref<HostInstance>;
+}) {
+  const { colours, grow } = useDesign();
+  const styles = useStyles();
+  const colour = colours.hues[hue].mark;
+  const scale = grow(large ? largePictures : 1);
+  return (
+    <View ref={ref} style={large ? styles.large : styles.box}>
+      {mark.kind === "ring" ? (
+        <Ring colour={colour} size={grow(large ? sizes.titleMark : sizes.mark)} />
+      ) : null}
+      {mark.kind === "ring" && tickedBy && ticking ? (
+        <Tick
+          colour={colours.pens[tickedBy]}
+          size={grow(large ? sizes.titleMark : sizes.mark)}
+          ticking={ticking}
+        />
+      ) : null}
+      {mark.kind === "page" ? <Page colour={colour} inside={colours.card} scale={scale} /> : null}
+      {mark.kind === "day" ? (
+        <Leaf day={mark.day} colour={colour} inside={colours.card} scale={scale} />
+      ) : null}
+      {mark.kind === "icon" ? (
+        <Drawing width={21 * scale} height={21 * scale} box={[24, 24]}>
+          <path d={itemIcons[mark.icon]} stroke={colour} strokeWidth={lines.itemIcon} />
+        </Drawing>
+      ) : null}
+    </View>
+  );
+}
+
+/** The tab of a space, in its colour, as small as beside a detail or as tall as in the menu. */
+export function SpaceTab({ hue, tall = false }: { hue: Hue; tall?: boolean }) {
+  const { colours } = useDesign();
+  const styles = useStyles();
+  return (
+    <View
+      style={[styles.tab, tall && styles.tallTab, { backgroundColor: colours.hues[hue].own }]}
+    />
+  );
+}
+
+const largePictures = 1.2;
+const tickBox = { width: 28, height: 24 };
+const tickOutline = "M6.2 13.1 C7.6 14.2 9 16.3 10.1 18.2 C12.6 12.3 17.2 6 23.4 1.9";
+
+function Ring({ colour, size }: { colour: string; size: number }) {
+  return (
+    <Drawing width={size} height={size} box={[22, 22]}>
+      <circle cx="11" cy="11" r="10" stroke={colour} strokeWidth={lines.mark} />
+    </Drawing>
+  );
+}
+
+function Tick({ colour, size, ticking }: { colour: string; size: number; ticking: Motion }) {
+  const styles = useStyles();
+  const scale = size / 22;
+  return (
+    <Revealed motion={ticking} shown={tickDrawn} width={tickBox.width * scale} style={styles.tick}>
+      <Drawing
+        width={tickBox.width * scale}
+        height={tickBox.height * scale}
+        box={[tickBox.width, tickBox.height]}
+      >
+        <path d={tickOutline} stroke={colour} strokeWidth={lines.tick} />
+      </Drawing>
+    </Revealed>
+  );
+}
+
+function Page({ colour, inside, scale }: { colour: string; inside: string; scale: number }) {
+  return (
+    <Drawing width={15 * scale} height={18 * scale} box={[15, 18]}>
+      <path
+        d="M2.5 1h6.8L14 5.7V15.5A1.5 1.5 0 0 1 12.5 17h-10A1.5 1.5 0 0 1 1 15.5v-13A1.5 1.5 0 0 1 2.5 1z"
+        fill={inside}
+        stroke={colour}
+        strokeWidth={lines.page}
+      />
+      <path d="M9 1.3V6h4.7" stroke={colour} strokeWidth={lines.fold} />
+    </Drawing>
+  );
+}
+
+function Leaf({
+  day,
+  colour,
+  inside,
+  scale,
+}: {
+  day: number;
+  colour: string;
+  inside: string;
+  scale: number;
+}) {
+  return (
+    <Drawing width={20 * scale} height={21 * scale} box={[20, 21]}>
+      <rect
+        x="1"
+        y="2.5"
+        width="18"
+        height="17.5"
+        rx="3"
+        fill={inside}
+        stroke={colour}
+        strokeWidth={lines.leaf}
+      />
+      <path d="M1 7V5.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3V7z" fill={colour} />
+      <path d="M6 1v2.5M14 1v2.5" stroke={colour} strokeWidth={lines.leafRings} />
+      <text
+        x="10"
+        y="16.8"
+        textAnchor="middle"
+        fontFamily={families.gabarito}
+        fontSize="10.5"
+        fontWeight="700"
+        fill={colour}
+      >
+        {day}
+      </text>
+    </Drawing>
+  );
+}
+
+const useStyles = stylesFrom(({ sizes, grow }) => ({
+  box: { width: sizes.mark, height: sizes.mark, ...centred, ...fromCorner },
+  large: { width: sizes.titleMark, height: sizes.titleMark, ...centred, ...fromCorner },
+  tab: {
+    width: grow(7),
+    height: grow(11),
+    borderTopLeftRadius: grow(1.5),
+    borderBottomLeftRadius: grow(1.5),
+    borderTopRightRadius: grow(2.5),
+    borderBottomRightRadius: grow(2.5),
+  },
+  more: { height: sizes.mark, justifyContent: "center", marginRight: grow(2) },
+  tallTab: { width: grow(12), height: grow(18) },
+  tick: { left: 0, top: 0 },
+}));
+
+const centred = StyleSheet.flatten({ alignItems: "center", justifyContent: "center" } as const);

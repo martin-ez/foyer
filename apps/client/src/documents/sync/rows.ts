@@ -6,7 +6,7 @@ import type {
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import type { Household, Member } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
 import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
-import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type Row, RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import type { SpacePosition } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
@@ -16,6 +16,7 @@ type Tables = {
   item: Item;
   line: Line;
   tick: Tick;
+  occurrence: Occurrence;
   spacePosition: SpacePosition;
   debtStatement: DebtStatement;
   budgetDraft: BudgetDraft;
@@ -26,8 +27,9 @@ type Tables = {
 
 type Table = keyof Tables;
 
-/** The household as a device has it: every row the member sees, by its id, in one map for each kind.
- *  A map is replaced when something in it changes, never written to. */
+/** The household as a device has it: every row the member sees, by its id, or for an
+ *  occurrence by `occurrenceId`, in one map for each kind. A map is replaced when something in it
+ *  changes, never written to. */
 export type Rows = { readonly [Kind in Table]: ReadonlyMap<string, Tables[Kind]> } & {
   readonly household: Household | null;
 };
@@ -39,6 +41,7 @@ export const noRows: Rows = {
   item: new Map(),
   line: new Map(),
   tick: new Map(),
+  occurrence: new Map(),
   spacePosition: new Map(),
   debtStatement: new Map(),
   budgetDraft: new Map(),
@@ -98,7 +101,7 @@ export class RowsEditor {
       const kind = goneKinds[gone];
       return kind ? [[kind, id]] : [];
     }
-    const { item, line, tick, debtStatement, drawing } = this.#rows;
+    const { item, line, tick, occurrence, debtStatement, drawing } = this.#rows;
     const items = new Set([id]);
     const lost: [Table, string][] = [];
     if (item.get(id)?.space) {
@@ -111,10 +114,11 @@ export class RowsEditor {
     for (const itemId of items) lost.push(["item", itemId]);
     for (const [kind, rows] of [
       ["tick", tick],
+      ["occurrence", occurrence],
       ["debtStatement", debtStatement],
       ["drawing", drawing],
     ] as const) {
-      for (const each of rows.values()) if (items.has(each.itemId)) lost.push([kind, each.id]);
+      for (const [key, each] of rows) if (items.has(each.itemId)) lost.push([kind, key]);
     }
     return lost;
   }
@@ -147,6 +151,12 @@ const goneKinds: { [Kind in RowKind]?: Table } = {
   [RowKind.BUDGET_DRAFT_CHANGE]: "budgetDraftChange",
 };
 
+/** The id a device gives one date of something that repeats, moved or skipped on its own. */
+export function occurrenceId(itemId: string, occurrence: string): string {
+  return `${itemId} ${occurrence}`;
+}
+
 function idOf(row: Extract<Row["row"], { case: Table }>): string {
+  if (row.case === "occurrence") return occurrenceId(row.value.itemId, row.value.occurrence);
   return row.case === "spacePosition" ? row.value.spaceId : row.value.id;
 }

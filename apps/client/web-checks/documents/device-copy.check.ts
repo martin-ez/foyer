@@ -2,8 +2,8 @@ import { newAppAddress, newId } from "@foyer/shared/documents";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { housemate, member, signIn } from "../sign-in";
+import { bundleBuildTimeout, titleOf } from "./new-app";
 
-const bundleBuildTimeout = 120_000;
 const timeToConnectAgain = 40_000;
 
 test.beforeEach(() => {
@@ -64,7 +64,7 @@ async function shows<K extends keyof Look>(page: Page, what: K, value: Look[K], 
 
 async function openNewApp(page: Page) {
   await page.goto(newAppAddress);
-  await expect(page.getByText("Nothing here yet.")).toBeVisible({ timeout: bundleBuildTimeout });
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await shows(page, "loaded", true);
 }
 

@@ -323,6 +323,86 @@ describe("ticking a task", () => {
     expect(alex.ticks.size).toBe(0);
   });
 
+  it("goes past the dates that were missed or skipped, and counts them", async () => {
+    const id = newId();
+    const counted = { repeat: "FREQ=WEEKLY;COUNT=6", repeatFrom: RepeatFrom.SCHEDULE };
+    const when = { starts: "2026-12-08" };
+    await alex.make(
+      itemCreate(id, home, { task: true, when, ...counted }),
+      change("occurrenceSet", { itemId: id, occurrence: "2026-12-08", skipped: true }),
+      change("occurrenceSet", { itemId: id, occurrence: "2026-12-29", skipped: true }),
+    );
+
+    await alex.make(tick(id, "2026-12-15"));
+
+    await sam.sync();
+    expect(sam.items.get(id)).toMatchObject({
+      when: { starts: "2027-01-05" },
+      repeat: "FREQ=WEEKLY;COUNT=2",
+    });
+
+    await sam.make(untick(id, "2026-12-15"));
+
+    await alex.sync();
+    expect(alex.items.get(id)).toMatchObject({
+      when: { starts: "2026-12-15" },
+      repeat: "FREQ=WEEKLY;COUNT=5",
+    });
+  });
+
+  it("stays on its last date once that's ticked", async () => {
+    const id = newId();
+    const twice = { repeat: "FREQ=DAILY;UNTIL=20261223", repeatFrom: RepeatFrom.SCHEDULE };
+    const when = { starts: "2026-12-23" };
+    await alex.make(itemCreate(id, home, { task: true, when, ...twice }));
+
+    expect(await alex.make(tick(id, "2026-12-23"))).toEqual([null]);
+
+    await alex.sync();
+    expect(alex.items.get(id)?.when).toMatchObject(when);
+    expect([...alex.ticks.values()]).toMatchObject([{ occurrence: "2026-12-23" }]);
+  });
+
+  it("stays where it is when a later date is ticked ahead, and then goes past it", async () => {
+    const id = newId();
+    const daily = { repeat: "FREQ=DAILY", repeatFrom: RepeatFrom.SCHEDULE };
+    await alex.make(itemCreate(id, home, { task: true, when: { starts: "2026-12-24" }, ...daily }));
+
+    await alex.make(tick(id, "2026-12-25"));
+    await alex.sync();
+    expect(alex.items.get(id)?.when?.starts).toBe("2026-12-24");
+
+    await alex.make(tick(id, "2026-12-24"));
+    await alex.sync();
+    expect(alex.items.get(id)?.when?.starts).toBe("2026-12-26");
+  });
+
+  it("keeps a rule changed since the tick when it's unticked", async () => {
+    const id = newId();
+    const { SCHEDULE: repeatFrom } = RepeatFrom;
+    const now = Date.now();
+    await alex.makeAt(
+      now - 3 * minute,
+      itemCreate(id, home, {
+        task: true,
+        when: { starts: "2026-12-24" },
+        repeat: "FREQ=DAILY;COUNT=5",
+        repeatFrom,
+      }),
+    );
+    await alex.makeAt(now - 3 * minute, tick(id, "2026-12-24"));
+    const changed = { itemId: id, repeat: "FREQ=DAILY;COUNT=9", repeatFrom };
+    await sam.makeAt(now - 2 * minute, change("itemSetRepeat", changed));
+
+    await alex.makeAt(now - minute, untick(id, "2026-12-24"));
+
+    await alex.sync();
+    expect(alex.items.get(id)).toMatchObject({
+      when: { starts: "2026-12-24" },
+      repeat: "FREQ=DAILY;COUNT=9",
+    });
+  });
+
   it("counts from the day it's ticked when its rule says so", async () => {
     const id = newId();
     const rule = { repeat: "FREQ=DAILY;INTERVAL=3", repeatFrom: RepeatFrom.TICK };

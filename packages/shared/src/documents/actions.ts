@@ -117,7 +117,9 @@ function textInside(parentId: string, text: string): ChangeValue[] {
   return [change({ case: "lineCreate", value })];
 }
 
-function placeAfter(
+/** The position a row takes after another of a document, or at its start for null, with the changes
+ *  that move rows sharing a position to make room. */
+export function placeAfter(
   parentId: string,
   others: readonly DocumentRow[],
   id: string,
@@ -140,7 +142,8 @@ function kindAfter(before: DocumentRow | undefined): LineKind {
 
 type ChangeInit = NonNullable<MessageInitShape<typeof ChangeSchema>["change"]>;
 
-function change(value: ChangeInit): ChangeValue {
+/** A change with its values, the rest left out. */
+export function change(value: ChangeInit): ChangeValue {
   return create(ChangeSchema, { change: value }).change;
 }
 

@@ -6,13 +6,24 @@ import {
   textOf,
   titleAndRest,
   type WhenValue,
+  whenProblem,
 } from "@foyer/shared/documents";
 import type { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
-import type { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { RepeatFrom, When } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { type Act, finds, first, insert, refuse, type SetAt, update, waitFor } from "./act";
+import {
+  type Act,
+  finds,
+  first,
+  insert,
+  refuse,
+  refuseFor,
+  type SetAt,
+  update,
+  waitFor,
+} from "./act";
 
 /** Why changes to items and lines are refused. */
 export const refusals = {
@@ -48,6 +59,8 @@ export type StoredItem = Thing & {
   time_zone: string;
   repeat: string;
   repeat_from: RepeatFrom;
+  series_id: string;
+  occurrence: string;
   icon: string;
 };
 
@@ -157,6 +170,15 @@ export function whenOf(item: Pick<StoredItem, "starts" | "ends" | "time_zone">):
   return { starts: item.starts, ends: item.ends, timeZone: item.time_zone };
 }
 
+/** When a change says something is, or null for no date, refusing one that can't be. */
+export function whenIn(when: When | undefined): WhenValue | null {
+  if (!when) return null;
+  const { starts, ends, timeZone } = when;
+  const value = { starts, ends, timeZone };
+  refuseFor(whenProblem(value));
+  return value;
+}
+
 /** The columns that hold when an item is. */
 export function whenColumns(when: WhenValue | null) {
   return {
@@ -216,6 +238,7 @@ export function turnLineIntoItem(act: Act, line: StoredLine, title: string, task
 
 /** Turns an item into a line of text that says its title, with the same id, in the same place. */
 export function turnItemIntoLine(act: Act, item: StoredItem): void {
+  act.sql.exec("DELETE FROM occurrences WHERE item_id = ?", item.id);
   act.sql.exec("DELETE FROM items WHERE id = ?", item.id);
   markGone(act, RowKind.ITEM, [item.id], item);
   insert(act.sql, "lines", {

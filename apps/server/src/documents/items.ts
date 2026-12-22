@@ -1,19 +1,18 @@
 import { create } from "@bufbuild/protobuf";
 import {
-  dayOf,
+  afterTick,
+  beforeTick,
+  currentOccurrence,
   formatRepeat,
   iconProblem,
   isId,
   isIsoDate,
-  movedTo,
-  nextWhen,
   parseRepeat,
   repeatProblem,
   textOf,
   titleProblem,
   turnsIntoText,
   type WhenValue,
-  whenProblem,
 } from "@foyer/shared/documents";
 import {
   type ItemCreate,
@@ -35,6 +34,7 @@ import { type Act, finds, first, follows, insert, refuse, refuseFor, waitFor, wi
 import { addBudgetItem, refuseInBudget } from "./budget";
 import { isOpen, keepLateWords, lineKeeping } from "./late-words";
 import { setText } from "./lines";
+import { historyOf, seriesOf, takeOccurrence } from "./occurrences";
 import { renameSpace } from "./spaces";
 import {
   itemFor,
@@ -49,6 +49,7 @@ import {
   storedLine,
   turnItemIntoLine,
   whenColumns,
+  whenIn,
   whenOf,
   write,
 } from "./things";
@@ -67,6 +68,12 @@ export function createItem(act: Act, change: ItemCreate): void {
   if (inBudget !== (change.budget !== undefined)) refuse(refusals.inBudget);
   if (!inBudget) refuseFor(repeatProblem(repeat, repeatFrom, when));
   if (inBudget && parent.parent_id !== null) refuse(refusals.inBudget);
+  if (change.seriesId !== "") {
+    if (repeat !== "") refuse(oneDate);
+    takeOccurrence(act, change.seriesId, change.occurrence);
+  } else if (change.occurrence !== "") {
+    refuse("Only one date of something that repeats has an occurrence.");
+  }
   const offTheRows = change.position === "" && when !== null && !inBudget;
   insert(act.sql, "items", {
     id: change.itemId,
@@ -78,6 +85,8 @@ export function createItem(act: Act, change: ItemCreate): void {
     ...whenColumns(when),
     repeat,
     repeat_from: repeatFrom,
+    series_id: change.seriesId,
+    occurrence: change.occurrence,
     icon: change.icon,
     created_by: act.memberId,
     created_at: act.at,
@@ -147,6 +156,7 @@ export function setRepeat(act: Act, change: ItemSetRepeat): void {
   if (!item) return;
   const repeat = repeatIn(change.repeat);
   const repeatFrom = repeat === "" ? RepeatFrom.UNSPECIFIED : change.repeatFrom;
+  if (repeat !== "" && item.series_id !== "") refuse(oneDate);
   if (item.space_kind === SpaceKind.BUDGET) refuseInBudget(act, item, { repeat, repeatFrom });
   else refuseFor(repeatProblem(repeat, repeatFrom, whenOf(item)));
   setValue(act, item, "repeat", { repeat, repeat_from: repeatFrom });
@@ -160,7 +170,7 @@ export function setIcon(act: Act, change: ItemSetIcon): void {
 }
 
 /** Ticks a task for an occurrence, unless it's ticked already or a later untick won, and moves a
- *  repeating one on from that occurrence, unless a later change to its date won. */
+ *  repeating one on if that's its current one, unless a later change to its date won. */
 export function tick(act: Act, change: ItemTick): void {
   if (!isId(change.tickId)) refuse("A tick's id must be a UUID version 7.");
   refuseNotOccurrence(change.occurrence);
@@ -189,10 +199,12 @@ export function tick(act: Act, change: ItemTick): void {
     seq: act.seq,
   });
 
-  const when = whenOf(item);
-  if (!repeats || !when || dayOf(when.starts) !== change.occurrence) return;
-  const next = nextWhen({ when, repeat: item.repeat, repeatFrom: item.repeat_from }, change.today);
-  if (next) setValue(act, item, "when", whenColumns(next));
+  if (!repeats) return;
+  const [series, history] = [seriesOf(item), historyOf(act.sql, item.id)];
+  const current = currentOccurrence(series, history, change.today, "UTC");
+  if (current?.occurrence !== change.occurrence) return;
+  const next = afterTick(series, history, change.occurrence, change.today);
+  if (next) setValue(act, item, "when", { ...whenColumns(next.when), repeat: next.repeat });
 }
 
 /** Unticks a task for an occurrence, whoever ticked it, unless a later tick won. One the tick moved
@@ -207,10 +219,12 @@ export function untick(act: Act, change: ItemUntick): void {
   markGone(act, RowKind.TICK, [ticked.id], item);
 
   const when = whenOf(item);
-  const movedByTick = setAtOf(item).when?.[1] === ticked.change_id;
-  if (when && movedByTick && change.occurrence !== "") {
-    setValue(act, item, "when", whenColumns(movedTo(when, change.occurrence)));
-  }
+  const setAt = setAtOf(item);
+  if (!when || change.occurrence === "" || setAt.when?.[1] !== ticked.change_id) return;
+  const back = beforeTick({ ...seriesOf(item), when }, change.occurrence);
+  const ruleChanged = (setAt.repeat?.[0] ?? 0) > setAt.when[0];
+  const repeat = ruleChanged ? item.repeat : back.repeat;
+  setValue(act, item, "when", { ...whenColumns(back.when), repeat });
 }
 
 /** Turns an item back into a line of text, if nothing keeps it an item, as another device's person
@@ -275,6 +289,8 @@ function textChange(lineId: string, text: string): LineSetText {
   return create(LineSetTextSchema, { lineId, text });
 }
 
+const oneDate = "One date of something that repeats can't repeat on its own.";
+
 function notSpace(item: StoredItem | null): StoredItem | null {
   if (item?.parent_id === null) refuse(refusals.spaceStays);
   return item;
@@ -284,14 +300,6 @@ function taskFor(act: Act, id: string): StoredItem | null {
   const item = itemFor(act, id);
   if (item && item.task === 0) refuse("Only a task can be ticked.");
   return item;
-}
-
-function whenIn(when: When | undefined): WhenValue | null {
-  if (!when) return null;
-  const { starts, ends, timeZone } = when;
-  const value = { starts, ends, timeZone };
-  refuseFor(whenProblem(value));
-  return value;
 }
 
 function whenMessage(when: WhenValue | null): When | undefined {

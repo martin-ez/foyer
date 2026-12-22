@@ -1,19 +1,24 @@
 import { clone, create, type DescMessage, type MessageShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
+  afterTick,
+  beforeTick,
   type ChangeValue,
+  currentOccurrence,
   dayOf,
-  movedTo,
-  nextWhen,
   positionAtEnd,
+  type SeriesHistory,
   textOf,
   titleAndRest,
 } from "@foyer/shared/documents";
 import {
   type Item,
   ItemSchema,
+  type Occurrence,
+  OccurrenceSchema,
   RepeatFrom,
   TickSchema,
+  WhenSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import {
@@ -21,7 +26,7 @@ import {
   SpacePositionSchema,
   SpaceSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { type Rows, RowsEditor } from "./rows";
+import { occurrenceId, type Rows, RowsEditor } from "./rows";
 
 /** A change that waits for the household, with when it was made. */
 export type Foreseen = { change: ChangeValue; at: number };
@@ -64,6 +69,8 @@ class Foresight {
           task: values.task,
           repeat: values.repeat,
           repeatFrom: values.repeat === "" ? RepeatFrom.UNSPECIFIED : repeatFrom,
+          seriesId: values.seriesId,
+          occurrence: values.occurrence,
           icon: values.icon,
           ...(values.when ? { when: values.when } : {}),
           ...(values.budget ? { budget: values.budget } : {}),
@@ -71,6 +78,13 @@ class Foresight {
           createdAt: timestampFromMs(at),
         });
         this.#editor.set("item", itemId, item);
+        if (values.seriesId !== "")
+          this.#setOccurrence(values.seriesId, values.occurrence, { skipped: true });
+        return;
+      }
+      case "occurrenceSet": {
+        const { itemId, occurrence, when, skipped } = change.value;
+        this.#setOccurrence(itemId, occurrence, { skipped, ...(when ? { when } : {}) });
         return;
       }
       case "itemSetTitle": {
@@ -108,10 +122,11 @@ class Foresight {
         const doneBy = this.#memberId;
         const tick = create(TickSchema, { id: tickId, itemId, occurrence, doneBy, doneAt });
         this.#editor.set("tick", tickId, tick);
-        const { when, repeat, repeatFrom } = item;
-        if (repeat === "" || !when || dayOf(when.starts) !== occurrence) return;
-        const next = nextWhen({ when, repeat, repeatFrom }, today);
-        if (next) this.#setItem(itemId, { when: create(ItemSchema, { when: next }).when });
+        if (item.repeat === "") return;
+        const history = this.#historyOf(itemId);
+        if (currentOccurrence(item, history, today, "UTC")?.occurrence !== occurrence) return;
+        const next = afterTick(item, history, occurrence, today);
+        if (next) this.#setItem(itemId, { ...next, when: create(WhenSchema, next.when) });
         return;
       }
       case "itemUntick": {
@@ -120,10 +135,14 @@ class Foresight {
         const item = this.#item(itemId);
         if (!tick || !item) return;
         this.#editor.delete("tick", tick);
-        const { when, repeat } = item;
-        if (repeat === "" || !when || occurrence === "" || dayOf(when.starts) <= occurrence) return;
-        const back = create(ItemSchema, { when: movedTo(when, occurrence) }).when;
-        this.#setItem(itemId, { when: back });
+        const { when } = item;
+        if (item.repeat === "" || !when || occurrence === "") return;
+        const ticked = [...(this.#historyOf(itemId).ticked ?? [])];
+        const movedByTick =
+          dayOf(when.starts) > occurrence && !ticked.some((day) => day > occurrence);
+        if (!movedByTick) return;
+        const back = beforeTick({ ...item, when }, occurrence);
+        this.#setItem(itemId, { ...back, when: create(WhenSchema, back.when) });
         return;
       }
       case "lineCreate": {
@@ -256,6 +275,21 @@ class Foresight {
     return null;
   }
 
+  #historyOf(itemId: string): SeriesHistory {
+    const ofItem = <Row extends { itemId: string }>(rows: ReadonlyMap<string, Row>) =>
+      [...rows.values()].filter((row) => row.itemId === itemId);
+    return {
+      changed: ofItem(this.rows.occurrence),
+      ticked: ofItem(this.rows.tick).map(({ occurrence }) => occurrence),
+    };
+  }
+
+  #setOccurrence(itemId: string, occurrence: string, values: Partial<Occurrence>): void {
+    if (!this.#item(itemId)) return;
+    const row = Object.assign(create(OccurrenceSchema, { itemId, occurrence }), values);
+    this.#editor.set("occurrence", occurrenceId(itemId, occurrence), row);
+  }
+
   #move(id: string, parentId: string, position: string): void {
     const moved = this.rows.item.get(id) ?? this.rows.line.get(id);
     const parent = this.#item(parentId);
@@ -277,9 +311,9 @@ class Foresight {
     const { items, lines } = this.#inside(id);
     for (const each of lines) this.#editor.delete("line", each);
     for (const each of items) this.#editor.delete("item", each);
-    for (const kind of ["tick", "debtStatement", "drawing"] as const) {
-      for (const row of this.rows[kind].values()) {
-        if (items.includes(row.itemId)) this.#editor.delete(kind, row.id);
+    for (const kind of ["tick", "occurrence", "debtStatement", "drawing"] as const) {
+      for (const [key, row] of this.rows[kind]) {
+        if (items.includes(row.itemId)) this.#editor.delete(kind, key);
       }
     }
   }

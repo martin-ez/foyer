@@ -23,17 +23,28 @@ export function timeOfDay(minutes: number): string {
  *  zone, an IANA name such as "Europe/Madrid": negative on a day before, and a day or more on a day
  *  after. A time zone that isn't known counts as UTC. */
 export function minutesIntoDay(at: number, date: string, timeZone: string): number {
-  let format: Intl.DateTimeFormat;
-  try {
-    format = new Intl.DateTimeFormat("en-US", { timeZone, ...momentParts });
-  } catch {
-    format = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...momentParts });
-  }
   const parts = Object.fromEntries(
-    format.formatToParts(at).map(({ type, value }) => [type, value]),
+    formatIn(timeZone)
+      .formatToParts(at)
+      .map(({ type, value }) => [type, value]),
   );
   const day = `${parts.year}-${parts.month}-${parts.day}`;
   return daysBetween(date, day) * 1440 + Number(parts.hour) * 60 + Number(parts.minute);
+}
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+function formatIn(timeZone: string): Intl.DateTimeFormat {
+  let format = formats.get(timeZone);
+  if (!format) {
+    try {
+      format = new Intl.DateTimeFormat("en-US", { timeZone, ...momentParts });
+    } catch {
+      format = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...momentParts });
+    }
+    formats.set(timeZone, format);
+  }
+  return format;
 }
 
 const momentParts = {

@@ -31,6 +31,7 @@ import {
   untick,
 } from "./items";
 import { createLine, setKind, setText, turnIntoItem } from "./lines";
+import { setOccurrence } from "./occurrences";
 import { move, remove, restore } from "./places";
 import {
   createSpace,
@@ -184,6 +185,7 @@ const appliers: { [Each in Known as Each["case"]]: (act: Act, change: Each["valu
   draftDiscard: discardDraft,
   draftApply: applyDraft,
   draftFromVersion: draftFromVersion,
+  occurrenceSet: setOccurrence,
 };
 
 function applyValue(act: Act, change: Change["change"]): void {

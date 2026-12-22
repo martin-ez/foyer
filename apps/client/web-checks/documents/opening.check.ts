@@ -3,18 +3,13 @@ import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
-
-const bundleBuildTimeout = 120_000;
+import { bundleBuildTimeout, titleOf } from "./new-app";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 30_000);
 });
 
-function emptyPage(page: Page) {
-  return page.getByText("Nothing here yet.");
-}
-
-test("the new app opens at its own address once someone signs in", async ({ page }, testInfo) => {
+test("the new app opens on Today once someone signs in", async ({ page }, testInfo) => {
   await page.goto(newAppAddress);
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible({
     timeout: bundleBuildTimeout,
@@ -23,9 +18,17 @@ test("the new app opens at its own address once someone signs in", async ({ page
 
   await signIn(page, member, newAppAddress);
 
-  await expect(emptyPage(page)).toBeVisible();
-  await expect(page).toHaveURL(newAppAddress);
-  await saveScreenshot(page, testInfo, "new-app");
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await expect(page).toHaveURL(`${newAppAddress}/today`);
+  await expect(page).toHaveTitle("Today · Foyer");
+  await saveScreenshot(page, testInfo, "new-app-today");
+});
+
+test("the new app looks as its boards do in the dark", async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await saveScreenshot(page, testInfo, "new-app-today-dark");
 });
 
 test("the new app's button signs in with Google and comes back to the new app", {
@@ -48,15 +51,16 @@ test("the new app takes the session of someone signed in to today's app", {
   await signIn(page);
   await page.goto(newAppAddress);
 
-  await expect(emptyPage(page)).toBeVisible({ timeout: bundleBuildTimeout });
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
 });
 
 test("the new app says why signing in didn't work", { tag: oneViewport }, async ({ page }) => {
   await signIn(page, "someone@example.com", newAppAddress);
 
-  await expect(page.getByText("That Google account isn't part of this household.")).toBeVisible({
-    timeout: bundleBuildTimeout,
-  });
+  await expect(page.getByRole("alert")).toHaveText(
+    "That Google account isn't part of this household.",
+    { timeout: bundleBuildTimeout },
+  );
   await expect(page).toHaveURL(newAppAddress);
 });
 
@@ -71,17 +75,66 @@ test("the new app tries again when the backend couldn't be reached", {
   await page.unroute("**/foyer.session.v1.SessionService/*");
   await tryAgain.click();
 
-  await expect(emptyPage(page)).toBeVisible();
+  await expect(titleOf(page, "Today")).toBeVisible();
 });
 
 test("the new app opens as whoever was signed in when the backend can't be reached", {
   tag: oneViewport,
 }, async ({ page }) => {
   await signIn(page, member, newAppAddress);
-  await expect(emptyPage(page)).toBeVisible({ timeout: bundleBuildTimeout });
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await page.route("**/foyer.session.v1.SessionService/*", (route) => route.abort());
 
   await page.reload();
 
-  await expect(emptyPage(page)).toBeVisible({ timeout: bundleBuildTimeout });
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
 });
+
+test("an address opens the page it names, with the pages above it to go back to", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openAt(page, "roast");
+  await expect(titleOf(page, "Roast goose")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Christmas" })).toBeVisible();
+
+  await page.goBack();
+  await expect(titleOf(page, "Dinner menu")).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, "Christmas")).toBeVisible();
+});
+
+test("an address that names nothing opens Today and says so", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await openAt(page, "gone");
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("There’s nothing at that address");
+});
+
+test("the new app opens where someone left it, and on Today after an hour", {
+  tag: oneViewport,
+}, async ({ page, context }) => {
+  await page.clock.install();
+  await openAt(page, "goose");
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+
+  const soon = await context.newPage();
+  await soon.goto(newAppAddress);
+  await expect(titleOf(soon, "Order the goose")).toBeVisible();
+  await soon.close();
+
+  const later = await context.newPage();
+  await later.clock.install({ time: Date.now() + 2 * 60 * 60 * 1000 });
+  await later.goto(newAppAddress);
+  await expect(titleOf(later, "Today")).toBeVisible();
+});
+
+async function openAt(page: Page, id: string) {
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.goto(`${newAppAddress}/${id}`);
+}

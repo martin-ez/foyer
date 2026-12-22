@@ -1,0 +1,82 @@
+import { useEffect, useState } from "react";
+import { Pressable, View } from "react-native";
+import { stylesFrom } from "../design/design";
+import { Entering } from "../design/entering";
+import { track } from "../design/moved-look";
+import { paces } from "../design/tokens";
+import { Words } from "../design/words";
+import { type Message, messages } from "./messages";
+import { useStore } from "./store";
+
+const rising = { translateY: track(8, 0), opacity: track(0, 1) };
+const fading = { opacity: track(0, 1) };
+
+/** Shows the message there is over everything else, just above the button that adds, or near the
+ *  bottom on a page without one. It rises into place and leaves by fading. */
+export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
+  const message = useStore(messages.shown);
+  const [drawn, setDrawn] = useState<Message | null>(message);
+  const styles = useStyles();
+  useEffect(() => {
+    if (message) setDrawn(message);
+  }, [message]);
+  const leaving = message === null;
+  return (
+    <View role="status" aria-live="polite" style={[styles.place, aboveAdd && styles.aboveAdd]}>
+      {drawn ? (
+        <Entering
+          key={drawn.id}
+          look={leaving ? fading : rising}
+          pace={paces.message}
+          leaving={leaving}
+          left={() => setDrawn(null)}
+          style={styles.wide}
+        >
+          <View style={styles.message}>
+            <Words kind="message" style={styles.words}>
+              {drawn.words}
+            </Words>
+            {drawn.undo ? (
+              <Pressable role="button" onPress={() => messages.undo()} style={styles.undo}>
+                <Words kind="button" tone="onInk" style={styles.underlined}>
+                  Undo
+                </Words>
+              </Pressable>
+            ) : null}
+          </View>
+        </Entering>
+      ) : null}
+    </View>
+  );
+}
+
+const useStyles = stylesFrom(({ colours, edges, grow, radii, sizes, spacing }) => ({
+  place: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: edges.bottom,
+    alignItems: "center",
+    pointerEvents: "box-none",
+    paddingHorizontal: spacing.edge,
+  },
+  aboveAdd: { bottom: edges.bottom + sizes.add + spacing.beside * 2 },
+  wide: { width: "100%", maxWidth: grow(440) },
+  message: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.mark,
+    minHeight: sizes.touch,
+    paddingLeft: spacing.heading,
+    borderRadius: radii.message,
+    backgroundColor: colours.ink,
+  },
+  words: { flex: 1, minWidth: 0, paddingVertical: spacing.beside, paddingRight: spacing.mark },
+  undo: {
+    minWidth: sizes.touch,
+    height: sizes.touch,
+    justifyContent: "center",
+    paddingRight: spacing.heading,
+  },
+  underlined: { textDecorationLine: "underline", textUnderlineOffset: 3 } as object,
+}));

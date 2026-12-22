@@ -242,7 +242,10 @@ export class Outbox {
     if (value.case === "delete") {
       const [first] = about;
       const onlyHere = about.every(
-        (entry) => !entry.everSent && idsChangedBy(entry.change.change).includes(id),
+        ({ everSent, change: { change } }) =>
+          !everSent &&
+          idsChangedBy(change).includes(id) &&
+          !(change.case === "itemCreate" && change.value.seriesId !== ""),
       );
       return first && makes(first.change.change, id) && onlyHere ? this.#takeBack(about) : null;
     }
@@ -251,7 +254,7 @@ export class Outbox {
 
   #foldWords(value: ChangeValue, now: number): KeptDifference | null {
     const [id = ""] = idsChangedBy(value);
-    const last = this.#entries.findLast(({ change }) => idsChangedBy(change.change).includes(id));
+    const last = this.#entries.findLast(({ change }) => idsChangedBy(change.change)[0] === id);
     if (!last || last.everSent || last.change.actionId !== "") return null;
     const folded = withWordsOf(value, last.change.change);
     if (!folded) return null;
