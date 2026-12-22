@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { type HostInstance, Pressable, ScrollView, View } from "react-native";
-import { stylesFrom, useDesign } from "../design/design";
+import { stylesFrom } from "../design/design";
 import { useFocusWhile } from "../design/focus";
 import type { Icon } from "../design/icons";
 import { SpaceTab } from "../design/marks";
-import { preparePaint } from "../design/paint";
+import { usePreparePaint } from "../design/paint";
 import { Picture } from "../design/picture";
 import { whenStill } from "../design/stillness";
-import type { lines } from "../design/tokens";
+import { lines } from "../design/tokens";
 import { inertWhen, unseen } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "./frame-context";
@@ -26,7 +26,7 @@ export function Menu({
   onClose: () => void;
 }) {
   const { library, places, openSearch } = useFrame();
-  const { leftToday, inInbox, spaces } = library.useMenu();
+  const { leftToday, inInbox, spaces, settingsNeeds } = library.useMenu(open);
   const [root] = useStore(places.place).trail;
   const styles = useStyles();
   const menu = useRef<HostInstance>(null);
@@ -87,8 +87,14 @@ export function Menu({
           />
           <View style={styles.apart} />
           <Row
-            icon={<MenuPicture icon="settings" size={20} line="strong" />}
+            icon={
+              <View>
+                <MenuPicture icon="settings" size={20} line="strong" />
+                {settingsNeeds ? <View style={styles.dot} /> : null}
+              </View>
+            }
             name="Settings"
+            {...(settingsNeeds ? { says: `Settings, ${settingsNeeds}` } : {})}
             {...place("settings")}
           />
         </View>
@@ -99,19 +105,19 @@ export function Menu({
 
 function usePaintReady(ids: string[]) {
   const { library } = useFrame();
-  const { dark } = useDesign();
+  const preparePaint = usePreparePaint();
   const painted = JSON.stringify(ids);
   useEffect(() => {
     const drops = (JSON.parse(painted) as string[]).map((id) =>
       whenStill(() => {
         const facts = library.factsOf(id);
-        if (facts) preparePaint(facts.seed, facts.hue, dark);
+        if (facts) preparePaint(facts.seed, facts.hue);
       }),
     );
     return () => {
       for (const drop of drops) drop();
     };
-  }, [painted, library, dark]);
+  }, [painted, library, preparePaint]);
 }
 
 function MenuPicture({
@@ -133,12 +139,15 @@ function Row({
   name,
   count = 0,
   note,
+  says,
   chosen = false,
   quiet = false,
   onPress,
 }: {
   icon: ReactNode;
   name: string;
+  /** What screen readers say in place of what's written. */
+  says?: string;
   count?: number;
   note?: string;
   chosen?: boolean;
@@ -149,6 +158,7 @@ function Row({
   return (
     <Pressable
       role="button"
+      aria-label={says}
       aria-current={chosen ? "page" : undefined}
       onPress={onPress}
       style={({ pressed }) => [styles.row, (chosen || pressed) && styles.chosen]}
@@ -163,7 +173,9 @@ function Row({
   );
 }
 
-const useStyles = stylesFrom(({ colours, edges, radii, sizes, spacing }) => ({
+const dotRing = lines.strong;
+
+const useStyles = stylesFrom(({ colours, edges, grow, radii, sizes, spacing }) => ({
   menu: { position: "absolute", left: 0, top: 0, bottom: 0, width: sizes.menu },
   contents: {
     paddingTop: edges.top + spacing.edge + 1,
@@ -190,4 +202,15 @@ const useStyles = stylesFrom(({ colours, edges, radii, sizes, spacing }) => ({
   chosen: { backgroundColor: colours.chosen },
   icon: { width: sizes.mark, alignItems: "center" },
   name: { flex: 1, minWidth: 0 },
+  dot: {
+    position: "absolute",
+    right: grow(-2) - dotRing,
+    top: grow(-2) - dotRing,
+    width: sizes.dot + dotRing * 2,
+    height: sizes.dot + dotRing * 2,
+    borderRadius: sizes.dot,
+    borderWidth: dotRing,
+    borderColor: colours.desk,
+    backgroundColor: colours.red,
+  },
 }));

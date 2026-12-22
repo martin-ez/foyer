@@ -74,7 +74,8 @@ export function Frame({ library, places }: { library: Library; places: Places })
     () => (menu.shown || trail.length === 1 ? sizes.menu : width) / 3,
   );
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
-  const adds = lastOf(trail).id !== "settings";
+  const [root] = trail;
+  const adds = root.id !== "settings";
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>

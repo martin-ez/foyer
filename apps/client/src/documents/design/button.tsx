@@ -4,14 +4,16 @@ import { stylesFrom } from "./design";
 import { Words } from "./words";
 
 /** A button that says what it does in words, as wide as what it's in makes it. The `main` one is
- *  filled, and there's one at most in a view. */
+ *  filled, and there's one at most in a view. A `large` one has a page to itself. */
 export function Button({
   title,
   main = false,
+  large = false,
   onPress,
 }: {
   title: string;
   main?: boolean;
+  large?: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
@@ -19,9 +21,14 @@ export function Button({
     <Pressable
       role="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.button, main && styles.main, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        main && styles.main,
+        large && styles.large,
+        pressed && styles.pressed,
+      ]}
     >
-      <Words kind="button" tone={main ? "onInk" : "ink"}>
+      <Words kind={large ? "largeButton" : "button"} tone={main ? "onInk" : "ink"}>
         {title}
       </Words>
     </Pressable>
@@ -72,6 +79,7 @@ const useStyles = stylesFrom(({ colours, lines, radii, sizes, spacing }) => ({
     backgroundColor: colours.card,
   },
   main: { borderColor: colours.ink, backgroundColor: colours.ink },
+  large: { minHeight: sizes.largeButton, paddingHorizontal: spacing.page + spacing.close },
   picture: {
     minWidth: sizes.touch,
     height: sizes.touch,

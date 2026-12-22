@@ -1,11 +1,5 @@
 import { createContext, type ReactNode, use, useMemo } from "react";
-import {
-  type ImageStyle,
-  StyleSheet,
-  type TextStyle,
-  useColorScheme,
-  type ViewStyle,
-} from "react-native";
+import { type ImageStyle, StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { coloursIn } from "./colours";
 import { type Device, useDevice } from "./device";
 import { edges, lines, radii, sizes, spacing, textIn } from "./tokens";
@@ -36,9 +30,8 @@ export function designFor(dark: boolean, { textScale: scale, top, bottom }: Devi
 
 const DesignContext = createContext(designFor(false, { textScale: 1, top: 0, bottom: 0 }));
 
-/** Gives the views in it the design as this device has it, following the device as it changes. */
-export function DesignProvider({ children }: { children: ReactNode }) {
-  const dark = useColorScheme() === "dark";
+/** Gives the views in it the design in the `dark` or not, following the device as it changes. */
+export function DesignProvider({ dark, children }: { dark: boolean; children: ReactNode }) {
   const device = useDevice();
   const design = useMemo(() => designFor(dark, device), [dark, device]);
   return <DesignContext value={design}>{children}</DesignContext>;

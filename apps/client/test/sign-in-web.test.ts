@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { problemFromSignIn, signInWithGoogle } from "../src/session/sign-in.web";
+import { errorFromSignIn, problemFromSignIn, signInWithGoogle } from "../src/session/sign-in.web";
 
 function openWebAppAt(address: string) {
   const browser = {
@@ -52,5 +52,14 @@ describe("problemFromSignIn", () => {
     openWebAppAt("http://localhost:8787/");
 
     expect(problemFromSignIn()).toBeUndefined();
+  });
+});
+
+describe("errorFromSignIn", () => {
+  it("gives the backend's name for the error, once", () => {
+    openWebAppAt("http://localhost:8787/new?sign-in-error=not-in-household");
+
+    expect(errorFromSignIn()).toBe("not-in-household");
+    expect(errorFromSignIn()).toBeUndefined();
   });
 });

@@ -62,6 +62,8 @@ type Set = {
 };
 
 const kinds = {
+  /** The app's name, where someone signs in. */
+  appName: { face: gabarito, size: 58, line: 62, weight: 700, colour: "ink", closerLetters: 0.025 },
   /** The app's name, in the menu. */
   wordmark: { face: gabarito, size: 26, line: 30, weight: 700, colour: "ink", closerLetters: 0.02 },
   /** The title of a place or a space. */
@@ -104,6 +106,10 @@ const kinds = {
   above: { face: gabarito, size: 15, line: 22, weight: 500, colour: "label" },
   /** What a button says. */
   button: { face: gabarito, size: 15, line: 22, weight: 600, colour: "ink" },
+  /** What a button with a page to itself says. */
+  largeButton: { face: gabarito, size: 17, line: 24, weight: 600, colour: "ink" },
+  /** The first letter of someone's name, on the colour of their pen. */
+  initial: { face: gabarito, size: 17, line: 20, weight: 700, colour: "onInk" },
   /** The question a dialog asks. */
   question: { face: gabarito, size: 20, line: 26, weight: 600, colour: "ink" },
   /** What a message says. */
@@ -167,6 +173,17 @@ export const sizes = {
   menuRow: 48,
   /** The button that adds. */
   add: 58,
+  /** A button with a page to itself. */
+  largeButton: 52,
+  /** Each of a few choices side by side. */
+  choice: 38,
+  /** The round mark of someone in the household. */
+  person: 30,
+  /** What slides along a slider, and the groove it slides in, which a bar fills too. */
+  knob: 16,
+  groove: 8,
+  /** The dot that says something needs a look. */
+  dot: 9,
   /** The mark in front of an item. */
   mark: 22,
   /** The mark in front of an item's title. */
@@ -197,7 +214,7 @@ export const radii = {
   /** Messages. */
   message: 14,
   /** Buttons, which are fully round. */
-  button: 24,
+  button: 26,
 } as const;
 
 /** How thick lines are. */
@@ -212,6 +229,8 @@ export const lines = {
   menuIcon: 1.7,
   /** Pictures on buttons that need to stand out, such as the way back. */
   strong: 2,
+  /** The arrow at the end of a row that leads to a page. */
+  leading: 2.2,
   /** Pictures between words, which are small. */
   small: 3,
   /** A mark that's a picture, such as an event's own icon. */
@@ -232,9 +251,8 @@ export const lines = {
   focus: 2,
 } as const;
 
-/** How much of each thing's paint shows, and how the household's watercolours are mixed. */
+/** How much of each thing's paint shows. */
 export const watercolour = {
-  mix: { strength: 0.35, wet: 0.4, range: 0.4, variety: 1, shuffle: 0 },
   /** How wide and tall the paint of a place is drawn, and an item's dab, on a screen whose device
    *  keeps `under` points at its top. */
   band: { width: 390, height: 190 },

@@ -4,7 +4,7 @@ import type { Mark } from "../design/marks";
 import { connection } from "../frame/app-state";
 import type { Details } from "../frame/item-row";
 import type { Library, PageFacts } from "../frame/library";
-import { Store } from "../frame/store";
+import { Store, useStore } from "../frame/store";
 import type { Step, Trail } from "../frame/trail";
 import {
   contents,
@@ -23,7 +23,6 @@ const places: Record<string, PageFacts> = {
   today: { name: "Today", hue: "today", seed: "today", kind: "place" },
   calendar: { name: "Calendar", hue: "calendar", seed: "cal", kind: "place" },
   inbox: { name: inbox.name, hue: inbox.hue, seed: "inbox", kind: "place" },
-  settings: { name: "Settings", hue: "slate", seed: "me", kind: "place" },
   ...Object.fromEntries(
     spaces.map(({ id, name, hue }) => [id, { name, hue, seed: id, kind: "place" as const }]),
   ),
@@ -35,6 +34,9 @@ const livesOn = new Map(
     lines.flatMap((line) => (line.kind === "item" ? [[line.id, page] as const] : [])),
   ),
 );
+
+/** Whether the household has nothing yet, as one that's just starting. */
+export const startsEmpty = new Store(false);
 
 const tickedBy = new Store<Record<string, Pen>>(doneAlready);
 
@@ -131,6 +133,9 @@ export const household: Omit<Library, "Page" | "Found"> = {
   opened: () => openedLately,
   useMenu: () => {
     useSyncExternalStore(tickedBy.follow, tickedBy.get);
+    if (useStore(startsEmpty)) {
+      return { leftToday: 0, inInbox: 0, spaces: spaces.filter(({ id }) => id === "budget") };
+    }
     const inInbox = items.filter((item) => item.in === "inbox").map(({ id }) => id);
     return { leftToday: left(onToday), inInbox: left(inInbox), spaces };
   },

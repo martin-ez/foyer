@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import {
@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a message can be undone, and leaves on its own", { tag: oneViewport }, async ({ page }) => {
-  await goTo(page, "Settings");
+  await openThingsToTry(page);
   await page.getByRole("button", { name: "Move something" }).click();
   const message = page.getByRole("status");
   await expect(message).toContainText("“Buy more ribbon” is in Home");
@@ -28,8 +28,9 @@ test("a message can be undone, and leaves on its own", { tag: oneViewport }, asy
 });
 
 test("ticking counts, and being offline says how many changes wait", async ({ page }, testInfo) => {
-  await goTo(page, "Settings");
+  await openThingsToTry(page);
   await page.getByRole("button", { name: "Go offline" }).click();
+  await page.goBack();
   await goTo(page, "Today");
   await page.getByRole("button", { name: "Tick Pay the plumber" }).click();
   await expect(page.getByRole("button", { name: "Untick Pay the plumber" })).toBeVisible();
@@ -44,34 +45,6 @@ test("ticking counts, and being offline says how many changes wait", async ({ pa
   await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
-});
-
-test("signing out asks first when changes would be lost, and anything else is a no", async ({
-  page,
-}, testInfo) => {
-  await goTo(page, "Settings");
-  await page.getByRole("button", { name: "Go offline" }).click();
-  await goTo(page, "Today");
-  await page.getByRole("button", { name: "Tick Pay the plumber" }).click();
-  await goTo(page, "Settings");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  const question = page.getByRole("alertdialog", { name: "Sign out?" });
-  await expect(question).toContainText("1 change isn’t sent yet. Signing out loses it.");
-  await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-question");
-
-  await page.goBack();
-  await expect(question).toBeHidden();
-  await expect(titleOf(page, "Settings")).toBeVisible();
-
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await question.getByRole("button", { name: "Stay signed in" }).click();
-  await expect(question).toBeHidden();
-  await expect(page.getByRole("status")).toHaveText("");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await question.getByRole("button", { name: "Sign out anyway" }).click();
-  await expect(question).toBeHidden();
-  await expect(page.getByRole("status")).toHaveText("Signing out isn’t built yet");
 });
 
 test("an item ticked on its page is ticked in its list, and counts no more in the menu", {
@@ -139,3 +112,10 @@ test("search finds a page where it lives", { tag: oneViewport }, async ({ page }
   await page.goBack();
   await expect(titleOf(page, "Roast goose")).toBeVisible();
 });
+
+async function openThingsToTry(page: Page) {
+  await goTo(page, "Home");
+  await page.getByRole("link", { name: "Things to try" }).click();
+  await expect(titleOf(page, "Things to try")).toBeVisible();
+  await untilNothingMoves(page);
+}

@@ -2,6 +2,7 @@ import {
   defaultMemberColour,
   defaultPaint,
   memberColours,
+  mixPaint,
   paintProblem,
 } from "@foyer/shared/documents";
 import { describe, expect, it } from "vitest";
@@ -17,6 +18,14 @@ describe("the household's paint", () => {
         "Each part of the paint is from 0 to 1.",
       );
     }
+  });
+});
+
+describe("mixPaint", () => {
+  it("makes one change with the whole mix, which can be made", () => {
+    const mix = { strength: 0.8, edges: 0.1, colours: 0.5, variety: 0, shuffle: 3 };
+    expect(mixPaint(mix)).toMatchObject({ case: "paintSet", value: { paint: mix } });
+    expect(paintProblem(mix)).toBe(null);
   });
 });
 

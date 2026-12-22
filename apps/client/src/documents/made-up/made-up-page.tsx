@@ -2,13 +2,24 @@ import { Fragment, type ReactNode, use } from "react";
 import { stylesFrom } from "../design/design";
 import { MoreInside } from "../design/marks";
 import { Words } from "../design/words";
+import { EmptyPlace } from "../frame/empty-place";
 import { Facts, FactsButton } from "../frame/facts";
 import { PageTrailContext, useFrame } from "../frame/frame-context";
 import { ItemRow, SpaceRow } from "../frame/item-row";
 import { messages } from "../frame/messages";
 import { PageLink } from "../frame/page-link";
 import { ItemPage, PlacePage } from "../frame/paper-page";
-import { dayWords, detailsOf, itemOf, markOf, spaceOf, tick, useTickedBy } from "./household";
+import { useStore } from "../frame/store";
+import {
+  dayWords,
+  detailsOf,
+  itemOf,
+  markOf,
+  spaceOf,
+  startsEmpty,
+  tick,
+  useTickedBy,
+} from "./household";
 import { contents, type Item, items, type Line, onToday, spaces, today } from "./pages";
 import { TryThings } from "./try-things";
 
@@ -18,7 +29,6 @@ export function MadeUpPage({ id }: { id: string }) {
   if (item) return <OneItem item={item} />;
   if (id === "today") return <Today />;
   if (id === "calendar") return <Calendar />;
-  if (id === "settings") return <TryThings />;
   return <Place id={id} />;
 }
 
@@ -33,11 +43,14 @@ export function FoundRow({ id, onOpen }: { id: string; onOpen: () => void }) {
 }
 
 function Today() {
+  const empty = useStore(startsEmpty);
   return (
     <PlacePage seed="today" name="Today" hue="today" beside="Monday 21 December">
-      {onToday.map((id) => (
-        <RowOf key={id} id={id} list="today" />
-      ))}
+      {empty ? (
+        <EmptyPlace place="today" />
+      ) : (
+        onToday.map((id) => <RowOf key={id} id={id} list="today" />)
+      )}
     </PlacePage>
   );
 }
@@ -63,10 +76,15 @@ function Calendar() {
 function Place({ id }: { id: string }) {
   const { library } = useFrame();
   const facts = library.factsOf(id);
+  const empty = useStore(startsEmpty);
   if (!facts) return null;
   return (
     <PlacePage seed={facts.seed} name={facts.name} hue={facts.hue}>
-      <Contents id={id} />
+      {empty && (id === "inbox" || id === "budget") ? (
+        <EmptyPlace place={id} />
+      ) : (
+        <Contents id={id} />
+      )}
     </PlacePage>
   );
 }
@@ -98,7 +116,7 @@ function OneItem({ item }: { item: Item }) {
         </Facts>
       }
     >
-      <Contents id={item.id} />
+      {item.id === "try" ? <TryThings /> : <Contents id={item.id} />}
     </ItemPage>
   );
 }

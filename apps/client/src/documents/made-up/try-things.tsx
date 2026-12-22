@@ -4,22 +4,20 @@ import { Button } from "../design/button";
 import { stylesFrom } from "../design/design";
 import { Words } from "../design/words";
 import { connection, pretendOffline } from "../frame/app-state";
-import { losingWords } from "../frame/connection";
 import { messages, named } from "../frame/messages";
-import { PlacePage } from "../frame/paper-page";
-import { ask } from "../frame/questions";
 import { useStore } from "../frame/store";
+import { startsEmpty } from "./household";
 
-const signOut = () => messages.say("Signing out isn’t built yet");
-
-/** Settings of the made-up household: a place to see what Foyer says and asks. */
+/** What the made-up household lets someone try, to see what Foyer says. */
 export function TryThings() {
   const online = useStore(connection.online);
+  const empty = useStore(startsEmpty);
   const styles = useStyles();
   return (
-    <PlacePage seed="me" name="Settings" hue="slate">
+    <>
       <Words kind="text" tone="ink" style={styles.text}>
-        Every page here is made up, to try the look, the menu and the moves. Nothing you do is kept.
+        The spaces and what’s in them are made up, to try the look, the menu and the moves. Nothing
+        you do there is kept.
       </Words>
       <Thing title="Offline" says="Tick a few things, then open the sign at the top right.">
         <Button
@@ -38,24 +36,15 @@ export function TryThings() {
         />
       </Thing>
       <Thing
-        title="Account"
-        says="Signing out asks first, when changes on this device would be lost."
+        title="A household that’s just starting"
+        says="Then look at Today, the Inbox and the Budget."
       >
         <Button
-          title="Sign out"
-          onPress={() => {
-            const waiting = connection.waiting.get();
-            if (waiting === 0) return signOut();
-            ask({
-              title: "Sign out?",
-              words: losingWords(waiting),
-              stay: "Stay signed in",
-              go: { title: "Sign out anyway", onPress: signOut },
-            });
-          }}
+          title={empty ? "Bring everything back" : "Start with nothing"}
+          onPress={() => startsEmpty.set(!empty)}
         />
       </Thing>
-    </PlacePage>
+    </>
   );
 }
 

@@ -1,0 +1,50 @@
+import { View } from "react-native";
+import { Button } from "./design/button";
+import { stylesFrom } from "./design/design";
+import { grain } from "./design/grain";
+import { OpeningPaint } from "./design/paint";
+import { Words } from "./design/words";
+
+/** What someone sees before Foyer opens: its name under a watercolour, what went wrong if anything
+ *  did, and one button that goes on. */
+export function SignInPage({
+  problem,
+  goesOn,
+  onPress,
+}: {
+  problem?: string | undefined;
+  goesOn: string;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  return (
+    <View role="main" style={[styles.page, grain]}>
+      <OpeningPaint />
+      <Words kind="appName" role="heading" aria-level={1} style={styles.name}>
+        Foyer
+      </Words>
+      {problem ? (
+        <Words kind="text" tone="ink" role="alert" style={styles.problem}>
+          {problem}
+        </Words>
+      ) : null}
+      <Button title={goesOn} main large onPress={onPress} />
+    </View>
+  );
+}
+
+const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
+  page: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.page + spacing.beside,
+    backgroundColor: colours.paper,
+  },
+  name: { marginBottom: spacing.page + spacing.close },
+  problem: { maxWidth: grow(300), marginBottom: spacing.page, textAlign: "center" },
+}));

@@ -19,10 +19,15 @@ export type Painting = {
   colour: string;
   dark: boolean;
   dab?: { boost: number; core: number };
+  /** The way it's painted, in place of the one the seed decides. */
+  look?: Look;
 };
 
 /** A transparent picture, four bytes a pixel, a pixel for every two points each way. */
 export type Picture = { width: number; height: number; data: Uint8ClampedArray };
+
+/** A way of painting, such as in washes or in drops. */
+export type Look = keyof typeof looks;
 
 type Rgb = readonly [red: number, green: number, blue: number];
 
@@ -89,7 +94,7 @@ export function paint(painting: Painting, mix: Mix): Picture {
   if (painting.dab) {
     dab(brush, rgbOf(painting.colour), painting.dab.core);
   } else {
-    const look = lookFor(shuffled, mix.variety);
+    const look = painting.look ?? lookFor(shuffled, mix.variety);
     looks[look](brush);
     splash(brush, look !== "blooms");
   }
@@ -193,9 +198,9 @@ const looks = {
   },
 };
 
-const lookNames = Object.keys(looks) as (keyof typeof looks)[];
+const lookNames = Object.keys(looks) as Look[];
 
-function lookFor(seed: string, variety: number): keyof typeof looks {
+function lookFor(seed: string, variety: number): Look {
   const count = 1 + Math.round(variety * (lookNames.length - 1));
   const at = Math.floor(randomFrom(seed)() ** (1 / (1 + variety)) * count);
   return lookNames[at] ?? "wash";
