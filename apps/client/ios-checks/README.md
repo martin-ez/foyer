@@ -4,7 +4,7 @@ Maestro flows, one `.yaml` file each, run by `pnpm --filter @foyer/client check-
 
 ## Writing a flow
 
-- **Starting:** start each flow with `- runFlow: steps/open-and-sign-in.yaml`, which opens the app afresh from Expo's server and signs in without Google as `you@example.com`, or with `steps/open.yaml`, which stops on the sign-in screen. Only development builds can sign in without Google.
+- **Starting:** start each flow with `- runFlow: steps/open-and-sign-in.yaml`, which opens the app afresh from Expo's server and signs in without Google as `you@example.com`, or with `steps/open.yaml`, which stops on the sign-in screen. Only development builds can sign in without Google. A flow that opens the app itself, as `kept-member.yaml` does, opens it from `${EXPO_SERVER}`, and a script that calls the local backend calls it at `${BACKEND}`: `run.sh` gives both, since another checkout can hold their usual ports.
 - **Finding things:** by their text or accessibility label, as with the web checks. Save what a flow shows with `takeScreenshot`, named like the web checks' screenshots, such as `first-page-ipad`.
 - **Points on the screen,** such as where a flow draws on a day's page, are laid out for the iPad Pro 11-inch held upright, and the flow says where the page lies there. Read the page's place from the elements' bounds with `maestro hierarchy` when a layout moves it.
 - **Moving around:** open a card with `steps/open-card.yaml`, given its name as `CARD`, and the account menu with `steps/open-account.yaml`. A task's or an event's details open from the second line of its page's head, which Maestro taps by its name: the title, a comma and that line.

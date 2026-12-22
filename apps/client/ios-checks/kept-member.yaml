@@ -5,7 +5,7 @@ name: The app opens again as the member signed in, without asking to sign in
 - stopApp
 - launchApp:
     arguments:
-      --initialUrl: http://localhost:8081
+      --initialUrl: ${EXPO_SERVER}
       -EXDevMenuIsOnboardingFinished: true
       -EXDevMenuShowsAtLaunch: false
       -EXDevMenuShowFloatingActionButton: false

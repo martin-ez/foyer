@@ -1,10 +1,11 @@
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, type Page, test } from "@playwright/test";
+import { checksBackendAt } from "../web-checks/backend";
 import { checksHousehold, member } from "../web-checks/sign-in";
 
 /** The address of the open checks' backend, which serves the web app as deploys export it. */
-export const openChecksBackend = "http://localhost:8791";
+export const openChecksBackend = checksBackendAt(8791);
 
 /** Where the open checks write what they measured: every open, one line each. */
 export const resultsFolder = path.join(__dirname, "results");
