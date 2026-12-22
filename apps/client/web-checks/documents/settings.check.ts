@@ -79,6 +79,11 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   const richer = await paintOf(other);
   await page.getByRole("button", { name: "Shuffle" }).click();
   await expect.poll(() => paintOf(other)).not.toBe(richer);
+  const shuffled = await paintOf(other);
+  const edges = page.getByRole("slider", { name: "Edges" });
+  await edges.press("Home");
+  await expect(edges).toHaveValue("0");
+  await expect.poll(() => paintOf(other)).not.toBe(shuffled);
   await saveScreenshot(page, testInfo, "new-app-paint-richer");
   await expect(strength).toHaveValue("0.8");
 });
