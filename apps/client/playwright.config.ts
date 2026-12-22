@@ -14,6 +14,7 @@ const checksSettings = {
   WEB_APP_DEV_SERVER: webDevServer,
   CLOUDFLARE_ANALYTICS_TOKEN: "",
   CLOUDFLARE_ACCOUNT_ID: "",
+  RESTORE_TOKEN: "",
 };
 const checksVars = Object.entries(checksSettings)
   .map(([name, value]) => `--var '${name}:${value}'`)

@@ -8,6 +8,7 @@
   // the Worker. Every other request runs it, and it answers the app's pages after its own routes.
   "assets": { "directory": "../client/dist", "binding": "WEB_APP" },
   "observability": { "enabled": true },
+  // Deploys fail without these. The local backend takes the optional ones from scripts/dev.mjs.
   "secrets": { "required": ["HOUSEHOLD_MEMBERS", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] },
   // Off when deployed. The local backend turns them on in .dev.vars, which overrides them.
   "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "" },
