@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876 and #959
+Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032 and #1036
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -40,6 +40,15 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876 and #959
   - `colour`, with `colour_at` and `colour_change_id`, empty for the Inbox.
   - `show_done`, true unless someone hid the space's done tasks, with `show_done_at` and `show_done_change_id`.
 - **Changes:** `SpaceCreate`, `SpaceRename`, `SpaceSetColour {space_id, colour}`, `SpaceSetShowDone {space_id, show_done}` and `SpaceSetArchived {space_id, archived}`, through sync. For the name, the colour, whether done tasks show and the archived state, the change made last wins. Devices receive the spaces they see as `Space`, with `archived`, `colour` and `show_done`, and the Budget space with the household's `currency`.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), as `foyer.documents.v1.Space`:
+- **A space is an item without a parent,** with a kind (an ordinary space, an Inbox or the Budget), an owner, a colour, and whether it's shared, archived and shows done tasks. Its name is the item's title. Ordinary spaces aren't personal or shared by kind: each starts private, and says whether it's shared.
+- **Sharing a private space** shows everyone all of it, and only its owner can. It can go back to private only while nothing is in it. An Inbox is never shared.
+- **Sharing rewrites nothing inside the space.** Its row records when it was shared, and a device that last caught up before then fetches the whole space, without what's deleted.
+- **Any member** can rename, recolour, archive or restore a shared space, or show or hide its done tasks, and only its owner a private one, as today.
+- **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.
+- **A link to something a member can't see** stays in the line's text. The household never says what it leads to, and refuses changes to it as it does for something that doesn't exist.
+- The Inbox and the Budget keep their fixed rules, but there's no Google calendar for each space.
 
 **Why:**
 - One rule per container is easier to understand and enforce than permissions on each item.

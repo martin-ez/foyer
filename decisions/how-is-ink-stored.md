@@ -1,5 +1,5 @@
 # How is ink stored, and where does it belong?
-Decided in #10, #18, #414 and #772
+Decided in #10, #18, #414, #772, #1032 and #1036
 
 **Applies when:** saving, syncing, erasing or exporting ink, adding a way to capture or draw it, or deciding what a stroke belongs to, how it moves or who sees it.
 
@@ -28,6 +28,12 @@ Decided in #10, #18, #414 and #772
 - **Deleting:** an item's pages are deleted with it, and so is their ink.
 
 Not built yet: ink positioned from a text block, #42, which also settles what happens to a block's ink when the block flows onto the next page; and erasing part of a stroke, replacing it with the pieces left, #41.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), ink is stored and never shown:
+- **A drawing** is ink that was together on a page, with its size, its paper's guides and what was under it. It belongs to an item, or to a space alone, as a calendar page's ink does, with the day it was written on. Whoever sees the item or the space can have it.
+- **Strokes** keep today's format and bytes, and belong to a drawing. Devices hold the drawings, and ask for the strokes.
+- **A document with stored ink never counts as empty,** so it stays an item, and a shared space with ink can't be private again.
+- **Nothing makes or changes ink** but moving today's into the new store. A drawing is one block of a document, so ink can come back as one.
 
 **Why:**
 - The stored format is the costly part of ink to change: changing it means converting every stroke ever drawn. Owning it keeps ink portable across the iPad, phones, the web and future styluses, and lets the renderer change without a migration.

@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901, #957, #959 and #967
+Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032 and #1036
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -85,6 +85,11 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #959 and #967
   - `DraftUndoStatement {draft_id, item_id}`, which takes back only the statement a draft sets for a Debt and keeps the rest of what it does to the item. An edit left setting nothing is taken back whole, and an item the draft adds stays added. A draft never deletes the plan's statements: they record what a lender said.
   - `DraftFromVersion {draft_id, version_id, name, on}`, with `on` the device's today.
 - Devices receive budget items as `Item` with `budget_kind`, `amount` and `paid_by_hand`, lines as `ListLine` with `budget_kind`, statements as `DebtStatement`, drafts as `BudgetDraft` and `BudgetDraftChange`, earlier plans as `BudgetVersion`, and the Budget space as `Space` with `currency`.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **A budget item is an item at the top of the Budget,** with a kind and an amount. Being a task is what says it's paid by hand. An amount of 0 means nobody has given one yet.
+- **Turning into another kind** changes everything that kind implies in one change, `BudgetSetKind {item_id, kind, due}`, with a due date for a Budget that needs one.
+- **A draft** still holds only its changes, each value the one set last. Making it the plan applies them all or none, but for changes to what was deleted since, and keeps the plan before as an earlier plan.
 
 **Why:**
 - The household wants to see where its money is meant to go each month, not keep accounts; tracking what was spent is a different, heavier job.

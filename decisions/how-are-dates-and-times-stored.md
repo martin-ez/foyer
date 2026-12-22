@@ -1,5 +1,5 @@
 # How are dates and times stored?
-Decided in #24 and #26
+Decided in #24, #26, #1032 and #1036
 
 **Applies when:** storing, sending or showing a date, a time of day or a moment, or working out what "today" is.
 
@@ -12,6 +12,11 @@ Decided in #24 and #26
 - **Features the server runs at a local time,** such as reminders, take the zone of the device that set them up.
 
 Not built yet: reminders, #35.
+
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **When an item is** is stored as written: a day, such as `2026-12-22`, or a day and a time, such as `2026-12-22T19:00`, for its start and for its end if it has one. Something can start on a day and end at a time.
+- **A time zone** is stored beside it only for a time that's fixed in one place, such as a call with someone abroad, by its name, such as `Europe/Madrid`. Without one, 7 pm is 7 pm wherever someone is.
+- **Moments** are only when something was done, such as a tick.
 
 **Why:**
 - A travelling member sees their own "today", and events at their local times.
