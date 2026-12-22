@@ -63,13 +63,12 @@ The numbers are the whole account's, the preview's included, since the free plan
 
 ## Backups
 
-The household can be rolled back to any moment in the last 30 days, as [the decision](../decisions/how-is-the-households-data-backed-up.md) says, which needs nothing set up. It makes no weekly copies for now: they need an R2 bucket, and R2 isn't turned on in the Cloudflare account. Deploys fail while the Worker is bound to a bucket that doesn't exist, so it's bound to none. To turn the weekly copies on, which keep the last 4:
+The household can be rolled back to any moment in the last 30 days, as [the decision](../decisions/how-is-the-households-data-backed-up.md) says, which needs nothing set up. It also copies itself every week to an R2 bucket, pictures included, and keeps the last 4 copies. Deploys fail unless the bucket exists. To create it, once for a Cloudflare account:
 
 1. In the Cloudflare dashboard, open R2 Object Storage and turn R2 on. It may ask for a payment method, though R2 stays free up to 10 GB of storage a month.
 2. Create a bucket named `foyer-backups`, in the dashboard or with `pnpm --filter @foyer/server exec wrangler r2 bucket create foyer-backups`. Leave it private: nothing in it is ever served.
-3. In a pull request, bind the Worker to it by adding `"r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }]` to `apps/server/wrangler.jsonc`, then run `pnpm --filter @foyer/server types`. Merge it only once the bucket exists.
 
-The preview and the local backend have no bucket, so they make no copies. The backend's tests bind one of their own, in `apps/server/vitest.config.ts`, which Wrangler keeps on the computer.
+The preview makes no copies, and only reads the household's, to [load one](#previewing-a-branch). The local backend and the backend's tests have buckets of their own, which Wrangler keeps on the computer.
 
 ### Restoring
 
@@ -79,17 +78,27 @@ Only the owner restores, from the command line, never from the app. A restore is
 2. Set `FOYER_BACKEND_URL` to the household's address, `https://foyer.<subdomain>.workers.dev`, and `RESTORE_TOKEN` to the same value, in your shell.
 3. Run one of:
    - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it.
-   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, once the household makes them. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
+   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, or `--copy latest` for the newest. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
 
 The script asks before restoring; `--yes` skips the question. While a copy loads, the household refuses to sync and answers calls with an error, and nobody is signed out.
 
 ## Previewing a branch
 
-`pnpm --filter @foyer/server preview` deploys the current checkout to the preview, at `https://preview-foyer.<subdomain>.workers.dev`. It deletes the preview first, so the preview starts with empty data. There is one preview at a time, and running the script on another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
+There are two ways to deploy a branch to the preview, at `https://preview-foyer.<subdomain>.workers.dev`:
 
-The script needs access to the Cloudflare account. On your computer, sign in once with `pnpm --filter @foyer/server exec wrangler login`. Agents use a token instead, as [`AGENTS.md`](../AGENTS.md) says.
+- **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest weekly copy.
+- **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy 2026-12-06`, it also loads that weekly copy.
 
-The preview takes its secrets, `HOUSEHOLD_MEMBERS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and Usage's optional `CLOUDFLARE_ANALYTICS_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, from the previews' base configuration, set with `pnpm --filter @foyer/server exec wrangler preview base-config secret put <NAME>`.
+Both delete the preview first, so it starts with empty data unless a copy is loaded. There is one preview at a time, and previewing another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
+
+With a copy loaded, the preview holds the household's real data, open only to the emails in its `HOUSEHOLD_MEMBERS`. Nothing done there reaches the household, as long as nobody connects Google Calendar on it: the copy knows the household's own Google calendars, and would write to them.
+
+On your computer, sign in to Cloudflare once with `pnpm --filter @foyer/server exec wrangler login`. The workflow uses two secrets of the GitHub repository, under Settings, then Secrets and variables, then Actions:
+
+- **`CLOUDFLARE_API_TOKEN`:** in the Cloudflare dashboard, under Manage account and then Account API tokens, create a token from the "Edit Cloudflare Workers" template, for the account Foyer runs on. It can change the household's Worker too, so keep it only there. Pull requests from forks never get it.
+- **`CLOUDFLARE_ACCOUNT_ID`:** the account's id, shown on the dashboard's Workers & Pages overview.
+
+The preview takes its secrets, `HOUSEHOLD_MEMBERS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and Usage's optional `CLOUDFLARE_ANALYTICS_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, from the previews' base configuration, set with `pnpm --filter @foyer/server exec wrangler preview base-config secret put <NAME>`. The script checks the first three before it deletes or deploys anything, and names any that are missing.
 
 ## Which backend an app build calls
 

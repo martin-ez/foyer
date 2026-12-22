@@ -1,0 +1,65 @@
+name: Preview
+
+# Deploys a pull request's branch to the preview when it gets the `preview` label, with empty data,
+# or the `preview: copy` label, with the household's latest weekly copy. The label is removed when
+# it's done, so adding it again deploys again.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the branch to the preview
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.label.name == 'preview' || github.event.label.name == 'preview: copy')
+    runs-on: ubuntu-latest
+    env:
+      LABEL: ${{ github.event.label.name }}
+      NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Deploy, and load the latest copy if the label asks for it
+        id: preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ "$LABEL" = "preview: copy" ]; then
+            pnpm --filter @foyer/server preview --copy latest
+          else
+            pnpm --filter @foyer/server preview
+          fi
+      - name: Say on the pull request how it went, and remove the label
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADDRESS: ${{ steps.preview.outputs.address }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$ADDRESS" ]; then
+            body="Previewing this branch failed. [The workflow's run]($RUN) says why."
+          elif [ "$LABEL" = "preview: copy" ]; then
+            body="The preview runs $COMMIT at $ADDRESS, with the household's latest weekly copy. Don't connect Google Calendar there."
+          else
+            body="The preview runs $COMMIT at $ADDRESS, with empty data."
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$body" --silent
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/$(jq -rn --arg l "$LABEL" '$l|@uri')" --silent

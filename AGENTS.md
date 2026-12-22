@@ -36,9 +36,9 @@ Locally, sign in without Google at `http://localhost:8787/auth/dev?email=…`, w
 
 ## Previewing a branch
 
-Start the preview only when the owner asks. `pnpm --filter @foyer/server preview` deploys your checkout to the preview, replacing whatever was there, and prints its address. Post the address on the branch's pull request.
+Start the preview only when the owner asks. Add the `preview` label to the branch's pull request, or `preview: copy` to load the household's latest weekly copy too. The Preview workflow replaces whatever was on the preview, comments with its address and removes the label, as `docs/deploying.md` explains. A cloud session can't run the `preview` script itself: Cloudflare refuses its upload, after the old preview is already deleted.
 
-Wrangler needs a Cloudflare token and the account id:
+For Wrangler's other commands, such as listing the previews' secrets, a cloud session needs a Cloudflare token and the account id:
 
-- **Token:** in a cloud session, ask the owner for a Cloudflare token through the cloud environment's credential form, for `api.cloudflare.com`. Never ask for it in the chat. Then run the script with `CLOUDFLARE_API_TOKEN=placeholder`: the session's proxy replaces it with the saved token.
+- **Token:** in a cloud session, ask the owner for a Cloudflare token through the cloud environment's credential form, for `api.cloudflare.com`. Never ask for it in the chat. Then run Wrangler with `CLOUDFLARE_API_TOKEN=placeholder`: the session's proxy replaces it with the saved token.
 - **Account id:** if `CLOUDFLARE_ACCOUNT_ID` isn't set, propose adding it to the cloud environment's variables. It isn't secret, but keep it out of the repository, along with the account's `workers.dev` subdomain.

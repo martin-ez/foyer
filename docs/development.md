@@ -108,7 +108,7 @@ Stroke fixtures are real Apple Pencil strokes that checks and tests add to pages
 
 Most work on Foyer happens in Claude Code cloud sessions. Their environment's setup script runs `./scripts/setup.sh` and copies `apps/server/.dev.vars.example` to `apps/server/.dev.vars`, so a session starts with the dependencies installed and can sign in without Google as `you@example.com`.
 
-A cloud session runs the backend, Expo's development server, `pnpm check`, `pnpm test` and both of the checks above. It can't run the iPad simulator, which needs macOS. It can deploy the preview, with a Cloudflare token as [`AGENTS.md`](../AGENTS.md) says, but the preview has no sign-in without Google, so agents can't sign in there.
+A cloud session runs the backend, Expo's development server, `pnpm check`, `pnpm test` and both of the checks above. It can't run the iPad simulator, which needs macOS. It can't deploy the preview itself, since the session's proxy puts the saved Cloudflare token in place of the one Wrangler uploads the web app's files with, and Cloudflare refuses them: add the `preview` label to the pull request instead, as [Deploying](deploying.md#previewing-a-branch) explains. The preview has no sign-in without Google, so agents can't sign in there.
 
 - **Playwright** launches the Chromium in `/opt/pw-browsers`, which `PLAYWRIGHT_BROWSERS_PATH` points to. It can't download browsers there. The Playwright version in the workspace catalog is the one cloud sessions come with. If they move to a version whose Chromium differs, the config launches theirs rather than fail; move the catalog to the new version to match.
 - **The servers** keep running between commands when started in the background, with their output in files:

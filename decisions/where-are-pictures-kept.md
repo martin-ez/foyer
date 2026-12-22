@@ -13,7 +13,7 @@ Decided in #917
   - A device uploads a picture's files once connected, then sends the change that sticks it (`what-is-a-sticker.md`), keeping both until then (`what-do-devices-keep-offline.md`).
 - **Fetching:** devices fetch a thumbnail when they show its sticker, and the picture when it's opened, from the household's web addresses for them (`how-do-the-apps-and-the-backend-talk.md`).
 - **Deleting:** the household deletes an image's files once no sticker has shown it for 30 days, looking once a day in its alarm: a picture peeled off, one whose page or note was deleted, and one uploaded but never stuck.
-- **Backups** would copy every picture, and a picture's file can be larger than a copy's 512 KB chunk (`how-is-the-households-data-backed-up.md`). Not built while copies are off: #941.
+- **Backups:** each weekly copy holds every picture, as a file of its own when it's over 64 KB (`how-is-the-households-data-backed-up.md`).
 
 **Why:**
 - Within Cloudflare's free plan, the database's 5 GB is the only storage the household has; 1.5 GB of pictures, about 3,000 of them, leaves the rest for ink and everything else. A picture and its thumbnail fit in one row, and seeing its page is what lets a member see it, which the household already checks.

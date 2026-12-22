@@ -1,5 +1,6 @@
 // Rolls the household back to a moment in the last 30 days, with `--at <time>`, or loads one of its
-// weekly copies, with `--copy <date>`, through the backend at FOYER_BACKEND_URL with RESTORE_TOKEN.
+// weekly copies, with `--copy <date>` or `--copy latest`, through the backend at FOYER_BACKEND_URL
+// with RESTORE_TOKEN.
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
@@ -16,7 +17,7 @@ if (!backend)
 if (!token) fail("Set RESTORE_TOKEN to the Worker's RESTORE_TOKEN secret.");
 if ((values.at === undefined) === (values.copy === undefined)) {
   fail(
-    "Say either --at <time>, such as --at 2026-12-08T21:30:00Z, or --copy <date>, such as --copy 2026-12-06.",
+    "Say either --at <time>, such as --at 2026-12-08T21:30:00Z, or --copy <date>, such as --copy 2026-12-06 or --copy latest.",
   );
 }
 
@@ -37,7 +38,8 @@ async function rollBack(text) {
   );
 }
 
-async function loadCopy(name) {
+async function loadCopy(asked) {
+  const name = asked === "latest" ? await latestCopy() : asked;
   await confirm(
     `Load the copy ${name} into ${backend}, in place of everything it holds? Everything after the copy is lost for everyone, and everyone connects Google again.`,
   );
@@ -46,7 +48,15 @@ async function loadCopy(name) {
     if (done) break;
     console.log(`Loaded ${loaded} of ${chunks} chunks.`);
   }
-  console.log("Loaded. Open apps download the household again, and members connect Google again.");
+  console.log(
+    `Loaded ${name}. Open apps download the household again, and members connect Google again.`,
+  );
+}
+
+async function latestCopy() {
+  const { copies } = await restore({ list: true });
+  if (copies.length === 0) fail("There are no finished copies.");
+  return copies[0];
 }
 
 async function restore(body) {

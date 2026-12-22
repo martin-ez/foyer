@@ -14,11 +14,17 @@
   "durable_objects": {
     "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }]
   },
+  // Where the household's weekly copies are kept. Deploys fail unless the bucket exists.
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }],
   "exports": {
     "Household": { "type": "durable-object", "storage": "sqlite" }
   },
   "previews": {
     "observability": { "enabled": true },
+    "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "" },
+    // The household's copies, to load one into a preview. The backend only reads this binding, and
+    // makes copies only with BACKUPS, which previews don't have.
+    "r2_buckets": [{ "binding": "COPIES", "bucket_name": "foyer-backups" }],
     "durable_objects": {
       "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }]
     }
