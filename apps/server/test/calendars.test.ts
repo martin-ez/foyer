@@ -676,7 +676,7 @@ describe("disconnecting", () => {
     expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
   });
 
-  it("still revokes the old access of a member who connects again meanwhile, and keeps the new", async () => {
+  it("keeps the new connection of a member who connects again before the old access is revoked", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
     const alexs = await member(alex);
     await connectGoogle(alexs.token);
@@ -686,16 +686,52 @@ describe("disconnecting", () => {
     await calendars(alexs.token).disconnect();
     fakeGoogle.down = false;
     await connectGoogle(alexs.token);
-    vi.advanceTimersByTime(minute);
+    vi.advanceTimersByTime(longestRetryDelay);
     await work();
-    const afterRevoking = await received(alexs.device);
-    const personal = spacesIn(afterRevoking).find(({ name }) => name === "Personal");
+    const personal = await spaceNamed(alexs.device, "Personal");
     await alexs.device.push(spaceRename(personal?.id ?? "", "Mine"));
     await work();
 
-    expect(fakeGoogle.revocationsAnswered).toBe(1);
-    expect(connectionIn(afterRevoking)?.state).toBe(GoogleConnectionState.CONNECTED);
+    expect(connectionIn(await received(alexs.device))?.state).toBe(GoogleConnectionState.CONNECTED);
+    expect(personal?.calendarState).toBe(CalendarState.SYNCING);
     expect(calendarNames(alexsAccount)).toEqual(["Foyer · Mine"]);
+  });
+
+  it("leaves no access at Google when a member who connected again disconnects", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+    const { token } = await signIn(alex);
+    await connectGoogle(token);
+
+    fakeGoogle.down = true;
+    await calendars(token).disconnect();
+    fakeGoogle.down = false;
+    await connectGoogle(token);
+    vi.advanceTimersByTime(longestRetryDelay);
+    await work();
+    const whileConnected = fakeGoogle.hasAccess(alexsAccount);
+    await calendars(token).disconnect();
+
+    expect(whileConnected).toBe(true);
+    expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+  });
+
+  it("revokes the access in a later run while another member stays connected", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2036-11-15T12:00:00Z") });
+    const alexs = await member(alex);
+    const sams = await member(sam);
+    await connectGoogle(alexs.token);
+    await connectGoogle(sams.token);
+    await work();
+
+    fakeGoogle.down = true;
+    await calendars(alexs.token).disconnect();
+    fakeGoogle.down = false;
+    vi.advanceTimersByTime(minute);
+    await work();
+
+    expect(fakeGoogle.hasAccess(alexsAccount)).toBe(false);
+    expect(fakeGoogle.hasAccess(samsAccount)).toBe(true);
+    expect(connectionIn(await received(sams.device))?.state).toBe(GoogleConnectionState.CONNECTED);
   });
 
   it("needs someone signed in", async () => {

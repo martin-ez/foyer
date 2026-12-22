@@ -54,7 +54,8 @@ export const fakeOtherAccount = "fake-google-other-account";
 
 /** Stands in for Google's token and revocation endpoints and Calendar API, so agents, web checks
  *  and tests connect without Google. Its codes and tokens name their account and household, so
- *  they survive a restart; calendars, events and revoked access are only kept in memory. */
+ *  they survive a restart; calendars, events and revoked access are only kept in memory. As at
+ *  Google, revoking one token ends all the access its account gave the household so far. */
 export class FakeGoogle {
   /** The calendars it holds, by id. */
   readonly calendars = new Map<string, FakeCalendar>();
@@ -301,17 +302,13 @@ export class FakeGoogle {
       if (!granted) return Response.json({ error: "invalid_grant" }, { status: 400 });
       const grant = newId();
       this.#grants.set(grant, granted);
-      const idToken = [{ alg: "none" }, idClaims(granted.subject, form.get("client_id") ?? "")]
-        .map((part) => encode(JSON.stringify(part)))
-        .concat("fake-signature")
-        .join(".");
       return Response.json({
         access_token: token("access", granted, grant),
         expires_in: accessLifetimeSeconds,
         refresh_token: token("refresh", granted, grant),
         scope: granted.scope,
         token_type: "Bearer",
-        id_token: idToken,
+        id_token: idToken(granted.subject, form.get("client_id") ?? ""),
       });
     }
     if (form.get("grant_type") === "refresh_token") {
@@ -321,6 +318,7 @@ export class FakeGoogle {
         access_token: token("access", held, held.grant),
         expires_in: accessLifetimeSeconds,
         token_type: "Bearer",
+        id_token: idToken(held.subject, form.get("client_id") ?? ""),
       });
     }
     return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
@@ -333,6 +331,7 @@ export class FakeGoogle {
       return Response.json({ error: "invalid_token" }, { status: 400 });
     }
     this.#revoked.add(read.grant);
+    this.revokeAccessOf(read.subject, read.household);
     return new Response(null, { status: 200 });
   }
 
@@ -879,6 +878,13 @@ function notFound(): Response {
 
 function invalid(message: string): Response {
   return Response.json({ error: { code: 400, message } }, { status: 400 });
+}
+
+function idToken(subject: string, clientId: string): string {
+  return [{ alg: "none" }, idClaims(subject, clientId)]
+    .map((part) => encode(JSON.stringify(part)))
+    .concat("fake-signature")
+    .join(".");
 }
 
 function idClaims(subject: string, clientId: string) {
