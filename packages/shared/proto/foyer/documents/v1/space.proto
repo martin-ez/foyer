@@ -24,7 +24,7 @@ message Space {
 // or made by a device.
 enum SpaceKind {
   SPACE_KIND_UNSPECIFIED = 0;
-  // A space someone made, or the one each member starts with.
+  // A space someone made.
   SPACE_KIND_ORDINARY = 1;
   // Where a member's captures land. Every member has one, which nobody else ever sees.
   SPACE_KIND_INBOX = 2;
@@ -51,8 +51,9 @@ message SpaceCreate {
   string colour = 3;
 }
 
-// Shares a private space with everyone, or makes a shared one private again. Only its owner can,
-// and it's private again only while it holds nothing. Refused for an Inbox and the Budget.
+// Shares a private space, numbering its name if another space has it, even one the member can't see,
+// or makes a shared one private again. Only its owner can, and it's private again only while it holds
+// nothing. Refused for an Inbox and the Budget.
 message SpaceSetShared {
   string space_id = 1;
   bool shared = 2;

@@ -25,6 +25,7 @@ beforeEach(async () => {
   alex = await join("Alex");
   sam = await join("Sam");
   home = await makeSpace(alex, "Home");
+  await makeSpace(alex, "Personal", false);
   await sam.sync();
 });
 
@@ -189,7 +190,7 @@ describe("moving something", () => {
       await sam.make(
         move(tree.task, tree.task),
         move(tree.task, tree.inner),
-        move(home, sam.space("Personal")),
+        move(home, sam.space(SpaceKind.INBOX)),
         move(tree.line, home, "V0"),
         move(tree.line, sam.space(SpaceKind.BUDGET)),
         move(tree.line, secret),

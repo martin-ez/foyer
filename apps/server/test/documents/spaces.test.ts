@@ -36,7 +36,7 @@ const syncBoth = () => Promise.all([alex.sync(), sam.sync()]);
 const share = (spaceId: string, shared = true) => change("spaceSetShared", { spaceId, shared });
 
 describe("joining", () => {
-  it("gives each member a colour, their own Inbox and private space, and the Budget", async () => {
+  it("gives each member a colour, their own Inbox and the Budget, and no other space", async () => {
     await syncBoth();
 
     const names = (device: Device) =>
@@ -49,16 +49,12 @@ describe("joining", () => {
     expect(names(sam)).toEqual(names(alex));
 
     for (const device of [alex, sam]) {
-      expect(device.items.size).toBe(3);
+      expect(device.items.size).toBe(2);
       const { kind, shared, ownerId } = {
         ...device.items.get(device.space(SpaceKind.INBOX))?.space,
       };
       expect({ kind, shared, ownerId }).toEqual({
         kind: SpaceKind.INBOX,
-        shared: false,
-        ownerId: device.memberId,
-      });
-      expect(device.items.get(device.space("Personal"))?.space).toMatchObject({
         shared: false,
         ownerId: device.memberId,
       });
@@ -68,7 +64,7 @@ describe("joining", () => {
       });
     }
     expect(alex.space(SpaceKind.BUDGET)).toBe(sam.space(SpaceKind.BUDGET));
-    expect(alex.space("Personal")).not.toBe(sam.space("Personal"));
+    expect(alex.space(SpaceKind.INBOX)).not.toBe(sam.space(SpaceKind.INBOX));
   });
 
   it("only takes a new name from a member who's here already", async () => {
@@ -76,15 +72,7 @@ describe("joining", () => {
 
     await syncBoth();
     expect(sam.members.get(alex.memberId)).toMatchObject({ name: "Alexandra", colour: "blue" });
-    expect(alex.items.size).toBe(3);
-  });
-
-  it("numbers the private space of someone who joins when they see one called the same", async () => {
-    await alex.make(share(alex.space("Personal")));
-
-    const kim = await join("Kim");
-
-    expect(kim.items.get(kim.space("Personal 2"))?.space?.ownerId).toBe(kim.memberId);
+    expect(alex.items.size).toBe(2);
   });
 
   it("answers nobody who isn't a member", async () => {
@@ -92,7 +80,7 @@ describe("joining", () => {
 
     await runInDurableObject(theStore(), async (store) => {
       expect(() => store.pull(id, new Uint8Array())).toThrow(noMember);
-      expect(() => store.ink(id, alex.space("Personal"))).toThrow(noMember);
+      expect(() => store.ink(id, alex.space(SpaceKind.INBOX))).toThrow(noMember);
       expect(() => store.picture(id, newId(), "picture")).toThrow(noMember);
       await expect(store.push(id, new Uint8Array())).rejects.toThrow(noMember);
       const upload = { pictureId: newId(), picture: new Uint8Array(), thumbnail: new Uint8Array() };
@@ -288,6 +276,25 @@ describe("sharing a private space", () => {
     expect(sam.ticks.has(tickId)).toBe(true);
     expect(sam.has(gone)).toBe(false);
     expect(JSON.stringify((await sam.pull(0n, spaceId)).rows, asText)).not.toContain(gone);
+  });
+
+  it("numbers its name when anyone has a space called the same, for everyone", async () => {
+    const [mine, theirs] = [
+      await makeSpace(alex, "Personal", false),
+      await makeSpace(sam, "personal", false),
+    ];
+
+    expect(await alex.make(share(mine))).toEqual([null]);
+
+    await syncBoth();
+    for (const device of [alex, sam]) expect(device.items.get(mine)?.title).toBe("Personal 2");
+    expect(sam.items.get(theirs)?.title).toBe("personal");
+
+    await alex.make(share(mine, false), share(mine));
+    await sam.make(share(theirs));
+    await syncBoth();
+    expect(alex.items.get(mine)?.title).toBe("Personal 2");
+    expect(alex.items.get(theirs)?.title).toBe("personal");
   });
 
   it("gives a space's things only to members who see it", async () => {

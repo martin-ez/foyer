@@ -31,6 +31,7 @@ beforeEach(async () => {
   alex = await join("Alex");
   sam = await join("Sam");
   home = await makeSpace(alex, "Home");
+  await makeSpace(alex, "Personal", false);
   await sam.sync();
 });
 

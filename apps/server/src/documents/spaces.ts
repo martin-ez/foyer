@@ -1,6 +1,5 @@
 import {
   defaultMemberColour,
-  defaultSpaceColour,
   freeSpaceName,
   isPosition,
   isSpaceColour,
@@ -18,13 +17,13 @@ import {
   type SpaceSetShared,
   type SpaceSetShowDone,
 } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { type Act, finds, first, insert, refuse, refuseFor, type SetAt, wins } from "./act";
+import { type Act, finds, first, insert, refuse, refuseFor, type SetAt, update, wins } from "./act";
 import { itemFor, markGone, refuseUsedId, type StoredItem, setAtOf, write } from "./things";
 
 const fixedRules = "The Inbox and the Budget can't change like other spaces.";
 
-/** Adds a member who joined, with a colour, their Inbox, and a private space called Personal. Does
- *  nothing but take their name for one who's here already. */
+/** Adds a member who joined, with a colour and their Inbox. Does nothing but take their name for one
+ *  who's here already. */
 export function join(sql: SqlStorage, member: { id: string; name: string }, now: number): void {
   const known = first<{ name: string }>(sql, "SELECT name FROM members WHERE id = ?", member.id);
   if (known?.name === member.name) return;
@@ -38,18 +37,7 @@ export function join(sql: SqlStorage, member: { id: string; name: string }, now:
   insert(sql, "members", { ...member, colour, seq });
 
   const act = { sql, memberId: member.id, at: now, changeId: newId(), now, seq };
-  const seen = spacesSeen(sql, member.id);
-  const personal = freeSpaceName(
-    "Personal",
-    seen.map(({ name }) => name),
-  );
-  const colours = seen.filter(({ archived }) => !archived).map((space) => space.colour);
   addSpace(act, newId(), { kind: SpaceKind.INBOX, name: "", colour: "" });
-  addSpace(act, newId(), {
-    kind: SpaceKind.ORDINARY,
-    name: personal,
-    colour: defaultSpaceColour(colours),
-  });
 }
 
 /** Gives the household's next number, which everything a change touches takes. */
@@ -83,8 +71,9 @@ export function renameSpace(act: Act, space: StoredItem, name: string): void {
   if (wins(act, setAt, "title")) write(act, "items", space.id, setAt, { title: name });
 }
 
-/** Shares a space with everyone, or makes one that holds nothing private again. Nothing inside it
- *  is rewritten: its row says when it was shared, so devices know to fetch what's in it. */
+/** Shares a space with everyone, numbering a name another space has, or makes one that holds nothing
+ *  private again. Nothing inside it is rewritten: its row says when it was shared, so devices know to
+ *  fetch what's in it. */
 export function setShared(act: Act, change: SpaceSetShared): void {
   const space = spaceFor(act, change.spaceId);
   if (!space) return;
@@ -102,7 +91,12 @@ export function setShared(act: Act, change: SpaceSetShared): void {
     refuse("A shared space that holds something can't be private again.");
   const values = { shared: change.shared ? 1 : 0, shared_seq: change.shared ? act.seq : 0 };
   if (!setValue(act, space, "shared", values)) return;
-  if (!change.shared) markGone(act, RowKind.ITEM, [space.id], space, { butOwner: true });
+  if (change.shared) {
+    const title = freeSpaceName(space.title, otherNames(act.sql, space.id));
+    if (title !== space.title) update(act.sql, "items", space.id, { title });
+  } else {
+    markGone(act, RowKind.ITEM, [space.id], space, { butOwner: true });
+  }
 }
 
 /** Changes a space's colour. */
@@ -155,18 +149,29 @@ export function setPosition(act: Act, change: SpaceSetPosition): void {
   );
 }
 
-type SeenSpace = { id: string; name: string; colour: string; archived: boolean };
+type SeenSpace = { id: string; name: string; archived: boolean };
 
 function spacesSeen(sql: SqlStorage, memberId: string): SeenSpace[] {
   return sql
-    .exec<{ id: string; name: string; colour: string; archived: number }>(
-      `SELECT items.id, items.title AS name, spaces.colour, spaces.archived
+    .exec<{ id: string; name: string; archived: number }>(
+      `SELECT items.id, items.title AS name, spaces.archived
        FROM spaces JOIN items ON items.id = spaces.item_id
        WHERE spaces.kind = ${SpaceKind.ORDINARY} AND (spaces.shared = 1 OR spaces.owner_id = ?)`,
       memberId,
     )
     .toArray()
     .map((space) => ({ ...space, archived: space.archived !== 0 }));
+}
+
+function otherNames(sql: SqlStorage, spaceId: string): string[] {
+  return sql
+    .exec<{ name: string }>(
+      `SELECT items.title AS name FROM spaces JOIN items ON items.id = spaces.item_id
+       WHERE spaces.kind = ${SpaceKind.ORDINARY} AND spaces.item_id != ?`,
+      spaceId,
+    )
+    .toArray()
+    .map(({ name }) => name);
 }
 
 function addSpace(
