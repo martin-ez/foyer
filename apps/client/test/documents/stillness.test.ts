@@ -1,0 +1,42 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { holdMoving, whenStill } from "../../src/documents/design/stillness";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("whenStill", () => {
+  it("runs work once nothing has moved for a moment", () => {
+    const work = vi.fn();
+    const stop = holdMoving();
+    whenStill(work);
+    vi.advanceTimersByTime(5000);
+    expect(work).not.toHaveBeenCalled();
+
+    stop();
+    vi.advanceTimersByTime(1000);
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits again when something moves before the moment is over", () => {
+    const work = vi.fn();
+    whenStill(work);
+    vi.advanceTimersByTime(100);
+    const stop = holdMoving();
+    vi.advanceTimersByTime(5000);
+    expect(work).not.toHaveBeenCalled();
+    stop();
+    vi.advanceTimersByTime(1000);
+    expect(work).toHaveBeenCalled();
+  });
+
+  it("drops work that isn't wanted any more", () => {
+    const work = vi.fn();
+    whenStill(work)();
+    vi.advanceTimersByTime(5000);
+    expect(work).not.toHaveBeenCalled();
+  });
+});

@@ -1,74 +1,94 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colours, radii, sizes, spacing, text } from "./design/tokens";
+import { type ReactNode, useEffect } from "react";
+import { StyleSheet, View } from "react-native";
+import { Button } from "./design/button";
+import { DesignProvider, stylesFrom, useDesign } from "./design/design";
+import { useFontsReady } from "./design/fonts";
+import { grain } from "./design/grain";
+import { lookOfPage } from "./design/page-look";
+import { Words } from "./design/words";
+import { thisBrowser } from "./frame/browser";
+import { Frame } from "./frame/frame";
+import type { Library } from "./frame/library";
+import { openThings } from "./frame/open-things";
+import { Places } from "./frame/places";
+import { household } from "./made-up/household";
+import { FoundRow, MadeUpPage } from "./made-up/made-up-page";
 import { signInWithGoogle, useSession } from "./session";
 
-/** The new app: an empty page for whoever is signed in, or the way to sign in. */
+const library: Library = { ...household, Page: MadeUpPage, Found: FoundRow };
+
+let places: Places | null = null;
+
+/** The new app: the household's pages for whoever is signed in, or the way to sign in. */
 export function NewApp() {
+  return (
+    <DesignProvider>
+      <LookOfBrowsersPage />
+      <Opened />
+    </DesignProvider>
+  );
+}
+
+function LookOfBrowsersPage() {
+  const { colours, dark, lines } = useDesign();
+  useEffect(() => lookOfPage({ colours, dark, lines }), [colours, dark, lines]);
+  return null;
+}
+
+function Opened() {
   const { session, check } = useSession();
+  const ready = useFontsReady();
+  if (!ready || session.status === "checking") return <Paper />;
   switch (session.status) {
-    case "checking":
-      return <Page />;
     case "unreachable":
       return (
-        <Page>
-          <Text style={styles.problem}>{session.problem}</Text>
-          <Button title="Try again" onPress={check} />
-        </Page>
+        <Paper>
+          <Problem>{session.problem}</Problem>
+          <Button title="Try again" main onPress={check} />
+        </Paper>
       );
     case "signed-out":
       return (
-        <Page>
-          <Title />
-          {session.problem ? <Text style={styles.problem}>{session.problem}</Text> : null}
-          <Button title="Sign in with Google" onPress={signInWithGoogle} />
-        </Page>
+        <Paper>
+          <Words kind="placeTitle" role="heading" aria-level={1}>
+            Foyer
+          </Words>
+          {session.problem ? <Problem>{session.problem}</Problem> : null}
+          <Button title="Sign in with Google" main onPress={signInWithGoogle} />
+        </Paper>
       );
     case "signed-in":
-      return (
-        <Page>
-          <Title />
-          <Text style={text.text}>Nothing here yet.</Text>
-        </Page>
-      );
+      places ??= new Places(thisBrowser, openThings, library.wayTo);
+      return <Frame library={library} places={places} />;
   }
 }
 
-function Page({ children }: { children?: ReactNode }) {
-  return <View style={styles.page}>{children}</View>;
-}
-
-function Title() {
+function Paper({ children }: { children?: ReactNode }) {
+  const styles = useStyles();
   return (
-    <Text role="heading" style={text.title}>
-      Foyer
-    </Text>
+    <View style={[styles.paper, grain]}>
+      <View style={styles.middle}>{children}</View>
+    </View>
   );
 }
 
-function Button({ title, onPress }: { title: string; onPress: () => void }) {
+function Problem({ children }: { children: string }) {
+  const styles = useStyles();
   return (
-    <Pressable role="button" onPress={onPress} style={styles.button}>
-      <Text style={text.button}>{title}</Text>
-    </Pressable>
+    <Words kind="text" tone="red" role="alert" style={styles.problem}>
+      {children}
+    </Words>
   );
 }
 
-const styles = StyleSheet.create({
-  page: {
+const useStyles = stylesFrom(({ colours, spacing }) => ({
+  paper: { ...StyleSheet.absoluteFill, backgroundColor: colours.paper },
+  middle: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.between,
+    gap: spacing.heading,
     padding: spacing.page,
-    backgroundColor: colours.paper,
   },
-  problem: { ...text.text, color: colours.red, textAlign: "center" },
-  button: {
-    minHeight: sizes.touch,
-    justifyContent: "center",
-    paddingHorizontal: spacing.page,
-    borderRadius: radii.button,
-    backgroundColor: colours.ink,
-  },
-});
+  problem: { textAlign: "center" },
+}));

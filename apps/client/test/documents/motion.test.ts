@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Motion, type MovedElement } from "../../src/documents/design/motion";
+import { track } from "../../src/documents/design/moved-look";
+import type { Pace } from "../../src/documents/design/tokens";
+
+const even: Pace = { duration: 1000, curve: [0, 0, 1, 1] };
+const slide = { translateX: track(0, 100), opacity: track(1, 0) };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function moved() {
+  const animations: { keyframes: Keyframe[]; duration: unknown; cancelled: boolean }[] = [];
+  const element: MovedElement = {
+    style: { transform: "", opacity: "" },
+    animate: (keyframes, { duration }) => {
+      const animation = { keyframes, duration, cancelled: false };
+      animations.push(animation);
+      return { cancel: () => (animation.cancelled = true) } as unknown as Animation;
+    },
+  };
+  return { element, animations };
+}
+
+describe("Motion", () => {
+  it("puts what's bound to it where its value says", () => {
+    const { element } = moved();
+    const motion = new Motion(0);
+    motion.bind(element, slide);
+    motion.set(0.25);
+    expect(element.style).toEqual({ transform: "translate(25px, 0px)", opacity: "0.75" });
+  });
+
+  it("moves to a value and calls back once it's there", () => {
+    const { element, animations } = moved();
+    const motion = new Motion(0);
+    motion.bind(element, slide);
+    const then = vi.fn();
+    motion.to(1, even, then);
+    expect(animations[0]?.keyframes.at(-1)).toMatchObject({ transform: "translate(100px, 0px)" });
+
+    vi.advanceTimersByTime(500);
+    expect(motion.value).toBeCloseTo(0.5);
+    expect(then).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(500);
+    expect(motion.value).toBe(1);
+    expect(then).toHaveBeenCalledTimes(1);
+    expect(element.style.transform).toBe("translate(100px, 0px)");
+    expect(animations[0]?.cancelled).toBe(true);
+  });
+
+  it("changes course from where it is, and never calls back for the move it left", () => {
+    const { element, animations } = moved();
+    const motion = new Motion(0);
+    motion.bind(element, slide);
+    const then = vi.fn();
+    motion.to(1, even, then);
+    vi.advanceTimersByTime(400);
+
+    motion.to(0, even);
+
+    expect(animations[1]?.keyframes[0]).toMatchObject({ transform: "translate(40px, 0px)" });
+    vi.advanceTimersByTime(1000);
+    expect(motion.value).toBe(0);
+    expect(then).not.toHaveBeenCalled();
+  });
+
+  it("takes along what's bound while it moves", () => {
+    const { element, animations } = moved();
+    const motion = new Motion(0);
+    motion.to(1, even);
+    vi.advanceTimersByTime(250);
+    motion.bind(element, slide);
+    expect(animations[0]?.keyframes[0]).toMatchObject({ transform: "translate(25px, 0px)" });
+    expect(animations[0]?.duration).toBeCloseTo(750);
+  });
+
+  it("leaves what's let go as its own styles say", () => {
+    const { element } = moved();
+    const motion = new Motion(1);
+    const release = motion.bind(element, slide);
+    release();
+    motion.set(0.5);
+    expect(element.style).toEqual({ transform: "", opacity: "" });
+  });
+});

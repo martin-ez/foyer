@@ -1,0 +1,34 @@
+import type { ComponentType } from "react";
+import type { Hue } from "../design/colours";
+import type { Trail } from "./trail";
+
+/** What the frame needs to know of a page: its name, the colour it's known by, what decides the
+ *  shapes of its watercolour, and whether it's a place of the menu or an item in one. */
+export type PageFacts = { name: string; hue: Hue; seed: string; kind: "place" | "item" };
+
+/** A space in the menu. `mine` says nobody else sees it. */
+export type MenuSpace = { id: string; name: string; hue: Hue; mine?: boolean };
+
+/** What the menu lists besides what's always there. */
+export type MenuContents = {
+  leftToday: number;
+  inInbox: number;
+  spaces: MenuSpace[];
+};
+
+/** Every page there is, for the frame to open, name and list. */
+export type Library = {
+  /** The page `id`, or null when there's none. */
+  factsOf: (id: string) => PageFacts | null;
+  /** The way to a page through the places it lives in, or null when there's none. */
+  wayTo: (id: string) => Trail | null;
+  /** What the menu lists, as a hook, so the menu follows it as it changes. */
+  useMenu: () => MenuContents;
+  /** The pages opened lately, and those whose names hold `words`, for search. */
+  opened: () => string[];
+  search: (words: string) => string[];
+  /** What's on the page `id`. */
+  Page: ComponentType<{ id: string }>;
+  /** An item's row in a list of what search found. */
+  Found: ComponentType<{ id: string; onOpen: () => void }>;
+};

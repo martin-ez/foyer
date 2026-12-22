@@ -25,6 +25,9 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "correctness": {
+        "noReactNativeRawText": { "level": "error", "options": { "skip": ["Words"] } }
+      },
       "style": {
         "useFilenamingConvention": {
           "level": "error",
