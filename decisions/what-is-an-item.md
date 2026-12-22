@@ -1,5 +1,5 @@
 # What is an item?
-Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753, #772, #876, #1032 and #1036
+Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753, #772, #876, #1032, #1036 and #1037
 
 **Applies when:** storing, syncing or changing tasks, events, notes or budget items, adding a field or a kind of item, or turning an item into another kind.
 
@@ -51,6 +51,8 @@ Decided in #21, #26, #28, #29, #52, #59, #60, #80, #129, #334, #335, #590, #753,
 - **A title can be empty** on any item, and is still at most 500 characters. No item has a description: its words are the lines in it (`how-is-typed-text-stored.md`).
 - **When** is one value: a start, and an end or none, each a day or a day and a time (`how-are-dates-and-times-stored.md`). An item with a date can have no `position`: it belongs to its document without being a row of it, as something added on the calendar does.
 - **A tick** is a row of its own, for one occurrence of a repeating task. The household works out a repeating task's next date from the day it's ticked on, which the device sends, and unticking brings the date back unless someone changed it since.
+- **Something that repeats is one item.** A date moved or skipped on its own is a row, `Occurrence {item_id, occurrence, when, skipped}`, named by the day the rule falls on. The change made to it last wins, and it reaches whoever sees the item. `OccurrenceSet` with neither `when` nor `skipped` puts the date back.
+- **One date made an item of its own** keeps the item it's from in `series_id` and its day in `occurrence`. The household skips that day in the series, refuses a second item for it, and doesn't let it repeat. It outlives the series.
 - **Turning an item back into text:** once a person leaves an item with nothing in it, their device asks, and the household decides, since only it knows of links from spaces they can't see. It does nothing, without saying so, for a task, a space or a budget item, and for one with a date, an icon, past ticks, stored ink, anything in it, or a link to it. An item without a title is deleted.
 - **A line and an item share their ids.** A change to an item that has turned back into text makes it the item again, as does putting something in it or linking to it, so nothing a person did is lost to a turn they hadn't seen.
 

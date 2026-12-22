@@ -1,6 +1,4 @@
 import { addDays, daysBetween, isIsoDate } from "../dates";
-import { RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
-import { nextDate, parseRepeat } from "../repeat";
 import { isTimeOfDay } from "../time";
 
 /** The most characters an item's title can have, counted as Unicode code points. */
@@ -68,39 +66,12 @@ export function movedTo(when: WhenValue, day: string): WhenValue {
   };
 }
 
-/** Why something then can't repeat by this rule, as a sentence, or null if it can. An empty rule is
- *  for something that doesn't. */
-export function repeatProblem(
-  repeat: string,
-  repeatFrom: RepeatFrom,
-  when: WhenValue | null,
-): string | null {
-  if (repeat === "") return null;
-  if (!when) return "Something needs a date to repeat.";
-  if (!parseRepeat(repeat)) return "Foyer can't repeat something by this rule.";
-  if (repeatFrom === RepeatFrom.SCHEDULE || repeatFrom === RepeatFrom.TICK) return null;
-  return "A rule must say where the next date comes from.";
-}
-
-/** When a repeating task is next once it's ticked on `today`, or null when its rule can't say. */
-export function nextWhen(
-  { when, repeat, repeatFrom }: { when: WhenValue; repeat: string; repeatFrom: RepeatFrom },
-  today: string,
-): WhenValue | null {
-  const rule = parseRepeat(repeat);
-  if (!rule) return null;
-  const from = repeatFrom === RepeatFrom.TICK ? "completion" : "schedule";
-  const next = nextDate(rule, from, dayOf(when.starts), today);
-  return next === null ? null : movedTo(when, next);
-}
-
-/** The occurrence a tick on a task is for: the day of the first thing that repeats, among the task
- *  and what it's inside, given from the task outwards, or empty when none does. */
-export function occurrenceOf(
-  outwards: Iterable<{ repeat: string; when?: { starts: string } | undefined }>,
-): string {
-  for (const { repeat, when } of outwards) if (repeat !== "" && when) return dayOf(when.starts);
-  return "";
+/** The last day something is on. What only runs past midnight is on just the day it starts. */
+export function lastDayOf({ starts, ends }: WhenValue): string {
+  const [first, last, until] = [dayOf(starts), dayOf(ends), timeOf(ends)];
+  if (last <= first) return first;
+  const overnight = until !== "" && timeOf(starts) !== "" && until <= timeOf(starts);
+  return until === "00:00" || (overnight && last === addDays(first, 1)) ? addDays(last, -1) : last;
 }
 
 /** The start of `title`, cut to at most `titleLimit` characters. */

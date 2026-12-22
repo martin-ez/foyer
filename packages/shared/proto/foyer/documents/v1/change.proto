@@ -60,6 +60,7 @@ message Change {
     DraftDiscard draft_discard = 36;
     DraftApply draft_apply = 37;
     DraftFromVersion draft_from_version = 38;
+    OccurrenceSet occurrence_set = 39;
   }
 }
 

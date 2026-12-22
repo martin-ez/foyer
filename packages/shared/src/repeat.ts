@@ -21,6 +21,19 @@ export type RepeatRule =
   | { frequency: "monthly"; interval: number; on: MonthlyOn | null }
   | { frequency: "yearly"; interval: number; on: { month: number; day: number } | null };
 
+/** A rule with what only the new app takes, all of which can be left out. `RepeatRule` is what
+ *  today's app takes, and `parseRepeat` reads no more than that. */
+export type SeriesRule = RepeatRule & {
+  /** A month without the rule's day, such as the 31st, has it on its last day, and isn't skipped. */
+  orLastDay?: boolean;
+  /** The day weeks start on, which decides the weeks that "every 2 weeks" counts. Monday if unset. */
+  weekStart?: Weekday;
+  /** The last day it can fall on, as an ISO 8601 date. */
+  until?: string;
+  /** How many dates it falls on, from the one it starts on. */
+  count?: number;
+};
+
 /** Where a repeating task's next date comes from: its rule's own dates, or the day it's ticked. */
 export type RepeatFrom = "schedule" | "completion";
 
@@ -134,29 +147,55 @@ export function weekdayOn(date: string): Weekday {
 
 /** The first date on or after `from` that a rule starting there falls on, as an ISO 8601 date, or
  *  null if it never falls on a day. */
-export function firstOccurrence(rule: RepeatRule, from: string): string | null {
-  return occurrenceAfter(rule, from, dateOf(epochDayOf(from) - 1));
+export function firstOccurrence(rule: SeriesRule, from: string): string | null {
+  return occurrenceAfter(rule, from, dayBefore(from));
 }
 
-/** The first date after `after` that a rule starting from `start` falls on, as an ISO 8601 date,
- *  or null if it never does. Only dates on or after `start` count, and the interval counts from
- *  it: every 2 weeks means `start`'s week, then every other week from there. */
-export function occurrenceAfter(rule: RepeatRule, start: string, after: string): string | null {
+/** Every date something that repeats is on, in order, from `from` on: always the day it starts, then
+ *  its rule's dates up to the rule's end. A rule without an end never stops giving dates. */
+export function* datesOf(rule: SeriesRule, start: string, from = start): Generator<string> {
+  const { until, count } = rule;
+  let left = count ?? Number.POSITIVE_INFINITY;
+  let date: string | null = start;
+  if (count === undefined && from > start) date = occurrenceAfter(rule, start, dayBefore(from));
+  while (date !== null && left > 0) {
+    if (until !== undefined && date > until && date !== start) return;
+    if (date >= from) yield date;
+    left -= 1;
+    date = occurrenceAfter(rule, start, date);
+  }
+}
+
+/** How many dates something that repeats is on before a day. */
+export function datesBefore(rule: SeriesRule, start: string, day: string): number {
+  let dates = 0;
+  for (const date of datesOf(rule, start)) {
+    if (date >= day) break;
+    dates += 1;
+  }
+  return dates;
+}
+
+/** The first date after `after` that a rule starting from `start` falls on, or null if it never
+ *  does, whether or not the rule has ended by then. Only dates on or after `start` count, and the
+ *  interval counts from it: every 2 weeks means `start`'s week, then every other week. */
+export function occurrenceAfter(rule: SeriesRule, start: string, after: string): string | null {
   const first = Math.max(epochDayOf(start), epochDayOf(after) + 1);
-  const { interval } = rule;
+  const { interval, orLastDay = false } = rule;
   if (rule.frequency === "daily") {
     const anchor = epochDayOf(start);
     return dateOf(anchor + Math.ceil((first - anchor) / interval) * interval);
   }
   if (rule.frequency === "weekly") {
+    const weekStart = weekdays.indexOf(rule.weekStart ?? "MO");
     const offsets = (rule.days.length > 0 ? rule.days : [weekdayOn(start)]).map((day) =>
-      weekdays.indexOf(day),
+      modulo(weekdays.indexOf(day) - weekStart, 7),
     );
-    const anchorMonday = mondayOf(epochDayOf(start));
-    const weeksToFirst = (mondayOf(first) - anchorMonday) / 7;
+    const anchorWeek = weekOf(epochDayOf(start), weekStart);
+    const weeksToFirst = (weekOf(first, weekStart) - anchorWeek) / 7;
     for (let week = Math.floor(weeksToFirst / interval) * interval; ; week += interval) {
       const day = offsets
-        .map((offset) => anchorMonday + week * 7 + offset)
+        .map((offset) => anchorWeek + week * 7 + offset)
         .sort((a, b) => a - b)
         .find((each) => each >= first);
       if (day !== undefined) return dateOf(day);
@@ -173,8 +212,8 @@ export function occurrenceAfter(rule: RepeatRule, start: string, after: string):
   for (let unit = Math.max(0, Math.floor(unitsToFirst / interval)) * interval, tries = 0; ; ) {
     if (tries++ > searchLimit) return null;
     const days = monthly
-      ? monthlyDays(rule.on, startYear, startMonth + unit, startDay)
-      : [yearlyDay(rule.on, startYear + unit, startMonth, startDay)];
+      ? monthlyDays(rule.on, startYear, startMonth + unit, startDay, orLastDay)
+      : [yearlyDay(rule.on, startYear + unit, startMonth, startDay, orLastDay)];
     const day = days.find((each) => each !== null && each >= first);
     if (day !== undefined && day !== null) return dateOf(day);
     unit += interval;
@@ -185,7 +224,7 @@ export function occurrenceAfter(rule: RepeatRule, start: string, after: string):
  *  schedule, the rule's first date after both the occurrence and `today`, skipping missed ones;
  *  from completion, its first date after `today` as if it began then, never the occurrence. */
 export function nextDate(
-  rule: RepeatRule,
+  rule: SeriesRule,
   from: RepeatFrom,
   occurrence: string,
   today: string,
@@ -214,10 +253,13 @@ function monthlyDays(
   year: number,
   monthFromYear: number,
   startDay: number,
+  orLastDay: boolean,
 ): (number | null)[] {
-  if (on === null || !("days" in on)) return [monthlyDay(on, year, monthFromYear, startDay)];
+  if (on === null || !("days" in on)) {
+    return [monthlyDay(on, year, monthFromYear, startDay, orLastDay)];
+  }
   return on.days
-    .map((day) => monthlyDay({ day }, year, monthFromYear, startDay))
+    .map((day) => monthlyDay({ day }, year, monthFromYear, startDay, orLastDay))
     .sort((a, b) => (a ?? 0) - (b ?? 0));
 }
 
@@ -226,12 +268,14 @@ function monthlyDay(
   year: number,
   monthFromYear: number,
   startDay: number,
+  orLastDay: boolean,
 ): number | null {
   const y = year + Math.floor((monthFromYear - 1) / 12);
   const m = modulo(monthFromYear - 1, 12) + 1;
   const length = daysInMonth(y, m);
   if (on === null || "day" in on) {
     const wanted = on === null ? startDay : on.day;
+    if (orLastDay && wanted > length) return epochDay(y, m, length);
     const day = wanted > 0 ? wanted : length + wanted + 1;
     return day >= 1 && day <= length ? epochDay(y, m, day) : null;
   }
@@ -249,14 +293,21 @@ function yearlyDay(
   year: number,
   startMonth: number,
   startDay: number,
+  orLastDay: boolean,
 ): number | null {
   const month = on?.month ?? startMonth;
   const day = on?.day ?? startDay;
-  return day <= daysInMonth(year, month) ? epochDay(year, month, day) : null;
+  const length = daysInMonth(year, month);
+  if (day > length) return orLastDay ? epochDay(year, month, length) : null;
+  return epochDay(year, month, day);
 }
 
-function mondayOf(day: number): number {
-  return day - weekdayIndex(day);
+function dayBefore(date: string): string {
+  return dateOf(epochDayOf(date) - 1);
+}
+
+function weekOf(day: number, weekStart: number): number {
+  return day - modulo(weekdayIndex(day) - weekStart, 7);
 }
 
 function weekdayIndex(epochDay: number): number {

@@ -105,7 +105,8 @@ export function restore(act: Act, change: Restore): void {
   }
 }
 
-/** Erases what was deleted `deletedLifetime` ago or before, with its ticks, statements and ink. */
+/** Erases what was deleted `deletedLifetime` ago or before, with its ticks, occurrences, statements and
+ *  ink. */
 export function erase(sql: SqlStorage, now: number): void {
   const before = now - deletedLifetime;
   for (const [table, kind] of [
@@ -126,7 +127,14 @@ export function erase(sql: SqlStorage, now: number): void {
     `DELETE FROM strokes WHERE drawing_id IN (SELECT id FROM drawings WHERE item_id IN (${erased}))`,
     before,
   );
-  for (const table of ["ticks", "last_ticks", "budget_items", "debt_statements", "drawings"]) {
+  for (const table of [
+    "ticks",
+    "last_ticks",
+    "occurrences",
+    "budget_items",
+    "debt_statements",
+    "drawings",
+  ]) {
     sql.exec(`DELETE FROM ${table} WHERE item_id IN (${erased})`, before);
   }
   sql.exec("DELETE FROM items WHERE deleted_at <= ?", before);
@@ -200,7 +208,7 @@ function changeSpace(act: Act, thing: Found, to: Audience & { space_id: string }
 }
 
 function sendWithItems(act: Act, items: string[]): void {
-  for (const table of ["ticks", "debt_statements", "drawings"]) {
+  for (const table of ["ticks", "occurrences", "debt_statements", "drawings"]) {
     act.sql.exec(
       `UPDATE ${table} SET seq = ? WHERE item_id ${inJson}`,
       act.seq,

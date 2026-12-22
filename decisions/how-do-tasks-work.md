@@ -1,5 +1,5 @@
 # How do tasks work?
-Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610, #753, #760, #876 and #884
+Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610, #753, #760, #876, #884 and #1037
 
 **Applies when:** ticking, repeating, listing or ordering tasks, or building Today. Capture is in `how-does-capture-work.md`; turning a task into a note or an event is in `what-is-an-item.md`.
 
@@ -26,10 +26,20 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
   - Its stickers are in `what-does-a-stickers-position-mean.md`.
 - **Bills paid by hand** tick, untick and repeat as repeating tasks do, and show on Today and the calendar's days as they do; a budget item paid automatically can't be ticked, and shows on neither (`how-does-the-budget-work.md`).
 
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), where anything with a date can repeat:
+- **The rule** can also end, after a day, as in `UNTIL=20261231`, or after a number of dates, as in `COUNT=10`.
+- **On the 29th, 30th or 31st,** a repeat made in Foyer uses a shorter month's last day. That's a rule of its own, such as `BYMONTHDAY=28,29,30,31;BYSETPOS=-1`, because Google skips the month for `BYMONTHDAY=31`. A series made in Google keeps Google's rule, and skips it. Not built yet: the same in the Budget, #1087.
+- **A task moves on when it's ticked,** and a late one skips what was missed.
+- **Anything else moves on by the clock,** once the last day of a date is over.
+- **The tasks inside something that repeats** open again when it moves on: a tick on one is for the outer thing's date.
+- **One date can be moved or skipped** without changing the others, or put back. Renaming it or writing in it makes it an item of its own (`what-is-an-item.md`).
+- **Changing "this and all later ones"** ends the series the day before and starts another item from that date.
+
 **Why:**
 - Finished work staying in its list is satisfying, and visible progress is part of designing Foyer like a game whose goal is an organised household.
 - Repeating chores are needed to replace Todoist. One task moving forward keeps lists short, and completions keep the history of what got done, for every task alike.
 - RRULEs are what Google Calendar uses, so Foyer has one way to describe repeats.
+- What's set for the 31st should happen in shorter months too. A series made in Google has to fall on the same days in both apps.
 - Some chores follow the calendar, others the last time they were done.
 - A chore missed for weeks should be ready for its next day, not the days already gone.
 - Anyone can untick, as anyone can edit what is in a space they see.

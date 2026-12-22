@@ -27,11 +27,12 @@ message Row {
     BudgetVersion budget_version = 11;
     Drawing drawing = 12;
     Gone gone = 13;
+    Occurrence occurrence = 14;
   }
 }
 
 // Something the member no longer has: deleted, or moved where they can't see it. An item goes with
-// its ticks, statements and drawings, and a space with everything in it.
+// its ticks, occurrences, statements and drawings, and a space with everything in it.
 message Gone {
   RowKind kind = 1;
   string id = 2;

@@ -4,7 +4,7 @@ export { debtBalanceProblem, debtRateProblem } from "../debt";
 export { isId, newId } from "../id";
 export { jpegSize } from "../jpeg";
 export { byPosition, isPosition, orderBetween, positionAtEnd } from "../order";
-export { formatRepeat, parseRepeat } from "../repeat";
+export type { RepeatRule, SeriesRule, Weekday } from "../repeat";
 export { defaultSpaceColour, isSpaceColour, spaceColours } from "../space-colour";
 export { clashingName, freeSpaceName, nameClashProblem, spaceNameProblem } from "../space-name";
 export {
@@ -39,11 +39,9 @@ export {
   dayOf,
   hasTime,
   iconProblem,
+  lastDayOf,
   limitTitle,
   movedTo,
-  nextWhen,
-  occurrenceOf,
-  repeatProblem,
   timeOf,
   titleLimit,
   titleProblem,
@@ -56,6 +54,29 @@ export {
   pictureLimits,
   pictureStorageLimit,
 } from "./picture";
+export {
+  formatRepeat,
+  moveDates,
+  parseRepeat,
+  repeatCountLimit,
+  repeatFromGoogle,
+  repeatOn,
+} from "./repeat";
+export {
+  afterTick,
+  beforeTick,
+  type ChangedDate,
+  currentOccurrence,
+  type OccurrenceValue,
+  occurrenceOf,
+  occurrencesBetween,
+  repeatProblem,
+  repeatsFromTick,
+  repeatsOn,
+  type SeriesHistory,
+  type SeriesItem,
+} from "./series";
+export { changeLaterOnes, makeTask, moveAll, ownItem } from "./series-actions";
 export {
   itemMark,
   itemsLinkedIn,
@@ -70,3 +91,4 @@ export {
   webMark,
   writeText,
 } from "./text";
+export { shownIn } from "./time-zone";

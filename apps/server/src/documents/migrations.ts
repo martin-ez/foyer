@@ -236,6 +236,20 @@ export const migrations: readonly Migration[] = [
       SpaceKind.BUDGET,
     );
   },
+  `CREATE TABLE occurrences (
+     item_id TEXT NOT NULL,
+     occurrence TEXT NOT NULL,
+     starts TEXT NOT NULL,
+     ends TEXT NOT NULL,
+     time_zone TEXT NOT NULL,
+     skipped INTEGER NOT NULL,
+     at INTEGER NOT NULL,
+     change_id TEXT NOT NULL,
+     seq INTEGER NOT NULL,
+     PRIMARY KEY (item_id, occurrence)
+   );
+   CREATE INDEX occurrences_by_seq ON occurrences (seq);
+   CREATE INDEX items_by_series ON items (series_id, occurrence) WHERE series_id != ''`,
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, in its own transaction. One that
