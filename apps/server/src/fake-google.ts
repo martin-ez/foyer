@@ -54,8 +54,7 @@ export const fakeOtherAccount = "fake-google-other-account";
 
 /** Stands in for Google's token and revocation endpoints and Calendar API, so agents, web checks
  *  and tests connect without Google. Its codes and tokens name their account and household, so
- *  they survive a restart; calendars, events and revoked access are only kept in memory. As at
- *  Google, revoking one token ends all the access its account gave the household so far. */
+ *  they survive a restart; calendars, events and revoked access are only kept in memory. */
 export class FakeGoogle {
   /** The calendars it holds, by id. */
   readonly calendars = new Map<string, FakeCalendar>();
@@ -63,6 +62,8 @@ export class FakeGoogle {
   down = false;
   /** While true, Google refuses every event it's asked to create or change as invalid. */
   refusingEvents = false;
+  /** While true, Google refreshes access without saying whose it is. */
+  refreshingWithoutAccount = false;
   /** How many revocations Google has answered since the last reset. */
   revocationsAnswered = 0;
   readonly #grants = new Map<string, Holder>();
@@ -75,7 +76,8 @@ export class FakeGoogle {
   }
 
   /** Stops accepting every access given to an account so far, as when its owner removes Foyer's
-   *  access in their Google account: only the access given to `household` when it's named. */
+   *  access in their Google account or any one of its tokens is revoked: only the access given to
+   *  `household` when it's named. */
   revokeAccessOf(subject: string, household?: string): void {
     for (const [grant, holder] of this.#grants) {
       if (gaveTo(holder, subject, household)) this.#revoked.add(grant);
@@ -225,6 +227,7 @@ export class FakeGoogle {
     this.#revoked.clear();
     this.down = false;
     this.refusingEvents = false;
+    this.refreshingWithoutAccount = false;
     this.revocationsAnswered = 0;
   }
 
@@ -318,7 +321,9 @@ export class FakeGoogle {
         access_token: token("access", held, held.grant),
         expires_in: accessLifetimeSeconds,
         token_type: "Bearer",
-        id_token: idToken(held.subject, form.get("client_id") ?? ""),
+        ...(!this.refreshingWithoutAccount && {
+          id_token: idToken(held.subject, form.get("client_id") ?? ""),
+        }),
       });
     }
     return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
