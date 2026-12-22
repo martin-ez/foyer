@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { stylesFrom, useDesign } from "../design/design";
+import { grain } from "../design/grain";
+import { Motion } from "../design/motion";
+import { track } from "../design/moved-look";
+import { MovedView } from "../design/moved-view";
+import { paces } from "../design/tokens";
+import { clipped, inertWhen } from "../design/views";
+import { AddButton } from "./add-button";
+import { FrameContext, type FrameParts } from "./frame-context";
+import type { Library } from "./library";
+import { Menu } from "./menu";
+import { MessageView } from "./message-view";
+import { messages } from "./messages";
+import { openThings, useOpenThing } from "./open-things";
+import { PageCards } from "./page-card";
+import { Pages, type PagesHandle } from "./pages";
+import type { Places } from "./places";
+import { QuestionView } from "./question-view";
+import { question } from "./questions";
+import { Search } from "./search";
+import { useStore } from "./store";
+import { type Swiped, useSwipes } from "./swipes";
+import { lastOf } from "./trail";
+
+/** Foyer on a phone: the page someone is on, the menu under it, and what opens over both. Back,
+ *  Escape and a swipe from the left edge close what's open one thing at a time. */
+export function Frame({ library, places }: { library: Library; places: Places }) {
+  const { sizes } = useDesign();
+  const styles = useStyles();
+  const { width } = useWindowDimensions();
+  const pages = useRef<PagesHandle>(null);
+  const [searching, setSearching] = useState(false);
+  const menu = useMenu(sizes.menu);
+  const { trail } = useStore(places.place);
+  const asking = useStore(question) !== null;
+  const { name } = library.factsOf(lastOf(trail).id) ?? { name: "Foyer" };
+  useEffect(() => {
+    document.title = `${name} · Foyer`;
+  }, [name]);
+  useEffect(() => {
+    if (places.openedAtNothing) messages.say("There’s nothing at that address");
+    const pressed = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      places.back();
+    };
+    window.addEventListener("keydown", pressed);
+    return () => window.removeEventListener("keydown", pressed);
+  }, [places]);
+
+  const shared = useMemo(
+    (): FrameParts => ({
+      library,
+      places,
+      prepare: () => {},
+      openMenu: menu.open,
+      openSearch: () => setSearching(true),
+    }),
+    [library, places, menu.open],
+  );
+  const swipes = useSwipes(
+    ({ edge, right }): Swiped | null => {
+      if (menu.shown) return right ? null : menu.pull();
+      if (!edge || !right || searching || asking) return null;
+      if (openThings.open.get().length > 0) {
+        return { pull: () => {}, letGo: (go) => go && places.back() };
+      }
+      const back = pages.current?.pullBack();
+      if (!back) return menu.pull();
+      return { pull: (points) => back.pull(Math.max(0, points) / width), letGo: back.letGo };
+    },
+    () => (menu.shown || trail.length === 1 ? sizes.menu : width) / 3,
+  );
+  const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
+  const adds = lastOf(trail).id !== "settings";
+  return (
+    <FrameContext value={shared}>
+      <View {...swipes} style={[styles.desk, grain, clipped]}>
+        <View {...inertWhen(searching || asking)} style={StyleSheet.absoluteFill}>
+          <Menu open={menu.shown} seen={menu.inSight} onClose={menu.close} />
+          <MovedView
+            motion={menu.pageAside}
+            look={aside}
+            style={[styles.aside, clipped, menu.inSight && styles.slid]}
+          >
+            <View {...inertWhen(menu.shown)} style={StyleSheet.absoluteFill}>
+              <Pages ref={pages}>
+                <AddButton
+                  shown={adds && !menu.inSight}
+                  onPress={() => messages.say("Adding things isn’t built yet")}
+                />
+                <PageCards />
+              </Pages>
+            </View>
+            {menu.shown ? (
+              <Pressable
+                role="button"
+                aria-label="Close the menu"
+                onPress={menu.close}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
+          </MovedView>
+        </View>
+        {searching ? <Search onClose={() => setSearching(false)} /> : null}
+        <QuestionView />
+        <MessageView aboveAdd={adds} />
+      </View>
+    </FrameContext>
+  );
+}
+
+type MenuState = {
+  shown: boolean;
+  inSight: boolean;
+  pageAside: Motion;
+  open: () => void;
+  close: () => void;
+  pull: () => Swiped;
+};
+
+function useMenu(width: number): MenuState {
+  const [{ shown, inSight }, setMenu] = useState({ shown: false, inSight: false });
+  const kept = useRef<Motion>(null);
+  kept.current ??= new Motion(0);
+  const pageAside = kept.current;
+  const open = useCallback(() => {
+    setMenu({ shown: true, inSight: true });
+    pageAside.to(1, paces.menu);
+  }, [pageAside]);
+  const close = useCallback(() => {
+    setMenu((before) => ({ ...before, shown: false }));
+    pageAside.to(0, paces.menu, () => setMenu({ shown: false, inSight: false }));
+  }, [pageAside]);
+  const pull = () => {
+    const from = pageAside.value;
+    setMenu((before) => ({ ...before, inSight: true }));
+    return {
+      pull: (points: number) => pageAside.set(Math.min(1, Math.max(0, from + points / width))),
+      letGo: (go: boolean) => (go === shown ? close() : open()),
+    };
+  };
+  useOpenThing("layer", shown, close);
+  return { shown, inSight, pageAside, open, close, pull };
+}
+
+const useStyles = stylesFrom(({ colours, lines, radii }) => ({
+  desk: { flex: 1, backgroundColor: colours.desk },
+  aside: { ...StyleSheet.absoluteFill, backgroundColor: colours.paper },
+  slid: {
+    borderRadius: radii.page,
+    outlineWidth: lines.hair,
+    outlineStyle: "solid",
+    outlineColor: colours.edge,
+  },
+}));

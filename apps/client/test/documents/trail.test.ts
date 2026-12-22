@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import {
+  backFrom,
+  moveBetween,
+  namedAbove,
+  type Step,
+  type Trail,
+  upTo,
+  withOpened,
+} from "../../src/documents/frame/trail";
+
+const today: Step = { id: "today", way: "place" };
+const goose: Step = { id: "goose", way: "row" };
+const tin: Step = { id: "tin", way: "row" };
+const manual: Step = { id: "manual", way: "link" };
+const boiler: Step = { id: "boiler", way: "row" };
+
+describe("withOpened", () => {
+  it("adds a page after the one it's opened from", () => {
+    expect(withOpened([today, goose], tin)).toEqual([today, goose, tin]);
+  });
+
+  it("goes back to a page that's already open instead of opening it twice", () => {
+    expect(withOpened([today, goose, tin], { id: "goose", way: "link" })).toEqual([today, goose]);
+  });
+});
+
+describe("backFrom", () => {
+  it("leads to the page before", () => {
+    expect(backFrom([today, goose, tin])).toEqual([today, goose]);
+  });
+
+  it("leads nowhere from a place of the menu", () => {
+    expect(backFrom([today])).toBeNull();
+  });
+});
+
+describe("namedAbove", () => {
+  const names = (trail: Trail) => namedAbove(trail).map(({ id }) => id);
+
+  it("names every page above, from the place in the menu down", () => {
+    expect(names([today, goose, tin])).toEqual(["today", "goose"]);
+  });
+
+  it("names nothing on a place of the menu", () => {
+    expect(names([today])).toEqual([]);
+  });
+
+  it("names only the page with the link after following one", () => {
+    expect(names([today, boiler, manual])).toEqual(["boiler"]);
+  });
+
+  it("starts over from the page a link led to", () => {
+    expect(names([today, boiler, manual, tin])).toEqual(["manual"]);
+  });
+
+  it("says where in the trail each name is", () => {
+    expect(namedAbove([today, boiler, manual, tin, goose])).toEqual([
+      { id: "manual", index: 2 },
+      { id: "tin", index: 3 },
+    ]);
+  });
+});
+
+describe("moveBetween", () => {
+  it("opens a page over the one before", () => {
+    expect(moveBetween([today], [today, goose])).toEqual({
+      shallower: [today],
+      deeper: [today, goose],
+      up: false,
+    });
+  });
+
+  it("goes back up, however far", () => {
+    expect(moveBetween([today, goose, tin], [today])).toEqual({
+      shallower: [today],
+      deeper: [today, goose, tin],
+      up: true,
+    });
+  });
+
+  it("has no move between places that don't lead to each other", () => {
+    expect(moveBetween([today, goose], [{ id: "inbox", way: "place" }])).toBeNull();
+  });
+});
+
+describe("upTo", () => {
+  it("ends at the page asked for", () => {
+    expect(upTo([today, goose, tin], 1)).toEqual([today, goose]);
+  });
+});
