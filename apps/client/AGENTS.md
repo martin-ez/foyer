@@ -10,14 +10,19 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
 3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
-The same applies to Skia: v3 differs from `@shopify/react-native-skia`. Its docs are in https://github.com/wcandillon/react-native-skia/tree/main/apps/docs/docs.
+The same applies to Skia: v3 differs from `@shopify/react-native-skia`. Its docs are the files under `https://raw.githubusercontent.com/wcandillon/react-native-skia/main/apps/docs/content/docs/`, such as `canvas/canvas.mdx`, and each folder's `meta.json` lists its pages. They describe the latest release, so check what you use against the installed package's types.
+
+Where Expo's servers can't be reached, such as in a cloud environment that doesn't allow `api.expo.dev` and `docs.expo.dev`:
+
+- Read the installed package's types and source in `node_modules` in place of its docs.
+- Set `EXPO_OFFLINE=1` for `expo install`, `expo start` and `expo export`, which then use the versions bundled with the installed Expo. Don't rely on `expo install --check` then: it finds nothing to update.
 
 ## Commands
 
 Run these from the repository root:
 
 ```bash
-pnpm --filter @foyer/client exec expo install <package>  # ALWAYS use instead of pnpm add — resolves SDK-compatible versions
+pnpm --filter @foyer/client exec expo install <package>  # add a package that needs React Native or Expo, as Adding packages says
 pnpm --filter @foyer/client web                          # start the web app
 pnpm --filter @foyer/client ios                          # build and run on an iPad simulator
 pnpm --filter @foyer/client test                         # the app's tests
@@ -32,6 +37,12 @@ pnpm update-golden-images                                # save page drawings th
 ```
 
 Run `pnpm check` before declaring any task done.
+
+## Adding packages
+
+- **A package that needs React Native or the Expo SDK,** such as `expo-crypto` or `react-native-screens`, is added with `expo install`, never `pnpm add`: it picks the version that works with the app's SDK.
+- **Any other package,** such as Vitest, a development tool, or `@connectrpc/connect`, which the server uses too, goes in the workspace's catalog, never through `expo install`, which writes a version of its own in `package.json`. `docs/development.md` gives the command.
+- **When the SDK also names a version of a package in the catalog,** as it does for TypeScript, add the package to `expo.install.exclude` in `package.json`. Otherwise `expo install --check` asks for the SDK's version.
 
 ## Two apps
 
