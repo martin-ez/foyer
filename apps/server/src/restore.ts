@@ -7,9 +7,9 @@ export const restorePath = "/restore";
 
 const restartTries = 5;
 
-/** Restores the household, for the owner's restore script, with the `RESTORE_TOKEN` secret as a
- *  bearer token. A JSON body with `at`, a time, rolls it back to that moment, then gives it a new
- *  generation. One with `copy`, a copy's name, takes the next step of loading that copy. */
+/** Answers the owner's restore script, which carries the `RESTORE_TOKEN` secret: rolls the household
+ *  back to the time in `at`, takes the next step of loading the copy named in `copy`, or lists the
+ *  finished copies, newest first, for `list`. */
 export async function handleRestore(request: Request): Promise<Response> {
   if (request.method !== "POST") {
     return new Response("Restore with a POST.", { status: 405, headers: { Allow: "POST" } });
@@ -25,7 +25,7 @@ export async function handleRestore(request: Request): Promise<Response> {
     return new Response("That isn't the restore token.", { status: 401 });
   }
 
-  let body: { at?: unknown; copy?: unknown };
+  let body: { at?: unknown; copy?: unknown; list?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -37,6 +37,7 @@ export async function handleRestore(request: Request): Promise<Response> {
     if ("problem" in step) return new Response(step.problem, { status: 400 });
     return Response.json(step);
   }
+  if (body.list === true) return Response.json({ copies: await theHousehold().copies() });
   return new Response("Say which moment to roll back to, as at, or which copy to load, as copy.", {
     status: 400,
   });

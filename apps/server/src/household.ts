@@ -15,7 +15,7 @@ import {
   type Push,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { isOnAllowlist, removeFromAllowlistLocally } from "./allowlist";
-import { Backups, finishedCopies } from "./backups";
+import { Backups, type CopiesReader, finishedCopies } from "./backups";
 import { placeAllCalendarStickers } from "./calendar-stickers";
 import { Calendars, type ConnectingAnswer, type ConnectingResult } from "./calendars";
 import {
@@ -38,6 +38,7 @@ import {
   finishLoading,
   type Loading,
   loadNextChunk,
+  putRevocationsBack,
   readManifest,
   startLoading,
 } from "./load-copy";
@@ -625,8 +626,8 @@ export class Household extends DurableObject<Env> {
    *  the household, each next loads a chunk, and the last gives it a new generation. Until then,
    *  the household refuses everything else. Naming another copy starts again with it. */
   async loadCopy(name: string): Promise<LoadingCopy> {
-    const bucket = (this.env as { BACKUPS?: R2Bucket }).BACKUPS;
-    if (!bucket) return { problem: "This backend keeps no copies." };
+    const bucket = this.#copies();
+    if (!bucket) return { problem: "This backend has no copies to load." };
     const { storage } = this.ctx;
     const restoring = storage.kv.get<Restoring>(restoringKey);
     const loading = restoring?.name === name ? restoring.loading : undefined;
@@ -657,6 +658,7 @@ export class Household extends DurableObject<Env> {
     finishLoading(storage, loading);
     migrateHousehold(storage);
     runJobs(storage, householdJobs);
+    putRevocationsBack(storage);
     storage.kv.delete(restoringKey);
     this.startNewGeneration();
     this.#calendars.soon();
@@ -664,6 +666,17 @@ export class Household extends DurableObject<Env> {
     this.#backups.schedule();
     this.#images.schedule();
     return { loaded: loading.chunks, chunks: loading.chunks, done: true };
+  }
+
+  /** The names of the finished copies this backend can load, newest first. */
+  async copies(): Promise<string[]> {
+    const bucket = this.#copies();
+    return bucket ? finishedCopies(bucket) : [];
+  }
+
+  #copies(): CopiesReader | undefined {
+    const { BACKUPS, COPIES } = this.env as { BACKUPS?: R2Bucket; COPIES?: CopiesReader };
+    return BACKUPS ?? COPIES;
   }
 
   #restoring(): boolean {

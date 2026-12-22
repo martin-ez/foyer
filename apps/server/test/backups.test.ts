@@ -1,19 +1,28 @@
-import { reset, runInDurableObject } from "cloudflare:test";
+import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { a4Portrait, dayPageId, encodeSamples } from "@foyer/shared";
+import {
+  a4Portrait,
+  dayPageId,
+  encodeSamples,
+  imageFilePath,
+  itemPageId,
+  newId,
+} from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/calendar/v1/calendar_pb";
+import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import type { Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chunkLimits, copyInterval, keptCopies } from "../src/backups";
 import { fakeGoogle } from "../src/fake-google";
-import { theHousehold } from "../src/household";
+import { Household, theHousehold } from "../src/household";
 import worker from "../src/index";
 import { householdMigrations } from "../src/migrations";
-import { backendUrl, captureClient, sessionClient } from "./backend";
+import { backendUrl, captureClient, imageClient, requestBackend, sessionClient } from "./backend";
 import { calendars, connectGoogle } from "./calendar-helpers";
+import { jpegOf } from "./pictures";
 import {
   type ChangeInit,
   Device,
@@ -160,6 +169,48 @@ async function loadCopy(name: string): Promise<number> {
   throw new Error(`Loading ${name} didn't finish`);
 }
 
+async function uploadPictures(
+  { token, device }: { token: string; device: Device },
+  count: number,
+): Promise<{ imageId: string; picture: Uint8Array; thumbnail: Uint8Array }[]> {
+  const space = spaceCreate({ name: "Garden", kind: SpaceKind.SHARED });
+  const note = itemCreate({ spaceId: idOf(space), kind: ItemKind.NOTE, title: "Planting" });
+  const pageId = itemPageId(idOf(note));
+  await device.push(
+    space,
+    note,
+    pageCreate({ pageId, kind: PageKind.ITEM, itemId: idOf(note), ...a4Portrait }),
+  );
+  const pictures = Array.from({ length: count }, () => ({
+    imageId: newId(),
+    picture: jpegOf(1920, 1440, 1_500_000),
+    thumbnail: jpegOf(512, 384, 40_000),
+  }));
+  for (const each of pictures) await imageClient().upload({ pageId, ...each }, bearer(token));
+  return pictures;
+}
+
+async function fetchedFile(token: string, imageId: string, kind: "picture" | "thumbnail") {
+  const response = await requestBackend(`${backendUrl}${imageFilePath(imageId, kind)}`, {
+    headers: bearer(token).headers,
+  });
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+function onABackendWith<T>(
+  buckets: { COPIES?: R2Bucket },
+  work: (household: Household) => Promise<T>,
+): Promise<T> {
+  return runInDurableObject(theHousehold(), (_, state) => {
+    const bindings = { ...env, BACKUPS: undefined, ...buckets } as unknown as Env;
+    return work(new Household(state, bindings));
+  });
+}
+
+function onAPreview<T>(work: (household: Household) => Promise<T>): Promise<T> {
+  return onABackendWith({ COPIES: backups }, work);
+}
+
 async function received(device: Device): Promise<Row[]> {
   return (await device.catchUp()).flatMap(({ rows }) => rows);
 }
@@ -261,6 +312,60 @@ describe("the household's weekly copy", () => {
     expect(chunks).toBeGreaterThan(1);
     for (const size of sizes) expect(size).toBeLessThanOrEqual(chunkLimits.bytes);
     expect(await rowsOf(firstCopy, "strokes")).toHaveLength(60);
+  });
+
+  it("keeps each picture as a file of its own, and its chunks small", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const alexs = await connected(alex);
+    const pictures = await uploadPictures(alexs, 2);
+    alexs.device.close();
+
+    await copyAt(firstCopyAt, firstCopy);
+    const rows = await rowsOf(firstCopy, "image_files");
+    const copied = await Promise.all(
+      rows.map(async ({ id, picture }) => {
+        const object = await backups.get(
+          `${firstCopy}/files/${(picture as { file: string }).file}`,
+        );
+        return { id, bytes: new Uint8Array((await object?.arrayBuffer()) ?? new ArrayBuffer(0)) };
+      }),
+    );
+    const listed = await backups.list({ prefix: `${firstCopy}/` });
+    const chunkSizes = listed.objects.filter(({ key }) => key.endsWith(".jsonl"));
+
+    expect(copied).toHaveLength(2);
+    for (const { imageId, picture } of pictures) {
+      const copy = copied.find(({ id }) => id === imageId);
+      expect(sameBytes(copy?.bytes, picture)).toBe(true);
+    }
+    for (const { size } of chunkSizes) expect(size).toBeLessThanOrEqual(chunkLimits.bytes);
+  });
+
+  it("deletes a copy's pictures with it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const alexs = await connected(alex);
+    await uploadPictures(alexs, 1);
+    alexs.device.close();
+
+    for (let week = 0; week <= keptCopies; week++) {
+      const at = firstCopyAt + week * copyInterval;
+      await copyAt(at, new Date(at).toISOString().slice(0, 10));
+    }
+
+    expect(await folders()).toHaveLength(keptCopies);
+    expect(await keys(`${firstCopy}/`)).toEqual([]);
+  });
+
+  it("is never made by a preview, which can only load the household's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+
+    vi.setSystemTime(firstCopyAt);
+    await onAPreview(async (preview) => {
+      for (let run = 0; run < 5; run++) await preview.alarm();
+    });
+
+    expect(await keys()).toEqual([]);
   });
 
   it("leaves Google's tokens out, and keeps Google's ids", async () => {
@@ -427,6 +532,106 @@ describe("restoring", () => {
     expect(Number(result?.result.value)).toBeGreaterThan(copiedSeq);
   });
 
+  it("brings back pictures larger than a chunk, byte for byte", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const alexs = await connected(alex);
+    const pictures = await uploadPictures(alexs, 3);
+    await copyAt(firstCopyAt, firstCopy);
+
+    await loadCopy(firstCopy);
+
+    for (const { imageId, picture, thumbnail } of pictures) {
+      const loaded = await fetchedFile(alexs.token, imageId, "picture");
+      const small = await fetchedFile(alexs.token, imageId, "thumbnail");
+      expect(sameBytes(loaded, picture)).toBe(true);
+      expect(sameBytes(small, thumbnail)).toBe(true);
+    }
+  });
+
+  it("still revokes the Google tokens that were waiting to be revoked", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const { token } = await connected(alex);
+    await copyAt(firstCopyAt, firstCopy);
+    await copyAt(firstCopyAt + copyInterval, "2036-11-23");
+    await connectGoogle(token);
+    fakeGoogle.down = true;
+    await calendars(token).disconnect();
+
+    await restore({ copy: firstCopy });
+    await runDurableObjectAlarm(theHousehold());
+    await loadCopy("2036-11-23");
+    const accessWhileDown = fakeGoogle.hasAccess(`dev:${alex}`);
+    fakeGoogle.down = false;
+    for (let run = 0; run < 2; run++) {
+      const alarm = await runInDurableObject(theHousehold(), (_, state) =>
+        state.storage.getAlarm(),
+      );
+      vi.setSystemTime(Math.max(alarm ?? 0, Date.now()));
+      await runAlarm();
+    }
+
+    expect(accessWhileDown).toBe(true);
+    expect(fakeGoogle.hasAccess(`dev:${alex}`)).toBe(false);
+    expect(Date.now()).toBeLessThan(firstCopyAt + copyInterval + 60 * 60 * 1000);
+  });
+
+  it("lists the finished copies, newest first", async () => {
+    await backups.put("2036-11-09/manifest.json", "{}");
+    await backups.put("2036-11-16/manifest.json", "{}");
+    await backups.put("2036-11-23/members/1.jsonl", "{}\n");
+
+    const response = await restore({ list: true });
+
+    expect(await response.json()).toEqual({ copies: ["2036-11-16", "2036-11-09"] });
+  });
+
+  it("has no copies to list or load without a bucket", async () => {
+    await backups.put(`${firstCopy}/manifest.json`, "{}");
+
+    const answers = await onABackendWith({}, async (household) => ({
+      copies: await household.copies(),
+      step: await household.loadCopy(firstCopy),
+    }));
+
+    expect(answers).toEqual({
+      copies: [],
+      step: { problem: "This backend has no copies to load." },
+    });
+  });
+
+  it("says which picture's file a copy is missing", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await uploadPictures(await connected(alex), 1);
+    await copyAt(firstCopyAt, firstCopy);
+    const [file] = await keys(`${firstCopy}/files/`);
+    await backups.delete(file ?? "");
+
+    await expect(loadCopy(firstCopy)).rejects.toThrow(`The copy is missing ${file}.`);
+  });
+
+  it("loads the household's copy into a preview", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const alexs = await connected(alex);
+    const garden = spaceCreate({ name: "Garden", kind: SpaceKind.SHARED });
+    await alexs.device.push(garden);
+    await copyAt(firstCopyAt, firstCopy);
+    const copied = await keys();
+    await alexs.device.push(spaceRename(idOf(garden), "Allotment"));
+
+    await onAPreview(async (preview) => {
+      expect(await preview.copies()).toEqual([firstCopy]);
+      for (;;) {
+        const step = await preview.loadCopy(firstCopy);
+        if ("problem" in step) throw new Error(step.problem);
+        if (step.done) break;
+      }
+    });
+    const after = await connected(alex);
+
+    expect(namesOfSpaces(await received(after.device))).toContain("Garden");
+    expect(await keys()).toEqual(copied);
+  });
+
   it("gives the household a new generation, which devices are welcomed with", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
     const { token } = await connected(alex);
@@ -548,4 +753,8 @@ describe("restoring", () => {
 
 function bearer(token: string) {
   return { headers: { Authorization: `Bearer ${token}` } };
+}
+
+function sameBytes(a: Uint8Array | undefined, b: Uint8Array): boolean {
+  return a !== undefined && a.length === b.length && a.every((byte, index) => byte === b[index]);
 }

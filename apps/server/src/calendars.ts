@@ -209,7 +209,8 @@ export class Calendars {
   /** Asks for Google's work to be done now, if there is any: after a change that may need a
    *  calendar made or renamed, an event written, or a restored space's calendar read. */
   soon(): void {
-    if (!this.#hasWork() && this.#calendarsDue().length === 0) return;
+    const waiting = this.#nextRevocationAt() !== null;
+    if (!waiting && !this.#hasWork() && this.#calendarsDue().length === 0) return;
     this.#nextAttemptAt = 0;
     this.#wake(Date.now());
   }

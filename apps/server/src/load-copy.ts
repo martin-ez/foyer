@@ -1,4 +1,13 @@
-import { chunkKey, fromBase64, householdTables, type Manifest, manifestKey } from "./backups";
+import {
+  type CopiesReader,
+  chunkKey,
+  type FileInCopy,
+  fileKey,
+  fromBase64,
+  householdTables,
+  type Manifest,
+  manifestKey,
+} from "./backups";
 import { householdMigrations, migrate } from "./migrations";
 import { inJson } from "./rows";
 
@@ -14,16 +23,21 @@ export type Loading = {
   chunks: number;
 };
 
+type Revocation = { refresh_token: string; tries: number; next_attempt_at: number };
+
+const revocationsKey = "google_revocations kept";
+
 type ForeignKey = { table: string; from: string; to: string | null };
 
 /** A finished copy's manifest, or null for a copy that doesn't exist or isn't finished. */
-export async function readManifest(bucket: R2Bucket, name: string): Promise<Manifest | null> {
+export async function readManifest(bucket: CopiesReader, name: string): Promise<Manifest | null> {
   const object = await bucket.get(manifestKey(name));
   return object ? object.json<Manifest>() : null;
 }
 
 /** Empties the household's storage and remakes its tables as they were after the copy's last
- *  storage change, ready to load the copy's tables, each after those its rows refer to. */
+ *  storage change, ready to load the copy's tables, each after those its rows refer to. Keeps the
+ *  Google tokens waiting to be revoked for `putRevocationsBack`. */
 export function startLoading(
   storage: DurableObjectStorage,
   name: string,
@@ -31,6 +45,7 @@ export function startLoading(
 ): Loading {
   const { sql } = storage;
   storage.transactionSync(() => {
+    keepRevocations(storage);
     sql.exec("PRAGMA defer_foreign_keys = on");
     for (const table of referredToFirst(sql, householdTables(sql)).reverse()) {
       sql.exec(`DROP TABLE "${table}"`);
@@ -54,7 +69,7 @@ export function startLoading(
  *  chunk is loaded. */
 export async function loadNextChunk(
   storage: DurableObjectStorage,
-  bucket: R2Bucket,
+  bucket: CopiesReader,
   loading: Loading,
 ): Promise<Loading | null> {
   let { table: index, chunk } = loading;
@@ -71,6 +86,7 @@ export async function loadNextChunk(
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => JSON.parse(line) as Record<string, unknown>);
+  for (const row of rows) await readFiles(bucket, loading.name, row);
 
   const { sql } = storage;
   const blobs = blobColumns(sql, table);
@@ -103,6 +119,51 @@ export function finishLoading(storage: DurableObjectStorage, loading: Loading): 
        WHERE refresh_token = ''`,
     );
   });
+}
+
+/** Puts back the Google tokens that were waiting to be revoked when loading a copy started, once
+ *  every storage change has run. */
+export function putRevocationsBack(storage: DurableObjectStorage): void {
+  storage.transactionSync(() => {
+    for (const waiting of storage.kv.get<Revocation[]>(revocationsKey) ?? []) {
+      storage.sql.exec(
+        `INSERT OR REPLACE INTO google_revocations (refresh_token, tries, next_attempt_at)
+         VALUES (?, ?, ?)`,
+        waiting.refresh_token,
+        waiting.tries,
+        waiting.next_attempt_at,
+      );
+    }
+    storage.kv.delete(revocationsKey);
+  });
+}
+
+function keepRevocations(storage: DurableObjectStorage): void {
+  const { sql, kv } = storage;
+  if (!householdTables(sql).includes("google_revocations")) return;
+  const waiting = sql
+    .exec<Revocation>("SELECT refresh_token, tries, next_attempt_at FROM google_revocations")
+    .toArray();
+  if (waiting.length === 0) return;
+  kv.put(revocationsKey, [...(kv.get<Revocation[]>(revocationsKey) ?? []), ...waiting]);
+}
+
+async function readFiles(
+  bucket: CopiesReader,
+  name: string,
+  row: Record<string, unknown>,
+): Promise<void> {
+  for (const [column, value] of Object.entries(row)) {
+    if (!isFileInCopy(value)) continue;
+    const key = fileKey(name, value.file);
+    const object = await bucket.get(key);
+    if (!object) throw new Error(`The copy is missing ${key}.`);
+    row[column] = await object.arrayBuffer();
+  }
+}
+
+function isFileInCopy(value: unknown): value is FileInCopy {
+  return typeof value === "object" && value !== null && "file" in value;
 }
 
 function chunksOf(loading: Loading, index: number): number {

@@ -25,9 +25,8 @@ if (unset.length > 0) {
   );
 }
 
-/** Runs the backend's tests in the Workers runtime, with a bucket for the weekly copies, which
- *  deploys don't bind. Wrangler still loads .dev.vars and says so, but every setting the backend
- *  reads is set here and overrides it, so the tests never use its values. */
+/** Runs the backend's tests in the Workers runtime. Wrangler still loads .dev.vars and says so, but
+ *  every setting the backend reads is set here and overrides it, so the tests never use its values. */
 export default defineConfig({
   plugins: [
     cloudflareTest({
@@ -35,7 +34,6 @@ export default defineConfig({
       miniflare: {
         assets: { directory: "./test/web-app" },
         bindings: settingsInPlaceOfDevVars,
-        r2Buckets: ["BACKUPS"],
       },
     }),
   ],

@@ -14,8 +14,12 @@ export const keptCopies = 4;
  *  without one. */
 export const quietHour = 3;
 
-/** The most a chunk of a copy holds, as for a pull reply: rows, and bytes of JSON lines. */
+/** The most a chunk of a copy holds, as for a pull reply: rows, and bytes of JSON lines and of the
+ *  files its rows name. A chunk always holds at least one row, whatever its files take. */
 export const chunkLimits = { rows: pullReplyRowLimit, bytes: inkReplyLimits.bytes };
+
+/** The largest blob a row holds in base64. A larger one, such as a picture, is a file of its own. */
+export const inlineBlobLimit = 64 * 1024;
 
 /** How long the household waits to try a step of a copy again after one fails. */
 export const copyRetryDelay = 15 * 60 * 1000;
@@ -29,6 +33,17 @@ export type Manifest = {
   startedAt: string;
   finishedAt: string;
 };
+
+/** What reading copies needs of their bucket, so that loading one can never change it. */
+export type CopiesReader = Pick<R2Bucket, "get" | "head" | "list">;
+
+/** What a copied row holds in place of a blob that is a file of its own: which of the copy's
+ *  files it is. */
+export type FileInCopy = { file: string };
+
+type Row = Record<string, SqlStorageValue>;
+
+type CopiedFile = { path: string; bytes: ArrayBuffer };
 
 type Copying = {
   name: string;
@@ -71,19 +86,24 @@ export function chunkKey(name: string, table: string, chunk: number): string {
   return `${name}/${table}/${chunk}.jsonl`;
 }
 
+/** Where one of a copy's files is kept. */
+export function fileKey(name: string, path: string): string {
+  return `${name}/files/${path}`;
+}
+
 /** Where a copy's manifest is kept. A copy without one is unfinished. */
 export function manifestKey(name: string): string {
   return `${name}/manifest.json`;
 }
 
 /** The names of the finished copies in the bucket, newest first. */
-export async function finishedCopies(bucket: R2Bucket): Promise<string[]> {
+export async function finishedCopies(bucket: CopiesReader): Promise<string[]> {
   return (await copiesIn(bucket)).finished;
 }
 
 /** Copies the household to R2 every `copyInterval`, at the quiet hour, a chunk at each run of its
- *  alarm, then deletes the copies no longer kept. Without a bucket, as on previews, it does
- *  nothing. */
+ *  alarm, then deletes the copies no longer kept. Without a bucket to write to, as on previews,
+ *  it does nothing. */
 export class Backups {
   readonly #storage: DurableObjectStorage;
   readonly #bucket: R2Bucket | undefined;
@@ -157,6 +177,9 @@ export class Backups {
       const chunk = readChunk(sql, table, copying.afterRowid);
       const done = copying.chunks[table] ?? 0;
       if (chunk.lines.length > 0) {
+        for (const { path, bytes } of chunk.files) {
+          await bucket.put(fileKey(copying.name, path), bytes);
+        }
         await bucket.put(chunkKey(copying.name, table, done + 1), `${chunk.lines.join("\n")}\n`);
       }
       const chunks: Record<string, number> = {
@@ -233,43 +256,73 @@ function readChunk(
   sql: SqlStorage,
   table: string,
   afterRowid: number,
-): { lines: string[]; lastRowid: number; more: boolean } {
-  const rows = sql.exec<Record<string, SqlStorageValue>>(
-    `SELECT rowid AS ${rowidColumn}, * FROM "${table}" WHERE rowid > ? ORDER BY rowid LIMIT ?`,
-    afterRowid,
-    chunkLimits.rows + 1,
-  );
+): { lines: string[]; files: CopiedFile[]; lastRowid: number; more: boolean } {
   const encoder = new TextEncoder();
   const lines: string[] = [];
+  const files: CopiedFile[] = [];
   let bytes = 0;
   let lastRowid = afterRowid;
-  for (const { [rowidColumn]: rowid, ...row } of rows) {
-    const line = JSON.stringify(copiedRow(table, row));
-    const size = encoder.encode(line).length + 1;
+  for (let next = rowAfter(sql, table, lastRowid); next; next = rowAfter(sql, table, lastRowid)) {
+    const copied = copiedRow(table, next.rowid, next.row);
+    const line = JSON.stringify(copied.row);
+    const size = copied.files.reduce(
+      (sum, file) => sum + file.bytes.byteLength,
+      encoder.encode(line).length + 1,
+    );
     if (
       lines.length === chunkLimits.rows ||
       (lines.length > 0 && bytes + size > chunkLimits.bytes)
     ) {
-      return { lines, lastRowid, more: true };
+      return { lines, files, lastRowid, more: true };
     }
     lines.push(line);
+    files.push(...copied.files);
     bytes += size;
-    lastRowid = Number(rowid);
+    lastRowid = next.rowid;
   }
-  return { lines, lastRowid, more: false };
+  return { lines, files, lastRowid, more: false };
 }
 
-function copiedRow(table: string, row: Record<string, SqlStorageValue>): Record<string, unknown> {
+function rowAfter(
+  sql: SqlStorage,
+  table: string,
+  afterRowid: number,
+): { rowid: number; row: Row } | null {
+  const [next] = sql
+    .exec<Row>(
+      `SELECT rowid AS ${rowidColumn}, * FROM "${table}" WHERE rowid > ? ORDER BY rowid LIMIT 1`,
+      afterRowid,
+    )
+    .toArray();
+  if (!next) return null;
+  const { [rowidColumn]: rowid, ...row } = next;
+  return { rowid: Number(rowid), row };
+}
+
+function copiedRow(
+  table: string,
+  rowid: number,
+  row: Row,
+): { row: Record<string, unknown>; files: CopiedFile[] } {
   const copied: Record<string, unknown> = {};
+  const files: CopiedFile[] = [];
   for (const [column, value] of Object.entries(row)) {
-    copied[column] = value instanceof ArrayBuffer ? toBase64(new Uint8Array(value)) : value;
+    if (!(value instanceof ArrayBuffer)) {
+      copied[column] = value;
+    } else if (value.byteLength <= inlineBlobLimit) {
+      copied[column] = toBase64(new Uint8Array(value));
+    } else {
+      const path = `${table}/${rowid}-${column}`;
+      files.push({ path, bytes: value });
+      copied[column] = { file: path } satisfies FileInCopy;
+    }
   }
   if (table === "google_connections") {
     copied.refresh_token = "";
     copied.access_token = null;
     copied.access_token_expires_at = null;
   }
-  return copied;
+  return { row: copied, files };
 }
 
 /** Writes bytes in base64, as a copy holds a blob. */
@@ -286,7 +339,9 @@ export function fromBase64(text: string): Uint8Array {
   return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 }
 
-async function copiesIn(bucket: R2Bucket): Promise<{ finished: string[]; unfinished: string[] }> {
+async function copiesIn(
+  bucket: CopiesReader,
+): Promise<{ finished: string[]; unfinished: string[] }> {
   const finished: string[] = [];
   const unfinished: string[] = [];
   let cursor: string | undefined;
