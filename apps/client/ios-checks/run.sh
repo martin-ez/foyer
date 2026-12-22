@@ -1,8 +1,7 @@
 #!/bin/sh
 # Runs the Maestro flows in ios-checks/, or the ones given, on the booted iPad simulator, and copies
 # the screenshots they take into ios-checks/screenshots/. The app must be installed there, and the
-# local backend and Expo's development server running, at `EXPO_PUBLIC_BACKEND_URL` and on
-# `RCT_METRO_PORT` when they're set, and otherwise at their usual addresses.
+# local backend and Expo's development server running.
 set -eu
 cd "$(dirname "$0")/.."
 

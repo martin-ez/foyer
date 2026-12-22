@@ -1,11 +1,11 @@
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
-import { checksBackendAt } from "./web-checks/backend";
+import { checksBackendAt, expoServerAddress } from "./web-checks/addresses";
 import { browser, viewports } from "./web-checks/browser";
 import { checksHouseholdMembers } from "./web-checks/sign-in";
 
 const backend = checksBackendAt(8788);
-const webDevServer = `http://localhost:${process.env.RCT_METRO_PORT || 8081}`;
+const webDevServer = expoServerAddress();
 
 const checksStorage = ".wrangler/web-checks";
 const checksSettings = {

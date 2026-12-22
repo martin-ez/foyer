@@ -1,7 +1,7 @@
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, type Page, test } from "@playwright/test";
-import { checksBackendAt } from "../web-checks/backend";
+import { checksBackendAt } from "../web-checks/addresses";
 import { checksHousehold, member } from "../web-checks/sign-in";
 
 /** The address of the open checks' backend, which serves the web app as deploys export it. */

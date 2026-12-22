@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test as base, chromium, expect, type Page } from "@playwright/test";
-import { checksBackendAt } from "../web-checks/backend";
+import { checksBackendAt } from "../web-checks/addresses";
 import { type Motion, motionsIn, type TraceEvent, worstGapOf } from "./frames";
 
 /** The address of the motion checks' backend, which serves the web app as deploys export it. */

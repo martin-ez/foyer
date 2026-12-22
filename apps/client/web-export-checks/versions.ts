@@ -1,7 +1,7 @@
 import { copyFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { expect } from "@playwright/test";
-import { checksBackendAt } from "../web-checks/backend";
+import { checksBackendAt } from "../web-checks/addresses";
 
 const versionsFolder = path.join(__dirname, "versions");
 
