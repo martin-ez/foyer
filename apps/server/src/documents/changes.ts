@@ -1,13 +1,13 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { isId, paintProblem } from "@foyer/shared/documents";
+import { buildsOn, idsChangedBy, isId, paintProblem } from "@foyer/shared/documents";
 import {
   type Change,
   type ChangeResult,
   ChangeResultSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
 import type { PaintSet } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
-import { type Act, first, Refusal, refuse, refuseFor, wins } from "./act";
+import { type Act, first, HeldElsewhere, Refusal, refuse, refuseFor, wins } from "./act";
 import { deleteStatement, setAmount, setBudgetKind, setStatement } from "./budget";
 import {
   applyDraft,
@@ -49,29 +49,37 @@ const day = 24 * 60 * 60 * 1000;
 export const changesRemembered = 90 * day;
 
 /** Applies a member's changes in order, each on its own, or with those of the same action next to
- *  it, all or none, and says what became of each. One sent before gets the same answer again. */
+ *  it, all or none, and says what became of each. One sent before gets the same answer again. Those
+ *  that would touch what's written in a line another device holds wait, with those that build on
+ *  them. */
 export function applyChanges(
   storage: DurableObjectStorage,
   memberId: string,
   changes: readonly Change[],
   now: number,
+  heldElsewhere: ReadonlySet<string> = new Set(),
 ): ChangeResult[] {
   const { sql } = storage;
   sql.exec("DELETE FROM changes WHERE received_at <= ?", now - changesRemembered);
+  const waiting = new Set<string>();
   return actionsIn(changes).flatMap((action) => {
     const answered = action.map(({ changeId }) => outcomeOf(sql, changeId));
     if (answered.every((outcome) => outcome !== null)) return answered;
+    const answerAll = (answer: (change: Change) => ChangeResult) =>
+      action.map((change, index) => answered[index] ?? answer(change));
     try {
+      if (action.some(({ change }) => buildsOn(change, waiting))) throw new HeldElsewhere();
       return storage.transactionSync(() =>
-        action.map((change, index) => answered[index] ?? applyOne(sql, memberId, change, now)),
+        answerAll((change) => applyOne(change, { sql, memberId, now, heldElsewhere })),
       );
     } catch (error) {
+      if (error instanceof HeldElsewhere) {
+        for (const { change } of action) for (const id of idsChangedBy(change)) waiting.add(id);
+        return answerAll(({ changeId }) => resultOf(changeId, "held"));
+      }
       if (!(error instanceof Refusal)) throw error;
       return storage.transactionSync(() =>
-        action.map(
-          ({ changeId }, index) =>
-            answered[index] ?? remember(sql, changeId, now, { refused: error.message }),
-        ),
+        answerAll(({ changeId }) => remember(sql, changeId, now, { refused: error.message })),
       );
     }
   });
@@ -87,13 +95,15 @@ function actionsIn(changes: readonly Change[]): Change[][] {
   return actions;
 }
 
-function applyOne(sql: SqlStorage, memberId: string, change: Change, now: number): ChangeResult {
-  const { changeId, at } = change;
+function applyOne(
+  { changeId, at, change }: Change,
+  from: Pick<Act, "sql" | "memberId" | "now" | "heldElsewhere">,
+): ChangeResult {
+  const { sql, now } = from;
   if (!isId(changeId)) refuse("A change's id must be a UUID version 7.");
   if (!at) return refuse("A change must say when it was made.");
   const seq = nextSeq(sql);
-  const act = { sql, memberId, at: Math.min(timestampMs(at), now), changeId, now, seq };
-  applyValue(act, change.change);
+  applyValue({ ...from, at: Math.min(timestampMs(at), now), changeId, seq }, change);
   return remember(sql, changeId, now, { seq });
 }
 
@@ -124,7 +134,10 @@ function remember(sql: SqlStorage, id: string, now: number, outcome: Outcome): C
   return resultOf(id, outcome);
 }
 
-function resultOf(changeId: string, outcome: Outcome): ChangeResult {
+function resultOf(changeId: string, outcome: Outcome | "held"): ChangeResult {
+  if (outcome === "held") {
+    return create(ChangeResultSchema, { changeId, result: { case: "held", value: {} } });
+  }
   return create(ChangeResultSchema, {
     changeId,
     result:

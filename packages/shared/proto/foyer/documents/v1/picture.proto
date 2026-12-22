@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+// Keeps the files of pictures, outside sync: uploaded before the lines that show them are pushed,
+// and fetched from `GET /new/pictures/<picture_id>/thumbnail` and `.../picture`, which answer 404
+// for a picture that hasn't arrived or that the member sees no line of.
+service PictureService {
+  // Keeps a picture and its thumbnail, sent in binary. Fails as an invalid argument, with the
+  // reason, for files it refuses, and as resource exhausted once pictures would take more than they
+  // may. Sending the same picture again has no effect.
+  rpc Upload(UploadRequest) returns (UploadResponse);
+}
+
+message UploadRequest {
+  // A new UUID version 7, made by the device, which the picture's line names.
+  string picture_id = 1;
+  // The picture, as a JPEG at most 1,920 pixels on its longest side and 1.5 MB.
+  bytes picture = 2;
+  // The picture in small, as a JPEG of the same shape, at most 512 pixels on its longest side and
+  // 150 KB.
+  bytes thumbnail = 3;
+}
+
+message UploadResponse {}

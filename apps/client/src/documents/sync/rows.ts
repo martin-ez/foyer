@@ -1,0 +1,152 @@
+import type { DebtStatement } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import type {
+  BudgetDraft,
+  BudgetDraftChange,
+  BudgetVersion,
+} from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
+import type { Household, Member } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
+import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
+import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { type Row, RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
+import type { SpacePosition } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+
+type Tables = {
+  member: Member;
+  item: Item;
+  line: Line;
+  tick: Tick;
+  spacePosition: SpacePosition;
+  debtStatement: DebtStatement;
+  budgetDraft: BudgetDraft;
+  budgetDraftChange: BudgetDraftChange;
+  budgetVersion: BudgetVersion;
+  drawing: Drawing;
+};
+
+type Table = keyof Tables;
+
+/** The household as a device has it: every row the member sees, by its id, in one map for each kind.
+ *  A map is replaced when something in it changes, never written to. */
+export type Rows = { readonly [Kind in Table]: ReadonlyMap<string, Tables[Kind]> } & {
+  readonly household: Household | null;
+};
+
+/** A household a device has nothing of yet. */
+export const noRows: Rows = {
+  household: null,
+  member: new Map(),
+  item: new Map(),
+  line: new Map(),
+  tick: new Map(),
+  spacePosition: new Map(),
+  debtStatement: new Map(),
+  budgetDraft: new Map(),
+  budgetDraftChange: new Map(),
+  budgetVersion: new Map(),
+  drawing: new Map(),
+};
+
+/** Changes some rows, copying only the maps it changes. */
+export class RowsEditor {
+  #rows: Rows;
+  readonly #copied = new Set<Table>();
+
+  constructor(rows: Rows) {
+    this.#rows = rows;
+  }
+
+  /** The rows as changed so far. */
+  get rows(): Rows {
+    return this.#rows;
+  }
+
+  /** Puts a row in, in place of the one with its id. */
+  set<Kind extends Table>(kind: Kind, id: string, row: Tables[Kind]): void {
+    this.#map(kind).set(id, row);
+  }
+
+  /** Takes a row out. */
+  delete(kind: Table, id: string): void {
+    if (this.#rows[kind].has(id)) this.#map(kind).delete(id);
+  }
+
+  /** Changes what the household shares. */
+  setHousehold(household: Household): void {
+    this.#rows = { ...this.#rows, household };
+  }
+
+  /** Takes what the household sent: a row, or that one is gone, with everything that goes with it.
+   *  Gives the keys, as `keyOf` makes them, of all that went. */
+  take(row: Row["row"]): string[] {
+    if (row.case === undefined) return [];
+    if (row.case === "household") {
+      this.setHousehold(row.value);
+      return [];
+    }
+    if (row.case !== "gone") {
+      this.set(row.case, idOf(row), row.value as Tables[Table]);
+      return [];
+    }
+    const lost = this.#goesWith(row.value.kind, row.value.id);
+    for (const [kind, id] of lost) this.delete(kind, id);
+    return lost.map(([kind, id]) => `${kind}:${id}`);
+  }
+
+  #goesWith(gone: RowKind, id: string): [Table, string][] {
+    if (gone !== RowKind.ITEM) {
+      const kind = goneKinds[gone];
+      return kind ? [[kind, id]] : [];
+    }
+    const { item, line, tick, debtStatement, drawing } = this.#rows;
+    const items = new Set([id]);
+    const lost: [Table, string][] = [];
+    if (item.get(id)?.space) {
+      for (const each of item.values()) if (each.spaceId === id) items.add(each.id);
+      for (const each of line.values()) if (each.spaceId === id) lost.push(["line", each.id]);
+      for (const each of drawing.values()) {
+        if (each.spaceId === id) lost.push(["drawing", each.id]);
+      }
+    }
+    for (const itemId of items) lost.push(["item", itemId]);
+    for (const [kind, rows] of [
+      ["tick", tick],
+      ["debtStatement", debtStatement],
+      ["drawing", drawing],
+    ] as const) {
+      for (const each of rows.values()) if (items.has(each.itemId)) lost.push([kind, each.id]);
+    }
+    return lost;
+  }
+
+  #map<Kind extends Table>(kind: Kind): Map<string, Tables[Kind]> {
+    if (!this.#copied.has(kind)) {
+      this.#rows = { ...this.#rows, [kind]: new Map<string, unknown>(this.#rows[kind]) };
+      this.#copied.add(kind);
+    }
+    return this.#rows[kind] as unknown as Map<string, Tables[Kind]>;
+  }
+}
+
+/** The key a device keeps a row under, or for one that's gone, the key it was kept under. Null for a
+ *  kind of row this app doesn't know. */
+export function keyOf(row: Row["row"]): string | null {
+  if (row.case === undefined) return null;
+  if (row.case === "household") return "household:";
+  if (row.case !== "gone") return `${row.case}:${idOf(row)}`;
+  const kind = goneKinds[row.value.kind];
+  return kind ? `${kind}:${row.value.id}` : null;
+}
+
+const goneKinds: { [Kind in RowKind]?: Table } = {
+  [RowKind.ITEM]: "item",
+  [RowKind.LINE]: "line",
+  [RowKind.TICK]: "tick",
+  [RowKind.DEBT_STATEMENT]: "debtStatement",
+  [RowKind.BUDGET_DRAFT]: "budgetDraft",
+  [RowKind.BUDGET_DRAFT_CHANGE]: "budgetDraftChange",
+};
+
+function idOf(row: Extract<Row["row"], { case: Table }>): string {
+  return row.case === "spacePosition" ? row.value.spaceId : row.value.id;
+}

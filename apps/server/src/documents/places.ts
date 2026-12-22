@@ -1,7 +1,7 @@
 import type { Delete, Move, Restore } from "@foyer/shared/gen/foyer/documents/v1/document_pb";
 import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { type Act, inJson, refuse, wins } from "./act";
+import { type Act, inJson, refuse, waitFor, wins } from "./act";
 import { keepLinkedItems } from "./lines";
 import {
   type Audience,
@@ -48,12 +48,13 @@ export function move(act: Act, change: Move): void {
   if (parent.space_id !== row.space_id) changeSpace(act, thing, parent);
 }
 
-/** Deletes an item, with everything inside it, or a line, hiding it until it's brought back or
- *  erased. */
+/** Deletes an item, with everything inside it, or a line, once no other device holds any of it,
+ *  hiding it until it's brought back or erased. */
 export function remove(act: Act, change: Delete): void {
   const thing = thingFor(act, change.id);
   if (!thing) return;
   const { items, lines } = insideOf(act.sql, thing);
+  waitFor(act, [...items, ...lines]);
   for (const [table, ids] of [
     ["items", items],
     ["lines", lines],

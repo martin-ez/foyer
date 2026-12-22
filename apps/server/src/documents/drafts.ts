@@ -54,6 +54,7 @@ import {
   refuseFor,
   type SetAt,
   update,
+  waitFor,
   wins,
 } from "./act";
 import { budgetRefusals, budgetValueOf, setStatement, statementProblem } from "./budget";
@@ -557,6 +558,7 @@ function editItem(act: Act, change: StoredChange, today: string): void {
   const item = storedItem(act.sql, change.target_id) && itemFor(act, change.target_id);
   if (!item) return;
   const fields = itemFields(change);
+  if (fields.title !== undefined && fields.title !== item.title) waitFor(act, [item.id]);
   naming(fields.title ?? item.title, () => {
     const setAt = setAtOf(item);
     const { title, amount, kind, task, repeat, due, position } = fields;

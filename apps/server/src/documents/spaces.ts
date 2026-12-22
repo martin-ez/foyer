@@ -36,7 +36,8 @@ export function join(sql: SqlStorage, member: { id: string; name: string }, now:
   const colour = defaultMemberColour(taken.map((each) => each.colour));
   insert(sql, "members", { ...member, colour, seq });
 
-  const act = { sql, memberId: member.id, at: now, changeId: newId(), now, seq };
+  const heldElsewhere = new Set<string>();
+  const act = { sql, memberId: member.id, at: now, changeId: newId(), now, seq, heldElsewhere };
   addSpace(act, newId(), { kind: SpaceKind.INBOX, name: "", colour: "" });
 }
 
@@ -62,13 +63,19 @@ export function createSpace(act: Act, change: SpaceCreate): void {
   });
 }
 
-/** Renames a space, unless a later change won, to a name no other space the member sees has. */
-export function renameSpace(act: Act, space: StoredItem, name: string): void {
+/** Renames a space, unless a later change won, or with `follows`, always, to a name no other space
+ *  the member sees has. */
+export function renameSpace(
+  act: Act,
+  space: StoredItem,
+  name: string,
+  takes: typeof wins = wins,
+): void {
   refuseFixed(space);
   const others = spacesSeen(act.sql, act.memberId).filter(({ id }) => id !== space.id);
   refuseFor(spaceNameProblem(name) ?? nameClashProblem(name, others));
   const setAt = setAtOf(space);
-  if (wins(act, setAt, "title")) write(act, "items", space.id, setAt, { title: name });
+  if (takes(act, setAt, "title")) write(act, "items", space.id, setAt, { title: name });
 }
 
 /** Shares a space with everyone, numbering a name another space has, or makes one that holds nothing

@@ -1,15 +1,26 @@
 import { DurableObject } from "cloudflare:workers";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
-import type { PictureFile } from "@foyer/shared/documents";
-import { PushReplySchema, PushSchema } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
+import { idsChangedBy, type PictureFile, syncCloseCodes } from "@foyer/shared/documents";
+import {
+  type Push,
+  type PushReply,
+  PushReplySchema,
+  PushSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/change_pb";
 import {
   InkSchema,
   PullReplySchema,
   PullSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
+import {
+  type DeviceMessage,
+  DeviceMessageSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
 import { finds } from "./act";
 import { applyChanges } from "./changes";
 import { inkOf, keepDrawing } from "./ink";
+import { isDailyLimit } from "./limits";
+import { Live, send } from "./live";
 import { migrate } from "./migrations";
 import {
   erasePictures,
@@ -19,35 +30,129 @@ import {
   type Uploaded,
 } from "./pictures";
 import { erase } from "./places";
-import { pullRows } from "./rows";
+import { latestSeq, pullRows } from "./rows";
 import { join, nextSeq } from "./spaces";
 
 const day = 24 * 60 * 60 * 1000;
 
+/** How long a connection lasts before the device has to open another, which checks its session
+ *  again. */
+export const connectionLifetime = day;
+
+/** The headers in which the Worker tells the store who opens a sync connection, from which session
+ *  and device. The name is URI-encoded. */
+export const connectionHeaders = {
+  memberId: "Foyer-Member",
+  memberName: "Foyer-Member-Name",
+  sessionId: "Foyer-Session",
+  deviceId: "Foyer-Device",
+} as const;
+
 /** The new app's store: the household's items, lines and spaces, with its own SQLite storage, which
- *  today's app never touches. Its callers check who's signed in, and say which member it's for. */
+ *  today's app never touches, and the connections of the devices that keep a copy of it. Its callers
+ *  check who's signed in, and say which member it's for. */
 export class Documents extends DurableObject<Env> {
   readonly #sql: SqlStorage;
+  readonly #live: Live;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
     migrate(ctx.storage);
     this.#sql = ctx.storage.sql;
+    this.#live = new Live(ctx);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** Adds a member, with a colour, their Inbox and a private space, or takes the new name of one
-   *  who's here already. */
+  /** Adds a member, with a colour and their Inbox, or takes the new name of one who's here
+   *  already. */
   join(member: { id: string; name: string }): void {
+    const before = latestSeq(this.#sql);
     this.ctx.storage.transactionSync(() => join(this.#sql, member, Date.now()));
+    this.#sendUpdates(before);
   }
 
-  /** Applies a member's changes, an encoded `Push`, and answers with an encoded `PushReply`. */
+  /** Opens a device's sync connection for the member the Worker found signed in, adding them if
+   *  they're new here. */
+  override async fetch(request: Request): Promise<Response> {
+    const [memberId, memberName, sessionId, deviceId] = [
+      connectionHeaders.memberId,
+      connectionHeaders.memberName,
+      connectionHeaders.sessionId,
+      connectionHeaders.deviceId,
+    ].map((header) => request.headers.get(header) ?? "");
+    if (!memberId || !sessionId || !deviceId || request.headers.get("Upgrade") !== "websocket") {
+      return new Response(null, { status: 400 });
+    }
+    this.join({ id: memberId, name: decodeURIComponent(memberName ?? "") });
+    const { 0: device, 1: household } = new WebSocketPair();
+    const now = Date.now();
+    this.#live.open(household, { memberId, sessionId, deviceId }, now);
+    const { generation } = this.#sql
+      .exec<{ generation: string }>("SELECT generation FROM household")
+      .one();
+    send(household, { case: "welcome", value: { memberId, generation } });
+    this.#live.welcomed(household, now);
+    return new Response(null, { status: 101, webSocket: device });
+  }
+
+  /** Answers a device. A connection that sends anything but sync's messages is closed, and so is
+   *  one open for `connectionLifetime`, or one whose message fails, as when a daily limit is
+   *  reached: the device then sends what had no answer again. */
+  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const now = Date.now();
+    const from = this.#live.from(socket);
+    if (!from || typeof message === "string") return;
+    if (now - from.openedAt >= connectionLifetime) {
+      this.#live.close(socket, 1000, "Connect again, to check who's signed in.", now);
+      return;
+    }
+    let received: DeviceMessage;
+    try {
+      received = fromBinary(DeviceMessageSchema, new Uint8Array(message));
+    } catch {
+      this.#live.close(socket, 1007, "That isn't a sync message.", now);
+      return;
+    }
+    try {
+      await this.#answer(socket, from.memberId, received.message, now);
+    } catch (error) {
+      if (isDailyLimit(error)) {
+        this.#live.close(socket, syncCloseCodes.limitReached, "A daily limit is reached.", now);
+        return;
+      }
+      console.error(`Answering a device's ${received.message.case} failed: ${error}`);
+      this.#live.close(socket, 1011, "The household couldn't answer.", now);
+    }
+  }
+
+  /** Lets go of the line held by a device whose connection closed. */
+  override async webSocketClose(socket: WebSocket): Promise<void> {
+    this.#live.closed(socket, Date.now());
+  }
+
+  /** Lets go of the line held by a device whose connection broke. */
+  override async webSocketError(socket: WebSocket): Promise<void> {
+    this.#live.closed(socket, Date.now());
+  }
+
+  /** Closes the connections of a session that ended. */
+  endSession(sessionId: string): void {
+    this.#live.endSession(sessionId, Date.now());
+  }
+
+  /** How many live updates devices have sent today, by UTC, which count towards the day's limit. */
+  liveUpdatesToday(): number {
+    return this.#live.updatesToday(Date.now());
+  }
+
+  /** Applies a member's changes, an encoded `Push`, sends what they changed to the connected
+   *  devices, and answers with an encoded `PushReply`. */
   async push(memberId: string, push: Uint8Array): Promise<Uint8Array> {
     this.#check(memberId);
-    const { changes } = fromBinary(PushSchema, push);
-    const results = applyChanges(this.ctx.storage, memberId, changes, Date.now());
-    await this.#eraseLater();
-    return toBinary(PushReplySchema, create(PushReplySchema, { results }));
+    return toBinary(
+      PushReplySchema,
+      await this.#push(null, memberId, fromBinary(PushSchema, push)),
+    );
   }
 
   /** Answers a member's encoded `Pull` with an encoded `PullReply`. */
@@ -97,6 +202,59 @@ export class Documents extends DurableObject<Env> {
       erasePictures(this.#sql, Date.now());
     });
     await this.#eraseLater();
+  }
+
+  async #answer(
+    socket: WebSocket,
+    memberId: string,
+    message: DeviceMessage["message"],
+    now: number,
+  ): Promise<void> {
+    switch (message.case) {
+      case "push":
+        send(socket, {
+          case: "pushReply",
+          value: await this.#push(socket, memberId, message.value),
+        });
+        return;
+      case "pull": {
+        const { cursor, spaceId } = message.value;
+        const reply = pullRows(this.#sql, memberId, { cursor: Number(cursor), spaceId });
+        send(socket, { case: "pullReply", value: reply });
+        return;
+      }
+      case "hold":
+        this.#live.hold(socket, message.value.lineId, now);
+        return;
+      case "typing":
+        this.#live.typing(socket, message.value, now);
+        return;
+      case "letGo":
+        this.#live.letGo(socket, now);
+        return;
+    }
+  }
+
+  async #push(socket: WebSocket | null, memberId: string, { changes }: Push): Promise<PushReply> {
+    const now = Date.now();
+    const before = latestSeq(this.#sql);
+    const held = this.#live.heldElsewhere(socket, now);
+    const results = applyChanges(this.ctx.storage, memberId, changes, now, held);
+    this.#sendUpdates(before);
+    const ids = changes.flatMap(({ change }) => idsChangedBy(change));
+    this.#live.changed(socket, ids, now);
+    await this.#eraseLater();
+    return create(PushReplySchema, { results });
+  }
+
+  #sendUpdates(after: number): void {
+    if (latestSeq(this.#sql) === after) return;
+    for (const [memberId, sockets] of this.#live.connected()) {
+      const changed = pullRows(this.#sql, memberId, { cursor: after });
+      for (const socket of sockets) {
+        send(socket, { case: "updates", value: { after: BigInt(after), changed } });
+      }
+    }
   }
 
   async #eraseLater(): Promise<void> {

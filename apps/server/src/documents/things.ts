@@ -12,7 +12,7 @@ import type { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { type Act, finds, first, insert, refuse, type SetAt, update } from "./act";
+import { type Act, finds, first, insert, refuse, type SetAt, update, waitFor } from "./act";
 
 /** Why changes to items and lines are refused. */
 export const refusals = {
@@ -204,10 +204,11 @@ export function markGone(
   );
 }
 
-/** Turns a line into an item with the same id, in the same place. */
+/** Turns a line into an item with the same id, in the same place, once no other device holds it. */
 export function turnLineIntoItem(act: Act, line: StoredLine, title: string, task: boolean): void {
   if (line.kind === LineKind.PICTURE) refuse("A picture can't turn into an item.");
   if (line.space_kind === SpaceKind.BUDGET) refuse(refusals.inBudget);
+  waitFor(act, [line.id]);
   act.sql.exec("DELETE FROM lines WHERE id = ?", line.id);
   markGone(act, RowKind.LINE, [line.id], line);
   insert(act.sql, "items", { ...placeOf(line), title, task: task ? 1 : 0, seq: act.seq });

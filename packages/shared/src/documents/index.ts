@@ -57,6 +57,19 @@ export {
   pictureStorageLimit,
 } from "./picture";
 export {
+  buildsOn,
+  deviceParameter,
+  holdLifetime,
+  idsChangedBy,
+  limitsLiftAt,
+  needsConnection,
+  pictureAt,
+  picturePath,
+  syncCloseCodes,
+  syncPath,
+  typingsPerSecond,
+} from "./sync";
+export {
   itemMark,
   itemsLinkedIn,
   linkedItem,

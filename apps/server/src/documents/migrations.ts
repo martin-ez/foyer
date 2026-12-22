@@ -236,6 +236,11 @@ export const migrations: readonly Migration[] = [
       SpaceKind.BUDGET,
     );
   },
+  (sql) => {
+    sql.exec("ALTER TABLE household ADD COLUMN generation TEXT NOT NULL DEFAULT ''");
+    sql.exec("UPDATE household SET generation = ?", newId());
+    sql.exec("CREATE TABLE live_updates (day TEXT PRIMARY KEY, updates INTEGER NOT NULL)");
+  },
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, in its own transaction. One that

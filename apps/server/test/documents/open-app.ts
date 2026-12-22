@@ -1,0 +1,212 @@
+import { env, exports } from "cloudflare:workers";
+import { create } from "@bufbuild/protobuf";
+import { createClient } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-web";
+import { deviceParameter, newId, syncPath } from "@foyer/shared/documents";
+import { ChangeSchema } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
+import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
+import { expect, vi } from "vitest";
+import type { OpenSocket, SocketEvents } from "../../../client/src/documents/sync/connection";
+import type { RefusedChange } from "../../../client/src/documents/sync/outbox";
+import { memoryStorage, type Storage } from "../../../client/src/documents/sync/storage";
+import { Sync, type SyncState } from "../../../client/src/documents/sync/sync";
+import type { Writing } from "../../../client/src/documents/sync/writing";
+import { type ChangeInit, change } from "./device";
+
+const backend = "https://foyer.test";
+
+/** Someone signed in, with the token of their session. */
+export type SignedIn = { memberId: string; token: string };
+
+/** Signs a member in without Google. The email must be on the tests' allowlist. */
+export async function signIn(email: string): Promise<SignedIn> {
+  const household = env.HOUSEHOLD.getByName("household");
+  const member = await household.joinWithoutGoogle(email);
+  if (!member) throw new Error(`${email} isn't on the tests' allowlist`);
+  return { memberId: member.id, token: await household.startSession(member.id) };
+}
+
+/** Makes a request to the backend with a session. */
+export function request(path: string, token: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return exports.default.fetch(
+    new Request(`${backend}${path}`, { ...init, headers, redirect: "manual" }),
+  );
+}
+
+const opened: OpenApp[] = [];
+
+/** Closes every app the test opened. */
+export async function closeApps(): Promise<void> {
+  for (const app of opened.splice(0)) await app.close();
+}
+
+/** The new app open on a device: its real sync, with the backend at the other end of a network the
+ *  test can cut, and a disk that outlives it. */
+export class OpenApp {
+  readonly sync: Sync;
+  readonly refused: RefusedChange[] = [];
+  ended = false;
+  #connected: boolean;
+  #hears = true;
+  readonly #token: string;
+  readonly #sockets = new Set<{ cut(): void }>();
+
+  private constructor(member: SignedIn, disk: Storage, connected: boolean) {
+    this.#token = member.token;
+    this.#connected = connected;
+    this.sync = new Sync({
+      memberId: member.memberId,
+      storage: disk,
+      openSocket: this.#openSocket,
+      uploadPicture: (files) => this.#upload(files),
+      onRefused: (refused) => this.refused.push(refused),
+      onEnded: () => {
+        this.ended = true;
+      },
+    });
+  }
+
+  /** Opens the app on a device with a disk, a new one unless given, and waits until it's caught up,
+   *  or without a network, until it shows what the disk holds. */
+  static async open(
+    member: SignedIn,
+    { disk = memoryStorage(), connected = true }: { disk?: Storage; connected?: boolean } = {},
+  ): Promise<OpenApp> {
+    const app = new OpenApp(member, disk, connected);
+    opened.push(app);
+    await app.sync.start();
+    if (connected) await app.shows(({ rows }) => expect(rows.item.size).toBeGreaterThan(0));
+    return app;
+  }
+
+  /** What the app shows. */
+  get state(): SyncState {
+    return this.sync.state;
+  }
+
+  /** Does one thing in the app, which takes these changes. False when it needs a connection. */
+  make(...changes: ChangeInit[]): boolean {
+    return this.sync.make(
+      ...changes.map((value) => create(ChangeSchema, { change: value }).change),
+    );
+  }
+
+  /** Makes a space, and gives its id. */
+  makeSpace(name: string, shared = true): string {
+    const spaceId = newId();
+    this.make(change("spaceCreate", { spaceId, name, colour: "moss" }));
+    if (shared) this.make(change("spaceSetShared", { spaceId, shared }));
+    return spaceId;
+  }
+
+  /** Starts writing in a line or a title. */
+  write(id: string): Writing {
+    const writing = this.sync.write(id);
+    if (!writing) throw new Error("Nobody can write there now.");
+    return writing;
+  }
+
+  /** Waits until what the app shows passes a check. */
+  shows(check: (state: SyncState) => void): Promise<void> {
+    return vi.waitFor(() => check(this.state), { timeout: 5_000, interval: 5 });
+  }
+
+  /** Waits until everything done in the app is in the household. */
+  sent(): Promise<void> {
+    return this.shows(({ waiting, connection }) => {
+      expect(connection).toBe("open");
+      expect(waiting.count).toBe(0);
+    });
+  }
+
+  /** Drops everything the household sends from now on, while what the app sends still gets there. */
+  loseAnswers(): void {
+    this.#hears = false;
+  }
+
+  /** Cuts the network. */
+  goOffline(): void {
+    this.#connected = false;
+    for (const socket of [...this.#sockets]) socket.cut();
+    expect(this.state.connection).toBe("lost");
+  }
+
+  /** Brings the network back, and connects. */
+  goOnline(): void {
+    this.#connected = true;
+    this.sync.tryNow();
+  }
+
+  /** Closes the app, which leaves what its disk holds. */
+  async close(): Promise<void> {
+    await this.sync.stop();
+    for (const socket of [...this.#sockets]) socket.cut();
+  }
+
+  /** The words of the lines and titles in a document, in order. */
+  words(parentId: string): string[] {
+    const { item, line } = this.state.rows;
+    return [
+      ...[...item.values()].map((row) => ({ ...row, words: row.title })),
+      ...[...line.values()].map((row) => ({ ...row, words: row.text })),
+    ]
+      .filter((row) => row.parentId === parentId && row.position !== "")
+      .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0))
+      .map(({ words }) => words);
+  }
+
+  readonly #openSocket: OpenSocket = (deviceId, events: SocketEvents) => {
+    let socket: WebSocket | null = null;
+    let over = false;
+    const finish = (code: number) => {
+      if (over) return;
+      over = true;
+      this.#sockets.delete(cable);
+      events.closed(code);
+    };
+    const cable = {
+      cut: () => {
+        socket?.close();
+        finish(1006);
+      },
+    };
+    this.#sockets.add(cable);
+    const connect = async () => {
+      const path = `${syncPath}?${deviceParameter}=${deviceId}`;
+      if (!this.#connected) return finish(1006);
+      const answer = await request(path, this.#token, { headers: { Upgrade: "websocket" } });
+      socket = answer.webSocket;
+      if (!socket || over) return finish(1006);
+      socket.binaryType = "arraybuffer";
+      socket.accept();
+      socket.addEventListener("message", ({ data }) => {
+        if (!over && this.#hears)
+          events.received(typeof data === "string" ? data : new Uint8Array(data));
+      });
+      socket.addEventListener("close", ({ code }) => finish(code));
+      events.opened();
+    };
+    queueMicrotask(connect);
+    return {
+      send: (data) => socket?.send(data),
+      close: () => {
+        over = true;
+        this.#sockets.delete(cable);
+        socket?.close();
+      },
+    };
+  };
+
+  async #upload(files: { pictureId: string; picture: Uint8Array; thumbnail: Uint8Array }) {
+    if (!this.#connected) return false;
+    const transport = createConnectTransport({
+      baseUrl: backend,
+      useBinaryFormat: true,
+      fetch: (input, init) => request(new URL(input.toString()).pathname, this.#token, init),
+    });
+    await createClient(PictureService, transport).upload(files);
+    return true;
+  }
+}

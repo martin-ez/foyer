@@ -72,11 +72,20 @@ message LineCreate {
   BudgetKind budget_kind = 7;
 }
 
-// Changes what a line says. The change made last wins on the whole line, by the device's clock.
+// Changes what a line says. With `was`, words that arrive too late never replace what someone else
+// wrote. Without it, the change made last wins on the whole line, by the device's clock.
 message LineSetText {
   string line_id = 1;
   // As Line.text describes.
   string text = 2;
+  // What the line said, on this device, when its person changed it. These words come too late when
+  // it says something else by now, is deleted, or another device holds it.
+  optional string was = 3;
+  // Where words that come too late are kept: a new UUID version 7, made by the device, for a line
+  // under this one, inside it if it has become an item, or in the member's Inbox when there's no
+  // such place left. Once that line is there, later changes with this id are to it. Empty to have
+  // them refused instead.
+  string kept_as_id = 4;
 }
 
 // Changes what a line is, except to or from a picture. The change made last wins.
