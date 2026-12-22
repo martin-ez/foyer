@@ -1,5 +1,5 @@
 import { defaultPaint, mixPaint, type PaintValue } from "@foyer/shared/documents";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 import { Button } from "../design/button";
 import { stylesFrom } from "../design/design";
@@ -23,14 +23,13 @@ export function PaintPage() {
   const households = useSynced(({ rows }) => rows.household?.paint) ?? defaultPaint;
   const [trying, setTrying] = useState<PaintValue | null>(null);
   const paint = trying ?? households;
-  const painted = useDeferredValue(paint);
   const styles = useStyles();
   const set = (changed: Partial<PaintValue>) => {
     sync.make(mixPaint({ ...households, ...changed }));
     setTrying(null);
   };
   return (
-    <PaintMixed paint={painted}>
+    <PaintMixed paint={paint}>
       <PlacePage seed="me_paint" name="Paint" hue="slate">
         <Words kind="text" style={styles.words}>
           The same for the whole household.

@@ -14,8 +14,7 @@ export type Usage = { limits: { [Which in Limit]?: Used }; readAt: number };
  *  bar is, from 0 to 1, or null when that isn't known. */
 export type ShownLimit = { name: string; says: string; share: number | null; close: boolean };
 
-/** The part of a limit from which it needs a look. */
-export const closeFrom = 0.8;
+const closeFrom = 0.8;
 
 const names: Record<Limit, string> = {
   requests: "Requests",
@@ -26,12 +25,7 @@ const names: Record<Limit, string> = {
 };
 const daily = ["requests", "liveUpdates", "saves", "reads"] as const;
 
-/** The daily limit that's closest to its end, with the part of it that's used, or null when none
- *  is known today. */
-export function closestToday(
-  usage: Usage | null,
-  now: number,
-): { limit: Limit; share: number } | null {
+function closestToday(usage: Usage | null, now: number): { limit: Limit; share: number } | null {
   if (!usage || limitsLiftAt(usage.readAt) <= now) return null;
   const known = daily.flatMap((limit) => {
     const used = usage.limits[limit];

@@ -1,5 +1,5 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, member, signIn } from "../sign-in";
@@ -52,7 +52,10 @@ test("light or dark is kept on the device, whatever the device is", async ({ pag
   await expect.poll(dark).toBe("light");
 });
 
-test("paint changes for everyone as a slider is let go", async ({ page, browser }, testInfo) => {
+test("paint follows a slider, and changes for everyone once it's let go", async ({
+  page,
+  browser,
+}, testInfo) => {
   await openNewApp(page);
   const other = await browser.newPage();
   await signIn(other, housemate, newAppAddress);
@@ -62,9 +65,16 @@ test("paint changes for everyone as a slider is let go", async ({ page, browser 
   await goTo(page, "Settings");
   await page.getByRole("link", { name: "Paint" }).click();
   await untilNothingMoves(page);
+  const own = await paintOf(page);
   const strength = page.getByRole("slider", { name: "Strength" });
-  await strength.fill("0.8");
-  await strength.dispatchEvent("change");
+  const { x, y, width, height } = await boxOf(strength);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
+  await expect(strength).toHaveValue("0.8");
+  await expect.poll(() => paintOf(page)).not.toBe(own);
+  expect(await paintOf(other)).toBe(before);
+  await page.mouse.up();
   await expect.poll(() => paintOf(other)).not.toBe(before);
   const richer = await paintOf(other);
   await page.getByRole("button", { name: "Shuffle" }).click();
@@ -175,9 +185,19 @@ test("a household that has nothing yet says what goes in each place", async ({
   }
 });
 
-function paintOf(page: Page) {
-  return page.evaluate(() => {
-    const paints = [...document.querySelectorAll("canvas")].map((each) => each.toDataURL());
-    return paints.join();
+async function paintOf(page: Page) {
+  await page.waitForFunction(() => {
+    const blank = document.createElement("canvas").toDataURL();
+    const canvases = [...document.querySelectorAll("canvas")];
+    return canvases.length > 0 && canvases.every((canvas) => canvas.toDataURL() !== blank);
   });
+  return page.evaluate(() =>
+    [...document.querySelectorAll("canvas")].map((canvas) => canvas.toDataURL()).join(),
+  );
+}
+
+async function boxOf(shown: Locator) {
+  const box = await shown.boundingBox();
+  if (!box) throw new Error("Not shown");
+  return box;
 }

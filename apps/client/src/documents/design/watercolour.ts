@@ -63,6 +63,15 @@ const paperTint: Rgb = [0.984, 0.973, 0.945];
 
 /** Paints a watercolour. The same painting and mix always give the same picture. */
 export function paint(painting: Painting, mix: Mix): Picture {
+  const steps = paintInSteps(painting, mix);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** Paints the same watercolour as `paint`, stopping after each layer, for whoever goes on with it
+ *  to leave time for something else. */
+export function* paintInSteps(painting: Painting, mix: Mix): Generator<void, Picture> {
   const width = Math.ceil(painting.width / pointsPerPixel);
   const height = Math.ceil(painting.height / pointsPerPixel);
   const shuffled = `${painting.seed}~${mix.shuffle}`;
@@ -100,7 +109,11 @@ export function paint(painting: Painting, mix: Mix): Picture {
   }
   const reach = painting.dab ? 1 : 1 + (random() - 0.55) * 0.6 * mix.variety;
   const rough = painting.dab ? 1 : 0.55 + 0.75 * mix.variety;
-  const light = lightThrough(layers, { width, height, reach, rough, noise, mix, painting });
+  const light = new Float32Array(width * height * 3).fill(1);
+  for (const layer of layers) {
+    layOn(light, layer, { width, height, reach, rough, noise, mix, painting });
+    yield;
+  }
   return onPaper(light, { width, height, noise, mix, painting });
 }
 
@@ -250,52 +263,49 @@ type Sheet = {
   painting: Painting;
 };
 
-function lightThrough(
-  layers: Layer[],
+function layOn(
+  light: Float32Array,
+  layer: Layer,
   { width, height, reach, rough, noise, mix, painting }: Sheet & { reach: number; rough: number },
-): Float32Array {
-  const light = new Float32Array(width * height * 3).fill(1);
-  for (const layer of layers) {
-    const wobble = 0.3 * layer.size * rough * 1.5;
-    for (let row = 0, at = 0; row < height; row++) {
-      const y = row / height / reach;
-      for (let column = 0; column < width; column++, at += 3) {
-        const x = column / height;
-        const { offsetX, offsetY } = layer;
-        let inside = layer.inside(x, y);
-        if (inside < -0.35 * layer.size) continue;
-        inside +=
-          ((noise(x * 2.6 + offsetX, y * 2.6 + offsetY) - 0.5) * 0.62 +
-            (noise(x * 8 + offsetY, y * 8 + offsetX) - 0.5) * 0.26 +
-            (noise(x * 24 + offsetX, y * 24) - 0.5) * 0.09) *
-          wobble;
-        if (inside <= 0) continue;
-        const wet = painting.dab
-          ? 1
-          : between0And1(
-              mix.wet +
-                layer.wetter * 0.6 +
-                (noise(x * 1.2 + offsetY + 30, y * 1.2 + offsetX) - 0.5) * 2,
-            );
-        const soft = 0.012 + wet * wet * (painting.dab ? 0.5 : 0.45) + layer.soft * wet * 1.5;
-        const edgeWidth = 0.012 + wet * 0.02;
-        const body = smooth(Math.min(1, inside / soft));
-        const fromEdge = (inside - edgeWidth * 1.3) / edgeWidth;
-        const edge = Math.exp(-fromEdge * fromEdge) * layer.edge * (1 - wet) * 0.6;
-        if (layer.strength < 0) {
-          const lift = body * 0.5 * (1 - Math.min(1, edge * 2));
-          for (let c = at; c < at + 3; c++) light[c] = (light[c] ?? 1) * (1 - lift) + lift;
-        }
-        const pooled = 0.62 + 0.76 * noise(x * 4 + offsetY + 9, y * 4 + offsetX);
-        const strength =
-          layer.strength < 0 ? edge * 0.2 : body * layer.strength * pooled + edge * layer.strength;
-        for (let c = 0; c < 3; c++) {
-          light[at + c] = (light[at + c] ?? 1) * (1 - strength * (1 - (layer.colour[c] ?? 1)));
-        }
+) {
+  const wobble = 0.3 * layer.size * rough * 1.5;
+  for (let row = 0, at = 0; row < height; row++) {
+    const y = row / height / reach;
+    for (let column = 0; column < width; column++, at += 3) {
+      const x = column / height;
+      const { offsetX, offsetY } = layer;
+      let inside = layer.inside(x, y);
+      if (inside < -0.35 * layer.size) continue;
+      inside +=
+        ((noise(x * 2.6 + offsetX, y * 2.6 + offsetY) - 0.5) * 0.62 +
+          (noise(x * 8 + offsetY, y * 8 + offsetX) - 0.5) * 0.26 +
+          (noise(x * 24 + offsetX, y * 24) - 0.5) * 0.09) *
+        wobble;
+      if (inside <= 0) continue;
+      const wet = painting.dab
+        ? 1
+        : between0And1(
+            mix.wet +
+              layer.wetter * 0.6 +
+              (noise(x * 1.2 + offsetY + 30, y * 1.2 + offsetX) - 0.5) * 2,
+          );
+      const soft = 0.012 + wet * wet * (painting.dab ? 0.5 : 0.45) + layer.soft * wet * 1.5;
+      const edgeWidth = 0.012 + wet * 0.02;
+      const body = smooth(Math.min(1, inside / soft));
+      const fromEdge = (inside - edgeWidth * 1.3) / edgeWidth;
+      const edge = Math.exp(-fromEdge * fromEdge) * layer.edge * (1 - wet) * 0.6;
+      if (layer.strength < 0) {
+        const lift = body * 0.5 * (1 - Math.min(1, edge * 2));
+        for (let c = at; c < at + 3; c++) light[c] = (light[c] ?? 1) * (1 - lift) + lift;
+      }
+      const pooled = 0.62 + 0.76 * noise(x * 4 + offsetY + 9, y * 4 + offsetX);
+      const strength =
+        layer.strength < 0 ? edge * 0.2 : body * layer.strength * pooled + edge * layer.strength;
+      for (let c = 0; c < 3; c++) {
+        light[at + c] = (light[at + c] ?? 1) * (1 - strength * (1 - (layer.colour[c] ?? 1)));
       }
     }
   }
-  return light;
 }
 
 function onPaper(light: Float32Array, { width, height, noise, mix, painting }: Sheet): Picture {

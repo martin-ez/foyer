@@ -1,5 +1,5 @@
 # How does Foyer show how much of Cloudflare's free plan it uses?
-Decided in #367
+Decided in #367 and #1045
 
 **Applies when:** changing what the Usage panel shows, where its numbers come from or who sees it, or adding a limit of the free plan Foyer could reach.
 
@@ -15,10 +15,16 @@ Decided in #367
 - **Every member sees it,** as any signed-in call: it shows only account totals, and Foyer has no admin role.
 - **The words are plain, not Cloudflare's,** in the panel and the contract: requests, real-time updates, storage, saves and reads.
 
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **Settings shows two bars:** storage, and today's syncing, which shows whichever daily limit is closest to its end. "All limits", a page of its own, shows the five numbers against their limits, when they were read and when the daily ones start again.
+- **From 80% a bar turns red,** and Settings says what happens at the end of it. Near a daily limit, the gear in the menu gets a red dot.
+- **At the end of a limit:** with the storage full, pictures can't be added. At a daily limit, changes wait on each device until it starts again, except the real-time updates', which only stops others from seeing words as they're typed.
+
 **Why:**
 - The household relies on Foyer staying within the free plan, whose daily limits stop it until midnight UTC once one is reached, as a measurement on the preview showed (#289).
 - The limits are the account's and the preview shares them, so the account's totals are what stop the household, and the preview's part shows how much a measurement took.
 - Reading the analytics only when Usage opens costs one call to Cloudflare and a few requests, and stores nothing.
+- In the new app, people see two bars because those are the two things that can go wrong: the storage fills up for good, and syncing stops for the day. Which of the daily limits it is matters only to someone who looks further.
 
 **Rejected:**
 - Earlier days, or a full dashboard: Cloudflare's dashboard has them.

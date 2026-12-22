@@ -85,10 +85,10 @@ function Opened() {
   }
 }
 
-/** Foyer opens where someone left it, so only a page it never opened has to be asked for again. */
 function whereToReturn(): string {
   const { pathname } = window.location;
-  return places || !isNewAppAddress(pathname) ? newAppAddress : pathname;
+  const reopensWhereItWas = places !== null;
+  return !reopensWhereItWas && isNewAppAddress(pathname) ? pathname : newAppAddress;
 }
 
 function InStep({

@@ -30,7 +30,7 @@ export function designFor(dark: boolean, { textScale: scale, top, bottom }: Devi
 
 const DesignContext = createContext(designFor(false, { textScale: 1, top: 0, bottom: 0 }));
 
-/** Gives the views in it the design in the `dark` or not, following the device as it changes. */
+/** Gives the views in it the design, `dark` or light, at the size and shape the device has now. */
 export function DesignProvider({ dark, children }: { dark: boolean; children: ReactNode }) {
   const device = useDevice();
   const design = useMemo(() => designFor(dark, device), [dark, device]);

@@ -1,13 +1,22 @@
 import { defaultPaint, type PaintValue } from "@foyer/shared/documents";
-import { createContext, type ReactNode, use, useCallback, useLayoutEffect, useRef } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { type Hue, pigmentOf } from "./colours";
 import { useDesign } from "./design";
 import { Motion } from "./motion";
 import { track } from "./moved-look";
 import { MovedView } from "./moved-view";
+import { PaintQueue } from "./paint-queue";
 import { paces, watercolour } from "./tokens";
-import { type Mix, type Painting, paint } from "./watercolour";
+import { type Mix, type Painting, type Picture, paint, paintInSteps } from "./watercolour";
 
 const { band, dab, open, ticked, under } = watercolour;
 const richer = { opacity: track(0, 1) };
@@ -16,7 +25,8 @@ const MixContext = createContext<Mix | null>(mixOf(defaultPaint));
 
 /** Mixes the watercolours in it as `paint` says, or leaves them out while it's null. */
 export function PaintMixed({ paint, children }: { paint: PaintValue | null; children: ReactNode }) {
-  return <MixContext value={paint && mixOf(paint)}>{children}</MixContext>;
+  const mix = useMemo(() => paint && mixOf(paint), [paint]);
+  return <MixContext value={mix}>{children}</MixContext>;
 }
 
 /** A function that paints the band of a place or a space before it's shown, so that showing it
@@ -67,16 +77,23 @@ function Painted({ painting, style }: { painting: Painting; style?: StyleProp<Vi
   const { grow, edges } = useDesign();
   const mix = use(MixContext);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const key = keyOf(painting, mix);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `painting` and `mix`.
+  const shown = useRef("");
+  const what = JSON.stringify(painting);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting`.
   useLayoutEffect(() => {
     const to = canvas.current;
     if (!to || !mix) return;
-    const from = picture(painting, mix);
-    to.width = from.width;
-    to.height = from.height;
-    to.getContext("2d")?.drawImage(from, 0, 0);
-  }, [key]);
+    if (shown.current === what) return repaints.ask(to, { painting, mix });
+    repaints.forget(to);
+    show(to, picture(painting, mix));
+    shown.current = what;
+  }, [what, mix]);
+  useLayoutEffect(() => {
+    const to = canvas.current;
+    return () => {
+      if (to) repaints.forget(to);
+    };
+  }, []);
   const size: StyleProp<ViewStyle> = {
     width: painting.dab ? grow(painting.width) : "100%",
     height: grow(painting.height),
@@ -100,11 +117,32 @@ function mixOf({ strength, edges, colours, variety, shuffle }: PaintValue): Mix 
 const painted = new Map<string, HTMLCanvasElement>();
 const mostPainted = 60;
 
+const repaints = new PaintQueue<
+  HTMLCanvasElement,
+  { painting: Painting; mix: Mix },
+  HTMLCanvasElement
+>({
+  *begin({ painting, mix }) {
+    return kept(painting, mix) ?? keep(painting, mix, yield* paintInSteps(painting, mix));
+  },
+  show,
+});
+
+function show(canvas: HTMLCanvasElement, from: HTMLCanvasElement) {
+  canvas.width = from.width;
+  canvas.height = from.height;
+  canvas.getContext("2d")?.drawImage(from, 0, 0);
+}
+
 function picture(painting: Painting, mix: Mix): HTMLCanvasElement {
-  const key = keyOf(painting, mix);
-  const kept = painted.get(key);
-  if (kept) return kept;
-  const { width, height, data } = paint(painting, mix);
+  return kept(painting, mix) ?? keep(painting, mix, paint(painting, mix));
+}
+
+function kept(painting: Painting, mix: Mix): HTMLCanvasElement | undefined {
+  return painted.get(keyOf(painting, mix));
+}
+
+function keep(painting: Painting, mix: Mix, { width, height, data }: Picture): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -112,11 +150,11 @@ function picture(painting: Painting, mix: Mix): HTMLCanvasElement {
   canvas.getContext("2d")?.putImageData(pixels, 0, 0);
   const [oldest] = painted.keys();
   if (oldest !== undefined && painted.size >= mostPainted) painted.delete(oldest);
-  painted.set(key, canvas);
+  painted.set(keyOf(painting, mix), canvas);
   return canvas;
 }
 
-function keyOf(painting: Painting, mix: Mix | null): string {
+function keyOf(painting: Painting, mix: Mix): string {
   return JSON.stringify([painting, mix]);
 }
 

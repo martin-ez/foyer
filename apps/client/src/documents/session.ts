@@ -15,9 +15,8 @@ const leaving = new Leaving(sessions, keptLeaving);
 const longestWait = 2000;
 
 /** Who is signed in on this browser: the member it opened as last, at once, then whoever the
- *  backend says, asked when the app starts and at each `check`, with why signing in didn't work when
- *  it just returned without signing anyone in. `signOut` is done once this browser has forgotten
- *  them, and the backend hears of it as soon as it can. */
+ *  backend says at each `check`, with why signing in just failed. `signOut` is done once this
+ *  browser has forgotten them, and the backend hears of it as soon as it can. */
 export function useSession(): {
   session: Session;
   check: () => Promise<void>;
