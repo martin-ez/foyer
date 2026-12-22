@@ -28,6 +28,20 @@ test("the new app opens at its own address once someone signs in", async ({ page
   await saveScreenshot(page, testInfo, "new-app");
 });
 
+test("the new app's button signs in with Google and comes back to the new app", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await page.route("**/auth/google?*", (route) => route.abort());
+  await page.goto(newAppAddress);
+  const signingIn = page.waitForRequest("**/auth/google?*");
+  await page
+    .getByRole("button", { name: "Sign in with Google" })
+    .click({ timeout: bundleBuildTimeout });
+
+  const { searchParams } = new URL((await signingIn).url());
+  expect(searchParams.get("return")).toBe(newAppAddress);
+});
+
 test("the new app takes the session of someone signed in to today's app", {
   tag: oneViewport,
 }, async ({ page }) => {
