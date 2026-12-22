@@ -294,3 +294,12 @@ export async function makeSpace(device: Device, name: string, shared = true): Pr
   await device.sync();
   return spaceId;
 }
+
+/** A JPEG of a size in pixels, with nothing in it, that takes some bytes. */
+export function jpeg(width: number, height: number, bytes = 64): Uint8Array {
+  const file = new Uint8Array(bytes);
+  file.set([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 8, height >> 8, height & 0xff]);
+  file.set([width >> 8, width & 0xff], 9);
+  file.set([0xff, 0xd9], bytes - 2);
+  return file;
+}

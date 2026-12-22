@@ -1,5 +1,5 @@
 # What do devices keep, and what works offline?
-Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772 and #917
+Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917 and #1038
 
 **Applies when:** storing anything on a device, opening the app without a connection, deciding what works offline, or deleting what a device keeps when someone signs out or another member signs in.
 
@@ -36,6 +36,14 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772 and #917
   - Signing out deletes the iPad's copy, and the web app's kept member and spaces.
   - When the household ends the session (found by `GetSession`, or by code 4401 on the sync connection), or another member opens on the iPad, as after signing in over the member, the iPad forgets the token and the member and deletes the copy except the member's unsent changes. It keeps those until that member signs in again, whoever signs in meanwhile, and sends them then, even for a member who has left the household.
 
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), on the web:
+- **The web app keeps a copy of everything its member sees,** in an IndexedDB database of their own, with where it got to. It opens from the copy at once, with a connection or without, and catches up from there.
+- **What waits for the household** is kept beside it: changes, and the files of pictures, which are uploaded before their line is sent. A picture that can't be sent holds back only its own line.
+- **Open tabs share the copy.** Each sends its own changes, and those of tabs that have closed.
+- **Offline,** everything works but these: changing words that are already there, changing the Budget's plan, though its bills can be ticked, and sharing a space or making it private. A line or an item added offline can be changed until it's sent.
+- **Signing out** deletes the member's database. A session that ends by itself, or another member signing in, deletes all but what wasn't sent, which waits for that member to sign in again.
+- Not built yet: the iPad's copy, #1050.
+
 **Why:**
 - The iPad is where people write, and it must work without a connection (#20). People write next on the current calendar and the pages in use, and a fixed set keeps the kept ink from growing with use.
 - Kept pages are no use offline if the app waits for the backend before showing them.
@@ -48,16 +56,18 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772 and #917
 - The iPad cannot tell who left the household: member records stay, and emails never leave the server.
 - Writing on a page whose ink the iPad lacks would put new ink over ink nobody there can see.
 - A picture stuck offline exists nowhere else until it's uploaded, like any unsent change, and a picture on a kept page should show offline as its ink does. A browser already keeps what an address sends it, so the web app needs no copy of its own.
+- The new app holds no ink on its devices, so what a member sees is small enough for a browser to keep, and phones, which have only the web app, open at once and can be read anywhere.
 
 **Rejected:**
 - Every device holding the whole household, ink included: it grows by gigabytes over the years.
 - Only letting the browser cache the web app's files whose names hold a hash: each open still waits on the network for the page, and nothing opens offline.
-- The web app keeping everything it receives except ink, like the iPad's copy: views would show at once, but the web would have a second copy of the household to keep in step with the iPad's.
+- Today's web app keeping everything it receives except ink, like the iPad's copy: views would show at once, but the web would have a second copy of the household to keep in step with the iPad's.
 - Keeping the member and the spaces only in the installed web app: a tab on a computer would still wait for the backend to capture.
 - The iPad's copy as JSON files, written whole.
 - The ink of every page opened in the last 30 days, which grows with use; or of calendar pages only, which leaves notes needing a connection.
 - Opening a page the iPad does not keep blank offline, with others' ink appearing later.
 - Waiting for the backend to say who is signed in before showing anything.
+- Changing words already there while offline, in the new app: two people would rewrite the same line apart, and one would find it doubled.
 - Deleting an ended session's unsent changes when someone else signs in: offline work on a shared iPad is lost.
 - Deleting a departed member's unsent changes: a new signal from the household for a few rows.
 - Dropping changes kept longer than 90 days: offline work is lost (#268).

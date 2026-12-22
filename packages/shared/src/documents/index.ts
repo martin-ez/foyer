@@ -78,6 +78,19 @@ export {
 } from "./series";
 export { changeLaterOnes, makeTask, moveAll, ownItem } from "./series-actions";
 export {
+  buildsOn,
+  deviceParameter,
+  holdLifetime,
+  idsChangedBy,
+  limitsLiftAt,
+  needsConnection,
+  pictureAt,
+  picturePath,
+  syncCloseCodes,
+  syncPath,
+  typingsPerSecond,
+} from "./sync";
+export {
   itemMark,
   itemsLinkedIn,
   linkedItem,

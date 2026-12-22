@@ -1,5 +1,5 @@
-/** A change being applied: whose it is, when they made it, its id, the household's clock and the
- *  number everything it touches takes. */
+/** A change being applied: whose it is, when they made it, its id, the household's clock, the number
+ *  everything it touches takes, and the ids of the lines other devices hold. */
 export type Act = {
   sql: SqlStorage;
   memberId: string;
@@ -7,11 +7,21 @@ export type Act = {
   changeId: string;
   now: number;
   seq: number;
+  heldElsewhere: ReadonlySet<string>;
 };
 
 /** Why the household won't make a change, as a sentence for whoever made it. Throwing one undoes
  *  everything the change did. */
 export class Refusal extends Error {}
+
+/** That a change has to wait for someone to leave a line. Throwing one undoes everything the change
+ *  did. */
+export class HeldElsewhere extends Error {}
+
+/** Makes the change being applied wait while another device holds one of these lines. */
+export function waitFor(act: Act, ids: readonly string[]): void {
+  if (ids.some((id) => act.heldElsewhere.has(id))) throw new HeldElsewhere();
+}
 
 /** Refuses the change being applied. */
 export function refuse(why: string): never {
@@ -33,6 +43,13 @@ export function wins(act: Act, setAt: SetAt, value: string): boolean {
   const last = setAt[value];
   if (last && (act.at < last[0] || (act.at === last[0] && act.changeId < last[1]))) return false;
   setAt[value] = [act.at, act.changeId];
+  return true;
+}
+
+/** Notes in `setAt` a change to a value that was made knowing the last one, so it always wins,
+ *  whatever the clock of the device that made it says. */
+export function follows(act: Act, setAt: SetAt, value: string): true {
+  setAt[value] = [Math.max(act.at, setAt[value]?.[0] ?? 0), act.changeId];
   return true;
 }
 

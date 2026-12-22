@@ -1,5 +1,5 @@
 # How do devices stay in sync with the household?
-Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334, #772, #1032 and #1036
+Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334, #772, #1032, #1036 and #1038
 
 **Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or row, making one action send several changes, deciding which devices receive something, changing how devices connect, catch up or send changes, or changing what a device does after the household is restored. What devices store themselves is in `what-do-devices-keep-offline.md`.
 
@@ -44,6 +44,17 @@ Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334, #77
 - **The changes of one action,** next to each other in a push with the same `action_id`, are made together or not at all.
 - **What's gone** is one table, `gone`, which says who each row went for: everyone, one member, or everyone but one.
 - **A pull can be for one space,** `Pull {cursor, space_id}`, for a space that was shared since the device last caught up.
+- **The connection** is a WebSocket at `/new/sync?device=<id>`, carrying `DeviceMessage`s and `HouseholdMessage`s of `foyer.documents.v1`, in `sync.proto`. The id is one each open app or tab makes for itself. A connection of the same id replaces the one before, with code 4409.
+  - `Welcome {member_id, generation}` comes first. `generation` changes when the store is replaced, as by a restore, and a device that kept another one starts its copy over and sends its waiting changes again.
+  - `Updates {after, changed}` goes to every device that's connected, the one that made the change included, before its answer. A device that isn't caught up to `after` pulls instead.
+  - After a day, the household closes a connection so that the session is checked again.
+- **Late words are kept, not dropped.** A change to what a line or a title says can carry `was`, the words it replaces, and `kept_as_id`, the id of a line to keep it in.
+  - When it still says `was`, the change always applies, whatever the clocks say.
+  - When it doesn't, or another device holds the line, the words become a line of their own: right under the line, or first inside the item whose title they were. A deleted line's go where it was, and to the end of their writer's Inbox when that document is gone or out of their sight.
+  - Later changes with the same `kept_as_id` go on in that line.
+  - Without `kept_as_id`, as from an agent, the change is refused instead. Without `was`, the one made last wins, as for every other value.
+- **A change can wait for someone to leave a line:** deleting it, or what it's in, turning it into an item, and replacing its words without `was`. The household answers `held`, makes nothing and remembers nothing, and answers what builds on it the same way. The device sends it again, as the same change, once the line is free.
+- **When a daily limit of the free plan is reached,** the household closes connections with code 4429. Changes wait on each device as offline, and it connects again at the next midnight UTC, or every five minutes within an hour after one, since limits can lift late.
 
 **Why:**
 - Catch-up grows with what exists, not with everything ever done, and a new device downloads the household as it is now.

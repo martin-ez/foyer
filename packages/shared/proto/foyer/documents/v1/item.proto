@@ -133,6 +133,11 @@ message ItemSetTitle {
   // Trimmed, then refused if over 500 Unicode code points. A space's name is refused if it's blank,
   // over 120, or another space the member sees has it. An Inbox and the Budget can't be named.
   string title = 2;
+  // As LineSetText.was describes, for the title.
+  optional string was = 3;
+  // As LineSetText.kept_as_id describes, for a line of text at the start of the item's document, or
+  // where the item was if it's deleted.
+  string kept_as_id = 4;
 }
 
 // Makes an item a task, or something that isn't one, which hides its ticks and keeps them. In the

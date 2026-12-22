@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { captureButton, captureField, sendButton } from "../web-checks/capture";
 import type { AppToOpen } from "./measure";
 
@@ -17,13 +17,6 @@ export const todaysApp: AppToOpen = {
     return { "Capture shows": capture, "can add a task": canAdd, "CanvasKit loaded": canvasKit };
   },
 };
-
-/** Waits until the open page's service worker has kept the app's files and answers the page. */
-export async function filesKept(page: Page) {
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
-    timeout: 300_000,
-  });
-}
 
 function watchMilestones() {
   const marks: Record<string, number> = {};

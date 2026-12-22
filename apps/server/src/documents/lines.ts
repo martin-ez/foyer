@@ -1,4 +1,10 @@
-import { isId, itemsLinkedIn, textProblem, titleProblem } from "@foyer/shared/documents";
+import {
+  isId,
+  itemsLinkedIn,
+  textProblem,
+  titleAndRest,
+  titleProblem,
+} from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import {
   type LineCreate,
@@ -9,7 +15,8 @@ import {
   type Picture,
 } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { type Act, insert, refuse, refuseFor, wins } from "./act";
+import { type Act, follows, insert, refuse, refuseFor, waitFor, wins } from "./act";
+import { isOpen, keepLateWords, lineKeeping } from "./late-words";
 import {
   itemFor,
   lineFor,
@@ -21,6 +28,7 @@ import {
   type StoredLine,
   sees,
   setAtOf,
+  storedItem,
   storedLine,
   turnLineIntoItem,
   write,
@@ -60,12 +68,32 @@ export function createLine(act: Act, change: LineCreate): void {
   keepLinkedItems(act, text);
 }
 
-/** Changes what a line says. */
-export function setText(act: Act, change: LineSetText): void {
-  refuseFor(textProblem(change.text));
-  const line = lineFor(act, change.lineId);
-  if (!line) return;
-  if (setValue(act, line, "text", { text: change.text })) keepLinkedItems(act, change.text);
+/** Changes what a line says. Words that say what they replace, and come too late to, are kept apart
+ *  from what's there. */
+export function setText(act: Act, { lineId, text, was, keptAsId }: LineSetText): void {
+  refuseFor(textProblem(text));
+  const kept = lineKeeping(act, keptAsId);
+  if (kept) {
+    replaceText(act, kept, text, wins);
+    return;
+  }
+  if (was === undefined) {
+    waitFor(act, [lineId]);
+    const line = lineFor(act, lineId);
+    if (line) replaceText(act, line, text, wins);
+    return;
+  }
+  const line = storedLine(act.sql, lineId);
+  if (!line) {
+    setTextOfItem(act, storedItem(act.sql, lineId), { text, was, keptAsId });
+    return;
+  }
+  if (isOpen(act, line) && line.text === text) return;
+  if (isOpen(act, line) && line.text === was && !act.heldElsewhere.has(lineId)) {
+    replaceText(act, line, text, follows);
+    return;
+  }
+  keepLateWords(act, text, keptAsId, { under: line });
 }
 
 /** Changes what a line is, except to or from a picture. */
@@ -100,16 +128,45 @@ export function keepLinkedItems(act: Act, text: string): void {
   }
 }
 
+function setTextOfItem(
+  act: Act,
+  item: StoredItem | null,
+  { text, was, keptAsId }: { text: string; was: string; keptAsId: string },
+): void {
+  if (!item) {
+    keepLateWords(act, text, keptAsId, null);
+    return;
+  }
+  if (!isOpen(act, item)) {
+    keepLateWords(act, text, keptAsId, { under: item });
+    return;
+  }
+  const [before, after] = [titleAndRest(was, "all"), titleAndRest(text, "all")];
+  const isItsTitle = item.title === before.title && before.inside === "" && after.inside === "";
+  if (!isItsTitle || act.heldElsewhere.has(item.id)) {
+    keepLateWords(act, text, keptAsId, { inside: item });
+    return;
+  }
+  const setAt = setAtOf(item);
+  follows(act, setAt, "title");
+  write(act, "items", item.id, setAt, { title: after.title });
+}
+
+function replaceText(act: Act, line: StoredLine, text: string, takes: typeof wins): void {
+  const setAt = setAtOf(line);
+  if (!takes(act, setAt, "text")) return;
+  write(act, "lines", line.id, setAt, { text });
+  keepLinkedItems(act, text);
+}
+
 function setValue(
   act: Act,
   line: StoredLine,
   value: string,
   columns: Record<string, SqlStorageValue>,
-): boolean {
+): void {
   const setAt = setAtOf(line);
-  if (!wins(act, setAt, value)) return false;
-  write(act, "lines", line.id, setAt, columns);
-  return true;
+  if (wins(act, setAt, value)) write(act, "lines", line.id, setAt, columns);
 }
 
 function isBudget(item: StoredItem): boolean {

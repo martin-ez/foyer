@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "foyer/documents/v1/change.proto";
+import "foyer/documents/v1/row.proto";
+
+// Sync runs over one WebSocket for each open app, at the backend's /new/sync, whose address carries
+// an id the device makes each time the app opens. Each WebSocket message is one of these, in binary.
+
+// What a device sends. It sends one push or pull at a time, and waits for its answer.
+message DeviceMessage {
+  oneof message {
+    Push push = 1;
+    Pull pull = 2;
+    Hold hold = 3;
+    Typing typing = 4;
+    LetGo let_go = 5;
+  }
+}
+
+// What the household sends.
+message HouseholdMessage {
+  oneof message {
+    Welcome welcome = 1;
+    Updates updates = 2;
+    PushReply push_reply = 3;
+    PullReply pull_reply = 4;
+    Company company = 5;
+    Holds holds = 6;
+    Typed typed = 7;
+    LiveLimit live_limit = 8;
+  }
+}
+
+// The first message on a connection.
+message Welcome {
+  // Whose connection it is. A browser can have signed in as someone else since the app opened, and
+  // a device that isn't theirs stops.
+  string member_id = 1;
+  // Which store this is: a UUID version 7, made with it. When it's no longer the one a device's copy
+  // came from, the device forgets the copy, keeps its unsent changes, and pulls from the start.
+  string generation = 2;
+}
+
+// What a push changed, for every connected device, the one that pushed included, which receives it
+// before the push's answer.
+message Updates {
+  // The cursor these follow. A device that hasn't come this far leaves them, since the pull it's
+  // making brings them.
+  int64 after = 1;
+  // As a pull from `after` answers.
+  PullReply changed = 2;
+}
+
+// Whether anyone could see what this device's person types, so that a device alone sends no Typing.
+// Sent after Welcome and whenever it changes. It doesn't say who is reading.
+message Company {
+  // Whether another member has the app open, who sees what's in shared spaces.
+  bool others = 1;
+  // Whether another device of the same member has it open, which sees everything this one does.
+  bool own = 2;
+}
+
+// This device's person is writing in a line, or in an item's title: the one line it holds, until
+// they've typed and saved nothing for a minute. Sent when the caret comes in, and on typing after
+// it was let go. Doesn't take a line another device holds. The household answers with Holds.
+message Hold {
+  string line_id = 1;
+}
+
+// What this device's person has typed in a line and not saved yet, sent at most 4 times a second
+// while Company says someone could see it. It holds the line, as Hold does.
+message Typing {
+  string line_id = 1;
+  // The line as it would be saved now: a line's text, or an item's title.
+  string text = 2;
+  // Where the caret is, in Unicode code points from the start of `text`.
+  uint32 caret = 3;
+}
+
+// This device's person left the line they were writing in, once what they typed is saved.
+message LetGo {}
+
+// Every line another device holds that this member sees, those of the member's own other devices
+// included. Sent after Welcome and whenever one is held, held for longer or let go.
+message Holds {
+  repeated HeldLine lines = 1;
+}
+
+// A line, or an item's title, that a device's person is writing in.
+message HeldLine {
+  string line_id = 1;
+  string member_id = 2;
+  // How long it's still held if they type nothing more, in milliseconds. No message says when that
+  // has passed.
+  uint32 free_in = 3;
+}
+
+// What another device's person is typing in a line, passed on from their Typing, which holds the
+// line for another minute. It stands until the line's next Typed or until the line is let go.
+message Typed {
+  string line_id = 1;
+  string member_id = 2;
+  string text = 3;
+  uint32 caret = 4;
+}
+
+// The day's limit for live updates is reached, so words show once they're saved, not as they're
+// typed, until midnight UTC. A device sends no more Typing until then. Holding lines still works.
+message LiveLimit {}

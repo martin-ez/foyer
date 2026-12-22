@@ -82,5 +82,12 @@ message ChangeResult {
     int64 seq = 2;
     // Why the household refused it, as a sentence for the person who made it.
     string refused = 3;
+    // Nothing changed, and nothing is remembered. Another device's person is writing in a line this
+    // would delete, turn into an item or replace the words of, or it builds on a change of the same
+    // push that waits for that. The device sends it again, as the same change, once they've left.
+    Held held = 4;
   }
 }
+
+// That a change waits for someone to leave a line.
+message Held {}

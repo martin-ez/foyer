@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button } from "./design/button";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
@@ -14,6 +14,13 @@ import { Places } from "./frame/places";
 import { household } from "./made-up/household";
 import { FoundRow, MadeUpPage } from "./made-up/made-up-page";
 import { signInWithGoogle, useSession } from "./session";
+import type { Sync } from "./sync/sync";
+import { useSync } from "./sync/use-sync";
+
+declare global {
+  /** What the new app's checks call in development builds, which production builds have none of. */
+  var foyerDocuments: { sync: Sync; signOut: () => Promise<void> } | undefined;
+}
 
 const library: Library = { ...household, Page: MadeUpPage, Found: FoundRow };
 
@@ -36,7 +43,8 @@ function LookOfBrowsersPage() {
 }
 
 function Opened() {
-  const { session, check } = useSession();
+  const { session, check, signOut } = useSession();
+  const [round, setRound] = useState(0);
   const ready = useFontsReady();
   if (!ready || session.status === "checking") return <Paper />;
   switch (session.status) {
@@ -59,8 +67,35 @@ function Opened() {
       );
     case "signed-in":
       places ??= new Places(thisBrowser, openThings, library.wayTo);
-      return <Frame library={library} places={places} />;
+      return (
+        <InStep
+          key={`${session.member.id} ${round}`}
+          memberId={session.member.id}
+          onEnded={() => check().then(() => setRound((before) => before + 1))}
+          signOut={signOut}
+        >
+          <Frame library={library} places={places} />
+        </InStep>
+      );
   }
+}
+
+function InStep({
+  memberId,
+  onEnded,
+  signOut,
+  children,
+}: {
+  memberId: string;
+  onEnded: () => void;
+  signOut: () => Promise<void>;
+  children: ReactNode;
+}) {
+  const { sync } = useSync(memberId, onEnded);
+  useEffect(() => {
+    if (__DEV__) globalThis.foyerDocuments = { sync, signOut };
+  }, [sync, signOut]);
+  return children;
 }
 
 function Paper({ children }: { children?: ReactNode }) {

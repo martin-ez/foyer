@@ -40,6 +40,11 @@ import { drawingOf, type StoredDrawing } from "./ink";
 /** The most rows one pull gives, unless one change alone touched more. */
 export const pullLimit = 500;
 
+/** The number of the household's last change. */
+export function latestSeq(sql: SqlStorage): number {
+  return sql.exec<{ latest: number }>("SELECT last_seq AS latest FROM household").one().latest;
+}
+
 /** The rows a member sees that changed after a cursor, in the order they changed, never splitting
  *  those of one change between two pulls. With a space, only what's in it, without what's deleted,
  *  and nothing when the member can't see it. */
@@ -64,7 +69,7 @@ export function pullRows(
     .sort((a, b) => a - b);
   const [earliest] = seqs;
   const beyond = seqs[pullLimit];
-  const { latest } = sql.exec<{ latest: number }>("SELECT last_seq AS latest FROM household").one();
+  const latest = latestSeq(sql);
   const fits = earliest === undefined || beyond === undefined;
   const upTo = fits ? latest : beyond > earliest ? beyond - 1 : beyond;
 

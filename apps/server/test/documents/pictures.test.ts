@@ -8,6 +8,7 @@ import {
   checkDevices,
   type Device,
   join,
+  jpeg,
   lineCreate,
   makeSpace,
   runAlarm,
@@ -33,14 +34,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await reset();
 });
-
-function jpeg(width: number, height: number, bytes = 64): Uint8Array {
-  const file = new Uint8Array(bytes);
-  file.set([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 8, height >> 8, height & 0xff]);
-  file.set([width >> 8, width & 0xff], 9);
-  file.set([0xff, 0xd9], bytes - 2);
-  return file;
-}
 
 const picture = jpeg(1600, 1200, 400);
 const thumbnail = jpeg(512, 384);

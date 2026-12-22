@@ -1,3 +1,4 @@
+import { create } from "@bufbuild/protobuf";
 import {
   afterTick,
   beforeTick,
@@ -8,6 +9,7 @@ import {
   isIsoDate,
   parseRepeat,
   repeatProblem,
+  textOf,
   titleProblem,
   turnsIntoText,
   type WhenValue,
@@ -25,10 +27,13 @@ import {
   RepeatFrom,
   type When,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { type LineSetText, LineSetTextSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { type Act, finds, first, insert, refuse, refuseFor, wins } from "./act";
+import { type Act, finds, first, follows, insert, refuse, refuseFor, waitFor, wins } from "./act";
 import { addBudgetItem, refuseInBudget } from "./budget";
+import { isOpen, keepLateWords, lineKeeping } from "./late-words";
+import { setText } from "./lines";
 import { historyOf, seriesOf, takeOccurrence } from "./occurrences";
 import { renameSpace } from "./spaces";
 import {
@@ -41,6 +46,7 @@ import {
   type StoredItem,
   setAtOf,
   storedItem,
+  storedLine,
   turnItemIntoLine,
   whenColumns,
   whenIn,
@@ -92,17 +98,33 @@ export function createItem(act: Act, change: ItemCreate): void {
   }
 }
 
-/** Changes an item's title, or a space's name. */
-export function setTitle(act: Act, change: ItemSetTitle): void {
-  const title = change.title.trim();
-  const item = itemFor(act, change.itemId);
-  if (!item) return;
-  if (item.parent_id === null) {
-    renameSpace(act, item, title);
-  } else {
-    refuseFor(titleProblem(title));
-    setValue(act, item, "title", { title });
+/** Changes an item's title, or a space's name. One that says what it replaces, and comes too late
+ *  to, is kept as a line apart from what's there. */
+export function setTitle(act: Act, { itemId, title, was, keptAsId }: ItemSetTitle): void {
+  const named = title.trim();
+  const kept = lineKeeping(act, keptAsId);
+  if (kept) {
+    setText(act, textChange(kept.id, textOf(named)));
+    return;
   }
+  if (was === undefined) {
+    waitFor(act, [itemId]);
+    const item = itemFor(act, itemId);
+    if (item) replaceTitle(act, item, named, wins);
+    return;
+  }
+  const known = storedItem(act.sql, itemId) ?? storedLine(act.sql, itemId);
+  if (!known || !isOpen(act, known)) {
+    keepLateWords(act, textOf(named), keptAsId, known && { under: known });
+    return;
+  }
+  const item = itemFor(act, itemId);
+  if (!item || item.title === named) return;
+  if (item.title === was.trim() && !act.heldElsewhere.has(itemId)) {
+    replaceTitle(act, item, named, follows);
+    return;
+  }
+  keepLateWords(act, textOf(named), keptAsId, { inside: item });
 }
 
 /** Makes an item a task, or something that isn't one, keeping its ticks. */
@@ -205,12 +227,13 @@ export function untick(act: Act, change: ItemUntick): void {
   setValue(act, item, "when", { ...whenColumns(back.when), repeat });
 }
 
-/** Turns an item back into a line of text, if nothing keeps it an item. One without a title goes
- *  altogether, as a line with nothing in it would. */
+/** Turns an item back into a line of text, if nothing keeps it an item, as another device's person
+ *  writing its title does. One without a title goes altogether, as a line with nothing in it
+ *  would. */
 export function turnIntoText(act: Act, change: ItemTurnIntoText): void {
   const stored = storedItem(act.sql, change.itemId);
   const item = stored && itemFor(act, change.itemId);
-  if (!item) return;
+  if (!item || act.heldElsewhere.has(item.id)) return;
   const { id } = item;
   const holds = {
     rows: finds(
@@ -241,15 +264,29 @@ export function turnIntoText(act: Act, change: ItemTurnIntoText): void {
   }
 }
 
-/** Sets a value of an item, unless a later change to it won. */
+/** Sets a value of an item, unless a later change to it won, or with `follows`, always. */
 export function setValue(
   act: Act,
   item: StoredItem,
   value: string,
   columns: Record<string, SqlStorageValue>,
+  takes: typeof wins = wins,
 ): void {
   const setAt = setAtOf(item);
-  if (wins(act, setAt, value)) write(act, "items", item.id, setAt, columns);
+  if (takes(act, setAt, value)) write(act, "items", item.id, setAt, columns);
+}
+
+function replaceTitle(act: Act, item: StoredItem, title: string, takes: typeof wins): void {
+  if (item.parent_id === null) {
+    renameSpace(act, item, title, takes);
+    return;
+  }
+  refuseFor(titleProblem(title));
+  setValue(act, item, "title", { title }, takes);
+}
+
+function textChange(lineId: string, text: string): LineSetText {
+  return create(LineSetTextSchema, { lineId, text });
 }
 
 const oneDate = "One date of something that repeats can't repeat on its own.";

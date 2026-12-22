@@ -52,6 +52,7 @@ Production builds have none of these.
 - `window.foyerTest.offerUndo(message)` offers Undo, and `window.foyerTest.undone()` says which offers were undone.
 - `window.foyerTest.throwInOpenView()` makes the open view throw while it's drawn, as a bug in it would.
 - `window.foyerTest.showCards()` lays every card, and a card in each state, over the open view, to compare with the boards.
+- In the new app, `window.foyerDocuments.sync` is the device's sync itself (`src/documents/sync/sync.ts`): its `state` says what the app shows, and `make` and `write` do what a person would. `window.foyerDocuments.signOut()` signs out.
 
 ## Stroke fixtures
 
