@@ -113,6 +113,13 @@ describe("taking back what someone did in a draft", () => {
     expect(back("news", [], after, [item("news", news, ADD)])).toBeNull();
   });
 
+  it("takes out a heading it added, unless someone wrote in it", () => {
+    const heading = { budgetKind: EXPENSE, kind: LineKind.HEADING, text: "", position: "V" };
+    const after = [line("kids", heading, ADD)];
+    expect(back("kids", [], after, after)).toEqual([undoes("kids")]);
+    expect(back("kids", [], after, [line("kids", { ...heading, text: "Kids" }, ADD)])).toBeNull();
+  });
+
   it("adds again what it took out of the draft, with the lines in its document", () => {
     const news = { title: "News", kind: SUBSCRIPTION, repeat: "FREQ=MONTHLY", due: "2027-01-01" };
     const why = { parentId: "news", kind: LineKind.TEXT, text: "Try it", position: "V" };
