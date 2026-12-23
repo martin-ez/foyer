@@ -16,7 +16,6 @@ let backend;
 
 afterEach(() => backend?.close());
 
-/** A backend that gives these answers in turn, and keeps what it was asked. */
 async function answering(...answers) {
   const asked = [];
   backend = createServer(async (request, response) => {

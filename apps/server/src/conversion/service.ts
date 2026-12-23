@@ -40,8 +40,6 @@ export async function handleConversion(request: Request): Promise<Response | nul
   return answer;
 }
 
-/** Starts a conversion for `start`, which names the shared space for what's on calendar pages or is
- *  empty, or takes the next step of the one that was started. */
 async function convert(request: Request): Promise<Response> {
   const refused = await refuseUnlessOwner(request);
   if (refused) return refused;

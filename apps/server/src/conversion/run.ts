@@ -38,13 +38,10 @@ type Doing =
 
 type Progress = {
   doing: Doing;
-  /** What today's household held when it was read. */
-  digest: string;
+  digestOfToday: string;
   calendarSpaceId: string;
-  /** How many of what it's doing are done. */
-  at: number;
-  /** Whether the new store's rows were replaced since a conversion last finished. */
-  replaced: boolean;
+  alreadyDone: number;
+  replacedNewStore: boolean;
 };
 
 const names = {
@@ -75,7 +72,7 @@ export class Conversion {
 
   /** Whether the new store is only partly converted, so nobody can use it yet. */
   isUnfinished(): boolean {
-    return this.#progress()?.replaced === true;
+    return this.#progress()?.replacedNewStore === true;
   }
 
   /** Starts a conversion, forgetting any that didn't finish. `calendarSpace` names the shared space
@@ -89,11 +86,16 @@ export class Conversion {
       if (calendarSpace !== "" && !space)
         return { problem: "There's no shared space by that name." };
       const { kv } = this.#storage;
-      const replaced = this.isUnfinished();
-      const digest = await digestOf(today);
+      const replacedNewStore = this.isUnfinished();
+      const digestOfToday = await digestOf(today);
       this.#storage.transactionSync(() => {
         for (const name of Object.values(names)) forget(kv, name);
-        const progress = { digest, calendarSpaceId: space?.id ?? "", at: 0, replaced };
+        const progress = {
+          digestOfToday,
+          calendarSpaceId: space?.id ?? "",
+          alreadyDone: 0,
+          replacedNewStore,
+        };
         keep(kv, names.progress, { ...progress, doing: "series" } satisfies Progress);
       });
       return { doing: "series", left: seriesToRead(today).length };
@@ -151,39 +153,40 @@ export class Conversion {
       writeRows(sql, rows, newId());
       keep(kv, names.drawings, rows.drawings);
       keep(kv, names.pictures, pictures);
-      this.#go({ ...progress, replaced: true }, "ink", rows.drawings.length);
+      this.#go({ ...progress, replacedNewStore: true }, "ink", rows.drawings.length);
     });
     return { doing: "ink", left: rows.drawings.length };
   }
 
   async #copyInk(progress: Progress): Promise<Step> {
     const drawings = kept<NewDrawing[]>(this.#storage.kv, names.drawings) ?? [];
-    const now = drawings.slice(progress.at, progress.at + pagesInStep);
+    const now = drawings.slice(progress.alreadyDone, progress.alreadyDone + pagesInStep);
     const todays = this.#todays();
     for (const drawing of now) {
       const strokes = await todays.readStrokes(drawing.page_id);
       this.#storage.transactionSync(() => {
         writeInk(this.#storage.sql, drawing, strokes);
-        progress.at += 1;
+        progress.alreadyDone += 1;
         keep(this.#storage.kv, names.progress, progress);
       });
     }
-    if (progress.at < drawings.length) return { doing: "ink", left: drawings.length - progress.at };
+    if (progress.alreadyDone < drawings.length)
+      return { doing: "ink", left: drawings.length - progress.alreadyDone };
     return this.#go(progress, "pictures", this.#pictures().length);
   }
 
   async #copyPictures(progress: Progress): Promise<Step> {
     const pictures = this.#pictures();
     const todays = this.#todays();
-    for (const id of pictures.slice(progress.at, progress.at + picturesInStep)) {
+    for (const id of pictures.slice(progress.alreadyDone, progress.alreadyDone + picturesInStep)) {
       const files = await todays.readPicture(id);
       this.#storage.transactionSync(() => {
         if (files) writePicture(this.#storage.sql, id, files);
-        progress.at += 1;
+        progress.alreadyDone += 1;
         keep(this.#storage.kv, names.progress, progress);
       });
     }
-    const left = pictures.length - progress.at;
+    const left = pictures.length - progress.alreadyDone;
     return left > 0 ? { doing: "pictures", left } : this.#go(progress, "checks", 1);
   }
 
@@ -201,7 +204,7 @@ export class Conversion {
     const pictures = this.#pictures();
     const check = this.#checkNamed("The pictures match");
     const todays = this.#todays();
-    for (const id of pictures.slice(progress.at, progress.at + picturesInStep)) {
+    for (const id of pictures.slice(progress.alreadyDone, progress.alreadyDone + picturesInStep)) {
       const was = await todays.readPicture(id);
       const [shown] = sql
         .exec<{ space_id: string; text: string; member_id: string }>(
@@ -219,9 +222,9 @@ export class Conversion {
         check.expect(same, space_id, text, `This picture's ${file} is different.`);
       }
     }
-    progress.at += picturesInStep;
+    progress.alreadyDone += picturesInStep;
     this.#keepCheck(check);
-    const left = pictures.length - progress.at;
+    const left = pictures.length - progress.alreadyDone;
     if (left <= 0) return this.#go(progress, "checking ink", this.#drawings().length);
     keep(this.#storage.kv, names.progress, progress);
     return { doing: "checking pictures", left };
@@ -236,7 +239,10 @@ export class Conversion {
     const titles = new Map(today.items.map(({ id, title }) => [id, title]));
     const check = this.#checkNamed("The ink matches");
     const todays = this.#todays();
-    for (const drawing of drawings.slice(progress.at, progress.at + pagesInStep)) {
+    for (const drawing of drawings.slice(
+      progress.alreadyDone,
+      progress.alreadyDone + pagesInStep,
+    )) {
       const page = pages.get(drawing.page_id);
       if (!page) continue;
       const strokes = await todays.readStrokes(page.id);
@@ -245,9 +251,9 @@ export class Conversion {
       const title = titles.get(page.item_id ?? "") ?? "";
       checkInk(check, { page, strokes, drawing, title, sql, memberId });
     }
-    progress.at += pagesInStep;
+    progress.alreadyDone += pagesInStep;
     this.#keepCheck(check);
-    const left = drawings.length - progress.at;
+    const left = drawings.length - progress.alreadyDone;
     if (left > 0) {
       keep(this.#storage.kv, names.progress, progress);
       return { doing: "checking ink", left };
@@ -279,9 +285,9 @@ export class Conversion {
     return convert(today, { series, calendarSpaceId });
   }
 
-  async #sameAsBefore({ digest }: Progress): Promise<TodaysHousehold | { problem: string }> {
+  async #sameAsBefore({ digestOfToday }: Progress): Promise<TodaysHousehold | { problem: string }> {
     const today = await this.#todays().readToday();
-    if ((await digestOf(today)) === digest) return today;
+    if ((await digestOf(today)) === digestOfToday) return today;
     return { problem: "Today's Foyer changed while it was being converted. Convert it again." };
   }
 
@@ -290,7 +296,7 @@ export class Conversion {
   }
 
   #go(progress: Progress, doing: Doing, left: number): Step {
-    keep(this.#storage.kv, names.progress, { ...progress, doing, at: 0 });
+    keep(this.#storage.kv, names.progress, { ...progress, doing, alreadyDone: 0 });
     return { doing, left };
   }
 

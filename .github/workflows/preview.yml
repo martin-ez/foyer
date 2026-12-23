@@ -1,9 +1,8 @@
 name: Preview
 
-# Deploys a pull request's branch to the preview when it gets the `preview` label, with empty data,
-# the `preview: copy` label, with the household's latest weekly copy, or the
-# `preview: converted copy` label, with that copy converted into the new app's store too. The label
-# is removed when it's done, so adding it again deploys again.
+# Deploys a pull request's branch to the preview when it gets a label: `preview`, with empty data,
+# `preview: copy`, with the household's latest weekly copy, or `preview: converted copy`, with that
+# copy converted too. The label is removed when it's done, so adding it again deploys again.
 on:
   pull_request:
     types: [labeled]
